@@ -227,7 +227,11 @@ export class Rig {
       const clavicle = this.clavicle(p, i, h.at);
       this.set('clavicle' + L, clavicle);
       this.limb('upperarm01' + L, 'lowerarm01' + L, 'wrist' + L, root.add(bone.applyQuaternion(clavicle)), h.at, h.elbow, false);
-      T['upperarm02' + L] = T['upperarm01' + L]; B['upperarm02' + L].quaternion.identity();
+      // The upper arm rolls gradually from the shoulder to the elbow, so cloth and skin don't wring at the shoulder.
+      const upper = T['upperarm01' + L], long = r['lowerarm01' + L].head.clone().sub(r['upperarm01' + L].head).normalize(), roll = clavicle.clone().invert().multiply(upper);
+      const rolled = new Quaternion(...long.clone().multiplyScalar(long.dot(new Vector3(roll.x, roll.y, roll.z))).toArray(), roll.w).normalize();
+      this.set('upperarm01' + L, upper.clone().multiply(new Quaternion().slerp(rolled, 1).invert()), 'clavicle' + L); this.set('upperarm02' + L, upper.clone().multiply(new Quaternion().slerp(rolled, 0.4).invert()), 'upperarm01' + L);
+      this.set('lowerarm01' + L, T['lowerarm01' + L], 'upperarm02' + L);
       // The forearm carries about half of the hand's twist.
       const fore = T['lowerarm01' + L], axis = r['wrist' + L].head.clone().sub(r['lowerarm01' + L].head).normalize(), rel = fore.clone().invert().multiply(h.turn);
       const twist = new Quaternion(...axis.clone().multiplyScalar(axis.dot(new Vector3(rel.x, rel.y, rel.z))).toArray(), rel.w).normalize();
