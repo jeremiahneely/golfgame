@@ -103,12 +103,20 @@ export class Finesse {
       return far * (1 - (1 - Math.min(1, (t - k.up - k.down) / after)) ** EASE);
     };
     const u = (time - k.up) / k.down, v = (time - k.up - k.down) / after, rest = 1 - 0.72 * smooth((time - k.up - k.down - after - HOLD) / LOWER);
-    const swing = arms(time) * (v > 1 ? rest : 1), ahead = arms(time + 0.05) * (v > 1 ? rest : 1);
+    const swing = arms(time) * rest;
     // The wrists: set going back, letting go through the ball without a break, and set again in front.
     let cock: number;
     if (u < 0) cock = -hinge * smooth((time / k.up - 0.12) / 0.88); else if (u < 1) cock = -hinge * (1 - ramp(u, 0, RELEASE)); else cock = (rehinge * ramp(Math.min(1, v), 0, 0) + hinge * RELEASE * (after / k.down) * coast(Math.min(1, v))) * rest;
-    // The body leads the arms a little, and keeps moving toward the target through the ball.
-    const chest = ahead * k.chest[ahead > 0 ? 1 : 0], hips = ahead * k.hips[ahead > 0 ? 1 : 0], onward = 0.035 * smooth((time - k.up * 0.7) / (k.down + after)) - 0.012 * smooth(time / k.up) * (1 - smooth(u));
+    // Unwind from the ground up. Feather the change in shoulder and hip speed as the club passes
+    // the ball. At address both turns are exactly zero for every length, including a full flop.
+    const lead = smooth(time / k.up);
+    const turnOf = (share: [number, number], seconds: number) => {
+      const a = arms(time + lead * seconds);
+      const through = smooth(0.5 + a / back);
+      return a * (share[0] + (share[1] - share[0]) * through) * rest;
+    };
+    const hips = turnOf(k.hips, 0.078), chest = turnOf(k.chest, 0.042);
+    const onward = (0.014 + 0.021 * l) * smooth((time - k.up * 0.68) / (k.down + after)) - 0.01 * l * lead * (1 - smooth(u));
     this.body(pose, s, chest, hips, onward, smooth((v - 0.35) / 1.1));
 
     const turn = about(s.axis, swing * RAD), arm = s.arm.clone().applyQuaternion(turn), near = Math.exp(-(((time - impactAt(k)) / (time < impactAt(k) ? 0.16 : 0.2)) ** 2));
@@ -118,11 +126,9 @@ export class Finesse {
     if (cock) club.turn.premultiply(about(s.axis, cock * RAD));
     club.at.set(0, 0, 0); this.hold(0, pose, club, s); club.at.copy(wrist).sub(pose.hands[0].at);
     // The sole brushes the ground and goes no deeper.
-    const deep = 0.016 - faceOffset(s.spec).applyQuaternion(club.turn).add(club.at).y; if (deep > 0) { club.at.y += deep; pose.hip.y += deep * 0.7; }
-    this.hold(1, pose, club, s); this.rig.give(pose, club.at, () => this.hold(1, pose, club, s));
+    const deep = 0.016 - faceOffset(s.spec).applyQuaternion(club.turn).add(club.at).y; if (deep > 0) club.at.y += deep;
     this.hold(0, pose, club, s); this.hold(1, pose, club, s);
     const out = about(new Vector3(0, 1, 0), (chest + k.open * 0.35) * RAD); pose.hands[0].elbow.set(0.45, -0.7, -0.5).applyQuaternion(out); pose.hands[1].elbow.set(-0.35, -0.75, -0.45).applyQuaternion(out);
-    this.rig.settleElbow(pose, 1);
   }
 }
 const impactAt = (k: Style): number => k.up + k.down;
