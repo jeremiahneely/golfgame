@@ -96,6 +96,11 @@ The usual lists are `[['elm-a', 'elm-b', 'cottonwood'], ['pine-a', 'pine-b']]`.
 A course that adds its own list of `trees`, as Augusta does, can define `species` to return None, and the lidar search plants none.
 New species: bake them into their own `public/assets/<set>.json` and `.b64.txt`, add their sizes to `treeSpecs.ts` with `set: '<set>'`, and list the sets the course needs in `treeSets`, such as `['trees', 'pines']`.
 
+## Tall grass
+
+A config that defines `plant(turf, built, hard, edge)` and `survey` (with `BOX` and `SHAPE`) has prairie. It gets rasters of the mapped turf, buildings and hard ground, and the outline of the property, and returns the grass height in metres, 0 where it is mown, and a list of thickets as `(x, z, radius)`. `prairie-dunes.py` is the example.
+`look=dict(region='prairie')` gives farmland on the horizon and painted houses. `windFrom` is the bearing the wind usually blows from, 245 if left out.
+
 ## HOLES
 
 One `dict` a hole, in playing order: `par`, `index` (stroke index), `card` (yardages, longest first), `green` (a point inside it), `tees` (a point inside each, longest first), `line` (the corners between tee and green, `[]` on a par 3) and, if it has one, `name`.

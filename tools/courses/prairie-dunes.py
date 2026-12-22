@@ -57,10 +57,10 @@ COURSE = dict(
     teeNames=['Gold', 'Blue', 'White', 'Silver', 'Bronze'], stimp=11,
     windFrom=180,  # the wind blows from the south here most days
     add=dict(
-        green=[[at(*p) for p in ((901, 471), (903, 480), (910, 486), (917, 485), (925, 478), (927, 470), (921, 460), (915, 454), (906, 455), (902, 462))]],  # short-game green above the range
+        green=[[at(*p) for p in ((901, 471), (903, 480), (910, 486), (917, 485), (925, 478), (927, 470), (921, 460), (915, 454), (906, 455), (902, 462))]],  # a small green in the prairie beside the range
         # Sand laid bare by the wind and by diggers, from the photograph.
         waste=[[at(*p) for p in ((1553, 1291), (1562, 1288), (1580, 1279), (1597, 1272), (1596, 1258), (1589, 1245), (1577, 1244), (1570, 1262), (1558, 1277))]]),
-    practice=dict(range=dict(tee=at(861, 416), toward=at(825, 190), width=46, greens=[at(818, 372), at(816, 333), at(868, 336), at(857, 280), at(803, 244)]), putting=[at(1015, 537)], chipping=[at(986, 717), at(914, 470)]),
+    practice=dict(range=dict(tee=at(861, 416), toward=at(825, 190), width=46, greens=[at(818, 372), at(816, 333), at(868, 336), at(857, 280), at(803, 244)]), putting=[at(1015, 537)], chipping=[at(986, 717)]),
     credits='Elevation and trees: USGS 3DEP. Prairie and turf: USGS lidar (2018) and aerial photograph (2022). Course outlines, paths and buildings: © OpenStreetMap contributors, Overture Maps Foundation. Horizon: Terrain Tiles, AWS.',
 )
 

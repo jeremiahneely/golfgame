@@ -206,10 +206,10 @@ function span(f: Faces, course: Course, d: DeckData): void {
 function builtMaterial(): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: DoubleSide });
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv; attribute vec3 aInfo; varying vec2 vFace; varying vec3 vInfo; varying vec3 vSpot;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv; attribute vec3 aInfo; varying vec2 vFace; flat varying vec3 vInfo; varying vec3 vSpot;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = aUv; vInfo = aInfo; vSpot = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-varying vec2 vFace; varying vec3 vInfo; varying vec3 vSpot;
+varying vec2 vFace; flat varying vec3 vInfo; varying vec3 vSpot;
 float bRough; float bGlass;
 float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float bNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bHash(i), bHash(i + vec2(1, 0)), f.x), mix(bHash(i + vec2(0, 1)), bHash(i + vec2(1, 1)), f.x), f.y); }

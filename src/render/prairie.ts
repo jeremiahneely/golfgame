@@ -34,7 +34,7 @@ export class Prairie {
     const k = 0.5 + 0.5 * Math.min(1.5, density / 0.8), far = density > 0.6 ? 170 : density > 0.35 ? 135 : 100;
     this.gust.w = far;
     for (const band of [
-      { from: 0, to: 15, patch: 2, tufts: Math.round(21 * k), blades: 24, levels: 4, width: 0.0052 },
+      { from: 0, to: 15, patch: 2, tufts: Math.round(21 * k), blades: 30, levels: 4, width: 0.0036 },
       { from: 15, to: 46, patch: 4, tufts: Math.round(64 * k), blades: 10, levels: 2, width: 0.02 },
       { from: 46, to: far, patch: 12, tufts: Math.round(260 * k), blades: 6, levels: 2, width: 0.075 },
     ]) this.add(uniforms, band);
@@ -52,7 +52,7 @@ export class Prairie {
         for (let i = 0; i < verts; i++, v++) {
           const tip = i === verts - 1, row = i >> 1;
           // A seed head swells just below the tip.
-          const up = tip ? 1 : levels === 2 ? 0 : stem ? [0, 0.7, 0.86][row] : row / (levels - 1);
+          const up = tip ? 1 : levels === 2 ? 0 : stem ? (kind > 1 ? [0, 0.91, 0.955] : [0, 0.7, 0.86])[row] : row / (levels - 1);
           pos.set([x, out, z], v * 3); blade.set([tip ? 0 : i % 2 ? 1 : -1, up, turn, size], v * 4); kinds.set([kind, lean], v * 2);
           if (i >= 2) index.push(start + i - 2, start + i - 1, start + i);
         }
@@ -103,7 +103,7 @@ float curve = aBlade.y * aBlade.y;
 sweep = (dir * aKind.y * mix(aBlade.y, curve, 0.6) + push * curve + uWind.xy * bend * curve) * len;
 across = normalize(mix(vec2(-dir.y, dir.x), vec2(-toEye.y, toEye.x) / max(eyeDist, 0.01), 0.65) + 1e-4);
 float thick = ${f(width)} * (0.65 + 0.7 * seed) * (1.0 + eyeDist * ${close ? '0.045' : '0.012'});
-if (aKind.x > 0.5) thick *= ${close ? 'aBlade.y > 0.8 ? (aKind.x > 1.5 ? 2.2 : 1.7) : 0.42' : '0.6'}; else thick *= 1.0 - 0.55 * aBlade.y;
+if (aKind.x > 0.5) thick *= ${close ? 'aBlade.y > 0.8 ? (aKind.x > 1.5 ? 3.2 : 1.45) : 0.5' : '0.6'}; else thick *= 1.0 - 0.55 * aBlade.y;
 across *= thick;
 objectNormal = normalize(vec3(sweep.x / max(len, 0.01) * 0.9 + dir.x * 0.3, 0.9, sweep.y / max(len, 0.01) * 0.9 + dir.y * 0.3));
 vec3 canopy = prairieColor(deep, n1, n2, n3);
