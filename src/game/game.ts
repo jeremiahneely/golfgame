@@ -27,7 +27,9 @@ type State = 'plan' | 'swing' | 'strike' | 'flight' | 'rest' | 'walk' | 'done';
 /** What the game needs from the page around it. */
 export interface Shell { signal: AbortSignal; options: Options; display: Display;
   /** Goes back to the menus. `setup` opens them where a hole is chosen. */
-  leave(to: 'home' | 'setup'): void }
+  leave(to: 'home' | 'setup'): void;
+  /** Loads the course afresh and carries on, after the device took the graphics away. */
+  restart(course: string, start: Start): void }
 /** What to play: a new round, one left unfinished, or a single hole. Tees, golfer and conditions come from the options. */
 export type Start = 'round' | 'hole' | Round;
 interface ShotRecord { club: string; from: string; result: string; gained: number }
@@ -116,6 +118,8 @@ export class Game {
 
   /** True while the menus are up and the keys belong to them. */
   private away = true;
+  /** What would bring play back to the tee of this hole. */
+  get start(): Start { return this.round ? (this.round.scores.length < this.round.pins.length ? this.round : 'round') : 'hole'; }
   /** Starts play from the menus. */
   begin(start: Start): void {
     this.away = false;

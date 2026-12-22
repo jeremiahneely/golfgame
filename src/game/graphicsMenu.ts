@@ -5,7 +5,7 @@ import { el, segment } from '../menu/parts';
 export interface Display {
   readonly graphics: Graphics;
   /** The level this device gets on Auto. */
-  readonly auto: Quality;
+  auto: Quality;
   /** Remembers changed settings, and puts them on screen at once if a course is loaded. */
   apply: () => void;
   /** Frames a second over the last moment of play, or 0. */

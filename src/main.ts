@@ -5,7 +5,7 @@ import type { Sound } from './game/audio';
 import { Game, type Shell, type Start } from './game/game';
 import { CLUBS } from './physics/shot';
 import { loadCourse, loadShared, type Shared } from './render/assets';
-import { resolve, saveGraphics } from './render/graphics';
+import { QUALITIES, resolve, saveGraphics } from './render/graphics';
 import { WorldView } from './render/world';
 import { Sharpness } from './render/sharpness';
 
@@ -34,7 +34,7 @@ export async function play(id: string, start: Start, shell: Omit<Shell, 'signal'
 }
 
 async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, progress: (f: number) => void): Promise<NonNullable<typeof open>> {
-  const { display } = shell, { graphics, auto } = display;
+  const { display } = shell, { graphics } = display;
   const parts = [0, 0], show = (i: number) => (f: number) => { parts[i] = Math.max(parts[i], f); progress((parts[0] * 0.6 + parts[1] * 0.4) * 0.8); };
   heard = show(0); if (shared) void shared.then(() => heard(1), () => {});
   const [base, own] = await Promise.all([prepare(), loadCourse(id, show(1))]), assets = { ...base, ...own };
@@ -44,12 +44,12 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
 
   // A fresh canvas each time, because a graphics context cannot be handed on once it is let go.
   const old = document.getElementById('view')!, canvas = document.createElement('canvas'); canvas.id = 'view'; old.replaceWith(canvas);
-  const view = new WorldView(canvas, course, assets, resolve(graphics, auto));
+  const view = new WorldView(canvas, course, assets, resolve(graphics, display.auto));
   for (const o of await scenery(id, course)) view.scene.add(o);
   progress(0.96); await paint();
   const golfer: Golfer = new Golfer(assets.golfer, { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), cart = new Cart();
   for (const c of CLUBS) golfer.setup(c.id, c.loft);
-  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); view.actorsReady();
+  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); view.actorsReady(); view.parked = (o) => o === cart.group;
 
   const over = new AbortController(), { signal } = over;
   const game = new Game(course, view, canvas, golfer, cart, sound, { ...shell, signal });
@@ -58,29 +58,42 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
 
   const steady = () => new Sharpness((k) => { view.scaleResolution(k); resize(); });
   let sharpness = steady();
-  display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, auto)); view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter || !running; };
-  let shown = 0, last = 0, running = false, next = 0;
+  display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, display.auto)); view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter || !running; };
+  let shown = 0, last = 0, slow = 0, running = false, next = 0;
+  // Phones take the graphics memory back when they run short, or while the game is in the background. Start again, lighter.
+  let lost = false;
+  const again = () => {
+    if (!lost || document.hidden) return;
+    lost = false; if (graphics.preset === 'auto') display.auto = 'low';
+    const playing = running, start = game.start; close(); open = null; if (playing) shell.restart(id, start);
+  };
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; if (running) setTimeout(again, 300); else again(); }, { signal });
+  document.addEventListener('visibilitychange', again, { signal });
   const tick = (dt: number) => { game.update(dt); view.render(dt, game.wind); };
   const loop = (t: number) => {
-    if (signal.aborted || !running) return;
+    if (signal.aborted || lost || !running) return;
     const raw = (t - last) / 1000; last = t;
     tick(Math.min(0.05, Math.max(0.001, raw)));
     if (raw < 0.25) {
       if (graphics.sharp === 'auto') sharpness.frame(raw * 1000);
       display.fps = display.fps ? display.fps * 0.96 + 0.04 / Math.max(raw, 1e-3) : 1 / Math.max(raw, 1e-3);
+      // Left to choose for itself, the game drops a level when a smaller picture was not enough. Phones saving power run at 30 on purpose.
+      slow = display.fps < 27 ? slow + raw : 0;
+      if (slow > 6 && graphics.preset === 'auto' && display.auto !== 'low') { slow = 0; display.auto = QUALITIES[QUALITIES.indexOf(display.auto) - 1]; display.apply(); }
       if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps`; }
     }
     next = requestAnimationFrame(loop);
   };
+  const close = () => { running = false; cancelAnimationFrame(next); over.abort(); sound.engine(null); view.dispose(); display.apply = () => saveGraphics(graphics); display.fps = 0; };
   const manual = query.has('manual'); if (manual) Object.assign(window, { golf: { game, view, course, tick } });
   return {
     id,
     begin: (start) => {
-      game.begin(start); resize(); meter.hidden = !graphics.meter; tick(0.016); document.body.classList.add('playing');
+      game.begin(start); resize(); meter.hidden = !graphics.meter; tick(0.016);
       if (!running) { running = true; last = performance.now(); if (!manual) next = requestAnimationFrame(loop); }
     },
-    pause: () => { running = false; cancelAnimationFrame(next); meter.hidden = true; sound.engine(null); sound.pause(); document.body.classList.remove('playing'); },
-    close: () => { running = false; over.abort(); sound.engine(null); view.dispose(); display.apply = () => saveGraphics(graphics); display.fps = 0; },
+    pause: () => { running = false; cancelAnimationFrame(next); meter.hidden = true; sound.engine(null); sound.pause(); },
+    close,
   };
 }
 

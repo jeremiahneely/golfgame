@@ -32,7 +32,7 @@ export class Cart {
       if (!parts.has(m)) parts.set(m, []); parts.get(m)!.push(q);
     };
     const tube = (pts: number[][], r: number, seg = 24) => new TubeGeometry(new CatmullRomCurve3(pts.map(([x, y, z]) => new Vector3(x, y, z)), false, 'catmullrom', 0.2), seg, r, 8);
-    const box = (w: number, h: number, d: number, r: number) => new RoundedBoxGeometry(w, h, d, 4, r);
+    const box = (w: number, h: number, d: number, r: number) => new RoundedBoxGeometry(w, h, d, r < 0.006 ? 1 : r < 0.02 ? 2 : 4, r);
 
     // Side view of the bodywork, drawn as z (right is the front) against y, then pulled out to full width.
     const arch = WHEEL + 0.055;

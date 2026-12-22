@@ -4,7 +4,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-export const WHITE = 0xe9e7df, SHUTTER = 0x1f3d2c, ROOF = 0x4a4d4b, GLASS = 0x18212a, BRICK = 0x8a4f3c, LAWN = 0x2f5a2a;
+export const WHITE = 0xe9e7df, SHUTTER = 0x1f3d2c, BLACK = 0x1b1c1e, ROOF = 0x4a4d4b, GLASS = 0x18212a, BRICK = 0x8a4f3c, LAWN = 0x2f5a2a;
 type Finish = 'matte' | 'glass' | 'stone';
 
 /**
@@ -14,6 +14,8 @@ type Finish = 'matte' | 'glass' | 'stone';
 export class Kit {
   private readonly parts: Record<Finish, BufferGeometry[]> = { matte: [], glass: [], stone: [] };
   private place = new Matrix4();
+  /** Paint for the shutters of the windows that follow. */
+  shutter = SHUTTER;
 
   /** Moves to a spot on the course. `angle` turns the front counter-clockwise from facing +z, in radians. */
   at(x: number, y: number, z: number, angle: number): this { this.place = new Matrix4().makeRotationY(angle).setPosition(x, y, z); return this; }
@@ -70,7 +72,7 @@ export class Kit {
     this.box(l - 0.09, r + 0.09, y - 0.09, y + h + 0.12, z - 0.02, z + 0.035).box(l, r, y, y + h, z, z + 0.05, GLASS, 'glass');
     for (let i = 1; i < bars[0]; i++) this.box(l + (w * i) / bars[0] - 0.02, l + (w * i) / bars[0] + 0.02, y, y + h, z, z + 0.07);
     for (let i = 1; i < bars[1]; i++) this.box(l, r, y + (h * i) / bars[1] - 0.018, y + (h * i) / bars[1] + 0.018, z, z + 0.07);
-    if (shutters) for (const s of [l - 0.1 - w * 0.42, r + 0.1]) this.box(s, s + w * 0.42, y - 0.05, y + h + 0.05, z, z + 0.06, SHUTTER);
+    if (shutters) for (const s of [l - 0.1 - w * 0.42, r + 0.1]) this.box(s, s + w * 0.42, y - 0.05, y + h + 0.05, z, z + 0.06, this.shutter);
     return this;
   }
   /** The same windows on all four sides of a `w` by `d` house. */

@@ -100,6 +100,8 @@ export class WorldView {
 
   /** Adds something that moves. `size` is the width in metres its shadow map covers, centred `lift` above its origin. */
   addActor(o: Object3D, size: number, lift: number): void { this.scene.add(o); this.actorShadows.add(o, size, lift); }
+  /** Tells which of the moving things are standing still in one shape. */
+  parked: (o: Object3D) => boolean = () => false;
   /** Call once every actor is in. */
   actorsReady(): void { this.actorShadows.install(this.scene); }
 
@@ -182,7 +184,7 @@ export class WorldView {
     this.bakeShadows();
     this.trees.update(cam.position, this.time);
     this.actorShadows.cloud.x = this.time * 3.1; this.actorShadows.cloud.y = this.time * 1.4;
-    this.actorShadows.render(this.renderer, this.scene);
+    this.actorShadows.render(this.renderer, this.scene, cam.position, this.parked);
     this.grass.update(cam, cam.position, this.time, true);
     // Phones redraw the reflection every other frame.
     this.water.update(this.renderer, this.scene, cam, this.time, this.settings.mirror < 1000 && this.frame++ % 2 === 1);

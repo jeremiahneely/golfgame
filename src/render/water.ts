@@ -37,7 +37,7 @@ export class Water {
       fragmentShader: /* glsl */`
         #include <common>
         #include <fog_pars_fragment>
-        uniform sampler2D uReflection, uRipple, uFieldA, uNoise; uniform vec4 uArea, uRing; uniform float uTime;
+        uniform sampler2D uReflection, uRipple, uFieldA, uNoise; uniform vec4 uArea, uRing; uniform float uTime, uStill;
         uniform vec3 uSun, uSunColor, uDeep, uMud; varying vec4 vMirror; varying vec3 vWorld;
         void main() {
           vec2 p = vWorld.xz; vec3 toEye = cameraPosition - vWorld; float dist = length(toEye); vec3 v = toEye / dist;
@@ -46,7 +46,7 @@ export class Water {
           vec3 a = texture2D(uRipple, p / 2.3 + uTime * vec2(0.031, 0.017)).xyz * 2.0 - 1.0;
           vec3 b = texture2D(uRipple, p / 5.9 - uTime * vec2(0.014, 0.022)).xyz * 2.0 - 1.0;
           vec3 d = texture2D(uRipple, p / 0.8 + uTime * vec2(-0.05, 0.04)).xyz * 2.0 - 1.0;
-          float calm = (0.10 + 0.32 * smoothstep(0.3, 0.75, gust)) / (1.0 + dist * 0.004);
+          float calm = (0.10 + 0.32 * smoothstep(0.3, 0.75, gust)) / (1.0 + dist * 0.004) * mix(1.0, 0.3, uStill);
           vec2 tilt = (a.xy + b.xy * 1.2 + d.xy * 0.45 / (1.0 + dist * 0.1)) * calm;
           vec2 away = p - uRing.xy; float rr = length(away), age = uTime - uRing.z;
           float wave = sin((rr - age * 1.5) * 11.0) * exp(-abs(rr - age * 1.5) * 1.6) * exp(-age * 0.8) * uRing.w * step(0.0, age);
@@ -58,7 +58,7 @@ export class Water {
           vec3 sky = texture2D(uReflection, clamp(uv, 0.002, 0.998)).rgb;
           // Waves too small to draw still tip the surface, and far water mirrors higher, darker sky.
           float rough = smoothstep(8.0, 90.0, dist); sky = mix(sky, texture2D(uReflection, clamp(uv + vec2(0.0, 0.10 * rough), 0.002, 0.998)).rgb, 0.5);
-          sky *= mix(vec3(1.0), vec3(0.74, 0.92, 1.1), 0.35 + 0.5 * rough); sky *= 1.0 - rough * (0.16 + 0.34 * smoothstep(0.35, 0.8, gust + (a.x + b.y) * 0.5));
+          sky *= mix(vec3(1.0), vec3(0.74, 0.92, 1.1), (0.35 + 0.5 * rough) * (1.0 - uStill)) * mix(vec3(1.0), vec3(0.24, 0.235, 0.15), uStill); sky *= 1.0 - rough * (0.16 + 0.34 * smoothstep(0.35, 0.8, gust + (a.x + b.y) * 0.5));
           vec3 body = mix(uMud, uDeep, smoothstep(0.0, 3.5, depth));
           vec3 h = normalize(v + uSun);
           float glint = pow(max(dot(n, h), 0.0), 420.0) * 26.0;
@@ -71,7 +71,7 @@ export class Water {
         }`,
     });
     Object.assign(material.uniforms, {
-      uReflection: { value: this.target.texture }, uRipple: { value: normals }, uMirror: { value: this.matrix }, uTime: this.time, uRing: this.ring,
+      uReflection: { value: this.target.texture }, uRipple: { value: normals }, uMirror: { value: this.matrix }, uTime: this.time, uStill: { value: course.data.look?.stillWater ? 1 : 0 }, uRing: this.ring,
       uFieldA: ground.uFieldA, uNoise: ground.uNoise, uArea: ground.uArea,
     });
     for (const pond of ponds) {

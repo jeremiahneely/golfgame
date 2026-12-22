@@ -52,7 +52,7 @@ const PLAIN = new WeakMap<MeshStandardMaterial, { own: MeshStandardMaterial['onB
 
 export class ActorShadows {
   private readonly target: WebGLRenderTarget;
-  private readonly slots: { object: Object3D; size: number; lift: number; camera: OrthographicCamera }[] = [];
+  private readonly slots: { object: Object3D; size: number; lift: number; camera: OrthographicCamera; drawn: Matrix4 }[] = [];
   private readonly uniforms: Record<string, IUniform>;
   /** Drift of the clouds in x and z, how dark their shadows are, and the distance at which they start. */
   readonly cloud = new Vector4(0, 0, 0.62, 70);
@@ -78,10 +78,10 @@ export class ActorShadows {
     const layer = LAYER + this.slots.length, camera = new OrthographicCamera(-size / 2, size / 2, size / 2, -size / 2, 0, DEPTH);
     camera.layers.set(layer);
     object.traverse((o) => { if (o instanceof Mesh && o.castShadow) { o.layers.enable(layer); o.castShadow = false; } });
-    this.slots.push({ object, size, lift, camera });
+    this.slots.push({ object, size, lift, camera, drawn: new Matrix4().makeScale(0, 0, 0) });
   }
 
-  resize(resolution: number): void { this.resolution = resolution; this.target.setSize(resolution * SLOTS, resolution); }
+  resize(resolution: number): void { this.resolution = resolution; this.target.setSize(resolution * SLOTS, resolution); for (const s of this.slots) s.drawn.makeScale(0, 0, 0); }
 
   /** Teaches every lit material in the scene to read these maps. */
   install(root: Object3D): void {
@@ -104,19 +104,24 @@ export class ActorShadows {
     });
   }
 
-  render(renderer: WebGLRenderer, scene: Scene): void {
+  /** `parked` tells which things keep their shape while they stand still, so that their shadow is drawn once. */
+  render(renderer: WebGLRenderer, scene: Scene, eye: Vector3, parked: (o: Object3D) => boolean): void {
     const target = renderer.getRenderTarget(), auto = renderer.autoClear, color = renderer.getClearColor(new Color()), alpha = renderer.getClearAlpha(), bake = renderer.shadowMap.needsUpdate;
     renderer.autoClear = false; renderer.setClearColor(0xffffff, 1); renderer.shadowMap.needsUpdate = false;
-    this.target.viewport.set(0, 0, this.target.width, this.target.height); renderer.setRenderTarget(this.target); renderer.clear();
     scene.overrideMaterial = this.depth;
     this.slots.forEach((s, i) => {
-      (this.uniforms.uActorInfo.value[i] as Vector4).set(s.object.visible ? 1 : 0, 1 / this.resolution, 0.03 / DEPTH, 0);
-      if (!s.object.visible) return;
+      // From this far off the shadow is a pixel or two.
+      const seen = s.object.visible && s.object.position.distanceToSquared(eye) < 140 ** 2;
+      (this.uniforms.uActorInfo.value[i] as Vector4).set(seen ? 1 : 0, 1 / this.resolution, 0.03 / DEPTH, 0);
+      if (!seen) return;
+      s.object.updateWorldMatrix(true, false);
+      if (parked(s.object) && s.drawn.equals(s.object.matrixWorld)) return;
+      s.drawn.copy(s.object.matrixWorld);
       const c = s.camera, at = s.object.getWorldPosition(new Vector3()); at.y += s.lift;
       c.position.copy(at).addScaledVector(this.sun, DEPTH / 2); c.lookAt(at); c.updateMatrixWorld();
       const k = 2 / s.size;
       (this.uniforms.uActorMatrix.value[i] as Matrix4).makeScale(k, k, -2 / DEPTH).setPosition(0, 0, -1).multiply(c.matrixWorldInverse).premultiply(this.bias);
-      this.target.viewport.set(i * this.resolution, 0, this.resolution, this.resolution); renderer.setRenderTarget(this.target);
+      this.target.viewport.set(i * this.resolution, 0, this.resolution, this.resolution); this.target.scissor.copy(this.target.viewport); this.target.scissorTest = true; renderer.setRenderTarget(this.target); renderer.clear();
       renderer.render(scene, c);
     });
     scene.overrideMaterial = null;

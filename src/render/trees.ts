@@ -1,7 +1,5 @@
 import {
-  Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial,
-  OrthographicCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, UnsignedByteType, Vector3, WebGLRenderTarget, ShaderChunk,
-  type IUniform, type Texture, type WebGLRenderer,
+  Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, UnsignedByteType, Vector3, WebGLRenderTarget, ShaderChunk, type IUniform, type Texture, type WebGLRenderer, BufferAttribute, NearestFilter, NoBlending,
 } from 'three';
 import type { Course, PlacedTree } from '../course/course';
 import { TREE_SPECS } from '../course/treeSpecs';
@@ -74,6 +72,7 @@ export class Trees {
         map: pine ? assets.tex.barkPine : assets.tex.barkOak, normalMap: pine ? assets.tex.barkPineNormal : assets.tex.barkOakNormal,
         color: pine ? 0xb8a594 : 0xa8a29a, roughness: 1,
       }), count);
+      if (m.barkTint) (bark.material as MeshStandardMaterial).color.multiply(new Color(...m.barkTint));
       for (const mesh of [leaves, bark]) { mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; this.group.add(mesh); }
       this.near.push({ leaves, bark });
     });
@@ -124,10 +123,12 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
   /** Photographs each model from eight sides into two atlases: colour, and surface direction with depth. */
   private bakeCards(renderer: WebGLRenderer, assets: Assets): { color: Texture; normal: Texture } {
     const cell = this.cell;
-    const target = () => new WebGLRenderTarget(VIEWS * cell, this.kinds.length * cell, {
-      type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, samples: 4,
-    });
+    const target = () => new WebGLRenderTarget(VIEWS * cell, this.kinds.length * cell, { type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, depthBuffer: false });
     const color = target(), normal = target();
+    // Each picture is taken in a small smoothed frame and copied over. Smoothing the whole atlas at once would take over a gigabyte.
+    const film = new WebGLRenderTarget(cell, cell, { type: UnsignedByteType, minFilter: NearestFilter, magFilter: NearestFilter, samples: 4 });
+    const print = new Mesh(new PlaneGeometry(2, 2), new ShaderMaterial({ uniforms: { uFrom: { value: film.texture } }, blending: NoBlending, depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'uniform sampler2D uFrom; varying vec2 vUv; void main(){ gl_FragColor = texture2D(uFrom, vUv); }' }));
+    print.frustumCulled = false;
     const shader = (mode: 'color' | 'normal', map: Texture, leaf: boolean, tint: Color, size: number) => new ShaderMaterial({
       side: DoubleSide, uniforms: { uMap: { value: map }, uTint: { value: tint }, uSize: { value: size } },
       vertexShader: 'attribute float ao; varying vec2 vUv2; varying vec3 vN; varying float vAo, vDeep; void main(){ vUv2=uv; vDeep=-(modelViewMatrix*vec4(position,1.0)).z; vN=normal; vAo=ao; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
@@ -140,14 +141,12 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
     const prevTarget = renderer.getRenderTarget(), prevClear = renderer.getClearColor(new Color()), prevAlpha = renderer.getClearAlpha();
     const autoClear = renderer.autoClear; renderer.autoClear = false;
     for (const [mode, rt] of [['color', color], ['normal', normal]] as const) {
-      renderer.setRenderTarget(rt);
       renderer.setClearColor(0x000000, 0);
-      renderer.clear();
       this.kinds.forEach((kind, row) => {
         const m = this.models[kind]!;
         const pine = m.trunk === 'pine';
         const parts = [
-          new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56), frame(m))),
+          new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56).multiply(new Color(...m.barkTint ?? [1, 1, 1])), frame(m))),
           new Mesh(m.leaves, shader(mode, leafMap(m, assets), true, leafTint(m), frame(m))),
         ];
         scene.add(...parts);
@@ -156,14 +155,16 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
         for (let v = 0; v < VIEWS; v++) {
           const a = (v / VIEWS) * Math.PI * 2;
           camera.position.set(Math.sin(a) * 60, 0, Math.cos(a) * 60); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
-          rt.viewport.set(v * cell, row * cell, cell, cell); rt.scissor.set(v * cell, row * cell, cell, cell); rt.scissorTest = true;
-          renderer.setRenderTarget(rt);
-          renderer.render(scene, camera);
+          renderer.setRenderTarget(film); renderer.clear(); renderer.render(scene, camera);
+          // The smaller copies are made once, with the last picture.
+          rt.texture.generateMipmaps = row === this.kinds.length - 1 && v === VIEWS - 1;
+          rt.viewport.set(v * cell, row * cell, cell, cell); renderer.setRenderTarget(rt); renderer.render(print, camera);
         }
         scene.remove(...parts);
         for (const p of parts) (p.material as ShaderMaterial).dispose();
       });
     }
+    film.dispose(); print.geometry.dispose(); print.material.dispose();
     renderer.autoClear = autoClear; renderer.setRenderTarget(prevTarget); renderer.setClearColor(prevClear, prevAlpha);
     return { color: color.texture, normal: normal.texture };
   }
@@ -257,13 +258,16 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
     }
     this.near.forEach((n, i) => {
       if (!n) return;
-      for (const m of [n.leaves, n.bark]) { m.count = counts[i]; m.visible = counts[i] > 0; m.instanceMatrix.needsUpdate = true; }
-      if (n.leaves.instanceColor) n.leaves.instanceColor.needsUpdate = true;
+      for (const m of [n.leaves, n.bark]) { m.count = counts[i]; m.visible = counts[i] > 0; send(m.instanceMatrix, counts[i]); }
+      if (n.leaves.instanceColor) send(n.leaves.instanceColor, counts[i]);
     });
-    this.cards.count = far; card.needsUpdate = root.needsUpdate = true;
+    this.cards.count = far; send(card, far); send(root, far);
   }
 }
 const TINT = new Color();
+
+/** Uploads only the entries in use. */
+export function send(a: BufferAttribute, count: number): void { a.clearUpdateRanges(); if (!count) return; a.addUpdateRange(0, count * a.itemSize); a.needsUpdate = true; }
 
 /** Street and garden trees for the neighbourhood past the surveyed ground. */
 function townTrees(course: Course, assets: Assets): PlacedTree[] {

@@ -41,6 +41,10 @@ export interface Look {
   /** False where the banks and far corners stay green. */
   native?: boolean;
   reeds?: boolean; birds?: boolean;
+  /** Colours of the cloth and the stick in the hole, as #rrggbb. */
+  flag?: string; stick?: string;
+  /** True for a shaded creek, dark and hardly rippled. */
+  stillWater?: boolean;
   /** True where the land just past the surveyed ground is dry too, not more golf course. */
   bareEdge?: boolean;
   /** Species ids for trees beyond the surveyed ground. */

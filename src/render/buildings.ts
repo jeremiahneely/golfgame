@@ -43,16 +43,19 @@ const dot = (a: P3, b: P3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], l
 const WALLS = { desert: ['#cbb391', '#c2a27c', '#d6c6a8', '#b8946f', '#d9cdb8', '#c7ab8c', '#bfa58a'], woods: ['#e9e6dc', '#d8d4c6', '#c9bfa8', '#a9a493', '#8d8577'] };
 const ROOFS = { desert: ['#8a6a55', '#7b6a5e', '#94765c', '#6f6259', '#9a6a50'], woods: ['#5a5550', '#4b4a49', '#6a5d50', '#59605f'] };
 
+const BLOCK = 220;
 /** Everything built near the holes: houses and clubhouses from their mapped outlines, bridges, and tunnels under roads. */
 export function createBuildings(course: Course): Group {
-  const f = new Faces(), random = rng(11), region = course.data.look?.region ?? 'desert', pick = (l: string[]) => l[(random() * l.length) | 0];
+  // Kept in blocks of land, so that what is out of view costs nothing.
+  const blocks = new Map<string, Faces>(), block = ([x, z]: Point): Faces => { const k = `${Math.round(x / BLOCK)},${Math.round(z / BLOCK)}`; let f = blocks.get(k); if (!f) blocks.set(k, f = new Faces()); return f; };
+  const random = rng(11), region = course.data.look?.region ?? 'desert', pick = (l: string[]) => l[(random() * l.length) | 0];
   for (const b of course.data.buildings) {
     const wall = new Color(b.wall ?? pick(WALLS[region])), roof = new Color(b.roofColour ?? (b.roof === 'flat' ? '#a39a8c' : pick(ROOFS[region]))), trim = new Color(b.trim ?? (region === 'desert' ? '#6d5844' : '#f1efe8'));
-    if (!b.hidden) raise(f, course, b, wall, roof, trim, random);
+    if (!b.hidden) raise(block(b.outline[0]), course, b, wall, roof, trim, random);
   }
-  for (const d of course.data.decks) if (!d.hidden) span(f, course, d);
-  const group = new Group(); if (!f.pos.length) return group;
-  const mesh = new Mesh(f.geometry(), builtMaterial()); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
+  for (const d of course.data.decks) if (!d.hidden) span(block(d.line[0]), course, d);
+  const group = new Group(), material = builtMaterial();
+  for (const f of blocks.values()) if (f.pos.length) { const mesh = new Mesh(f.geometry(), material); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); }
   return group;
 }
 
@@ -116,9 +119,11 @@ function raise(f: Faces, course: Course, b: BuildingData, wall: Color, roof: Col
   if (convex) return;
   // An outline with corners turning in: cut the plan into small pieces, each belonging to its nearest wall.
   const nearest = (q: Point): number => { let best = 0, m = Infinity; p.forEach((a, i) => { const c = p[(i + 1) % n], ex = c[0] - a[0], ez = c[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * ex + (q[1] - a[1]) * ez) / (ex * ex + ez * ez))), d = Math.hypot(q[0] - a[0] - ex * t, q[1] - a[1] - ez * t); if (d < m) { m = d; best = i; } }); return best; };
+  // Pieces grow with the roof, or a clubhouse would take as many as a street of houses.
+  const fine = Math.max(0.75, Math.sqrt(Math.abs(ShapeUtils.area(p.map(([x, z]) => new Vector2(x, z))))) / 16);
   const cut = (a: Point, b2: Point, c: Point): void => {
     const e = [dist(a, b2), dist(b2, c), dist(c, a)], long = Math.max(...e);
-    if (long > 0.75) { const m = e.indexOf(long), q = [a, b2, c], s = q[m], t = q[(m + 1) % 3], o = q[(m + 2) % 3], h: Point = [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2]; cut(s, h, o); cut(h, t, o); return; }
+    if (long > fine) { const m = e.indexOf(long), q = [a, b2, c], s = q[m], t = q[(m + 1) % 3], o = q[(m + 2) % 3], h: Point = [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2]; cut(s, h, o); cut(h, t, o); return; }
     const i = nearest([(a[0] + b2[0] + c[0]) / 3, (a[1] + b2[1] + c[1]) / 3]), o = p[i], k = inward(o, p[(i + 1) % n]), q = [a, b2, c];
     f.tri(...(q.map((s): P3 => [s[0], y(Math.max(0, signedDistance(poly, s[0], s[1]))), s[1]]) as [P3, P3, P3]), normals[i], roof, SHINGLE, q.map((s): [number, number] => [(s[0] - o[0]) * -k[1] + (s[1] - o[1]) * k[0], (s[0] - o[0]) * k[0] + (s[1] - o[1]) * k[1]]));
   };

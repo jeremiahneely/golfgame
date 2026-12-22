@@ -21,7 +21,7 @@ const menu = new Menu({ options, display }, async (id, start, progress) => {
   // Browsers only let sound start from a tap, so this comes before anything slow.
   sound.unlock();
   const { play, pause } = await engine();
-  await play(id, start, { options, display, leave: (to) => { pause(); menu.open(to === 'setup' ? 'setup' : 'home'); } }, sound, progress);
+  await play(id, start, { options, display, leave: (to) => { pause(); menu.open(to === 'setup' ? 'setup' : 'home'); }, restart: (again, from) => { void menu.play(again, from); } }, sound, progress);
 }, (muted) => sound.setMuted(muted));
 
 if (course && query.has('manual')) {

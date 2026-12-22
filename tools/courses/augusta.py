@@ -35,7 +35,7 @@ COURSE = dict(
     teeNames=['Masters', 'Members'], stimp=12.5,
     species=[['loblolly-a', 'loblolly-b'], ['loblolly-c'], ['magnolia'], ['hardwood-a', 'hardwood-b'], ['live-oak'], ['dogwood'], ['azalea-pink'], ['azalea-magenta'], ['azalea-white']],
     treeSets=['trees-georgia'],
-    look=dict(region='woods', sand='#f4f1ea', native=False, reeds=False, farTrees=['loblolly-a', 'loblolly-b', 'hardwood-a', 'loblolly-c']),
+    look=dict(region='woods', sand='#f4f1ea', native=False, reeds=False, flag='#f2c81a', stick='#f0cf3a', stillWater=True, farTrees=['loblolly-a', 'loblolly-b', 'hardwood-a', 'loblolly-c']),
     credits='Elevation and trees: USGS 3DEP. Course outlines, paths and buildings: © OpenStreetMap contributors, Overture Maps Foundation. Horizon: Terrain Tiles, AWS.',
 )
 
