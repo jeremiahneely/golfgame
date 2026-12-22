@@ -52,7 +52,7 @@ export class Body {
       this.group.add(m); this.meshes.push(m);
       if (['cap', 'hair', 'eyes', 'brows', 'lashes', 'collar'].includes(name)) this.headParts.push(m);
     }
-    if (look) this.bones.head.add(...headwear(look, this.rest.head.head));
+    if (look) for (const o of headwear(look, this.rest.head.head)) this.bones.head.add(o);
   }
   private readonly clean = new Map<MeshStandardMaterial, Color>();
   soot(k: number): void {
@@ -173,7 +173,7 @@ function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: nu
 vec2 knit = (texture2D(uKnit, vCloth * ${weave.toFixed(1)}).xy * 2.0 - 1.0) * (1.0 - smoothstep(1.0, 5.0, length(vViewPosition)));
 float threads = max(fwidth(vCloth.x), fwidth(vCloth.y)) * ${weave.toFixed(1)} * 8.0;
 normal = normalize(normal + vec3(knit * 0.11 * (1.0 - smoothstep(0.14, 0.5, threads)), 0.0));
-${kind === 'plain' ? '' : `float fold = ${kind}Height(vRest);
+${kind === 'plain' ? '' : `float fold = ${kind}Height(vRest)${look ? ' * clothed' : ''};
 vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), rx = cross(py, normal), ry = cross(normal, px); float area = dot(px, rx);
 vec3 slope = sign(area) * (dFdx(fold) * rx + dFdy(fold) * ry);
 normal = normalize(abs(area) * normal - slope);`}`)

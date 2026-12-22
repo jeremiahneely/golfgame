@@ -21,7 +21,7 @@ export interface Look {
   shoes: number;
 }
 
-const SKIN = [0xffffff, 0xf6dfd0, 0xe9c4a4, 0xd2a27c, 0xa87853, 0x7d5438, 0x5d3d2a];
+const SKIN = [0xffffff, 0xf6dfd0, 0xeccfb4, 0xd8b090, 0xb98e6c, 0x9a7254, 0x836047];
 const HAIR = [0xb39b81, 0x6a4a33, 0x3b2a20, 0x2a2320, 0xe6cf9e, 0xc8c6c2, 0xf0efec, 0xa8583a];
 const SHIRTS: readonly [number, number][] = [[0xf4f2ea, 0x23364f], [0xb9322c, 0xf4efe2], [0x23364f, 0xe8e4d8], [0xe8c04a, 0x2b2b30], [0x7fb0d6, 0xf6f4ee], [0x2f6b4a, 0xf0e8d2], [0xe58aa0, 0xfbf6f0], [0x38383e, 0xc7cbd0], [0xe8703a, 0xfaf3e6], [0x8a78b8, 0xf4f0fa], [0x9fd0b8, 0x2c4a58], [0x6d1f2e, 0xe9d6b2]];
 const TROUSERS = [0xc9b58e, 0xe9e5da, 0x2a3140, 0x6d7278, 0x8a7a5e, 0x3f4a3c, 0xd9cfc0, 0x1f2024];
@@ -36,7 +36,7 @@ export function lookFor(seed: number): Look {
   const pattern = r() < 0.4 ? 0 : 1 + ((r() * 4) | 0), sleeve = r();
   return {
     name: one(woman ? WOMEN : MEN), woman, tall: (woman ? 0.93 : 0.985) + 0.055 * (r() * 2 - 1), belly: woman ? r() * 0.25 : r() ** 1.6,
-    skin: tone, hair: old ? one([HAIR[5], HAIR[6]]) : dark ? HAIR[3] : one(HAIR.slice(0, 5).concat(HAIR[7])), beard: !woman && r() < 0.38 ? 0.45 + r() * 0.55 : 0,
+    skin: tone, hair: old ? one([HAIR[5], HAIR[6]]) : dark ? HAIR[3] : one(HAIR.slice(0, 5).concat(HAIR[7])), beard: !woman && r() < 0.38 ? (old ? 0.3 : 0.45) + r() * (old ? 0.25 : 0.5) : 0,
     hat: k < 0.62 ? 'cap' : k < 0.8 ? 'bucket' : 'straw', hatColour: one(HATS), glasses: r() < 0.42,
     shirt, trim, pattern, sleeve: sleeve < 0.66 ? null : sleeve < 0.83 ? 0xf2f2f0 : 0x1f2228,
     trousers: one(TROUSERS), plaid: !woman && r() < 0.14, shoes: one([0xffffff, 0xffffff, 0x5a4636, 0x35363a]),

@@ -121,11 +121,11 @@ export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
   if (look) skin.color.multiply(new Color(look.skin));
   // Warm wrap at the light terminator. Keep the actor shadow over the face.
   const beard = { value: look?.beard ?? 0 }, stubble = { value: new Color(look?.hair ?? 0).multiplyScalar(.55) };
-  if (look) skin.customProgramCacheKey = () => 'skin-other';
+  if (look) skin.customProgramCacheKey = () => `skin-other${look.hat === 'cap'}`;
   skin.onBeforeCompile = (s) => {
     if (look) {
       Object.assign(s.uniforms, { uBeard: beard, uStubble: stubble });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = position;');
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvFace = position;${look.hat === 'cap' ? '' : ' { float under = smoothstep(1.758, 1.785, position.y); transformed.xz = mix(transformed.xz, vec2(0.0, 0.05), 0.2 * under); }'}`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uBeard; uniform vec3 uStubble;').replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
         {
           // Millimetres. Jaw, chin and upper lip, clear of the mouth.
@@ -133,7 +133,7 @@ export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
           float jaw = smoothstep(top + 9.0, top - 5.0, f.y) * smoothstep(1600.0, 1624.0, f.y) * smoothstep(40.0, 70.0, f.z);
           float lip = smoothstep(30.0, 22.0, a) * smoothstep(1676.0, 1680.0, f.y) * smoothstep(1691.0, 1685.0, f.y) * step(110.0, f.z);
           float mouth = smoothstep(27.0, 20.0, a) * smoothstep(1660.0, 1664.0, f.y) * smoothstep(1680.0, 1675.0, f.y);
-          float grain = 0.72 + 0.28 * fract(sin(dot(floor(f.xy * 1.4), vec2(12.9898, 78.233))) * 43758.5453);
+          float grain = 0.72 + 0.28 * fract(sin(dot(floor(f.xyz.xy * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
           diffuseColor.rgb = mix(diffuseColor.rgb, uStubble, clamp(max(jaw, lip) * (1.0 - mouth), 0.0, 1.0) * uBeard * grain);
         }`);
     }
