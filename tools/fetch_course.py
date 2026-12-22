@@ -315,6 +315,8 @@ for (z, x), h, radius in zip(spots, tall, sizes):
     x, z, r = clear_of_drives(x, z, min(radius, 7))
     if carpets is not None and carpets.contains(shapely.Point(x, z)): continue
     kind = config.species(x, z, h, r, solid) if hasattr(config, 'species') else int(solid > .62)
+    # An evergreen's low branches stop short of the carpets, as they would where people putt.
+    if carpets is not None and kind == 1: r = max(1.6, min(r, carpets.distance(shapely.Point(x, z)) - .4))
     if kind is not None: trees.append([round(x, 1), round(z, 1), round(h, 1), round(r, 1), kind])
 # Trees a course lists itself may come from a photograph, so keep them off the grass, the paths and the roofs.
 taken = shapely.union_all([s_['poly'].buffer(1) for k in ('green', 'tee', 'bunker') for s_ in shapes[k]] + [shapely.Polygon(p['outline']) for p in ponds] + [shapely.LineString(p['line']).buffer(p['width'] / 2 + .6) for p in paths if p['width'] != 10]

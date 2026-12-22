@@ -42,6 +42,7 @@ Heights are metres above the ground at `toward`.
 | `teeNames` | Names of the tee sets, longest first. Any number; every hole needs that many tees |
 | `species`, `treeSets` | Which trees grow here, below |
 | `look` | `region` (`desert` or `woods`), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground) |
+| `mini` | A mini golf course, below |
 | `stimp` | Green speed on an ordinary day, 10 unless given |
 | `credits` | Replaces the credit line when the sources differ |
 
@@ -100,6 +101,18 @@ New species: bake them into their own `public/assets/<set>.json` and `.b64.txt`,
 
 A config that defines `plant(turf, built, hard, edge)` and `survey` (with `BOX` and `SHAPE`) has prairie. It gets rasters of the mapped turf, buildings and hard ground, and the outline of the property, and returns the grass height in metres, 0 where it is mown, and a list of thickets as `(x, z, radius)`. `prairie-dunes.py` is the example.
 `look=dict(region='prairie')` gives farmland on the horizon and painted houses. `windFrom` is the bearing the wind usually blows from, 245 if left out.
+
+## Mini golf
+`mini=dict(holes=[...], concrete=[...], datum=151)`. `concrete` lists outlines that are joined into one slab, and `datum` is the height that levels are given from, in metres. `little-miami.py` has a `carpet()` helper that measures along the yard instead of the frame. Each hole has:
+
+- `par`, `name` (may be empty), `outline`, `tee` and `cup`. Outlines must lie inside the concrete.
+- `level`: heights of the carpet at the tee and at the cup. It slopes evenly between them.
+- `rise`: (metres from the tee, extra height) pairs, for ramps and humps.
+- `line`: corners the first putt should aim for, when the cup is round a bend.
+- `rocks`: each `dict(at, size=[length, width], turn, height)`, with `turn` in degrees counter-clockwise from above.
+- `house`: a building with a way through, `kind` `house` or `arch`. `post`: a post to putt round.
+
+`npm test` fails if any hole can't be holed from its tee.
 
 ## HOLES
 

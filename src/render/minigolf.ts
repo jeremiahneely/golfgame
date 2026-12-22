@@ -8,7 +8,7 @@ import type { Point } from '../course/shapes';
 import { Kit } from '../courses/kit';
 import { HOLE_DEPTH, HOLE_RADIUS, rng } from '../physics/types';
 
-const BRICK = 0x9c5b45, PLASTER = 0xe6dfd0, TILE = 0x8e3b2c, WOOD = 0x6f5238, SIGN = 0x22382b, STONE = 0xd2cabc;
+const BRICK = 0x9c5b45, PLASTER = 0xe6dfd0, TILE = 0x8e3b2c, WOOD = 0x6f5238, SIGN = 0x22382b, STONE = 0xd2cabc, BOULDER = 0x857d70;
 /** Width of the brick edging round a carpet, and how far away the whole thing stops being drawn, in metres. */
 const EDGING = 0.13, RANGE = 260;
 
@@ -47,9 +47,14 @@ function concrete(mini: MiniGolf): Mesh {
   const [edge, ...inner] = mini.data.concrete.map((r) => dense(r, 0.6)), holes = [...inner, ...mini.lanes.map((l) => dense(l.data.outline, 0.6))], pos: number[] = [], uv: number[] = [], nor: number[] = [];
   const put = (x: number, y: number, z: number, n: readonly number[] = [0, 1, 0]) => { pos.push(x, y, z); uv.push((x + n[0] * y) / 1.7, (z + n[2] * y) / 1.7); nor.push(...n); };
   const all = [edge, ...holes].flat();
+  // Long triangles would cut under the dips and rises between carpets, so each is halved until its sides are short.
+  const lay = (a: Point, b: Point, c: Point): void => {
+    const e = [[a, b, c], [b, c, a], [c, a, b]].map(([p, q, r]) => ({ p, q, r, l: Math.hypot(p[0] - q[0], p[1] - q[1]) })).sort((x, y) => y.l - x.l)[0];
+    if (e.l > 1.4) { const m: Point = [(e.p[0] + e.q[0]) / 2, (e.p[1] + e.q[1]) / 2]; lay(e.p, m, e.r); lay(m, e.q, e.r); } else for (const p of [a, b, c]) put(p[0], mini.pad(...p), p[1]);
+  };
   for (const t of ShapeUtils.triangulateShape(edge.map((p) => new Vector2(...p)), holes.map((h) => h.map((p) => new Vector2(...p))))) {
     const [a, b, c] = t.map((i) => all[i]), up = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) < 0;
-    for (const p of up ? [a, b, c] : [a, c, b]) put(p[0], mini.pad(...p), p[1]);
+    if (up) lay(a, b, c); else lay(a, c, b);
   }
   // Its sides, down past the grass.
   for (const ring of [edge, ...inner]) ring.forEach((a, i) => {
@@ -125,15 +130,15 @@ function cup(kit: Kit, l: Lane): void {
 function furnish(kit: Kit, l: Lane): void {
   const d = l.data;
   for (const r of d.rocks) {
-    const rim = rockOutline(r), n = rim.length, y = l.height(...r.at) - 0.05, h = r.height + 0.05, random = rng(Math.round(r.height * 991) + n), g = new DodecahedronGeometry(1, 2), p = g.getAttribute('position'), uv = g.getAttribute('uv');
+    const rim = rockOutline(r), n = rim.length, y = l.height(...r.at) - 0.05, h = r.height + 0.05, random = rng(Math.round(r.height * 991) + n), g = new DodecahedronGeometry(1, 1), p = g.getAttribute('position');
     // A ball of stone, squeezed to the outline that balls bounce off.
     const bumps = Array.from({ length: 24 }, () => 0.94 + 0.1 * random());
     for (let i = 0; i < p.count; i++) {
       const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), a = ((Math.atan2(Z, X) / (Math.PI * 2)) * n + n * 2) % n, k = Math.floor(a), f = a - k, q = rim[k], s = rim[(k + 1) % n], ex = q[0] + (s[0] - q[0]) * f - r.at[0], ez = q[1] + (s[1] - q[1]) * f - r.at[1];
-      const flat = Math.hypot(X, Z), wide = Y < 0 ? 1 : Math.sqrt(Math.max(0, 1 - Y ** 2.6)), b = bumps[Math.abs(Math.round(X * 7 + Y * 13 + Z * 5)) % 24], w = (flat > 0.02 ? wide : 0) * (Y > 0.15 ? b : 1);
-      p.setXYZ(i, r.at[0] + ex * w, y + Math.max(0, Y) * h * (Y > 0.15 ? b : 1), r.at[1] + ez * w); uv.setXY(i, (X + Z * 0.6) * r.size[0], (Y + Z * 0.4) * r.height);
+      const flat = Math.hypot(X, Z), wide = Y < 0 ? 1 : Math.sqrt(Math.max(0, 1 - Y ** 4)), b = bumps[Math.abs(Math.round(X * 7 + Y * 13 + Z * 5)) % 24], w = (flat > 0.02 ? wide : 0) * (Y > 0.15 ? b : 1);
+      p.setXYZ(i, r.at[0] + ex * w, y + Math.max(0, Y) * h * (Y > 0.15 ? b : 1), r.at[1] + ez * w);
     }
-    g.computeVertexNormals(); kit.at(0, 0, 0, 0).add(g, STONE, 'stone');
+    g.computeVertexNormals(); kit.at(0, 0, 0, 0).add(g, BOULDER);
   }
   if (d.post) kit.at(d.post[0], l.height(...d.post), d.post[1], Math.atan2(-l.fx, -l.fz)).pole(0, 0, 0, 1.5, 0.05, WOOD, 10).box(-0.2, 0.2, 1.28, 1.6, -0.2, 0.2, TILE).hip(0.56, 0.56, 1.6, 1.82, 0, 0, SIGN);
   const h = d.house; if (!h) return;

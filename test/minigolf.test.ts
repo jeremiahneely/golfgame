@@ -1,13 +1,12 @@
-import { appendFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MOST_STROKES } from '../src/course/minigolf';
+import { MiniGame, loadMini, miniOver, saveMini } from '../src/game/minigolf';
+import type { Spot } from '../src/game/caddie';
 import { BallSim, stimpDeceleration } from '../src/physics/ball';
-import { PERFECT, PUTTER, SHOT_TYPES, judgeLie, puttLaunch, puttSpeed, runToRest } from '../src/physics/shot';
-import { BALL_RADIUS, HOLE_RADIUS, airDensity, type Conditions } from '../src/physics/types';
-import { Caddie, type Spot } from '../src/game/caddie';
+import { puttLaunch, puttSpeed, runToRest } from '../src/physics/shot';
+import { airDensity, type Conditions } from '../src/physics/types';
 import { COURSES, loadCourse } from './helpers';
 
-void HOLE_RADIUS; void PERFECT; void PUTTER; void SHOT_TYPES; void judgeLie; void Caddie;
 describe.runIf(COURSES.includes('little-miami'))('mini golf at Little Miami', () => {
   const course = loadCourse('little-miami'), mini = course.mini!;
   const cond: Conditions = { windX: 0, windZ: 0, stimp: course.data.stimp ?? 10, firmness: 0.5, airDensity: airDensity(150, 22) };
@@ -16,14 +15,48 @@ describe.runIf(COURSES.includes('little-miami'))('mini golf at Little Miami', ()
   };
   const heading = (a: Spot, b: Spot) => (Math.atan2(b.x - a.x, a.z - b.z) * 180) / Math.PI;
   const choose = (i: number) => { const h = mini.holes[i]; course.practise(h, h.pins[0]); };
-  it.each(mini.lanes.map((l, i) => [i + 1, l.data.par] as const))('hole %i can be holed', (n) => {
-    const i = n - 1; choose(i); const log: string[] = []; let ones = 0;
-    for (const at of mini.spots(i)) {
-      const toward = heading(at, mini.target(i, at)); const hits: string[] = [];
-      for (let off = -40; off <= 40; off += 1) for (const pace of [2, 3, 4.5, 6.5, 9, 12]) { const s = roll(at, toward + off, pace); if (s.mode === 'holed') { ones++; hits.push(`${off}/${pace}`); } }
-      log.push(hits.join(' '));
-    }
-    appendFileSync('/tmp/lm/ones.txt', `${n} ${ones} ${log.join(' | ')}\n`);
-    void MOST_STROKES; void BALL_RADIUS; expect(ones).toBeGreaterThan(0);
+  const each = mini.lanes.map((_, i) => i + 1);
+
+  it('has eighteen holes', () => { expect(mini.holes.length).toBe(18); });
+
+  it.each(each)('hole %i can be holed in one', (n) => {
+    choose(n - 1);
+    const holed = () => { for (const at of mini.spots(n - 1)) { const toward = heading(at, mini.target(n - 1, at)); for (let off = 0; off <= 40; off++) for (const side of off ? [-off, off] : [0]) for (const pace of [4.5, 6.5, 9, 3, 12, 2]) if (roll(at, toward + side, pace).mode === 'holed') return true; } return false; };
+    expect(holed()).toBe(true);
+  });
+
+  it.each(each)('hole %i keeps a sensible putt on its carpet, whichever way it goes', (n) => {
+    choose(n - 1); const lane = mini.lanes[n - 1], at = mini.spots(n - 1)[0];
+    for (let aim = 0; aim < 360; aim += 24) { const s = roll(at, aim, 8); expect(s.mode === 'holed' || mini.lane(s.pos.x, s.pos.z) === lane, `aim ${aim}`).toBe(true); }
+  });
+
+  it('counts a penalty off the carpet, picks up at the limit and keeps score', () => {
+    const g = new MiniGame(mini); g.next(); const tee = g.spot(), away = { x: mini.maxX + 5, z: mini.maxZ + 5 };
+    expect(g.settle({ ...tee, holed: false }, 1)).toMatchObject({ strokes: 1, done: false, off: false, to: null });
+    expect(g.settle({ ...away, holed: false }, 1)).toMatchObject({ strokes: 2, done: false, off: true });
+    expect(g.settle({ ...tee, holed: false }, MOST_STROKES)).toMatchObject({ strokes: MOST_STROKES, done: true });
+    expect(g.settle({ ...tee, holed: true }, 2)).toMatchObject({ strokes: 2, done: true });
+    g.finish(3); expect(g.over).toBe(3 - g.pars[0]); g.next(); expect(g.at).toBe(1); expect(g.finished).toBe(false);
+    expect(miniOver([2, 3, 2], [1, 3])).toBe(-1);
+    const last = new MiniGame(mini, g.pars.slice(0, 17)); last.next(); last.finish(2); expect(last.finished).toBe(true); expect(last.over).toBe(2 - g.pars[17]);
+  });
+
+  it('offers three spots across each tee, all on the carpet', () => {
+    mini.lanes.forEach((l, i) => { const s = mini.spots(i); expect(s.length).toBe(3); for (const p of s) expect(mini.lane(p.x, p.z)).toBe(l); });
+  });
+
+  it('gives a free drop to a ball that stops inside the house', () => {
+    const i = mini.lanes.findIndex((l) => l.data.house?.kind === 'house'), l = mini.lanes[i], [x, z] = l.data.house!.at, to = mini.clear(i, { x, z });
+    expect(to).not.toBeNull(); expect(mini.lane(to!.x, to!.z)).toBe(l); expect(mini.clear(i, to!)).toBeNull();
+  });
+
+  it('keeps an unfinished game and nothing that makes no sense', () => {
+    const kept = new Map<string, string>(), was = globalThis.localStorage;
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } });
+    try {
+      saveMini('x', [2, 3]); expect(loadMini('x', 18)).toEqual({ mini: [2, 3] }); expect(loadMini('x', 2)).toBeNull();
+      kept.set('veeter-mini-x', '[2,99]'); expect(loadMini('x', 18)).toBeNull();
+      saveMini('x', null); expect(loadMini('x', 18)).toBeNull();
+    } finally { Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: was }); }
   });
 });

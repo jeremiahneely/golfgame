@@ -383,7 +383,7 @@ export class Game {
 
   private puttFacts(): { label: string; value: string }[] {
     const c = this.course, rise = (c.height(c.pin.x, c.pin.z) - c.height(this.ball.pos.x, this.ball.pos.z)) / 0.0254;
-    return [{ label: 'Hole', value: Math.abs(rise) < 0.5 ? 'level' : `${Math.abs(rise).toFixed(0)} in ${rise > 0 ? 'up' : 'down'}` }, { label: 'Green speed', value: String(this.cond.stimp) }];
+    return [{ label: 'Hole', value: Math.abs(rise) < 0.5 ? 'level' : `${Math.abs(rise).toFixed(0)} in ${rise > 0 ? 'up' : 'down'}` }, { label: this.mini ? 'Carpet speed' : 'Green speed', value: String(this.cond.stimp) }];
   }
 
   private refreshHeader(): void {
@@ -835,7 +835,7 @@ export class Game {
     const total = Math.hypot(this.landing.x - s.x, this.landing.z - s.z), gone = Math.hypot(p.x - s.x, p.z - s.z);
     const dir = total > 0.5 ? { x: (this.landing.x - s.x) / total, z: (this.landing.z - s.z) / total } : { x: 0, z: -1 };
     if (this.putting || total < 45) {
-      const lag = this.putting ? 3 : 5.5, up = this.putting ? 1.5 : 1.9, side = this.putting ? 0.75 : 0.6;
+      const a = (this.decision.aim * Math.PI) / 180, lag = this.putting ? this.rig.room(s, Math.sin(a), -Math.cos(a), 3, 0.75) : 5.5, up = this.putting ? 1.5 : 1.9, side = this.putting ? 0.75 : 0.6;
       const h = (this.decision.aim * Math.PI) / 180, k = Math.max(0, gone - 1.5) * 0.75;
       this.rig.want(s.x + Math.sin(h) * (k - lag) + Math.cos(h) * side, up, s.z - Math.cos(h) * (k - lag) + Math.sin(h) * side, { x: p.x, y: p.y + 0.1, z: p.z }, this.putting ? 44 : 46);
       this.rig.update(dt, 2.4, 6);

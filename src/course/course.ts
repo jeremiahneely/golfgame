@@ -212,7 +212,7 @@ export class Course implements World {
     for (let iz = Math.max(0, Math.floor((m.minZ - h.minZ) / h.cell)); iz < h.nz && h.minZ + iz * h.cell < m.maxZ; iz++) for (let ix = Math.max(0, Math.floor((m.minX - h.minX) / h.cell)); ix < h.nx && h.minX + ix * h.cell < m.maxX; ix++) {
       const x = h.minX + ix * h.cell, z = h.minZ + iz * h.cell, d = m.slab.bilinear(x, z), i = iz * h.nx + ix;
       if (d > -2.5) path.data[i] = Math.max(path.data[i], d / FINE);
-      if (d > -1.5) h.data[i] = Math.min(h.data[i], m.pad(x, z) - 0.06);
+      if (d > -1.5) h.data[i] = Math.min(h.data[i], m.pad(x, z) - 0.12);
     }
   }
 
