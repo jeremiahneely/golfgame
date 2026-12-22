@@ -17,6 +17,8 @@ def polar(*at): return [(CENTRE[0] + r * math.cos(math.radians(a)), CENTRE[1] + 
 def disc(x, y, r): return [(x + r * math.cos(i * math.pi / 8), y + r * math.sin(i * math.pi / 8)) for i in range(16)]
 def picture(*at): return [(357030 + x * .365, 3897330 - y * .365) for x, y in at]
 
+def traced(*at): return [(357000 + x / 2, 3897550 - y / 2) for x, y in at]
+
 # (outline, roof height, kind). Kinds pick a facade: `hotel` has rows of room windows, `casino` is plain stucco,
 # `lodge` has a few deep windows, `porch` stands on columns, `wall` is a garden wall.
 BLOCKS = [
@@ -44,13 +46,15 @@ BLOCKS = [
     (picture((1532, 706), (1540, 696), (1583, 696), (1604, 708), (1614, 735), (1604, 735), (1590, 713), (1562, 703)), 1633.0, 'porch'),
     (disc(357601, 3897059, 5), 1639.5, 'lodge'),
 ]
-# Mapped buildings to raise as they are: name or centroid, height above the ground, kind. The first three are newer than
-# the lidar and their heights are estimates.
-MAPPED = [
-    ((357672, 3897043), 8.0, 'lodge'),    # Event Center
-    ((357692, 3897008), 6.0, 'lodge'),    # Green Reed Spa
-    ((357176, 3897118), 12.5, 'garage'),  # parking garage, four levels
-    ((357245, 3897197), 5.8, 'casino'), ((357061, 3897161), 9.7, 'casino'), ((357076, 3897224), 5.5, 'casino'),
-    ((357802, 3897307), 3.0, 'casino'),   # pump house
-    ((357151, 3896584), 5.1, 'lodge'), ((357138, 3896538), 4.6, 'lodge'), ((357184, 3896485), 8.5, 'lodge'), ((357165, 3896624), 5.5, 'porch'),
+# Newer than the lidar: outlines traced from the 2023 photograph and the map, heights above the ground estimated.
+NEWER = [
+    (arc(200, 224, -9, 8.5), 10.0, 'casino'),                # south wing
+    (arc(75, 190, 98, 163), 12.5, 'garage'),                 # parking garage, four levels
+    (traced((1298, 1005), (1362, 965), (1405, 1020), (1378, 1050), (1335, 1068)), 8.0, 'lodge'),                    # Event Center
+    (traced((1335, 1048), (1378, 1050), (1405, 1020), (1412, 1042), (1434, 1050), (1430, 1108), (1385, 1135), (1345, 1118), (1338, 1090)), 6.0, 'lodge'),  # Green Reed Spa
+    (disc(357677.5, 3897012.5, 9), 7.5, 'lodge'),
+    (traced((95, 722), (190, 782), (160, 822), (65, 765)), 9.7, 'casino'),
 ]
+# Spots inside the mapped outlines that the shapes above stand in for.
+REPLACED = [(357398, 3897130), (357605, 3897059), (357672, 3897043), (357692, 3897008), (357700, 3897037), (357176, 3897118), (357245, 3897197), (357061, 3897161), (357501, 3897121),
+            (357271, 3897056), (357243, 3897060), (357272, 3897130), (357117, 3897063), (357220, 3896970), (357203, 3896994), (357208, 3897036), (357263, 3896981)]

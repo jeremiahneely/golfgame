@@ -2,17 +2,16 @@
 
 The USGS 1 m elevation model is blank over the Pueblo of Sandia, so the ground is gridded here from the public
 point cloud NM_Albuquerque_2010 (about 1.6 ground points a square metre, flown after the course opened in 2005).
-The same scan records how brightly the ground reflects near infrared. Watered grass is bright and desert is dull,
-which shows exactly where the turf stops.
+Trees and shrubs have grown and been planted since, so they come from the 2023 aerial photograph instead.
 
 Everything works on 1 m cells over BOX, UTM 13N, rows running north to south.
 """
-import io, json, os, urllib.request
+import io, json, os, subprocess, sys, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-import laspy, numpy as np, rasterio.features, shapely
-from affine import Affine
+import laspy, numpy as np
+from PIL import Image
 from pyproj import Transformer
 from scipy import ndimage as nd
 
@@ -52,8 +51,6 @@ def points():
         return P
     return _cached('points', make)
 
-def _cells(P): return (N - P[:, 1]).astype(int).clip(0, SHAPE[0] - 1) * SHAPE[1] + (P[:, 0] - W).astype(int).clip(0, SHAPE[1] - 1)
-
 def _blur(a, s): return nd.gaussian_filter(a.astype(np.float32), s)
 
 def bare_ground():
@@ -75,36 +72,68 @@ def bare_ground():
         return out.astype(np.float32)
     return _cached('ground', make)
 
-def raster(polys):
-    """True in every cell whose centre is inside one of the polygons (UTM)."""
-    polys = [p for p in polys if not p.is_empty]
-    if not polys: return np.zeros(SHAPE, bool)
-    return rasterio.features.rasterize(polys, SHAPE, transform=Affine(1, 0, W, 0, -1, N)).astype(bool)
+# ---------------------------------------------------------------- the ground, put right where the scan is not enough
+def _grid(): return np.meshgrid(np.arange(W, E) + .5, N - np.arange(0, N - S) - .5)
 
-def outlines(mask, smallest, tolerance=.6):
-    out = []
-    for g, _ in rasterio.features.shapes(mask.astype(np.uint8), mask=mask, transform=Affine(1, 0, W, 0, -1, N)):
-        p = shapely.geometry.shape(g).buffer(0)
-        if p.area >= smallest: out.append(p.buffer(1.2).buffer(-1.2).simplify(tolerance))
-    return out
+def _along(x, y, a, b):
+    """How far each spot lies along and to the right of the line a-b."""
+    d = np.array(b, float) - a; l = np.hypot(*d); d /= l
+    return (x - a[0]) * d[0] + (y - a[1]) * d[1], (x - a[0]) * d[1] - (y - a[1]) * d[0], l
 
-def brightness():
+def ground(crossings, bank):
+    """Bare ground with the space under each road opened up, and the newer road's bank added.
+
+    `crossings` are (cart path from one mouth to the other, half the width to clear): between the mouths the ground runs
+    straight from one to the other, whatever its shape across. `bank` is dict(line, top, half): a bank raised to `top`
+    along `line`, flat for `half` either side, then falling one in two.
+    """
+    D = bare_ground().copy(); x, y = _grid()
+    grass = nd.gaussian_filter(lawn().astype(np.float32), 1) > .5
+    D = np.where(grass, nd.gaussian_filter(D, 1.4), D)  # evens out a few centimetres of scanner noise on mown ground
+    line, top = bank['line'], bank['top']
+    for i in range(1, len(line)):
+        t, off, l = _along(x, y, line[i - 1], line[i]); k = np.clip(t / l, 0, 1); h = top[i - 1] + (top[i] - top[i - 1]) * k
+        away = np.hypot(off, np.where(t < 0, t, np.where(t > l, t - l, 0)))
+        D = np.maximum(D, np.where(away < 60, h - np.maximum(0, away - bank['half']) / 2, -1e9))
+    for (a, b), half in crossings:
+        t, off, l = _along(x, y, a, b); d = (np.array(b, float) - a) / l
+        def at(s): return nd.map_coordinates(D0, [N - (a[1] + d[1] * s - d[0] * off) - .5, a[0] + d[0] * s + d[1] * off - W - .5], order=1, mode='nearest')
+        D0 = nd.gaussian_filter(bare_ground(), .8); inside = (t > 0) & (t < l) & (np.abs(off) < half)
+        D = np.where(inside, at(-.5) + (at(l + .5) - at(-.5)) * np.clip(t / l, 0, 1), D)
+    return D.astype(np.float32)
+
+# ---------------------------------------------------------------- what grows
+def _photo():
+    """Half a metre to the pixel over the box."""
+    out = CACHE / 'photo.png'
+    if not out.exists():
+        tool = Path(__file__).resolve().parent.parent / 'fetch_aerial.py'
+        subprocess.run([sys.executable, '-I', str(tool), 'NM_Alameda_20230714', '26913', *map(str, BOX), str(out)], check=True)
+    return np.asarray(Image.open(out).convert('RGB')).astype(np.float32)
+
+def _green(a, least):
+    """Lawns of at least `least` square metres, on the photograph's pixels."""
+    s = nd.uniform_filter(a, (3, 3, 1)); m = (s[..., 1] - s[..., 0] > 6) & (s[..., 1] - s[..., 2] > -5) & (s[..., 1] < 130)
+    m = nd.binary_closing(nd.binary_opening(m, iterations=3), iterations=3); labels, _ = nd.label(m)
+    return (np.bincount(labels.ravel()) >= least * 4)[labels] & m
+
+def lawn():
+    """Watered grass on 1 m cells."""
+    return _cached('lawn', lambda: _green(_photo(), 60)[::2, ::2])
+
+def plants():
+    """Trees and shrubs seen in the photograph as dark spots: easting, northing, crown radius, brightness (0 to 255)."""
+    RING = np.rint(np.hypot(*np.mgrid[-14:15, -14:15])).astype(int).clip(0, 14).ravel()
     def make():
-        P = points(); c = _cells(P); n = np.bincount(c, minlength=SHAPE[0] * SHAPE[1]).reshape(SHAPE); v = np.bincount(c, P[:, 4], SHAPE[0] * SHAPE[1]).reshape(SHAPE)
-        k = _blur(n > 0, 1.5); s = _blur(v / np.maximum(n, 1), 1.5) / np.maximum(k, 1e-3); s[k < .1] = 0
-        return s
-    return _cached('brightness', make)
-
-def turf(mown, kept, water, seeds):
-    """Where grass is watered. `mown` are fairways and greens, `kept` tees and bunkers, `seeds` the practice ground."""
-    s = brightness(); f, k, w = raster(mown), raster(kept), raster(water); seed = f | raster(kept) | raster(seeds)
-    def level(m): return _blur(np.where(m, s, 0), 45) / np.maximum(_blur(m, 45), 1e-6)
-    # Each flight strip has its own brightness, so grass and desert are compared with their neighbours.
-    grass, desert = level(nd.binary_erosion(f, iterations=3)), level(~nd.binary_dilation(f | k, iterations=70) & (s > 0))
-    m = nd.binary_opening(s > np.maximum(.55 * grass + .45 * desert, 132), iterations=2) | f | k | w
-    m = nd.binary_closing(m, iterations=3) & nd.binary_dilation(seed, iterations=75)
-    # Bright desert has ragged edges and does not survive this.
-    m &= nd.binary_dilation(nd.binary_opening(m, iterations=5), iterations=2) | nd.binary_dilation(f | k, iterations=10)
-    labels, _ = nd.label(m); keep = np.unique(labels[seed & m]); m = np.isin(labels, keep[keep > 0])
-    full = nd.binary_fill_holes(m); m = full & ~nd.binary_opening(full & ~m, iterations=6)
-    return _blur(m, 2) > .5
+        a = _photo(); s = nd.gaussian_filter(a, (1, 1, 0)); light = s @ np.array([.3, .59, .11], np.float32)
+        grass = nd.binary_dilation(_green(a, 200), iterations=6); around = nd.uniform_filter(light, 41)
+        dark = np.clip(around - light, 0, None); tint = s[..., 1] - s[..., 0]; grey = (np.abs(s[..., 2] - s[..., 0]) < 14) & (tint < 3)
+        spot = (light < 88) & (tint > -9) & (dark > 18) & ~grass & ~grey | grass & (light < 50) & (dark > 10)
+        peak = (nd.maximum_filter(dark * spot, 9) == dark) & spot; out = []
+        for r, c in zip(*np.nonzero(peak)):
+            if min(r, c) < 14 or r > a.shape[0] - 15 or c > a.shape[1] - 15: continue
+            # The crown ends where the shade averages half its deepest, a ring at a time.
+            ring = np.bincount(RING, dark[r - 14:r + 15, c - 14:c + 15].ravel(), 15) / np.bincount(RING, minlength=15); size = int(np.argmax(ring < .5 * dark[r, c]))
+            out.append((W + c / 2 + .25, N - r / 2 - .25, min(5.5, .5 * size), light[r, c]))
+        return np.array(out)
+    return _cached('plants', make)
