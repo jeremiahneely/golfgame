@@ -86,7 +86,7 @@ kbd { font: inherit; font-size: 12px; opacity: .7; margin-left: 8px; } @media (h
 .ahead { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 76px); transform: translateX(-50%); padding: 8px 8px 8px 14px; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 20px); }
 .ahead p { margin: 0 6px 0 0; } .ahead b { display: block; font-weight: 800; font-stretch: 110%; line-height: 1.2; } .ahead span { color: var(--dim); font-size: 14px; } .ahead button { white-space: nowrap; padding: 0 12px; }
 /* On a phone it sits on top of the planning panel, where it hides neither the group nor the flag. */
-@media (max-width: 520px) { .ahead { top: auto; bottom: calc(var(--panel, 0px) + 10px); display: grid; grid-template-columns: 1fr 1.7fr; padding: 10px; width: min(340px, calc(100% - 20px)); } .ahead p { grid-column: 1 / -1; text-align: center; } .ahead [data-id=hold]:has(+ [hidden]) { grid-column: 1 / -1; } }
+@media (max-width: 520px) { .ahead { top: auto; bottom: calc(var(--below, 0px) + 10px); display: grid; grid-template-columns: 1fr 1.7fr; padding: 10px; width: min(340px, calc(100% - 20px)); } .ahead p { grid-column: 1 / -1; text-align: center; } .ahead [data-id=hold]:has(+ [hidden]) { grid-column: 1 / -1; } }
 @media (max-height: 480px) { .ahead { top: auto; bottom: 10px; left: auto; right: 10px; transform: none; } }
 .ahead:not([hidden]) ~ .toast:not(.low) { top: calc(max(10px, env(safe-area-inset-top)) + 150px); }
 @media (max-width: 520px) { .ahead:not([hidden]) ~ .toast:not(.low) { top: 21%; } }
