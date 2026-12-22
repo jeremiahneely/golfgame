@@ -109,6 +109,17 @@ def reaches(creek, step=11):
     pieces = [creek] if n == 1 else [creek.intersection(c) for c in shapely.voronoi_polygons(middles, extend_to=creek).geoms]
     return [q for p in pieces for q in getattr(p, 'geoms', [p]) if q.geom_type == 'Polygon' and q.area > 6]
 
+def weeds(turf, built, hard):
+    """Height of the grass nobody mows, in metres. Photographs show it waist high wherever the ground is too steep for a mower: along the canyon rims and
+    down the banks until the woods close over."""
+    ground, top = surfaces(); far = lambda m: nd.distance_transform_edt(~m)
+    gy, gx = np.gradient(nd.gaussian_filter(ground, 2)); steep = nd.gaussian_filter(np.hypot(gx, gy), 1.5) > .3
+    woods = nd.gaussian_filter((top > 2.5).astype(np.float32), 5) > .5
+    wild = nd.binary_opening(steep, iterations=2) & (far(turf) > 5) & (far(built) > 8) & (far(hard) > 1.6) & (nd.distance_transform_edt(woods) < 9)
+    labels, n = nd.label(wild); size = np.bincount(labels.ravel()); wild &= size[labels] > 60
+    patch = nd.gaussian_filter(np.random.default_rng(4).standard_normal(SHAPE), 5); patch /= np.abs(patch).max()
+    return nd.gaussian_filter(np.where(wild, .72 + .35 * patch, 0), .7).astype(np.float32)
+
 def survey(land, ways, houses):
     """Called with the map's rows. Returns the outlines the course file adds."""
     def utm(rows, *kinds): return [p for r in rows if not kinds or r['class'] in kinds for g in [shapely.transform(shapely.from_wkb(r['geometry']), lambda a: np.c_[UTM.transform(a[:, 0], a[:, 1])])] for p in getattr(g, 'geoms', [g])]
