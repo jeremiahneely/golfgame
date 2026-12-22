@@ -30,7 +30,7 @@ COURSE = dict(
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_NorthCentral_B2_2016/'],
     teeNames=['Gold', 'Blue', 'White'], stimp=9.5, min_tree=1.5,
     species=[['juniper-a', 'juniper-c'], ['juniper-b'], ['pine-a', 'pine-b'], ['elm-a', 'elm-b', 'cottonwood']], treeSets=['trees', 'trees-juniper'],
-    look=dict(region='desert', sand='#cdb893', reeds=False, farTrees=['juniper-a', 'juniper-b', 'juniper-c']),
+    look=dict(region='desert', bareEdge=True, sand='#cdb893', reeds=False, farTrees=['juniper-a', 'juniper-b', 'juniper-c']),
     add=dict(
         turf=TRACED['turf'], wash=TRACED['wash'], waste=TRACED['waste'],
         # Back tees, and a few forward ones, that the map lacks.
@@ -62,7 +62,7 @@ COURSE = dict(
         dict(outline=[(29.2, 101.8), (40.8, 110.9), (42.3, 116.8), (44.5, 116.9), (47.7, 131.9), (45.6, 137.2), (34.3, 138.8), (28.1, 137.1), (26.4, 128), (24.2, 127.9), (21.1, 118.3), (18.5, 117.3), (18.3, 111.9)],
          base=5.1, eaves=7.8, ridge=7.8, roof='flat', kind='clubhouse', wall='#c2a27d', roofColour='#a08d78', trim='#5b4636'),
         dict(outline=[(29.1, 104), (34.4, 106.1), (34.9, 112.4), (46.9, 122.5), (45.3, 126.4), (36.3, 128.1), (34, 135.6), (31.4, 134.6), (30.3, 129.6), (23.4, 126.1), (19.5, 114.6)],
-         base=5.1, eaves=11.7, ridge=11.7, roof='flat', kind='clubhouse', wall='#c8a983', roofColour='#a08d78', trim='#5b4636'),
+         base=5.1, eaves=11.7, ridge=11.7, roof='flat', kind='shed', wall='#c8a983', roofColour='#a08d78', trim='#5b4636'),
         dict(outline=[(694.5, 112.4), (682.3, 142.2), (696.2, 147.8), (708.4, 118)],
          base=-18.2, eaves=3.7, ridge=4.6, roof='hip', kind='shed', wall='#b9b4a8', roofColour='#c3cad0', trim='#8c8c88'),
         dict(outline=[(673.2, 165.9), (665.4, 182.7), (673.9, 186.7), (681.8, 169.9)],
