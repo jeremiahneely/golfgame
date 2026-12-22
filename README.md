@@ -1,6 +1,6 @@
 # Veeter Golf+
 
-A realistic 3D golf game for the browser. It plays the nine holes of the Dam 9 at Arroyo del Oso, Albuquerque, as one continuous course built from public elevation, lidar and map data.
+A realistic 3D golf game for the browser. It plays real courses, starting with the Dam 9 at Arroyo del Oso, Albuquerque. Each is one continuous course built from public elevation, lidar and map data.
 
 ```sh
 npm install
@@ -9,7 +9,7 @@ npm test         # ball flight, course and caddie tests
 npm run build    # type check, then a static site in dist/
 ```
 
-Add `?q=low`, `?q=medium` or `?q=high` to the address to fix the graphics quality; otherwise the game picks one. `?manual` stops the frame loop and exposes `window.golf` for scripted play.
+Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the graphics quality; otherwise the game uses the choice in Options, Graphics. `?course=<id>` opens a course. `?manual` stops the frame loop and exposes `window.golf` for scripted play.
 
 ## Layout
 
@@ -20,9 +20,21 @@ Add `?q=low`, `?q=medium` or `?q=high` to the address to fix the graphics qualit
 - `src/game` planning, caddie, swing, third-person movement, sound, scoring and screens
 - `tools` scripts that make the files in `public/assets`
 
+## Courses
+
+Each course is a small Python file in `tools/courses`, described in `tools/courses/README.md`. `tools/fetch_course.py <id>` reads it, downloads the survey data and writes `<id>.json` and `<id>.b64.txt`; the course also needs a card in `src/course/catalogue.ts`. `src/courses/<id>.ts` can add landmarks. `COURSE=<id> npx vitest run` tests one course alone.
+
 ## Rebuilding assets
 
-`tools/fetch_course.py` downloads the survey data and writes `dam9.json` and `dam9.b64.txt`. The holes are listed at its top: par, stroke index, where to find each tee and green, and the line the hole is played on. It prints each hole's length beside the scorecard's. `npm run assets:trees` grows the trees and dresses them in photographed leaves; tree heights in `tools/bake-trees.mjs` must match `src/course/treeSpecs.ts`. `tools/photo-assets.py` prepares the sky, sand and dry grass; the sky and `src/render/sun.ts` must agree on the sun's position. `node tools/bake-turf.mjs <playwright module> <work dir>` grows the mown and rough turf textures blade by blade. `tools/build-golfer.py` builds the golfer from the npm package `ara3d-data`, and `tools/build-sounds.py` makes the sounds, using the club strikes in `tools/recordings`.
+A course file lists its holes: par, stroke index, where to find each tee and green, and the line the hole is played on. The fetch script prints each hole's length beside the scorecard's. `npm run assets:trees` grows the trees and dresses them in photographed leaves; tree heights in `tools/bake-trees.mjs` must match `src/course/treeSpecs.ts`. `tools/photo-assets.py` prepares the sky, sand and dry grass; the sky and `src/render/sun.ts` must agree on the sun's position. `node tools/bake-turf.mjs <playwright module> <work dir>` grows the mown and rough turf textures blade by blade. `tools/build-golfer.py` builds the golfer from the npm package `ara3d-data`, and `tools/build-sounds.py` makes the sounds, using the club strikes in `tools/recordings`.
+
+## Golfer profiles
+
+`src/physics/player.ts` holds six golfers, from tour player to 28 handicap. Each has a clubhead speed and a spread of face, path and strike. Distances were fitted to Shot Scope's published averages by handicap, and directions to the errors by scoring level in Broadie (2008). Scratch is the standard player: two drives in three finish within about 12 yards of the line.
+
+## Marks on the course
+
+`src/course/wear.ts` keeps divots, pitch marks, craters, footprints and wheel ruts for a round. It is what the ball and the cart feel: a ball in a divot or rut has a worse lie, and a rut turns a putt. `src/render/marks.ts` draws the marks near the camera into a height and colour map that the ground and grass shaders read. `src/game/scars.ts` decides what makes a mark. Walking near a pitch mark on a green repairs it.
 
 ## How the golfer moves
 
@@ -34,11 +46,11 @@ Add `?q=low`, `?q=medium` or `?q=high` to the address to fix the graphics qualit
 
 ## How the big course stays fast
 
-All nine holes share one frame of metres, with the origin on the back tee of the 6th. `src/render/terrain.ts` meshes the ground finely near the camera and coarsely far away. `WorldView` draws one shadow map around the camera and redraws it only when the view leaves it; past its edge, `distantShade` in `src/render/ground.ts` supplies tree shade worked out at load time.
+All holes share one frame of metres; on the Dam 9 the origin is the back tee of the 6th. `src/render/terrain.ts` meshes the ground finely near the camera and coarsely far away. `WorldView` draws one shadow map around the camera and redraws it only when the view leaves it; past its edge, `distantShade` in `src/render/ground.ts` supplies tree shade worked out at load time.
 
 ## What is measured and what is inferred
 
-Ground shape comes from the USGS 1 m elevation model and tree positions from USGS lidar. Greens, bunkers, water and buildings come from map outlines. Lengths follow the mapped tees and come within 5% of the scorecard, except the 2nd and 6th, whose back tees are mapped well forward of their scorecard yardage. The arroyo is drawn as dry sand and grass. Bunker depth, pond beds, pin positions, lines of play, tree species, pond reeds and green speeds are estimates.
+Ground shape comes from the USGS 1 m elevation model and tree positions from USGS lidar. Greens, bunkers, water and buildings come from map outlines. Lengths follow the mapped tees and come within 5% of the scorecard, except the 2nd and 6th, whose back tees are mapped well forward of their scorecard yardage. The arroyo is drawn as sand and desert scrub. House roofs take their height and shape from lidar; walls, windows and colours are invented. Bunker depth, pond beds, pin positions, lines of play, tree species, pond reeds and green speeds are estimates.
 
 ## Credits
 
