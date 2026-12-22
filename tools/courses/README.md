@@ -34,7 +34,7 @@ Heights are metres above the ground at `toward`.
 | `paths_in` | True to widen the bounds round cart paths that leave the property, such as at a road crossing. Carts can't cross the edge |
 | `paths`, `buildings`, `decks`, `trees` | More of each, in the shapes below |
 | `lots` | True to lay asphalt on mapped car parks |
-| `shrubs` | Desert brush, each `(x, z, radius)`, drawn by `src/render/shrubs.ts`. Only for looks |
+| `shrubs` | Desert brush, each `(x, z, radius)`, drawn by `src/render/scrub.ts`. Only for looks |
 | `clear` | `{hole: metres}`: keeps tree crowns that far off the opening drive |
 | `min_tree` | Shortest tree planted, 2.5 m unless given |
 | `teeNames` | Names of the tee sets, longest first. Any number; every hole needs that many tees |

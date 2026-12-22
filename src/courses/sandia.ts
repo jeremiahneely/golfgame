@@ -2,10 +2,9 @@ import { Group, type Object3D } from 'three';
 import type { Course } from '../course/course';
 import { createCascades } from '../render/cascade';
 import { createPueblo } from '../render/pueblo';
-import { createShrubs } from '../render/shrubs';
 
 export function build(course: Course): Object3D {
-  const group = new Group(); group.add(createShrubs(course), createPueblo(course, course.data.buildings.filter((b) => b.hidden)));
+  const group = new Group(); group.add(createPueblo(course, course.data.buildings.filter((b) => b.hidden)));
   // The 18th's pond runs down two rock pools to the pond behind the hotel. Fountains stand where the aerial photograph shows spray.
   group.add(createCascades(course, [
     { from: [-30.2, 159.6], to: [-36.2, 160], top: -4.36, foot: -5.3, width: 3.2 },
