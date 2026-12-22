@@ -19,6 +19,8 @@ export class Kit {
 
   /** Moves to a spot on the course. `angle` turns the front counter-clockwise from facing +z, in radians. */
   at(x: number, y: number, z: number, angle: number): this { this.place = new Matrix4().makeRotationY(angle).setPosition(x, y, z); return this; }
+  /** Where the next part goes, for something that is not part of the kit. */
+  get spot(): Matrix4 { return this.place.clone(); }
   /** Works in a part of the current place, then comes back. */
   within(x: number, y: number, z: number, angle: number, build: () => void): this {
     const was = this.place; this.place = was.clone().multiply(new Matrix4().makeRotationY(angle).setPosition(x, y, z)); build(); this.place = was; return this;
@@ -85,7 +87,7 @@ export class Kit {
    * A stone footbridge along x, `length` by `width`, its deck `rise` above y = 0 in the middle. The far end is `climb` higher than the near one.
    * Arches spring from `foot` below. The kerb stands `kerb` over a deck of `path`.
    */
-  bridge(length: number, width: number, rise: number, foot: number, arches: number, kerb: number, path: number, climb = 0): this {
+  bridge(length: number, width: number, rise: number, foot: number, arches: number, kerb: number, path: number, climb = 0, stone = 0xf2ece0): this {
     const L = length / 2, steps = 24, deck = (x: number) => rise * (1 - (x / L) ** 2) + (climb * x) / length;
     const side = (top: number, holes: boolean): Shape => {
       const s = new Shape(); s.moveTo(-L, -foot - 1.5); s.lineTo(L, -foot - 1.5);
@@ -108,7 +110,7 @@ export class Kit {
     };
     const w = width / 2, edge = 0.34;
     slab(side(0, true), -w + edge, w - edge, 0xd8d0c2);
-    for (const s of [-1, 1]) slab(side(kerb, true), s > 0 ? w - edge : -w, s > 0 ? w : -w + edge, 0xf2ece0);
+    for (const s of [-1, 1]) slab(side(kerb, true), s > 0 ? w - edge : -w, s > 0 ? w : -w + edge, stone);
     const g = new BufferGeometry(), pos: number[] = [], b = w - edge;
     for (let i = 0; i < steps; i++) {
       const x0 = -L + (2 * L * i) / steps, x1 = -L + (2 * L * (i + 1)) / steps, y0 = deck(x0) + 0.02, y1 = deck(x1) + 0.02;

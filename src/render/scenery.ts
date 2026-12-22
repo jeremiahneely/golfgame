@@ -101,7 +101,7 @@ export function createTown(assets: Assets, course: Course): Group {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBox; varying vec3 vSize; varying vec3 vFace;')
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
 #ifdef PITCHED
-if (vFace.y > 0.3) diffuseColor.rgb = fract(vSize.x * 7.13 + vSize.z * 3.7) < 0.16 ? vec3(0.30, 0.10, 0.045) : vec3(0.095, 0.105, 0.125) * (0.8 + 0.6 * fract(vSize.y * 9.1)); else
+if (vFace.y > 0.3) diffuseColor.rgb = fract(vSize.x * 7.13 + vSize.z * 3.7) < 0.16 ? vec3(0.19, 0.080, 0.048) : vec3(0.095, 0.105, 0.125) * (0.8 + 0.6 * fract(vSize.y * 9.1)); else
 #endif
 if (vFace.y > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.38, 0.33), 0.7);
 else {

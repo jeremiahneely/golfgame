@@ -150,7 +150,10 @@ for r in land:
         shapes[r['class']].append(dict(poly=p, hole=tags.get('hole'), colour=tags.get('tee')))
 ponds = []
 WET = COURSE.get('water_classes', ())  # other mapped water to fill, such as ('river', 'pond', 'lake')
-for p in added.get('water', []) + [p for r in water if dict(r['source_tags'] or []).get('golf') in ('water_hazard', 'lateral_water_hazard') or r['class'] in WET for p in rings(r)]:
+wet = added.get('water', []) + [p for r in water if dict(r['source_tags'] or []).get('golf') in ('water_hazard', 'lateral_water_hazard') or r['class'] in WET for p in rings(r)]
+if (gap := COURSE.get('join_water', 0) / 2):  # a stream mapped in pieces, broken at its bridges
+    one = shapely.union_all([p for p in wet if p.intersects(window)]).buffer(gap, join_style='mitre').buffer(-gap, join_style='mitre'); wet = list(getattr(one, 'geoms', [one]))
+for p in wet:
     if not p.intersects(window) or not keep('water', p): continue
     p = p.intersection(extent)
     for q in getattr(p, 'geoms', [p]):
@@ -476,7 +479,12 @@ for p, h, was_mapped in found:
 for spot_, coat in COURSE.get('paint', {}).items():
     near_, hit = min((shapely.Polygon(b['outline']).distance(shapely.Point(spot_)), i) for i, b in enumerate(buildings)); assert near_ < 15, ('no building at', spot_)
     buildings[hit].update(coat)
-for b in COURSE.get('buildings', []): buildings.append({**b, 'outline': [[round(x, 2), round(z, 2)] for x, z in place(b['outline'])]})
+buildings = [b for b in buildings if not b.pop('drop', False)]
+for b in COURSE.get('buildings', []):
+    b = {**b, 'outline': [[round(x, 2), round(z, 2)] for x, z in place(b['outline'])]}
+    if 'above' in b:  # a flat top this far over the highest ground it stands on
+        foot = ground(*to_utm(*np.array(b['outline']).T)) - base; b |= dict(base=round(float(foot.min()), 2), roof='flat', kind=b.get('kind', 'house')); b['eaves'] = b['ridge'] = round(float(foot.max() - foot.min()) + b.pop('above'), 2)
+    buildings.append(b)
 def line(points): return [[round(x, 2), round(z, 2)] for x, z in place(points)]
 decks = [{**d, 'line': line(d['line']), **({'passage': {**d['passage'], 'line': line(d['passage']['line'])}} if 'passage' in d else {})} for d in COURSE.get('decks', [])]
 
@@ -506,7 +514,7 @@ OUT.mkdir(parents=True, exist_ok=True)
     + (b'' if prairie is None else np.round(np.clip(prairie / TALL, 0, 1) * 255).astype(np.uint8).tobytes())).decode())
 lengths = []
 for h in holes:
-    way = shapely.LineString([h['tees'][0], *h['line'], shapes['green'][h['green']]['poly'].centroid]); lengths.append(way.length / .9144)
+    way = shapely.LineString([h['tees'][0], *h['line'], h.get('at') or shapes['green'][h['green']]['poly'].centroid]); lengths.append(way.length / .9144)
     print('hole', h['number'], 'measures', round(lengths[-1]), 'yards, card says', HOLES[h['number'] - 1]['card'][0])
 card = dict(id=ID, name=COURSE['name'], place=COURSE['place'], blurb=COURSE['blurb'], holes=len(holes), par=sum(h['par'] for h in holes), yards=round(sum(lengths) / 10) * 10, order=COURSE.get('order', 50))
 (ROOT / f'src/courses/{ID}.json').write_text(json.dumps(card, indent=2) + '\n')

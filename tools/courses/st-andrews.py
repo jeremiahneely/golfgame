@@ -41,12 +41,23 @@ def species(x, z, height, radius, solid):
     """Trees are few and stand by the houses and roads. Anything lower than 4 m is gorse, which `plant` places."""
     return 0 if height > 4 and radius > 1.4 else None
 
+def hotel(u, v):
+    """Metres north-west along the Old Course Hotel, and out from it toward the 17th fairway."""
+    return at(921 - .447 * u + .894 * v, 216 + .894 * u + .447 * v)
+def solid(above, *corners, kind='house'): return dict(outline=list(corners), above=above, kind=kind, hidden=True)
+def block(above, u0, u1, v0, v1): return solid(above, *(hotel(u, v) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))))
+def wall(*line, high=1.25, thick=.5):
+    """A stone wall in straight lengths, which src/courses/st-andrews.ts draws."""
+    for a, b in zip(line, line[1:]):
+        l = math.dist(a, b); e, n = (b[1] - a[1]) / l * thick / 2, (a[0] - b[0]) / l * thick / 2
+        yield solid(high, at(a[0] + e, a[1] + n), at(b[0] + e, b[1] + n), at(b[0] - e, b[1] - n), at(a[0] - e, a[1] - n), kind='wall')
+
 STONE, PALE, RED, SLATE = '#b3a78f', '#c9bfa8', '#9c5f49', '#5b5f66'
 COURSE = dict(
     name='Old Course', place='St Andrews, Scotland',
     blurb='Where golf began. Double greens, hidden pot bunkers and the Road Hole, with the old grey town at both ends of the round.',
     order=7, opening=17, epsg=27700, origin=ORIGIN, toward=FAR,
-    extent=(-545, 200, -2400, 100), cell=1.1, rings=150, sea=survey.SEA, strict=True, min_tree=4, lots=True,
+    extent=(-545, 200, -2400, 100), cell=1.1, rings=150, sea=survey.SEA, join_water=5, strict=True, min_tree=4, lots=True,
     bounds=[at(*p) for p in json.loads((Path(__file__).parent / 'st-andrews-bounds.json').read_text())],
     species=[['elm-a', 'elm-b']], treeSets=['trees'],
     look=dict(region='links', sand='#d9caa6', reeds=False, birds=True, farTrees=['elm-a', 'elm-b'], revetted=True),
@@ -54,11 +65,19 @@ COURSE = dict(
     windFrom=245,
     paint={
         # Drawn by src/courses/st-andrews.ts on these footprints.
-        at(1501, 91): dict(hidden=True), at(1530, 20): dict(hidden=True), at(921, 216): dict(hidden=True), at(1246, 190): dict(hidden=True),
+        at(1501, 91): dict(hidden=True), at(1530, 20): dict(hidden=True), at(921, 216): dict(drop=True), at(922, 195): dict(drop=True), at(1246, 190): dict(hidden=True),
         at(1373, -14): dict(wall='#b9ab90', roofColour=SLATE), at(1308, -3): dict(wall=PALE), at(1440, -9): dict(wall='#c4b797'), at(1428, -9): dict(wall='#a99d86'), at(1400, -6): dict(wall='#cfc6b0'),
         at(1117, 325): dict(wall='#d8cfb8', roofColour='#6b6f73'), at(975, 147): dict(wall='#efece2', roofColour=SLATE), at(1207, 222): dict(wall='#e9e6dc', roofColour='#596a5c'),
         at(622, 567): dict(wall='#a88a62', roofColour='#5f666a'), at(1452, 137): dict(wall='#ece7da', roofColour='#7a4a3c'),
     },
+    buildings=[
+        # The hotel by its survey heights, wing by wing, and the railway sheds that the 17th plays over.
+        block(20.5, -34, 22, 4, 24), block(13.5, -62, -34, -4, 24), block(8.5, -100, -62, -11, 12), block(14.5, 22, 36, 5, 23), block(16.5, 36, 53, -4, 20), block(4.2, -75, 53, -14, 4), block(4, 53, 83, 14, 39),
+        block(12.4, 53, 119, -8, 12),
+        solid(3, at(1480.4, 101.6), at(1483.4, 101.6), at(1483.4, 104.6), at(1480.4, 104.6)),  # the starter's box
+        *wall((1002, 68), (1034, 55), (1042, 52), (1070, 41), (1095, 31), (1113, 25), (1132, 19), (1168, 11)),
+        *wall((990, 89), (976, 180), (970, 186), (972, 190), (960, 234), (949, 267), (945, 282), (932, 291)),
+    ],
     paths=[dict(line=[at(1331, -33), at(1338, 1), at(1341, 13), at(1348, 44), at(1351, 90), at(1348, 135), at(1347, 160)], width=4.2, kind='road')],  # Grannie Clark's Wynd, a public road across the 1st and 18th
     decks=[
         # The Swilcan Bridge, and the plainer ones over the burn. Tops are heights above the ground at the 11th green.
@@ -92,7 +111,7 @@ HOLES = [
     hole('High (In)', 3, 7, 174, (124, 1922), ((240, 1812), (233, 1817), (226, 1821))),
     hole('Heathery (In)', 4, 3, 351, (163, 1613), ((96.5, 1925.3), (103, 1891), (103, 1885)), (113, 1760)),
     hole("Hole O'Cross (In)", 4, 11, 465, (430, 1388), ((109.4, 1614.4), (117, 1605), (123, 1599)), (318, 1498)),
-    hole('Long', 5, 1, 614, (655, 1003), ((232, 1404), (370.9, 1377.6), (382.8, 1361.8)), (500, 1195)),
+    hole('Long', 5, 1, 614, (649, 1003), ((235, 1405), (370.9, 1377.6), (382.8, 1361.8)), (445, 1203)),
     hole('Cartgate (In)', 4, 9, 455, (777, 692), ((579.4, 1045.9), (603.8, 1020.6), (617, 1000)), (690, 850)),
     hole('Corner of the Dyke', 4, 13, 418, (860, 392), ((725.7, 745.9), (740.5, 708.3), (753, 673)), (788, 565)),
     hole('Road', 4, 5, 495, (1106, 54), ((823, 398), (860, 358), (866, 352)), (968, 235), (1030, 110)),

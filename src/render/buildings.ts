@@ -41,7 +41,7 @@ const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[
 const dot = (a: P3, b: P3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a: P3): number => Math.hypot(...a), unit = (a: P3): P3 => scale(a, 1 / (len(a) || 1));
 
 const WALLS = { desert: ['#cbb391', '#c2a27c', '#d6c6a8', '#b8946f', '#d9cdb8', '#c7ab8c', '#bfa58a'], prairie: ['#ece9e0', '#dcd8cc', '#cfc7b4', '#b4b3a6', '#a7805f'], woods: ['#e9e6dc', '#d8d4c6', '#c9bfa8', '#a9a493', '#8d8577'], links: ['#b5a98f', '#a89c85', '#c2b699', '#9b9180', '#cfc7b2', '#e2ddd0'] };
-const ROOFS = { desert: ['#8a6a55', '#7b6a5e', '#94765c', '#6f6259', '#9a6a50'], prairie: ['#5d5751', '#4e4c4a', '#6b5f54', '#7a7468'], woods: ['#5a5550', '#4b4a49', '#6a5d50', '#59605f'], links: ['#565b63', '#4d525a', '#61656a', '#5a5a5c', '#96563c'] };
+const ROOFS = { desert: ['#8a6a55', '#7b6a5e', '#94765c', '#6f6259', '#9a6a50'], prairie: ['#5d5751', '#4e4c4a', '#6b5f54', '#7a7468'], woods: ['#5a5550', '#4b4a49', '#6a5d50', '#59605f'], links: ['#565b63', '#4d525a', '#61656a', '#5a5a5c', '#70493b'] };
 
 const BLOCK = 220;
 /** Everything built near the holes: houses and clubhouses from their mapped outlines, bridges, and tunnels under roads. */

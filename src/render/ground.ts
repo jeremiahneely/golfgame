@@ -57,6 +57,8 @@ Turf turfAt(vec2 p) {
   // Mowers lay the grass over, one way then the other, so a stripe is mostly a difference in how it catches the light.
   float weave = sin(dot(p, vec2(0.819, 0.574)) * 3.14159 / 2.6 + (n1.a - 0.5) * 1.2);
   vec3 fairway = mix(lin(68., 90., 42.), lin(88., 109., 53.), 0.12 * stripe + 0.4 + macro * 0.75);
+  // Fescue on sand is thinner, drier and mown any way that suits, so stripes hardly show.
+  fairway = mix(fairway, mix(lin(92., 103., 52.), lin(133., 130., 76.), smoothstep(0.35, 0.7, n1.r * 0.4 + n2.b * 0.35 + n3.g * 0.25)), uLinks * 0.62);
   float cutA = smoothstep(-0.2, 0.2, sin((p.x * 0.8 + p.y * 0.6) * 3.14159 / 0.62));
   float cutB = smoothstep(-0.2, 0.2, sin((p.x * 0.6 - p.y * 0.8) * 3.14159 / 0.62));
   vec3 green = mix(lin(82., 107., 56.), lin(99., 123., 68.), 0.35 + 0.12 * cutA + 0.12 * cutB + macro * 0.6);
@@ -77,6 +79,7 @@ Turf turfAt(vec2 p) {
   c = mix(c, mix(lin(168., 158., 142.) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
   t.duff *= 1.0 - max(t.path, t.waste * 0.6);
   t.nap = vec2(0.0, 1.0) * (stripe * 2.0 - 1.0) * 0.8 + vec2(0.574, -0.819) * smoothstep(-0.15, 0.15, weave) * 0.45;
+  t.nap *= 1.0 - 0.72 * uLinks;
   t.nap = mix(t.nap * fair, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
   t.nap = mix(t.nap, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.45 + vec2(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.45, t.green) * (1.0 - t.sand);
   float deep = g.a * PRAIRIE_TALL; t.prairie = smoothstep(0.1, 0.32, deep + wob * 0.22) * step(0.004, deep);
