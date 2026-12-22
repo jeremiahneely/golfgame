@@ -1,8 +1,8 @@
 import type { Course } from '../course/course';
 import { BallSim, stimpDeceleration, type BallMode } from '../physics/ball';
 import {
-  CLUBS, PERFECT, PUTTER, SHOT_TYPES, judgeLie, launchConditions, puttLaunch, puttSpeed, randomExecution, runToRest,
-  type Club, type Execution, type Lie, type ShotPlan, type ShotType,
+  CLUBS, PERFECT, PUTTER, SHOT_TYPES, deliver, judgeLie, launchConditions, puttLaunch, puttSpeed, randomExecution, runToRest, typeBy,
+  type Club, type Execution, type Lie, type Setup, type ShotPlan, type ShotType,
 } from '../physics/shot';
 import { SCRATCH, type Player } from '../physics/player';
 import { FOOT, YARD, gaussian, rng, type Conditions, type V3, type World } from '../physics/types';
@@ -10,6 +10,8 @@ import { FOOT, YARD, gaussian, rng, type Conditions, type V3, type World } from 
 /** The player's choices for the next shot. */
 export interface Decision {
   club: Club; type: ShotType;
+  /** How a short shot is set up to. The type's own setup when left out. */
+  setup?: Setup;
   /** Compass-free heading in degrees; 0 plays straight down the hole. */
   aim: number;
   /** Fraction of a full swing for this shot type. */
@@ -18,6 +20,8 @@ export interface Decision {
   /** Putting: how far the ball would roll on a level green, in metres. */
   pace: number;
 }
+/** Metres, degrees and revolutions a minute. */
+export interface Touch { launch: number; spin: number; peak: number; carry: number; roll: number }
 export interface Outcome { carry: V3; end: V3; mode: BallMode }
 export interface Spot { x: number; z: number; y?: number }
 
@@ -25,6 +29,7 @@ const FLAT: World = {
   height: () => 0, gradient: (_x, _z, o) => { o.x = 0; o.z = 0; }, surface: () => 'fairway', waterLevel: () => -1e3,
   pin: { x: 1e5, z: 1e5 }, treesNear: () => [], outOfBounds: () => false,
 };
+const LEVEL_GREEN: World = { ...FLAT, surface: () => 'green' };
 
 export class Caddie {
   private readonly chart = new Map<string, number>();
@@ -40,10 +45,10 @@ export class Caddie {
     this.course.gradient(from.x, from.z, g);
     const a = (d.aim * Math.PI) / 180, fx = Math.sin(a), fz = -Math.cos(a);
     const plan: ShotPlan = {
-      player: this.who, club: d.club, type: d.type, lie, aim: d.aim, power: d.power, shape: d.shape, shapeOffset: 0,
+      player: this.who, club: d.club, type: d.type, setup: d.setup, lie, aim: d.aim, power: d.power, shape: d.type.setup ? 0 : d.shape, shapeOffset: 0,
       slopeAlong: g.x * fx + g.z * fz, slopeAcross: g.x * -fz + g.z * fx,
     };
-    if (d.shape !== 0) {
+    if (plan.shape !== 0) {
       // Start the ball far enough offline for the curve to bring it home.
       const sim = new BallSim(FLAT, this.still);
       sim.place(0, 0);
@@ -56,18 +61,42 @@ export class Caddie {
   }
 
   /** Carry on level ground in still air at this altitude. */
-  stockCarry(club: Club, type: ShotType, power: number, lie: Lie): number {
-    const key = `${club.id}|${type.id}|${power.toFixed(2)}|${lie.speed}|${lie.spin}`;
+  stockCarry(club: Club, type: ShotType, power: number, lie: Lie, setup = type.setup): number {
+    const key = `${club.id}|${type.id}|${setup ? `${setup.face},${setup.ball},${setup.hands}` : ''}|${power.toFixed(2)}|${lie.speed}|${lie.spin}`;
     let v = this.chart.get(key);
     if (v === undefined) {
       const sim = new BallSim(FLAT, this.still);
       sim.place(0, 0);
-      const { vel, spin } = launchConditions({ player: this.who, club, type, lie, aim: 0, power, shape: 0, shapeOffset: 0, slopeAlong: 0, slopeAcross: 0 }, PERFECT);
+      const { vel, spin } = launchConditions({ player: this.who, club, type, setup, lie, aim: 0, power, shape: 0, shapeOffset: 0, slopeAlong: 0, slopeAcross: 0 }, PERFECT);
       sim.launch(vel, spin, false);
       v = -runToRest(sim, true).carry.z;
       this.chart.set(key, v);
     }
     return v;
+  }
+
+  /** A short shot onto a level green in still air: how it leaves the club, how high it goes, where it lands and how far it runs. */
+  touch(d: Decision, lie: Lie): Touch {
+    const sim = new BallSim(LEVEL_GREEN, this.still); sim.place(0, 0);
+    const { vel, spin } = launchConditions({ player: this.who, club: d.club, type: d.type, setup: d.setup, lie, aim: 0, power: d.power, shape: 0, shapeOffset: 0, slopeAlong: 0, slopeAcross: 0 }, PERFECT);
+    sim.launch(vel, spin, false); const { carry, end } = runToRest(sim);
+    return { launch: (Math.asin(vel.y / Math.hypot(vel.x, vel.y, vel.z)) * 180) / Math.PI, spin: (Math.hypot(spin.x, spin.y, spin.z) * 30) / Math.PI, peak: sim.apex, carry: -carry.z, roll: carry.z - end.z };
+  }
+  /** The flight of the planned shot as far as its landing, for drawing in the air. */
+  arc(d: Decision, from: Spot, lie: Lie, cond: Conditions): V3[] {
+    const sim = new BallSim(this.course, cond); sim.place(from.x, from.z, from.y); this.strike(sim, d, from, lie, PERFECT);
+    const out: V3[] = [{ ...sim.pos }]; while (sim.moving && !sim.firstLanding && out.length < 400) { sim.advance(1 / 60); out.push({ ...sim.pos }); }
+    return out;
+  }
+  /** What a good caddie would say about the setup, when something about it matters. */
+  advice(d: Decision, lie: Lie): string {
+    const setup = d.setup ?? d.type.setup; if (!setup) return '';
+    const { sit } = deliver(d.club, lie, setup), sand = lie.surface === 'sand';
+    if (sand && lie.quality !== 'clean') return sit > 0.5 ? 'The ball sits down. An open face will skid into it: square the face and play it further back.' : 'Digging it out. It will come out low and run.';
+    if (sit > 0.5) return sand ? 'So much bounce can skid off the sand and catch it thin.' : lie.surface === 'rough' ? 'The sole may skid here and catch it thin.' : 'Tight lie. The sole may skid and catch it thin.';
+    if (sit < -0.5) return sand ? 'The edge will dig here. Open the face or move the ball forward.' : 'The edge may dig here and catch it fat.';
+    if (!sand && lie.spin < 0.75) return setup.ball > -1 ? 'Grass will get in the way of spin. Further back meets it cleaner.' : 'Meeting it steeply, but expect less spin from the grass.';
+    return 'The club suits this lie.';
   }
 
   simulate(d: Decision, from: Spot, lie: Lie, ex: Execution, cond: Conditions, seed = 1): Outcome {
@@ -169,15 +198,15 @@ export class Caddie {
     }
     const base = { aim, shape: 0, power: 1, pace: Math.max(1, dist * 1.08) };
     if (lie.surface === 'green' || (lie.surface === 'fringe' && dist < 14)) return { ...base, club: PUTTER, type: SHOT_TYPES[0] };
-    const by = (id: string) => CLUBS.find((c) => c.id === id)!, type = (id: string) => SHOT_TYPES.find((t) => t.id === id)!;
-    const fit = (club: Club, t: ShotType, goal: number): Decision => {
+    const by = (id: string) => CLUBS.find((c) => c.id === id)!;
+    const fit = (club: Club, t: ShotType, goal: number, setup = t.setup): Decision => {
       let best = 1, err = Infinity;
-      for (let p = 0.2; p <= 1.001; p += 0.05) { const e = Math.abs(this.stockCarry(club, t, p, lie) - goal); if (e < err) { err = e; best = p; } }
-      return { ...base, club, type: t, power: Math.round(best * 20) / 20 };
+      for (let p = 0.2; p <= 1.001; p += 0.05) { const e = Math.abs(this.stockCarry(club, t, p, lie, setup) - goal); if (e < err) { err = e; best = p; } }
+      return { ...base, club, type: t, setup, power: Math.round(best * 20) / 20 };
     };
-    if (lie.surface === 'sand' && dist < 45) return this.settle(fit(by('sw'), type('splash'), dist * 0.85), from, lie);
-    if (dist < 25) return this.settle(fit(by('gw'), type('chip'), dist * 0.5), from, lie);
-    if (dist < 62 && this.stockCarry(by('sw'), type('pitch'), 1, lie) > dist * 0.95) return this.settle(fit(by('sw'), type('pitch'), dist * 0.92), from, lie);
+    if (lie.surface === 'sand' && dist < 45) return this.settle(fit(by('sw'), typeBy('splash'), dist * 0.8, lie.quality === 'clean' ? undefined : { face: -5, ball: -2, hands: 1 }), from, lie);
+    if (dist < 25) return this.settle(fit(by('gw'), typeBy('chip'), dist * 0.5), from, lie);
+    if (dist < 62 && this.stockCarry(by('sw'), typeBy('pitch'), 1, lie) > dist * 0.95) return this.settle(fit(by('sw'), typeBy('pitch'), dist * 0.92), from, lie);
     let pick = CLUBS[0], gap = Infinity;
     for (const c of CLUBS) {
       if (c === PUTTER) continue;
@@ -200,7 +229,7 @@ export class Caddie {
     const others: { d: Decision; left: number }[] = [];
     for (const club of CLUBS.filter((c) => ['gw', 'sw', 'lw'].includes(c.id))) for (const type of this.allowedTypes(club, lie)) for (let k = 4; k <= 20; k += 2) {
       const carry = this.stockCarry(club, type, k / 20, lie); if (carry < dist * 0.35 || carry > dist * 1.25) continue;
-      const other: Decision = { ...d, club, type, power: k / 20 }; others.push({ d: other, left: left(this.simulate(other, from, lie, PERFECT, this.still)) });
+      const other: Decision = { ...d, club, type, setup: type.setup, power: k / 20 }; others.push({ d: other, left: left(this.simulate(other, from, lie, PERFECT, this.still)) });
     }
     for (const o of others.sort((a, b) => a.left - b.left).slice(0, 6)) { const n = usual(o.d); if (n < least - 0.5) { least = n; best = o.d; } }
     return best;
@@ -258,7 +287,7 @@ export class Caddie {
 
   /** For a shot that cannot reach the green: what lies along the line it is aimed on, and what it would leave. */
   private positional(from: Spot, d: Decision, lie: Lie, yd: (m: number) => string): { label: string; value: string }[] {
-    const c = this.course, a = (d.aim * Math.PI) / 180, fx = Math.sin(a), fz = -Math.cos(a), carry = this.stockCarry(d.club, d.type, d.power, lie), limit = Math.max(carry + 45, 200);
+    const c = this.course, a = (d.aim * Math.PI) / 180, fx = Math.sin(a), fz = -Math.cos(a), carry = this.stockCarry(d.club, d.type, d.power, lie, d.setup), limit = Math.max(carry + 45, 200);
     let fairwayEnd = 0; const water = [0, 0], sand = [0, 0];
     for (let s = 10; s < limit; s++) {
       const x = from.x + fx * s, z = from.z + fz * s;
@@ -279,7 +308,7 @@ export class Caddie {
   playsLike(d: Decision, from: Spot, lie: Lie): number {
     const pin = this.course.pin, dist = Math.hypot(pin.x - from.x, pin.z - from.z);
     const o = this.simulate({ ...d, aim: this.headingTo(from, pin), shape: 0 }, from, lie, PERFECT, this.cond);
-    return dist + this.stockCarry(d.club, d.type, d.power, lie) - Math.hypot(o.carry.x - from.x, o.carry.z - from.z);
+    return dist + this.stockCarry(d.club, d.type, d.power, lie, d.setup) - Math.hypot(o.carry.x - from.x, o.carry.z - from.z);
   }
   /** How far the planned shot carries in today's wind over this ground. */
   carryToday(d: Decision, from: Spot, lie: Lie): number {

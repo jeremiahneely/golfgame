@@ -86,7 +86,7 @@ export class Strokes {
   constructor(private readonly rig: Rig) {}
 
   setup(spec: ClubSpec): Setup {
-    const putt = spec.kind === 'putter', lie = spec.lie * RAD, shaft = new Vector3(0, -Math.sin(lie), Math.cos(lie)), club = this.clubTurn(shaft, X), face = faceOffset(spec).applyQuaternion(club);
+    const putt = spec.kind === 'putter', lie = spec.lie * RAD, shaft = new Vector3(0, -Math.sin(lie), Math.cos(lie)), club = clubTurn(shaft, X), face = faceOffset(spec).applyQuaternion(club);
     const butt = new Vector3(0, 0.018 - face.y, 0.27);
     const s: Setup = { spec, putt, ball: new Vector3(butt.x + face.x + 0.02, 0, butt.z + face.z), butt, shaft, bend: putt ? 43 * RAD : 0, stance: putt ? 0.15 : spec.kind === 'wedge' ? 0.17 : spec.kind === 'driver' ? 0.25 : 0.205, crouch: putt ? 0.05 : 0.02, club, aims: new Map(), paces: new Map() };
     if (!putt) {
@@ -98,12 +98,6 @@ export class Strokes {
     return s;
   }
   private faceOf(s: Setup, club: ClubPose): Vector3 { return faceOffset(s.spec).applyQuaternion(club.turn).add(club.at); }
-
-  private clubTurn(shaft: Vector3, face: Vector3): Quaternion {
-    const down = shaft.clone().normalize(), x = face.clone().addScaledVector(down, -face.dot(down)).normalize();
-    const q = new Quaternion().setFromUnitVectors(new Vector3(0, -1, 0), down), x0 = X.clone().applyQuaternion(q);
-    return about(down, Math.atan2(new Vector3().crossVectors(x0, x).dot(down), x0.dot(x))).multiply(q);
-  }
 
   /** The whole stroke on one clock: `time` is seconds since the club started back, and the ball is met at `impactAt`. */
   pose(pose: Pose, club: ClubPose, s: Setup, length: number, time: number): void {
@@ -169,7 +163,7 @@ export class Strokes {
   }
   /** Works out what is left between the clubhead and the ball at impact. */
   private aim(pose: Pose, club: ClubPose, s: Setup, l: number): Aim {
-    const lean = s.spec.kind === 'driver' ? 0 : -6 * RAD, lie = (s.spec.lie + 4) * RAD, want = this.clubTurn(new Vector3(Math.sin(lean), -Math.sin(lie) * Math.cos(lean), Math.cos(lie) * Math.cos(lean)), X);
+    const lean = s.spec.kind === 'driver' ? 0 : -6 * RAD, lie = (s.spec.lie + 4) * RAD, want = clubTurn(new Vector3(Math.sin(lean), -Math.sin(lie) * Math.cos(lean), Math.cos(lie) * Math.cos(lean)), X);
     this.swing(pose, club, s, l, DOWN); const aim: Aim = { shift: new Vector3(), hands: new Vector3(), turn: want.clone().multiply(club.turn.clone().invert()) };
     for (let n = 0; n < 8; n++) {
       // Reaching out is the arms' job; the rest comes from the body.
@@ -184,7 +178,7 @@ export class Strokes {
     const lean = about(X, s.bend), rest = this.rig.body.rest;
     pose.pelvis.copy(lean).multiply(f.pelvis); pose.chest.copy(lean).multiply(f.chest); pose.head.copy(lean).multiply(f.head);
     pose.hip.copy(f.hip).multiplyScalar(this.rig.legLength).add(new Vector3(0, rest.root.head.y - s.crouch, -0.13 - s.bend * 0.1)); if (aim) pose.hip.addScaledVector(aim.shift, near);
-    this.feet(pose, s.stance, f.heel); for (const i of [0, 1]) { pose.feet[i].knee.copy(f.knees[i]); pose.hands[i].collar.copy(f.collars[i]); }
+    plantFeet(this.rig, pose, s.stance, f.heel); for (const i of [0, 1]) { pose.feet[i].knee.copy(f.knees[i]); pose.hands[i].collar.copy(f.collars[i]); }
     const arm = f.arm.clone().applyQuaternion(lean), long = arm.length(); arm.x += (FORWARD[s.spec.kind] * wrists.set) / this.rig.armLength; if (aim) arm.addScaledVector(aim.hands, near / this.rig.armLength); arm.setLength(long);
     const wrist = this.rig.reachOut(pose, 0, arm, arm.length());
     club.turn.copy(lean).multiply(f.club).multiply(lean.clone().invert()).multiply(s.club);
@@ -194,38 +188,38 @@ export class Strokes {
     if (aim) club.turn.premultiply(new Quaternion().slerp(aim.turn, near));
     this.rig.join(0, pose.hands[0], club.at.set(0, 0, 0), club.turn); club.at.copy(wrist).sub(pose.hands[0].at);
     // Joined hands need both shoulders to give: the trail one comes forward first, then the lead arm folds.
-    const trail = pose.hands[1], over = () => { this.rig.join(1, trail, club.at, club.turn); return trail.at.distanceTo(this.rig.shoulder(pose, 1, trail.at)) - this.rig.armLength * 0.996; };
-    let far = over(), give = 0; const set = trail.collar.clone().normalize(), away = this.rig.toward(pose, 1, trail.at);
-    for (; far > 0 && give < 0.5; far = over()) trail.collar.copy(set).lerp(away, (give += 0.02)).normalize();
-    for (let n = 0; n < 5; n++) {
-      far = over(); if (far <= 0) break;
-      club.at.addScaledVector(trail.at.clone().sub(this.rig.shoulder(pose, 1, trail.at)).normalize(), -far * 1.05);
-    }
+    this.rig.give(pose, club.at, () => this.rig.join(1, pose.hands[1], club.at, club.turn));
     // The clubhead brushes the turf but never digs into it, and the whole body gives to allow that.
     const deep = near || wrists.set < 1 ? 0.018 - this.faceOf(s, club).y : 0; if (deep > 0) { pose.hip.y += deep; club.at.y += deep; }
     this.rig.join(0, pose.hands[0], club.at, club.turn); this.rig.join(1, pose.hands[1], club.at, club.turn);
     for (const i of [0, 1]) pose.hands[i].elbow.copy(f.elbows[i]).applyQuaternion(lean);
     this.rig.settleElbow(pose, 1);
   }
-  /** Both feet on the ground, with the trail foot peeled up onto its toe by `heel`, turning to the target. */
-  private feet(pose: Pose, stance: number, heel: number): void {
-    for (const i of [0, 1]) {
-      const f = pose.feet[i], side = i ? -1 : 1, flare = i ? -0.12 : 0.3, up = i ? heel : 0;
-      const ball = new Vector3(side * stance + (i ? -0.01 + Math.max(0, up - 0.4) * 0.17 : 0.02), 0, 0.12), turn = about(Y, flare + up * 1.35).multiply(about(X, up * 1.18));
-      f.turn.copy(turn); f.toe = up * 0.9; f.at.set(0, this.rig.ankle, -0.135).applyQuaternion(turn).add(ball); f.at.y += up * 0.02;
-      f.knee.set(Math.sin(flare) * 0.6, 0, 1).normalize();
-    }
-  }
-
   /** Putting: shoulders, arms and putter swing as one piece, and nothing else moves. */
   private rock(pose: Pose, club: ClubPose, s: Setup, swing: number): void {
     const bend = s.bend, side = -3 * RAD; for (const h of pose.hands) h.collar.set(0, 0, 0);
     pose.pelvis.copy(trunk(bend * 0.62, 0, side * 0.35)); pose.chest.copy(trunk(bend, 0, side)); pose.head.copy(trunk(1.0, 0, -0.04));
-    pose.hip.set(0, this.rig.body.rest.root.head.y - s.crouch, -0.06 - bend * 0.138); this.feet(pose, s.stance, 0);
+    pose.hip.set(0, this.rig.body.rest.root.head.y - s.crouch, -0.06 - bend * 0.138); plantFeet(this.rig, pose, s.stance, 0);
     const axis = new Vector3(0, -Math.sin(bend * 0.45), Math.cos(bend * 0.45)), pivot = this.rig.shoulder(pose, 0).add(this.rig.shoulder(pose, 1)).multiplyScalar(0.5), q = about(axis, swing * 0.42);
     club.at.copy(s.butt).sub(pivot).applyQuaternion(q).add(pivot); club.turn.copy(q).multiply(s.club);
     pose.chest.premultiply(new Quaternion().slerp(q, 0.8));
-    for (const i of [0, 1]) { this.rig.join(i, pose.hands[i], club.at, club.turn); pose.hands[i].elbow.set(i ? -0.9 : 0.9, -0.5, -0.3); }
+    for (const i of [0, 1]) { this.rig.join(i, pose.hands[i], club.at, club.turn, true); pose.hands[i].elbow.set(i ? -0.35 : 0.35, -0.6, -0.7); }
+  }
+}
+/** The turn that hangs a club along `shaft` with its face looking toward `face`. */
+export function clubTurn(shaft: Vector3, face: Vector3): Quaternion {
+  const down = shaft.clone().normalize(), x = face.clone().addScaledVector(down, -face.dot(down)).normalize();
+  const q = new Quaternion().setFromUnitVectors(new Vector3(0, -1, 0), down), x0 = X.clone().applyQuaternion(q);
+  return about(down, Math.atan2(new Vector3().crossVectors(x0, x).dot(down), x0.dot(x))).multiply(q);
+}
+/** Both feet on the ground, with the trail foot peeled up onto its toe by `heel`, turning to the target. `open` turns the whole stance that way. */
+export function plantFeet(rig: Rig, pose: Pose, stance: number, heel: number, open = 0): void {
+  for (const i of [0, 1]) {
+    const f = pose.feet[i], side = i ? -1 : 1, flare = i ? -0.12 : 0.3, up = i ? heel : 0;
+    const ball = new Vector3(side * stance + (i ? -0.01 + Math.max(0, up - 0.4) * 0.17 : 0.02), 0, 0.12), turn = about(Y, flare + up * 1.35).multiply(about(X, up * 1.18));
+    f.turn.copy(turn); f.toe = up * 0.9; f.at.set(0, rig.ankle, -0.135).applyQuaternion(turn).add(ball); f.at.y += up * 0.02;
+    f.knee.set(Math.sin(flare) * 0.6, 0, 1).normalize();
+    if (open) { const q = about(Y, open); f.at.applyQuaternion(q); f.turn.premultiply(q); f.knee.applyQuaternion(q); }
   }
 }
 /** The stretch after impact that is re-timed along with the downswing, in seconds, and how finely. */
