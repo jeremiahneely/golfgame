@@ -1,10 +1,10 @@
-import { CanvasTexture, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Shape, SphereGeometry, SRGBColorSpace } from 'three';
+import { CanvasTexture, Color, ExtrudeGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Shape, SphereGeometry, SRGBColorSpace } from 'three';
 import type { Course } from '../course/course';
 import { GLASS, Kit } from './kit';
 
 const SANDSTONE = 0xc6b48f, DRESSED = 0xd6c8a8, RED = 0x8c5848, BAND = 0xb98d74, SLATE = 0x50565e, LEAD = 0x7d868a, CREAM = 0xe4d9bf, TRIM = 0xf0eee6, TAR = 0x23292a, IRON = 0x2b3230;
-/** Over the brown of the stone picture: weathered grey, and brighter than white because the picture is dark. */
-const RUBBLE = 0xf4f8ff, COPE = 0xffffff;
+/** Weathered grey over the picture of brown stone. The picture is dark, so these are brighter than white. */
+const RUBBLE = new Color(1.75, 1.85, 1.95), COPE = new Color(2.1, 2.15, 2.2);
 
 /**
  * The landmarks of the Old Course, on their mapped footprints and at the heights of the laser survey: the Swilcan Bridge, the Royal and

@@ -30,6 +30,7 @@ vec3 prairieColor(float deep, vec4 n1, vec4 n2, vec4 n3) {
   c = mix(c, lin(146., 98., 66.), smoothstep(0.5, 0.74, n2.r * 0.6 + n1.a * 0.4) * 0.6);
   c = mix(c, lin(88., 106., 52.), smoothstep(0.75, 1.15, deep + (n2.g - 0.5) * 0.3) * 0.65);
   c = mix(c, mix(lin(126., 128., 70.), lin(186., 170., 116.), smoothstep(0.3, 0.7, n1.r * 0.4 + n2.b * 0.6)), uLinks * 0.8);
+  c = mix(c, lin(74., 80., 42.), uLinks * 0.8 * smoothstep(0.72, 1.0, deep));  // under gorse
   return c * (0.82 + 0.36 * n3.r);
 }
 Turf turfAt(vec2 p) {
@@ -79,9 +80,9 @@ Turf turfAt(vec2 p) {
   c = mix(c, mix(lin(168., 158., 142.) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
   t.duff *= 1.0 - max(t.path, t.waste * 0.6);
   t.nap = vec2(0.0, 1.0) * (stripe * 2.0 - 1.0) * 0.8 + vec2(0.574, -0.819) * smoothstep(-0.15, 0.15, weave) * 0.45;
-  t.nap *= 1.0 - 0.72 * uLinks;
   t.nap = mix(t.nap * fair, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
   t.nap = mix(t.nap, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.45 + vec2(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.45, t.green) * (1.0 - t.sand);
+  t.nap *= 1.0 - 0.6 * uLinks;
   float deep = g.a * PRAIRIE_TALL; t.prairie = smoothstep(0.1, 0.32, deep + wob * 0.22) * step(0.004, deep);
   if (t.prairie > 0.0) c = mix(c, prairieColor(deep, n1, n2, n3), t.prairie);
   t.color = c;

@@ -6,7 +6,7 @@ import { rng } from '../physics/types';
 /** Sandhill plum and sumac: green below, reddening leaves at the top. */
 const THICKET = ['#46532c', '#71803f', '#a0764a'];
 /** Gorse: dark spines, paler new growth, and a scatter of the yellow flowers it never quite loses. */
-const GORSE = ['#26331a', '#435427', '#66753a'], BLOOM = new Color('#e0b325');
+const GORSE = ['#2b3a1c', '#4b5f2b', '#728342'], BLOOM = new Color('#f0bf1c');
 /** Sage, saltbush and chamisa differ in shade. */
 const SHADES = ['#ffffff', '#e8ecd8', '#d6d8bc', '#f2e6c0', '#cfd6c4'], SAGE = ['#565a41', '#858a68', '#a5a684'];
 const CELL = 8, UP = new Vector3(0, 1, 0);
@@ -34,14 +34,14 @@ export class Scrub {
   }
 
   private map(course: Course, leafy: MeshStandardMaterial): void {
-    const random = rng(9173);
+    const random = rng(9173), links = course.data.look?.region === 'links';
     for (const [x, z, r] of course.data.shrubs ?? []) {
       if (course.fields.water.bilinear(x, z) > -r) continue;
-      const wide = r * 2.2, tall = r * (1.28 + random() * 0.76), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.85 + random() * 0.3), tall, wide));
+      const wide = r * (links ? 3.1 : 2.2), tall = r * (1.28 + random() * 0.76), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.85 + random() * 0.3), tall, wide));
       this.mapped.push({ x, z, far: r * 330, matrix, tint: new Color(SHADES[(random() * SHADES.length) | 0]).multiplyScalar(0.75 + random() * 0.4) });
     }
     if (!this.mapped.length) return;
-    const gorse = course.data.look?.region === 'links', leaves = gorse ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = gorse ? 0.09 : 0;
+    const leaves = links ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = links ? 0.2 : 0;
     [bush(random, leaves, 1, 1100, 0.62, bloom), bush(random, leaves, 1, 260, 1.35, bloom), bush(random, leaves, 1, 36, 4.2, bloom * 0.5)].forEach((g, i) => {
       const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
     });

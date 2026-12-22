@@ -1,6 +1,6 @@
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Path, RepeatWrapping,
-  Shape, SRGBColorSpace, TextureLoader, type Material,
+  Shape, SRGBColorSpace, TextureLoader, type ColorRepresentation, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -26,21 +26,21 @@ export class Kit {
     const was = this.place; this.place = was.clone().multiply(new Matrix4().makeRotationY(angle).setPosition(x, y, z)); build(); this.place = was; return this;
   }
 
-  add(source: BufferGeometry, colour: number, finish: Finish = 'matte'): this {
+  add(source: BufferGeometry, colour: ColorRepresentation, finish: Finish = 'matte'): this {
     const g = source.index ? source.toNonIndexed() : source, n = g.getAttribute('position').count, c = new Color(colour), rgb = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) rgb.set([c.r, c.g, c.b], i * 3);
     if (!g.getAttribute('uv')) g.setAttribute('uv', new BufferAttribute(new Float32Array(n * 2), 2));
     g.setAttribute('color', new BufferAttribute(rgb, 3)); g.applyMatrix4(this.place); this.parts[finish].push(g);
     return this;
   }
-  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, colour = WHITE, finish: Finish = 'matte'): this {
+  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, colour: ColorRepresentation = WHITE, finish: Finish = 'matte'): this {
     const g = new BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return this.add(g, colour, finish);
   }
   pole(x: number, z: number, y0: number, y1: number, radius: number, colour = WHITE, sides = 10, top = radius): this {
     const g = new CylinderGeometry(top, radius, y1 - y0, sides); g.translate(x, (y0 + y1) / 2, z); return this.add(g, colour);
   }
   /** Flat-shaded faces, each a fan of corners seen counter-clockwise from outside. */
-  faces(list: number[][][], colour: number): this {
+  faces(list: number[][][], colour: ColorRepresentation): this {
     const pos: number[] = [];
     for (const f of list) for (let i = 1; i < f.length - 1; i++) pos.push(...f[0], ...f[i], ...f[i + 1]);
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.computeVertexNormals();
@@ -87,7 +87,7 @@ export class Kit {
    * A stone footbridge along x, `length` by `width`, its deck `rise` above y = 0 in the middle. The far end is `climb` higher than the near one.
    * Arches spring from `foot` below. The kerb stands `kerb` over a deck of `path`.
    */
-  bridge(length: number, width: number, rise: number, foot: number, arches: number, kerb: number, path: number, climb = 0, stone = 0xf2ece0): this {
+  bridge(length: number, width: number, rise: number, foot: number, arches: number, kerb: number, path: number, climb = 0, stone: ColorRepresentation = 0xf2ece0): this {
     const L = length / 2, steps = 24, deck = (x: number) => rise * (1 - (x / L) ** 2) + (climb * x) / length;
     const side = (top: number, holes: boolean): Shape => {
       const s = new Shape(); s.moveTo(-L, -foot - 1.5); s.lineTo(L, -foot - 1.5);
@@ -102,7 +102,7 @@ export class Kit {
       }
       return s;
     };
-    const slab = (shape: Shape, z0: number, z1: number, colour: number) => {
+    const slab = (shape: Shape, z0: number, z1: number, colour: ColorRepresentation) => {
       const g = new ExtrudeGeometry(shape, { depth: z1 - z0, bevelEnabled: false }); g.translate(0, 0, z0);
       const p = g.getAttribute('position'), n = g.getAttribute('normal'), uv = g.getAttribute('uv');
       for (let i = 0; i < p.count; i++) uv.setXY(i, (Math.abs(n.getZ(i)) > 0.5 || Math.abs(n.getY(i)) > 0.5 ? p.getX(i) : p.getZ(i)) / 2.2, (Math.abs(n.getY(i)) > 0.5 ? p.getZ(i) : p.getY(i)) / 2.2);
