@@ -165,7 +165,7 @@ export class Caddie {
         if (worth > most) { most = worth; best = line + off; }
       }
       const usual = plan(best);
-      return most > 1.2 && !this.clips(usual, from, lie) ? this.prudent(usual, from, lie) : this.wayOut(from, lie, line) ?? this.prudent(usual, from, lie);
+      return this.prudent(most > 1.2 && !this.clips(usual, from, lie) ? usual : this.wayOut(from, lie, line) ?? usual, from, lie);
     }
     const base = { aim, shape: 0, power: 1, pace: Math.max(1, dist * 1.08) };
     if (lie.surface === 'green' || (lie.surface === 'fringe' && dist < 14)) return { ...base, club: PUTTER, type: SHOT_TYPES[0] };
@@ -185,9 +185,9 @@ export class Caddie {
       if (g < gap) { gap = g; pick = c; }
     }
     const straight: Decision = { ...base, club: pick, type: SHOT_TYPES[0] };
-    if (!this.safety(straight, from, lie)) { const out = this.wayOut(from, lie, aim); if (out) return out; }
     if (pick.id === 'lw') return fit(pick, SHOT_TYPES[0], Math.min(dist, this.stockCarry(pick, SHOT_TYPES[0], 1, lie)));
-    return dist > 200 ? this.prudent(straight, from, lie) : straight;
+    const d = this.safety(straight, from, lie) ? straight : this.wayOut(from, lie, aim) ?? straight;
+    return dist > 200 ? this.prudent(d, from, lie) : d;
   }
 
   /** True when half of a player's ordinary swings would catch a tree on the way out, though a perfect one slips past. */
