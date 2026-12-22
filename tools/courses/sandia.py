@@ -73,6 +73,17 @@ def _plants():
     return trees, shrubs
 TREES, SHRUBS = _plants()
 
+def _oval(x, z, a, b, turn=0):
+    c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn)); ring = [(a * math.cos(i * math.pi / 6), b * math.sin(i * math.pi / 6)) for i in range(12)]
+    return [(round(x + u * c - v * s, 1), round(z + u * s + v * c, 1)) for u, v in ring]
+# The practice ground north of the resort, traced from the 2023 photograph; the map leaves it out.
+PRACTICE = dict(
+    tee=[[(-74, 3), (-70, -19), (-22, -9), (26, 2), (25, 27), (-20, 21)]],
+    fairway=[[(-62, -60), (-60, -200), (-54, -312), (26, -314), (38, -252), (58, -192), (84, -160), (52, -116), (42, -62), (28, -4), (-22, -14), (-66, -24)]],
+    green=[_oval(46, 29, 14, 16), _oval(-90, -38, 12, 8, 20)],
+    bunker=[_oval(8, -90, 3.5, 7, -35), _oval(13, -112, 3.6, 3.6), _oval(-11.5, -145, 4.5, 10, 20), _oval(27, -198, 4.5, 4.5), _oval(25, -215, 6, 4, -35), _oval(-2, -244, 5.5, 4, -20), _oval(-14, -258, 4, 3.5),
+            [(-91, -26), (-85, -23), (-73, -20.5), (-71.5, -15), (-80, -15.5), (-90.5, -21)]])
+
 COURSE = dict(
     name='Sandia Golf Club', place='Pueblo of Sandia, New Mexico',
     blurb='Eighteen holes of desert round the Sandia Resort, with waterfalls at the last and cart tunnels under the roads.',
@@ -86,7 +97,8 @@ COURSE = dict(
     min_tree=99,  # none from the lidar, which is older than most of the planting
     # The last deck is a footbridge over the stream.
     decks=_decks(ZERO) + [dict(line=[(-64.6, 151.6), (-65.6, 157), (-67.2, 165.8)], width=3, top=[-5.35, -5.2, -5.35], thick=.3, kind='wood', rail=1)], buildings=BUILDINGS, trees=TREES, shrubs=SHRUBS,
-    add=dict(water=[[utm(356600 + (800 + x) / 2, 3898050 - (1000 + y) / 2) for x, y in ((1045, 705), (1073, 700), (1081, 740), (1064, 795), (1052, 843), (1022, 850), (1012, 812), (1030, 752))],
+    practice=dict(range=dict(tee=(-12, 7), toward=(-10, -310), width=66, flags=[(75, -16), (110, 30), (150, -24), (200, 12), (250, -14), (300, 6)]), putting=[(46, 29)], chipping=[(-90, -38)]),
+    add=dict(**PRACTICE, water=[[utm(356600 + (800 + x) / 2, 3898050 - (1000 + y) / 2) for x, y in ((1045, 705), (1073, 700), (1081, 740), (1064, 795), (1052, 843), (1022, 850), (1012, 812), (1030, 752))],
         # Two pools on the channel the lidar shows running from the 18th's pond to the hotel's.
         [(-35.2, 158.2), (-34.8, 161.4), (-40, 162.6), (-46, 162.2), (-50.5, 161.6), (-50.6, 159), (-45, 158), (-40, 157.4)],
         [(-54, 158.6), (-53.8, 161.8), (-60, 163), (-66, 162.4), (-71, 160.6), (-71.6, 157.8), (-65, 157), (-59, 157.4)]]),

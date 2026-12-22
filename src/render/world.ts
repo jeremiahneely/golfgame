@@ -2,6 +2,7 @@ import {
   DirectionalLight, NoToneMapping, FogExp2, PCFShadowMap, PerspectiveCamera, LinearSRGBColorSpace, Scene, Vector3, WebGLRenderTarget, WebGLRenderer, Mesh, type Material,
 } from 'three';
 import type { Course } from '../course/course';
+import type { Hole } from '../course/hole';
 import type { Object3D } from 'three';
 import { ActorShadows } from './actorShadow';
 import type { Assets } from './assets';
@@ -9,6 +10,7 @@ import { Grass } from './grass';
 import type { Settings } from './graphics';
 import { groundUniforms, terrainMaterial, type GroundUniforms } from './ground';
 import { AimGuide, BallView, Flag, SlopeBeads, Tracer, teeMarkers } from './props';
+import { PracticeGround } from './practice';
 import { Post } from './post';
 import { Debris } from './debris';
 import { Marks } from './marks';
@@ -32,7 +34,7 @@ export class WorldView {
   readonly renderer: WebGLRenderer;
   readonly flag = new Flag();
   /** Flags on the greens not being played. */
-  private readonly others = Array.from({ length: 17 }, () => new Flag());
+  private readonly others: Flag[] = [];
   private readonly light: DirectionalLight;
   private readonly terrain: Terrain;
   readonly ball: BallView;
@@ -42,6 +44,7 @@ export class WorldView {
   readonly water: Water;
   private readonly trees: Trees;
   private readonly marks: Marks;
+  readonly practice: PracticeGround;
   private readonly scrub: Scrub;
   /** Sand, soil and dust thrown up by clubs, balls and wheels. */
   readonly debris: Debris;
@@ -81,6 +84,7 @@ export class WorldView {
 
     this.uniforms = groundUniforms(course, this.sun);
     this.marks = new Marks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms);
+    this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag());
     this.debris = new Debris(course, 700);
     this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms), q.terrain); this.scene.add(this.terrain.group);
     this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course));
@@ -91,7 +95,7 @@ export class WorldView {
     this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
     this.scene.add(this.trees.group, this.grass.group, ...this.water.meshes, this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
     this.scrub = new Scrub(course, q.treeRange);
-    this.scene.add(this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
+    this.scene.add(this.practice.group, this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
     this.camera.layers.enable(1);
     this.actorShadows = new ActorShadows(this.sun, q.actor);
     this.guide.group.visible = false; this.beads.mesh.visible = false;
@@ -107,10 +111,11 @@ export class WorldView {
 
   movePin(): void {
     const c = this.course;
-    this.flag.place(c, c.pin); this.beads.place();
+    const range = rangeFlags(c), colour = (h: Hole) => { const i = range.indexOf(h); return i < 0 || c.data.practice.range!.targets[i].green !== undefined ? undefined : FLAGS[i % FLAGS.length]; };
+    this.flag.place(c, c.pin, colour(c.hole)); this.beads.place(); this.practice.setPin(c.pin);
     // Nine-hole courses can share a green between two tees, which then has a single pin.
-    const rest = c.holes.filter((h) => Math.hypot(h.centre.x - c.hole.centre.x, h.centre.z - c.hole.centre.z) > 4);
-    this.others.forEach((f, i) => { f.group.visible = i < rest.length; if (rest[i]) f.place(c, rest[i].pins[1]); });
+    const rest = [...c.holes, ...range].filter((h) => Math.hypot(h.centre.x - c.hole.centre.x, h.centre.z - c.hole.centre.z) > 4);
+    this.others.forEach((f, i) => { f.group.visible = i < rest.length; if (rest[i]) f.place(c, rest[i].pins[1] ?? rest[i].pins[0], colour(rest[i])); });
     this.uniforms.uPin.value.set(this.course.pin.x, this.course.pin.z);
     this.lit.set(1e9, 0, 0);
   }
@@ -192,3 +197,6 @@ export class WorldView {
   }
 }
 const AHEAD = new Vector3();
+/** Range flags change colour with distance, the way ranges tell them apart. */
+const FLAGS = ['#c92f25', '#f2efe2', '#2456a8', '#f2c81a', '#1d1e22', '#e8762c'];
+const rangeFlags = (c: Course): readonly Hole[] => c.areas.find((a) => a.kind === 'range')?.holes ?? [];

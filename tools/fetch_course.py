@@ -214,10 +214,29 @@ for number, h in enumerate(HOLES, 1):
     assert all(property_.contains(t) for t in tees)
     holes.append(dict(number=number, par=h['par'], index=h['index'], green=mapped('green', place([h['green']])[0]), tees=[[round(t.x, 2), round(t.y, 2)] for t in tees], line=[[round(a, 1), round(b, 1)] for a, b in place(h['line'])] if h['line'] else [], **({'name': h['name']} if 'name' in h else {})))
 
+# ---------------------------------------------------------------- practice
+def practice(plan):
+    """The range, putting greens and chipping greens of a course, checked against its outlines."""
+    out = {}
+    if 'range' in plan:
+        r = plan['range']; tee, far = (np.array(place([r[k]])[0]) for k in ('tee', 'toward')); reach = np.linalg.norm(far - tee); on = (far - tee) / reach; across = np.array([-on[1], on[0]])
+        assert shapes['tee'][mapped('tee', tuple(tee))]
+        # Flags stand on greens where the range has them, and otherwise at yardages along it.
+        targets = [dict(x=round(c.x, 2), z=round(c.y, 2), green=i) for i in (mapped('green', p) for p in place(r['greens']))  for c in [shapes['green'][i]['poly'].representative_point()]] if r.get('greens') else []
+        for yards, side in r.get('flags', []): x, z = tee + on * math.sqrt((yards * .9144) ** 2 - side ** 2) + across * side; targets.append(dict(x=round(float(x), 2), z=round(float(z), 2)))
+        targets.sort(key=lambda t: math.dist(tee, (t['x'], t['z'])))
+        assert targets and all(property_.contains(shapely.Point(t['x'], t['z'])) for t in targets), 'range flags must lie inside the property'
+        out['range'] = dict(tee=[round(float(v), 2) for v in tee], toward=[round(float(v), 2) for v in far], width=r['width'], targets=targets)
+        print('range', round(reach / .9144), 'yards, flags at', [round(math.dist(tee, (t['x'], t['z'])) / .9144) for t in targets])
+    for kind in ('putting', 'chipping'):
+        if plan.get(kind): out[kind] = [mapped('green', p) for p in place(plan[kind])]
+    return out
+assert COURSE.get('practice'), 'Every course needs its practice ground: see "The practice ground" in tools/courses/README.md'
+
 # ---------------------------------------------------------------- trees
 def cloud(EPT):
     info = json.loads(fetch(EPT + 'ept.json')); b = info['bounds']
-    (x0, y0), (x1, y1) = MERC.transform(W, S), MERC.transform(E, N)
+    mx, my = MERC.transform([W, W, E, E], [S, N, S, N]); x0, x1, y0, y1 = min(mx), max(mx), min(my), max(my)  # the two grids lie at an angle
     tree = {}
     def load(k): tree.update({a: c for a, c in json.loads(fetch(f'{EPT}ept-hierarchy/{k}.json')).items() if a not in tree or c != -1})
     load('0-0-0-0'); stack, keys = ['0-0-0-0'], []
@@ -435,7 +454,7 @@ data = dict(
     horizon=dict(rings=RINGS, spokes=SPOKES, r0=R0, r1=R1, x=cx, z=cz, scale=.1),
     cover=dict(x=EXTENT[0], z=EXTENT[2], nx=kx.shape[1], nz=kx.shape[0], cell=COVER),
     greens=out_shapes('green'), fairways=out_shapes('fairway'), bunkers=out_shapes('bunker'), tees=out_shapes('tee'),
-    water=ponds, washes=washes, straw=loops('straw'), waste=loops('waste'), paths=paths, buildings=buildings, decks=decks, trees=trees, town=town, **({'shrubs': shrubs} if shrubs else {}),
+    practice=practice(COURSE['practice']), water=ponds, washes=washes, straw=loops('straw'), waste=loops('waste'), paths=paths, buildings=buildings, decks=decks, trees=trees, town=town, **({'shrubs': shrubs} if shrubs else {}),
     **{k: COURSE[k] for k in ('teeNames', 'species', 'treeSets', 'look', 'stimp', 'opening') if k in COURSE},
     credits=COURSE.get('credits', 'Elevation and trees: USGS 3DEP. Course outlines, paths and buildings: © OpenStreetMap contributors, Overture Maps Foundation. Turf: contains modified Copernicus Sentinel data 2025-2026. Horizon: Terrain Tiles, AWS.'),
 )

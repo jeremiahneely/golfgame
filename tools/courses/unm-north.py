@@ -21,6 +21,7 @@ COURSE = dict(
     paths=[dict(line=l, width=w, kind='road') for l, w in (
         (((-12, 447), (-21, 486)), 32), (((-50, 402), (-74, 500)), 26), (((-46, 300), (-37, 370)), 26), (((236, 312), (236, 440)), 36),
         (((244, 503), (172, 503)), 66), (((95, 516), (157, 517)), 34), (((84, 535), (28, 534)), 20), (((-176, 383), (-153, 380)), 22))],
+    practice=dict(putting=[(21.5, 462)]),                      # no range here, only a small putting green by the 1st tee
     water_classes=('pond',),                                   # the irrigation reservoir inside the 7th, 8th and 9th
 )
 

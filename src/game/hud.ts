@@ -137,6 +137,8 @@ export class Hud {
     t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
   }
   hideToast(): void { this.$.toast.hidden = true; }
+  /** Names the button beside the main one while planning. */
+  aside(label: string): void { this.$.scout.textContent = label; }
   walkInfo(text: string, skip: string, cart: string | null, hint: string): void {
     const put = (id: string, t: string) => { if (this.$[id].textContent !== t) this.$[id].textContent = t; };
     put('walktext', text); put('skip', skip); put('hint', hint); this.$.hint.hidden = !hint;

@@ -1,6 +1,7 @@
 """Works out what fetch_course.py cannot know about Augusta National, and writes tools/courses/augusta-survey.json.
 
-    python tools/courses/augusta_survey.py
+    python tools/courses/augusta_survey.py            # everything
+    python tools/courses/augusta_survey.py practice   # only the trees of the practice ground, north of the course
 
 - Trees and azaleas. The pines stand 38 m tall over beds of shrubs, so crowns are split more coarsely than elsewhere and the
   understorey is read from its own height band. Species follow the shape of the crown in the lidar, flown in November 2018.
@@ -8,7 +9,7 @@
 - The two creeks, cut into short level ponds.
 - The buildings that src/courses/augusta.ts draws, and footways that only mark where spectators cross.
 """
-import importlib.util, json, math, os
+import importlib.util, json, math, os, sys
 from pathlib import Path
 
 import numpy as np, shapely
@@ -51,18 +52,24 @@ every = union([l for ls in lines for l in ls])
 
 # ---------------------------------------------------------------- canopy
 C = .5
-P = np.load(sorted(CACHE.glob('cloud-*.npy'))[-1]); x, z = P[:, 0] - OE, ON - P[:, 1]; above = P[:, 2] - ground(x, z)
-ok = ~np.isin(P[:, 3], (6, 7, 18)) & (above < 48) & (x > EX[0]) & (x < EX[1]) & (z > EX[2]) & (z < EX[3]); x, z, above = x[ok], z[ok], above[ok]
-shape = int((EX[3] - EX[2]) / C) + 1, int((EX[1] - EX[0]) / C) + 1; ij = ((z - EX[2]) / C).astype(int), ((x - EX[0]) / C).astype(int)
-canopy = np.zeros(shape); np.maximum.at(canopy, ij, np.maximum(0, above)); canopy = nd.grey_closing(canopy, size=5)
-smooth = nd.gaussian_filter(canopy, 2.2); peaks = (smooth == nd.maximum_filter(smooth, size=11)) & (smooth > 1.8)
-labels, count = nd.label(peaks); near = nd.distance_transform_edt(labels == 0, return_indices=True, return_distances=False); owner = labels[tuple(near)] * (smooth > 1.2)
-at = np.array(nd.center_of_mass(peaks, labels, range(1, count + 1))); tx, tz = EX[0] + at[:, 1] * C, EX[2] + at[:, 0] * C
-height = nd.maximum(canopy, owner, range(1, count + 1)); radius = np.sqrt(np.minimum(np.bincount(owner.ravel(), minlength=count + 1)[1:] * C * C, 230) / math.pi)
-own = owner[ij]; own = np.where((own > 0) & (np.hypot(x - tx[own - 1], z - tz[own - 1]) < 9), own, 0); top = np.r_[1, height][own]
-def tally(m): return np.bincount(own[m], minlength=count + 1)[1:]
-# Pines are bare below the crown, so few pulses stop between a fifth and half of their height.
-skirt = tally((above > 1.5) & (above > .18 * top) & (above < .45 * top)) / np.maximum(tally(above > 1.5), 1)
+P = np.load(sorted(CACHE.glob('cloud-*.npy'))[-1]); X, Z = P[:, 0] - OE, ON - P[:, 1]; ABOVE = P[:, 2] - ground(X, Z)
+# The practice ground north of here was added later. It is surveyed and planted apart, so that the course's own trees stay as they were.
+NORTH = -490
+def crowns(EX):
+    """Tree crowns inside a window, and the grids of returns they came from."""
+    ok = ~np.isin(P[:, 3], (6, 7, 18)) & (ABOVE < 48) & (X > EX[0]) & (X < EX[1]) & (Z > EX[2]) & (Z < EX[3]); x, z, above = X[ok], Z[ok], ABOVE[ok]
+    shape = int((EX[3] - EX[2]) / C) + 1, int((EX[1] - EX[0]) / C) + 1; ij = ((z - EX[2]) / C).astype(int), ((x - EX[0]) / C).astype(int)
+    canopy = np.zeros(shape); np.maximum.at(canopy, ij, np.maximum(0, above)); canopy = nd.grey_closing(canopy, size=5)
+    smooth = nd.gaussian_filter(canopy, 2.2); peaks = (smooth == nd.maximum_filter(smooth, size=11)) & (smooth > 1.8)
+    labels, count = nd.label(peaks); near = nd.distance_transform_edt(labels == 0, return_indices=True, return_distances=False); owner = labels[tuple(near)] * (smooth > 1.2)
+    at = np.array(nd.center_of_mass(peaks, labels, range(1, count + 1))); tx, tz = EX[0] + at[:, 1] * C, EX[2] + at[:, 0] * C
+    height = nd.maximum(canopy, owner, range(1, count + 1)); radius = np.sqrt(np.minimum(np.bincount(owner.ravel(), minlength=count + 1)[1:] * C * C, 230) / math.pi)
+    own = owner[ij]; own = np.where((own > 0) & (np.hypot(x - tx[own - 1], z - tz[own - 1]) < 9), own, 0); top = np.r_[1, height][own]
+    def tally(m): return np.bincount(own[m], minlength=count + 1)[1:]
+    # Pines are bare below the crown, so few pulses stop between a fifth and half of their height.
+    skirt = tally((above > 1.5) & (above > .18 * top) & (above < .45 * top)) / np.maximum(tally(above > 1.5), 1)
+    return tx, tz, height, radius, skirt, above, ij, shape
+*found, above, ij, shape = crowns((*EX[:2], NORTH, EX[3])); extra = crowns((*EX[:2], EX[2], NORTH))[:5] if EX[2] < NORTH else [np.zeros(0)] * 5
 
 LANE = shapely.LineString([(324, -268), (440, -480)])                            # Magnolia Lane
 OAKS = [(256, -187, 15.5, 13.5), (195, -20, 14, 12)]                             # the oak behind the clubhouse and the one between 10 and 18
@@ -70,7 +77,9 @@ PINE, YOUNG, MAGNOLIA, HARDWOOD, OAK, DOGWOOD, PINK = range(7)                  
 firm = union([green, sand, tee, lakes]).buffer(1.5); inner = fair.buffer(-2); zone = every.buffer(20)
 for g in (firm, inner, zone, roofs, grounds): shapely.prepare(g)
 trees, cut = [], {}
-for x_, z_, h, r, low in zip(tx, tz, height, radius, skirt):
+dice, late = rng, np.random.default_rng(9)
+for k, (x_, z_, h, r, low) in enumerate(zip(*(np.concatenate(q) for q in zip(found, extra)))):
+    rng = dice if k < len(found[0]) else late
     p = shapely.Point(x_, z_)
     if h < 4 or roofs.contains(p) or firm.contains(p) or inner.contains(p) or any(math.hypot(x_ - a, z_ - b) < c + 4 for a, b, _, c in OAKS): continue
     if zone.contains(p):
@@ -82,7 +91,7 @@ for x_, z_, h, r, low in zip(tx, tz, height, radius, skirt):
     elif h < 15 and rng.random() < .5: kind = YOUNG
     else: kind = HARDWOOD
     trees.append([round(x_, 1), round(z_, 1), round(h, 1), round(min(r, 8.5), 1), kind])
-trees += [[a, b, h, r, OAK] for a, b, h, r in OAKS]
+rng = dice; trees += [[a, b, h, r, OAK] for a, b, h, r in OAKS]
 # Lidar flown over bare November woods misses the lower storey behind the 12th green, which photographs show as a solid wall of
 # hardwoods and evergreens under the pines. Estimated: filled in here, clear of the chute from the 13th tee.
 tee13 = max(q[1] for l in lines[12] for q in l.coords)
@@ -145,7 +154,7 @@ for off in (10, 11.8, 13.6, 15.4, 17.2):
         for d in np.arange(0, 78, 1.8):
             p = l.interpolate(d) if l.interpolate(0).y > l.interpolate(5).y else l.interpolate(l.length - d)
             plant(p.x + rng.normal(0, .3), p.y + rng.normal(0, .3), rng.uniform(1.3, 2.0), 1.6)
-rows, cols = np.nonzero(shrubby > .32); sx, sz = EX[0] + cols * C, EX[2] + rows * C; good = np.flatnonzero(shapely.contains_xy(beds, sx, sz))
+rows, cols = np.nonzero(shrubby > .32); sx, sz = EX[0] + cols * C, NORTH + rows * C; good = np.flatnonzero(shapely.contains_xy(beds, sx, sz))
 for i in rng.permutation(good)[:14000]:
     if len(azaleas) >= 2600: break
     plant(sx[i], sz[i], rng.uniform(1.2, 2.5), 2.3)
@@ -185,6 +194,9 @@ for t in trees:
     if t[4] != MAGNOLIA: continue
     q = np.array(t[:2]); lane_ = shapely.LineString(road); near = np.array(lane_.interpolate(lane_.project(shapely.Point(q))).coords[0]); off = q - near; d = np.hypot(*off)
     if 0 < d < 4.4: t[0], t[1] = (round(float(v), 1) for v in near + off / d * 4.4)
-out = dict(trees=trees + azaleas, creeks=[ring(q) for q in creeks], creek_spots=[list(q.coords[0]) for q in creek_spots], buildings=hidden, gone=gone, walks=walks, decks=decks)
+planted = trees + azaleas
+if 'practice' in sys.argv:  # keep the course as it was planted, and only replace what grows on the practice ground
+    planted = [q for q in json.loads((HERE / 'augusta-survey.json').read_text())['trees'] if q[1] >= NORTH] + [q for q in planted if q[1] < NORTH]
+out = dict(trees=planted, creeks=[ring(q) for q in creeks], creek_spots=[list(q.coords[0]) for q in creek_spots], buildings=hidden, gone=gone, walks=walks, decks=decks)
 (HERE / 'augusta-survey.json').write_text(json.dumps(out, separators=(',', ':')))
 print({k: len(v) for k, v in out.items()})

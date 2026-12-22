@@ -29,6 +29,12 @@ Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the gra
 
 Each course is a small Python file in `tools/courses`, described in `tools/courses/README.md`. `tools/fetch_course.py <id>` reads it, downloads the survey data and writes its ground, its data and the card the course picker finds. `src/courses/<id>.ts` can add landmarks. `COURSE=<id> npx vitest run` tests one course alone.
 
+## Practice
+
+Every course includes its real driving range, putting green and chipping area, or the parts of them it really has: UNM North has only a putting green. A course file must say where they are under `practice`, and the fetch script and `test/practice.test.ts` fail without it. Players get there from Practice on the title screen, from Warm up first in the pause menu before the first shot of a round, or on foot.
+
+`src/course/practice.ts` turns the data into areas. Each range flag and practice green is a `Hole`, so the caddie, the map and the planning screen work there unchanged. `src/game/practice.ts` runs a session: where the next ball lies, when to move on, and the averages. `src/render/practice.ts` draws the range balls, baskets, bag stands, yardage boards and practice pins in a few instanced draws.
+
 ## Rebuilding assets
 
 A course file lists its holes: par, stroke index, where to find each tee and green, and the line the hole is played on. The fetch script prints each hole's length beside the scorecard's. `npm run assets:trees` grows the trees and dresses them in photographed leaves; tree heights in `tools/bake-trees.mjs` must match `src/course/treeSpecs.ts`. Both tree scripts take a set as their last argument: `high-desert` (the default) or `georgia`, which holds the loblolly pines, magnolia, dogwood, live oak and azaleas of Augusta National. `tools/photo-assets.py` prepares the sky, sand and dry grass; the sky and `src/render/sun.ts` must agree on the sun's position. `node tools/bake-turf.mjs <playwright module> <work dir>` grows the mown and rough turf textures blade by blade. `tools/build-golfer.py` builds the golfer from the npm package `ara3d-data`, and `tools/build-sounds.py` makes the sounds, using the club strikes in `tools/recordings`.
@@ -57,9 +63,13 @@ All holes share one frame of metres; on the Dam 9 the origin is the back tee of 
 
 Ground shape comes from the USGS 1 m elevation model and tree positions from USGS lidar. Greens, bunkers, water and buildings come from map outlines. Lengths follow the mapped tees and come within 5% of the scorecard, except the 2nd and 6th, whose back tees are mapped well forward of their scorecard yardage. The arroyo is drawn as sand and desert scrub. House roofs take their height and shape from lidar; walls, windows and colours are invented. Bunker depth, pond beds, pin positions, lines of play, tree species, pond reeds and green speeds are estimates.
 
+### Practice grounds
+
+The map outlines Augusta's tournament practice ground in full. At the other four the greens, range tees and range turf that the map lacks were traced from USGS aerial photographs of 2023, and the ground is surveyed. Cochiti's photograph shows one practice green, so putting and chipping share it. Estimated everywhere: hole positions, baskets, stands and boards, and, except at Augusta, where the range flags stand.
+
 ### Augusta National
 
-`tools/courses/augusta_survey.py` plants the trees from lidar (flown in November 2018), fits the azaleas under them, cuts the two creeks into level reaches and places the landmarks; its answer is kept in `augusta-survey.json` and read by `augusta.py`. `src/courses/augusta.ts` draws the clubhouse, cabins, stone bridges, scoreboards and flower circle. Footprints, bridge positions and roof heights are surveyed or mapped. Estimated: windows, trim and colours, the bridges' arches, tree species, the azaleas along the 13th's creek and behind the 12th green, lines of play, pins, bunker depth and green speed. Names on the scoreboards are invented and the club's logo is not used.
+`tools/courses/augusta_survey.py` plants the trees from lidar (flown in November 2018), fits the azaleas under them, cuts the two creeks into level reaches and places the landmarks (`augusta_survey.py practice` replants only the practice ground); its answer is kept in `augusta-survey.json` and read by `augusta.py`. `src/courses/augusta.ts` draws the clubhouse, cabins, stone bridges, scoreboards and flower circle. Footprints, bridge positions and roof heights are surveyed or mapped. Estimated: windows, trim and colours, the bridges' arches, tree species, the azaleas along the 13th's creek and behind the 12th green, lines of play, pins, bunker depth and green speed. Names on the scoreboards are invented and the club's logo is not used.
 
 ## Credits
 

@@ -24,7 +24,7 @@ COURSE = dict(
     name='Augusta National', place='Augusta, Georgia',
     blurb='Eighteen holes through tall pines and azaleas, with Amen Corner at the bottom of the hill.',
     order=5, opening=12, epsg=26917,                                               # UTM zone 17N, metres
-    origin=(405000.0, 3707300.0), toward=(405000.0, 3707400.0), extent=(-650, 470, -490, 830),
+    origin=(405000.0, 3707300.0), toward=(405000.0, 3707400.0), extent=(-650, 470, -765, 830),  # north to the end of the tournament range
     dem=['1m/Projects/GA_Statewide_2018_B18_DRRA/TIFF/USGS_1M_17_x40y371_GA_Statewide_2018_B18_DRRA',
          '1m/Projects/GA_Statewide_2018_B18_DRRA/TIFF/USGS_1M_17_x40y370_GA_Statewide_2018_B18_DRRA'],
     ept=['https://usgs-lidar-public.s3.amazonaws.com/GA_Statewide_B8_2018/'],
@@ -32,6 +32,8 @@ COURSE = dict(
     drop=dict(water=_s['creek_spots'], building=_s['gone'] + NOT_BUILDINGS, path=_s['walks']),
     buildings=_s['buildings'], decks=_s['decks'], trees=_s['trees'],   # every tree comes from the survey file; see species() below
     paths=[dict(line=[(452, -503), (440, -481), (382, -375), (324, -268)], width=5.6, kind='road')],   # Magnolia Lane
+    # The tournament practice ground of 2010, which the map outlines in full.
+    practice=dict(range=dict(tee=(243, -512), toward=(75, -643), width=60, greens=[(196, -541), (134, -567), (102, -619), (148, -633)]), putting=[(210, -455)], chipping=[(162, -490), (111, -518)]),
     teeNames=['Masters', 'Members'], stimp=12.5,
     species=[['loblolly-a', 'loblolly-b'], ['loblolly-c'], ['magnolia'], ['hardwood-a', 'hardwood-b'], ['live-oak'], ['dogwood'], ['azalea-pink'], ['azalea-magenta'], ['azalea-white']],
     treeSets=['trees-georgia'],

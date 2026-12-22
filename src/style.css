@@ -186,6 +186,10 @@ header h1 { margin: 0; font: var(--wide); font-size: clamp(24px, 2.7vw, 40px); f
 .coursemap text { fill: var(--dim); stroke: none; font-weight: 750; } .coursemap .on text { fill: var(--night); }
 .coursemap .pick { cursor: pointer; } .coursemap .pick .hit { fill: transparent; }
 
+.ground { display: flex; flex-wrap: wrap; gap: 4px 0; margin-top: 6px; font-size: 18px; font-weight: 650; } .ground span + span::before { content: '\00b7'; margin: 0 10px; color: var(--go); }
+@media (max-width: 520px) { .ground { font-size: 15px; } .ground span + span::before { margin: 0 6px; } }
+.sofar { display: grid; gap: 4px; }
+
 /* Setting up, and golfers */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 90px); align-items: start; }
 .form { display: grid; gap: 16px; }
