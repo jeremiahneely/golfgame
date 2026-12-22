@@ -83,6 +83,18 @@ for x_, z_, h, r, low in zip(tx, tz, height, radius, skirt):
     else: kind = HARDWOOD
     trees.append([round(x_, 1), round(z_, 1), round(h, 1), round(min(r, 8.5), 1), kind])
 trees += [[a, b, h, r, OAK] for a, b, h, r in OAKS]
+# Lidar flown over bare November woods misses the lower storey behind the 12th green, which photographs show as a solid wall of
+# hardwoods and evergreens under the pines. Estimated: filled in here, clear of the chute from the 13th tee.
+tee13 = max(q[1] for l in lines[12] for q in l.coords)
+spots = [(t[0], t[1]) for t in trees if -245 < t[0] < 90 and t[1] > 700]
+for _ in range(9000):
+    a, b = rng.uniform(-235, 80), rng.uniform(748, 829); p = shapely.Point(a, b); depth = b - 748
+    if min((math.hypot(a - c, b - d) for c, d in spots), default=99) < 4.4 or firm.contains(p) or inner.contains(p): continue
+    if any(l.distance(p) < (20 if b < tee13 - 2 else 5) for l in lines[12]): continue
+    kind = DOGWOOD if depth < 9 and rng.random() < .3 else [HARDWOOD, HARDWOOD, PINE, MAGNOLIA, YOUNG][rng.integers(5)]
+    h = {DOGWOOD: rng.uniform(5, 7.5), HARDWOOD: rng.uniform(12, 22), PINE: rng.uniform(26, 33), MAGNOLIA: rng.uniform(6, 11), YOUNG: rng.uniform(12, 18)}[kind]
+    spots.append((a, b)); trees.append([round(a, 1), round(b, 1), round(h, 1), round(min(h * .36, 6), 1), kind])
+trees += [[a, b, 7, 3.4, DOGWOOD] for a, b in ((-24, 737), (-108, 741), (-103, 752))]
 print('trees', len(trees), np.bincount([t[4] for t in trees]), 'cleared from the line of play, by hole', cut)
 
 # ---------------------------------------------------------------- creeks
@@ -125,6 +137,14 @@ for off in (5, 7.2, 9.5, 12, 14.5):
             if p.distance(fair) > off + 2: plant(p.x + rng.normal(0, .5), p.y + rng.normal(0, .5), rng.uniform(1.5, 2.6))
 for px in np.arange(-74, -8, 1.7):
     for d in (0, 2.2, 4.4, 6.6): plant(px + rng.normal(0, .4), 738 + d + rng.normal(0, .4) + (px + 40) ** 2 * .002, rng.uniform(1.6, 2.8))
+# Seen in photographs: thick banks of azaleas on both sides of the grass chute from the 13th tee, running down to the creek.
+chute = lines[12][0]
+for off in (10, 11.8, 13.6, 15.4, 17.2):
+    for s in (1, -1):
+        l = chute.offset_curve(off * s)
+        for d in np.arange(0, 78, 1.8):
+            p = l.interpolate(d) if l.interpolate(0).y > l.interpolate(5).y else l.interpolate(l.length - d)
+            plant(p.x + rng.normal(0, .3), p.y + rng.normal(0, .3), rng.uniform(1.3, 2.0), 1.6)
 rows, cols = np.nonzero(shrubby > .32); sx, sz = EX[0] + cols * C, EX[2] + rows * C; good = np.flatnonzero(shapely.contains_xy(beds, sx, sz))
 for i in rng.permutation(good)[:14000]:
     if len(azaleas) >= 2600: break
@@ -145,6 +165,9 @@ for b in json.loads((HERE.parent.parent / 'public/assets/augusta.json').read_tex
     p = shapely.Polygon(b['outline'])
     if b.get('hidden') or p.distance(play_lines) > 110 or p.area > 2600: continue
     gone.append([round(v, 2) for v in p.representative_point().coords[0]]); hidden.append({**b, 'eaves': round(min(b['eaves'], 4.6), 2), 'ridge': round(min(b['eaves'], 4.6) + min(b['ridge'] - b['eaves'], 3.2), 2), 'kind': 'shed', 'wall': '#2b3b2e', 'roofColour': '#474b45', 'trim': '#8d9484'})
+# The main scoreboard is wide enough to need walls: 20 m by half a metre, facing a bearing of 130.
+board = shapely.affinity.rotate(shapely.box(135, -264.05, 155, -263.55), -(180 - 130), origin=(145, -264))
+hidden.append(dict(outline=ring(board), base=round(float(np.median(ground(*np.array(board.exterior.coords).T))) - BASE, 2), eaves=4.6, ridge=4.6, roof='flat', kind='shed', hidden=True))
 walks = []
 for r in ways:
     g = shapely.from_wkb(r['geometry'])
