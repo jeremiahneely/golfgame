@@ -1,5 +1,5 @@
 import { Group, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
-import { Body, type GolferAssets } from './body';
+import { Body, type GolferAssets, type Wear } from './body';
 import { aimEyes } from './portrait';
 import { SEAT } from './cart';
 import { buildClub, clubSpec } from './clubs';
@@ -39,9 +39,9 @@ export class Golfer {
   private readonly place = new Matrix4();
   private readonly before = new Matrix4();
 
-  /** Without a `look` this is the player. */
-  constructor(assets: GolferAssets, private readonly ground: Ground, look?: Look) {
-    this.body = new Body(assets, look); this.rig = new Rig(this.body); this.strokes = new Strokes(this.rig); this.finesse = new Finesse(this.rig); this.gait = new Gait(this.rig);
+  /** `like` is another golfer to share the body's shapes with, and `wear` what this one has on, or who it is. */
+  constructor(assets: GolferAssets, private readonly ground: Ground, like?: Golfer, wear?: Wear | Look) {
+    this.body = new Body(assets, like?.body, wear); this.rig = new Rig(this.body); this.strokes = new Strokes(this.rig); this.finesse = new Finesse(this.rig); this.gait = new Gait(this.rig);
     this.body.meshes.forEach((m) => { m.castShadow = !['eyes', 'brows', 'lashes'].includes(m.name); m.receiveShadow = true; });
     this.group.add(this.body.group);
   }
@@ -78,11 +78,15 @@ export class Golfer {
     }
     this.group.position.set(x, y, z); this.group.quaternion.copy(turn);
   }
+  /** Changes any pose before it is shown: an arm raised at the wheel, a shaken head. */
+  gesture: ((pose: Pose, rig: Rig) => void) | null = null;
+  /** Darkens the whole golfer, from 0 as dressed to 1 for black with soot. */
+  soot(k: number): void { this.body.soot(k); }
   /** Degrees the club in hand is turned open about its shaft. */
   private face = 0;
   private readonly clubNow: ClubPose = { at: new Vector3(), turn: new Quaternion() };
   private finish(dt: number, arc = 0, gaze: { x: number; y: number; z: number } | null = null): void {
-    this.time += dt;
+    this.time += dt; this.gesture?.(this.want, this.rig);
     this.blend = Math.min(1, this.blend + dt / this.blendTime);
     const k = this.blend * this.blend * (3 - 2 * this.blend);
     if (this.blend < 1) {

@@ -24,7 +24,8 @@ export class Cart {
   /** How far the front wheels lean after a knock, in radians. */
   private bent = 0;
 
-  constructor() {
+  /** `bag` is left off a cart that works for a living. */
+  constructor(golfers = true) {
     const paint = new MeshPhysicalMaterial({ color: 0xeceae2, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, side: DoubleSide });
     const black = new MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.72 }), rubber = new MeshStandardMaterial({ color: 0x141414, roughness: 0.95 });
     const vinyl = new MeshPhysicalMaterial({ color: 0xb59a74, roughness: 0.5, sheen: 0.2, sheenColor: new Color(0xffe8c8) }), piping = new MeshStandardMaterial({ color: 0x6e5a41, roughness: 0.6 });
@@ -116,7 +117,7 @@ export class Cart {
       const drum = new CylinderGeometry(0.128, 0.128, 0.1, 28); drum.rotateZ(Math.PI / 2); add(black, drum, -s * 0.03, 0, 0);
       this.collect(parts, spin); this.group.add(turn); this.wheels.push({ spin, turn, front });
     }
-    const bag = golfBag(); bag.position.set(0.24, 0.6, -0.93); bag.rotation.x = -0.13; this.bodywork.add(bag);
+    if (golfers) { const bag = golfBag(); bag.position.set(0.24, 0.6, -0.93); bag.rotation.x = -0.13; this.bodywork.add(bag); }
     this.group.add(this.bodywork);
     this.group.traverse((o) => { if (o instanceof Mesh) { o.castShadow = o.receiveShadow = o.material !== glass; } });
   }

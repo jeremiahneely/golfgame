@@ -474,6 +474,14 @@ export class BallSim {
 
   private damp(k: number): void { this.spin.x *= k; this.spin.y *= k; this.spin.z *= k; }
 
+  /** Bounces the ball off something that is not part of the course. The normal points away from it, `deep` is how far in the ball got and `keep` the share of its speed it comes back with. */
+  ricochet(n: V3, deep: number, keep: number): void {
+    const v = this.vel, into = v.x * n.x + v.y * n.y + v.z * n.z;
+    this.pos.x += n.x * deep; this.pos.y += n.y * deep; this.pos.z += n.z * deep; if (into >= 0) return;
+    const j = -(1 + keep) * into; v.x = (v.x + j * n.x) * 0.85; v.y = (v.y + j * n.y) * 0.85; v.z = (v.z + j * n.z) * 0.85; this.damp(0.25);
+    if (this.mode === 'ground' && n.y > 0.5) this.mode = 'air';
+  }
+
   private enterWater(): void {
     this.pos.y = this.world.waterLevel(this.pos.x, this.pos.z);
     if (!this.firstLanding) this.firstLanding = { x: this.pos.x, y: this.pos.y, z: this.pos.z };

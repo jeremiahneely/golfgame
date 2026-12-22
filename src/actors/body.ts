@@ -32,9 +32,9 @@ export class Body {
   /** Hidden when the camera sits inside the head. */
   readonly headParts: SkinnedMesh[] = [];
 
-  /** Without a `look` this is the player. Every golfer shares one set of shapes and pictures. */
-  constructor(assets: GolferAssets, look?: Look) {
-    const data = { ...assets.data, bones: knuckles(assets.data.bones) }, list: Bone[] = [];
+  /** Every golfer shares one set of shapes and pictures, so `like` is only a promise. Without `wear` this is the player; with a `Look` it is somebody else altogether. */
+  constructor(assets: GolferAssets, _like?: Body, wear?: Wear | Look) {
+    const data = { ...assets.data, bones: knuckles(assets.data.bones) }, list: Bone[] = [], look = wear && 'name' in wear ? wear : undefined, work = wear && !('name' in wear) ? wear : undefined;
     data.bones.forEach(([name, parent, hx, hy, hz, tx, ty, tz], i) => {
       const b = new Bone(); b.name = name;
       this.rest[name] = { head: new Vector3(hx, hy, hz), tail: new Vector3(tx, ty, tz) };
@@ -44,7 +44,7 @@ export class Body {
       list[i] = b; this.bones[name] = b;
     });
     const inverses = data.bones.map((b) => new Matrix4().makeTranslation(-b[2], -b[3], -b[4]));
-    const skeleton = new Skeleton(list, inverses), material = materials(assets, look);
+    const skeleton = new Skeleton(list, inverses), material = materials(assets, look, work);
     for (const { name, geometry } of shapes(assets, data, this.rest)) {
       const m = new SkinnedMesh(geometry, material[name]);
       m.bind(skeleton, new Matrix4()); m.frustumCulled = false; m.name = name;
@@ -54,7 +54,13 @@ export class Body {
     }
     if (look) this.bones.head.add(...headwear(look, this.rest.head.head));
   }
+  private readonly clean = new Map<MeshStandardMaterial, Color>();
+  soot(k: number): void {
+    for (const { material: m } of this.meshes) if (m instanceof MeshStandardMaterial) { if (!this.clean.has(m)) this.clean.set(m, m.color.clone()); m.color.copy(this.clean.get(m)!).multiplyScalar(1 - 0.86 * k); }
+  }
 }
+/** Colours of a golfer's clothes, for anyone who is not the player. */
+export interface Wear { shirt: number; cap: number; trousers: number; collar: number }
 
 type Shape = { name: string; geometry: BufferGeometry };
 const MADE = new WeakMap<GolferAssets, Shape[]>();
@@ -152,12 +158,12 @@ float capHeight(vec3 p) { return -0.0009 * capSeam(p); }
 float capShade(vec3 p) { return 1.0 - 0.22 * capSeam(p) - 0.12 * (1.0 - smoothstep(0.0, 0.004, abs(p.y - 1.75))); }`;
 
 /** Fine cloth weave over the baked folds, plus the soft edge light that cotton has. */
-function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: number, folds = true, kind: 'shirt' | 'trousers' | 'cap' | 'plain' = 'plain', look?: Look): MeshPhysicalMaterial {
+function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: number, folds = true, kind: 'shirt' | 'trousers' | 'cap' | 'plain' = 'plain', panel: keyof typeof PANELS = kind, look?: Look): MeshPhysicalMaterial {
   const m = new MeshPhysicalMaterial({
     color, map: folds ? tex.cloth : null, normalMap: folds ? tex.clothNormal : null, roughness: 0.94, specularIntensity: 0.5, side: DoubleSide,
     sheen, sheenRoughness: 0.55, sheenColor: new Color(color).lerp(new Color(0xffffff), 0.5),
   });
-  const own = look && OTHERS.uniforms(look), panel = look ? OTHERS.panels[kind] : PANELS[kind];
+  const own = look && OTHERS.uniforms(look), pattern = look ? OTHERS.panels[kind] : PANELS[panel];
   m.onBeforeCompile = (s) => {
     s.uniforms.uKnit = { value: tex.knit }; if (look) Object.assign(s.uniforms, own);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloth; varying vec3 vRest;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvCloth = uv; vRest = position;');
@@ -171,20 +177,21 @@ ${kind === 'plain' ? '' : `float fold = ${kind}Height(vRest);
 vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), rx = cross(py, normal), ry = cross(normal, px); float area = dot(px, rx);
 vec3 slope = sign(area) * (dFdx(fold) * rx + dFdy(fold) * ry);
 normal = normalize(abs(area) * normal - slope);`}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${kind === 'plain' ? '' : `diffuseColor.rgb *= ${kind}Shade(vRest);`}\n{ vec3 p = vRest; ${panel} }`);
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${kind === 'plain' ? '' : `diffuseColor.rgb *= ${kind}Shade(vRest);`}\n{ vec3 p = vRest; ${pattern} }`);
   };
-  m.customProgramCacheKey = () => `cloth${weave}${folds}${kind}${look ? 'other' : ''}`;
+  m.customProgramCacheKey = () => `cloth${weave}${folds}${panel}${look ? 'other' : ''}`;
   return m;
 }
 
-function materials({ tex }: GolferAssets, look?: Look): Record<string, MeshStandardMaterial> {
+function materials({ tex }: GolferAssets, look?: Look, own?: Wear): Record<string, MeshStandardMaterial> {
+  const wear = own ?? { shirt: 0xffffff, cap: 0xf3f1e9, trousers: 0x535e69, collar: 0x133449 };
   const shoes = leather(tex.shoes); if (look) shoes.color.set(look.shoes);
   return {
     ...portraitMaterials(tex, look),
     glove: leather(), shoes,
-    shirt: cloth(tex, 0xffffff, 95, 0.025, true, 'shirt', look),
-    collar: cloth(tex, look ? look.trim : 0x133449, 24, 0.035, false, 'plain', look),
-    trousers: cloth(tex, look ? look.trousers : 0x535e69, 130, 0.045, true, 'trousers', look),
-    cap: cloth(tex, look ? look.hatColour : 0xf3f1e9, 20, 0.07, false, 'cap', look),
+    shirt: cloth(tex, wear.shirt, 95, 0.025, true, 'shirt', own ? 'work' : 'shirt', look),
+    collar: cloth(tex, look ? look.trim : wear.collar, 24, 0.035, false, 'plain', 'plain', look),
+    trousers: cloth(tex, look ? look.trousers : wear.trousers, 130, 0.045, true, 'trousers', 'trousers', look),
+    cap: cloth(tex, look ? look.hatColour : wear.cap, 20, 0.07, false, 'cap', 'cap', look),
   };
 }
