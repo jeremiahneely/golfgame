@@ -1,5 +1,6 @@
 import { Group, Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { Body, type GolferAssets } from './body';
+import { aimEyes } from './portrait';
 import { SEAT } from './cart';
 import { buildClub, clubSpec } from './clubs';
 import { Gait, type Stride } from './gait';
@@ -77,7 +78,7 @@ export class Golfer {
   /** Degrees the club in hand is turned open about its shaft. */
   private face = 0;
   private readonly clubNow: ClubPose = { at: new Vector3(), turn: new Quaternion() };
-  private finish(dt: number, arc = 0): void {
+  private finish(dt: number, arc = 0, gaze: { x: number; y: number; z: number } | null = null): void {
     this.time += dt;
     this.blend = Math.min(1, this.blend + dt / this.blendTime);
     const k = this.blend * this.blend * (3 - 2 * this.blend);
@@ -85,8 +86,22 @@ export class Golfer {
       this.shown.copy(this.from).blend(this.want, k);
       if (arc) { const up = Math.sin(Math.PI * this.blend); this.shown.hip.y += up * arc * 0.25; this.shown.feet[0].at.y += up * arc; this.shown.feet[1].at.y += Math.sin(Math.PI * Math.min(1, this.blend * 1.3)) * arc; }
       this.clubNow.at.copy(this.clubFrom.at).lerp(this.club.at, k); this.clubNow.turn.copy(this.clubFrom.turn).slerp(this.club.turn, k);
+      // A wrist follows an arc around the moving grip. A straight world-space
+      // blend cuts through the shaft when changing clubs or opening a stance.
+      // Work in club space so even a change of choke or putting grip blends.
+      if (this.from.hands[0].joined === 1 && this.want.hands[0].joined === 1) {
+        const a = this.clubFrom.turn.clone().invert(), b = this.club.turn.clone().invert();
+        for (const i of [0, 1]) {
+          const from = this.from.hands[i], to = this.want.hands[i], h = this.shown.hands[i];
+          const offset = to.at.clone().sub(this.club.at).applyQuaternion(b);
+          h.at.copy(from.at).sub(this.clubFrom.at).applyQuaternion(a).lerp(offset, k)
+            .applyQuaternion(this.clubNow.turn).add(this.clubNow.at);
+          h.turn.multiplyQuaternions(a, from.turn).slerp(to.turn.clone().premultiply(b), k).premultiply(this.clubNow.turn);
+        }
+      }
     } else { this.shown.copy(this.want); this.clubNow.at.copy(this.club.at); this.clubNow.turn.copy(this.club.turn); }
     this.rig.apply(this.shown);
+    aimEyes(this.body, this.time, gaze);
     const c = this.clubs.get(this.held); if (c) { c.position.copy(this.clubNow.at); c.quaternion.copy(this.clubNow.turn); if (this.face) c.quaternion.multiply(about(Y, (this.face * Math.PI) / 180)); }
   }
 
@@ -123,16 +138,22 @@ export class Golfer {
     this.begin(`play ${id} ${short ? `${short.kind} ${Math.round(short.ball * 4)} ${Math.round(short.hands * 4)}` : ''}`, 0.5, at.x, ground, at.z, about(Y, at.yaw)); this.show(id);
     if (short) this.finesse.pose(this.want, this.club, this.short(id, loft, short), length, time ?? 0); else this.strokes.pose(this.want, this.club, this.setup(id, loft), length, time ?? 0);
     const w = this.want;
-    if (time === null) {
-      const sway = Math.sin(this.time * 1.7) * 0.006; w.hip.x += sway;
-      this.looking += (look - this.looking) * Math.min(1, dt * 5);
-      if (this.looking > 0.01) w.head.slerp(trunk(0.42, 1.05, 0.1), this.looking);
+    // Exhale into the takeaway. Decay keeps the head continuous even if the
+    // player strikes immediately after looking down the fairway.
+    const still = Math.max(0, 1 - (time ?? 0) / 0.25);
+    if (still > 0) {
+      const settle = still * still * (3 - 2 * still);
+      w.hip.x += Math.sin(this.time * 1.35) * 0.003 * settle;
+      w.chest.multiply(trunk(-Math.sin(this.time * 1.65) * 0.005 * settle, 0));
+      this.looking += ((time === null ? look : 0) - this.looking) * -Math.expm1(-7 * dt);
+      w.head.slerp(trunk(0.42, 1.05, 0.1), this.looking * settle);
     } else this.looking = 0;
     // Feet follow the slope; the ball decides where the club goes.
     let sum = 0;
     for (const f of w.feet) { const d = Math.max(-0.3, Math.min(0.3, this.ground.height(at.x + f.at.x * cos + f.at.z * sin, at.z - f.at.x * sin + f.at.z * cos) - ground)); f.at.y += d; sum += d / 2; }
     w.hip.y += Math.min(0.02, sum) * 0.5;
-    this.finish(dt);
+    const watchBall = this.looking < 0.3 && (time === null || time < Golfer.impact(id === 'pt', length, short) + 0.1);
+    this.finish(dt, 0, watchBall ? ball : null);
   }
   private looking = 0;
   /** Seconds from the start of the swing to the ball. */

@@ -844,15 +844,22 @@ export class Game {
       const contact = Golfer.impact(this.putting, this.reach, this.short), before = this.swung, whoosh = contact - 0.27;
       this.swung += dt;
       if (!this.putting && before < whoosh && this.swung >= whoosh) this.sound.whoosh(this.reach * (this.setup ? this.decision.type.speed * 0.8 : 1));
-      if (this.swung >= contact) { this.pending = null; this.hit(ready); return; }
+      if (this.swung >= contact) {
+        // Draw contact on the strike frame, even when a long frame crossed it.
+        // Keep the overshoot on the swing clock for the following frame.
+        this.showGolfer(dt, contact);
+        this.pending = null; this.hit(ready); return;
+      }
     }
     this.showGolfer(dt);
   }
   /** Stands the golfer over the shot being played, or the one just hit. */
-  private showGolfer(dt: number): void {
+  private showGolfer(dt: number, contact?: number): void {
     const playing = this.state === 'plan' || this.state === 'swing' || this.state === 'strike', c = this.decision.club;
     if (!playing && this.swung !== null) this.swung += dt;
-    this.golfer.play(dt, c.id, c.loft, playing ? this.ball.pos : { ...this.shotStart, y: this.shotStart.y }, this.decision.aim, this.reach, this.swung, this.state === 'plan' && !this.setup ? 1 : 0, this.short);
+    // shotStart is the ground point. play() always expects the ball centre.
+    const ball = playing ? this.ball.pos : { ...this.shotStart, y: this.shotStart.y + BALL_RADIUS };
+    this.golfer.play(dt, c.id, c.loft, ball, this.decision.aim, this.reach, contact ?? this.swung, this.state === 'plan' && !this.setup ? 1 : 0, this.short);
   }
   /** Long putts take a longer stroke. */
   private puttSwing(): number { return 0.35 + 0.65 * Math.min(1, this.distanceAtAddress / 18); }
