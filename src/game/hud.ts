@@ -24,7 +24,7 @@ export class Hud {
   constructor(private readonly on: HudHandlers, pad: SwingPad) {
     this.root.innerHTML = `
       <div class="top">
-        <div class="panel card" data-id="card" hidden><b data-id="title"></b><span data-id="sub"></span></div>
+        <div class="panel card" data-id="card" hidden><b data-id="title"></b><span data-id="sub"></span><span class="hurt" data-id="hurt" hidden></span></div>
         <div class="right">
           <div class="panel wind" data-id="windbox" hidden><svg viewBox="-20 -20 40 40" data-id="arrow" aria-hidden="true"><path d="M0-15L8 0H3V14H-3V0H-8Z" fill="currentColor"/></svg><div class="num"><span data-id="mph"></span><small data-id="windword"></small></div></div>
           <button class="icon" data-id="bookbtn" aria-label="Yardage book" hidden><svg viewBox="0 0 24 24">${ICONS.book}</svg></button>
@@ -109,6 +109,9 @@ export class Hud {
 
   header(title: string, sub: string): void { this.$.title.textContent = title; this.$.sub.textContent = sub; }
 
+  /** What hurts and what it costs, kept in view because every distance depends on it. */
+  hurt(text: string): void { this.$.hurt.hidden = !text; this.$.hurt.textContent = text; }
+
   wind(mph: number, relative: number): void {
     this.$.arrow.style.transform = `rotate(${relative}deg)`;
     this.$.mph.textContent = `${Math.round(mph)} mph`;
@@ -183,7 +186,7 @@ export class Hud {
   /** True while the pause screen is up, which Escape may close. */
   get paused(): boolean { return !!this.$.modal.querySelector('.pause'); }
   get modalOpen(): boolean { return this.$.modal.childElementCount > 0; }
-  close(): void { this.$.modal.replaceChildren(); }
+  close(): void { this.$.modal.replaceChildren(); document.body.classList.remove('dead'); }
   dialog(content: (Node | string)[]): HTMLElement {
     const shade = document.createElement('div'), d = document.createElement('div');
     shade.className = 'shade'; d.className = 'dialog'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
@@ -191,6 +194,11 @@ export class Hud {
     // Keys work straight away, starting from the main button.
     (d.querySelector<HTMLElement>('button.go') ?? d.querySelector('button'))?.focus({ preventScroll: true });
     return d;
+  }
+  /** The word that ends it all, over a picture that has lost its colour. */
+  wasted(taunt: string): void {
+    const w = document.createElement('div'), b = document.createElement('b'), p = document.createElement('p'); w.className = 'wasted'; b.textContent = 'Wasted'; p.textContent = taunt; w.append(b, p); w.setAttribute('role', 'alert'); this.$.modal.replaceChildren(w);
+    document.body.classList.add('dead');
   }
   overlay(node: HTMLElement): void { this.$.modal.replaceChildren(node); }
 }

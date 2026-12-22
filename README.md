@@ -22,7 +22,7 @@ The build is a plain static site, so any static host works. `wrangler.jsonc` des
 - `src/actors` the golfer (skinned body, inverse kinematics, swing, walk and run), clubs and cart
 - `src/render` three.js scene
 - `src/menu` everything before and after play: title, course choice, round setup, golfers, records and settings
-- `src/game` planning, caddie, swing, third-person movement, sound, scoring and the screens during play
+- `src/game` planning, caddie, swing, third-person movement, sound, scoring, cart crashes and the screens during play
 - `tools` scripts that make the files in `public/assets`
 
 ## Menus
@@ -46,6 +46,17 @@ A course file lists its holes: par, stroke index, where to find each tee and gre
 ## Golfer profiles
 
 `src/physics/player.ts` holds six golfers, from tour player to 28 handicap. Each has a clubhead speed and a spread of face, path and strike. Distances were fitted to Shot Scope's published averages by handicap, and directions to the errors by scoring level in Broadie (2008). Scratch is the standard player: two drives in three finish within about 12 yards of the line.
+
+## Crashing the cart
+
+`src/game/explore.ts` drives the cart and decides when control is lost; `src/game/wreck.ts` takes over from there.
+
+- **Tipping.** `tipping()` weighs the pull of a turn against the slope. On the level only a hard turn above about 14 m/s goes over; across a hill much less does. The inside wheels lift and the tyres squeal first, so there is time to let go.
+- **Tumbling.** `Wreck` is a small rigid body that slides, rolls, meets trunks and walls, and floats for a moment. The driver is thrown out as a `Ragdoll` (`src/actors/ragdoll.ts`), which is turned back into an ordinary pose for the rig.
+- **Water.** A creek can be driven through. Past the hubs the motor drowns, and only well out from the bank is a pond deep enough to cover the roof. Pond depths are estimates.
+- **Damage.** Knocks dent the bodywork where they land (`Cart.dent`), slow the cart and make it pull and smoke. A cart on its side can be tipped up; one that is finished is replaced from the walking panel, so nobody is stranded.
+- **Injuries.** `src/physics/injury.ts` turns a crash into an injury by its kind and speed. An injury is a slower `Player`, so the caddie, the clubs and the shot patterns all follow from it. Light ones heal after a few holes. They are kept with a saved round.
+- **Dying.** A flat-out crash into something solid can kill. That ends the round, drops the saved one and leaves the records alone. The words for all of this are in `src/game/crashes.ts`.
 
 ## The short game
 

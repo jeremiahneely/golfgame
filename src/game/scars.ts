@@ -75,7 +75,7 @@ export class Scars {
   /** One wheel rolling on a short way. `slip` is how hard it is sliding or spinning, 0 to 1. */
   wheel(x: number, z: number, angle: number, step: number, surface: SurfaceId, slip: number, speed: number): void {
     const put = (deep: number, bare: number, press: number) => this.mark('track', x, z, angle, step, 0.095, deep, Math.min(1, bare), press), d = this.view.debris, back = { x, y: this.course.height(x, z), z };
-    const fly = (n: number, stuff: 'sand' | 'soil' | 'dust') => { d.spray(stuff, back, -Math.cos(angle), -Math.sin(angle), n, 0.6 + speed * 0.35, 0.8 + speed * 0.18, 0.7, 0.0045); };
+    const fly = (n: number, stuff: 'sand' | 'soil' | 'dust' | 'water') => { d.spray(stuff, back, -Math.cos(angle), -Math.sin(angle), n, 0.6 + speed * 0.35, 0.8 + speed * 0.18, 0.7, 0.0045); };
     switch (surface) {
       case 'sand': put(0.034 + 0.02 * slip, 0.5, 0.3); fly(5 + 14 * slip, 'sand'); if (speed > 2.5) d.puff('sand', back, 0, 0.5, 0, 0.25, 0.22); break;
       case 'waste': put(0.009 + 0.008 * slip, 0.35, 0.3); if (speed > 4) { d.puff('dust', back, (Math.random() - 0.5) * 0.8, 0.7, (Math.random() - 0.5) * 0.8, 0.3 + speed * 0.02, Math.min(0.34, 0.06 + speed * 0.018), 1.9); if (slip > 0.3) fly(5, 'sand'); } break;
@@ -83,6 +83,7 @@ export class Scars {
       case 'tee': case 'fairway': put(0.002 + 0.01 * slip, slip > 0.4 ? slip * 0.8 : 0, 0.42); if (slip > 0.45) fly(4, 'soil'); break;
       case 'rough': case 'native': case 'straw': put(0.003 + 0.009 * slip, slip > 0.5 ? slip * 0.6 : 0, 0.6); break;
       case 'prairie': put(0.003, 0, 1); break;
+      case 'water': back.y = Math.max(back.y, this.course.waterLevel(x, z)); fly(6 + speed, 'water'); break;
       default: break;
     }
   }

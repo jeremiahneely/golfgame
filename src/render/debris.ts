@@ -5,12 +5,12 @@ import {
 import type { Course } from '../course/course';
 import { G } from '../physics/types';
 
-export type Stuff = 'sand' | 'soil' | 'grass' | 'dust';
+export type Stuff = 'sand' | 'soil' | 'grass' | 'dust' | 'water' | 'smoke' | 'glass' | 'paint';
 interface Grain { on: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; life: number; drag: number; turn: number }
 interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; grow: number; age: number; life: number; dense: number; r: number; g: number; b: number }
 interface Sod { mesh: Mesh; vx: number; vy: number; vz: number; sx: number; sz: number; flying: boolean }
 
-const TINT: Record<Stuff, string> = { sand: '#d9c39c', soil: '#5d432c', grass: '#5c7a30', dust: '#cbb18c' };
+const TINT: Record<Stuff, string> = { sand: '#d9c39c', soil: '#5d432c', grass: '#5c7a30', dust: '#cbb18c', water: '#e4eef0', smoke: '#4a4a4c', glass: '#dcecee', paint: '#ebe9e1' };
 
 /** Loose stuff in the air: grains that arc and fall, puffs of dust, and the turf that comes out of a divot. */
 export class Debris {

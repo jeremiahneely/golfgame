@@ -123,6 +123,37 @@ export class Sound {
   seat(): void { this.play('seat', { gain: 0.5, delay: 0.35 }); this.play('latch', { gain: 0.4, delay: 0.75 }); }
   bump(speed: number): void { this.play('trunk', { gain: Math.min(0.9, 0.25 + speed * 0.12), rate: 0.6 }); this.play('latch', { gain: 0.5, rate: 0.7 }); }
 
+  private noise: AudioBuffer | null = null;
+  /** Hiss shaped by a filter that slides from one pitch to another: torn metal, tyres, water. */
+  private hiss(gain: number, from: number, to: number, seconds: number, q: number, delay = 0, at?: { x: number; z: number }): void {
+    const c = this.ctx; if (!c || c.state !== 'running') return;
+    if (!this.noise) { const b = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + delay, k = at ? 1 / (1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 9) ** 1.25) : 1;
+    s.buffer = this.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + seconds);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain * k, t + 0.004); g.gain.exponentialRampToValueAtTime(1e-4, t + seconds); s.connect(f).connect(g).connect(this.master); s.start(t, Math.random()); s.stop(t + seconds + 0.02);
+  }
+  /** A bell-like partial that dies away: panels, posts and glass. */
+  private ring(gain: number, pitch: number, seconds: number, delay = 0, type: OscillatorType = 'triangle', to = pitch): void {
+    const c = this.ctx; if (!c || c.state !== 'running') return;
+    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + delay; o.type = type; o.frequency.setValueAtTime(pitch, t); if (to !== pitch) o.frequency.exponentialRampToValueAtTime(to, t + seconds);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.003); g.gain.exponentialRampToValueAtTime(1e-4, t + seconds); o.connect(g).connect(this.master); o.start(t); o.stop(t + seconds + 0.02);
+  }
+  /** The cart meeting something hard enough to bend. `glass` when the windscreen goes too. */
+  crunch(speed: number, at: { x: number; z: number }, glass: boolean): void {
+    const k = Math.min(1, speed / 16); this.play('trunk', { gain: 0.6 + 1.6 * k, rate: 0.5, at }); this.play('latch', { gain: 0.8 * k + 0.2, rate: 0.55, at });
+    this.hiss(0.9 * k, 1500, 220, 0.18 + 0.3 * k, 0.8, 0, at); this.hiss(0.5 * k, 3200, 700, 0.35, 2.5, 0.03, at);
+    for (const p of [173, 311, 467, 742]) this.ring(0.07 * k, p * (0.92 + Math.random() * 0.16), 0.25 + Math.random() * 0.5, Math.random() * 0.05);
+    if (glass) for (let i = 0; i < 14; i++) this.ring(0.018 + Math.random() * 0.03, 2600 + Math.random() * 4200, 0.08 + Math.random() * 0.2, 0.02 + Math.random() ** 2 * 0.7, 'sine');
+  }
+  /** A cart going into a pond. */
+  plunge(speed: number, at: { x: number; z: number }): void { const k = 0.4 + Math.min(1, speed / 14) * 0.6; this.play('splash', { gain: 2.4 * k, rate: 0.55, at }); this.hiss(0.6 * k, 900, 260, 1.1, 0.7, 0.03, at); this.hiss(0.25 * k, 2600, 900, 1.6, 0.6, 0.15, at); }
+  bubble(at: { x: number; z: number }): void { const d = Math.hypot(at.x - this.ear.x, at.z - this.ear.z), p = 170 + Math.random() * 260; this.ring(0.05 / (1 + d / 9), p, 0.09, 0, 'sine', p * 2.2); }
+  /** Tyres that have had enough, from 0 to 1. Call it every frame. */
+  squeal(k: number, dt: number): void { this.squealDue -= dt; if (k < 0.05 || this.squealDue > 0) return; this.squealDue = 0.07; this.hiss(0.16 * k, 1050 + Math.random() * 160, 880, 0.16, 9); }
+  private squealDue = 0;
+  /** One low toll and a sagging chord, for a golfer who will not be finishing. */
+  wasted(): void { this.ring(0.5, 55, 3.2, 0, 'sine', 41); this.hiss(0.35, 240, 60, 1.4, 0.7); for (const [i, p] of [220, 261.6, 311.1].entries()) this.ring(0.06, p, 3.4, 0.08 + i * 0.05, 'triangle', p * 0.84); }
+
   /** The electric cart: null when nobody is driving. `pull` is how hard the pedal is pressed. */
   engine(speed: number | null, pull = 0, surface: SurfaceId = 'fairway'): void {
     const c = this.ctx, m = this.motor; if (!c || !m) return;

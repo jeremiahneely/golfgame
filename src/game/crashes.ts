@@ -1,0 +1,70 @@
+import { level, loss, nameOf, type CrashKind, type Injury } from '../physics/injury';
+import { MPH } from '../physics/types';
+import type { Crash } from './explore';
+
+/** Everything the game has to say about bad driving. */
+
+const pick = <T>(list: readonly T[], turn: number): T => list[turn % list.length];
+let told = (Math.random() * 60) | 0;
+const mph = (v: number): string => `${Math.round(v / MPH)} mph`;
+
+/** What the player reads when it ends. Each fits how they went, and none comes round again until the rest have. */
+const TAUNTS: Record<CrashKind | 'swam', readonly ((v: string) => string)[]> = {
+  hit: [
+    (v) => `The tree has been there for decades. You hit it at ${v}.`,
+    (v) => `${v}, zero swerve. Even your slice has better steering.`,
+    () => 'You missed every fairway today, but not that.',
+    () => 'It was not moving. It was never going to move.',
+    (v) => `Local golfer loses to stationary object at ${v}.`,
+    () => 'Finally, something you hit dead centre.',
+    () => 'There was a brake. It was the other pedal.',
+  ],
+  roll: [
+    (v) => `A full turn at ${v}, in a vehicle shaped like a phone box.`,
+    () => 'Four wheels. You only needed to keep two of them down.',
+    () => 'It is a golf cart. You drove it like you stole it, and you drove it badly.',
+    () => 'Most people need a cliff for that.',
+    () => 'Your swing has less rotation than that.',
+    () => 'The cart had one job. So did you.',
+  ],
+  fall: [
+    () => 'Great hang time. Shame about the landing.',
+    () => 'Longest carry of your life.',
+    () => 'That was a hill. You treated it as a runway.',
+    (v) => `Carts do not fly. You checked at ${v}.`,
+    () => 'You got more air under the cart than under any iron today.',
+  ],
+  sink: [
+    () => 'It is marked with stakes. You are meant to go round.',
+    () => 'One penalty stroke, and one funeral.',
+    () => 'Usually only the ball goes in.',
+  ],
+  swam: [
+    () => 'Thrown clear, straight into the water. Two hazards, one mistake.',
+    () => 'Usually only the ball goes in.',
+    () => 'Out of the cart and into the pond. At least you were consistent.',
+  ],
+};
+export function taunt(c: Crash): string { return pick(TAUNTS[c.swam && c.kind !== 'sink' ? 'swam' : c.kind], told++)(mph(c.speed)); }
+
+const CAUSE: Record<CrashKind, (v: string) => string> = {
+  hit: (v) => `Drove a golf cart into something solid at ${v}.`, roll: (v) => `Rolled a golf cart at ${v}.`,
+  fall: () => 'Launched a golf cart and forgot about the coming down.', sink: () => 'Took a golf cart for a swim.',
+};
+export const cause = (c: Crash): string => CAUSE[c.kind](mph(c.speed));
+
+/** What the pro shop says as it hands over the keys to cart number `n`. The first replacement is 1. */
+const SHOP = [
+  'The pro shop sent another one. They would like it back.', 'Another cart. The boy who brought it walked home rather than ride with you.', 'The pro shop has started writing things down.',
+  'This one was meant for a wedding party.', 'They held your credit card up to the light for a while.', 'The head pro watched this one leave with their hand over their mouth.', 'There are not many carts left, and they all know your name.',
+];
+export const delivery = (n: number): string => SHOP[Math.min(n, SHOP.length) - 1] ?? SHOP[0];
+
+/** How long an injury lasts, in words. */
+const lasting = (i: Injury): string => (i.holes === null ? 'for the rest of the round' : i.holes === 1 ? 'until the next hole is done' : `for ${i.holes} holes`);
+export const describe = (i: Injury): string => `${nameOf(i)}: ${Math.round(loss(i) * 100)}% shorter ${lasting(i)}.`;
+/** A line for getting away with it, or for how it felt. */
+export const opening = (i: Injury): string => pick([
+  ['Walk it off', 'That will bruise', 'Ouch'], ['That hurt', 'You are not fine'], ['That was serious', 'You should see a doctor'], ['You should be in an ambulance', 'Somehow still alive'],
+][level(i.bad)], told++);
+export const lucky = (): string => pick(['Not a scratch on you', 'Nothing broken', 'You got away with it'], told++);

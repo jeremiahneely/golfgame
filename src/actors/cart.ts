@@ -9,7 +9,7 @@ import { fuse } from './fuse';
 
 export const WHEEL = 0.23, AXLE_FRONT = 0.83, AXLE_REAR = -0.83, TRACK = 0.49;
 /** Where the driver sits, holds the wheel and rests their feet, in the cart's frame (+z forward, +x left). */
-export const SEAT = { hip: new Vector3(0.27, 0.8, -0.2), wheel: new Vector3(0.27, 1.03, 0.3), feet: new Vector3(0.27, 0.34, 0.5), tilt: 0.62 };
+export const SEAT = { hip: new Vector3(0.27, 0.8, -0.2), wheel: new Vector3(0.27, 1.03, 0.2), feet: new Vector3(0.27, 0.34, 0.5), tilt: 0.62 };
 
 /** A two-seat golf cart with a bag on the back. */
 export class Cart {
@@ -18,6 +18,11 @@ export class Cart {
   readonly bodywork = new Group();
   readonly steering = new Group();
   private readonly wheels: { spin: Group; turn: Group; front: boolean }[] = [];
+  /** The bodywork's shapes as they left the factory, kept from the first dent on. */
+  private readonly straight = new Map<BufferGeometry, Float32Array>();
+  private screen: Mesh | null = null;
+  /** How far the front wheels lean after a knock, in radians. */
+  private bent = 0;
 
   constructor() {
     const paint = new MeshPhysicalMaterial({ color: 0xeceae2, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, side: DoubleSide });
@@ -89,7 +94,7 @@ export class Cart {
     add(chrome, box(0.12, 0.035, 0.012, 0.005), 0, 0.7, 1.15);
     add(chrome, box(0.055, 0.1, 0.012, 0.004), 0.4, 0.37, 0.52);           // accelerator and brake
     add(chrome, box(0.075, 0.08, 0.012, 0.004), 0.25, 0.39, 0.52);
-    this.collect(parts, this.bodywork);
+    this.collect(parts, this.bodywork); this.screen = this.bodywork.children.find((o) => o instanceof Mesh && o.material === glass) as Mesh;
 
     // Steering wheel turns on its own axis.
     const rim = new Map<Material, BufferGeometry[]>(); parts.clear();
@@ -97,7 +102,7 @@ export class Cart {
     for (const a of [Math.PI / 2, Math.PI * 1.18, -Math.PI * 0.18]) { const spoke = box(0.13, 0.022, 0.012, 0.005); spoke.translate(0.09, 0, 0); spoke.rotateZ(a); add(black, spoke); }
     parts.forEach((v, k) => rim.set(k, v)); this.collect(rim, this.steering);
     const column = new Group(); column.position.copy(SEAT.wheel); column.add(this.steering);
-    const post = new Mesh(new CylinderGeometry(0.02, 0.026, 0.34, 14), black); post.rotation.x = Math.PI / 2; post.position.z = -0.17; column.add(post); this.bodywork.add(column);
+    const post = new Mesh(new CylinderGeometry(0.02, 0.026, 0.42, 14), black); post.rotation.x = Math.PI / 2; post.position.z = -0.21; column.add(post); this.bodywork.add(column);
     column.rotation.set(SEAT.tilt, Math.PI, 0);
 
     for (const front of [true, false]) for (const s of [-1, 1]) {
@@ -124,8 +129,32 @@ export class Cart {
 
   /** `roll` is how far the wheels have turned and `steer` the front wheels' angle, both in radians. */
   pose(roll: number, steer: number): void {
-    for (const w of this.wheels) { w.spin.rotation.x = roll; if (w.front) w.turn.rotation.y = steer; }
+    for (const w of this.wheels) { w.spin.rotation.x = roll; if (w.front) w.turn.rotation.set(0, steer, w.turn.position.x > 0 ? this.bent : this.bent * -0.4); }
     this.steering.rotation.z = -steer * 2.6;
+  }
+
+  /** Pushes the bodywork in around `at`, along `push`, by up to `deep` metres. Both are in the cart's own frame. */
+  dent(at: Vector3, push: Vector3, deep: number): void {
+    const v = new Vector3(), reach = 0.42 + deep * 0.9;
+    for (const o of this.bodywork.children) {
+      if (!(o instanceof Mesh)) continue;
+      const g = o.geometry as BufferGeometry, p = g.getAttribute('position') as BufferAttribute; if (!this.straight.has(g)) this.straight.set(g, Float32Array.from(p.array));
+      let moved = false;
+      for (let i = 0; i < p.count; i++) {
+        v.fromBufferAttribute(p, i); const d = v.distanceTo(at); if (d > reach * 1.9) continue;
+        // Sheet metal buckles unevenly, but every copy of a corner must go the same way or the panels split.
+        const k = deep * Math.exp(-((d / reach) ** 2)) * (0.72 + 0.4 * Math.sin(v.x * 17 + v.y * 11) * Math.sin(v.z * 14 - v.y * 9)); moved = true;
+        p.setXYZ(i, v.x + push.x * k, v.y + push.y * k, v.z + push.z * k);
+      }
+      if (moved) p.needsUpdate = true;
+    }
+    if (this.screen && deep > 0.07) this.screen.visible = false;
+    this.bent = Math.min(0.3, this.bent + deep * 0.5);
+  }
+  /** Back to the state it left the cart barn in. */
+  mend(): void {
+    this.straight.forEach((a, g) => { const p = g.getAttribute('position') as BufferAttribute; p.array.set(a); p.needsUpdate = true; });
+    if (this.screen) this.screen.visible = true; this.bent = 0;
   }
 }
 
