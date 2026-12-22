@@ -55,7 +55,10 @@ diffuseColor.rgb = c * (0.82 + 0.36 * n4.r);`)
       // Far land fades into the very sky behind it, so there is never a hard line at the horizon.
       .replace('#include <fog_fragment>', /* glsl */`
 vec3 ray = vLand - cameraPosition; float haze = 1.0 - exp(-length(ray) / 6500.0);
-vec3 air = textureLod(uSky, vec2(atan(ray.x, -ray.z) / 6.2831853 + uHeading, 0.14), 0.0).rgb; air *= air; air = air / max(1.0 - air, 0.004);
+// Averaged along the horizon, or each cloud low in the sky would streak the land below it.
+vec3 air = vec3(0.0); float bearing = atan(ray.x, -ray.z) / 6.2831853 + uHeading;
+for (int i = -4; i <= 4; i++) air += textureLod(uSky, vec2(bearing + float(i) * 0.011, 0.14), 0.0).rgb / 9.0;
+air *= air; air = air / max(1.0 - air, 0.004);
 gl_FragColor.rgb = mix(gl_FragColor.rgb, air * 0.92, haze);`);
   };
   return new Mesh(g, m);

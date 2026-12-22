@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, Frustum, Group, Matrix4, Mesh, Sphere, Vector3, type MeshStandardMaterial, type PerspectiveCamera } from 'three';
 import type { Course } from '../course/course';
 
-const TILE = 48;
+/** Smallest tile, in metres. A big course has larger ones, so that it takes no more draw calls. */
+const TILE = 48, MOST = 420;
 /** Mesh spacing in metres past the closest tiles, and the distance from the eye at which each takes over. */
 const COARSE = [{ from: 90, step: 1.5 }, { from: 230, step: 4 }];
 /** Vertical curtain round each tile that hides hairline gaps where spacings meet. */
@@ -14,6 +15,7 @@ export class Terrain {
   readonly group = new Group();
   private readonly tiles: Tile[] = [];
   private readonly steps: number[];
+  private readonly size: number;
   private readonly frustum = new Frustum();
   private readonly matrix = new Matrix4();
   private frame = 0;
@@ -22,14 +24,15 @@ export class Terrain {
   constructor(private readonly course: Course, private readonly material: MeshStandardMaterial, detail: number) {
     this.steps = [detail, ...COARSE.map((c) => c.step)];
     const h = course.heights; this.far.x = h.minX + (h.nx - 1) * h.cell; this.far.z = h.minZ + (h.nz - 1) * h.cell;
-    for (let z = h.minZ; z < this.far.z - 1e-6; z += TILE) for (let x = h.minX; x < this.far.x - 1e-6; x += TILE) {
+    this.size = Math.min(88, Math.max(TILE, Math.sqrt(((this.far.x - h.minX) * (this.far.z - h.minZ)) / MOST)));
+    for (let z = h.minZ; z < this.far.z - 1e-6; z += this.size) for (let x = h.minX; x < this.far.x - 1e-6; x += this.size) {
       const tile: Tile = { x, z, sphere: new Sphere(), meshes: [null, null, null], used: 0 };
       this.build(tile, 2); this.tiles.push(tile);
     }
   }
 
   private build(tile: Tile, level: number): Mesh {
-    const c = this.course, step = this.steps[level], w = Math.min(TILE, this.far.x - tile.x), d = Math.min(TILE, this.far.z - tile.z);
+    const c = this.course, step = this.steps[level], w = Math.min(this.size, this.far.x - tile.x), d = Math.min(this.size, this.far.z - tile.z);
     // One extra row all round hangs down as the skirt.
     const cols = Math.max(1, Math.round(w / step)) + 3, rows = Math.max(1, Math.round(d / step)) + 3, g = { x: 0, y: 0, z: 0 };
     const pos = new Float32Array(cols * rows * 3), nor = new Int8Array(cols * rows * 4);
@@ -66,7 +69,7 @@ export class Terrain {
     this.frustum.setFromProjectionMatrix(this.matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     let budget = jumped ? 1000 : 2;
     for (const t of this.tiles) {
-      const d = Math.hypot(Math.max(t.x - eye.x, 0, eye.x - t.x - TILE), Math.max(t.z - eye.z, 0, eye.z - t.z - TILE)) + Math.max(0, eye.y - t.sphere.center.y - 12);
+      const d = Math.hypot(Math.max(t.x - eye.x, 0, eye.x - t.x - this.size), Math.max(t.z - eye.z, 0, eye.z - t.z - this.size)) + Math.max(0, eye.y - t.sphere.center.y - 12);
       let level = d < COARSE[0].from ? 0 : d < COARSE[1].from ? 1 : 2;
       if (!t.meshes[level]) {
         if (budget > 0 && (d < 30 || this.frustum.intersectsSphere(t.sphere))) { this.build(t, level); budget--; }
