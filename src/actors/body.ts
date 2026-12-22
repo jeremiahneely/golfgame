@@ -130,7 +130,7 @@ float capShade(vec3 p) { return 1.0 - 0.22 * capSeam(p) - 0.12 * smoothstep(0.00
 /** Fine cloth weave over the baked folds, plus the soft edge light that cotton has. */
 function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: number, folds = true, kind: 'shirt' | 'trousers' | 'cap' | 'plain' = 'plain'): MeshPhysicalMaterial {
   const m = new MeshPhysicalMaterial({
-    color, map: folds ? tex.cloth : null, normalMap: folds ? tex.clothNormal : null, roughness: 0.88, side: DoubleSide,
+    color, map: folds ? tex.cloth : null, normalMap: folds ? tex.clothNormal : null, roughness: 0.94, specularIntensity: 0.5, side: DoubleSide,
     sheen, sheenRoughness: 0.55, sheenColor: new Color(color).lerp(new Color(0xffffff), 0.5),
   });
   m.onBeforeCompile = (s) => {
@@ -152,6 +152,16 @@ normal = normalize(abs(area) * normal - slope);`}`)
 
 function materials({ tex }: GolferAssets): Record<string, MeshStandardMaterial> {
   const skin = new MeshPhysicalMaterial({ map: tex.skin, roughness: 0.52, color: 0xf0dccf, sheen: 0.25, sheenRoughness: 0.5, sheenColor: new Color(0.9, 0.35, 0.22) });
+  // Light soaks into skin and comes out redder, which softens the edge of every shadow on it.
+  skin.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', /* glsl */`#include <aomap_fragment>
+#if NUM_DIR_LIGHTS > 0
+float turned = dot(normal, directionalLights[0].direction);
+reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 0.26, 0.12) * directionalLights[0].color * (smoothstep(-0.35, 0.25, turned) - smoothstep(0.0, 0.55, turned)) * 0.20 * RECIPROCAL_PI;
+#endif
+// Pores and colour that shift across the face.
+reflectedLight.directSpecular *= 0.8;`);
+  };
   return {
     skin,
     glove: new MeshStandardMaterial({ color: 0xe9e8e4, roughness: 0.7, side: DoubleSide }),
@@ -160,8 +170,8 @@ function materials({ tex }: GolferAssets): Record<string, MeshStandardMaterial> 
     brows: new MeshStandardMaterial({ map: tex.brows, color: 0x8a6a52, transparent: true, depthWrite: false, roughness: 0.9 }),
     lashes: new MeshStandardMaterial({ map: tex.lashes, transparent: true, depthWrite: false, roughness: 0.9, side: DoubleSide }),
     hair: new MeshStandardMaterial({ map: tex.hair, alphaTest: 0.35, alphaToCoverage: true, roughness: 0.62, side: DoubleSide, color: 0xb9a596 }),
-    shirt: cloth(tex, 0xb23a34, 60, 0.12, true, 'shirt'),
-    collar: cloth(tex, 0xa8342f, 24, 0.12, false),
+    shirt: cloth(tex, 0xa02d2b, 95, 0.05, true, 'shirt'),
+    collar: cloth(tex, 0x972927, 24, 0.05, false),
     trousers: cloth(tex, 0xd3cab6, 130, 0.12, true, 'trousers'),
     cap: cloth(tex, 0xf1efe9, 20, 0.15, false, 'cap'),
   };
