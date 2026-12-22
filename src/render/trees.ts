@@ -11,7 +11,7 @@ import type { Assets, TreeKind, TreeModel } from './assets';
 const VIEWS = 8;
 const UP = new Vector3(0, 1, 0);
 const LEAF: Record<TreeKind, Color> = { pine: new Color(1.0, 1.05, 0.95), oak: new Color(1.25, 1.24, 1.12), locust: new Color(0.76, 0.86, 0.72) };
-const leafMap = (kind: TreeKind, a: Assets): Texture => (kind === 'pine' ? a.tex.leafPine : kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
+const leafMap = (m: TreeModel, a: Assets): Texture => m.leafMap ?? (m.kind === 'pine' ? a.tex.leafPine : m.kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
 
 /** Full models close to the camera, pre-rendered cards beyond. */
 export class Trees {
@@ -35,7 +35,7 @@ export class Trees {
       if (!m) { this.near.push(undefined); return; }
       const count = Math.max(1, course.trees.filter((t) => t.variant === i).length);
       const pine = m.kind === 'pine';
-      const leaves = new InstancedMesh(m.leaves, this.leafMaterial(leafMap(m.kind, assets), m.kind), count);
+      const leaves = new InstancedMesh(m.leaves, this.leafMaterial(leafMap(m, assets), m.kind), count);
       const bark = new InstancedMesh(m.bark, new MeshStandardMaterial({
         map: pine ? assets.tex.barkPine : assets.tex.barkOak, normalMap: pine ? assets.tex.barkPineNormal : assets.tex.barkOakNormal,
         color: pine ? 0xb8a594 : 0xa8a29a, roughness: 1,
@@ -113,7 +113,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directi
         const leafTint = LEAF[m.kind];
         const parts = [
           new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56), m.height * 1.02)),
-          new Mesh(m.leaves, shader(mode, leafMap(m.kind, assets), true, leafTint, m.height * 1.02)),
+          new Mesh(m.leaves, shader(mode, leafMap(m, assets), true, leafTint, m.height * 1.02)),
         ];
         scene.add(...parts);
         const s = m.height * 1.02;
