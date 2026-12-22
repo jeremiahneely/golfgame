@@ -113,7 +113,7 @@ td:last-child, th:last-child { text-align: right; }
 }
 @media (max-height: 480px) {
   .plan { left: max(10px, env(safe-area-inset-left)); right: auto; bottom: 8px; margin: 0; width: min(400px, 46%); gap: 5px; padding: 8px 10px; max-height: calc(100% - 92px); overflow: auto; }
-  .setup { grid-template-columns: 78px minmax(0, 1fr); gap: 10px; } .stance { width: 78px; height: 106px; } .levers { gap: 0; } .levers input[type=range] { height: 18px; } .levers label { font-size: 13px; } .advice { display: none; }
+  .setup { grid-template-columns: 62px minmax(0, 1fr); gap: 12px; } .stance { width: 62px; height: 84px; } .levers { grid-template-columns: 1fr 1fr; gap: 2px 14px; } .levers input[type=range] { height: 24px; } .levers label { font-size: 13px; } .advice { display: none; }
   .toast { left: 150px; right: 244px; top: 10px; transform: none; width: auto; max-width: none; padding: 8px 12px; font-size: 14px; }
   .toast b { font-size: 18px; }
   .swing { left: auto; right: 12px; transform: none; width: 220px; height: calc(100% - 80px); }

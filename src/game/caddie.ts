@@ -219,6 +219,14 @@ export class Caddie {
     return this.prudent(d, from, lie);
   }
 
+  /** The swing length that sends this shot `dist` metres on level ground, roll included for a short one. */
+  lengthFor(d: Decision, lie: Lie, dist: number): number {
+    const reach = (power: number): number => { if (!d.type.setup) return this.stockCarry(d.club, d.type, power, lie); const t = this.touch({ ...d, power }, lie); return t.carry + t.roll; };
+    let low = 0.12, high = 1; if (reach(high) <= dist) return high;
+    for (let i = 0; i < 7; i++) { const mid = (low + high) / 2; if (reach(mid) < dist) low = mid; else high = mid; }
+    return Math.round(high * 50) / 50;
+  }
+
   /** A short shot, or another one when it would roll back off the green, run away past the hole or find water: the one whose ordinary strikes stay closest on average. */
   private settle(d: Decision, from: Spot, lie: Lie): Decision {
     const pin = this.course.pin, dist = Math.hypot(pin.x - from.x, pin.z - from.z);

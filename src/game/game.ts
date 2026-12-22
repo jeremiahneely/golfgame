@@ -104,7 +104,7 @@ export class Game {
     this.map = new YardageMap(course);
     this.hud = new Hud({
       club: (s) => this.changeClub(s),
-      type: (t) => this.decide({ type: t, setup: undefined }),
+      type: (t) => this.decide(this.fitted({ type: t, setup: undefined })),
       setup: (c) => this.adjust(c),
       shape: (v) => this.decide({ shape: v }),
       power: (v) => this.decide({ power: v }),
@@ -282,7 +282,12 @@ export class Game {
     const club = CLUBS[Math.max(0, Math.min(CLUBS.length - 1, i))];
     const types = this.caddie.allowedTypes(club, this.lie);
     const type = types.includes(this.decision.type) ? this.decision.type : types[0] ?? this.decision.type;
-    this.decide({ club, type, setup: type === this.decision.type ? this.decision.setup : undefined });
+    this.decide(this.fitted({ club, type, setup: type === this.decision.type ? this.decision.setup : undefined }));
+  }
+  /** A change of club or shot, with a swing long enough for the hole where a short shot is involved. Full swings keep their length. */
+  private fitted(change: Partial<Decision>): Partial<Decision> {
+    const next = { ...this.decision, ...change };
+    return next.club === PUTTER || (!next.type.setup && !this.setup) ? change : { ...change, power: this.caddie.lengthFor(next, this.lie, this.distance) };
   }
   /** The setup to a short shot, or null for a full swing or a putt. */
   private get setup(): Setup | null { const d = this.decision; return d.club === PUTTER ? null : d.setup ?? d.type.setup ?? null; }
@@ -301,7 +306,7 @@ export class Game {
     const target = arc ? arc[arc.length - 1] : this.target();
     const carry = putt ? d.pace : this.caddie.stockCarry(d.club, d.type, d.power, this.lie, d.setup);
     const facts = this.options.help === 'off' ? [] : putt ? this.puttFacts() : this.caddie.numbers(this.ball.pos, d, this.lie).filter((f) => (touch ? f.label === 'Green' : f.label !== 'Pin'));
-    if (touch && this.options.help !== 'off') facts.unshift({ label: 'Launch', value: `${Math.round(touch.launch)}°` }, { label: 'Spin', value: (Math.round(touch.spin / 100) * 100).toLocaleString('en-US') }, { label: 'Peak', value: `${Math.round(touch.peak / FOOT)} ft` });
+    if (touch && this.options.help !== 'off') facts.unshift({ label: 'Launch', value: `${Math.round(touch.launch)}°` }, { label: 'Spin', value: (Math.round(touch.spin / 100) * 100).toLocaleString('en-US') });
     else if (this.options.help === 'full' && !putt) {
       const near = this.caddie.reaches(this.ball.pos, this.lie), m = near ? this.caddie.playsLike(d, this.ball.pos, this.lie) : this.caddie.carryToday(d, this.ball.pos, this.lie);
       facts.unshift({ label: near ? 'Plays' : 'Carries today', value: `${Math.round(m / YARD)}` });

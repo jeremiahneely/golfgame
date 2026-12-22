@@ -5,6 +5,8 @@ import type { Course } from '../course/course';
 const TILE = 48, MOST = 420;
 /** Mesh spacing in metres past the closest tiles, and the distance from the eye at which each takes over. */
 const COARSE = [{ from: 90, step: 1.5 }, { from: 230, step: 4 }];
+/** Near the eye, bunker cells whose flat triangles would sit this far off the real ground are split, so the bowl can't cover the ball. */
+const BEND = 0.012, SPLIT = 4;
 /** Vertical curtain round each tile that hides hairline gaps where spacings meet. */
 const SKIRT = 0.7;
 
@@ -35,7 +37,8 @@ export class Terrain {
     const c = this.course, step = this.steps[level], w = Math.min(this.size, this.far.x - tile.x), d = Math.min(this.size, this.far.z - tile.z);
     // One extra row all round hangs down as the skirt.
     const cols = Math.max(1, Math.round(w / step)) + 3, rows = Math.max(1, Math.round(d / step)) + 3, g = { x: 0, y: 0, z: 0 };
-    const pos = new Float32Array(cols * rows * 3), nor = new Int8Array(cols * rows * 4);
+    const bent = level ? [] : this.bends(tile, cols - 3, rows - 3, w, d), wide = cols - 1, side = SPLIT + 1, total = cols * rows + bent.length * side * side, split = new Set(bent);
+    const pos = new Float32Array(total * 3), nor = new Int8Array(total * 4);
     for (let j = 0, k = 0, n = 0; j < rows; j++) for (let i = 0; i < cols; i++, k += 3, n += 4) {
       const u = Math.max(0, Math.min(cols - 3, i - 1)), v = Math.max(0, Math.min(rows - 3, j - 1)), skirt = u !== i - 1 || v !== j - 1;
       const x = tile.x + (u * w) / (cols - 3), z = tile.z + (v * d) / (rows - 3);
@@ -44,17 +47,43 @@ export class Terrain {
       pos[k] = x; pos[k + 1] = c.height(x, z) - (skirt ? SKIRT : 0); pos[k + 2] = z;
       nor[n] = -g.x * l; nor[n + 1] = l; nor[n + 2] = -g.z * l;
     }
-    const index = new Uint16Array((cols - 1) * (rows - 1) * 6);
-    for (let j = 0, k = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
+    const index = new (total > 65535 ? Uint32Array : Uint16Array)(((cols - 1) * (rows - 1) - bent.length + bent.length * SPLIT * SPLIT) * 6); let k = 0;
+    for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
+      if (split.has(j * wide + i)) continue;
       const a = j * cols + i, b = a + 1, e = a + cols, f = e + 1;
       index[k++] = a; index[k++] = e; index[k++] = b; index[k++] = b; index[k++] = e; index[k++] = f;
     }
+    bent.forEach((cell, q) => {
+      const i = cell % wide, j = (cell - i) / wide, base = cols * rows + q * side * side, corner = [j * cols + i, j * cols + i + 1, (j + 1) * cols + i, (j + 1) * cols + i + 1];
+      const flat = (u: number, v: number, part: number) => (1 - v) * ((1 - u) * pos[corner[0] * 3 + part] + u * pos[corner[1] * 3 + part]) + v * ((1 - u) * pos[corner[2] * 3 + part] + u * pos[corner[3] * 3 + part]);
+      // An edge shared with a whole cell stays straight, so no gap opens along it.
+      const loose = { left: split.has(cell - 1), right: split.has(cell + 1), top: split.has(cell - wide), bottom: split.has(cell + wide) };
+      for (let b = 0; b <= SPLIT; b++) for (let a = 0; a <= SPLIT; a++) {
+        const u = a / SPLIT, v = b / SPLIT, x = flat(u, v, 0), z = flat(u, v, 2), n = base + b * side + a; c.gradient(x, z, g);
+        const straight = (a === 0 && !loose.left) || (a === SPLIT && !loose.right) || (b === 0 && !loose.top) || (b === SPLIT && !loose.bottom), l = 127 / Math.hypot(g.x, 1, g.z);
+        pos[n * 3] = x; pos[n * 3 + 1] = straight ? flat(u, v, 1) : c.height(x, z); pos[n * 3 + 2] = z;
+        nor[n * 4] = -g.x * l; nor[n * 4 + 1] = l; nor[n * 4 + 2] = -g.z * l;
+        if (a < SPLIT && b < SPLIT) { const e = n + side; index[k++] = n; index[k++] = e; index[k++] = n + 1; index[k++] = n + 1; index[k++] = e; index[k++] = e + 1; }
+      }
+    });
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(pos, 3)); geometry.setAttribute('normal', new BufferAttribute(nor, 4, true)); geometry.setIndex(new BufferAttribute(index, 1));
     geometry.computeBoundingSphere(); if (level === 2) tile.sphere.copy(geometry.boundingSphere!);
     const mesh = new Mesh(geometry, this.material); mesh.receiveShadow = true; mesh.visible = false; mesh.matrixAutoUpdate = false;
     tile.meshes[level] = mesh; this.group.add(mesh);
     return mesh;
+  }
+
+  /** The bunker cells of a fine tile that curve too much to be drawn as two flat triangles, numbered as the index buffer counts them. */
+  private bends(tile: Tile, nx: number, nz: number, w: number, d: number): number[] {
+    const c = this.course, out: number[] = [], at = new Float32Array((nx + 1) * (nz + 1)), wide = nx + 2;
+    for (let j = 0, k = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) at[k++] = c.height(tile.x + (i * w) / nx, tile.z + (j * d) / nz);
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      if (c.fields.sand.bilinear(tile.x + ((i + 0.5) * w) / nx, tile.z + ((j + 0.5) * d) / nz) < -0.6) continue;
+      const a = j * (nx + 1) + i, middle = c.height(tile.x + ((i + 0.5) * w) / nx, tile.z + ((j + 0.5) * d) / nz);
+      if (Math.abs((at[a + 1] + at[a + nx + 1]) / 2 - middle) > BEND || Math.abs((at[a] + at[a + nx + 2]) / 2 - middle) > BEND) out.push((j + 1) * wide + i + 1);
+    }
+    return out;
   }
 
   /** Changes how finely the ground near the eye is meshed, in metres. */

@@ -43,6 +43,14 @@ A course file lists its holes: par, stroke index, where to find each tee and gre
 
 `src/physics/player.ts` holds six golfers, from tour player to 28 handicap. Each has a clubhead speed and a spread of face, path and strike. Distances were fitted to Shot Scope's published averages by handicap, and directions to the errors by scoring level in Broadie (2008). Scratch is the standard player: two drives in three finish within about 12 yards of the line.
 
+## The short game
+
+Chip, pitch, flop and splash (`src/physics/shot.ts`) are shots with a setup: how far the face is open, where the ball sits in the stance and how far the hands lean ahead. Each shot starts from its usual setup and the player can change any of it. `deliver` turns the setup into loft on the ball, angle of descent and how the sole meets the ground; `touch` turns those into launch and spin for the lie. An open face adds loft and takes off distance, a ball further back comes out lower and cleaner from grass, and a sole that digs or skids on that ground makes a miss more likely. Published numbers for a 30-yard pitch and a chip anchor it; sand is an estimate. The caddie's distances are for level ground in still air.
+
+The panel is `Hud.setup` with the stance picture in `src/game/stancePicture.ts`, which can be dragged. The swing control is the same as for a full shot. Keys: Q and E turn the face, A and D move the ball, Z and C the hands, S and W the swing length.
+
+`src/actors/finesse.ts` moves the golfer for these four shots; full swings stay in `strokes.ts`. The putting grip, `PUTT_GRIP` in `grip.ts`, was solved offline against the putter's flat-fronted grip.
+
 ## Marks on the course
 
 `src/course/wear.ts` keeps divots, pitch marks, craters, footprints and wheel ruts for a round. It is what the ball and the cart feel: a ball in a divot or rut has a worse lie, and a rut turns a putt. `src/render/marks.ts` draws the marks near the camera into a height and colour map that the ground and grass shaders read. `src/game/scars.ts` decides what makes a mark. Walking near a pitch mark on a green repairs it.
