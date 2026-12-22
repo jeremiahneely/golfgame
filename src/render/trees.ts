@@ -12,6 +12,14 @@ const VIEWS = 8;
 const UP = new Vector3(0, 1, 0);
 const LEAF: Record<TreeKind, Color> = { pine: new Color(0.95, 1.0, 0.86), oak: new Color(0.78, 0.8, 0.72), locust: new Color(0.66, 0.72, 0.62) };
 const leafMap = (m: TreeModel, a: Assets): Texture => m.leaf ?? (m.kind === 'pine' ? a.tex.leafPine : m.kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
+/** Side of the square a tree is photographed in. Junipers are wider than they are tall. */
+const frames = new WeakMap<TreeModel, number>();
+function frame(m: TreeModel): number {
+  let s = frames.get(m); if (s) return s;
+  const p = m.leaves.getAttribute('position'); let r = 0;
+  for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i)));
+  frames.set(m, s = Math.max(m.height, 2 * r) * 1.02); return s;
+}
 const leafTint = (m: TreeModel): Color => (m.tint ? new Color(...m.tint) : LEAF[m.kind]);
 
 /**
@@ -126,11 +134,11 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
         const m = this.models[kind]!;
         const pine = m.trunk === 'pine';
         const parts = [
-          new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56), m.height * 1.02)),
-          new Mesh(m.leaves, shader(mode, leafMap(m, assets), true, leafTint(m), m.height * 1.02)),
+          new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56), frame(m))),
+          new Mesh(m.leaves, shader(mode, leafMap(m, assets), true, leafTint(m), frame(m))),
         ];
         scene.add(...parts);
-        const s = m.height * 1.02;
+        const s = frame(m);
         camera.left = -s / 2; camera.right = s / 2; camera.top = s; camera.bottom = 0; camera.updateProjectionMatrix();
         for (let v = 0; v < VIEWS; v++) {
           const a = (v / VIEWS) * Math.PI * 2;
@@ -225,7 +233,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
         const k = 0.8 + 0.4 * t.tint;
         near.leaves.setColorAt(i, TINT.setRGB(k * 1.04, k, k * 0.92));
       } else {
-        const h = this.models[t.variant]!.height * 1.02 * t.scale;
+        const h = frame(this.models[t.variant]!) * t.scale;
         card.setXYZW(far, h * t.spread, h, this.kinds.indexOf(t.variant), t.rotation); root.setXYZW(far, t.x, t.y, t.z, t.tint);
         far++;
       }

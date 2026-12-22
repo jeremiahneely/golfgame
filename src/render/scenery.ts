@@ -26,10 +26,15 @@ export function createHorizon(assets: Assets, uniforms: GroundUniforms, course: 
   const m = new MeshStandardMaterial({ roughness: 1, side: DoubleSide });
   const h = course.heights;
   const window4 = new Vector4(h.minX + 0.6, h.minZ + 0.6, h.minX + (h.nx - 1) * h.cell - 0.6, h.minZ + (h.nz - 1) * h.cell - 0.6);
+  // Where the surveyed ground ends in desert, so does the land beyond it.
+  const c = course.data.cover, rim: number[] = [], green = assets.course.cover;
+  for (let i = 0; i < c.nx; i++) rim.push(green[i], green[(c.nz - 1) * c.nx + i]);
+  for (let i = 0; i < c.nz; i++) rim.push(green[i * c.nx], green[(i + 1) * c.nx - 1]);
+  const lush = Math.min(1, rim.reduce((a, b) => a + b, 0) / rim.length / 255 / 0.3);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, uHeading: { value: course.data.heading / 360 } });
+    Object.assign(s.uniforms, uniforms, { uLush: { value: lush < 0.4 ? 0 : 1 }, uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, uHeading: { value: course.data.heading / 360 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; uniform vec4 uWindow; uniform sampler2D uSky; uniform float uHeading;\n${GROUND_GLSL}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; uniform vec4 uWindow; uniform sampler2D uSky; uniform float uHeading, uLush;\n${GROUND_GLSL}`)
       .replace('#include <map_fragment>', /* glsl */`
 vec2 p = vLand.xz;
 if (all(greaterThan(p, uWindow.xy)) && all(lessThan(p, uWindow.zw))) discard;
@@ -41,6 +46,11 @@ vec3 mesa = mix(lin(164., 142., 108.), lin(132., 124., 88.), n3.r);
 vec3 rock = mix(lin(142., 118., 100.), lin(172., 150., 132.), n2.b * 0.6 + n1.b * 0.4);
 vec3 wood = mix(lin(52., 64., 44.), lin(86., 92., 64.), n2.r);
 vec3 c = mix(turf, town, smoothstep(60.0, 260.0, r + (n2.a - 0.5) * 240.0));
+if (uLush < 0.5) {
+  // Bare soil dotted with junipers.
+  c = mix(lin(150., 128., 100.), lin(172., 150., 120.), n1.g);
+  c = mix(c, lin(58., 64., 46.), smoothstep(0.6, 0.68, n4.b * 0.7 + n1.a * 0.3) * 0.85);
+}
 c = mix(c, mesa, smoothstep(2500.0, 6500.0, r));
 float up = vLand.y;
 float steep = 1.0 - smoothstep(0.62, 0.86, normalize(vNormal * mat3(viewMatrix)).y + (n2.g - 0.5) * 0.2);
