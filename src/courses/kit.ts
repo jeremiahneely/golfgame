@@ -80,11 +80,11 @@ export class Kit {
   }
 
   /**
-   * A stone footbridge along x, `length` by `width`, its deck `rise` above y = 0 in the middle and level with it at the ends.
+   * A stone footbridge along x, `length` by `width`, its deck `rise` above y = 0 in the middle. The far end is `climb` higher than the near one.
    * Arches spring from `foot` below. The kerb stands `kerb` over a deck of `path`.
    */
-  bridge(length: number, width: number, rise: number, foot: number, arches: number, kerb: number, path: number): this {
-    const L = length / 2, steps = 24, deck = (x: number) => rise * (1 - (x / L) ** 2);
+  bridge(length: number, width: number, rise: number, foot: number, arches: number, kerb: number, path: number, climb = 0): this {
+    const L = length / 2, steps = 24, deck = (x: number) => rise * (1 - (x / L) ** 2) + (climb * x) / length;
     const side = (top: number, holes: boolean): Shape => {
       const s = new Shape(); s.moveTo(-L, -foot - 1.5); s.lineTo(L, -foot - 1.5);
       for (let i = 0; i <= steps; i++) { const x = L - (2 * L * i) / steps; s.lineTo(x, deck(x) + top); }

@@ -143,12 +143,12 @@ def sprays_loblolly():
     for i in range(4):
         im = Image.new('RGBA', (big, big))
         d = ImageDraw.Draw(im)
-        tufts = [(rng.uniform(.14, .86), rng.uniform(.14, .72)) for _ in range(8)]
+        tufts = [(rng.uniform(.14, .86), rng.uniform(.14, .72)) for _ in range(6)]
         for tx, ty in tufts:                                # twigs first, needles over them
             d.line([(big * .5, big * .99), (big * (.5 + tx) / 2 + rng.normal(0, 20), big * (.9 + ty) / 2), (big * tx, big * ty)], fill=(92, 72, 50, 255), width=11)
         for k, (tx, ty) in enumerate(sorted(tufts, key=lambda t: -t[1])):
             out_dir = np.arctan2(tx - .5, .95 - ty)
-            for _ in range(120):
+            for _ in range(95):
                 back = rng.uniform(0, .13)
                 x, y = big * (tx - np.sin(out_dir) * back), big * (ty + np.cos(out_dir) * back)
                 a, length = out_dir + rng.normal(0, .95), big * rng.uniform(.12, .2)
@@ -222,9 +222,12 @@ else:
 raw, src = (RAW / 'trees.bin').read_bytes(), json.loads((RAW / 'trees.json').read_text())
 #            sprays, size in metres, how far apart from the skeleton's own leaf cards
 PLAN = {'pine-a': (4600, .9, .5), 'pine-b': (3900, .85, .5), 'elm-a': (3600, 1.1, .5), 'elm-b': (3000, 1.15, .5), 'cottonwood': (4000, 1.2, .5),
-        'loblolly-a': (2300, 1.05, .4), 'loblolly-b': (2500, 1.05, .4), 'loblolly-c': (3100, 1.0, .4), 'magnolia': (3800, .95, .4),
+        'loblolly-a': (4300, .74, .45), 'loblolly-b': (4600, .74, .45), 'loblolly-c': (4200, .66, .4), 'magnolia': (3800, .95, .4),
         'hardwood-a': (4200, 1.5, .6), 'hardwood-b': (3800, 1.35, .6), 'live-oak': (6500, 1.4, .6), 'dogwood': (1100, .6, .35),
         'azalea-pink': (420, .48, .1), 'azalea-magenta': (420, .48, .1), 'azalea-white': (420, .48, .1)}
+# Leaf picture and colour for kinds the engine has no texture of its own for.
+LOOK = {'loblolly': dict(leaf='leaf-loblolly', trunk='pine', tint=[1.05, 1.08, .95]), 'magnolia': dict(leaf='leaf-magnolia', trunk='oak', tint=[.85, .95, .8]),
+        'azalea': dict(leaf='leaf-azalea', trunk='oak', tint=[1.15, 1.12, 1.12])}
 FLOWER = {'dogwood': 2, 'azalea-pink': 0, 'azalea-magenta': 1, 'azalea-white': 2}
 KIND = {'elm-b': 'locust'}
 blob, meta = bytearray(), []
@@ -286,7 +289,7 @@ for t in src:
     at = len(blob)
     blob.extend(rec.tobytes())
     meta.append(dict(id=t['id'], kind=KIND.get(t['id'], t['kind']), height=t['height'], bark=bark, sprays=dict(offset=at, length=count),
-                     crown=[round(float(v), 2) for v in (mid[1], r90, (high - low) / 2)]))
+                     **LOOK.get(t['kind'], {}), crown=[round(float(v), 2) for v in (mid[1], r90, (high - low) / 2)]))
 NAME = 'trees' if SET == 'high-desert' else f'trees-{SET}'
 (OUT / f'{NAME}.json').write_text(json.dumps(meta, separators=(',', ':')))
 (OUT / f'{NAME}.b64.txt').write_text(base64.b64encode(blob).decode())

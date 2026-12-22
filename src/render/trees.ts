@@ -11,7 +11,14 @@ import type { Assets, TreeKind, TreeModel } from './assets';
 const VIEWS = 8;
 const UP = new Vector3(0, 1, 0);
 const LEAF: Record<TreeKind, Color> = { pine: new Color(1.0, 1.05, 0.95), oak: new Color(1.25, 1.24, 1.12), locust: new Color(0.76, 0.86, 0.72) };
-const leafMap = (kind: TreeKind, a: Assets): Texture => (kind === 'pine' ? a.tex.leafPine : kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
+const leafMap = (m: TreeModel, a: Assets): Texture => m.leaf ?? (m.kind === 'pine' ? a.tex.leafPine : m.kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
+const leafTint = (m: TreeModel): Color => (m.tint ? new Color(...m.tint) : LEAF[m.kind]);
+/** Side of the square picture that holds a whole tree, however wide it is. */
+const frame = (m: TreeModel): number => {
+  const b = m.leaves.boundingBox ?? (m.leaves.computeBoundingBox(), m.leaves.boundingBox!);
+  return Math.max(m.height * 1.02, 2.04 * Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z));
+};
+const pineBark = (m: TreeModel): boolean => (m.trunk ?? m.kind) === 'pine';
 
 /** Full models close to the camera, pre-rendered cards beyond. */
 export class Trees {
@@ -34,8 +41,8 @@ export class Trees {
     models.forEach((m, i) => {
       if (!m) { this.near.push(undefined); return; }
       const count = Math.max(1, course.trees.filter((t) => t.variant === i).length);
-      const pine = m.kind === 'pine';
-      const leaves = new InstancedMesh(m.leaves, this.leafMaterial(leafMap(m.kind, assets), m.kind), count);
+      const pine = pineBark(m);
+      const leaves = new InstancedMesh(m.leaves, this.leafMaterial(leafMap(m, assets), leafTint(m)), count);
       const bark = new InstancedMesh(m.bark, new MeshStandardMaterial({
         map: pine ? assets.tex.barkPine : assets.tex.barkOak, normalMap: pine ? assets.tex.barkPineNormal : assets.tex.barkOakNormal,
         color: pine ? 0xb8a594 : 0xa8a29a, roughness: 1,
@@ -53,9 +60,9 @@ export class Trees {
     this.group.add(this.cards);
   }
 
-  private leafMaterial(map: Texture, kind: TreeKind): MeshStandardMaterial {
+  private leafMaterial(map: Texture, tint: Color): MeshStandardMaterial {
     const m = new MeshStandardMaterial({
-      map, alphaTest: 0.42, alphaToCoverage: true, side: DoubleSide, roughness: 0.75, color: LEAF[kind],
+      map, alphaTest: 0.42, alphaToCoverage: true, side: DoubleSide, roughness: 0.75, color: tint,
     });
     m.onBeforeCompile = (s) => {
       s.uniforms.uTime = this.time;
@@ -109,14 +116,13 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directi
       renderer.clear();
       this.models.forEach((m, row) => {
         if (!m) return;
-        const pine = m.kind === 'pine';
-        const leafTint = LEAF[m.kind];
+        const pine = pineBark(m);
         const parts = [
-          new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56), m.height * 1.02)),
-          new Mesh(m.leaves, shader(mode, leafMap(m.kind, assets), true, leafTint, m.height * 1.02)),
+          new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56), frame(m))),
+          new Mesh(m.leaves, shader(mode, leafMap(m, assets), true, leafTint(m), frame(m))),
         ];
         scene.add(...parts);
-        const s = m.height * 1.02;
+        const s = frame(m);
         camera.left = -s / 2; camera.right = s / 2; camera.top = s; camera.bottom = 0; camera.updateProjectionMatrix();
         for (let v = 0; v < VIEWS; v++) {
           const a = (v / VIEWS) * Math.PI * 2;
@@ -206,7 +212,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directi
         const k = 0.8 + 0.4 * t.tint;
         near.leaves.setColorAt(i, TINT.setRGB(k * 1.04, k, k * 0.92));
       } else {
-        const h = this.models[t.variant]!.height * 1.02 * t.scale;
+        const h = frame(this.models[t.variant]!) * t.scale;
         card.setXYZW(far, h * t.spread, h, t.variant, t.rotation); root.setXYZW(far, t.x, t.y, t.z, t.tint);
         far++;
       }

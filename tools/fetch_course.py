@@ -242,7 +242,7 @@ def clear_of_drives(x, z, r):
                 move = min(short, 3.0) * (1 if off > 0 else -1); x -= f[1] * move; z += f[0] * move; r = max(1.6, r - max(0, short - 3))
     return x, z, r
 trees = []
-for i, (r, c) in enumerate(nd.center_of_mass(peaks, labels, range(1, count + 1)), 1):
+for i, (r, c) in enumerate(nd.center_of_mass(peaks, labels, range(1, count + 1)) if COURSE.get('surveyed_trees', True) else [], 1):
     x, z = EXTENT[0] + c * CELL, EXTENT[2] + r * CELL
     cells = owner == i; h = float(canopy[cells].max()) if cells.any() else 0
     radius = math.sqrt(cells.sum() * CELL ** 2 / math.pi)

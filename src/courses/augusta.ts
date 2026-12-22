@@ -143,9 +143,10 @@ export const BRIDGES = [
 ];
 function bridges(kit: Kit, course: Course): void {
   for (const b of BRIDGES) {
-    const c = Math.cos(along(b.dir)) * b.length * 0.5, s = Math.sin(along(b.dir)) * b.length * 0.5;
-    const ends = Math.max(course.height(b.x - c, -(b.n - s)), course.height(b.x + c, -(b.n + s))), water = course.waterLevel(b.x, -b.n);
-    kit.at(b.x, ends + 0.04, -b.n, along(b.dir)).bridge(b.length, b.width, b.rise, water > -900 ? Math.max(0.3, ends - water - 0.1) : 1, b.arches, b.kerb, b.path);
+    // The course data holds the walkable decks, so the stonework is fitted to them.
+    const deck = course.data.decks.find((d) => { const m = d.line[(d.line.length - 1) / 2]; return Math.hypot(m[0] - b.x, m[1] + b.n) < 1; }); if (!deck) continue;
+    const from = deck.top[0], to = deck.top[deck.top.length - 1], ends = (from + to) / 2, water = course.waterLevel(b.x, -b.n);
+    kit.at(b.x, ends, -b.n, along(b.dir)).bridge(b.length, b.width, b.rise, water > -900 ? Math.max(0.3, ends - water - 0.1) : 1, b.arches, b.kerb, b.path, to - from);
   }
 }
 
