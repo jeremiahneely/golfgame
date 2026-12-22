@@ -23,6 +23,8 @@ export interface Settings {
   mirror: number;
   /** Samples of soft shading a pixel, 0 for none, and whether close views blur what lies behind them. */
   occlusion: number; lens: boolean;
+  /** Holds the picture's colours in half the memory. */
+  compact: boolean;
 }
 
 const SHADOWS: Record<Quality, Pick<Settings, 'shadow' | 'actor'>> = {
@@ -63,7 +65,7 @@ export function resolve(g: Graphics, auto: Quality): Settings {
   const p = levels(g, auto), phone = touch(), low = g.preset === 'low' || (g.preset === 'auto' && auto === 'low');
   // Phones have three or more pixels to a point. Filling them all costs a lot and shows little.
   const ratio = { auto: low ? 1.35 : phone && p.effects === 'medium' ? 1.7 : 2, soft: 1.25, normal: low ? 1.5 : 2, sharp: phone ? 3 : 2 }[g.sharp];
-  const s: Settings = { canvas: Math.max(phone && low ? 1.5 : 2, ratio), pixelRatio: ratio, ...SHADOWS[p.shadows], ...GRASS[p.grass], ...TREES[p.trees], ...WATER[p.water], ...EFFECTS[p.effects] };
+  const s: Settings = { canvas: Math.max(phone && low ? 1.5 : 2, ratio), pixelRatio: ratio, ...SHADOWS[p.shadows], ...GRASS[p.grass], ...TREES[p.trees], ...WATER[p.water], ...EFFECTS[p.effects], compact: phone };
   // A phone browser closes a page that holds about a gigabyte, so the biggest pictures are smaller there, and its small screen hides it.
   return phone ? { ...s, ...PHONE[p.shadows], card: Math.min(s.card, p.trees === 'low' ? 256 : 352), mirror: s.mirror * 0.66 | 0, grass: s.grass * 0.75 } : s;
 }

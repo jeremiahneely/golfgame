@@ -3,7 +3,7 @@ import {
 } from 'three';
 import type { Course } from '../course/course';
 import type { Hole } from '../course/hole';
-import type { Object3D } from 'three';
+import type { Camera, Object3D } from 'three';
 import { ActorShadows } from './actorShadow';
 import type { Assets } from './assets';
 import { Grass } from './grass';
@@ -64,9 +64,13 @@ export class WorldView {
     const r = this.renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', logarithmicDepthBuffer: false, reversedDepthBuffer: true });
     // The post stage does the film response and colour encoding itself.
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping;
+    // Reading back each shader's messages stalls the game, so only do it while developing.
+    r.debug.checkShaderErrors = import.meta.env.DEV;
     r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.shadowMap.autoUpdate = false;
+    const maps = r.shadowMap as typeof r.shadowMap & { render(lights: unknown, scene: Scene, camera: Camera): void }, fill = maps.render;
+    maps.render = (lights, scene, camera) => { fill.call(maps, lights, scene, camera); if (camera === this.shadowEye) camera.layers.disableAll(); };
     r.setPixelRatio(Math.min(devicePixelRatio, q.canvas));
-    this.post = new Post(r, 4, q.occlusion);
+    this.post = new Post(r, 4, q.occlusion, q.compact);
 
     const heading = course.data.heading;
     this.sun = sunDirection(heading);
@@ -80,13 +84,15 @@ export class WorldView {
     light.castShadow = true; light.shadow.mapSize.set(q.shadow, q.shadow);
     const s = light.shadow.camera; s.left = s.bottom = -SHADOW; s.right = s.top = SHADOW; s.near = 10; s.far = 420;
     light.shadow.bias = -0.0004; light.shadow.normalBias = 0.05; light.shadow.radius = 2;
+    // Lit for every camera. A pass that saw no light would make three look up every material's program again, each frame.
+    light.layers.enableAll();
     this.scene.add(light, light.target);
 
     this.uniforms = groundUniforms(course, this.sun);
     this.marks = new Marks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms);
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag());
     this.debris = new Debris(course, 700);
-    this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms), q.terrain); this.scene.add(this.terrain.group);
+    this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms, q.compact), q.terrain); this.scene.add(this.terrain.group);
     this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course));
     this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
     this.grass = new Grass(course, this.uniforms, q.grass);
@@ -107,7 +113,7 @@ export class WorldView {
   /** Tells which of the moving things are standing still in one shape. */
   parked: (o: Object3D) => boolean = () => false;
   /** Call once every actor is in. */
-  actorsReady(): void { this.actorShadows.install(this.scene); }
+  actorsReady(): void { this.actorShadows.install(this.scene); this.post.prepare(this.scene, this.camera); }
 
   movePin(): void {
     const c = this.course;
@@ -124,15 +130,18 @@ export class WorldView {
   private readonly spare = new WebGLRenderTarget(4, 4);
   private readonly last = new Vector3(1e9, 0, 0);
 
+  private readonly shadowEye = new PerspectiveCamera();
+
   private bakeShadows(): void {
     const cam = this.camera, ahead = cam.getWorldDirection(new Vector3()).setY(0).normalize();
     const x = cam.position.x + ahead.x * 45, z = cam.position.z + ahead.z * 45;
     if (Math.hypot(x - this.lit.x, z - this.lit.z) < 50) return;
     this.lit.set(x, this.course.height(cam.position.x, cam.position.z), z);
     this.light.target.position.copy(this.lit); this.light.position.copy(this.lit).addScaledVector(this.sun, 200); this.light.updateMatrixWorld(); this.light.target.updateMatrixWorld();
-    this.trees.showAll(this.lit, SHADOW * 1.5); this.renderer.shadowMap.needsUpdate = true;
-    // Drawing the scene is what fills the map, so draw it somewhere tiny.
-    const target = this.renderer.getRenderTarget(); this.renderer.setRenderTarget(this.spare); this.renderer.render(this.scene, cam); this.renderer.setRenderTarget(target);
+    this.trees.showAll(this.lit, this.sun, SHADOW); this.renderer.shadowMap.needsUpdate = true;
+    // Drawing the scene is what fills the map. This camera goes blind once that is done, so the scene itself is not drawn as well.
+    const target = this.renderer.getRenderTarget(), eye = this.shadowEye; eye.copy(cam, false); eye.updateMatrixWorld();
+    this.renderer.setRenderTarget(this.spare); this.renderer.render(this.scene, eye); this.renderer.setRenderTarget(target);
   }
 
   /** Switches to other picture settings while the game runs. Tree pictures keep the size they were made at. */

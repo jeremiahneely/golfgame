@@ -1,6 +1,6 @@
 import {
-  DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, ShaderMaterial, UnsignedByteType, Vector2, Vector3,
-  WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Scene, type Texture, type WebGLRenderer,
+  DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, RGBFormat, ShaderMaterial, UnsignedByteType, UnsignedInt101111Type, Vector2, Vector3,
+  WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Scene, type PixelFormat, type Texture, type TextureDataType, type WebGLRenderer,
 } from 'three';
 
 const VERTEX = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -18,6 +18,7 @@ export class Post {
   private readonly graded: WebGLRenderTarget;
   private readonly soft: WebGLRenderTarget;
   private readonly glow: WebGLRenderTarget[] = [];
+  private readonly colour: { type: TextureDataType; format: PixelFormat };
   /** Where the lens is focused in metres, and how wide the blur behind that grows as a share of the picture's height. */
   readonly lens = new Vector2(10, 0);
   private readonly quad = new Mesh(new PlaneGeometry(2, 2));
@@ -25,12 +26,14 @@ export class Post {
   private readonly size = new Vector2(1, 1);
   private readonly occlude: ShaderMaterial; private readonly down: ShaderMaterial; private readonly up: ShaderMaterial; private readonly blur: ShaderMaterial; private readonly grade: ShaderMaterial; private readonly finish: ShaderMaterial;
 
-  constructor(private readonly renderer: WebGLRenderer, samples: number, occlusionSteps: number) {
-    this.scene = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples, depthTexture: new DepthTexture(1, 1, FloatType) });
+  constructor(private readonly renderer: WebGLRenderer, samples: number, occlusionSteps: number, compact = false) {
+    // Half the bytes a pixel. Phones have little memory bandwidth, and a smoothed picture is read and written four times over.
+    const colour = this.colour = compact ? { type: UnsignedInt101111Type, format: RGBFormat } : { type: HalfFloatType, format: RGBAFormat };
+    this.scene = new WebGLRenderTarget(1, 1, { ...colour, samples, depthTexture: new DepthTexture(1, 1, FloatType) });
     this.shade = new WebGLRenderTarget(1, 1, { type: UnsignedByteType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
     this.graded = new WebGLRenderTarget(1, 1, { type: UnsignedByteType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
     this.soft = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
-    for (let i = 0; i < LEVELS; i++) this.glow.push(new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false }));
+    for (let i = 0; i < LEVELS; i++) this.glow.push(new WebGLRenderTarget(1, 1, { ...colour, depthBuffer: false }));
     const depth = this.scene.depthTexture!; depth.minFilter = depth.magFilter = NearestFilter;
     const pass = (fragmentShader: string, uniforms: Record<string, IUniform>) => new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: `varying vec2 vUv;\n${fragmentShader}`, uniforms, depthTest: false, depthWrite: false, toneMapped: false, blending: NoBlending });
 
@@ -151,6 +154,9 @@ export class Post {
     this.glow.forEach((g, i) => g.setSize(Math.max(4, w >> (i + 2)), Math.max(4, h >> (i + 2))));
   }
 
+  /** Builds every shader the scene can need while the course loads, or the first sight of each thing would stop the game for a moment. */
+  prepare(scene: Scene, camera: PerspectiveCamera): void { const r = this.renderer, was = r.getRenderTarget(); r.setRenderTarget(this.scene); r.compile(scene, camera); r.setRenderTarget(was); }
+
   private draw(material: ShaderMaterial, to: WebGLRenderTarget | null): void {
     this.quad.material = material; this.renderer.setRenderTarget(to); this.renderer.render(this.quad, this.flat);
   }
@@ -187,7 +193,7 @@ export class Post {
   private readonly spares = new Map<number, WebGLRenderTarget>();
   private spare(like: WebGLRenderTarget): WebGLRenderTarget {
     const i = this.glow.indexOf(like); let s = this.spares.get(i);
-    if (!s) this.spares.set(i, s = new WebGLRenderTarget(like.width, like.height, { type: HalfFloatType, depthBuffer: false }));
+    if (!s) this.spares.set(i, s = new WebGLRenderTarget(like.width, like.height, { ...this.colour, depthBuffer: false }));
     if (s.width !== like.width || s.height !== like.height) s.setSize(like.width, like.height);
     return s;
   }
