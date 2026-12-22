@@ -11,6 +11,10 @@ npm run build    # type check, then a static site in dist/
 
 Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the graphics quality; otherwise the game uses the choice in Settings, Graphics. `?course=<id>` opens the menus at a course. `?manual` stops the frame loop and exposes `window.golf` for scripted play; with a course it goes straight to the 1st tee, or to one hole with `&hole=<n>`.
 
+## Hosting
+
+The build is a plain static site, so any static host works. `wrangler.jsonc` describes it for Cloudflare Workers as static files only, with no script, so visits never use the account's daily Worker requests. To put it there, import the repository under Workers & Pages with the build command `npm run build`; each push to `main` then publishes. `npx wrangler deploy --dry-run` checks the setup without publishing. The page asks search engines not to list it.
+
 ## Layout
 
 - `src/physics` ball flight, bounce, roll and shot execution, in SI units with no rendering code
