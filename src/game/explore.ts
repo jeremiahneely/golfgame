@@ -25,9 +25,11 @@ export class Explorer {
   speed = 0;
   /** Which club is in the golfer's hand on foot. */
   club: string | null = null;
-  onStep: ((s: SurfaceId, run: boolean) => void) | null = null;
+  onStep: ((s: SurfaceId, run: boolean, side: number) => void) | null = null;
+  /** Called for each wheel, every `step` metres it rolls. `slip` is 0 rolling freely to 1 sliding or spinning. */
+  onWheel: ((x: number, z: number, angle: number, step: number, s: SurfaceId, slip: number, speed: number) => void) | null = null;
   onBump: ((speed: number) => void) | null = null;
-  /** Called when the cart rolls somewhere it should not be. */
+  /** Called when the cart rolls somewhere it will leave a mess. */
   onKeepOff: ((s: SurfaceId) => void) | null = null;
 
   private yaw = 0; private lean = 0; private bank = 0;
@@ -38,9 +40,14 @@ export class Explorer {
   private settled = false;
 
   constructor(private readonly course: Course, private readonly golfer: Golfer, private readonly cart: Cart, private readonly rig: CameraRig) {
-    golfer.gait.onStep = () => this.onStep?.(course.surface(this.at.x, this.at.z), this.speed > 2.6);
+    golfer.gait.onStep = () => { this.foot = -this.foot; this.onStep?.(this.under(this.at), this.speed > 2.6, this.foot); };
   }
 
+  private foot = 1; private rolled = 0;
+  get facing(): number { return this.yaw; }
+  private under(p: { x: number; y: number; z: number }): SurfaceId { const b = this.course.structures; return (b.near(p.x, p.z) ? b.floor(p.x, p.z, p.y)?.kind : undefined) ?? this.course.surface(p.x, p.z); }
+  /** What the golfer or the cart is on. */
+  get ground(): SurfaceId { return this.under(this.at); }
   get driving(): boolean { return this.mode === 'cart'; }
   get cartSpeed(): number { return Math.hypot(this.car.vx, this.car.vz); }
   get cartAt(): Spot { return this.car; }
@@ -101,7 +108,7 @@ export class Explorer {
     const c = this.car, g = this.course, sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
     let along = c.vx * sin + c.vz * cos; if (this.stopping) ahead = -Math.sign(along);
     let across = c.vx * cos - c.vz * sin;
-    const s = g.surface(c.x, c.z), soft = s === 'sand' ? 0.3 : s === 'green' || s === 'fringe' ? 0.32 : s === 'rough' || s === 'straw' || s === 'native' ? 0.86 : 1;
+    const s = this.under(c), soft = s === 'sand' ? 0.3 : s === 'green' || s === 'fringe' ? 0.6 : s === 'waste' ? 0.7 : s === 'rough' || s === 'straw' || s === 'native' ? 0.86 : 1;
     if (s === 'green' || s === 'sand') { if (!c.warned) { c.warned = true; this.onKeepOff?.(s); } } else if (s === 'fairway' || s === 'rough') c.warned = false;
     const slope = (g.stand(c.x + sin * 0.8, c.z + cos * 0.8, c.y) - g.stand(c.x - sin * 0.8, c.z - cos * 0.8, c.y)) / 1.6, was = along;
     if (Math.abs(ahead) < 0.06) along -= Math.sign(along) * Math.min(Math.abs(along), 2.4 * dt);
@@ -130,7 +137,16 @@ export class Explorer {
       }
     }
     c.x = nx; c.z = nz; c.y = g.stand(nx, nz, c.y); c.roll += (along * dt) / WHEEL; c.bumped -= dt;
-    this.speed = Math.abs(along);
+    this.speed = Math.abs(along); this.rolled += Math.hypot(c.vx, c.vz) * dt;
+    const every = s === 'sand' || s === 'green' || s === 'fringe' ? 0.2 : 0.4;
+    if (this.rolled > every && this.onWheel) {
+      // Wheels spin when the pedal is stamped on, and slide when the cart is thrown about.
+      const slip = Math.min(1, Math.max(0, Math.abs(across) - 0.35) * 0.45 + Math.max(0, Math.abs(along - was) / Math.max(dt, 0.001) - 6.5) * 0.14), angle = Math.atan2(c.vz, c.vx);
+      for (const end of Math.abs(c.steer) > 0.12 ? [AXLE_REAR, AXLE_FRONT] : [AXLE_REAR]) for (const side of [TRACK, -TRACK]) {
+        const x = c.x + cos * side + sin * end, z = c.z - sin * side + cos * end; this.onWheel(x, z, angle, this.rolled, this.under({ x, y: c.y, z }), slip, this.speed);
+      }
+      this.rolled = 0;
+    }
     // Springs: the body leans out of turns, dips under braking and bobs over bumps.
     const push = Math.max(-3, Math.min(3, along * spin)), pull = Math.max(-6, Math.min(6, (along - was) / Math.max(dt, 0.001)));
     c.swayV += (-90 * c.sway - 9 * c.swayV + push * 0.95) * dt; c.sway += c.swayV * dt;

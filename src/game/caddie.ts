@@ -136,6 +136,22 @@ export class Caddie {
     return lie.surface === 'green' || Math.hypot(pin.x - from.x, pin.z - from.z) < this.stockCarry(this.longest(lie), SHOT_TYPES[0], 1, lie) + 12;
   }
 
+  /** Where the usual line is blocked: the shot that stays in play and leaves the least of the hole, however far sideways it goes. */
+  private wayOut(from: Spot, lie: Lie, line: number): Decision | null {
+    let best: Decision | null = null, least = this.course.hole.left(from) + 5;
+    for (const id of ['dr', '3w', '5i', '8i', 'pw']) {
+      const club = CLUBS.find((c) => c.id === id)!; if (club.loft < this.longest(lie).loft) continue;
+      for (let off = -48; off <= 48; off += 4) {
+        const d: Decision = { club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim: line + off };
+        if (!this.safety(d, from, lie)) continue;
+        const { end, mode } = this.simulate(d, from, lie, PERFECT, this.still); if (mode === 'water' || mode === 'ob') continue;
+        const left = this.course.hole.left(end) + (this.course.surface(end.x, end.z) === 'fairway' ? 0 : 12) + ([-2.5, 2.5].some((miss) => !this.safety({ ...d, aim: d.aim + miss }, from, lie)) ? 25 : 0);
+        if (left < least) { least = left; best = d; }
+      }
+    }
+    return best;
+  }
+
   /** A sensible starting point. It reads the yardage and the line of the hole, and nothing else. */
   firstGuess(from: Spot, lie: Lie): Decision {
     const pin = this.course.pin, dist = Math.hypot(pin.x - from.x, pin.z - from.z), aim = this.headingTo(from, pin);
@@ -148,7 +164,7 @@ export class Caddie {
         const worth = [-2.5, 0, 2.5].reduce((n, miss) => n + this.safety(plan(line + off + miss), from, lie), 0) - Math.abs(off) * 0.08;
         if (worth > most) { most = worth; best = line + off; }
       }
-      return plan(best);
+      return most > 1.2 ? plan(best) : this.wayOut(from, lie, line) ?? plan(best);
     }
     const base = { aim, shape: 0, power: 1, pace: Math.max(1, dist * 1.08) };
     if (lie.surface === 'green' || (lie.surface === 'fringe' && dist < 14)) return { ...base, club: PUTTER, type: SHOT_TYPES[0] };
@@ -167,7 +183,8 @@ export class Caddie {
       const g = Math.abs(this.stockCarry(c, SHOT_TYPES[0], 1, lie) - dist);
       if (g < gap) { gap = g; pick = c; }
     }
-    return { ...base, club: pick, type: SHOT_TYPES[0] };
+    const straight: Decision = { ...base, club: pick, type: SHOT_TYPES[0] };
+    return this.safety(straight, from, lie) ? straight : this.wayOut(from, lie, aim) ?? straight;
   }
 
   /** What a rangefinder and a yardage book would tell you about the shot being planned. */

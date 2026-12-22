@@ -6,6 +6,7 @@ import type { Course } from '../course/course';
 import { TREE_SPECS } from '../course/treeSpecs';
 import { smoothstep } from '../course/shapes';
 import type { Assets } from './assets';
+import { MARKS_GLSL } from './marks';
 
 /** Shared by the terrain and the grass blades, so blades grow out of matching turf. */
 export const GROUND_GLSL = /* glsl */`
@@ -157,6 +158,7 @@ uniform sampler2D uMown, uMownN, uRough, uRoughN, uSand, uSandN, uEarth;
 uniform vec3 uSandColor;
 uniform vec2 uPin; uniform float uGrid;
 ${GROUND_GLSL}
+${MARKS_GLSL}
 vec3 gNormal; float gRough;`)
       .replace('#include <map_fragment>', /* glsl */`
 vec2 p = vGround.xz;
@@ -190,6 +192,13 @@ vec3 sandC = uSandColor * mix(texture2D(uSand, p / 0.9).rgb, texture2D(uSand, p 
 // Rake lines follow the bunker's edge.
 sandC *= 0.97 + 0.06 * sin(fa.b * 95.0 + texture2D(uNoise, p / 5.0).r * 9.0) * (1.0 - far) * smoothstep(0.3, 0.7, fa.b);
 c = mix(c, sandC, turf.sand);
+// Divots, craters, footprints and ruts: earth laid bare, turf pressed flat, old scars, and shade in the hollows.
+vec4 mk = marksAt(p); float loose = max(turf.sand, turf.waste);
+vec3 soil = mix(lin(66., 53., 38.), lin(104., 86., 63.), t1.g) * (0.5 + 1.0 * earth.b);
+c = mix(c, mix(soil, c * 0.8, loose), clamp(mk.g, 0.0, 1.0));
+c *= 1.0 - mix(0.26, 0.08, loose) * clamp(mk.b, 0.0, 1.0);
+c = mix(c, mix(lin(190., 172., 134.), lin(136., 128., 76.), turf.green) * (0.8 + 0.4 * t3.r), clamp(mk.a, 0.0, 1.0) * (1.0 - loose));
+c *= clamp(1.0 + mk.r * mix(0.34, 0.15, loose), 0.45, 1.06);
 c *= 1.0 - 0.5 * smoothstep(0.32, 0.02, abs(fa.b + 0.04)) * (1.0 - turf.sand * 0.6);
 // Damp, bare bank at the waterline.
 float bank = smoothstep(-0.75, -0.1, fa.a + (texture2D(uNoise, p / 2.3).g - 0.5) * 0.9);
@@ -204,7 +213,8 @@ diffuseColor.rgb = c;
 vec3 nt = mix(mix(texture2D(uRoughN, p / 1.6).xyz, texture2D(uMownN, p / 0.8).xyz, trim), texture2D(uSandN, p / 1.6).xyz, max(max(turf.sand, turf.duff), turf.waste)) * 2.0 - 1.0;
 float bump = mix(0.6, 0.38, trim) * (1.0 - mid * 0.75);
 bump = mix(bump, 0.75 * (1.0 - far), max(turf.sand, turf.waste)) * (1.0 - turf.path * 0.8);
-gNormal = vec3(nt.x, 0.0, nt.y) * bump;
+vec2 cut = marksTilt(p, mix(0.009, 0.075, smoothstep(3.5, 8.0, dist)));
+gNormal = vec3(nt.x, 0.0, nt.y) * bump - vec3(cut.x, 0.0, cut.y);
 gRough = mix(0.93, 1.0, turf.sand);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(gNormal, 0.0)).xyz);')
