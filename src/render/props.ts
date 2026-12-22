@@ -111,7 +111,7 @@ function dimples(): Texture {
 
 export function teeMarkers(course: Course): InstancedMesh {
   const colours: Record<string, number> = { back: 0x1f4fa8, middle: 0xf0efe8, front: 0xb3261e }, spots = course.holes.flatMap((h) => h.tees.map((t) => ({ ...t, aim: h.heading(t) })));
-  const mesh = new InstancedMesh(new SphereGeometry(0.05, 28, 20), new MeshStandardMaterial({ roughness: 0.4 }), spots.length * 2), at = new Matrix4(), tint = new Color();
+  const mesh = new InstancedMesh(new SphereGeometry(0.05, 16, 10), new MeshStandardMaterial({ roughness: 0.4 }), spots.length * 2), at = new Matrix4(), tint = new Color();
   spots.forEach((t, i) => [-1, 1].forEach((s, k) => {
     const x = t.x + Math.cos(t.aim) * s * 1.9 + Math.sin(t.aim) * 0.7, z = t.z + Math.sin(t.aim) * s * 1.9 - Math.cos(t.aim) * 0.7;
     mesh.setMatrixAt(i * 2 + k, at.makeTranslation(x, course.height(x, z) + 0.042, z)); mesh.setColorAt(i * 2 + k, tint.set(colours[t.id]));

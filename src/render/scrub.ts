@@ -2,6 +2,8 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, G
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 
+/** Sage, saltbush and chamisa differ in shade. */
+const SHADES = ['#ffffff', '#e8ecd8', '#d6d8bc', '#f2e6c0', '#cfd6c4'], SAGE = ['#565a41', '#858a68', '#a5a684'];
 const CELL = 8, UP = new Vector3(0, 1, 0);
 interface Plant { kind: number; x: number; z: number; matrix: Matrix4; tint: Color }
 
@@ -10,6 +12,9 @@ export class Scrub {
   readonly group = new Group();
   private readonly cells = new Map<number, Plant[]>();
   private readonly meshes: InstancedMesh[] = [];
+  /** The larger brush, standing where the aerial photograph shows it, and its meshes from full to sparse. */
+  private readonly mapped: { x: number; z: number; far: number; matrix: Matrix4; tint: Color }[] = [];
+  private readonly brush: InstancedMesh[] = [];
   private lastX = 1e9; private lastZ = 1e9;
 
   constructor(private readonly course: Course, trees: number) {
@@ -19,6 +24,20 @@ export class Scrub {
     const leafy = leafMaterial(), stone = new MeshStandardMaterial({ roughness: 1, flatShading: true });
     const shapes = [bush(random, ['#565a41', '#858a68', '#a5a684'], 1), bush(random, ['#59683a', '#8a9a4c', '#c9ab3d'], 1.15), tuft(random), rock(random)];
     shapes.forEach((g, i) => { const m = new InstancedMesh(g, i === 3 ? stone : leafy, most); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, new Color()); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.meshes.push(m); this.group.add(m); });
+    this.map(course, leafy);
+  }
+
+  private map(course: Course, leafy: MeshStandardMaterial): void {
+    const random = rng(9173);
+    for (const [x, z, r] of course.data.shrubs ?? []) {
+      if (course.fields.water.bilinear(x, z) > -r) continue;
+      const wide = r * 2.2, tall = r * (1.28 + random() * 0.76), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.85 + random() * 0.3), tall, wide));
+      this.mapped.push({ x, z, far: r * 330, matrix, tint: new Color(SHADES[(random() * SHADES.length) | 0]).multiplyScalar(0.75 + random() * 0.4) });
+    }
+    if (!this.mapped.length) return;
+    [bush(random, SAGE, 1, 1100, 0.62), bush(random, SAGE, 1, 260, 1.35), bush(random, SAGE, 1, 36, 4.2)].forEach((g, i) => {
+      const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; this.brush.push(m); this.group.add(m);
+    });
   }
 
   private reach = 60;
@@ -55,11 +74,18 @@ export class Scrub {
       }
     }
     this.meshes.forEach((m, i) => { m.count = counts[i]; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; });
+    if (!this.brush.length) return;
+    const shown = [0, 0, 0];
+    for (const p of this.mapped) {
+      const d = Math.hypot(p.x - eye.x, p.z - eye.z), k = d < r * 0.4 ? 0 : d < r * 1.3 ? 1 : 2; if (d > p.far) continue;
+      const m = this.brush[k], i = shown[k]++; m.setMatrixAt(i, p.matrix); m.setColorAt(i, p.tint);
+    }
+    this.brush.forEach((m, i) => { m.count = shown[i]; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; });
   }
 }
 const STONE = new Color('#a8927a'), WHITE = new Color('#ffffff');
 
-export function leafMaterial(): MeshStandardMaterial {
+function leafMaterial(): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 1 });
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.3; material.specularF90 = 0.1;'); };
   m.customProgramCacheKey = () => 'scrub'; return m;
@@ -70,7 +96,7 @@ function build(pos: number[], nor: number[], col: number[]): BufferGeometry {
 }
 
 /** A dome of small leafy sprigs on woody stems, about a metre across. A bush that is scaled up needs more and smaller sprigs; one seen from afar, fewer and larger. */
-export function bush(random: () => number, colours: string[], tall: number, sprigs = 330, sprig = 1): BufferGeometry {
+function bush(random: () => number, colours: string[], tall: number, sprigs = 330, sprig = 1): BufferGeometry {
   const pos: number[] = [], nor: number[] = [], col: number[] = [], [dark, mid, tip] = colours.map((c) => new Color(c)), wood = new Color('#6b5743'), c = new Color();
   for (let i = 0; i < sprigs; i++) {
     const a = random() * 6.283, up = random() ** 0.65, flat = Math.sqrt(1 - up * up * 0.86), r = 0.46 * (0.55 + 0.45 * random()) * (1 + 0.22 * Math.sin(a * 3 + 1)), d = new Vector3(Math.cos(a) * flat, up * tall, Math.sin(a) * flat), root = d.clone().multiplyScalar(r); root.y = Math.max(0.03, root.y * 1.35);
