@@ -77,6 +77,7 @@ What passes over it is a deck:
 
 `species` is a list of lists of ids from `src/course/treeSpecs.ts`. Each surveyed tree names a list by number (0 broadleaf, 1 evergreen, unless `species(x, z, h, r, solid)` in the config picks one) and one of its species is planted.
 The usual lists are `[['elm-a', 'elm-b', 'cottonwood'], ['pine-a', 'pine-b']]`.
+`surveyed_trees=False` skips the lidar tree search for a course that adds its own list, as Augusta does; the search is slow over dense woods.
 New species: bake them into their own `public/assets/<set>.json` and `.b64.txt`, add their sizes to `treeSpecs.ts` with `set: '<set>'`, and list the sets the course needs in `treeSets`, such as `['trees', 'pines']`.
 
 ## HOLES

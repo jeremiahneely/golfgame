@@ -54,7 +54,7 @@ HOLES = [
     dict(name='Camellia', par=4, index=6, card=(495, 450), green=(213, 331), tees=((285, -105), (258, -68)), line=((200, 100), (205, 200))),
     dict(name='White Dogwood', par=4, index=8, card=(520, 400), green=(48, 647), tees=((346, 272), (287, 362)), line=((180, 520),)),
     dict(name='Golden Bell', par=3, index=16, card=(155, 145), green=(-45, 720), tees=((24, 602), (31, 608)), line=[]),
-    dict(name='Azalea', par=5, index=4, card=(545, 455), green=(-264, 434), tees=((-78, 800), (-77, 727)), line=((-60, 600), (-120, 500))),
+    dict(name='Azalea', par=5, index=4, card=(545, 455), green=(-264, 434), tees=((-78, 800), (-77, 727)), line=((-52, 590), (-60, 535), (-105, 482))),
     dict(name='Chinese Fir', par=4, index=12, card=(440, 380), green=(128, 398), tees=((-264, 384), (-217, 397)), line=((-80, 410),)),
     dict(name='Firethorn', par=5, index=2, card=(550, 475), green=(-266, 233), tees=((207, 379), (146, 348)), line=((-20, 310),)),
     dict(name='Redbud', par=3, index=18, card=(170, 145), green=(-348, 157), tees=((-282.5, 301), (-296, 274)), pad=True, line=[]),

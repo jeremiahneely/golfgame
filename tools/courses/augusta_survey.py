@@ -97,6 +97,9 @@ def reaches(creek, middle, step):
     return [q for k in range(n) for q in parts(union([who[i] for i in range(k * 6, k * 6 + 6)]).buffer(.15).intersection(creek)) if q.area > 15]
 tributary = next(p for p in wet if p.contains(shapely.Point(-150, 503)) or (900 < p.area < 940 and p.centroid.x < -100)); raes = next(p for p in wet if 8000 < p.area < 8200 and p.centroid.y > 600)
 creeks = reaches(tributary.buffer(.35), TRIBUTARY, 21) + reaches(raes, RAES, 80)
+# The mapped creeks are dropped by a point inside each: one on the bank, nicked out of the pieces so that it takes none of them along.
+creek_spots = [q.exterior.interpolate(.3, normalized=True).buffer(.2).intersection(q).representative_point() for q in (tributary, raes)]
+creeks = [max(parts(q.difference(shapely.union_all(creek_spots).buffer(.5))), key=lambda p: p.area) for q in creeks]
 print('creek pieces', len(creeks))
 
 # ---------------------------------------------------------------- azaleas
@@ -146,6 +149,6 @@ for b in config.BRIDGES:
     d = np.array([math.cos(math.radians(b['dir'])), -math.sin(math.radians(b['dir']))]); half = b['length'] / 2; t = np.linspace(-1, 1, 9)
     at = np.array([b['x'], -b['n']]) + np.outer(t * half, d); ends = ground(*(np.array([b['x'], -b['n']]) + np.outer([-half, half], d)).T) - BASE + .05
     decks.append(dict(line=[[round(v, 2) for v in p] for p in at], width=b['width'], top=[round(float(ends.mean() + (ends[1] - ends[0]) / 2 * s + b['rise'] * (1 - s * s)), 3) for s in t], thick=.45, kind='stone', hidden=True, rail=b['kerb']))
-out = dict(trees=trees + azaleas, creeks=[ring(q) for q in creeks], creek_spots=[list(q.representative_point().coords[0]) for q in (tributary, raes)], buildings=hidden, gone=gone, walks=walks, decks=decks)
+out = dict(trees=trees + azaleas, creeks=[ring(q) for q in creeks], creek_spots=[list(q.coords[0]) for q in creek_spots], buildings=hidden, gone=gone, walks=walks, decks=decks)
 (HERE / 'augusta-survey.json').write_text(json.dumps(out, separators=(',', ':')))
 print({k: len(v) for k, v in out.items()})
