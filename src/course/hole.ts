@@ -4,11 +4,13 @@ import type { HoleData, Pin, Tee } from './data';
 import { closedCurve, signedDistance, type Point } from './shapes';
 
 type Spot = { x: number; z: number };
-const TEES = [['back', 'Back'], ['middle', 'Middle'], ['front', 'Front']] as const;
+const TEES = ['Back', 'Middle', 'Front'];
 
 /** One hole: where it starts and ends, the way it is played, and where the pin can go. */
 export class Hole {
   readonly number: number; readonly par: number; readonly index: number;
+  /** Its own name, on courses that give their holes one. */
+  readonly name?: string;
   readonly outline: readonly Point[];
   /** Middle of the green. */
   readonly centre: Spot;
@@ -20,8 +22,9 @@ export class Hole {
   private cut: Pin[] | null = null;
 
   constructor(private readonly course: Course, data: HoleData, outline: readonly Point[]) {
-    this.number = data.number; this.par = data.par; this.index = data.index; this.outline = outline; this.centre = centroid(outline);
-    this.tees = data.tees.map(([x, z], i) => ({ id: TEES[i][0], name: TEES[i][1], x, z }));
+    this.number = data.number; this.par = data.par; this.index = data.index; this.name = data.name; this.outline = outline; this.centre = centroid(outline);
+    const names = course.data.teeNames ?? TEES;
+    this.tees = data.tees.map(([x, z], i) => ({ id: names[i].toLowerCase(), name: names[i], x, z }));
     this.line = [this.tees[0], ...data.line.map(([x, z]) => ({ x, z })), this.centre];
     for (let i = 1; i < this.line.length; i++) this.along.push(this.along[i - 1] + gap(this.line[i], this.line[i - 1]));
   }
@@ -59,7 +62,9 @@ export class Hole {
     for (let s = this.progress(p) + 5; s <= end; s += 2) { const q = this.point(s); if (gap(p, q) <= reach) best = q; }
     return best;
   }
-  length(tee: string): number { return this.left(this.tees.find((t) => t.id === tee) ?? this.tees[0]); }
+  /** The tee with this name, or the middle one when the course has none by it. */
+  tee(id: string): Tee { return this.tees.find((t) => t.id === id) ?? this.tees[this.tees.length >> 1]; }
+  length(tee: string): number { return this.left(this.tee(tee)); }
   /** Heading of the opening shot in radians, 0 toward -z. */
   heading(tee: Spot): number { const q = this.par === 3 ? this.centre : this.toward(tee, 210); return Math.atan2(q.x - tee.x, tee.z - q.z); }
 

@@ -1,5 +1,6 @@
 import { BALL_RADIUS, MPH, gaussian, type SurfaceId, type V3 } from './types';
 import type { BallSim } from './ball';
+import type { Player } from './player';
 
 export interface Club {
   id: string; name: string; short: string;
@@ -7,7 +8,7 @@ export interface Club {
   ballSpeed: number; launch: number; spin: number; loft: number;
 }
 
-/** Launch figures follow the PGA Tour averages; SKILL scales the speed down. */
+/** Launch figures follow the PGA Tour averages; a Player's `speed` scales them down. */
 export const CLUBS: readonly Club[] = [
   { id: 'dr', name: 'Driver', short: 'Dr', ballSpeed: 167, launch: 12, spin: 2600, loft: 10 },
   { id: '3w', name: '3 wood', short: '3w', ballSpeed: 158, launch: 9.2, spin: 3655, loft: 15 },
@@ -26,8 +27,6 @@ export const CLUBS: readonly Club[] = [
   { id: 'pt', name: 'Putter', short: 'Pt', ballSpeed: 0, launch: 0, spin: 0, loft: 3 },
 ];
 export const PUTTER = CLUBS[CLUBS.length - 1];
-/** A strong amateur rather than a tour player. */
-export const SKILL = 0.95;
 
 export type ShotTypeId = 'full' | 'knockdown' | 'pitch' | 'chip' | 'flop' | 'splash';
 export interface ShotType {
@@ -86,6 +85,8 @@ export function judgeLie(surface: SurfaceId, impact: number, random: () => numbe
     case 'fairway': return make('clean', 'Fairway', 1, 1, 0, 1);
     case 'straw': return make('normal', 'Pine straw', 0.95, 0.85, 0, 1.35);
     case 'native': return random() < 0.6 ? make('normal', 'Native grass', 0.86, 0.6, 0, 1.55) : make('buried', 'Native grass, deep', 0.7, 0.4, -1, 2);
+    case 'waste': return random() < 0.65 ? make('normal', 'Desert sand, firm', 0.95, 0.8, 0, 1.25) : make('buried', 'Desert, loose and scrubby', 0.8, 0.5, 0, 1.7);
+    case 'path': return make('clean', 'Cart path', 0.98, 0.9, 0, 1.15);
     case 'sand':
       return impact > 15 && random() < 0.6
         ? make('plugged', 'Sand, plugged', 0.62, 0.35, -4, 2.1)
@@ -102,6 +103,7 @@ export function judgeLie(surface: SurfaceId, impact: number, random: () => numbe
 
 /** Everything decided before the swing. Angles in degrees, right is positive. */
 export interface ShotPlan {
+  player: Player;
   club: Club; type: ShotType; lie: Lie;
   /** Heading of the target line. */
   aim: number;
@@ -128,14 +130,14 @@ export interface Execution {
 export const PERFECT: Execution = { power: 0, face: 0, path: 0, strike: 1 };
 
 export function randomExecution(plan: ShotPlan, random: () => number): Execution {
-  const k = plan.lie.spread * plan.type.risk;
-  // Longer clubs are harder to square up, and the woods most of all: that is what laying up buys.
-  const length = 0.75 + (60 - plan.club.loft) / 75 + Math.max(0, 24 - plan.club.loft) * 0.04;
+  const k = plan.lie.spread * plan.type.risk, p = plan.player;
+  // Longer clubs are harder to square up. The driver's low loft then turns the same miss into more curve.
+  const length = (0.75 + (60 - plan.club.loft) / 75) * p.aim;
   return {
-    power: gaussian(random) * 0.016 * k,
-    face: gaussian(random) * 0.95 * k * length,
-    path: gaussian(random) * 1.1 * k * length,
-    strike: 1 - Math.abs(gaussian(random)) * 0.02 * k,
+    power: gaussian(random) * 0.016 * k * p.length,
+    face: gaussian(random) * 0.68 * k * length,
+    path: gaussian(random) * 0.77 * k * length,
+    strike: 1 - Math.abs(gaussian(random)) * 0.02 * k * p.strike,
   };
 }
 
@@ -145,12 +147,12 @@ export function launchConditions(plan: ShotPlan, ex: Execution): { vel: V3; spin
   const { club, type, lie } = plan;
   const power = Math.max(0.03, plan.power + ex.power);
   const strike = Math.min(1, Math.max(0.6, ex.strike));
-  const speed = club.ballSpeed * MPH * SKILL * type.speed * power * lie.speed * strike;
+  const speed = club.ballSpeed * MPH * plan.player.speed * type.speed * power * lie.speed * strike;
   // Softer swings launch a touch higher with much less spin.
   const effort = Math.min(1, power);
   const launch = type.launch(club) + lie.launch + (1 - effort) * 3
     + Math.atan(plan.slopeAlong) / RAD * 0.85 - (1 - strike) * 25;
-  const rpm = club.spin * type.spin * lie.spin * (0.25 + 0.75 * effort) * (0.5 + 0.5 * strike) * SKILL;
+  const rpm = club.spin * type.spin * lie.spin * (0.25 + 0.75 * effort) * (0.5 + 0.5 * strike) * plan.player.speed;
   const spinLoft = Math.max(12, club.loft * 0.95);
 
   // Ball starts mostly where the face points and curves away from the path.
