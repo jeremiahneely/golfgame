@@ -1,6 +1,6 @@
 /**
  * Grows the tree models with EZ-Tree (MIT, Daniel Greenheck) and packs them
- * into public/assets/trees.bin + trees.json. Run: npm run assets:trees
+ * into public/assets/trees.b64.txt + trees.json. Run: npm run assets:trees
  */
 import { build } from 'esbuild';
 import { mkdtemp, writeFile, copyFile } from 'node:fs/promises';
@@ -106,7 +106,7 @@ for (const v of VARIANTS) {
   console.log(v.id, 'tris', (parts.bark.index.length + parts.leaves.index.length) / 3,
     `trunk ${(tree.options.branch.radius[0] * scale).toFixed(2)} canopy from ${bottom.toFixed(1)} radius ${canopyR.toFixed(1)}`);
 }
-await writeFile(join(out, 'trees.bin'), Buffer.concat(chunks));
+await writeFile(join(out, 'trees.b64.txt'), Buffer.concat(chunks).toString('base64'));
 await writeFile(join(out, 'trees.json'), JSON.stringify(meta));
 
 const assets = join(src, 'assets');

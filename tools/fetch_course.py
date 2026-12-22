@@ -1,4 +1,4 @@
-"""Builds a hole from open survey data and writes it to public/assets/<out>.json + .bin
+"""Builds a hole from open survey data and writes it to public/assets/<out>.json + .b64.txt
 
     pip install numpy scipy rasterio pyproj shapely pyarrow laspy lazrs pillow
     python tools/fetch_course.py
@@ -11,7 +11,7 @@ Sources
 
 The hole frame has its origin on the back tee, -z toward the green and +x to the right.
 """
-import io, json, math, os, urllib.request
+import base64, io, json, math, os, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -228,8 +228,8 @@ data = dict(
 )
 OUT.mkdir(parents=True, exist_ok=True)
 (OUT / f"{HOLE['out']}.json").write_text(json.dumps(data, separators=(',', ':')))
-(OUT / f"{HOLE['out']}.bin").write_bytes(
-    np.round(heights / .002).clip(-32767, 32767).astype('<i2').tobytes() + np.round(far / .1).astype('<i2').tobytes())
+(OUT / f"{HOLE['out']}.b64.txt").write_text(base64.b64encode(
+    np.round(heights / .002).clip(-32767, 32767).astype('<i2').tobytes() + np.round(far / .1).astype('<i2').tobytes()).decode())
 print('base', base, 'heading', heading, {k: len(v) for k, v in shapes.items()}, 'ponds', [p['level'] for p in ponds])
 print('trees', len(trees), 'conifers', sum(t[4] for t in trees), 'heights', np.percentile([t[2] for t in trees], [5, 50, 95]), 'town', len(town))
 print('heights', heights.min(), heights.max(), 'horizon', far.min(), far.max())

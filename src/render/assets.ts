@@ -23,6 +23,13 @@ export async function loadAssets(hole: string, sharpSky: boolean, progress: (f: 
     if (!r.ok) throw new Error(`Could not load ${name} (${r.status})`);
     return r;
   };
+  // Binary data travels as base64 text because the host refuses .bin files.
+  const binary = async (name: string): Promise<ArrayBuffer> => {
+    const text = atob((await (await get(`${name}.b64.txt`)).text()).trim());
+    const bytes = new Uint8Array(text.length);
+    for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
+    return bytes.buffer;
+  };
   const loader = new TextureLoader(new LoadingManager());
   const texture = (name: string, srgb: boolean, repeat = true) => track(loader.loadAsync(url(name)).then((t) => {
     t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
@@ -31,8 +38,8 @@ export async function loadAssets(hole: string, sharpSky: boolean, progress: (f: 
     return t;
   }));
   const [json, bin, treeJson, treeBin, ...textures] = await Promise.all([
-    track(get(`${hole}.json`).then((r) => r.json())), track(get(`${hole}.bin`).then((r) => r.arrayBuffer())),
-    track(get('trees.json').then((r) => r.json() as Promise<TreeMeta[]>)), track(get('trees.bin').then((r) => r.arrayBuffer())),
+    track(get(`${hole}.json`).then((r) => r.json())), track(binary(hole)),
+    track(get('trees.json').then((r) => r.json() as Promise<TreeMeta[]>)), track(binary('trees')),
     texture(sharpSky ? 'sky-hd.webp' : 'sky.webp', false, false), texture('turf.webp', false), texture('turf-normal.webp', false), texture('sand.webp', false),
     texture('sand-normal.webp', false), texture('duff.webp', false), texture('dry.webp', false),
     texture('leaf-pine.webp', true, false), texture('leaf-oak.webp', true, false), texture('bark-pine-color.webp', true),

@@ -21,7 +21,7 @@ Add `?q=low`, `?q=medium` or `?q=high` to the address to fix the graphics qualit
 
 ## Rebuilding assets
 
-`tools/fetch_course.py` downloads the survey data and writes `dam9-6.json` and `dam9-6.bin`. `npm run assets:trees` and `npm run assets:sky` bake the trees and sky. The sky bake and `src/render/sun.ts` must agree on the sun's position, and tree heights in `tools/bake-trees.mjs` must match `src/course/treeSpecs.ts`.
+`tools/fetch_course.py` downloads the survey data and writes `dam9-6.json` and `dam9-6.b64.txt`. `npm run assets:trees` and `npm run assets:sky` bake the trees and sky. The sky bake and `src/render/sun.ts` must agree on the sun's position, and tree heights in `tools/bake-trees.mjs` must match `src/course/treeSpecs.ts`.
 
 ## What is measured and what is inferred
 

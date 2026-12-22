@@ -4,7 +4,7 @@ import { parseHole } from '../src/course/data';
 
 export function loadCourse(): Course {
   const base = new URL('../public/assets/dam9-6', import.meta.url).pathname;
-  const bin = readFileSync(`${base}.bin`);
+  const bin = Buffer.from(readFileSync(`${base}.b64.txt`, 'utf8'), 'base64');
   return new Course(parseHole(JSON.parse(readFileSync(`${base}.json`, 'utf8')),
     bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length) as ArrayBuffer));
 }
