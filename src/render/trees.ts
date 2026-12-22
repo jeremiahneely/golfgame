@@ -24,6 +24,16 @@ float grit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00
 diffuseColor.a = mix(smoothstep(0.42, 0.42 + max(fwidth(diffuseColor.a), 0.02), diffuseColor.a), clamp(diffuseColor.a * ${fill} + (grit - 0.5) * 0.24, 0.0, 1.0), small);
 if (diffuseColor.a < 0.06) discard;`;
 
+/** Average brightness of the leaves in a picture, so each species keeps its own contrast from leaf to leaf. */
+function brightness(map: Texture): number {
+  const size = 48, canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d', { willReadFrequently: true }); if (!g) return 0.09;
+  g.drawImage(map.image as CanvasImageSource, 0, 0, size, size);
+  const d = g.getImageData(0, 0, size, size).data; let sum = 0, weight = 1e-3;
+  for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255, l = 0.3 * (d[i] / 255) ** 2.2 + 0.6 * (d[i + 1] / 255) ** 2.2 + 0.1 * (d[i + 2] / 255) ** 2.2; sum += l * a; weight += a; }
+  return Math.max(0.02, Math.min(0.4, sum / weight));
+}
+
 /** Full models close to the camera, pre-rendered cards beyond. */
 export class Trees {
   readonly group = new Group();
@@ -74,7 +84,7 @@ export class Trees {
       map, alphaTest: 0.42, alphaToCoverage: true, side: DoubleSide, roughness: 0.75, color,
     });
     m.onBeforeCompile = (s) => {
-      s.uniforms.uTime = this.time; s.uniforms.uVein = { value: { pine: 11, oak: 8, locust: 5.5 }[kind] ?? 8 };
+      s.uniforms.uTime = this.time; s.uniforms.uVein = { value: 0.68 / brightness(map) };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ao; varying float vAo; uniform float uTime;')
         .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
 vAo = ao;
