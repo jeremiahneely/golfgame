@@ -138,6 +138,13 @@ hidden, gone = [], []
 for spot in DRAWN:
     p = min(polys(houses), key=lambda p: p.distance(shapely.Point(spot))); gone.append(list(p.representative_point().coords[0]))
     hidden.append(dict(outline=ring(p.simplify(.2)), base=round(float(np.median(ground(*np.array(p.exterior.coords).T))) - BASE, 2), eaves=6.8 if p.area > 3000 else 3.6, ridge=7.5 if p.area > 3000 else 6.5, roof='flat', kind='clubhouse', hidden=True))
+# Estimated: the club paints its huts and stores along the holes green, so those keep the footprints and heights
+# fetch_course.py measured, up to one storey where a crown leans over the roof, and change colour.
+play_lines = shapely.union_all([l for tees in lines for l in tees])
+for b in json.loads((HERE.parent.parent / 'public/assets/augusta.json').read_text())['buildings']:
+    p = shapely.Polygon(b['outline'])
+    if b.get('hidden') or p.distance(play_lines) > 110 or p.area > 2600: continue
+    gone.append([round(v, 2) for v in p.representative_point().coords[0]]); hidden.append({**b, 'eaves': round(min(b['eaves'], 4.6), 2), 'ridge': round(min(b['eaves'], 4.6) + min(b['ridge'] - b['eaves'], 3.2), 2), 'kind': 'shed', 'wall': '#2b3b2e', 'roofColour': '#474b45', 'trim': '#8d9484'})
 walks = []
 for r in ways:
     g = shapely.from_wkb(r['geometry'])
