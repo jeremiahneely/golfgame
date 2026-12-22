@@ -10,7 +10,7 @@ export function createReeds(course: Course, density: number, time: { value: numb
   const step = 0.55 / Math.sqrt(density), maxX = h.minX + (h.nx - 1) * h.cell - 2, maxZ = h.minZ + (h.nz - 1) * h.cell - 2;
   // Drifts come from a slow wave along the bank, so stretches stay open to the water.
   const drift = (x: number, z: number) => Math.sin(x * 0.13 + 1.7) * Math.sin(z * 0.11 + 0.4) + 0.45 * Math.sin(x * 0.37 - z * 0.29);
-  for (const pond of course.data.water) {
+  for (const pond of course.data.look?.reeds === false ? [] : course.data.water) {
     const xs = pond.outline.map((p) => p[0]), zs = pond.outline.map((p) => p[1]);
     for (let x = Math.max(h.minX, Math.min(...xs) - 2); x < Math.min(maxX, Math.max(...xs) + 2); x += step) for (let z = Math.max(h.minZ, Math.min(...zs) - 2); z < Math.min(maxZ, Math.max(...zs) + 2); z += step) {
       const px = x + (random() - 0.5) * step, pz = z + (random() - 0.5) * step, edge = water.bilinear(px, pz);
