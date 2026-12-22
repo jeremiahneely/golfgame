@@ -4,7 +4,8 @@ import { aimEyes } from './portrait';
 import { SEAT } from './cart';
 import { buildClub, clubSpec } from './clubs';
 import { Gait, type Stride } from './gait';
-import { Pose, Rig, Y, about, trunk } from './rig';
+import { Ragdoll, type Obstacles } from './ragdoll';
+import { Pose, Rig, X, Y, about, trunk } from './rig';
 import { BALL_RADIUS } from '../physics/types';
 import { Finesse, alignment, shortImpact, type Short, type ShortSetup } from './finesse';
 import { Strokes, impactAt, type ClubPose, type Setup } from './strokes';
@@ -108,7 +109,7 @@ export class Golfer {
   /** Stands on the ground at a spot. `yaw` turns the golfer to face (sin yaw, cos yaw). */
   move(dt: number, x: number, z: number, yaw: number, s: Omit<Stride, 'ground'>, club: string | null): void {
     const y = this.ground.height(x, z), sin = Math.sin(yaw), cos = Math.cos(yaw);
-    this.face = 0; this.begin('move', 0.45, x, y, z, about(Y, yaw));
+    this.face = 0; this.begin('move', this.doing === 'rise' ? 0.8 : 0.45, x, y, z, about(Y, yaw));
     this.gait.advance(dt, s.speed);
     this.gait.pose(this.want, { ...s, ground: (a, b) => Math.max(-0.35, Math.min(0.35, this.ground.height(x + a * cos + b * sin, z - a * sin + b * cos) - y)) });
     if (club) { this.show(club); this.carry(); } else this.show('');
@@ -165,7 +166,7 @@ export class Golfer {
     this.begin('drive', 0.95, at.x, at.y, at.z, q); this.show('');
     const p = this.want, rest = this.body.rest, bump = Math.sin(this.time * 19) * 0.0025 * Math.min(1, speed / 4);
     p.hip.set(SEAT.hip.x + lean * 0.05, SEAT.hip.y + 0.1 + bump, SEAT.hip.z - 0.12);
-    p.pelvis.copy(trunk(-0.22, 0, lean * 0.4)); p.chest.copy(trunk(0.02, steer * 0.12, lean)); p.head.copy(trunk(0.04, steer * 0.55, lean * 0.4));
+    p.pelvis.copy(trunk(-0.16, 0, lean * 0.4)); p.chest.copy(trunk(0.05, steer * 0.12, lean)); p.head.copy(trunk(0.04, steer * 0.55, lean * 0.4));
     for (const i of [0, 1]) {
       const side = i ? -1 : 1, f = p.feet[i], tilt = about(new Vector3(1, 0, 0), i ? -0.42 : -0.3);
       f.turn.copy(about(Y, side * 0.16).multiply(tilt)); f.at.set(SEAT.feet.x + side * 0.1, SEAT.feet.y + rest['foot.L'].head.y - 0.02, SEAT.feet.z - 0.09 + (i ? 0.02 : -0.05)); f.toe = 0; f.knee.set(side * 0.22, 1, 0.4);
@@ -175,6 +176,21 @@ export class Golfer {
       this.rig.hold(i, p.hands[i], rim, round, palm, 0.35); p.hands[i].curl = 0.92; p.hands[i].elbow.set(side * 0.6, -0.8, -0.2);
     }
     this.finish(dt, 0.16);
+  }
+  /** Lets go of everything and flies off at `v`, tumbling by `spin`. The caller steps the fall. */
+  fling(round: Obstacles, v: Vector3, spin: Vector3): Ragdoll { const d = new Ragdoll(this.rig, round); d.throw(this.rig, this.shown, this.place, v, spin); return d; }
+  /** Shows a body falling or lying where it fell. */
+  flop(dt: number, body: Ragdoll): void {
+    const h = body.hips, at = new Vector3(h.x, h.y - 0.95, h.z); this.begin('flop', 0.1, at.x, at.y, at.z, new Quaternion()); this.show(''); body.pose(this.want, at); this.finish(dt);
+  }
+  /** Gets up as far as one knee. `move` does the rest. */
+  rise(dt: number, x: number, y: number, z: number, yaw: number): void {
+    this.begin('rise', 0.95, x, y, z, about(Y, yaw)); this.show('');
+    const p = this.want, up = this.rig.ankle; p.hip.set(0, 0.5, -0.06); p.pelvis.copy(trunk(0.45, 0)); p.chest.copy(trunk(0.7, 0)); p.head.copy(trunk(0.45, 0));
+    p.feet[0].at.set(0.11, up, 0.2); p.feet[0].turn.identity(); p.feet[0].toe = 0; p.feet[0].knee.set(0.15, 0.4, 1);
+    p.feet[1].at.set(-0.11, up + 0.07, -0.36); p.feet[1].turn.copy(about(X, 0.9)); p.feet[1].toe = 0.9; p.feet[1].knee.set(-0.1, -0.6, 1);
+    for (const i of [0, 1]) this.rig.swingArm(p, i, 0.75, 0.12, 0.55);
+    this.finish(dt);
   }
   get busy(): boolean { return this.blend < 1; }
   /** The face and hair, hidden if the camera ends up inside them. */

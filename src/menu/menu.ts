@@ -22,6 +22,7 @@ const TIPS = [
   'Thin mountain air carries the ball further. Trust the yardage on the club, not the one you know from home.', 'From deep rough, take a lofted club and get back in play.',
   'Open the yardage book before you pick a club. The best miss is easier to see from above.', 'Walk up to the green before a long putt. The slope shows better from the low side.',
   'Leave the cart on the path near greens and bunkers. Ruts stay for the whole round.', 'Pitch marks repair themselves when you walk past them on the green.', 'Middle of the green is never a bad target.',
+  'Golf carts tip over. Slow down before a hard turn, and drive straight up or down a steep hill.', 'A creek can be driven through. A pond cannot.', 'A golfer who crashes hits it shorter, and the caddie allows for it.',
 ];
 
 /** Everything before and after play: the title, choosing a course and setting up, golfers, records and settings. */

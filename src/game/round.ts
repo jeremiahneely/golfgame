@@ -1,9 +1,12 @@
 import { box, el } from '../menu/parts';
+import { injuriesFrom, type Injury } from '../physics/injury';
 import { DAYS, toPar, type DayId } from './rules';
 
 export type Part = 'all' | 'front' | 'back';
 /** A round in progress. Wind and pins are fixed when it starts, so coming back later finds the same day. */
 export interface Round { player: string; tee: string; day: DayId; part: Part; pins: string[]; mph: number; windX: number; windZ: number; scores: number[];
+  /** What the golfer has done to themselves so far, and how many carts they have written off. */
+  hurts?: Injury[]; carts?: number;
   /** When a hole was last finished. */
   at?: number }
 
@@ -14,7 +17,7 @@ export function loadRound(course: string, holes: readonly unknown[]): Round | nu
   try {
     // Rounds of the Dam 9 were kept under another name before there were other courses.
     const text = localStorage.getItem(key(course)) ?? (course === 'dam9' ? localStorage.getItem('dam9-round') : null);
-    const r = { player: 'scratch', part: 'all', ...JSON.parse(text ?? 'null') } as Round, n = holesOf(holes, r.part).length;
+    const r = { player: 'scratch', part: 'all', ...JSON.parse(text ?? 'null') } as Round, n = holesOf(holes, r.part).length; r.hurts = injuriesFrom(r.hurts); r.carts = Number(r.carts) || 0;
     return r.day in DAYS && Array.isArray(r.scores) && r.scores.length > 0 && r.scores.length < n && r.pins?.length === n && Number.isFinite(r.windX + r.windZ + r.mph) ? r : null;
   } catch { return null; }
 }
