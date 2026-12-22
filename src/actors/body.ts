@@ -2,6 +2,8 @@ import {
   Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh, Vector3, type Texture,
 } from 'three';
 import { lengthen, tuck } from './sleeve';
+import { STITCH, PANELS, leather, tailor } from './kit';
+import { portraitMaterials, shapePortrait } from './portrait';
 import { smooth } from './smooth';
 
 type Slice = [offset: number, length: number];
@@ -54,6 +56,8 @@ export class Body {
       if (p.name === 'shirt' && flesh) lengthen(g, flesh, this.rest, data.bones.map((b) => b[0]));
       if (['shirt', 'trousers', 'collar', 'cap', 'glove'].includes(p.name)) smooth(g);
       if (p.name === 'glove') cuff(g, this.rest['wrist.L'].head, axis, list.indexOf(this.bones['wrist.L']), ['lowerarm01.L', 'lowerarm02.L'].map((n) => list.indexOf(this.bones[n])));
+      tailor(g, p.name);
+      shapePortrait(g, p.name);
       const m = new SkinnedMesh(g, material[p.name]);
       m.bind(skeleton, new Matrix4()); m.frustumCulled = false; m.name = p.name;
       this.group.add(m); this.meshes.push(m);
@@ -75,7 +79,7 @@ function cuff(g: BufferGeometry, wrist: Vector3, axis: Vector3, bone: number, fo
   const reach = Array.from({ length: AROUND }, (_, k) => { const a = (k / AROUND) * Math.PI * 2; let sum = 0, w = 0; for (const v of from) { const d = Math.atan2(Math.sin(v.angle - a), Math.cos(v.angle - a)), c = Math.exp(-((d / 0.25) ** 2) - ((v.along - end - 0.008) / 0.01) ** 2); sum += v.r * c; w += c; } return sum / w; });
   const nearest = (q: Vector3) => { let best = 0, d = Infinity; for (const v of from) { const e = p.fromBufferAttribute(pos, v.i).distanceToSquared(q); if (e < d) { d = e; best = v.i; } } return best; };
   // Outline of the band: distance along the arm, and how far it stands off the hand.
-  const rows = [[-0.004, -0.002], [-0.0055, 0.0018], [-0.004, 0.0036], [0.006, 0.0032], [0.02, 0.0027], [0.0245, 0.002], [0.026, -0.0015]], base = pos.count;
+  const rows = [[-0.003, -0.016], [-0.0055, 0.0018], [-0.004, 0.0036], [0.006, 0.0032], [0.02, 0.0027], [0.0245, 0.002], [0.026, -0.006]], base = pos.count;
   const grown = (name: string) => { const a = g.attributes[name] as BufferAttribute, more = new (a.array.constructor as new (n: number) => typeof a.array)(a.array.length + rows.length * AROUND * a.itemSize); more.set(a.array as never); const b = new BufferAttribute(more, a.itemSize, a.normalized); g.setAttribute(name, b); return { a, b }; };
   const ring: Vector3[] = [], near: number[] = [];
   for (const [along, off] of rows) for (let k = 0; k < AROUND; k++) {
@@ -107,17 +111,17 @@ float puff(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f
   return mix(mix(mix(hash3(i), hash3(i + vec3(1, 0, 0)), f.x), mix(hash3(i + vec3(0, 1, 0)), hash3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash3(i + vec3(0, 0, 1)), hash3(i + vec3(1, 0, 1)), f.x), mix(hash3(i + vec3(0, 1, 1)), hash3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 // Ridges with soft crests, bent out of line by slower noise.
 float ridge(vec3 p) { p += (puff(p * 0.45) - 0.5) * 1.6; float a = 1.0 - abs(puff(p) * 2.0 - 1.0), b = 1.0 - abs(puff(p * 2.1 + 9.0) * 2.0 - 1.0); return smoothstep(0.1, 1.05, a) * 0.72 + smoothstep(0.1, 1.05, b) * 0.28; }
-float line(float d, float w) { return smoothstep(w, 0.0, abs(d)); }
+float line(float d, float w) { return 1.0 - smoothstep(0.0, w, abs(d)); }
 float shirtFolds(vec3 p) {
-  float side = abs(p.x) + (puff(p * vec3(5.0, 4.0, 5.0)) - 0.5) * 0.16, waist = smoothstep(1.26, 1.06, p.y), arm = smoothstep(0.19, 0.25, side);
+  float side = abs(p.x) + (puff(p * vec3(5.0, 4.0, 5.0)) - 0.5) * 0.16, waist = 1.0 - smoothstep(1.06, 1.26, p.y), arm = smoothstep(0.19, 0.25, side);
   // Gathered across the waist, pulled from chest to shoulder, bunched in the sleeve.
   float low = ridge(vec3(p.x * 6.0, p.y * 17.0 + side * 9.0, p.z * 6.0)), pull = ridge(vec3(p.x * 7.0 + p.y * 6.0, p.y * 6.0 - side * 13.0, p.z * 7.0));
   return mix(low * waist + pull * 0.55 * (1.0 - waist), ridge(vec3(side * 14.0 - p.y * 9.0, p.y * 9.0, p.z * 9.0)) * 0.8, arm);
 }
 float shirtHeight(vec3 p) { return shirtFolds(p) * 0.0085 - 0.0011 * line(p.y - 1.05, 0.004); }
-float shirtShade(vec3 p) { return 0.72 + 0.4 * shirtFolds(p) - 0.12 * line(p.y - 1.05, 0.0025); }
+float shirtShade(vec3 p) { return 0.69 + 0.49 * shirtFolds(p) - 0.12 * line(p.y - 1.05, 0.0025); }
 float trousersFolds(vec3 p) {
-  float leg = abs(p.x), knee = smoothstep(0.2, 0.0, abs(p.y - 0.56)), hem = smoothstep(0.32, 0.1, p.y), seat = smoothstep(0.75, 0.95, p.y);
+  float leg = abs(p.x), knee = 1.0 - smoothstep(0.0, 0.2, abs(p.y - 0.56)), hem = 1.0 - smoothstep(0.1, 0.32, p.y), seat = smoothstep(0.75, 0.95, p.y);
   float down = ridge(vec3(p.x * 16.0, p.y * 3.2, p.z * 16.0)), across = ridge(vec3(p.x * 7.0, p.y * 21.0 + p.z * 13.0, p.z * 7.0));
   return mix(down * 0.55, across, clamp(knee * 0.8 + hem + seat * 0.65, 0.0, 1.0));
 }
@@ -125,7 +129,7 @@ float trousersHeight(vec3 p) { return trousersFolds(p) * 0.0085 + 0.0012 * line(
 float trousersShade(vec3 p) { return 0.76 + 0.32 * trousersFolds(p) - 0.14 * line(p.z - 0.018, 0.0016) * step(p.y, 1.0); }
 float capSeam(vec3 p) { vec2 c = p.xz - vec2(0.0, 0.056); float a = atan(c.x, c.y) / 1.0471976; return line(fract(a + 0.5) - 0.5, 0.0022 / max(length(c), 0.012)) * step(length(c), 0.112) * step(1.752, p.y); }
 float capHeight(vec3 p) { return -0.0009 * capSeam(p); }
-float capShade(vec3 p) { return 1.0 - 0.22 * capSeam(p) - 0.12 * smoothstep(0.004, 0.0, abs(p.y - 1.75)); }`;
+float capShade(vec3 p) { return 1.0 - 0.22 * capSeam(p) - 0.12 * (1.0 - smoothstep(0.0, 0.004, abs(p.y - 1.75))); }`;
 
 /** Fine cloth weave over the baked folds, plus the soft edge light that cotton has. */
 function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: number, folds = true, kind: 'shirt' | 'trousers' | 'cap' | 'plain' = 'plain'): MeshPhysicalMaterial {
@@ -136,43 +140,29 @@ function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: nu
   m.onBeforeCompile = (s) => {
     s.uniforms.uKnit = { value: tex.knit };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloth; varying vec3 vRest;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvCloth = uv; vRest = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth; varying vec3 vRest; uniform sampler2D uKnit;\n${CREASES}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth; varying vec3 vRest; uniform sampler2D uKnit;\n${STITCH}\n${CREASES}`)
       .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
-vec2 knit = (texture2D(uKnit, vCloth * ${weave.toFixed(1)}).xy * 2.0 - 1.0) * smoothstep(5.0, 1.0, length(vViewPosition));
-normal = normalize(normal + vec3(knit * 0.35, 0.0));
+vec2 knit = (texture2D(uKnit, vCloth * ${weave.toFixed(1)}).xy * 2.0 - 1.0) * (1.0 - smoothstep(1.0, 5.0, length(vViewPosition)));
+float threads = max(fwidth(vCloth.x), fwidth(vCloth.y)) * ${weave.toFixed(1)} * 8.0;
+normal = normalize(normal + vec3(knit * 0.11 * (1.0 - smoothstep(0.14, 0.5, threads)), 0.0));
 ${kind === 'plain' ? '' : `float fold = ${kind}Height(vRest);
 vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), rx = cross(py, normal), ry = cross(normal, px); float area = dot(px, rx);
 vec3 slope = sign(area) * (dFdx(fold) * rx + dFdy(fold) * ry);
 normal = normalize(abs(area) * normal - slope);`}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${kind === 'plain' ? '' : `diffuseColor.rgb *= ${kind}Shade(vRest);`}`);
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${kind === 'plain' ? '' : `diffuseColor.rgb *= ${kind}Shade(vRest);`}\n{ vec3 p = vRest; ${PANELS[kind]} }`);
   };
   m.customProgramCacheKey = () => `cloth${weave}${folds}${kind}`;
   return m;
 }
 
 function materials({ tex }: GolferAssets): Record<string, MeshStandardMaterial> {
-  const skin = new MeshPhysicalMaterial({ map: tex.skin, roughness: 0.52, color: 0xf0dccf, sheen: 0.25, sheenRoughness: 0.5, sheenColor: new Color(0.9, 0.35, 0.22) });
-  // Light soaks into skin and comes out redder, which softens the edge of every shadow on it.
-  skin.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', /* glsl */`#include <aomap_fragment>
-#if NUM_DIR_LIGHTS > 0
-float turned = dot(normal, directionalLights[0].direction);
-reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 0.26, 0.12) * directionalLights[0].color * (smoothstep(-0.35, 0.25, turned) - smoothstep(0.0, 0.55, turned)) * 0.20 * RECIPROCAL_PI;
-#endif
-// Pores and colour that shift across the face.
-reflectedLight.directSpecular *= 0.8;`);
-  };
   return {
-    skin,
-    glove: new MeshStandardMaterial({ color: 0xe9e8e4, roughness: 0.7, side: DoubleSide }),
-    shoes: new MeshStandardMaterial({ map: tex.shoes, color: 0xffffff, roughness: 0.5 }),
-    eyes: new MeshStandardMaterial({ map: tex.eyes, roughness: 0.12, transparent: false }),
-    brows: new MeshStandardMaterial({ map: tex.brows, color: 0x8a6a52, transparent: true, depthWrite: false, roughness: 0.9 }),
-    lashes: new MeshStandardMaterial({ map: tex.lashes, transparent: true, depthWrite: false, roughness: 0.9, side: DoubleSide }),
-    hair: new MeshStandardMaterial({ map: tex.hair, alphaTest: 0.35, alphaToCoverage: true, roughness: 0.62, side: DoubleSide, color: 0xb9a596 }),
-    shirt: cloth(tex, 0xa02d2b, 95, 0.05, true, 'shirt'),
-    collar: cloth(tex, 0x972927, 24, 0.05, false),
-    trousers: cloth(tex, 0xd3cab6, 130, 0.12, true, 'trousers'),
-    cap: cloth(tex, 0xf1efe9, 20, 0.15, false, 'cap'),
+    ...portraitMaterials(tex),
+    glove: leather(),
+    shoes: leather(tex.shoes),
+    shirt: cloth(tex, 0xffffff, 95, 0.025, true, 'shirt'),
+    collar: cloth(tex, 0x133449, 24, 0.035, false),
+    trousers: cloth(tex, 0x535e69, 130, 0.045, true, 'trousers'),
+    cap: cloth(tex, 0xf3f1e9, 20, 0.07, false, 'cap'),
   };
 }
