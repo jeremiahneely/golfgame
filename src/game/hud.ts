@@ -11,7 +11,7 @@ const ICONS = {
 };
 export interface HudHandlers {
   club(step: number): void; type(t: ShotType): void; shape(v: number): void; power(v: number): void; pace(v: number): void; setup(change: Partial<Setup>): void;
-  nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; cart(): void; find(): void;
+  nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; cart(): void; find(): void; ask(): void; hold(): void;
 }
 
 /** All on-screen controls. It shows state and reports presses; the game decides. */
@@ -33,6 +33,7 @@ export class Hud {
       </div>
       <div id="flagtag" class="num" data-id="tag" hidden></div>
       <div id="marktag" class="num" data-id="mark" hidden></div>
+      <div class="ahead panel" data-id="ahead" role="status" hidden><p><b data-id="aheadtitle"></b><span data-id="aheadbody"></span></p><button data-id="hold"></button><button class="go" data-id="ask">Ask to play through</button></div>
       <div class="toast panel" data-id="toast" role="status" hidden><b></b><span></span></div>
       <section class="plan panel" data-id="plan" aria-label="Plan your shot" hidden>
         <div class="clubrow"><button data-id="less" aria-label="Longer club">&lsaquo;</button><div><b data-id="club"></b><span class="num" data-id="carry"></span></div><button data-id="more" aria-label="Shorter club">&rsaquo;</button></div>
@@ -66,7 +67,7 @@ export class Hud {
     this.$.swing.append(pad.element);
     const click = (id: string, f: () => void) => this.$[id].addEventListener('click', f);
     click('less', () => on.club(-1)); click('more', () => on.club(1)); click('ready', on.ready); click('scout', on.scout); click('back', on.back);
-    click('bookbtn', on.book); click('menubtn', on.menu); click('skip', on.skip); click('cart', on.cart); click('findgo', on.find);
+    click('bookbtn', on.book); click('menubtn', on.menu); click('skip', on.skip); click('cart', on.cart); click('findgo', on.find); click('ask', on.ask); click('hold', on.hold);
     this.hold('left', () => on.nudge(-1)); this.hold('right', () => on.nudge(1));
     const slide = (id: string, f: (v: number) => void) => this.input(id).addEventListener('input', (e) => f(Number((e.target as HTMLInputElement).value)));
     slide('power', (v) => on.power(v / 100)); slide('shape', on.shape); slide('pace', on.pace);
@@ -180,6 +181,11 @@ export class Hud {
   find(what: { title: string; body: string; label: string } | null): void {
     this.$.find.hidden = !what; if (!what) return;
     this.$.findtitle.textContent = what.title; this.$.findbody.textContent = what.body; this.$.findgo.textContent = what.label;
+  }
+  /** The group in the way of the next shot, with a way to deal with them, or null when nobody is. */
+  ahead(what: { title: string; body: string; waiting: boolean } | null): void {
+    this.$.ahead.hidden = !what; if (!what) return; const put = (id: string, t: string) => { if (this.$[id].textContent !== t) this.$[id].textContent = t; };
+    put('aheadtitle', what.title); put('aheadbody', what.body); put('hold', what.waiting ? 'Stop waiting' : 'Wait'); this.$.ask.hidden = what.waiting; this.$.ahead.style.setProperty('--below', `${this.$.plan.offsetHeight}px`);
   }
   get finding(): boolean { return !this.$.find.hidden; }
 

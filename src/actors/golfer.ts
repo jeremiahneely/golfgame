@@ -6,6 +6,7 @@ import { buildClub, clubSpec } from './clubs';
 import { Gait, type Stride } from './gait';
 import { Ragdoll, type Obstacles } from './ragdoll';
 import { Pose, Rig, X, Y, about, trunk } from './rig';
+import type { Look } from '../people/look';
 import { BALL_RADIUS } from '../physics/types';
 import { Finesse, alignment, shortImpact, type Short, type ShortSetup } from './finesse';
 import { Strokes, impactAt, type ClubPose, type Setup } from './strokes';
@@ -38,8 +39,8 @@ export class Golfer {
   private readonly place = new Matrix4();
   private readonly before = new Matrix4();
 
-  /** `like` is another golfer to share the body's shapes with, and `wear` what this one has on. */
-  constructor(assets: GolferAssets, private readonly ground: Ground, like?: Golfer, wear?: Wear) {
+  /** `like` is another golfer to share the body's shapes with, and `wear` what this one has on, or who it is. */
+  constructor(assets: GolferAssets, private readonly ground: Ground, like?: Golfer, wear?: Wear | Look) {
     this.body = new Body(assets, like?.body, wear); this.rig = new Rig(this.body); this.strokes = new Strokes(this.rig); this.finesse = new Finesse(this.rig); this.gait = new Gait(this.rig);
     this.body.meshes.forEach((m) => { m.castShadow = !['eyes', 'brows', 'lashes'].includes(m.name); m.receiveShadow = true; });
     this.group.add(this.body.group);
@@ -199,6 +200,10 @@ export class Golfer {
     for (const i of [0, 1]) this.rig.swingArm(p, i, 0.75, 0.12, 0.55);
     this.finish(dt);
   }
+  /** The body, for whoever copies its poses, and the club in hand with its place in the golfer's own space. */
+  get figure(): { body: Body; held: string; club: Object3D | undefined } { return { body: this.body, held: this.held, club: this.clubs.get(this.held) }; }
+  /** Lets go of everything only this golfer had. Shapes and pictures belong to all of them. */
+  dispose(): void { for (const m of this.body.meshes) { (m.material as { dispose(): void }).dispose(); m.skeleton.dispose(); } }
   get busy(): boolean { return this.blend < 1; }
   /** The face and hair, hidden if the camera ends up inside them. */
   set faceless(v: boolean) { for (const m of this.body.headParts) m.visible = !v; }
