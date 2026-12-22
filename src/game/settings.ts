@@ -1,0 +1,35 @@
+import { box, el, segment } from '../menu/parts';
+import { graphicsMenu, type Display } from './graphicsMenu';
+import { saveOptions, type Options } from './options';
+
+type Page = 'game' | 'graphics' | 'credits';
+const PAGES: [Page, string][] = [['game', 'Game'], ['graphics', 'Graphics'], ['credits', 'Credits']];
+const HELP: Record<Options['help'], string> = {
+  full: 'Adds the wind to the shot pattern, tells you what the shot plays, and draws the line of a putt.',
+  numbers: 'Gives you distances, and leaves the wind and the read to you.', off: 'No numbers and no shot pattern. Just you and the hole.',
+};
+const SWING: Record<Options['swing'], string> = { drag: 'Pull back to the mark, then push up through the ball.', tap: 'Tap to start, tap at the mark, tap at the ball.' };
+let last: Page = 'game';
+
+/** Settings, the same from the menus and during play. `changed` hears which option was set. */
+export function settingsPages(shell: { options: Options; display: Display }, courseCredits: string, changed: (k: keyof Options) => void): HTMLElement {
+  const o = shell.options, page = box('page'), root = box('settings');
+  const pick = <K extends 'help' | 'swing' | 'between' | 'sound'>(k: K, label: string, choices: [Options[K], string][], hints?: Record<Options[K], string>) => {
+    const hint = el('p', hints?.[o[k]] ?? '');
+    return [segment<Options[K]>(label, choices, o[k], (v) => { o[k] = v; if (hints) hint.textContent = hints[v]; saveOptions(o); changed(k); }), ...(hints ? [hint] : [])];
+  };
+  const show = (p: Page) => {
+    last = p;
+    page.replaceChildren(...(p === 'game' ? [
+      ...pick('help', 'Help from the caddie', [['full', 'Full'], ['numbers', 'Numbers'], ['off', 'None']], HELP),
+      ...pick('swing', 'Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], SWING),
+      ...pick('between', 'Between shots', [['walk', 'Walk or drive'], ['skip', 'Skip to the ball']]),
+      ...pick('sound', 'Sound', [['on', 'On'], ['off', 'Off']]),
+    ] : p === 'graphics' ? [graphicsMenu(shell.display)] : [
+      el('p', courseCredits), el('p', 'Golfer: MakeHuman. Swing: MultiSenseGolf motion capture.'), el('p', 'Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree.'), el('p', 'Birdsong: National Park Service, U.S. Fish and Wildlife Service.'),
+      el('p', 'Courses are drawn from public surveys and maps. Veeter Golf+ is not connected with the clubs shown.'),
+    ]));
+  };
+  const tabs = segment('Settings', PAGES, last, show); tabs.classList.add('tabs'); root.append(tabs, page); show(last);
+  return root;
+}

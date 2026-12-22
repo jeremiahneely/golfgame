@@ -1,15 +1,15 @@
 import { PARTS, QUALITIES, levels, type Graphics, type Part, type Quality, type Sharp } from '../render/graphics';
-import { buttons, el, segment } from './hud';
+import { el, segment } from '../menu/parts';
 
 /** What the menu needs from whoever draws the game. */
 export interface Display {
   readonly graphics: Graphics;
   /** The level this device gets on Auto. */
-  readonly auto: Quality;
-  /** Puts changed settings on screen at once, and remembers them. */
-  apply(): void;
-  /** Frames a second over the last moment. */
-  readonly fps: number;
+  auto: Quality;
+  /** Remembers changed settings, and puts them on screen at once if a course is loaded. */
+  apply: () => void;
+  /** Frames a second over the last moment of play, or 0. */
+  fps: number;
 }
 
 const NAMES: Record<Quality, string> = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
@@ -19,8 +19,8 @@ const HINTS: Record<Quality, string> = {
   high: 'Thicker grass, more detailed trees and lens blur.', ultra: 'Everything on. For a computer with a strong graphics card.',
 };
 
-/** The graphics page. Every change shows behind the panel straight away. */
-export function graphicsMenu(display: Display, done: () => void): Node[] {
+/** The graphics page. During play every change shows behind the panel straight away. */
+export function graphicsMenu(display: Display): HTMLElement {
   const g = display.graphics, box = el('div', '', 'graphics'), rate = el('p', '', 'num');
   const quality = QUALITIES.map((q) => [q, NAMES[q]] as [Quality, string]);
   const draw = () => {
@@ -36,5 +36,5 @@ export function graphicsMenu(display: Display, done: () => void): Node[] {
   const watch = () => { if (!box.isConnected) { clearInterval(timer); return; } rate.textContent = display.fps ? `Running at ${Math.round(display.fps)} frames a second. If it feels jerky, go down a level.` : ''; };
   const timer = setInterval(watch, 500);
   draw();
-  return [el('h2', 'Graphics'), box, buttons([{ label: 'Done', go: true, act: done }])];
+  return box;
 }

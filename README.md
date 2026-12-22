@@ -1,6 +1,6 @@
 # Veeter Golf+
 
-A realistic 3D golf game for the browser. It plays real courses, starting with the Dam 9 at Arroyo del Oso, Albuquerque. Each is one continuous course built from public elevation, lidar and map data.
+A realistic 3D golf game for the browser. It plays five real courses. Each is one continuous course built from public elevation, lidar and map data.
 
 ```sh
 npm install
@@ -9,7 +9,7 @@ npm test         # ball flight, course and caddie tests
 npm run build    # type check, then a static site in dist/
 ```
 
-Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the graphics quality; otherwise the game uses the choice in Options, Graphics. `?course=<id>` opens a course. `?manual` stops the frame loop and exposes `window.golf` for scripted play.
+Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the graphics quality; otherwise the game uses the choice in Settings, Graphics. `?course=<id>` opens the menus at a course. `?manual` stops the frame loop and exposes `window.golf` for scripted play; with a course it goes straight to the 1st tee, or to one hole with `&hole=<n>`.
 
 ## Layout
 
@@ -17,8 +17,13 @@ Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the gra
 - `src/course` course data, ground lookups, tree positions, and each hole's tees, pins and line of play
 - `src/actors` the golfer (skinned body, inverse kinematics, swing, walk and run), clubs and cart
 - `src/render` three.js scene
-- `src/game` planning, caddie, swing, third-person movement, sound, scoring and screens
+- `src/menu` everything before and after play: title, course choice, round setup, golfers, records and settings
+- `src/game` planning, caddie, swing, third-person movement, sound, scoring and the screens during play
 - `tools` scripts that make the files in `public/assets`
+
+## Menus
+
+`src/start.ts` opens the menus at once and fetches the 3D game (`src/main.ts`) behind them. A course is only fetched when a round on it starts, and stays in memory behind the menus so the next round there starts at once. The menus know each course from `src/menu/menu-data.json` (scorecard, map outlines, how far each golfer hits it there), written by `npm run assets:menu`. Run that after changing a course, a golfer or the ball flight; a test fails when it is out of date. The pictures in `public/menu` are taken in the game by `tools/menu-pictures.mjs` and graded by `tools/menu-pictures.py`; a new course needs a line in the first. `src/style.css` holds one set of colours and parts for the menus and the controls during play.
 
 ## Courses
 
@@ -42,7 +47,7 @@ A course file lists its holes: par, stroke index, where to find each tee and gre
 
 ## How a frame is drawn
 
-`src/render/post.ts` draws the scene in high dynamic range, adds soft shading where surfaces meet, glow and a film grade, then sharpens onto a full-resolution canvas. Only the scene behind it drops resolution when the frame rate falls. It also adds haze from distance and the lens blur on the title and putting views. `src/render/graphics.ts` holds the graphics levels and picks one for the device; `src/game/graphicsMenu.ts` is the menu, and `world.apply()` makes a change take effect without reloading. The ground shader uses 15 of the 16 textures phones guarantee, so pack new ones into existing textures.
+`src/render/post.ts` draws the scene in high dynamic range, adds soft shading where surfaces meet, glow and a film grade, then sharpens onto a full-resolution canvas. Only the scene behind it drops resolution when the frame rate falls. It also adds haze from distance and the lens blur on putting views. `src/render/graphics.ts` holds the graphics levels and picks one for the device; `src/game/graphicsMenu.ts` is its page in the settings, and `world.apply()` makes a change take effect without reloading. The ground shader uses 15 of the 16 textures phones guarantee, so pack new ones into existing textures.
 
 ## How the big course stays fast
 

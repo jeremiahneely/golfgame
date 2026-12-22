@@ -1,40 +1,44 @@
 import { Vector3 } from 'three';
 import { Golfer } from '../actors/golfer';
 import type { Cart } from '../actors/cart';
-import { CARDS } from '../course/catalogue';
 import type { Course } from '../course/course';
 import type { Hole } from '../course/hole';
 import { BallSim, type BallEvent } from '../physics/ball';
-import { CLUBS, PUTTER, SHOT_TYPES, judgeLie, type Execution, type Lie } from '../physics/shot';
-import { PLAYERS, playerBy } from '../physics/player';
+import { CLUBS, PUTTER, judgeLie, type Execution, type Lie } from '../physics/shot';
+import { playerBy } from '../physics/player';
 import { BALL_RADIUS, FOOT, YARD, airDensity, rng, type Conditions, type SurfaceId } from '../physics/types';
 import type { WorldView } from '../render/world';
 import type { Sound } from './audio';
 import { Caddie, type Decision, type Spot } from './caddie';
 import { CameraRig } from './camera';
 import { Explorer } from './explore';
-import { graphicsMenu, type Display } from './graphicsMenu';
-import { Hud, buttons, el, segment, type Choice } from './hud';
+import type { Display } from './graphicsMenu';
+import { Hud } from './hud';
 import { YardageMap } from './map';
-import { holesOf, loadRound, overPar, saveRound, scorecard, type Part, type Round } from './round';
-import { DAYS, expectedStrokes, nth, rollWind, scoreName, toPar, type DayId, type WindPreset } from './rules';
+import { record, saveOptions, type Options } from './options';
+import { holesOf, overPar, saveRound, scorecard, type Round } from './round';
+import { settingsPages } from './settings';
+import { box, buttons, el, type Choice } from '../menu/parts';
+import { DAYS, expectedStrokes, nth, rollWind, scoreName, toPar } from './rules';
 import { Scars } from './scars';
-import { SwingPad, type SwingResult, type SwingStyle } from './swing';
+import { SwingPad, type SwingResult } from './swing';
 
-type State = 'menu' | 'plan' | 'swing' | 'strike' | 'flight' | 'rest' | 'walk' | 'done';
-export type Help = 'full' | 'numbers' | 'off';
-interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; player: string; part: Part; tee: string; day: DayId; hole: number; pin: string; wind: WindPreset; bests: Record<string, number> }
-const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', player: 'scratch', part: 'all', tee: 'middle', day: 'fair', hole: 1, pin: 'middle', wind: 'breezy', bests: {} };
+type State = 'plan' | 'swing' | 'strike' | 'flight' | 'rest' | 'walk' | 'done';
 /** What the game needs from the page around it. */
-export interface Shell { signal: AbortSignal; open(course: string): void; display: Display }
+export interface Shell { signal: AbortSignal; options: Options; display: Display;
+  /** Goes back to the menus. `setup` opens them where a hole is chosen. */
+  leave(to: 'home' | 'setup'): void;
+  /** Loads the course afresh and carries on, after the device took the graphics away. */
+  restart(course: string, start: Start): void }
+/** What to play: a new round, one left unfinished, or a single hole. Tees, golfer and conditions come from the options. */
+export type Start = 'round' | 'hole' | Round;
 interface ShotRecord { club: string; from: string; result: string; gained: number }
 
 const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', waste: 'desert', path: 'cart path', roof: 'roof', water: 'water' };
 const SAMPLES = 34;
-const TEE = judgeLie('tee', 0, () => 0.5);
 
 export class Game {
-  private state: State = 'menu';
+  private state: State = 'plan';
   private readonly options: Options;
   private readonly pad: SwingPad;
   private readonly hud: Hud;
@@ -78,9 +82,7 @@ export class Game {
   private now = 0;
 
   constructor(private readonly course: Course, private readonly view: WorldView, private readonly canvas: HTMLCanvasElement, private readonly golfer: Golfer, cart: Cart, private readonly sound: Sound, private readonly shell: Shell) {
-    this.options = { ...DEFAULTS, ...load() };
-    if (this.options.hole > course.holes.length) this.options.hole = 1;
-    this.options.tee = course.holes[0].tee(this.options.tee).id;
+    this.options = shell.options;
     this.cond = { windX: 0, windZ: 0, stimp: 10, firmness: 0.5, airDensity: airDensity(course.data.elevation, 22) };
     this.caddie = new Caddie(course, this.cond, playerBy(this.options.player));
     this.ball = new BallSim(course, this.cond);
@@ -106,92 +108,25 @@ export class Game {
     }, this.pad);
     this.pad.onSwing = (r) => this.swing(r);
     this.map.onPick = (p) => this.pickOnMap(p);
-    this.sound.muted = this.options.sound === 'off';
     this.bindInput();
-    this.showStart();
   }
 
   private get putting(): boolean { return this.decision?.club === PUTTER; }
   private get distance(): number { return Math.hypot(this.course.pin.x - this.ball.pos.x, this.course.pin.z - this.ball.pos.z); }
-  private save(): void { try { localStorage.setItem('veeter', JSON.stringify(this.options)); } catch { /* private windows */ } }
 
   // ------------------------------------------------------------------ rounds
 
-  private showStart(): void {
-    this.state = 'menu'; this.round = null; this.hud.chrome(false); this.hud.show(); this.view.guide.group.visible = false; this.view.beads.mesh.visible = false; this.view.grid = 0;
-    const c = this.course, saved = loadRound(c), card = CARDS.find((k) => k.id === c.data.id), show = c.holes.find((h) => h.number === c.data.opening) ?? c.holes[0];
-    c.play(show.number); this.view.movePin(); this.placeOnTee(show.tees[0].id);
-    this.rig.cut(); this.golfer.cut(); this.swung = null; this.explorer.mode = 'foot'; this.explorer.park(this.ball.pos, this.aim);
-    this.hud.home('Veeter Golf+', `${c.data.name}, ${c.data.place}. ${card?.blurb ?? ''}`, buttons([
-      ...(saved ? [{ label: 'Continue your round', hint: `${nth(holesOf(c, saved.part)[saved.scores.length].number)} hole, ${toPar(overPar(c, saved))}`, go: true, act: () => this.resume(saved) }] : []),
-      { label: saved ? 'New round' : `Play ${c.data.name}`, hint: saved ? undefined : `${c.holes.length} holes, walking or driving between them`, go: !saved, act: () => this.showRoundSetup() },
-      { label: 'Play one hole', act: () => this.showSetup() },
-      ...(CARDS.length > 1 ? [{ label: 'Choose a course', act: () => this.showCourses() }] : []),
-      { label: 'Options', act: () => this.showOptions() },
-    ], 'homeacts'));
-  }
-
-  private showCourses(): void {
-    const list = el('div', '', 'courses');
-    for (const c of CARDS) {
-      const b = el('button', c.name), here = c.id === this.course.data.id; b.setAttribute('aria-pressed', String(here));
-      b.append(el('small', `${c.place}. ${c.holes} holes, par ${c.par}, ${c.yards.toLocaleString('en-US')} yards.`), el('small', c.blurb));
-      b.onclick = () => { if (here) this.showStart(); else this.shell.open(c.id); }; list.append(b);
-    }
-    this.hud.dialog([el('h2', 'Choose a course'), list, buttons([{ label: 'Back', act: () => this.showStart() }])]);
-  }
-
-  /** Who is playing, with what they hit it like on this course. */
-  private playerChoice(): Node[] {
-    const o = this.options, about = el('p'), tell = () => {
-      const p = this.caddie.player = playerBy(o.player), drive = this.caddie.stockCarry(CLUBS[0], SHOT_TYPES[0], 1, TEE), iron = this.caddie.stockCarry(CLUBS.find((c) => c.id === '7i')!, SHOT_TYPES[0], 1, TEE);
-      about.textContent = `${p.hint} Here a clean drive carries ${Math.round(drive / YARD)} yards and a 7 iron ${Math.round(iron / YARD)}.`;
-    };
-    tell(); return [segment('Handicap', PLAYERS.map((p) => [p.id, p.name] as [string, string]), o.player, (v) => { o.player = v; tell(); this.save(); }), about];
-  }
-
-  private teeChoice(): HTMLElement { return segment('Tees', this.course.holes[0].tees.map((t) => [t.id, t.name] as [string, string]), this.options.tee, (v) => { this.options.tee = v; this.save(); }); }
-
-  private showRoundSetup(): void {
-    const o = this.options, hint = el('p', DAYS[o.day].hint);
-    const long = this.course.holes.length > 9; if (!long) o.part = 'all';
-    const tees = this.teeChoice(), line = el('p'), tell = () => {
-      const holes = holesOf(this.course, o.part), best = o.bests[this.record(o)];
-      line.textContent = `Par ${holes.reduce((n, h) => n + h.par, 0)}, ${holes.reduce((n, h) => n + Math.round(h.length(o.tee) / YARD), 0).toLocaleString('en-US')} yards.${best === undefined ? '' : ` Your best is ${toPar(best)}.`}`;
-    };
-    const player = this.playerChoice(), part = segment<Part>('Holes', [['all', 'All 18'], ['front', 'Front nine'], ['back', 'Back nine']], o.part, (v) => { o.part = v; this.save(); });
-    for (const e of [tees, player[0], part]) e.addEventListener('click', tell); tell();
-    this.hud.dialog([
-      el('h2', this.course.data.name), ...player, ...(long ? [part] : []), tees, line,
-      segment('Conditions', Object.entries(DAYS).map(([id, d]) => [id, d.name] as [string, string]), o.day, (v) => { o.day = v as DayId; hint.textContent = DAYS[o.day].hint; this.save(); }), hint,
-      buttons([{ label: 'Back', act: () => this.showStart() }, { label: 'Tee off', go: true, act: () => this.startRound() }]),
-    ]);
-  }
-
-  private showOptions(): void {
-    const o = this.options;
-    this.hud.dialog([
-      el('h2', 'Options'),
-      segment('Help from the caddie', [['full', 'Full'], ['numbers', 'Numbers'], ['off', 'None']], o.help, (v) => { o.help = v as Help; this.save(); }),
-      segment('Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], o.swing, (v) => { o.swing = v as SwingStyle; this.pad.style = o.swing; this.save(); }),
-      el('p', this.course.data.credits + ' Golfer: MakeHuman. Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree. Swing: MultiSenseGolf motion capture. Birdsong: National Park Service, U.S. Fish and Wildlife Service.', 'credits'),
-      buttons([{ label: 'Graphics', act: () => this.showGraphics(() => this.showOptions()) }, { label: 'Done', go: true, act: () => this.showStart() }]),
-    ]);
-  }
-  private showGraphics(back: () => void): void { this.hud.dialog(graphicsMenu(this.shell.display, back)); }
-
-  private showSetup(): void {
-    const o = this.options;
-    const set = <K extends 'pin' | 'wind'>(k: K) => (v: string) => { o[k] = v as Options[K]; this.save(); };
-    const about = el('p'), tell = () => { const h = this.course.holes[o.hole - 1]; about.textContent = `${h.name ? `${h.name}. ` : ''}Par ${h.par}, ${Math.round(h.length(o.tee) / YARD)} yards.`; };
-    const holes = segment('Hole', this.course.holes.map((h) => [String(h.number), String(h.number)] as [string, string]), String(o.hole), (v) => { o.hole = Number(v); tell(); this.save(); }), tees = this.teeChoice();
-    holes.classList.add('holes'); tees.addEventListener('click', tell); tell();
-    this.hud.dialog([
-      el('h2', 'Play one hole'), holes, about, tees, ...this.playerChoice(),
-      segment('Pin', this.course.holes[0].pins.map((p) => [p.id, p.name] as [string, string]), o.pin, set('pin')),
-      segment('Wind', [['calm', 'Calm'], ['breezy', 'Breezy'], ['windy', 'Windy']], o.wind, set('wind')),
-      buttons([{ label: 'Back', act: () => this.showStart() }, { label: 'Play', go: true, act: () => this.startSingle() }]),
-    ]);
+  /** True while the menus are up and the keys belong to them. */
+  private away = true;
+  /** What would bring play back to the tee of this hole. */
+  get start(): Start { return this.round ? (this.round.scores.length < this.round.pins.length ? this.round : 'round') : 'hole'; }
+  /** Starts play from the menus. */
+  begin(start: Start): void {
+    this.away = false;
+    const o = this.options; if (o.hole > this.course.holes.length) o.hole = 1; o.tee = this.course.holes[0].tee(o.tee).id;
+    if (this.course.holes.length <= 9) o.part = 'all';
+    this.pad.style = o.swing; this.swung = null; this.pending = null; this.explorer.mode = 'foot';
+    if (start === 'round') this.startRound(); else if (start === 'hole') this.startSingle(); else this.resume(start);
   }
 
   private startSingle(): void {
@@ -202,17 +137,17 @@ export class Game {
   private startRound(): void {
     const o = this.options, day = DAYS[o.day], turn = (this.random() * day.pins.length) | 0;
     this.scars.clear();
-    this.round = { player: o.player, part: o.part, tee: o.tee, day: o.day, pins: holesOf(this.course, o.part).map((_, i) => day.pins[(i + turn) % day.pins.length]), scores: [], ...rollWind(day.wind, this.course.data.heading, this.random) };
-    saveRound(this.course, null); this.resume(this.round);
+    this.round = { player: o.player, part: o.part, tee: o.tee, day: o.day, pins: holesOf(this.course.holes, o.part).map((_, i) => day.pins[(i + turn) % day.pins.length]), scores: [], ...rollWind(day.wind, this.course.data.heading, this.random) };
+    saveRound(this.course.data.id, null); this.resume(this.round);
   }
   private resume(r: Round): void {
     this.round = r; this.setWind(r, this.stimp(DAYS[r.day].stimp), DAYS[r.day].firmness); this.caddie.player = playerBy(r.player);
     this.startHole(this.holeAt(r).number, r.pins[r.scores.length]);
   }
   /** The hole a round has reached. */
-  private holeAt(r: Round): Hole { return holesOf(this.course, r.part)[r.scores.length]; }
-  /** Which best score a round counts towards. */
-  private record(r: { player: string; part: Part; tee: string }): string { return [this.course.data.id, r.part, r.tee, r.player].join('|'); }
+  private holeAt(r: Round): Hole { return holesOf(this.course.holes, r.part)[r.scores.length]; }
+  /** The scorecard of the round so far. */
+  private card(r: Round): HTMLElement { return scorecard(holesOf(this.course.holes, r.part).map((h) => ({ number: h.number, par: h.par, yards: Math.round(h.length(r.tee) / YARD) })), r.scores); }
   /** Green speed for the day on this course, whose greens may run faster or slower than most. */
   private stimp(day: number): number { return day + (this.course.data.stimp ?? 10) - 10; }
   private setWind(w: { mph: number; windX: number; windZ: number }, stimp: number, firmness: number): void {
@@ -310,7 +245,7 @@ export class Game {
 
   private refreshHeader(): void {
     const h = this.course.hole, r = this.round;
-    this.hud.header(`${nth(h.number)}, par ${h.par}`, `Stroke ${this.strokes + 1}${r?.scores.length ? `, ${toPar(overPar(this.course, r))}` : ''}`);
+    this.hud.header(`${nth(h.number)}, par ${h.par}`, `Stroke ${this.strokes + 1}${r?.scores.length ? `, ${toPar(overPar(this.course.holes, r))}` : ''}`);
   }
 
   /** Adds a few balls to the shot pattern each frame, so nothing stutters. */
@@ -563,36 +498,45 @@ export class Game {
     const content: Node[] = [el('h1', scoreName(this.strokes, c.hole.par)), el('p', `${this.strokes} ${this.strokes === 1 ? 'stroke' : 'strokes'}. ${lesson}`)];
     if (r) {
       r.scores.push(this.strokes); const n = r.scores.length;
-      content.push(scorecard(c, r), table);
-      if (n < holesOf(c, r.part).length) {
-        saveRound(c, r);
-        content.push(buttons([{ label: 'Quit', act: () => this.quit() }, { label: `On to the ${nth(this.holeAt(r).number)}`, go: true, act: () => this.nextHole() }]));
+      content.push(this.card(r), table);
+      if (n < holesOf(c.holes, r.part).length) {
+        saveRound(c.data.id, r);
+        content.push(buttons([{ label: 'Save and quit', act: () => this.quit() }, { label: `On to the ${nth(this.holeAt(r).number)}`, go: true, act: () => this.nextHole() }]));
       } else {
-        const total = overPar(c, r), key = this.record(r), old = this.options.bests[key], best = old === undefined || total < old;
-        saveRound(c, null); if (best) { this.options.bests = { ...this.options.bests, [key]: total }; this.save(); }
+        const total = overPar(c.holes, r), key = record(c.data.id, r), old = this.options.bests[key], best = old === undefined || total < old;
+        saveRound(c.data.id, null); if (best) { this.options.bests = { ...this.options.bests, [key]: total }; saveOptions(this.options); }
         content.splice(2, 0, el('p', `You played ${c.data.name} in ${r.scores.reduce((a, b) => a + b)}, ${total === 0 ? 'level par' : total > 0 ? `${total} over par` : `${-total} under par`}. ${best ? (old === undefined ? '' : 'Your best yet with this golfer and these tees.') : `Your best with this golfer and these tees is ${toPar(old)}.`}`));
         content.push(buttons([{ label: 'Done', act: () => this.quit() }, { label: 'Play again', go: true, act: () => this.startRound() }]));
       }
-    } else content.push(table, buttons([{ label: 'Change setup', act: () => this.showSetup() }, { label: 'Play it again', go: true, act: () => this.startSingle() }]));
+    } else content.push(table, buttons([{ label: 'Change setup', act: () => this.quit('setup') }, { label: 'Play it again', go: true, act: () => this.startSingle() }]));
     this.hud.dialog(content);
   }
-  private quit(): void { this.showStart(); }
+  private quit(to: 'home' | 'setup' = 'home'): void { this.away = true; this.keys.clear(); this.bookOpen = false; this.hud.close(); this.shell.leave(to); }
 
   private showMenu(): void {
     if (this.hud.modalOpen) { this.bookOpen = false; if (this.state !== 'done') this.hud.close(); return; }
     if (this.state === 'flight' || this.state === 'rest') return;
-    const o = this.options;
+    this.showPause();
+  }
+  private unpause(): void { this.hud.close(); if (this.state === 'swing') this.startPlan(); }
+  private showPause(): void {
+    const h = this.course.hole, r = this.round;
     this.hud.dialog([
-      ...(this.round ? [scorecard(this.course, this.round)] : []),
-      el('h2', 'Settings'),
-      segment('Between shots', [['walk', 'Walk'], ['skip', 'Skip to the ball']], o.between, (v) => { o.between = v; this.save(); }),
-      segment('Help from the caddie', [['full', 'Full'], ['numbers', 'Numbers'], ['off', 'None']], o.help, (v) => { o.help = v; this.save(); if (this.state === 'plan') this.decide({}); }),
-      segment('Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], o.swing, (v) => { o.swing = v; this.pad.style = v; this.save(); }),
-      segment('Sound', [['on', 'On'], ['off', 'Off']], o.sound, (v) => { o.sound = v; this.sound.setMuted(v === 'off'); this.save(); }),
-      el('p', 'Full help adds the wind to the shot pattern, tells you what the shot plays, and draws the line of a putt. Numbers gives you distances and leaves the wind and the read to you.'),
-      buttons([{ label: 'Graphics', act: () => this.showGraphics(() => { this.hud.close(); this.showMenu(); }) }]),
-      buttons([{ label: this.round ? 'Leave round' : 'Quit hole', act: () => this.quit() }, { label: 'Resume', go: true, act: () => { this.hud.close(); if (this.state === 'swing') this.startPlan(); } }]),
-    ]);
+      box('heading', el('p', this.course.data.name), el('h2', h.name ? `${nth(h.number)}, ${h.name}` : `${nth(h.number)} hole, par ${h.par}`)),
+      ...(r ? [this.card(r)] : []),
+      buttons([
+        { label: 'Resume', go: true, act: () => this.unpause() },
+        { label: 'Settings', act: () => this.showSettings() },
+        { label: r ? 'Leave round' : 'Quit hole', hint: r ? (r.scores.length ? 'Your finished holes are saved.' : 'Nothing is saved until you finish a hole.') : undefined, act: () => this.quit() },
+      ], 'stack'),
+    ]).classList.add('pause');
+  }
+  private showSettings(): void {
+    this.hud.dialog([el('h2', 'Settings'), settingsPages(this.shell, this.course.data.credits, (k) => {
+      if (k === 'swing') this.pad.style = this.options.swing;
+      if (k === 'sound') this.sound.setMuted(this.options.sound === 'off');
+      if (k === 'help' && this.state === 'plan') this.decide({});
+    }), buttons([{ label: 'Done', go: true, act: () => this.showPause() }])]);
   }
 
   // ------------------------------------------------------------------- input
@@ -617,8 +561,9 @@ export class Game {
     for (const t of ['pointerup', 'pointercancel'] as const) this.canvas.addEventListener(t, () => { drag = null; this.fast = false; });
     const { signal } = this.shell;
     addEventListener('keydown', (e) => {
+      if (this.away) return;
       this.keys.add(e.code);
-      if (this.hud.modalOpen) { if (e.code === 'Escape' || e.code === 'KeyM') { if (this.bookOpen) this.closeBook(); } return; }
+      if (this.hud.modalOpen) { if (e.code === 'Escape' || e.code === 'KeyM') { if (this.bookOpen) this.closeBook(); else if (e.code === 'Escape' && this.state !== 'done' && this.hud.paused) this.unpause(); } return; }
       const typing = (e.target as HTMLElement).tagName === 'INPUT';
       if (this.state === 'plan' && !typing) {
         const step = (e.shiftKey ? 4 : 1) * (this.putting ? 0.12 : 0.35);
@@ -627,7 +572,8 @@ export class Game {
         else if (e.code === 'ArrowUp') this.changeClub(-1);
         else if (e.code === 'ArrowDown') this.changeClub(1);
         else if (e.code === 'Space' || (e.code === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON')) { e.preventDefault(); this.stepUp(); }
-      } else if (this.state === 'swing' && e.code === 'Escape') this.startPlan();
+      }
+      if (e.code === 'Escape') { if (this.state === 'swing') this.startPlan(); else this.showMenu(); return; }
       if (this.state === 'walk') { if (e.code === 'KeyE' || e.code === 'KeyF') this.useCart(); if (e.code.startsWith('Arrow')) e.preventDefault(); }
       if (e.code === 'KeyM') this.toggleBook();
     }, { signal });
@@ -643,13 +589,6 @@ export class Game {
     this.pad.update();
     const b = this.ball, before = { x: b.pos.x, z: b.pos.z };
     switch (this.state) {
-      case 'menu': {
-        // Drift slowly round the golfer on the tee, with the hole beyond.
-        const a = this.aim - 0.1 + Math.sin(this.now * 0.09) * 0.32, r = innerWidth < innerHeight ? 5.2 : 4.6, fx = Math.sin(a), fz = -Math.cos(a), wide = innerWidth > innerHeight ? -2.6 : 1.35;
-        this.rig.want(b.pos.x - fx * r, 1.25, b.pos.z - fz * r, { x: b.pos.x + fx * 6 - fz * wide, y: b.pos.y + 1.1, z: b.pos.z + fz * 6 + fx * wide }, 44);
-        this.rig.update(dt, 3, 3); this.showGolfer(dt);
-        break;
-      }
       case 'plan': case 'swing':
         if (this.restAt && this.now > this.restAt) { this.hud.hideToast(); this.restAt = 0; }
         this.growPattern();
@@ -693,7 +632,7 @@ export class Game {
   }
   /** Stands the golfer over the shot being played, or the one just hit. */
   private showGolfer(dt: number): void {
-    const playing = this.state === 'menu' || this.state === 'plan' || this.state === 'swing' || this.state === 'strike', c = this.decision.club;
+    const playing = this.state === 'plan' || this.state === 'swing' || this.state === 'strike', c = this.decision.club;
     if (!playing && this.swung !== null) this.swung += dt;
     this.golfer.play(dt, c.id, c.loft, playing ? this.ball.pos : { ...this.shotStart, y: this.shotStart.y }, this.decision.aim, this.reach, this.swung, this.state === 'plan' ? 1 : 0);
   }
@@ -740,8 +679,8 @@ export class Game {
     const v = this.view, cam = v.camera, b = this.ball, onGreen = this.putting && (this.state === 'plan' || this.state === 'swing');
     const planning = this.state === 'plan' || this.state === 'swing';
     v.guide.group.visible = planning;
-    // Quiet moments get a shallow lens: the menu picture, and a putt once the eye is down on the green.
-    v.focus(this.state === 'menu' ? Math.hypot(b.pos.x - cam.position.x, b.pos.z - cam.position.z) + 2 : onGreen ? this.distance + 9 : null, 0.005);
+    // A putt gets a shallow lens once the eye is down on the green.
+    v.focus(onGreen ? this.distance + 9 : null, 0.005);
     const read = (onGreen || (this.state === 'walk' && this.lie.surface === 'green')) && this.options.help !== 'off';
     v.beads.mesh.visible = read; v.grid = read ? 1 : 0;
     const step = dt > 0 ? 1 / dt : 0;
@@ -759,18 +698,16 @@ export class Game {
     const cover = this.cover; if (cover || this.aside) cam.setViewOffset(innerWidth, innerHeight, -this.aside, cover * 0.74, innerWidth, innerHeight); else if (cam.view?.enabled) cam.clearViewOffset();
     cam.updateMatrixWorld();
 
-    if (this.state !== 'menu') {
-      const heading = Math.atan2(cam.matrixWorld.elements[8] * -1, cam.matrixWorld.elements[10]);
-      const toward = Math.atan2(this.cond.windX, -this.cond.windZ);
-      this.hud.wind(this.windMph, ((toward - heading) * 180) / Math.PI);
-      const pin = this.course.pin;
-      this.ndc.set(pin.x, this.course.height(pin.x, pin.z) + 2.75, pin.z).project(cam);
-      const visible = this.ndc.z < 1 && this.ndc.z > 0 && Math.abs(this.ndc.x) < 0.95 && this.ndc.y < 0.95 && this.ndc.y > -0.9;
-      const tagged = planning || (this.state === 'walk' && this.strokes > 0);
-      const from = this.state === 'walk' ? this.explorer.at : b.pos, d = Math.hypot(pin.x - from.x, pin.z - from.z);
-      this.hud.tag(((this.ndc.x + 1) / 2) * innerWidth, ((1 - this.ndc.y) / 2) * innerHeight, visible && tagged && this.ndc.y < 1 - 190 / innerHeight && this.options.help !== 'off' ? (d < 25 ? `${(d / FOOT).toFixed(0)} ft` : `${Math.round(d / YARD)} yd`) : null);
-      this.pointTheWay();
-    }
+    const heading = Math.atan2(cam.matrixWorld.elements[8] * -1, cam.matrixWorld.elements[10]);
+    const toward = Math.atan2(this.cond.windX, -this.cond.windZ);
+    this.hud.wind(this.windMph, ((toward - heading) * 180) / Math.PI);
+    const pin = this.course.pin;
+    this.ndc.set(pin.x, this.course.height(pin.x, pin.z) + 2.75, pin.z).project(cam);
+    const visible = this.ndc.z < 1 && this.ndc.z > 0 && Math.abs(this.ndc.x) < 0.95 && this.ndc.y < 0.95 && this.ndc.y > -0.9;
+    const tagged = planning || (this.state === 'walk' && this.strokes > 0);
+    const from = this.state === 'walk' ? this.explorer.at : b.pos, d = Math.hypot(pin.x - from.x, pin.z - from.z);
+    this.hud.tag(((this.ndc.x + 1) / 2) * innerWidth, ((1 - this.ndc.y) / 2) * innerHeight, visible && tagged && this.ndc.y < 1 - 190 / innerHeight && this.options.help !== 'off' ? (d < 25 ? `${(d / FOOT).toFixed(0)} ft` : `${Math.round(d / YARD)} yd`) : null);
+    this.pointTheWay();
     const e = cam.matrixWorld.elements; this.sound.listen(cam.position.x, cam.position.z, e[0], e[2]); this.sound.ambience(this.windMph, this.now, dt);
   }
 
@@ -798,12 +735,3 @@ export class Game {
 
 /** How far back the golfer goes for a length on the meter. Tour players barely shorten a full shot, so the upper half fills out. */
 function fullness(length: number): number { const l = Math.max(0.16, Math.min(1, length)); return l * (1 - l) + l * (1 - (1 - l) ** 1.5); }
-
-function load(): Partial<Options> {
-  try {
-    const now = localStorage.getItem('veeter'); if (now) return JSON.parse(now) as Partial<Options>;
-    // Settings from when the Dam 9 was the only course, with best scores kept by tee alone.
-    const old = JSON.parse(localStorage.getItem('dam9') ?? '{}') as Partial<Options>;
-    return { ...old, bests: Object.fromEntries(Object.entries(old.bests ?? {}).map(([tee, n]) => [`dam9|all|${tee}|scratch`, n])) };
-  } catch { return {}; }
-}

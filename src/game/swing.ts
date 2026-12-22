@@ -112,13 +112,13 @@ export class SwingPad {
     g.lineCap = 'round';
     g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 10; line(g, cx, y(0), cx, y(1.1));
     // The good zone around the planned length.
-    g.strokeStyle = '#f4c65a'; g.lineWidth = 10; line(g, cx, y(Math.max(0.02, this.target - 0.03)), cx, y(Math.min(1.1, this.target + 0.03)));
+    g.strokeStyle = '#ff5a33'; g.lineWidth = 10; line(g, cx, y(Math.max(0.02, this.target - 0.03)), cx, y(Math.min(1.1, this.target + 0.03)));
     g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3; line(g, cx - 34, y(this.target), cx - 14, y(this.target)); line(g, cx + 14, y(this.target), cx + 34, y(this.target));
     g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; line(g, cx - 46, y(0), cx + 46, y(0));
     g.fillStyle = '#f6f6f1'; g.beginPath(); g.arc(cx, y(0), 7, 0, 7); g.fill();
     if (this.pointer || this.tap) {
       const px = cx + Math.max(-w / 2 + 20, Math.min(w / 2 - 20, this.pointer ? this.side * 60 : 0));
-      g.fillStyle = Math.abs(this.position - this.target) < 0.03 ? '#f4c65a' : '#ffffff';
+      g.fillStyle = Math.abs(this.position - this.target) < 0.03 ? '#ff5a33' : '#ffffff';
       g.beginPath(); g.arc(px, y(this.position), 15, 0, 7); g.fill();
     }
   }

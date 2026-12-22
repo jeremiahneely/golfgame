@@ -54,7 +54,7 @@ export interface Look {
 /** A course as written by tools/fetch_course.py, in metres in one frame that every hole shares. */
 export interface CourseData {
   id: string; name: string; place: string;
-  /** Hole shown behind the opening screen; the first when left out. */
+  /** The hole the menus offer first when playing only one; the 1st when left out. */
   opening?: number;
   holes: HoleData[];
   /** Edge of the golf course; past it is out of bounds. */
