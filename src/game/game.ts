@@ -1,34 +1,39 @@
 import { Vector3 } from 'three';
 import { Golfer } from '../actors/golfer';
 import type { Cart } from '../actors/cart';
+import { CARDS } from '../course/catalogue';
 import type { Course } from '../course/course';
+import type { Hole } from '../course/hole';
 import { BallSim, type BallEvent } from '../physics/ball';
-import { CLUBS, PUTTER, judgeLie, type Execution, type Lie } from '../physics/shot';
-import { FOOT, YARD, airDensity, rng, type Conditions, type SurfaceId } from '../physics/types';
+import { CLUBS, PUTTER, SHOT_TYPES, judgeLie, type Execution, type Lie } from '../physics/shot';
+import { PLAYERS, playerBy } from '../physics/player';
+import { BALL_RADIUS, FOOT, YARD, airDensity, rng, type Conditions, type SurfaceId } from '../physics/types';
 import type { WorldView } from '../render/world';
-import { Sound, type SoundFile } from './audio';
+import type { Sound } from './audio';
 import { Caddie, type Decision, type Spot } from './caddie';
 import { CameraRig } from './camera';
 import { Explorer } from './explore';
 import { Hud, buttons, el, segment, type Choice } from './hud';
 import { YardageMap } from './map';
-import { loadRound, overPar, saveRound, scorecard, type Round } from './round';
+import { holesOf, loadRound, overPar, saveRound, scorecard, type Part, type Round } from './round';
 import { DAYS, expectedStrokes, nth, rollWind, scoreName, toPar, type DayId, type WindPreset } from './rules';
 import { SwingPad, type SwingResult, type SwingStyle } from './swing';
 
 type State = 'menu' | 'plan' | 'swing' | 'strike' | 'flight' | 'rest' | 'walk' | 'done';
 export type Help = 'full' | 'numbers' | 'off';
-interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; tee: string; day: DayId; hole: number; pin: string; wind: WindPreset; bests: Record<string, number> }
-const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', tee: 'middle', day: 'fair', hole: 6, pin: 'middle', wind: 'breezy', bests: {} };
+interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; player: string; part: Part; tee: string; day: DayId; hole: number; pin: string; wind: WindPreset; bests: Record<string, number> }
+const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', player: 'scratch', part: 'all', tee: 'middle', day: 'fair', hole: 1, pin: 'middle', wind: 'breezy', bests: {} };
+/** What the game needs from the page around it. */
+export interface Shell { signal: AbortSignal; open(course: string): void }
 interface ShotRecord { club: string; from: string; result: string; gained: number }
 
-const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', water: 'water' };
+const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', waste: 'desert', path: 'cart path', roof: 'roof', water: 'water' };
 const SAMPLES = 34;
+const TEE = judgeLie('tee', 0, () => 0.5);
 
 export class Game {
   private state: State = 'menu';
   private readonly options: Options;
-  private readonly sound: Sound;
   private readonly pad: SwingPad;
   private readonly hud: Hud;
   private readonly rig: CameraRig;
@@ -39,7 +44,7 @@ export class Game {
   private windMph = 0;
   private strokes = 0;
   private records: ShotRecord[] = [];
-  /** The nine-hole round being played, or null for a single hole. */
+  /** The round being played, or null for a single hole. */
   private round: Round | null = null;
 
   private ball: BallSim;
@@ -49,7 +54,7 @@ export class Game {
   private patternNext = 0;
   private patternDue = 0;
   private path: Spot[] | null = null;
-  private shotStart: { x: number; z: number; surface: SurfaceId; expected: number; tee: boolean } = { x: 0, z: 0, surface: 'tee', expected: 3, tee: true };
+  private shotStart: { x: number; y: number; z: number; surface: SurfaceId; expected: number; tee: boolean } = { x: 0, y: 0, z: 0, surface: 'tee', expected: 3, tee: true };
   private landing: Spot = { x: 0, z: 0 };
   private flightTime = 0;
   private reverse = false;
@@ -69,14 +74,15 @@ export class Game {
   private bookOpen = false;
   private now = 0;
 
-  constructor(private readonly course: Course, private readonly view: WorldView, private readonly canvas: HTMLCanvasElement, private readonly golfer: Golfer, cart: Cart, sounds: Promise<SoundFile>) {
-    this.sound = new Sound(sounds);
+  constructor(private readonly course: Course, private readonly view: WorldView, private readonly canvas: HTMLCanvasElement, private readonly golfer: Golfer, cart: Cart, private readonly sound: Sound, private readonly shell: Shell) {
     this.options = { ...DEFAULTS, ...load() };
+    if (this.options.hole > course.holes.length) this.options.hole = 1;
+    this.options.tee = course.holes[0].tee(this.options.tee).id;
     this.cond = { windX: 0, windZ: 0, stimp: 10, firmness: 0.5, airDensity: airDensity(course.data.elevation, 22) };
-    this.caddie = new Caddie(course, this.cond);
+    this.caddie = new Caddie(course, this.cond, playerBy(this.options.player));
     this.ball = new BallSim(course, this.cond);
     this.lie = judgeLie('tee', 0, this.random);
-    this.pad = new SwingPad(this.options.swing);
+    this.pad = new SwingPad(this.options.swing, shell.signal);
     this.rig = new CameraRig(view.camera, course);
     this.explorer = new Explorer(course, golfer, cart, this.rig);
     this.explorer.onStep = (s, run) => this.sound.step(s, run);
@@ -102,33 +108,56 @@ export class Game {
 
   private get putting(): boolean { return this.decision?.club === PUTTER; }
   private get distance(): number { return Math.hypot(this.course.pin.x - this.ball.pos.x, this.course.pin.z - this.ball.pos.z); }
-  private save(): void { try { localStorage.setItem('dam9', JSON.stringify(this.options)); } catch { /* private windows */ } }
+  private save(): void { try { localStorage.setItem('veeter', JSON.stringify(this.options)); } catch { /* private windows */ } }
 
   // ------------------------------------------------------------------ rounds
 
   private showStart(): void {
     this.state = 'menu'; this.round = null; this.hud.chrome(false); this.hud.show(); this.view.guide.group.visible = false; this.view.beads.mesh.visible = false; this.view.grid = 0;
-    const c = this.course, saved = loadRound(c);
-    c.play(6); this.view.movePin(); this.placeOnTee('back');
+    const c = this.course, saved = loadRound(c), card = CARDS.find((k) => k.id === c.data.id), show = c.holes.find((h) => h.number === c.data.opening) ?? c.holes[0];
+    c.play(show.number); this.view.movePin(); this.placeOnTee(show.tees[0].id);
     this.rig.cut(); this.golfer.cut(); this.swung = null; this.explorer.mode = 'foot'; this.explorer.park(this.ball.pos, this.aim);
-    const yards = Math.round(c.holes.reduce((n, h) => n + h.length('back'), 0) / YARD / 10) * 10;
-    this.hud.home('Veeter Golf+', `Dam 9, Arroyo del Oso, Albuquerque. Nine holes, par 36, ${yards.toLocaleString('en-US')} yards, ${Math.round(c.data.elevation / FOOT / 10) * 10} feet up.`, buttons([
-      ...(saved ? [{ label: 'Continue your round', hint: `${nth(saved.scores.length + 1)} hole, ${toPar(overPar(c, saved.scores))}`, go: true, act: () => this.resume(saved) }] : []),
-      { label: saved ? 'New round' : 'Play the Dam 9', hint: saved ? undefined : 'All nine holes, walking or driving between them', go: !saved, act: () => this.showRoundSetup() },
+    this.hud.home('Veeter Golf+', `${c.data.name}, ${c.data.place}. ${card?.blurb ?? ''}`, buttons([
+      ...(saved ? [{ label: 'Continue your round', hint: `${nth(holesOf(c, saved.part)[saved.scores.length].number)} hole, ${toPar(overPar(c, saved))}`, go: true, act: () => this.resume(saved) }] : []),
+      { label: saved ? 'New round' : `Play ${c.data.name}`, hint: saved ? undefined : `${c.holes.length} holes, walking or driving between them`, go: !saved, act: () => this.showRoundSetup() },
       { label: 'Play one hole', act: () => this.showSetup() },
+      ...(CARDS.length > 1 ? [{ label: 'Choose a course', act: () => this.showCourses() }] : []),
       { label: 'Options', act: () => this.showOptions() },
     ], 'homeacts'));
   }
 
-  private teeChoice(): HTMLElement { return segment('Tees', this.course.tees.map((t) => [t.id, t.name] as [string, string]), this.options.tee, (v) => { this.options.tee = v; this.save(); }); }
+  private showCourses(): void {
+    const list = el('div', '', 'courses');
+    for (const c of CARDS) {
+      const b = el('button', c.name), here = c.id === this.course.data.id; b.setAttribute('aria-pressed', String(here));
+      b.append(el('small', `${c.place}. ${c.holes} holes, par ${c.par}, ${c.yards.toLocaleString('en-US')} yards.`), el('small', c.blurb));
+      b.onclick = () => { if (here) this.showStart(); else this.shell.open(c.id); }; list.append(b);
+    }
+    this.hud.dialog([el('h2', 'Choose a course'), list, buttons([{ label: 'Back', act: () => this.showStart() }])]);
+  }
+
+  /** Who is playing, with what they hit it like on this course. */
+  private playerChoice(): Node[] {
+    const o = this.options, about = el('p'), tell = () => {
+      const p = this.caddie.player = playerBy(o.player), drive = this.caddie.stockCarry(CLUBS[0], SHOT_TYPES[0], 1, TEE), iron = this.caddie.stockCarry(CLUBS.find((c) => c.id === '7i')!, SHOT_TYPES[0], 1, TEE);
+      about.textContent = `${p.hint} Here a clean drive carries ${Math.round(drive / YARD)} yards and a 7 iron ${Math.round(iron / YARD)}.`;
+    };
+    tell(); return [segment('Handicap', PLAYERS.map((p) => [p.id, p.name] as [string, string]), o.player, (v) => { o.player = v; tell(); this.save(); }), about];
+  }
+
+  private teeChoice(): HTMLElement { return segment('Tees', this.course.holes[0].tees.map((t) => [t.id, t.name] as [string, string]), this.options.tee, (v) => { this.options.tee = v; this.save(); }); }
 
   private showRoundSetup(): void {
     const o = this.options, hint = el('p', DAYS[o.day].hint);
-    const best = () => (o.bests[o.tee] === undefined ? '' : ` Your best from these tees is ${toPar(o.bests[o.tee])}.`);
-    const tees = this.teeChoice(), line = el('p'), tell = () => { line.textContent = `${this.course.holes.reduce((n, h) => n + Math.round(h.length(o.tee) / YARD), 0).toLocaleString('en-US')} yards.${best()}`; };
-    tees.addEventListener('click', tell); tell();
+    const long = this.course.holes.length > 9; if (!long) o.part = 'all';
+    const tees = this.teeChoice(), line = el('p'), tell = () => {
+      const holes = holesOf(this.course, o.part), best = o.bests[this.record(o)];
+      line.textContent = `Par ${holes.reduce((n, h) => n + h.par, 0)}, ${holes.reduce((n, h) => n + Math.round(h.length(o.tee) / YARD), 0).toLocaleString('en-US')} yards.${best === undefined ? '' : ` Your best is ${toPar(best)}.`}`;
+    };
+    const player = this.playerChoice(), part = segment<Part>('Holes', [['all', 'All 18'], ['front', 'Front nine'], ['back', 'Back nine']], o.part, (v) => { o.part = v; this.save(); });
+    for (const e of [tees, player[0], part]) e.addEventListener('click', tell); tell();
     this.hud.dialog([
-      el('h2', 'Nine holes'), tees, line,
+      el('h2', this.course.data.name), ...player, ...(long ? [part] : []), tees, line,
       segment('Conditions', Object.entries(DAYS).map(([id, d]) => [id, d.name] as [string, string]), o.day, (v) => { o.day = v as DayId; hint.textContent = DAYS[o.day].hint; this.save(); }), hint,
       buttons([{ label: 'Back', act: () => this.showStart() }, { label: 'Tee off', go: true, act: () => this.startRound() }]),
     ]);
@@ -148,12 +177,12 @@ export class Game {
   private showSetup(): void {
     const o = this.options;
     const set = <K extends 'pin' | 'wind'>(k: K) => (v: string) => { o[k] = v as Options[K]; this.save(); };
-    const about = el('p'), tell = () => { const h = this.course.holes[o.hole - 1]; about.textContent = `Par ${h.par}, ${Math.round(h.length(o.tee) / YARD)} yards.`; };
+    const about = el('p'), tell = () => { const h = this.course.holes[o.hole - 1]; about.textContent = `${h.name ? `${h.name}. ` : ''}Par ${h.par}, ${Math.round(h.length(o.tee) / YARD)} yards.`; };
     const holes = segment('Hole', this.course.holes.map((h) => [String(h.number), String(h.number)] as [string, string]), String(o.hole), (v) => { o.hole = Number(v); tell(); this.save(); }), tees = this.teeChoice();
     holes.classList.add('holes'); tees.addEventListener('click', tell); tell();
     this.hud.dialog([
-      el('h2', 'Play one hole'), holes, about, tees,
-      segment('Pin', this.course.pins.map((p) => [p.id, p.name] as [string, string]), o.pin, set('pin')),
+      el('h2', 'Play one hole'), holes, about, tees, ...this.playerChoice(),
+      segment('Pin', this.course.holes[0].pins.map((p) => [p.id, p.name] as [string, string]), o.pin, set('pin')),
       segment('Wind', [['calm', 'Calm'], ['breezy', 'Breezy'], ['windy', 'Windy']], o.wind, set('wind')),
       buttons([{ label: 'Back', act: () => this.showStart() }, { label: 'Play', go: true, act: () => this.startSingle() }]),
     ]);
@@ -161,18 +190,24 @@ export class Game {
 
   private startSingle(): void {
     const o = this.options;
-    this.round = null; this.setWind(rollWind(o.wind, this.course.data.heading, this.random), 10, 0.5);
+    this.round = null; this.setWind(rollWind(o.wind, this.course.data.heading, this.random), this.stimp(10), 0.5); this.caddie.player = playerBy(o.player);
     this.startHole(o.hole, o.pin);
   }
   private startRound(): void {
     const o = this.options, day = DAYS[o.day], turn = (this.random() * day.pins.length) | 0;
-    this.round = { tee: o.tee, day: o.day, pins: this.course.holes.map((_, i) => day.pins[(i + turn) % day.pins.length]), scores: [], ...rollWind(day.wind, this.course.data.heading, this.random) };
-    saveRound(null); this.resume(this.round);
+    this.round = { player: o.player, part: o.part, tee: o.tee, day: o.day, pins: holesOf(this.course, o.part).map((_, i) => day.pins[(i + turn) % day.pins.length]), scores: [], ...rollWind(day.wind, this.course.data.heading, this.random) };
+    saveRound(this.course, null); this.resume(this.round);
   }
   private resume(r: Round): void {
-    this.round = r; this.setWind(r, DAYS[r.day].stimp, DAYS[r.day].firmness);
-    this.startHole(r.scores.length + 1, r.pins[r.scores.length]);
+    this.round = r; this.setWind(r, this.stimp(DAYS[r.day].stimp), DAYS[r.day].firmness); this.caddie.player = playerBy(r.player);
+    this.startHole(this.holeAt(r).number, r.pins[r.scores.length]);
   }
+  /** The hole a round has reached. */
+  private holeAt(r: Round): Hole { return holesOf(this.course, r.part)[r.scores.length]; }
+  /** Which best score a round counts towards. */
+  private record(r: { player: string; part: Part; tee: string }): string { return [this.course.data.id, r.part, r.tee, r.player].join('|'); }
+  /** Green speed for the day on this course, whose greens may run faster or slower than most. */
+  private stimp(day: number): number { return day + (this.course.data.stimp ?? 10) - 10; }
   private setWind(w: { mph: number; windX: number; windZ: number }, stimp: number, firmness: number): void {
     this.windMph = w.mph; this.cond = { ...this.cond, windX: w.windX, windZ: w.windZ, stimp, firmness }; this.caddie.cond = this.cond;
   }
@@ -193,19 +228,19 @@ export class Game {
   }
   private introduce(): void {
     const h = this.course.hole, p = this.course.pin;
-    this.hud.toast(`${nth(h.number)} hole, par ${h.par}`, `${Math.round(h.left(this.ball.pos) / YARD)} yards, ${p.name.toLowerCase()} pin. ${p.note}`); this.restAt = this.now + 5;
+    this.hud.toast(h.name ? `${nth(h.number)}, ${h.name}` : `${nth(h.number)} hole, par ${h.par}`, `${Math.round(h.left(this.ball.pos) / YARD)} yards, ${p.name.toLowerCase()} pin. ${p.note}`); this.restAt = this.now + 5;
   }
   /** After holing out in a round: the next tee, on foot or by cart from here unless the player skips that. */
   private nextHole(): void {
-    const r = this.round!, c = this.decision.club, from = this.golfer.stance(c.id, c.loft, { ...this.shotStart, y: 0 }, this.decision.aim), n = r.scores.length;
-    this.teeUp(n + 1, r.pins[n]); this.planned = -1; this.hud.close();
+    const r = this.round!, c = this.decision.club, from = this.golfer.stance(c.id, c.loft, this.shotStart, this.decision.aim), n = r.scores.length;
+    this.teeUp(this.holeAt(r).number, r.pins[n]); this.planned = -1; this.hud.close();
     if (this.options.between === 'walk') this.setOff(from, true);
     else { this.golfer.cut(); this.arrive(true); this.rig.cut(); }
   }
   private get aim(): number { return (this.decision.aim * Math.PI) / 180; }
 
   private placeOnTee(id: string): void {
-    const tee = this.course.tees.find((t) => t.id === id) ?? this.course.tees[0];
+    const tee = this.course.hole.tee(id);
     this.ball = new BallSim(this.course, this.cond);
     this.ball.place(tee.x, tee.z);
     this.lie = judgeLie('tee', 0, this.random);
@@ -268,7 +303,7 @@ export class Game {
 
   private refreshHeader(): void {
     const h = this.course.hole, r = this.round;
-    this.hud.header(`${nth(h.number)}, par ${h.par}`, `Stroke ${this.strokes + 1}${r?.scores.length ? `, ${toPar(overPar(this.course, r.scores))}` : ''}`);
+    this.hud.header(`${nth(h.number)}, par ${h.par}`, `Stroke ${this.strokes + 1}${r?.scores.length ? `, ${toPar(overPar(this.course, r))}` : ''}`);
   }
 
   /** Adds a few balls to the shot pattern each frame, so nothing stutters. */
@@ -345,10 +380,10 @@ export class Game {
 
   private hit(ex: Execution): void {
     const p = this.ball.pos, surface = this.lie.surface;
-    this.shotStart = { x: p.x, z: p.z, surface, expected: expectedStrokes(surface, this.playing(p)), tee: this.strokes === 0 };
+    this.shotStart = { x: p.x, y: p.y - BALL_RADIUS, z: p.z, surface, expected: expectedStrokes(surface, this.playing(p)), tee: this.strokes === 0 };
     this.strokes++;
     const seed = (this.random() * 1e9) | 0;
-    const start = (): BallSim => { const s = new BallSim(this.course, this.cond, seed); s.place(p.x, p.z); this.caddie.strike(s, this.decision, this.shotStart, this.lie, ex); return s; };
+    const start = (): BallSim => { const s = new BallSim(this.course, this.cond, seed); s.place(p.x, p.z, p.y); this.caddie.strike(s, this.decision, this.shotStart, this.lie, ex); return s; };
     // Run the shot once in advance so the cameras know where to stand.
     const preview = start();
     while (preview.moving && !preview.firstLanding) preview.advance(1 / 30);
@@ -369,6 +404,7 @@ export class Game {
     switch (e.kind) {
       case 'bounce': this.sound.bounce(e.speed, e.surface, at); break;
       case 'tree': if (e.part === 'trunk') this.sound.trunk(at); else this.sound.leaves(at); break;
+      case 'wall': this.sound.trunk(at); break;
       case 'pin': this.sound.pin(at); break;
       case 'lip': if (e.speed > 0.3) this.sound.pin(at); break;
       case 'splash': this.sound.splash(at); this.view.water.splash(this.ball.pos.x, this.ball.pos.z, this.view.time); break;
@@ -389,11 +425,12 @@ export class Game {
       log(b.mode === 'water' ? 'water' : 'out of bounds', expectedStrokes(b.mode === 'water' ? 'rough' : s.surface, left), 1);
       this.hud.toast(b.mode === 'water' ? 'In the water' : 'Out of bounds', this.comment); return;
     }
-    const surface = this.course.surface(b.pos.x, b.pos.z), left = this.distance;
-    this.lie = judgeLie(surface, b.lastImpact, this.random);
+    const free = b.resting === 'path', to = free ? this.relief() : b.pos, surface = free ? 'rough' : b.resting, left = Math.hypot(this.course.pin.x - to.x, this.course.pin.z - to.z);
+    if (free) b.place(to.x, to.z);
+    this.lie = free ? { ...judgeLie(this.course.surface(to.x, to.z), 0, () => 0.6), label: 'Free drop' } : judgeLie(surface, b.lastImpact, this.random);
     const gained = log(SURFACE_NAMES[surface], expectedStrokes(surface, this.playing(b.pos)));
     const away = surface === 'green' || left < 15 ? `${(left / FOOT).toFixed(left < 3 ? 1 : 0)} feet` : `${Math.round(left / YARD)} yards`;
-    const title = surface === 'green' ? `${away} left` : `${this.lie.label}, ${away} left`;
+    const title = free ? `Free drop off the path, ${away} left` : surface === 'green' ? `${away} left` : `${this.lie.label}, ${away} left`;
     this.hud.toast(title, `${this.comment} ${gained >= 0 ? 'Gained' : 'Lost'} ${Math.abs(gained).toFixed(2)} strokes on a tour player.`);
   }
 
@@ -411,6 +448,15 @@ export class Game {
     else { this.startPlan(true); this.explorer.tidy(this.ball.pos, this.aim, 45); if (far > 7) this.golfer.cut(); this.rig.cut(); }
   }
 
+  /** The nearest spot off the cart path that is no closer to the hole. */
+  private relief(): Spot {
+    const c = this.course, b = this.ball.pos, pin = c.pin, limit = Math.hypot(b.x - pin.x, b.z - pin.z);
+    for (let r = 0.6; r < 15; r += 0.3) for (let a = 0; a < 24; a++) {
+      const x = b.x + Math.cos((a / 24) * 2 * Math.PI) * r, z = b.z + Math.sin((a / 24) * 2 * Math.PI) * r;
+      if (c.fields.path.bilinear(x, z) < -0.4 && Math.hypot(x - pin.x, z - pin.z) >= limit - 0.05 && !['sand', 'water', 'green'].includes(c.surface(x, z)) && !c.outOfBounds(x, z) && !c.structures.near(x, z)) return { x, z };
+    }
+    return b;
+  }
   /** Dry ground near where the ball crossed into the hazard, no closer to the hole. */
   private dropSpot(): Spot {
     const c = this.course, dry = this.ball.lastDry, pin = c.pin, limit = Math.hypot(dry.x - pin.x, dry.z - pin.z);
@@ -425,7 +471,7 @@ export class Game {
     const s = this.shotStart, pin = this.course.pin, yd = (p: Spot) => Math.round(Math.hypot(pin.x - p.x, pin.z - p.z) / YARD);
     const to = (p: Spot, surface: SurfaceId) => {
       this.hud.close();
-      const origin = s; this.ball = new BallSim(this.course, this.cond); this.ball.place(p.x, p.z);
+      const origin = s; this.ball = new BallSim(this.course, this.cond); this.ball.place(p.x, p.z, p.y);
       this.lie = surface === 'rough' ? { ...judgeLie('rough', 0, () => 0.6), label: 'Rough, dropped' } : judgeLie(surface, 0, () => 0.6);
       this.shotStart = origin; this.goToBall();
     };
@@ -443,11 +489,11 @@ export class Game {
   /** Sets off after a shot, or steps away from the ball to look around. */
   private startWalk(after = false): void {
     const c = this.decision.club;
-    this.setOff(this.golfer.stance(c.id, c.loft, after ? { ...this.shotStart, y: 0 } : this.ball.pos, this.decision.aim), after);
+    this.setOff(this.golfer.stance(c.id, c.loft, after ? this.shotStart : this.ball.pos, this.decision.aim), after);
   }
   private setOff(from: { x: number; z: number; yaw: number }, after: boolean): void {
     this.state = 'walk'; this.hud.show('walk'); this.hud.hideToast(); this.refreshHeader();
-    this.armed = after; this.explorer.start(from.x, from.z, from.yaw, after ? Math.atan2(this.ball.pos.x - from.x, from.z - this.ball.pos.z) : this.aim);
+    this.armed = after; this.explorer.start(from.x, after ? this.shotStart.y : this.ball.pos.y, from.z, from.yaw, after ? Math.atan2(this.ball.pos.x - from.x, from.z - this.ball.pos.z) : this.aim);
     this.explorer.club = this.decision.club.id; this.explorer.easeIn = after ? 0 : 0.8; if (after) this.rig.cut();
     this.lookX = this.lookY = 0; this.hintUntil = this.walks++ < 2 ? this.now + 9 : 0;
     this.view.guide.group.visible = false;
@@ -503,13 +549,13 @@ export class Game {
     if (r) {
       r.scores.push(this.strokes); const n = r.scores.length;
       content.push(scorecard(c, r), table);
-      if (n < c.holes.length) {
-        saveRound(r);
-        content.push(buttons([{ label: 'Quit', act: () => this.quit() }, { label: `On to the ${nth(n + 1)}`, go: true, act: () => this.nextHole() }]));
+      if (n < holesOf(c, r.part).length) {
+        saveRound(c, r);
+        content.push(buttons([{ label: 'Quit', act: () => this.quit() }, { label: `On to the ${nth(this.holeAt(r).number)}`, go: true, act: () => this.nextHole() }]));
       } else {
-        const total = overPar(c, r.scores), old = this.options.bests[r.tee], best = old === undefined || total < old;
-        saveRound(null); if (best) { this.options.bests = { ...this.options.bests, [r.tee]: total }; this.save(); }
-        content.splice(2, 0, el('p', `You played the Dam 9 in ${r.scores.reduce((a, b) => a + b)}, ${total === 0 ? 'level par' : total > 0 ? `${total} over par` : `${-total} under par`}. ${best ? (old === undefined ? '' : 'Your best yet from these tees.') : `Your best from these tees is ${toPar(old)}.`}`));
+        const total = overPar(c, r), key = this.record(r), old = this.options.bests[key], best = old === undefined || total < old;
+        saveRound(c, null); if (best) { this.options.bests = { ...this.options.bests, [key]: total }; this.save(); }
+        content.splice(2, 0, el('p', `You played ${c.data.name} in ${r.scores.reduce((a, b) => a + b)}, ${total === 0 ? 'level par' : total > 0 ? `${total} over par` : `${-total} under par`}. ${best ? (old === undefined ? '' : 'Your best yet with this golfer and these tees.') : `Your best with this golfer and these tees is ${toPar(old)}.`}`));
         content.push(buttons([{ label: 'Done', act: () => this.quit() }, { label: 'Play again', go: true, act: () => this.startRound() }]));
       }
     } else content.push(table, buttons([{ label: 'Change setup', act: () => this.showSetup() }, { label: 'Play it again', go: true, act: () => this.startSingle() }]));
@@ -553,6 +599,7 @@ export class Game {
       }
     });
     for (const t of ['pointerup', 'pointercancel'] as const) this.canvas.addEventListener(t, () => { drag = null; this.fast = false; });
+    const { signal } = this.shell;
     addEventListener('keydown', (e) => {
       this.keys.add(e.code);
       if (this.hud.modalOpen) { if (e.code === 'Escape' || e.code === 'KeyM') { if (this.bookOpen) this.closeBook(); } return; }
@@ -567,10 +614,10 @@ export class Game {
       } else if (this.state === 'swing' && e.code === 'Escape') this.startPlan();
       if (this.state === 'walk') { if (e.code === 'KeyE' || e.code === 'KeyF') this.useCart(); if (e.code.startsWith('Arrow')) e.preventDefault(); }
       if (e.code === 'KeyM') this.toggleBook();
-    });
-    addEventListener('keyup', (e) => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
-    addEventListener('resize', () => { this.drawBook(); });
+    }, { signal });
+    addEventListener('keyup', (e) => this.keys.delete(e.code), { signal });
+    addEventListener('blur', () => this.keys.clear(), { signal });
+    addEventListener('resize', () => { this.drawBook(); }, { signal });
   }
 
   // -------------------------------------------------------------- frame loop
@@ -583,7 +630,7 @@ export class Game {
       case 'menu': {
         // Drift slowly round the golfer on the tee, with the hole beyond.
         const a = this.aim - 0.1 + Math.sin(this.now * 0.09) * 0.32, r = innerWidth < innerHeight ? 5.2 : 4.6, fx = Math.sin(a), fz = -Math.cos(a), wide = innerWidth > innerHeight ? -2.6 : 1.35;
-        this.rig.want(b.pos.x - fx * r, 1.25, b.pos.z - fz * r, { x: b.pos.x + fx * 6 - fz * wide, y: this.course.height(b.pos.x, b.pos.z) + 1.1, z: b.pos.z + fz * 6 + fx * wide }, 44);
+        this.rig.want(b.pos.x - fx * r, 1.25, b.pos.z - fz * r, { x: b.pos.x + fx * 6 - fz * wide, y: b.pos.y + 1.1, z: b.pos.z + fz * 6 + fx * wide }, 44);
         this.rig.update(dt, 3, 3); this.showGolfer(dt);
         break;
       }
@@ -631,7 +678,7 @@ export class Game {
   private showGolfer(dt: number): void {
     const playing = this.state === 'plan' || this.state === 'swing' || this.state === 'strike', c = this.decision.club;
     if (!playing && this.swung !== null) this.swung += dt;
-    this.golfer.play(dt, c.id, c.loft, playing ? this.ball.pos : { ...this.shotStart, y: this.course.height(this.shotStart.x, this.shotStart.z) }, this.decision.aim, this.reach, this.swung, this.state === 'plan' ? 1 : 0);
+    this.golfer.play(dt, c.id, c.loft, playing ? this.ball.pos : { ...this.shotStart, y: this.shotStart.y }, this.decision.aim, this.reach, this.swung, this.state === 'plan' ? 1 : 0);
   }
   /** Long putts take a longer stroke. */
   private puttSwing(): number { return 0.35 + 0.65 * Math.min(1, this.distanceAtAddress / 18); }
@@ -712,7 +759,7 @@ export class Game {
   private pointTheWay(): void {
     const b = this.ball.pos, a = this.explorer.at, d = Math.hypot(b.x - a.x, b.z - a.z);
     if (this.state !== 'walk' || d < 9 || this.hud.modalOpen) { this.hud.mark(0, 0, null); return; }
-    const q = this.ndc.set(b.x, this.course.height(b.x, b.z) + 1.2, b.z).applyMatrix4(this.view.camera.matrixWorldInverse), behind = q.z > 0; q.applyMatrix4(this.view.camera.projectionMatrix);
+    const q = this.ndc.set(b.x, b.y + 1.2, b.z).applyMatrix4(this.view.camera.matrixWorldInverse), behind = q.z > 0; q.applyMatrix4(this.view.camera.projectionMatrix);
     const x = behind ? (q.x > 0 ? -9 : 9) : q.x;
     this.hud.mark(((x + 1) / 2) * innerWidth, ((1 - (behind ? 0 : q.y)) / 2) * innerHeight, `${this.strokes ? 'Ball' : `${nth(this.course.hole.number)} tee`} ${Math.round(d / YARD)} yd`);
   }
@@ -720,6 +767,7 @@ export class Game {
   /** For automated play-throughs. */
   get debug() {
     return {
+      explorer: this.explorer, options: this.options,
       state: this.state, strokes: this.strokes, ball: { ...this.ball.pos, mode: this.ball.mode }, lie: this.lie, decision: this.decision, wind: this.cond, distance: this.distance,
       decide: (c: Partial<Decision>) => this.decide(c), stepUp: () => this.stepUp(), swing: (r: SwingResult) => { this.pad.stop(); this.swing(r); }, target: () => this.meterTarget(), pattern: this.pattern,
       place: (x: number, z: number) => { this.ball.place(x, z); this.lie = judgeLie(this.course.surface(x, z), 0, () => 0.6); this.startPlan(true); this.rig.cut(); this.golfer.cut(); },
@@ -732,4 +780,11 @@ export class Game {
 /** How far back the golfer goes for a length on the meter. Tour players barely shorten a full shot, so the upper half fills out. */
 function fullness(length: number): number { const l = Math.max(0.16, Math.min(1, length)); return l * (1 - l) + l * (1 - (1 - l) ** 1.5); }
 
-function load(): Partial<Options> { try { return JSON.parse(localStorage.getItem('dam9') ?? '{}') as Partial<Options>; } catch { return {}; } }
+function load(): Partial<Options> {
+  try {
+    const now = localStorage.getItem('veeter'); if (now) return JSON.parse(now) as Partial<Options>;
+    // Settings from when the Dam 9 was the only course, with best scores kept by tee alone.
+    const old = JSON.parse(localStorage.getItem('dam9') ?? '{}') as Partial<Options>;
+    return { ...old, bests: Object.fromEntries(Object.entries(old.bests ?? {}).map(([tee, n]) => [`dam9|all|${tee}|scratch`, n])) };
+  } catch { return {}; }
+}

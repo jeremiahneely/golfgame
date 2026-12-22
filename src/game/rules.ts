@@ -35,7 +35,7 @@ export type WindPreset = 'calm' | 'breezy' | 'windy';
 export type DayId = 'easy' | 'fair' | 'tough';
 export interface DaySetup { name: string; hint: string; wind: WindPreset; stimp: number; firmness: number; pins: readonly string[] }
 
-/** Course conditions for a round. Pins are dealt out over the nine holes from the list. */
+/** Course conditions for a round. Pins are dealt out over the holes from the list. */
 export const DAYS: Record<DayId, DaySetup> = {
   easy: { name: 'Easy', hint: 'Little wind, soft greens, pins in the middle or at the front.', wind: 'calm', stimp: 9.5, firmness: 0.4, pins: ['middle', 'front', 'middle'] },
   fair: { name: 'Fair', hint: 'A breeze, and pins all over the greens.', wind: 'breezy', stimp: 10, firmness: 0.5, pins: ['middle', 'left', 'front', 'right'] },
@@ -58,5 +58,5 @@ export function scoreName(strokes: number, par: number): string {
   return ({ '-2': 'Eagle', '-1': 'Birdie', 0: 'Par', 1: 'Bogey', 2: 'Double bogey', 3: 'Triple bogey' } as Record<string, string>)[d] ?? `${d} over par`;
 }
 export const toPar = (n: number): string => (n === 0 ? 'E' : n > 0 ? `+${n}` : `${n}`);
-/** 1st, 2nd, 3rd and so on, for a nine-hole course. */
-export const nth = (n: number): string => `${n}${['th', 'st', 'nd', 'rd'][n] ?? 'th'}`;
+/** 1st, 2nd, 3rd and so on. */
+export const nth = (n: number): string => `${n}${(n > 10 && n < 14 ? '' : ['', 'st', 'nd', 'rd'][n % 10]) || 'th'}`;
