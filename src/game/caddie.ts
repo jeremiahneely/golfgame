@@ -148,7 +148,7 @@ export class Caddie {
         const worth = [-2.5, 0, 2.5].reduce((n, miss) => n + this.safety(plan(line + off + miss), from, lie), 0) - Math.abs(off) * 0.08;
         if (worth > most) { most = worth; best = line + off; }
       }
-      return plan(best);
+      return this.prudent(plan(best), from, lie);
     }
     const base = { aim, shape: 0, power: 1, pace: Math.max(1, dist * 1.08) };
     if (lie.surface === 'green' || (lie.surface === 'fringe' && dist < 14)) return { ...base, club: PUTTER, type: SHOT_TYPES[0] };
@@ -160,15 +160,35 @@ export class Caddie {
     };
     if (lie.surface === 'sand' && dist < 45) return fit(by('sw'), type('splash'), dist * 0.85);
     if (dist < 25) return fit(by('gw'), type('chip'), dist * 0.5);
-    if (dist < 62) return fit(by('sw'), type('pitch'), dist * 0.92);
+    if (dist < 62 && this.stockCarry(by('sw'), type('pitch'), 1, lie) > dist * 0.95) return fit(by('sw'), type('pitch'), dist * 0.92);
     let pick = CLUBS[0], gap = Infinity;
     for (const c of CLUBS) {
       if (c === PUTTER) continue;
       const g = Math.abs(this.stockCarry(c, SHOT_TYPES[0], 1, lie) - dist);
       if (g < gap) { gap = g; pick = c; }
     }
-    return { ...base, club: pick, type: SHOT_TYPES[0] };
+    const direct = { ...base, club: pick, type: SHOT_TYPES[0] };
+    if (pick.id === 'lw') return fit(pick, SHOT_TYPES[0], Math.min(dist, this.stockCarry(pick, SHOT_TYPES[0], 1, lie)));
+    return dist > 200 ? this.prudent(direct, from, lie) : direct;
   }
+
+  /** The shot itself, or a shorter one when it finds water at least as often as not. */
+  private prudent(d: Decision, from: Spot, lie: Lie): Decision {
+    const wet = [1, 2, 3, 4, 5, 6].filter((seed) => !this.dry(this.sample(d, from, lie, false, seed))).length;
+    return wet >= 3 ? this.layUp(from, lie, d.club) ?? d : d;
+  }
+
+  /** The longest shot down the line of the hole that stays dry and in play on a slight miss either way. */
+  private layUp(from: Spot, lie: Lie, below: Club): Decision | null {
+    for (const club of CLUBS.slice(CLUBS.indexOf(below) + 1)) {
+      if (club === PUTTER || club.loft > 40) break;
+      const carry = this.stockCarry(club, SHOT_TYPES[0], 1, lie), run = club.loft < 25 ? 18 : 8;
+      const d: Decision = { club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim: this.headingTo(from, this.course.hole.toward(from, carry + run)) };
+      if ([-2.5, 0, 2.5].every((miss) => this.safety({ ...d, aim: d.aim + miss }, from, lie) > 0 && this.dry(this.simulate({ ...d, aim: d.aim + miss }, from, lie, PERFECT, this.still)))) return d;
+    }
+    return null;
+  }
+  private dry(o: Outcome): boolean { return o.mode !== 'water' && o.mode !== 'ob'; }
 
   /** What a rangefinder and a yardage book would tell you about the shot being planned. */
   numbers(from: Spot, d: Decision, lie: Lie): { label: string; value: string }[] {
