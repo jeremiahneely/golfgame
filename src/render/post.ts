@@ -45,19 +45,20 @@ export class Post {
         vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b));
         float reach = 0.28 + dist * 0.022, radius = clamp(reach * uScale / dist, 3.0 * uPixel.y, 0.16);
         float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853, sum = 0.0;
-        for (int i = 0; i < ${occlusionSteps}; i++) {
-          float k = (float(i) + 0.5) / ${occlusionSteps.toFixed(1)}, a = spin + float(i) * 2.39996;
+        for (int i = 0; i < STEPS; i++) {
+          float k = (float(i) + 0.5) / float(STEPS), a = spin + float(i) * 2.39996;
           vec2 o = vec2(cos(a) * uPixel.x / uPixel.y, sin(a)) * radius * k;
           vec3 v = at(vUv + o) - p; float len2 = dot(v, v);
           sum += max(0.0, dot(v, n) - 0.012 - dist * 0.0025) / (len2 + 0.01) * smoothstep(reach * reach, 0.0, len2) * 0.5;
         }
-        float ao = clamp(1.0 - sum * 1.5 / ${occlusionSteps.toFixed(1)}, 0.0, 1.0);
+        float ao = clamp(1.0 - sum * 1.5 / float(STEPS), 0.0, 1.0);
         gl_FragColor = vec4(mix(ao, 1.0, smoothstep(55.0, 90.0, dist)), clamp(dist / 90.0, 0.0, 1.0), 0.0, 1.0);
       }`, { uDepth: { value: depth }, uUnproject: { value: new Matrix4() }, uPixel: { value: new Vector2() }, uReversed: { value: 0 }, uScale: { value: 1 } });
+    this.steps = occlusionSteps; this.occlude.defines = { STEPS: Math.max(1, occlusionSteps) };
 
     this.down = pass(/* glsl */`
       uniform sampler2D uFrom; uniform vec2 uPixel; uniform float uFirst;
-      vec3 tap(vec2 o) { vec3 c = min(texture2D(uFrom, vUv + o * uPixel).rgb, vec3(24.0)); return uFirst > 0.5 ? c / (1.0 + max(c.r, max(c.g, c.b))) : c; }
+      vec3 tap(vec2 o) { vec3 c = clamp(texture2D(uFrom, vUv + o * uPixel).rgb, 0.0, 24.0); return uFirst > 0.5 ? c / (1.0 + max(c.r, max(c.g, c.b))) : c; }
       void main() {
         vec3 c = tap(vec2(0.0)) * 0.25 + (tap(vec2(-1.0)) + tap(vec2(1.0)) + tap(vec2(-1.0, 1.0)) + tap(vec2(1.0, -1.0))) * 0.125 + (tap(vec2(2.0, 0.0)) + tap(vec2(-2.0, 0.0)) + tap(vec2(0.0, 2.0)) + tap(vec2(0.0, -2.0))) * 0.0625;
         if (uFirst > 0.5) { c /= max(0.05, 1.0 - max(c.r, max(c.g, c.b))); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(1.1, 3.5, l); }
@@ -82,13 +83,13 @@ export class Post {
           float r = sqrt((float(i) + 0.5) / 26.0), a = spin + float(i) * 2.39996;
           vec2 uv = vUv + vec2(cos(a) / uAspect, sin(a)) * r * uLens.y * here;
           // Sharp things in front must not smear into the blur behind them.
-          float w = smoothstep(0.0, 0.25, soft(uv)); vec3 c = min(texture2D(uScene, uv).rgb, vec3(9.0)); w *= 1.0 + dot(c, vec3(0.2)); sum += c * w; total += w;
+          float w = smoothstep(0.0, 0.25, soft(uv)); vec3 c = clamp(texture2D(uScene, uv).rgb, 0.0, 9.0); w *= 1.0 + dot(c, vec3(0.2)); sum += c * w; total += w;
         }
         gl_FragColor = vec4(sum / total, smoothstep(0.02, 0.3, here) * step(0.01, total));
       }`, { uScene: { value: this.scene.texture }, uDepth: { value: depth }, uPixel: { value: new Vector2() }, uLens: { value: new Vector2(10, 0) }, uReversed: { value: 0 }, uAspect: { value: 1 }, uClip: { value: new Vector2() } });
 
     this.grade = pass(/* glsl */`
-      uniform sampler2D uScene, uGlow, uShade, uDepth, uBlur; uniform vec2 uShadePixel; uniform vec3 uSunAt, uSun; uniform mat4 uUnproject, uView; uniform float uAspect, uExposure, uReversed, uSoft, uGlowAmount;
+      uniform sampler2D uScene, uGlow, uShade, uDepth, uBlur; uniform vec2 uShadePixel; uniform vec3 uSunAt, uSun; uniform mat4 uUnproject, uView; uniform float uAspect, uExposure, uReversed, uSoft, uGlowAmount, uShaded;
       ${DISTANCE}
       // Film response after Troy Sobotka's AgX: bright colours ease toward white instead of clipping to a garish primary.
       vec3 film(vec3 c) {
@@ -103,17 +104,17 @@ export class Post {
         return mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
       }
       void main() {
-        vec3 c = texture2D(uScene, vUv).rgb; float dist = distanceAt(uDepth, vUv);
+        vec3 c = clamp(texture2D(uScene, vUv).rgb, 0.0, 60.0); float dist = distanceAt(uDepth, vUv);
         // The shading pass is noisy by design; average neighbours at a similar depth.
         vec2 mid = texture2D(uShade, vUv).rg; float ao = mid.r, w = 1.0;
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
           vec2 s = texture2D(uShade, vUv + (vec2(x, y) * 1.5 + 0.5) * uShadePixel).rg; float k = step(abs(s.g - mid.g), 0.006 + mid.g * 0.06); ao += s.r * k; w += k;
         }
-        ao /= w; c *= mix(vec3(0.15, 0.18, 0.2), vec3(1.0), ao);
+        ao = mix(1.0, ao / w, uShaded); c *= mix(vec3(0.15, 0.18, 0.2), vec3(1.0), ao);
         // Air between here and there: blue away from the sun, bright and warm toward it.
         vec4 far = uUnproject * vec4(vUv * 2.0 - 1.0, 0.5, 1.0); vec3 ray = normalize(mat3(uView) * (far.xyz / far.w)); float toSun = max(dot(ray, uSun), 0.0);
         vec3 air = mix(vec3(0.34, 0.45, 0.62), vec3(1.0, 0.9, 0.74), 0.55 * pow(toSun, 4.0)) * 0.95;
-        float haze = (1.0 - exp(-max(dist - 25.0, 0.0) / 1500.0)) * step(dist, 30000.0) * 0.8;
+        float haze = (1.0 - exp(-max(dist - 25.0, 0.0) / 1500.0)) * smoothstep(9000.0, 2500.0, dist) * 0.8;
         c = mix(c, air, haze);
         if (uSoft > 0.0) { vec4 b = texture2D(uBlur, vUv); c = mix(c, mix(b.rgb, air, haze), b.a); }
         c += texture2D(uGlow, vUv).rgb * uGlowAmount;
@@ -121,7 +122,7 @@ export class Post {
         if (uSunAt.z > 0.0) { vec2 d = (vUv - uSunAt.xy) * vec2(uAspect, 1.0); c += vec3(1.0, 0.88, 0.7) * 0.09 * uSunAt.z * exp(-dot(d, d) * 1.6); }
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.42;
         gl_FragColor = vec4(clamp(film(c * uExposure), 0.0, 1.0), 1.0);
-      }`, { uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uGlowAmount: { value: 0.05 } });
+      }`, { uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uGlowAmount: { value: 0.05 } });
 
     this.finish = pass(/* glsl */`
       uniform sampler2D uFrom; uniform vec2 uPixel; uniform float uTime;
@@ -136,6 +137,11 @@ export class Post {
       }`, { uFrom: { value: this.graded.texture }, uPixel: { value: new Vector2() }, uTime: { value: 0 } });
     this.quad.frustumCulled = false;
   }
+
+  private steps = 0;
+  /** Samples of soft shading a pixel; 0 leaves it out. */
+  set occlusion(n: number) { this.steps = n; if (n) { this.occlude.defines = { STEPS: n }; this.occlude.needsUpdate = true; } }
+  dispose(): void { for (const t of [this.scene, this.shade, this.graded, this.soft, ...this.glow, ...this.spares.values()]) t.dispose(); }
 
   /** Size of the drawn scene in pixels; the canvas may be larger. */
   resize(width: number, height: number): void {
@@ -156,7 +162,7 @@ export class Post {
     const o = this.occlude.uniforms;
     o.uUnproject.value.copy(camera.projectionMatrixInverse); o.uReversed.value = r.state.buffers.depth.getReversed() ? 1 : 0;
     o.uPixel.value.set(1 / this.shade.width, 1 / this.shade.height); o.uScale.value = camera.projectionMatrix.elements[5] * 0.5;
-    this.draw(this.occlude, this.shade);
+    if (this.steps) this.draw(this.occlude, this.shade);
 
     let from: Texture = this.scene.texture, w = this.size.x, h = this.size.y;
     this.glow.forEach((g, i) => { const u = this.down.uniforms; u.uFrom.value = from; u.uPixel.value.set((i ? 1 : 1.6) / w, (i ? 1 : 1.6) / h); u.uFirst.value = i ? 0 : 1; this.draw(this.down, g); from = g.texture; w = g.width; h = g.height; });
@@ -169,7 +175,7 @@ export class Post {
     // Distance is k / (z + j) for any projection three makes, in either depth convention.
     const e = camera.projectionMatrix.elements, reversed = o.uReversed.value;
     if (this.lens.y > 0) { const b = this.blur.uniforms; b.uLens.value.copy(this.lens); b.uReversed.value = reversed; b.uClip.value.set(e[10], e[14]); b.uAspect.value = this.size.x / this.size.y; this.draw(this.blur, this.soft); }
-    const g = this.grade.uniforms; g.uReversed.value = reversed; g.uClip.value.set(e[10], e[14]); g.uUnproject.value.copy(camera.projectionMatrixInverse); g.uView.value.copy(camera.matrixWorld); g.uSun.value.copy(sun); g.uSoft.value = this.lens.y;
+    const g = this.grade.uniforms; g.uReversed.value = reversed; g.uClip.value.set(e[10], e[14]); g.uUnproject.value.copy(camera.projectionMatrixInverse); g.uView.value.copy(camera.matrixWorld); g.uSun.value.copy(sun); g.uSoft.value = this.lens.y; g.uShaded.value = this.steps ? 1 : 0;
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = at.clone().sub(camera.position).normalize().dot(camera.getWorldDirection(SCRATCH2));
     at.project(camera); g.uSunAt.value.set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5, Math.max(0, facing)); g.uAspect.value = this.size.x / this.size.y;
     g.uGlow.value = this.glow[0].texture; g.uShadePixel.value.set(1 / this.shade.width, 1 / this.shade.height);

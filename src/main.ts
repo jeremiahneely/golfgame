@@ -5,24 +5,23 @@ import { CARDS } from './course/catalogue';
 import { Course } from './course/course';
 import { Sound } from './game/audio';
 import { Game } from './game/game';
+import type { Display } from './game/graphicsMenu';
 import { CLUBS } from './physics/shot';
 import { loadCourse, loadShared, loadSounds, type Shared } from './render/assets';
-import { WorldView, type Quality } from './render/world';
+import { QUALITIES, detect, loadGraphics, resolve, saveGraphics, type Quality } from './render/graphics';
+import { WorldView } from './render/world';
 import { Sharpness } from './render/sharpness';
 
 const loading = document.getElementById('loading')!;
 const query = new URLSearchParams(location.search);
 const LAST = 'veeter-course';
 
-function pickQuality(): Quality {
-  const asked = query.get('q');
-  if (asked === 'low' || asked === 'medium' || asked === 'high') return asked;
-  const touch = matchMedia('(pointer: coarse)').matches;
-  if (touch) return Math.min(screen.width, screen.height) >= 700 ? 'medium' : 'low';
-  return (navigator.hardwareConcurrency ?? 4) >= 8 ? 'high' : 'medium';
-}
 const paint = () => new Promise((r) => setTimeout(r, 30));
-const quality = pickQuality();
+const auto = detect(), graphics = loadGraphics(), asked = query.get('q') as Quality | null;
+if (asked && QUALITIES.includes(asked)) graphics.preset = asked;
+const meter = document.createElement('div'); meter.id = 'meter'; meter.hidden = true; document.body.append(meter);
+/** The picture settings, shared by every course; each course says what to do when they change. */
+const display = { graphics, auto, fps: 0, apply: () => {} } satisfies Display;
 let shared: Promise<Shared> | null = null, sound: Sound | null = null;
 /** Ends the course being played and gives its memory back. */
 let leave = (): void => {};
@@ -39,7 +38,7 @@ async function open(id: string): Promise<void> {
   leave(); await paint();
   const parts = [0, 0], show = (i: number) => (f: number) => { parts[i] = Math.max(parts[i], f); bar.style.width = `${(parts[0] * 0.6 + parts[1] * 0.4) * 80}%`; };
   if (shared) parts[0] = 1;
-  shared ??= loadShared(quality !== 'low', show(0));
+  shared ??= loadShared(!matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) >= 700, show(0));
   const [base, own] = await Promise.all([shared, loadCourse(id, show(1))]), assets = { ...base, ...own };
   await paint();
   const course = new Course(assets.course);
@@ -47,7 +46,7 @@ async function open(id: string): Promise<void> {
 
   // A fresh canvas each time, because a graphics context cannot be handed on once it is let go.
   const old = document.getElementById('view')!, canvas = document.createElement('canvas'); canvas.id = 'view'; old.replaceWith(canvas);
-  const view = new WorldView(canvas, course, assets, quality);
+  const view = new WorldView(canvas, course, assets, resolve(graphics, auto));
   for (const o of await scenery(id, course)) view.scene.add(o);
   bar.style.width = '96%'; await paint();
   const golfer: Golfer = new Golfer(assets.golfer, { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), cart = new Cart();
@@ -55,19 +54,26 @@ async function open(id: string): Promise<void> {
   view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); view.actorsReady();
 
   const over = new AbortController(), { signal } = over;
-  const game = new Game(course, view, canvas, golfer, cart, sound ??= new Sound(loadSounds()), { signal, open: (next) => { open(next).catch(failed); } });
+  const game = new Game(course, view, canvas, golfer, cart, sound ??= new Sound(loadSounds()), { signal, open: (next) => { open(next).catch(failed); }, display });
   const resize = () => view.resize(innerWidth, innerHeight);
   addEventListener('resize', resize, { signal }); resize();
   leave = () => { over.abort(); sound?.engine(null); view.dispose(); leave = () => {}; };
 
-  const sharpness = new Sharpness((k) => { view.scaleResolution(k); resize(); });
+  const steady = () => new Sharpness((k) => { view.scaleResolution(k); resize(); });
+  let sharpness = steady();
+  display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, auto)); view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter; };
+  meter.hidden = !graphics.meter; let shown = 0;
   let last = performance.now();
   const tick = (dt: number) => { game.update(dt); view.render(dt, game.wind); };
   const loop = (t: number) => {
     if (signal.aborted) return;
     const raw = (t - last) / 1000; last = t;
     tick(Math.min(0.05, Math.max(0.001, raw)));
-    if (raw < 0.25) sharpness.frame(raw * 1000);
+    if (raw < 0.25) {
+      if (graphics.sharp === 'auto') sharpness.frame(raw * 1000);
+      display.fps = display.fps ? display.fps * 0.96 + 0.04 / Math.max(raw, 1e-3) : 1 / Math.max(raw, 1e-3);
+      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps`; }
+    }
     requestAnimationFrame(loop);
   };
   tick(0.016);

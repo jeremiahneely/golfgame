@@ -54,6 +54,12 @@ export class Terrain {
     return mesh;
   }
 
+  /** Changes how finely the ground near the eye is meshed, in metres. */
+  detail(step: number): void {
+    this.steps[0] = step;
+    for (const t of this.tiles) { const m = t.meshes[0]; if (m) { this.group.remove(m); m.geometry.dispose(); t.meshes[0] = null; } }
+  }
+
   /** Picks a mesh for every tile. At most a couple of new ones are built a frame, unless the view has just jumped. */
   update(camera: PerspectiveCamera, jumped: boolean): void {
     const eye = camera.getWorldPosition(EYE); this.frame++;

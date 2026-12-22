@@ -40,7 +40,8 @@ function foliage(bin: ArrayBuffer, t: TreeMeta): BufferGeometry {
       const p = [0, 1, 2].map((a) => c[a] + (side[a] * x + up[a] * (y - 0.4)) * size);
       pos.set(p, j * 3); ao[j] = Math.min(1, shade * (y ? 1.12 : 0.85));
       let nx = p[0] / radius, ny = ((p[1] - middle) / half) * 0.75 + 0.4, nz = p[2] / radius; const l = Math.hypot(nx, ny, nz) || 1;
-      nx = nx / l + up[0] * 0.35 + side[0] * x * 0.5; ny = ny / l + up[1] * 0.2; nz = nz / l + up[2] * 0.35 + side[2] * x * 0.5; const m = Math.hypot(nx, ny, nz) || 1;
+      // Each spray leans its own way, so neighbours never catch the light alike.
+      nx = nx / l + up[0] * 0.6 + side[0] * x * 0.9; ny = ny / l + up[1] * 0.45 + side[1] * x * 0.6; nz = nz / l + up[2] * 0.6 + side[2] * x * 0.9; const m = Math.hypot(nx, ny, nz) || 1;
       nor.set([nx / m, ny / m, nz / m], j * 3);
       uv.set([((cell & 1) + 0.004 + (x + 0.5) * 0.992) / 2, 1 - ((cell >> 1) + 0.004 + (1 - y) * 0.992) / 2], j * 2);
     }
