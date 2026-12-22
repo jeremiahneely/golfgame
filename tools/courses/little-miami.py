@@ -69,7 +69,7 @@ def species(x, z, height, radius, solid):
 COURSE = dict(
     name='Little Miami', place='Newtown, Ohio',
     blurb='Nine par 3s by the river outside Cincinnati, and eighteen holes of mini golf by the clubhouse.',
-    order=7, opening=2, epsg=26916, origin=(X0, Y0), toward=(X0, Y0 + 1),
+    order=8, opening=2, epsg=26916, origin=(X0, Y0), toward=(X0, Y0 + 1),
     extent=(-250, 235, -425, 415), cell=1,
     dem=['1m/Projects/OH_Statewide_Phase3_2021_B21/TIFF/USGS_1M_16_x72y434_OH_Statewide_Phase3_2021_B21'],
     ept=['https://usgs-lidar-public.s3.amazonaws.com/OH_StatewideP3_6_B21/'], lots=True, min_tree=3,

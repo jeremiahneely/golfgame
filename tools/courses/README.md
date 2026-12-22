@@ -35,13 +35,18 @@ Heights are metres above the ground at `toward`.
 | `bounds` | Out-of-bounds edge, when the mapped property is wrong |
 | `paths_in` | True to widen the bounds round cart paths that leave the property, such as at a road crossing. Carts can't cross the edge |
 | `paths`, `buildings`, `decks`, `trees` | More of each, in the shapes below |
+| `join_water` | Closes gaps up to this many metres in mapped water, for a stream drawn in pieces between its bridges |
+| `sea` | Height of the sea above the survey's datum, in metres. Draws it to the horizon |
+| `rings` | Number of rings in the coarse horizon; more where a coast or a town is near |
+| `strict` | True to drop mapped buildings that the survey did not find standing |
+| `paint` | `{(x, z): dict(...)}`: overrides keys of the mapped building there, or `dict(drop=True)` to remove it |
 | `lots` | True to lay asphalt on mapped car parks |
 | `shrubs` | Desert brush, each `(x, z, radius)`, drawn by `src/render/scrub.ts`. Only for looks |
 | `clear` | `{hole: metres}`: keeps tree crowns that far off the opening drive |
 | `min_tree` | Shortest tree planted, 2.5 m unless given |
 | `teeNames` | Names of the tee sets, longest first. Any number; every hole needs that many tees |
 | `species`, `treeSets` | Which trees grow here, below |
-| `look` | `region` (`desert` or `woods`), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground) |
+| `look` | `region` (`desert`, `woods`, `prairie` or `links`), `revetted` (true for bunkers walled in stacked turf), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground) |
 | `mini` | A mini golf course, below |
 | `stimp` | Green speed on an ordinary day, 10 unless given |
 | `credits` | Replaces the credit line when the sources differ |
@@ -74,6 +79,7 @@ Mapped buildings near the course arrive with heights measured from the lidar. Ad
 - `base` is the height of the ground at the walls in the frame; `eaves` and `ridge` are heights above `base`.
 - `roof` is `flat` (a parapet at the eaves) or `hip`. `kind` `shed` has no windows; anything else gets windows and a door.
 - Overlapping outlines are fine, so a stepped pueblo-style hotel is several flat blocks of different heights.
+- `above=4.5` in place of the three heights gives a flat top that far over the highest ground at the walls. `kind='wall'` is for thin garden walls.
 - `hidden=True` keeps it solid without drawing it, for something the course's own scenery draws.
 - Resting on a roof is out of bounds; walls bounce balls, golfers and carts.
 
@@ -102,6 +108,8 @@ New species: bake them into their own `public/assets/<set>.json` and `.b64.txt`,
 A config that defines `plant(turf, built, hard, edge)` and `survey` (with `BOX` and `SHAPE`) has prairie. It gets rasters of the mapped turf, buildings and hard ground, and the outline of the property, and returns the grass height in metres, 0 where it is mown, and a list of thickets as `(x, z, radius)`. `prairie-dunes.py` is the example.
 `look=dict(region='prairie')` gives farmland on the horizon and painted houses. `windFrom` is the bearing the wind usually blows from, 245 if left out.
 
+A config for a place without USGS data defines its own readers, as `st-andrews.py` does: `dem(W, S, E, N)`, `around(...)` for the land beyond, and `cloud(W, S, E, N, roofs)` for tree and roof returns.
+
 ## Mini golf
 `mini=dict(holes=[...], concrete=[...], datum=151)`. `concrete` lists outlines that are joined into one slab, and `datum` is the height that levels are given from, in metres. `little-miami.py` has a `carpet()` helper that measures along the yard instead of the frame. Each hole has:
 
@@ -117,6 +125,7 @@ A config that defines `plant(turf, built, hard, edge)` and `survey` (with `BOX` 
 ## HOLES
 
 One `dict` a hole, in playing order: `par`, `index` (stroke index), `card` (yardages, longest first), `green` (a point inside it), `tees` (a point inside each, longest first), `line` (the corners between tee and green, `[]` on a par 3) and, if it has one, `name`.
+Two holes can share a green: give each a point in its own part of it, and pins stay near that point. `flag` (#rrggbb) colours one hole's flag.
 The script prints each hole's length beside the card's; check they agree.
 
 ## Landmarks

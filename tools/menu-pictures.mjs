@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 const [, , playwright, out, ...only] = process.argv;
 const { chromium } = createRequire(import.meta.url)(playwright);
 /** For each course: the tee the golfer plays from, the green shown on its page, and which of the two views of it. */
-const SHOTS = { dam9: [6, 6, 'high'], 'unm-north': [7, 7, 'low'], sandia: [9, 18, 'low'], cochiti: [7, 18, 'high'], augusta: [12, 12, 'low'], 'prairie-dunes': [8, 8, 'low'], 'little-miami': [8, 8, 'low'] };
+const SHOTS = { dam9: [6, 6, 'high'], 'unm-north': [7, 7, 'low'], sandia: [9, 18, 'low'], cochiti: [7, 18, 'high'], augusta: [12, 12, 'low'], 'prairie-dunes': [8, 8, 'low'], 'little-miami': [8, 8, 'low'], 'st-andrews': [18, 18, 'low'] };
 // Places are metres to the right, up and forward of the tee or green, looking down the hole.
 const VIEWS = { low: { at: [14, 7, -62], look: [2, -1, 5], fov: 40 }, high: { at: [-34, 16, 50], look: [-4, -6, -60], fov: 46 } };
 const GOLFER = { at: [-0.9, 0.7, -4.4], look: [-7, 3.2, 30], fov: 36, swing: 1.75, focus: 5 };
@@ -37,7 +37,7 @@ for (const id of only.length ? only : Object.keys(SHOTS)) {
   await page.goto(`http://localhost:4173/?manual&q=ultra&course=${id}`); await page.waitForFunction(() => window.golf && document.getElementById('menu').hidden, null, { timeout: 300000 });
   const take = async (name, s) => { writeFileSync(`${out}/f-${id}-${name}.png`, Buffer.from(await page.evaluate(shoot, s), 'base64')); console.log(id, name); };
   await take('golfer', { ...GOLFER, hole: tee }); await take('view', { ...VIEWS[kind], hole: green });
-  await page.setViewportSize({ width: 900, height: 1600 });
+  await page.setViewportSize({ width: 900, height: 1600 }); await page.waitForFunction(() => window.golf.view.camera.aspect < 1);
   await take('golfer-tall', { ...GOLFER_TALL, hole: tee }); await take('view-tall', { ...VIEWS[kind], fov: 60, hole: green });
   await page.close();
 }

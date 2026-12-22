@@ -19,6 +19,7 @@ import { Prairie, type Body } from './prairie';
 import { createReeds } from './reeds';
 import { createBuildings } from './buildings';
 import { createHorizon, createTown } from './scenery';
+import { Sea } from './sea';
 import { Scrub } from './scrub';
 import { createSky, rippleNormals, skyEnvironment } from './sky';
 import { HAZE, HAZE_DENSITY, SUN_COLOR, SUN_INTENSITY, sunDirection } from './sun';
@@ -44,6 +45,7 @@ export class WorldView {
   readonly guide: AimGuide;
   readonly beads: SlopeBeads;
   readonly water: Water;
+  private readonly sea: Sea | null;
   private readonly trees: Trees;
   private readonly marks: Marks;
   readonly practice: PracticeGround;
@@ -102,6 +104,7 @@ export class WorldView {
     this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
     this.grass = new Grass(course, this.uniforms, q.grass); this.prairie = new Prairie(course, this.uniforms, q.grass);
     this.water = new Water(course, this.uniforms, rippleNormals(), this.sun, q.mirror);
+    this.sea = course.data.sea === undefined ? null : new Sea(course, assets, this.uniforms, this.sun); if (this.sea) this.scene.add(this.sea.mesh);
     this.ball = new BallView(course, this.sun);
     this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
     this.scene.add(this.trees.group, this.grass.group, this.prairie.group, ...this.water.meshes, this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
@@ -123,7 +126,7 @@ export class WorldView {
 
   movePin(): void {
     const c = this.course;
-    const range = rangeFlags(c), colour = (h: Hole) => { const i = range.indexOf(h); return i < 0 || c.data.practice.range!.targets[i].green !== undefined ? undefined : FLAGS[i % FLAGS.length]; };
+    const range = rangeFlags(c), colour = (h: Hole) => { const i = range.indexOf(h); return i < 0 ? h.flag : c.data.practice.range!.targets[i].green !== undefined ? undefined : FLAGS[i % FLAGS.length]; };
     this.flag.place(c, c.pin, colour(c.hole)); this.beads.place(); this.practice.setPin(c.pin);
     // Nine-hole courses can share a green between two tees, which then has a single pin.
     const rest = [...c.holes, ...range].filter((h) => Math.hypot(h.centre.x - c.hole.centre.x, h.centre.z - c.hole.centre.z) > 4);
@@ -216,6 +219,7 @@ export class WorldView {
     this.actorShadows.render(this.renderer, this.scene, cam.position, this.parked);
     this.grass.update(cam, cam.position, this.time, true);
     if (this.course.prairie) this.part(cam.position, dt, wind);
+    this.sea?.update(this.time);
     // Phones redraw the reflection every other frame.
     this.water.update(this.renderer, this.scene, cam, this.time, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
     this.post.render(this.scene, cam, this.sun, this.time);
