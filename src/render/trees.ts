@@ -279,8 +279,10 @@ function townTrees(course: Course, assets: Assets): PlacedTree[] {
   const far = course.data.look?.farTrees?.map((id) => TREE_SPECS.findIndex((s) => s.id === id));
   const h = course.heights, maxX = h.minX + (h.nx - 1) * h.cell, maxZ = h.minZ + (h.nz - 1) * h.cell;
   const houses = assets.course.data.town;
-  for (let i = 0; i < 2600; i++) {
-    const near = random() < 0.35 || !houses.length;
+  // A links has no trees beside it, only in the gardens of the town.
+  const links = course.data.look?.region === 'links';
+  for (let i = 0; i < (links ? 700 : 2600); i++) {
+    const near = !links && (random() < 0.35 || !houses.length);
     let x: number, z: number, y: number;
     if (near) {
       // The rest of the course, just outside the surveyed ground.

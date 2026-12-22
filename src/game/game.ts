@@ -37,6 +37,10 @@ export type Start = 'round' | 'hole' | 'practice' | Round;
 interface ShotRecord { club: string; from: string; result: string; gained: number }
 
 const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', prairie: 'prairie grass', waste: 'desert', path: 'cart path', roof: 'roof', water: 'water' };
+/** What the long grass is called on this course. */
+const grassNames = (c: Course): void => { const links = c.data.look?.region === 'links'; SURFACE_NAMES.prairie = links ? 'long grass' : 'prairie grass'; SURFACE_NAMES.waste = links ? 'beach' : 'desert'; };
+/** On a links the deep stuff is gorse or fescue. */
+const local = (c: Course, lie: Lie, at: Spot): Lie => lie.surface === 'prairie' && c.data.look?.region === 'links' ? { ...lie, label: lie.label.replace(/prairie grass/i, (w) => { const s = c.tall(at.x, at.z) > 0.8 ? 'gorse' : 'fescue'; return w[0] === 'P' ? s[0].toUpperCase() + s.slice(1) : s; }) } : lie;
 const SAMPLES = 34;
 /** Keys that work a short shot's setup, and how far one press moves it. */
 const LEVERS: Record<string, [keyof Setup | 'power', number]> = { KeyQ: ['face', -3], KeyE: ['face', 3], KeyA: ['ball', -0.5], KeyD: ['ball', 0.5], KeyZ: ['hands', -0.5], KeyC: ['hands', 0.5], KeyS: ['power', -0.02], KeyW: ['power', 0.02] };
@@ -88,7 +92,7 @@ export class Game {
   private now = 0;
 
   constructor(private readonly course: Course, private readonly view: WorldView, private readonly canvas: HTMLCanvasElement, private readonly golfer: Golfer, cart: Cart, private readonly sound: Sound, private readonly shell: Shell) {
-    this.options = shell.options;
+    this.options = shell.options; grassNames(course);
     this.cond = { windX: 0, windZ: 0, stimp: 10, firmness: 0.5, airDensity: airDensity(course.data.elevation, 22) };
     this.caddie = new Caddie(course, this.cond, playerBy(this.options.player));
     this.ball = new BallSim(course, this.cond);
@@ -470,7 +474,7 @@ export class Game {
     }
     const free = b.resting === 'path', to = free ? this.relief() : b.pos, surface = free ? 'rough' : b.resting, left = Math.hypot(this.course.pin.x - to.x, this.course.pin.z - to.z);
     if (free) b.place(to.x, to.z);
-    this.lie = free ? { ...judgeLie(this.course.surface(to.x, to.z), 0, () => 0.6), label: 'Free drop' } : this.scars.spoil(judgeLie(surface, b.lastImpact, this.random), to);
+    this.lie = free ? { ...judgeLie(this.course.surface(to.x, to.z), 0, () => 0.6), label: 'Free drop' } : this.scars.spoil(local(this.course, judgeLie(surface, b.lastImpact, this.random), to), to);
     const gained = log(SURFACE_NAMES[surface], expectedStrokes(surface, this.playing(b.pos)));
     const away = surface === 'green' || left < 15 ? `${(left / FOOT).toFixed(left < 3 ? 1 : 0)} feet` : `${Math.round(left / YARD)} yards`;
     const title = free ? `Free drop off the path, ${away} left` : surface === 'green' ? `${away} left` : `${this.lie.label}, ${away} left`;

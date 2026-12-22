@@ -1,6 +1,6 @@
 # Veeter Golf+
 
-A realistic 3D golf game for the browser. It plays six real courses. Each is one continuous course built from public elevation, lidar and map data.
+A realistic 3D golf game for the browser. It plays seven real courses. Each is one continuous course built from public elevation, lidar and map data.
 
 ```sh
 npm install
@@ -93,10 +93,23 @@ How tall grass works, on any course whose file has a `plant` function:
 - `src/render/prairie.ts` draws it in three distance bands of opaque blades without textures: single blades and seed heads to 15 m, broader ones to 46 m, and clumps to 100 to 170 m, by the grass setting. Past that the ground shader takes the canopy's colour. Only patches in view are drawn.
 - Gusts cross it as waves in the direction of the wind in play. It parts round the golfer, the cart and the ball, stays down where wheels have been, and is cut short where it would hide the golfer.
 
+### The Old Course at St Andrews
+
+Measured: ground, building heights and gorse from the Scottish Government's half-metre laser survey of 2021 (`tools/courses/st_andrews_survey.py`); greens, tees, bunkers, burn, paths, walls and buildings from OpenStreetMap; pars, stroke indexes and the 2022 championship yardages from published cards. All but the 13th come within about 5% of the card: its furthest tee is not on the map, so it plays 433 yards against 465. The course is as it was surveyed, before the changes that began in late 2025.
+
+Estimated: how tall the fescue and marram stand, grass colours, how each shared green divides between its two holes, bunker depth, pins, lines of play and green speed; the look of the houses; and on the landmarks (`src/courses/st-andrews.ts`) the windows, colours and trim, which follow listings and descriptions. The starter's box stands roughly in its place. The lettering on the sheds is plain type, and no club's crest is used.
+
+What a links adds, on any course whose `look` asks for it:
+
+- `region='links'`: dry, faintly striped turf, fescue and gorse in place of prairie, a beach in place of desert, slate-roofed streets drawn in blocks, and Fife on the horizon.
+- `revetted=True`: bunkers get level floors and near-vertical walls of stacked turf.
+- `sea`: open water to the horizon (`src/render/sea.ts`). It is one sheet that mirrors only the sky, so it never draws the scene twice.
+- Two holes can name the same green. Each keeps its pins to its own part, clear of the other's, and flies its own `flag`.
+
 ### Augusta National
 
 `tools/courses/augusta_survey.py` plants the trees from lidar (flown in November 2018), fits the azaleas under them, cuts the two creeks into level reaches and places the landmarks (`augusta_survey.py practice` replants only the practice ground); its answer is kept in `augusta-survey.json` and read by `augusta.py`. `src/courses/augusta.ts` draws the clubhouse, cabins, stone bridges, scoreboards and flower circle. Footprints, bridge positions and roof heights are surveyed or mapped. Estimated: windows, trim and colours, the bridges' arches, tree species, the azaleas along the 13th's creek and behind the 12th green, lines of play, pins, bunker depth and green speed. Names on the scoreboards are invented and the club's logo is not used.
 
 ## Credits
 
-Elevation and lidar: USGS 3DEP. Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Swing: MultiSenseGolf, Harvard Dataverse, doi:10.7910/DVN/LCCLLW (CC0). Sky, leaves, stone, sand and dry grass: Poly Haven (CC0). Splash and cart latch recordings: SFX Kit by Wyzowl (CC0). Club strikes: recorded by the game's owner. Robin: National Park Service. Red-winged blackbird: U.S. Fish and Wildlife Service (both public domain). Font: Archivo (OFL).
+Elevation and lidar: USGS 3DEP; for St Andrews, © Crown copyright Scottish Government and Fugro (2021), Open Government Licence v3.0. Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Swing: MultiSenseGolf, Harvard Dataverse, doi:10.7910/DVN/LCCLLW (CC0). Sky, leaves, stone, sand and dry grass: Poly Haven (CC0). Splash and cart latch recordings: SFX Kit by Wyzowl (CC0). Club strikes: recorded by the game's owner. Robin: National Park Service. Red-winged blackbird: U.S. Fish and Wildlife Service (both public domain). Font: Archivo (OFL).

@@ -5,6 +5,8 @@ import { rng } from '../physics/types';
 
 /** Sandhill plum and sumac: green below, reddening leaves at the top. */
 const THICKET = ['#46532c', '#71803f', '#a0764a'];
+/** Gorse: dark spines, paler new growth, and a scatter of the yellow flowers it never quite loses. */
+const GORSE = ['#2b3a1c', '#4b5f2b', '#728342'], BLOOM = new Color('#f0bf1c');
 /** Sage, saltbush and chamisa differ in shade. */
 const SHADES = ['#ffffff', '#e8ecd8', '#d6d8bc', '#f2e6c0', '#cfd6c4'], SAGE = ['#565a41', '#858a68', '#a5a684'];
 const CELL = 8, UP = new Vector3(0, 1, 0);
@@ -23,23 +25,24 @@ export class Scrub {
   constructor(private readonly course: Course, trees: number) {
     this.range = trees;
     if (course.data.look?.region === 'woods') return;
-    const random = rng(90), most = 2600;
-    const leafy = leafMaterial(), stone = new MeshStandardMaterial({ roughness: 1, flatShading: true });
+    const leafy = leafMaterial();
+    if (course.data.look?.region === 'links') { this.map(course, leafy); return; }
+    const random = rng(90), most = 2600, stone = new MeshStandardMaterial({ roughness: 1, flatShading: true });
     const shapes = [bush(random, ['#565a41', '#858a68', '#a5a684'], 1), bush(random, ['#59683a', '#8a9a4c', '#c9ab3d'], 1.15), tuft(random), rock(random)];
     shapes.forEach((g, i) => { const m = new InstancedMesh(g, i === 3 ? stone : leafy, most); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, new Color()); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m); });
     this.map(course, leafy);
   }
 
   private map(course: Course, leafy: MeshStandardMaterial): void {
-    const random = rng(9173);
+    const random = rng(9173), links = course.data.look?.region === 'links';
     for (const [x, z, r] of course.data.shrubs ?? []) {
       if (course.fields.water.bilinear(x, z) > -r) continue;
-      const wide = r * 2.2, tall = r * (1.28 + random() * 0.76), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.85 + random() * 0.3), tall, wide));
+      const wide = r * (links ? 3.1 : 2.2), tall = r * (1.28 + random() * 0.76), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.85 + random() * 0.3), tall, wide));
       this.mapped.push({ x, z, far: r * 330, matrix, tint: new Color(SHADES[(random() * SHADES.length) | 0]).multiplyScalar(0.75 + random() * 0.4) });
     }
     if (!this.mapped.length) return;
-    const leaves = course.data.look?.region === 'prairie' ? THICKET : SAGE;
-    [bush(random, leaves, 1, 1100, 0.62), bush(random, leaves, 1, 260, 1.35), bush(random, leaves, 1, 36, 4.2)].forEach((g, i) => {
+    const leaves = links ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = links ? 0.2 : 0;
+    [bush(random, leaves, 1, 1100, 0.62, bloom), bush(random, leaves, 1, 260, 1.35, bloom), bush(random, leaves, 1, 36, 4.2, bloom * 0.5)].forEach((g, i) => {
       const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
     });
   }
@@ -65,10 +68,10 @@ export class Scrub {
   }
 
   update(eye: { x: number; z: number }): void {
-    if (!this.meshes.length || Math.hypot(eye.x - this.lastX, eye.z - this.lastZ) < 4) return;
+    if ((!this.meshes.length && !this.brush.length) || Math.hypot(eye.x - this.lastX, eye.z - this.lastZ) < 4) return;
     this.lastX = eye.x; this.lastZ = eye.z;
-    const counts = [0, 0, 0, 0], r = this.reach, most = this.meshes[0].instanceMatrix.count;
-    for (let cx = Math.floor((eye.x - r) / CELL); cx <= (eye.x + r) / CELL; cx++) for (let cz = Math.floor((eye.z - r) / CELL); cz <= (eye.z + r) / CELL; cz++) {
+    const counts = [0, 0, 0, 0], r = this.reach, most = this.meshes[0]?.instanceMatrix.count ?? 0;
+    if (most) for (let cx = Math.floor((eye.x - r) / CELL); cx <= (eye.x + r) / CELL; cx++) for (let cz = Math.floor((eye.z - r) / CELL); cz <= (eye.z + r) / CELL; cz++) {
       const far = Math.hypot((cx + 0.5) * CELL - eye.x, (cz + 0.5) * CELL - eye.z); if (far > r) continue;
       const k = cx * 65536 + cz; let list = this.cells.get(k); if (!list) this.cells.set(k, list = this.plant(cx, cz));
       for (const p of list) {
@@ -100,13 +103,13 @@ function build(pos: number[], nor: number[], col: number[]): BufferGeometry {
 }
 
 /** A dome of small leafy sprigs on woody stems, about a metre across. A bush that is scaled up needs more and smaller sprigs; one seen from afar, fewer and larger. */
-function bush(random: () => number, colours: string[], tall: number, sprigs = 330, sprig = 1): BufferGeometry {
+function bush(random: () => number, colours: string[], tall: number, sprigs = 330, sprig = 1, bloom = 0): BufferGeometry {
   const pos: number[] = [], nor: number[] = [], col: number[] = [], [dark, mid, tip] = colours.map((c) => new Color(c)), wood = new Color('#6b5743'), c = new Color();
   for (let i = 0; i < sprigs; i++) {
     const a = random() * 6.283, up = random() ** 0.65, flat = Math.sqrt(1 - up * up * 0.86), r = 0.46 * (0.55 + 0.45 * random()) * (1 + 0.22 * Math.sin(a * 3 + 1)), d = new Vector3(Math.cos(a) * flat, up * tall, Math.sin(a) * flat), root = d.clone().multiplyScalar(r); root.y = Math.max(0.03, root.y * 1.35);
     const dir = d.clone().add(new Vector3(random() - 0.5, 0.35 + random() * 0.5, random() - 0.5)).normalize(), side = new Vector3(random() - 0.5, random() - 0.5, random() - 0.5).cross(dir).normalize(), long = (0.06 + random() * 0.1) * Math.min(1.5, sprig), wide = (0.005 + random() * 0.008) * sprig, end = root.clone().addScaledVector(dir, long), n = d.clone().normalize(); n.y += 0.35; n.normalize();
-    const inner = Math.min(1, r / 0.46);
-    for (const [p, t] of [[root.clone().addScaledVector(side, wide), 0], [root.clone().addScaledVector(side, -wide), 0], [end, 1]] as const) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); c.copy(dark).multiplyScalar(0.45 + 0.55 * inner * (0.4 + up)).lerp(t ? tip : mid, t ? 0.85 : 0.35 * inner); col.push(c.r, c.g, c.b); }
+    const inner = Math.min(1, r / 0.46), flower = bloom > 0 && random() < bloom && inner > 0.75;
+    for (const [p, t] of [[root.clone().addScaledVector(side, wide), 0], [root.clone().addScaledVector(side, -wide), 0], [end, 1]] as const) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); c.copy(dark).multiplyScalar(0.45 + 0.55 * inner * (0.4 + up)).lerp(t ? (flower ? BLOOM : tip) : mid, t ? 0.85 : 0.35 * inner); col.push(c.r, c.g, c.b); }
   }
   for (let i = 0; i < 9; i++) { const a = random() * 6.283, x = Math.cos(a) * 0.26, z = Math.sin(a) * 0.26, s = 0.009; pos.push(-z * s * 4, 0, x * s * 4, z * s * 4, 0, -x * s * 4, x, 0.36 * tall, z); nor.push(x, 0.5, z, x, 0.5, z, x, 0.5, z); for (let k = 0; k < 3; k++) col.push(wood.r * 0.6, wood.g * 0.6, wood.b * 0.6); }
   return build(pos, nor, col);
