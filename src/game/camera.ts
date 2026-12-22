@@ -44,7 +44,14 @@ export class CameraRig {
     const reach = Math.max(6, Math.min(distance, 60));
     // Turning a little to the left keeps the golfer in a narrow picture, and clear of the panel in a wide one.
     const turn = reach * (tall ? 0.085 : 0.13), tx = ball.x + fx * reach + fz * turn, tz = ball.z + fz * reach - fx * turn;
-    const level = this.floor(tx, tz) + (putting ? 0 : 0.6) + this.pitch * reach;
-    this.want(ball.x - fx * back - fz * over, up, ball.z - fz * back + fx * over, { x: tx, y: level, z: tz }, putting ? 46 : 48);
+    const x = ball.x - fx * back - fz * over, z = ball.z - fz * back + fx * over;
+    let level = this.floor(tx, tz) + (putting ? 0 : 0.6), y = this.floor(x, z) + up;
+    if (!putting) {
+      // Level with the ball's own ground even when a bank rises behind the tee, and never looking so far up a hill that the ball drops out of sight.
+      y = Math.max(ball.y + up, this.floor(x, z) + 0.9);
+      const down = Math.atan2(y - ball.y, Math.hypot(back, over)) - MathUtils.degToRad(21.5);
+      level = Math.min(level, y - Math.tan(down) * Math.hypot(tx - x, tz - z));
+    }
+    this.want(x, y - this.floor(x, z), z, { x: tx, y: level + this.pitch * reach, z: tz }, putting ? 46 : 48);
   }
 }
