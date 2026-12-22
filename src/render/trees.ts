@@ -31,8 +31,9 @@ export class Trees {
   private readonly spots: (PlacedTree & { matrix: Matrix4; tint: number; far: boolean })[];
   private readonly time = { value: 0 };
   private readonly last = new Vector3(1e9, 0, 0);
+  private sorted = 0;
 
-  constructor(renderer: WebGLRenderer, course: Course, assets: Assets, private readonly models: (TreeModel | undefined)[], private readonly range: number, private readonly cell: number, private readonly shadowMatrix: IUniform<Matrix4>) {
+  constructor(renderer: WebGLRenderer, course: Course, assets: Assets, private readonly models: (TreeModel | undefined)[], public range: number, private readonly cell: number, private readonly shadowMatrix: IUniform<Matrix4>) {
     const random = rng(77);
     const place = (t: PlacedTree, far: boolean) => ({
       ...t, far, tint: random(),
@@ -204,8 +205,8 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
 
   update(eye: Vector3, time: number): void {
     this.time.value = time;
-    if (this.last.distanceToSquared(eye) < 9) return;
-    this.last.copy(eye);
+    if (this.last.distanceToSquared(eye) < 9 && this.sorted === this.range) return;
+    this.last.copy(eye); this.sorted = this.range;
     this.sort(eye, this.range);
   }
 

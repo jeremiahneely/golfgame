@@ -113,6 +113,8 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.1, 1.15, 0.4) * direct
     return m;
   }
 
+  dispose(): void { for (const r of this.rings) { r.mesh.geometry.dispose(); (r.mesh.material as MeshStandardMaterial).dispose(); } }
+
   update(camera: Camera, eye: Vector3, time: number, enabled: boolean): void {
     this.group.visible = enabled && eye.y - this.course.height(eye.x, eye.z) < 22;
     if (!this.group.visible) return;
