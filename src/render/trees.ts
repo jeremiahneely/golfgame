@@ -227,8 +227,12 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
     return m;
   }
 
-  /** Every tree within `range` in full, for drawing the shadow map. */
-  showAll(at: Vector3, range: number): void { this.sort(at, range); this.last.set(1e9, 0, 0); }
+  /** Every tree that casts on a square of `half` metres either side of `at`, in full, for drawing the shadow map. */
+  showAll(at: Vector3, sun: Vector3, half: number): void {
+    const across = new Vector3(sun.z, 0, -sun.x).normalize(), up = new Vector3().crossVectors(sun, across), p = new Vector3();
+    this.sort(at, 0, (t) => { p.set(t.x, t.y, t.z).sub(at); const w = p.dot(up); return Math.hypot(p.x, p.z) < half * 1.5 && Math.abs(p.dot(across)) < half + 12 && w < half + 12 && w > -half - 40; });
+    this.last.set(1e9, 0, 0);
+  }
 
   update(eye: Vector3, time: number): void {
     this.time.value = time;
@@ -237,7 +241,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
     this.sort(eye, this.range);
   }
 
-  private sort(eye: Vector3, range: number): void {
+  private sort(eye: Vector3, range: number, full?: (t: PlacedTree) => boolean): void {
     const counts = this.models.map(() => 0);
     const card = this.cards.geometry.getAttribute('aCard') as InstancedBufferAttribute;
     const root = this.cards.geometry.getAttribute('aRoot') as InstancedBufferAttribute;
@@ -245,7 +249,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
     for (const t of this.spots) {
       const d = Math.hypot(t.x - eye.x, t.z - eye.z);
       const near = this.near[t.variant]; if (!near) continue;
-      if (!t.far && d < range) {
+      if (!t.far && (full ? full(t) : d < range)) {
         const i = counts[t.variant]++;
         near.leaves.setMatrixAt(i, t.matrix); near.bark.setMatrixAt(i, t.matrix);
         const k = 0.8 + 0.4 * t.tint;
