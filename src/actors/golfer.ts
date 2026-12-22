@@ -6,6 +6,7 @@ import { buildClub, clubSpec } from './clubs';
 import { Gait, type Stride } from './gait';
 import { Ragdoll, type Obstacles } from './ragdoll';
 import { Pose, Rig, X, Y, about, trunk } from './rig';
+import type { Look } from '../people/look';
 import { BALL_RADIUS } from '../physics/types';
 import { Finesse, alignment, shortImpact, type Short, type ShortSetup } from './finesse';
 import { Strokes, impactAt, type ClubPose, type Setup } from './strokes';
@@ -38,8 +39,9 @@ export class Golfer {
   private readonly place = new Matrix4();
   private readonly before = new Matrix4();
 
-  constructor(assets: GolferAssets, private readonly ground: Ground) {
-    this.body = new Body(assets); this.rig = new Rig(this.body); this.strokes = new Strokes(this.rig); this.finesse = new Finesse(this.rig); this.gait = new Gait(this.rig);
+  /** Without a `look` this is the player. */
+  constructor(assets: GolferAssets, private readonly ground: Ground, look?: Look) {
+    this.body = new Body(assets, look); this.rig = new Rig(this.body); this.strokes = new Strokes(this.rig); this.finesse = new Finesse(this.rig); this.gait = new Gait(this.rig);
     this.body.meshes.forEach((m) => { m.castShadow = !['eyes', 'brows', 'lashes'].includes(m.name); m.receiveShadow = true; });
     this.group.add(this.body.group);
   }

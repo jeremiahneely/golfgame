@@ -1,0 +1,46 @@
+import { rng } from '../physics/types';
+
+export type Hat = 'cap' | 'bucket' | 'straw' | 'none';
+/** What one golfer looks like. Colours are sRGB numbers. */
+export interface Look {
+  /** First name, for messages. */
+  name: string;
+  woman: boolean;
+  /** Against the player's own height. */
+  tall: number;
+  /** 0 is trim and 1 has enjoyed the clubhouse. */
+  belly: number;
+  skin: number; hair: number; beard: number;
+  hat: Hat; hatColour: number; glasses: boolean;
+  shirt: number; trim: number;
+  /** 0 plain, 1 wide hoops, 2 fine stripes, 3 a contrast yoke, 4 argyle. */
+  pattern: number;
+  /** Forearms: bare, or in sleeves of this colour. */
+  sleeve: number | null;
+  trousers: number; plaid: boolean;
+  shoes: number;
+}
+
+const SKIN = [0xffffff, 0xf6dfd0, 0xe9c4a4, 0xd2a27c, 0xa87853, 0x7d5438, 0x5d3d2a];
+const HAIR = [0xb39b81, 0x6a4a33, 0x3b2a20, 0x2a2320, 0xe6cf9e, 0xc8c6c2, 0xf0efec, 0xa8583a];
+const SHIRTS: readonly [number, number][] = [[0xf4f2ea, 0x23364f], [0xb9322c, 0xf4efe2], [0x23364f, 0xe8e4d8], [0xe8c04a, 0x2b2b30], [0x7fb0d6, 0xf6f4ee], [0x2f6b4a, 0xf0e8d2], [0xe58aa0, 0xfbf6f0], [0x38383e, 0xc7cbd0], [0xe8703a, 0xfaf3e6], [0x8a78b8, 0xf4f0fa], [0x9fd0b8, 0x2c4a58], [0x6d1f2e, 0xe9d6b2]];
+const TROUSERS = [0xc9b58e, 0xe9e5da, 0x2a3140, 0x6d7278, 0x8a7a5e, 0x3f4a3c, 0xd9cfc0, 0x1f2024];
+const HATS = [0xf3f1e9, 0x23364f, 0xb9322c, 0x26262a, 0xc9b58e, 0x2f6b4a];
+const MEN = ['Gary', 'Doug', 'Ray', 'Marcus', 'Luis', 'Kenji', 'Walt', 'Dev', 'Hank', 'Terrence', 'Ruben', 'Stan', 'Colin', 'Omar', 'Phil', 'Earl', 'Mateo', 'Vince'];
+const WOMEN = ['Linda', 'Carla', 'Denise', 'Mei', 'Rosa', 'Barb', 'Priya', 'Joan', 'Tanya', 'Elena', 'Gwen', 'Nadia'];
+
+/** The same number always gives the same person. */
+export function lookFor(seed: number): Look {
+  const r = rng(seed * 7919 + 11), one = <T>(l: readonly T[]): T => l[(r() * l.length) | 0];
+  const woman = r() < 0.32, old = r() < 0.35, tone = one(SKIN), dark = SKIN.indexOf(tone) > 3, [shirt, trim] = one(SHIRTS), k = r();
+  const pattern = r() < 0.4 ? 0 : 1 + ((r() * 4) | 0), sleeve = r();
+  return {
+    name: one(woman ? WOMEN : MEN), woman, tall: (woman ? 0.93 : 0.985) + 0.055 * (r() * 2 - 1), belly: woman ? r() * 0.25 : r() ** 1.6,
+    skin: tone, hair: old ? one([HAIR[5], HAIR[6]]) : dark ? HAIR[3] : one(HAIR.slice(0, 5).concat(HAIR[7])), beard: !woman && r() < 0.38 ? 0.45 + r() * 0.55 : 0,
+    hat: k < 0.62 ? 'cap' : k < 0.8 ? 'bucket' : 'straw', hatColour: one(HATS), glasses: r() < 0.42,
+    shirt, trim, pattern, sleeve: sleeve < 0.66 ? null : sleeve < 0.83 ? 0xf2f2f0 : 0x1f2228,
+    trousers: one(TROUSERS), plaid: !woman && r() < 0.14, shoes: one([0xffffff, 0xffffff, 0x5a4636, 0x35363a]),
+  };
+}
+/** Sixteen tee sheets' worth of regulars. Far golfers read their colours from a table with a row for each. */
+export const CAST: readonly Look[] = Array.from({ length: 40 }, (_, i) => lookFor(i + 1));
