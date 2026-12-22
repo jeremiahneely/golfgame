@@ -41,6 +41,8 @@ export interface Look {
   /** False where the banks and far corners stay green. */
   native?: boolean;
   reeds?: boolean; birds?: boolean;
+  /** True where the land just past the surveyed ground is dry too, not more golf course. */
+  bareEdge?: boolean;
   /** Species ids for trees beyond the surveyed ground. */
   farTrees?: string[];
 }

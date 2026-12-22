@@ -36,7 +36,7 @@ Heights are metres above the ground at `toward`.
 | `min_tree` | Shortest tree planted, 2.5 m unless given |
 | `teeNames` | Names of the tee sets, longest first. Any number; every hole needs that many tees |
 | `species`, `treeSets` | Which trees grow here, below |
-| `look` | `region` (`desert` or `woods`), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `farTrees` (species for trees beyond the ground) |
+| `look` | `region` (`desert` or `woods`), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground) |
 | `stimp` | Green speed on an ordinary day, 10 unless given |
 | `credits` | Replaces the credit line when the sources differ |
 
