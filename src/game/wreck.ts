@@ -48,6 +48,8 @@ export class Wreck {
   wet = 0;
   /** Called for each hard knock with its speed, the place and the way it pushed, both in the cart's own frame, and whether it was a trunk or wall. */
   onHit: ((speed: number, at: Vector3, push: Vector3, solid: boolean) => void) | null = null;
+  /** How fast bodywork is being dragged over whatever it touches, in metres a second. */
+  slide = 0;
   private still = 0; private spare = 0; private readonly quiet = [0, 0]; private wheels = 0;
 
   constructor(private readonly round: Surroundings, place: Matrix4, vx: number, vy: number, vz: number) {
@@ -71,7 +73,7 @@ export class Wreck {
     const j = (into * (1 + (into > 1 ? bounce : 0))) / give(n); this.push(r, n, j);
     // Friction, except the way a wheel rolls.
     const s = U.crossVectors(this.w, r).add(this.v); s.addScaledVector(n, -s.dot(n)); if (roll) s.addScaledVector(roll, -s.dot(roll) * 0.94);
-    const fast = s.length(); if (fast < 1e-3) return; s.multiplyScalar(-1 / fast); S.copy(s); this.push(r, S, Math.min(grip * j, fast / give(S)));
+    const fast = s.length(); if (!roll) this.slide = Math.max(this.slide, fast); if (fast < 1e-3) return; s.multiplyScalar(-1 / fast); S.copy(s); this.push(r, S, Math.min(grip * j, fast / give(S)));
   }
   private spin(t: Vector3): Vector3 { return t.applyQuaternion(Q.copy(this.turn).invert()).multiply(SPIN).applyQuaternion(this.turn); }
   private push(r: Vector3, d: Vector3, j: number): void { this.v.addScaledVector(d, j); this.w.add(this.spin(B.crossVectors(r, d).multiplyScalar(j))); }
@@ -79,7 +81,7 @@ export class Wreck {
   step(dt: number): void {
     if (this.rested) return;
     this.time += dt; this.spare += dt; for (const i of [0, 1]) this.quiet[i] -= dt;
-    while (this.spare >= STEP) { this.spare -= STEP; this.tick(STEP); }
+    this.slide = 0; while (this.spare >= STEP) { this.spare -= STEP; this.tick(STEP); }
     this.still = this.v.length() < 0.3 && this.w.length() < 0.5 ? this.still + dt : 0;
     if ((this.still > 0.5 && (!this.wet || this.wet > 5)) || this.time > 14) this.rested = true;
   }

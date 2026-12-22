@@ -8,6 +8,13 @@ The birds are public domain recordings on Wikimedia Commons, saved in one folder
 "Yellowstone sound library - American Robin - 001.mp3") and blackbird.ogg (U.S. Fish and Wildlife Service,
 "Red-winged Blackbird (Agelaius phoeniceus).ogg"). Only the mourning dove is modelled.
 
+The cart's crash and skid layers are recordings in tools/recordings/crash, all CC0, from Freesound unless noted:
+impact-plastic 385940 Pól; impact-metal-clank 151624, impact-heavy-crunch 332058 qubodup; thud-wood 536768, skid-pavement
+536769 egomassive; thud-grass 711443 F3ather; glass-shatter 221528 unfa; skid-concrete 774264 loganzsound; skid-dirt 675277
+craigsmith; grass-rustle-layer 767220 Wigglesworth; scrape-metal-concrete 488901 Rvgerxini; golf-clubs-rattle and golf-bag
+244595 Aaron Port, uploaded as Cornwallis89. skid-grass-layered mixes 675277 and 767220. glass-03 to glass-06 and fall-1 to
+fall-3 are from rubberduck's packs on OpenGameArt.
+
     python3 tools/build-sounds.py <unpacked @fastmotion/sfx package> <folder of birds>        needs numpy, scipy and ffmpeg
 """
 import base64, json, subprocess, sys
@@ -178,6 +185,33 @@ songs(birds / 'blackbird.ogg', 900, [(4.0, 6.1)])
 keep('seat', recording(next(kit.rglob('foley-fabric-slide.flac'))), 0.5, 32000)
 keep('latch', recording(next(kit.rglob('mechanical-latch-light.flac'))), 0.45)
 
+# ------------------------------------------------------------- crashing the cart
+# Layers rather than one crash, so the game can mix them by how hard the cart hit and what it met.
+wreck = {f.stem: recording(f) for f in sorted((Path(__file__).resolve().parent / 'recordings/crash').iterdir())}
+def onset(x, first=0.12):
+    """The recording from just before its first real sound."""
+    return x[max(0, int(np.argmax(np.abs(x) > first * np.abs(x).max())) - 60):]
+keep('shell', fade(outdoors(onset(wreck['impact-plastic'], 0.4)), 0, 0.15), 0.95, 32000)
+keep('clank', fade(onset(wreck['impact-metal-clank']), 0, 0.1), 0.9, 32000)
+keep('smash', fade(onset(wreck['impact-heavy-crunch']), 0, 0.3), 0.9, 32000)
+keep('thump', fade(onset(wreck['thud-wood']), 0, 0.06), 0.95, 32000)
+keep('thud', fade(onset(wreck['thud-grass']), 0, 0.1), 0.95, 32000)
+keep('chirp', fade(onset(wreck['skid-concrete']), 0.005, 0.15), 0.8, 32000)
+# Clubs knocking in the bag, at the moments when the wind on the microphone dropped.
+# The loudest knocks are rounded off so the rattle around them is heard too.
+bag = band(wreck['golf-bag'], 380, None, 4)
+for x in [bag[int(at * SR):] for at in (0.9, 10.7, 13.4, 15.2, 19.2, 22.7)] + [band(wreck['golf-clubs-rattle'], 380, None, 4)]:
+    x = onset(x[:int(1.2 * SR)], 0.2)[:int(0.95 * SR)]; keep('clubs', fade(np.tanh(6 * x / np.abs(x).max()), 0, 0.3), 0.8)
+for name, kind in (('glass', 'glass'), ('fall', 'metal')):
+    for stem, x in wreck.items():
+        if stem.startswith(name): keep(kind, fade(onset(x), 0, 0.08), 0.8)
+def steady(name, a, b, k=0.2):
+    """The steady middle of a slide, evened out and folded into a loop, with a little extra of it at each end so the seam survives MP3."""
+    x = band(wreck[name][int(a * SR):int(b * SR)], 60, None); level = np.sqrt(band(x ** 2, 0, 4).clip(1e-9)); x = x / (level + 0.3 * level.max())
+    m = int(k * SR); n = len(x) - m; y = x[:n].copy(); u = np.linspace(0, 1, m); y[:m] = y[:m] * np.sqrt(u) + x[n:] * np.sqrt(1 - u)
+    return y
+slides = {'skid-road': steady('skid-pavement', 0.3, 1.2), 'skid-dirt': steady('skid-dirt', 2.3, 4.2), 'skid-grass': steady('skid-grass-layered', 0.7, 2.6), 'rustle': steady('grass-rustle-layer', 0.6, 2.65), 'scrape': steady('scrape-metal-concrete', 0.12, 0.95)}
+
 def mp3(x, kbps):
     ch = 1 if x.ndim == 1 else 2
     out = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-i', '-', '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', '-f', 'mp3', '-'], input=(x if ch == 1 else x.T).astype(np.float32).tobytes(), capture_output=True, check=True).stdout
@@ -187,13 +221,15 @@ blob, index = b'', {'clips': {}, 'loops': {}}
 for name, takes in clips.items():
     index['clips'][name] = []
     for x, rate in takes:
-        if name in ('bird', 'dove'):
-            pack = mp3(x, 48); index['clips'][name].append([len(blob), len(pack), 0]); blob += pack; continue
+        if name in ('bird', 'dove', 'clubs', 'glass', 'metal'):
+            pack = mp3(x, 48 if name in ('bird', 'dove') else 80); index['clips'][name].append([len(blob), len(pack), 0]); blob += pack; continue
         if rate != SR:
             x = band(x, 0, rate * 0.46, 6); x = np.interp(np.arange(int(len(x) * rate / SR)) * SR / rate, np.arange(len(x)), x)
         pcm = np.int16(np.clip(x, -1, 1) * 32000).tobytes(); index['clips'][name].append([len(blob), len(pcm) // 2, rate]); blob += pcm
 for name, (x, kbps) in loops.items():
     pack = mp3(x / np.abs(x).max() * 0.8, kbps); index['loops'][name] = [len(blob), len(pack), x.shape[-1] / SR]; blob += pack
+for name, x in slides.items():
+    x = x / np.abs(x).max() * 0.8; pack = mp3(np.concatenate([x[-SR // 5:], x, x[:SR // 5]]), 80); index['loops'][name] = [len(blob), len(pack), len(x) / SR]; blob += pack
 (OUT / 'sounds.json').write_text(json.dumps(index, separators=(',', ':')))
 (OUT / 'sounds.b64.txt').write_text(base64.b64encode(blob).decode())
 print({k: len(v) for k, v in clips.items()}, len(blob))

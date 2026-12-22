@@ -75,6 +75,8 @@ export class Explorer {
     /** How far round the eye still has to go to see past the cart. */
     swing: number } | null = null;
   private fume = 0;
+  /** True while a wrecked cart has to stay where it lies, because the golfer is only away for a while. */
+  leave = false;
   private readonly frame = new Matrix4();
   private settled = false;
 
@@ -88,6 +90,9 @@ export class Explorer {
   private under(p: { x: number; y: number; z: number }): SurfaceId { const b = this.course.structures; return (b.near(p.x, p.z) ? b.floor(p.x, p.z, p.y)?.kind : undefined) ?? this.course.surface(p.x, p.z); }
   /** What the golfer or the cart is on. */
   get ground(): SurfaceId { return this.under(this.at); }
+  /** How fast an overturned cart is sliding, and on what. */
+  get slide(): number { return this.wreck && !this.wreck.rested && !this.wreck.under ? this.wreck.slide : 0; }
+  get beneath(): SurfaceId { return this.under(this.car); }
   get driving(): boolean { return this.mode === 'cart'; }
   get cartSpeed(): number { return Math.hypot(this.car.vx, this.car.vz); }
   get cartAt(): Spot { return this.car; }
@@ -110,7 +115,7 @@ export class Explorer {
   restore(s: ReturnType<Explorer['save']>): void { this.start(s.at.x, s.at.y, s.at.z, s.yaw, s.orbit); this.club = s.club; if (s.car && !this.wreck && !this.car.dead) Object.assign(this.car, s.car, { health: this.car.health }); this.settled = false; this.easeIn = 0; }
 
   /** Forgets any crash and has a new cart ready, for a fresh start. */
-  reset(): void { this.mode = 'foot'; this.crash = null; this.wreck = null; this.fresh(); this.settled = false; }
+  reset(): void { this.mode = 'foot'; this.leave = false; this.crash = null; this.wreck = null; this.fresh(); this.settled = false; }
   private fresh(): void { this.cart.mend(); Object.assign(this.car, { health: 1, dead: false, tip: 0, tipV: 0, side: 0, vy: 0, air: 0 }); }
   /** Has a new cart brought to wherever the golfer is. False when nobody could get one there. */
   call(): boolean { const x = this.car.x, z = this.car.z; this.park(this.at, Math.PI - this.yaw, 3.5); return x !== this.car.x || z !== this.car.z; }
@@ -242,6 +247,7 @@ export class Explorer {
 
   /** Parks the cart on good ground beside `spot`, clear of the line toward `aim` (radians) and of the view behind it. */
   park(spot: Spot, aim: number, near = 6.5): void {
+    if (this.leave) return;
     const c = this.course, fx = Math.sin(aim), fz = -Math.cos(aim);
     for (let r = near; r < 60; r += 1.5) for (const side of [1, -1]) for (const back of [0.5, 2, -1.5, 4]) {
       const x = spot.x - fz * side * r - fx * back, z = spot.z + fx * side * r - fz * back, s = c.surface(x, z);

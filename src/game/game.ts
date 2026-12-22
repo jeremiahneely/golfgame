@@ -187,10 +187,11 @@ export class Game {
   private wreckage(v: number, at: Vector3, solid: boolean): void {
     const d = this.view.debris, k = Math.min(1, v / 16), a = Math.random() * 6.28;
     if (v < 3) { this.sound.bump(v); return; }
-    this.sound.crunch(v, at, solid && v > 7);
+    const tree = solid && this.course.treesNear(at.x, at.z).some((t) => Math.hypot(t.x - at.x, t.z - at.z) < t.trunkRadius + 0.9);
+    this.sound.crunch(v, at, tree ? 'tree' : solid ? 'wall' : 'ground', solid && v > 7);
     for (let i = 0; i < 3; i++) d.spray(i ? 'paint' : 'glass', at, Math.cos(a + i * 2.1), Math.sin(a + i * 2.1), Math.round(6 + 26 * k), 1.5 + 4 * k, 2 + 3 * k, 1.3, i ? 0.016 : 0.009);
     if (!solid) { const s = this.course.surface(at.x, at.z); d.spray(s === 'sand' ? 'sand' : 'soil', at, Math.cos(a), Math.sin(a), Math.round(24 * k) + 6, 2 + 3 * k, 2.5, 3, 0.011); if (s !== 'water') d.puff('dust', at, 0, 0.5, 0, 0.5 + k, 0.25); }
-    else if (v > 5) this.sound.leaves(at);
+    else if (tree && v > 5) this.sound.leaves(at);
   }
   private plunge(x: number, y: number, z: number, v: number): void {
     const d = this.view.debris, k = Math.min(1, v / 14); this.view.water.splash(x, z, this.view.time); this.sound.plunge(v, { x, z });
@@ -241,13 +242,13 @@ export class Game {
   /** Leaves whatever is being played where it stands, and goes on with the mini golf or starts it. */
   private enterMini(): void {
     if (!this.atMini || this.explorer.driving) return;
-    const c = this.course, { hole, pin } = c, place = this.explorer.save();
+    const c = this.course, { hole, pin } = c, place = this.explorer.save(); this.explorer.leave = this.explorer.cartState !== 'fine';
     const { round, practice, waiting, strokes, records, ball, lie, decision, shotStart, landing, planned, armed, comment, cond, windMph } = this;
     const kept = { round, practice, waiting, strokes, records, ball, lie, decision, shotStart, landing, planned, armed, comment, cond, windMph };
     this.outside = { start: this.start, back: practice ? 'Back to practice' : round ? 'Back to your round' : 'Back to the hole', leave: () => {
       Object.assign(this, kept); this.caddie.cond = this.cond; c.practise(hole, pin); this.view.movePin();
       this.mini = this.outside = null; this.swung = null; this.again = null; this.hud.mini(false); this.hud.close(); this.hud.hideToast();
-      this.explorer.restore(place); this.feel(); this.hud.find(null); this.state = 'walk'; this.hud.show('walk'); this.refreshHeader(); this.lookX = this.lookY = 0; this.golfer.cut(); this.rig.cut();
+      this.explorer.leave = false; this.explorer.restore(place); this.feel(); this.hud.find(null); this.state = 'walk'; this.hud.show('walk'); this.refreshHeader(); this.lookX = this.lookY = 0; this.golfer.cut(); this.rig.cut();
     } };
     this.practice = this.waiting = null; this.startMini(loadMini(c.data.id, c.mini!.holes.length)?.mini ?? []);
   }
@@ -755,7 +756,7 @@ export class Game {
     const sprint = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.94;
     e.update(dt, idle ? { ahead: 0, right: 0, sprint: false, lookX: 0, lookY: 0 } : { ahead: Math.max(-1, Math.min(1, ahead)), right: Math.max(-1, Math.min(1, right)), sprint, lookX: this.lookX, lookY: this.lookY });
     this.lookX = this.lookY = 0; if (this.state !== 'walk') return;
-    this.sound.squeal(e.driving ? e.squeal : 0, dt); if (e.crashing) return;
+    this.sound.skid(e.driving ? e.squeal : 0, e.beneath, e.cartAt); this.sound.slide(e.slide, e.beneath, e.cartAt); if (e.crashing) return;
     if (e.stopped) this.useCart();
     this.sound.engine(e.driving ? e.speed : null, Math.max(0, ahead), e.ground);
     if (this.toastUntil && this.now > this.toastUntil) { this.toastUntil = 0; this.hud.hideToast(); }

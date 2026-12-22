@@ -53,6 +53,15 @@ it('hurts more the faster it meets a tree, and can kill', () => {
 it('leaves the dead where they lie, and starts afresh', () => {
   const d = driver('dam9'); d.die(); d.at(trunk.x - 6, trunk.z, Math.PI / 2, 21); d.run(20, 1); expect(d.e.crashing).toBe(true); d.e.reset(); expect(d.e.mode).toBe('foot'); expect(d.e.health).toBe(1); expect(d.e.cartState).toBe('fine');
 });
+it('slides on its side for a moment, and only while it is moving', () => {
+  dam.at(OPEN.x, OPEN.z, OPEN.yaw, 21); let most = 0; for (let t = 0; t < 14; t += DT) { dam.run(DT / 2, 1, 1); most = Math.max(most, dam.e.slide); }
+  expect(most).toBeGreaterThan(3); expect(dam.e.slide).toBe(0); expect(dam.e.beneath).not.toBe('water');
+});
+it('leaves a wreck where it lies while the golfer is only away for a while', () => {
+  dam.at(trunk.x - 6, trunk.z, Math.PI / 2, 21); dam.run(20, 1); expect(dam.e.cartState).not.toBe('fine');
+  const before = { ...dam.car }, state = dam.e.cartState, far = { x: OPEN.x, y: 0, z: OPEN.z }; dam.e.leave = true; dam.e.park(far, 0); expect(dam.car).toEqual(before); expect(dam.e.cartState).toBe(state);
+  dam.e.leave = false; dam.e.park(far, 0); expect(dam.car.x).not.toBe(before.x); expect(dam.e.cartState).toBe('fine');
+});
 it('goes under in deep water, only stalls in shallow water, and puts the driver ashore', () => {
   const s = driver('sandia'), f = s.course.fields.water, w = s.course.data.water[0].outline, cx = w.reduce((n, p) => n + p[0], 0) / w.length, cz = w.reduce((n, p) => n + p[1], 0) / w.length;
   let d = 0; while (f.bilinear(cx - d, cz) > -6) d++;

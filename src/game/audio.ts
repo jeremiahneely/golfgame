@@ -5,6 +5,8 @@ interface Index { clips: Record<string, Clip[]>; loops: Record<string, [offset: 
 export interface SoundFile { index: Index; data: ArrayBuffer }
 interface Play { gain?: number; rate?: number; delay?: number; pan?: number; at?: { x: number; z: number } }
 
+const HARD: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['path', 'roof', 'carpet']), LOOSE: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['sand', 'waste', 'native', 'straw']);
+
 /** Plays the sounds built by tools/build-sounds.py, placed in the world and heard from the camera. */
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -43,6 +45,7 @@ export class Sound {
         out.push(b);
       }
     }
+    for (const name of ['skid-road', 'skid-dirt', 'skid-grass', 'rustle', 'scrape']) { const l = index.loops[name]; if (l) packed.push(c.decodeAudioData(data.slice(l[0], l[0] + l[1])).then((sound) => { this.slides.set(name, { sound, seconds: l[2] }); })); }
     await Promise.all(packed);
     const decode = ([offset, bytes]: [number, number, number]) => c.decodeAudioData(data.slice(offset, offset + bytes));
     const [wind, tyres] = await Promise.all([decode(index.loops.wind), decode(index.loops.tyres)]);
@@ -121,7 +124,7 @@ export class Sound {
     this.play(name, { gain: (name === 'step-turf' ? 0.13 : 0.17) * (run ? 1.6 : 1) * (0.75 + Math.random() * 0.5), rate: (run ? 1.12 : 1) * (0.92 + Math.random() * 0.16), pan: this.foot * 0.07 });
   }
   seat(): void { this.play('seat', { gain: 0.5, delay: 0.35 }); this.play('latch', { gain: 0.4, delay: 0.75 }); }
-  bump(speed: number): void { this.play('trunk', { gain: Math.min(0.9, 0.25 + speed * 0.12), rate: 0.6 }); this.play('latch', { gain: 0.5, rate: 0.7 }); }
+  bump(speed: number): void { this.play('shell', { gain: Math.min(0.8, 0.15 + speed * 0.1), rate: 1.1 }); this.play('latch', { gain: 0.4, rate: 0.7 }); this.rattle(Math.min(0.5, speed / 12)); }
 
   private noise: AudioBuffer | null = null;
   /** Hiss shaped by a filter that slides from one pitch to another: torn metal, tyres, water. */
@@ -138,19 +141,52 @@ export class Sound {
     const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + delay; o.type = type; o.frequency.setValueAtTime(pitch, t); if (to !== pitch) o.frequency.exponentialRampToValueAtTime(to, t + seconds);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.003); g.gain.exponentialRampToValueAtTime(1e-4, t + seconds); o.connect(g).connect(this.master); o.start(t); o.stop(t + seconds + 0.02);
   }
-  /** The cart meeting something hard enough to bend. `glass` when the windscreen goes too. */
-  crunch(speed: number, at: { x: number; z: number }, glass: boolean): void {
-    const k = Math.min(1, speed / 16); this.play('trunk', { gain: 0.6 + 1.6 * k, rate: 0.5, at }); this.play('latch', { gain: 0.8 * k + 0.2, rate: 0.55, at });
-    this.hiss(0.9 * k, 1500, 220, 0.18 + 0.3 * k, 0.8, 0, at); this.hiss(0.5 * k, 3200, 700, 0.35, 2.5, 0.03, at);
-    for (const p of [173, 311, 467, 742]) this.ring(0.07 * k, p * (0.92 + Math.random() * 0.16), 0.25 + Math.random() * 0.5, Math.random() * 0.05);
-    if (glass) for (let i = 0; i < 14; i++) this.ring(0.018 + Math.random() * 0.03, 2600 + Math.random() * 4200, 0.08 + Math.random() * 0.2, 0.02 + Math.random() ** 2 * 0.7, 'sine');
+  /** The clubs knocking about in the bag after a jolt from 0 to 1. A cart that tumbles does not rattle twice at once. */
+  private rattle(k: number, at?: { x: number; z: number }): void {
+    const now = this.ctx?.currentTime ?? 0; if (now < this.rattleDue) return; this.rattleDue = now + 0.45;
+    this.play('clubs', { gain: 0.25 + 0.6 * k, rate: 0.94 + Math.random() * 0.12, delay: 0.07, at }); if (k > 0.5) this.play('clubs', { gain: 0.5 * k, rate: 0.88 + Math.random() * 0.1, delay: 0.34, at });
+  }
+  private rattleDue = 0;
+  /** The cart meeting something hard enough to bend, in layers that come in as the speed goes up. `glass` when the windscreen goes too. */
+  crunch(speed: number, at: { x: number; z: number }, on: 'ground' | 'tree' | 'wall', glass: boolean): void {
+    const k = Math.min(1, speed / 16), vary = 0.95 + Math.random() * 0.1, over = (from: number) => Math.max(0, Math.min(1, (speed - from) / (16 - from)));
+    this.play('shell', { gain: 0.5 + 1.1 * k, rate: vary * (1.08 - 0.2 * k), at });
+    if (on === 'tree') this.play('thump', { gain: 0.6 + 1.2 * k, rate: vary * (1.05 - 0.2 * k), at });
+    else if (on === 'ground') this.play('thud', { gain: 0.6 + 1.2 * k, rate: vary * (1 - 0.2 * k), at });
+    if (speed > (on === 'wall' ? 3 : 5)) this.play('clank', { gain: (on === 'wall' ? 0.3 : 0.15) + 0.6 * k, rate: vary, at });
+    if (speed > 9) this.play('smash', { gain: 0.2 + 0.55 * over(9), rate: vary * 0.95, at });
+    if (speed > 6) this.play('metal', { gain: 0.2 + 0.4 * over(6), rate: 0.85 + Math.random() * 0.2, delay: 0.09 + Math.random() * 0.12, at });
+    if (glass) this.play('glass', { gain: 0.35 + 0.4 * k, rate: 0.92 + Math.random() * 0.16, delay: 0.03, at });
+    this.rattle(k, at);
   }
   /** A cart going into a pond. */
   plunge(speed: number, at: { x: number; z: number }): void { const k = 0.4 + Math.min(1, speed / 14) * 0.6; this.play('splash', { gain: 2.4 * k, rate: 0.55, at }); this.hiss(0.6 * k, 900, 260, 1.1, 0.7, 0.03, at); this.hiss(0.25 * k, 2600, 900, 1.6, 0.6, 0.15, at); }
   bubble(at: { x: number; z: number }): void { const d = Math.hypot(at.x - this.ear.x, at.z - this.ear.z), p = 170 + Math.random() * 260; this.ring(0.05 / (1 + d / 9), p, 0.09, 0, 'sine', p * 2.2); }
-  /** Tyres that have had enough, from 0 to 1. Call it every frame. */
-  squeal(k: number, dt: number): void { this.squealDue -= dt; if (k < 0.05 || this.squealDue > 0) return; this.squealDue = 0.07; this.hiss(0.16 * k, 1050 + Math.random() * 160, 880, 0.16, 9); }
-  private squealDue = 0;
+  /** Keeps a loop going at this loudness. It dies away by itself once the calls stop, however the slide ended. */
+  private drag(name: string, gain: number, rate: number, at: { x: number; z: number }): void {
+    const c = this.ctx, loop = this.slides.get(name); if (!c || !loop || c.state !== 'running' || gain < 0.02) return;
+    let d = this.dragging.get(name); const t = c.currentTime;
+    if (!d) {
+      const s = c.createBufferSource(), g = c.createGain(); s.buffer = loop.sound; s.loop = true; s.loopStart = 0.1; s.loopEnd = 0.1 + loop.seconds; g.gain.value = 0; s.connect(g).connect(this.master);
+      d = { s, g }; this.dragging.set(name, d); s.onended = () => { this.dragging.delete(name); }; s.start(t, 0.1 + Math.random() * loop.seconds);
+    }
+    d.s.playbackRate.setTargetAtTime(rate, t, 0.05); d.g.gain.cancelScheduledValues(t);
+    d.g.gain.setTargetAtTime(gain / (1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 9) ** 1.25), t, 0.04); d.g.gain.setTargetAtTime(0, t + 0.15, 0.07); d.s.stop(t + 0.7);
+  }
+  private readonly slides = new Map<string, { sound: AudioBuffer; seconds: number }>();
+  private readonly dragging = new Map<string, { s: AudioBufferSourceNode; g: GainNode }>();
+  /** Tyres that have had enough, from 0 to 1: rubber squeals on a path, and tears at grass or dirt anywhere else. Call it every frame. */
+  skid(k: number, on: SurfaceId, at: { x: number; z: number }): void {
+    const now = this.ctx?.currentTime ?? 0, hard = HARD.has(on);
+    if (k > 0.05) { if (hard && now - this.skidded > 0.6) this.play('chirp', { gain: 0.25 + 0.3 * k, rate: 0.95 + Math.random() * 0.1, at }); this.skidded = now; }
+    this.drag(hard ? 'skid-road' : LOOSE.has(on) ? 'skid-dirt' : 'skid-grass', (hard ? 0.55 : 0.8) * k, 0.92 + 0.14 * k, at);
+  }
+  private skidded = -9;
+  /** Bodywork sliding along on its side at `speed`. */
+  slide(speed: number, on: SurfaceId, at: { x: number; z: number }): void {
+    const k = Math.min(1, Math.max(0, speed - 0.8) / 9), hard = HARD.has(on), rate = 0.85 + 0.25 * k;
+    if (hard) this.drag('scrape', 0.9 * k, rate, at); else if (LOOSE.has(on)) this.drag('skid-dirt', 0.9 * k, rate, at); else { this.drag('rustle', 0.7 * k, rate, at); this.drag('skid-grass', 0.5 * k, rate * 0.9, at); }
+  }
   /** One low toll and a sagging chord, for a golfer who will not be finishing. */
   wasted(): void { this.ring(0.5, 55, 3.2, 0, 'sine', 41); this.hiss(0.35, 240, 60, 1.4, 0.7); for (const [i, p] of [220, 261.6, 311.1].entries()) this.ring(0.06, p, 3.4, 0.08 + i * 0.05, 'triangle', p * 0.84); }
 
