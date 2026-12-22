@@ -78,6 +78,10 @@ kbd { font: inherit; font-size: 12px; opacity: .7; margin-left: 8px; } @media (h
 .walk .info > div { display: flex; gap: 8px; justify-content: center; }
 .walk .info button { white-space: nowrap; }
 .walk .info p { margin: 0; max-width: 34ch; font-size: 14px; color: var(--dim); text-wrap: balance; }
+.walk .find { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); padding: 12px 16px; display: grid; justify-items: center; gap: 2px; text-align: center; white-space: nowrap; }
+.walk .find:not([hidden]) { animation: rise .3s ease-out; } @keyframes rise { from { opacity: 0; translate: 0 10px; } }
+.walk .find b { font-size: 20px; font-weight: 800; font-stretch: 114%; } .walk .find span { color: var(--dim); font-size: 14px; } .walk .find button { margin-top: 8px; }
+@media (max-width: 760px) { .walk .find { bottom: calc(100% + 12px); } }
 .stick { width: 118px; height: 118px; border-radius: 50%; background: var(--panel); position: relative; touch-action: none; flex: none; }
 .stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: rgba(244, 243, 236, .8); }
 @media (hover: hover) and (pointer: fine) { .stick { display: none; } }
@@ -140,7 +144,7 @@ td:last-child, th:last-child { text-align: right; }
 .backdrop, .backdrop img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .backdrop img { object-fit: cover; }
 .backdrop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 15, 12, .82), rgba(8, 15, 12, .5) 34%, transparent 64%); }
-#menu:is([data-screen=setup], [data-screen=mini], [data-screen=golfer], [data-screen=records], [data-screen=settings]) .backdrop::after { background: rgba(8, 15, 12, .8); }
+#menu:is([data-screen=setup], [data-screen=golfer], [data-screen=records], [data-screen=settings]) .backdrop::after { background: rgba(8, 15, 12, .8); }
 #menu:is([data-screen=courses], [data-screen=loading]) .backdrop::after { background: linear-gradient(rgba(8, 15, 12, .5), transparent 26%, rgba(8, 15, 12, .12) 40%, rgba(8, 15, 12, .92) 88%), linear-gradient(90deg, rgba(8, 15, 12, .55), transparent 55%); }
 .screen { --side: max(clamp(18px, 5vw, 84px), env(safe-area-inset-left), env(safe-area-inset-right)); position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; padding: max(22px, env(safe-area-inset-top)) var(--side) max(18px, env(safe-area-inset-bottom)); }
 .wordmark { margin: 0; font: var(--wide); font-size: 20px; font-stretch: 125%; font-weight: 850; letter-spacing: -.035em; line-height: .86; white-space: nowrap; }
@@ -277,4 +281,4 @@ header h1 { margin: 0; font: var(--wide); font-size: clamp(24px, 2.7vw, 40px); f
   .tile { aspect-ratio: auto; height: 58px; } .foot { padding-top: 10px; } .foot button { min-height: 46px; font-size: 16px; }
   .lower h2 { font-size: 40px; } .lower .tip { min-height: 0; } .golfers button { min-height: 44px; font-size: 17px; } .split > .about { gap: 10px; }
 }
-.coursemap .slab { fill: rgba(226, 220, 206, .28); } .coursemap.mini .green { fill: #8ccf8f; } .scorecard.mini tr:nth-child(2) { font-size: inherit; color: inherit; }
+.scorecard.mini tr:nth-child(2) { font-size: inherit; color: inherit; }

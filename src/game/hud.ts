@@ -11,7 +11,7 @@ const ICONS = {
 };
 export interface HudHandlers {
   club(step: number): void; type(t: ShotType): void; shape(v: number): void; power(v: number): void; pace(v: number): void; setup(change: Partial<Setup>): void;
-  nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; cart(): void;
+  nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; cart(): void; find(): void;
 }
 
 /** All on-screen controls. It shows state and reports presses; the game decides. */
@@ -58,6 +58,7 @@ export class Hud {
       <section class="swing panel" data-id="swing" aria-label="Swing" hidden><p data-id="swinghint"></p><button data-id="back">Back</button></section>
       <section class="walk" data-id="walk" hidden>
         <div class="stick" data-id="stick"><i></i></div>
+        <div class="find panel" data-id="find" hidden><b data-id="findtitle"></b><span data-id="findbody"></span><button class="go" data-id="findgo"></button></div>
         <div class="info panel"><p data-id="hint" hidden></p><span class="num" data-id="walktext"></span><div><button class="go" data-id="cart" hidden></button><button data-id="skip"></button></div></div>
       </section>
       <div data-id="modal"></div>`;
@@ -65,7 +66,7 @@ export class Hud {
     this.$.swing.append(pad.element);
     const click = (id: string, f: () => void) => this.$[id].addEventListener('click', f);
     click('less', () => on.club(-1)); click('more', () => on.club(1)); click('ready', on.ready); click('scout', on.scout); click('back', on.back);
-    click('bookbtn', on.book); click('menubtn', on.menu); click('skip', on.skip); click('cart', on.cart);
+    click('bookbtn', on.book); click('menubtn', on.menu); click('skip', on.skip); click('cart', on.cart); click('findgo', on.find);
     this.hold('left', () => on.nudge(-1)); this.hold('right', () => on.nudge(1));
     const slide = (id: string, f: (v: number) => void) => this.input(id).addEventListener('input', (e) => f(Number((e.target as HTMLInputElement).value)));
     slide('power', (v) => on.power(v / 100)); slide('shape', on.shape); slide('pace', on.pace);
@@ -171,6 +172,13 @@ export class Hud {
     put('walktext', text); put('skip', skip); put('hint', hint); this.$.hint.hidden = !hint;
     this.$.cart.hidden = cart === null; if (cart) put('cart', cart);
   }
+
+  /** Offers something the golfer has walked up to, or takes the offer away. */
+  find(what: { title: string; body: string; label: string } | null): void {
+    this.$.find.hidden = !what; if (!what) return;
+    this.$.findtitle.textContent = what.title; this.$.findbody.textContent = what.body; this.$.findgo.textContent = what.label;
+  }
+  get finding(): boolean { return !this.$.find.hidden; }
 
   /** True while the pause screen is up, which Escape may close. */
   get paused(): boolean { return !!this.$.modal.querySelector('.pause'); }

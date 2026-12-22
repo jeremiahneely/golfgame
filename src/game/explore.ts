@@ -58,6 +58,10 @@ export class Explorer {
     this.at.x = x; this.at.z = z; this.at.y = this.course.stand(x, z, y); this.yaw = yaw; this.speed = 0; this.mode = 'foot'; this.orbit = view; this.tilt = 0.14; this.idleLook = 9; this.reach = 4;
   }
 
+  /** Where the golfer and the cart are, to come back to later. */
+  save(): { at: { x: number; y: number; z: number }; yaw: number; orbit: number; club: string | null; car: object } { return { at: { ...this.at }, yaw: this.yaw, orbit: this.orbit, club: this.club, car: { ...this.car } }; }
+  restore(s: ReturnType<Explorer['save']>): void { this.start(s.at.x, s.at.y, s.at.z, s.yaw, s.orbit); this.club = s.club; Object.assign(this.car, s.car); this.settled = false; this.easeIn = 0; }
+
   // -------------------------------------------------------------------- cart
 
   /** Moves a body out of any wall it is touching. */
