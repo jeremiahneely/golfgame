@@ -1,0 +1,34 @@
+import './style.css';
+import type { Start } from './game/game';
+import type { Display } from './game/graphicsMenu';
+import { Sound } from './game/audio';
+import { loadOptions } from './game/options';
+import { CARDS } from './course/catalogue';
+import { Menu } from './menu/menu';
+import { QUALITIES, detect, loadGraphics, saveGraphics, type Quality } from './render/graphics';
+
+// Opens the menus at once. The 3D game is fetched behind them, and a course only when one is chosen.
+
+const query = new URLSearchParams(location.search), asked = query.get('q') as Quality | null, course = CARDS.find((c) => c.id === query.get('course'));
+const graphics = loadGraphics(), options = loadOptions();
+if (asked && QUALITIES.includes(asked)) graphics.preset = asked;
+const display: Display = { graphics, auto: detect(), fps: 0, apply: () => saveGraphics(graphics) };
+
+const engine = () => import('./main');
+const sound = new Sound(engine().then((e) => e.loadSounds())); sound.muted = options.sound === 'off';
+
+const menu = new Menu({ options, display }, async (id, start, progress) => {
+  // Browsers only let sound start from a tap, so this comes before anything slow.
+  sound.unlock();
+  const { play, pause } = await engine();
+  await play(id, start, { options, display, leave: (to) => { pause(); menu.open(to === 'setup' ? 'setup' : 'home'); } }, sound, progress);
+}, (muted) => sound.setMuted(muted));
+
+if (course && query.has('manual')) {
+  // Straight to a tee, for scripted play.
+  const hole = Number(query.get('hole')); if (hole) options.hole = hole;
+  void menu.play(course.id, (hole ? 'hole' : 'round') satisfies Start);
+} else {
+  menu.open(course ? 'courses' : 'home', course?.id);
+  engine().then((e) => e.prepare()).catch(() => { /* asked for again, and reported, when play starts */ });
+}

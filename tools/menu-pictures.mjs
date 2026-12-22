@@ -1,0 +1,44 @@
+/**
+ * Photographs every course in the game for the menus, then run tools/menu-pictures.py on the folder.
+ *
+ *     npm run build && npx vite preview --port 4173
+ *     node tools/menu-pictures.mjs <playwright module> <folder> [course ids]
+ */
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const [, , playwright, out, ...only] = process.argv;
+const { chromium } = createRequire(import.meta.url)(playwright);
+/** For each course: the tee the golfer plays from, the green shown on its page, and which of the two views of it. */
+const SHOTS = { dam9: [6, 6, 'high'], 'unm-north': [7, 7, 'low'], sandia: [9, 18, 'low'], cochiti: [7, 18, 'high'], augusta: [12, 12, 'low'] };
+// Places are metres to the right, up and forward of the tee or green, looking down the hole.
+const VIEWS = { low: { at: [14, 7, -62], look: [2, -1, 5], fov: 40 }, high: { at: [-34, 16, 50], look: [-4, -6, -60], fov: 46 } };
+const GOLFER = { at: [-0.9, 0.7, -4.4], look: [-7, 3.2, 30], fov: 36, swing: 1.75, focus: 5 };
+const GOLFER_TALL = { at: [-0.55, 0.75, -6], look: [-2.8, -1.2, 30], fov: 46, swing: 1.75, focus: 6.5 };
+
+function shoot(s) {
+  const { view: v, course: c, game: g } = window.golf;
+  c.play(s.hole); v.movePin();
+  const h = c.hole, tee = h.tees[0], from = s.swing ? tee : h.centre, before = h.line[h.line.length - 2];
+  const a = s.swing ? h.heading(tee) : Math.atan2(h.centre.x - before.x, before.z - h.centre.z), fx = Math.sin(a), fz = -Math.cos(a), y = c.height(from.x, from.z);
+  const place = ([r, u, f]) => [from.x + fx * f - fz * r, y + u, from.z + fz * f + fx * r];
+  const cam = v.camera, [x, up, z] = place(s.at); cam.clearViewOffset(); cam.fov = s.fov; cam.position.set(x, Math.max(up, c.height(x, z) + 0.3, c.waterLevel(x, z) + 0.3), z); cam.lookAt(...place(s.look)); cam.updateProjectionMatrix();
+  v.guide.group.visible = v.beads.mesh.visible = v.ball.group.visible = g.explorer.cart.group.visible = false; v.grid = 0;
+  g.golfer.group.visible = !!s.swing;
+  if (s.swing) { const club = g.debug.clubs[0]; g.golfer.cut(); g.golfer.play(0.016, club.id, club.loft, { x: tee.x, y: y + 0.0214, z: tee.z }, (a * 180) / Math.PI, 1, s.swing, 0); }
+  for (let i = 0; i < 3; i++) { v.post.lens.x = s.focus ?? 1; v.post.lens.y = s.focus ? 0.004 : 0; v.render(i ? 0.016 : 4, { windX: 2, windZ: 1 }); }
+  return document.getElementById('view').toDataURL('image/png').split(',')[1];
+}
+
+mkdirSync(out, { recursive: true });
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+for (const id of only.length ? only : Object.keys(SHOTS)) {
+  const [tee, green, kind] = SHOTS[id], page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  await page.goto(`http://localhost:4173/?manual&q=ultra&course=${id}`); await page.waitForFunction(() => window.golf && document.getElementById('menu').hidden, null, { timeout: 300000 });
+  const take = async (name, s) => { writeFileSync(`${out}/f-${id}-${name}.png`, Buffer.from(await page.evaluate(shoot, s), 'base64')); console.log(id, name); };
+  await take('golfer', { ...GOLFER, hole: tee }); await take('view', { ...VIEWS[kind], hole: green });
+  await page.setViewportSize({ width: 900, height: 1600 });
+  await take('golfer-tall', { ...GOLFER_TALL, hole: tee }); await take('view-tall', { ...VIEWS[kind], fov: 60, hole: green });
+  await page.close();
+}
+await browser.close();

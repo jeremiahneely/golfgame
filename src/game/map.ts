@@ -65,7 +65,7 @@ export class YardageMap {
     g.strokeStyle = '#141a14'; g.lineWidth = 2; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x, p.y - 15); g.stroke();
     g.fillStyle = '#d5362b'; g.beginPath(); g.moveTo(p.x, p.y - 15); g.lineTo(p.x + 10, p.y - 11.5); g.lineTo(p.x, p.y - 8); g.fill();
     g.fillStyle = '#fff'; g.strokeStyle = '#141a14'; g.lineWidth = 1.5; g.beginPath(); g.arc(b.x, b.y, 4.5, 0, 7); g.fill(); g.stroke();
-    if (marks.me) { const s = at(marks.me); g.fillStyle = '#f4c65a'; g.beginPath(); g.arc(s.x, s.y, 5.5, 0, 7); g.fill(); g.stroke(); }
+    if (marks.me) { const s = at(marks.me); g.fillStyle = '#ff5a33'; g.beginPath(); g.arc(s.x, s.y, 5.5, 0, 7); g.fill(); g.stroke(); }
   }
 
   private paintGround(v: View, close: boolean, dpr: number): void {

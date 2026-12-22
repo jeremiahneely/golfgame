@@ -28,6 +28,8 @@ export class Sound {
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : 0.85; this.master.connect(limit).connect(c.destination);
     this.file.then((f) => this.load(c, f)).catch((e: unknown) => { console.warn('Sound did not load', e); });
   }
+  /** Silences everything while the menus are up; `unlock` brings it back. */
+  pause(): void { void this.ctx?.suspend(); }
   setMuted(m: boolean): void { this.muted = m; if (this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.85, this.ctx.currentTime, 0.05); }
 
   private async load(c: AudioContext, { index, data }: SoundFile): Promise<void> {

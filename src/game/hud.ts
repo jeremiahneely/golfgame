@@ -1,14 +1,13 @@
-import './style.css';
 import { CLUBS, PUTTER, type Lie, type ShotType } from '../physics/shot';
 import { FOOT, YARD } from '../physics/types';
 import type { Decision } from './caddie';
 import type { SwingPad } from './swing';
+import { arrows } from '../menu/parts';
 
 const ICONS = {
   book: '<path d="M4 5l5-2 6 2 5-2v16l-5 2-6-2-5 2zM9 3v16M15 5v16"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
 };
-export interface Choice { label: string; hint?: string; go?: boolean; act: () => void }
 export interface HudHandlers {
   club(step: number): void; type(t: ShotType): void; shape(v: number): void; power(v: number): void; pace(v: number): void;
   nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; cart(): void;
@@ -58,6 +57,7 @@ export class Hud {
     this.hold('left', () => on.nudge(-1)); this.hold('right', () => on.nudge(1));
     const slide = (id: string, f: (v: number) => void) => this.input(id).addEventListener('input', (e) => f(Number((e.target as HTMLInputElement).value)));
     slide('power', (v) => on.power(v / 100)); slide('shape', on.shape); slide('pace', on.pace);
+    this.$.modal.addEventListener('keydown', (e) => { arrows(this.$.modal, e); });
     this.bindStick();
   }
 
@@ -143,36 +143,17 @@ export class Hud {
     this.$.cart.hidden = cart === null; if (cart) put('cart', cart);
   }
 
+  /** True while the pause screen is up, which Escape may close. */
+  get paused(): boolean { return !!this.$.modal.querySelector('.pause'); }
   get modalOpen(): boolean { return this.$.modal.childElementCount > 0; }
   close(): void { this.$.modal.replaceChildren(); }
   dialog(content: (Node | string)[]): HTMLElement {
     const shade = document.createElement('div'), d = document.createElement('div');
     shade.className = 'shade'; d.className = 'dialog'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
     d.append(...content); shade.append(d); this.$.modal.replaceChildren(shade);
+    // Keys work straight away, starting from the main button.
+    (d.querySelector<HTMLElement>('button.go') ?? d.querySelector('button'))?.focus({ preventScroll: true });
     return d;
   }
-  /** The opening screen: a title and choices laid straight over the course. */
-  home(title: string, line: string, actions: HTMLElement): void {
-    const h = el('div', '', 'home'), top = el('div', '', 'title'); top.append(el('h1', title), el('p', line)); h.append(top, actions); this.$.modal.replaceChildren(h);
-  }
   overlay(node: HTMLElement): void { this.$.modal.replaceChildren(node); }
-}
-
-export function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', className = ''): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag); if (text) e.textContent = text; if (className) e.className = className; return e;
-}
-export function buttons(choices: Choice[], className = 'buttons'): HTMLElement {
-  const box = el('div', '', className);
-  for (const c of choices) { const b = el('button', c.label, c.go ? 'go' : ''); if (c.hint) b.append(el('small', c.hint)); b.onclick = c.act; box.append(b); }
-  return box;
-}
-export function segment<T extends string>(label: string, options: [T, string][], value: T, set: (v: T) => void): HTMLElement {
-  const row = el('div', '', 'row'), seg = el('div', '', 'seg');
-  row.append(el('span', label), seg);
-  for (const [v, name] of options) {
-    const b = el('button', name); b.setAttribute('aria-pressed', String(v === value));
-    b.onclick = () => { seg.querySelectorAll('button').forEach((k) => k.setAttribute('aria-pressed', String(k === b))); set(v); };
-    seg.append(b);
-  }
-  return row;
 }
