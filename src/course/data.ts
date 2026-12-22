@@ -69,10 +69,14 @@ export interface Look {
   reeds?: boolean; birds?: boolean;
   /** Colours of the cloth and the stick in the hole, as #rrggbb. */
   flag?: string; stick?: string;
+  /** Colours of the cloth for a front, middle and back pin, where the club tells them apart that way. */
+  flags?: [string, string, string];
   /** True for a shaded creek, dark and hardly rippled. */
   stillWater?: boolean;
   /** True where the land just past the surveyed ground is dry too, not more golf course. */
   bareEdge?: boolean;
+  /** True where oak woods cover the hills: forest to the horizon, and fallen leaves and bare rock in the names of lies. */
+  forest?: boolean;
   /** Species ids for trees beyond the surveyed ground. */
   farTrees?: string[];
   /** True where bunkers have upright faces of stacked turf. */

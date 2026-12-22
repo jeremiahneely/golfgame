@@ -2,6 +2,7 @@ import {
   DirectionalLight, NoToneMapping, FogExp2, PCFShadowMap, PerspectiveCamera, LinearSRGBColorSpace, Scene, Vector3, WebGLRenderTarget, WebGLRenderer, Mesh, type Material,
 } from 'three';
 import type { Course } from '../course/course';
+import type { Pin } from '../course/data';
 import type { Hole } from '../course/hole';
 import type { Camera, Object3D } from 'three';
 import { ActorShadows } from './actorShadow';
@@ -126,11 +127,11 @@ export class WorldView {
 
   movePin(): void {
     const c = this.course;
-    const range = rangeFlags(c), colour = (h: Hole) => { const i = range.indexOf(h); return i < 0 ? h.flag : c.data.practice.range!.targets[i].green !== undefined ? undefined : FLAGS[i % FLAGS.length]; };
-    this.flag.place(c, c.pin, colour(c.hole)); this.beads.place(); this.practice.setPin(c.pin);
+    const range = rangeFlags(c), colour = (h: Hole, pin: Pin) => { const i = range.indexOf(h); return i < 0 ? h.flag ?? c.data.look?.flags?.[pin.id === 'front' ? 0 : pin.id === 'middle' ? 1 : 2] : c.data.practice.range!.targets[i].green !== undefined ? undefined : FLAGS[i % FLAGS.length]; };
+    this.flag.place(c, c.pin, colour(c.hole, c.pin)); this.beads.place(); this.practice.setPin(c.pin);
     // Nine-hole courses can share a green between two tees, which then has a single pin.
     const rest = [...c.holes, ...range].filter((h) => Math.hypot(h.centre.x - c.hole.centre.x, h.centre.z - c.hole.centre.z) > 4);
-    this.others.forEach((f, i) => { f.group.visible = i < rest.length; if (rest[i]) f.place(c, rest[i].pins[1] ?? rest[i].pins[0], colour(rest[i])); });
+    this.others.forEach((f, i) => { f.group.visible = i < rest.length; if (rest[i]) { const pin = rest[i].pins[1] ?? rest[i].pins[0]; f.place(c, pin, colour(rest[i], pin)); } });
     this.uniforms.uPin.value.set(this.course.pin.x, this.course.pin.z);
     this.lit.set(1e9, 0, 0);
   }

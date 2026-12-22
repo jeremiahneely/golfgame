@@ -57,6 +57,13 @@ if (uGrassland > 0.5) {
   crop = mix(crop, lin(62., 72., 42.), smoothstep(0.478, 0.488, max(f.x, f.y)) * 0.8 * smoothstep(0.3, 0.6, n2.g));
   c = mix(prairieColor(0.8, n1, n2, n4), crop, smoothstep(700.0, 1300.0, r));
 }
+if (uForest > 0.5) {
+  // Oak woods over the hills, crown by crown close by, with pasture and streets let into them further out.
+  float crown = smoothstep(0.3, 0.7, n4.r * 0.6 + texture2D(uNoise, p / 3.7).g * 0.4);
+  vec3 oaks = mix(lin(38., 50., 26.), lin(84., 98., 50.), crown) * (0.85 + 0.3 * n1.g);
+  vec3 open = mix(mix(lin(112., 124., 66.), lin(150., 146., 94.), n1.b), town, smoothstep(0.45, 0.6, n3.g));
+  c = mix(oaks, open, smoothstep(0.52, 0.6, n2.b * 0.55 + n3.r * 0.45) * smoothstep(300.0, 900.0, r) * 0.9);
+}
 if (uLinks > 0.5) {
   // Fife: small fields of barley, stubble and grass between hedges, dark woods, and slate roofs in the town.
   vec2 field = mat2(0.88, 0.47, -0.47, 0.88) * p / vec2(310.0, 230.0) + (n3.rg - 0.5) * 0.5, f = abs(fract(field) - 0.5), id = floor(field); float pick = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
