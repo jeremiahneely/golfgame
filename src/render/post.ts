@@ -99,7 +99,7 @@ export class Post {
         c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
         // The print: more contrast and colour than the neutral response, with a warm top and a cool foot.
-        c = pow(max(c, 0.0), vec3(1.32)) * 1.06; float m = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(vec3(0.0), m + (c - m) * 1.34);
+        c = pow(max(c, 0.0), vec3(1.32)) * 1.06; float m = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(vec3(0.0), m + (c - m) * 1.24);
         c *= mix(vec3(0.95, 0.995, 1.06), vec3(1.025, 1.0, 0.965), smoothstep(0.05, 0.7, l));
         return mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
       }

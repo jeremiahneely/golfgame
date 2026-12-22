@@ -69,7 +69,7 @@ export class Trees {
       map, alphaTest: 0.42, alphaToCoverage: true, side: DoubleSide, roughness: 0.75, color: LEAF[kind],
     });
     m.onBeforeCompile = (s) => {
-      s.uniforms.uTime = this.time;
+      s.uniforms.uTime = this.time; s.uniforms.uVein = { value: { pine: 11, oak: 8, locust: 5.5 }[kind] ?? 8 };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ao; varying float vAo; uniform float uTime;')
         .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
 vAo = ao;
@@ -77,9 +77,9 @@ vAo = ao;
 float ph = instanceMatrix[3].x + instanceMatrix[3].z;
 transformed.xz += (sin(uTime * 1.3 + ph + position.y * 0.6) * 0.5 + sin(uTime * 3.1 + position.x * 2.0 + ph)) * 0.022 * smoothstep(1.0, 9.0, position.y);
 #endif`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo; uniform float uVein;')
         // Sampled a little sharper than usual: leaves should glitter, and the four samples a pixel take care of the edges.
-        .replace('#include <map_fragment>', 'vec4 spray = texture2D(map, vMapUv, -1.3); float vein = dot(spray.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor *= vec4(spray.rgb * clamp(vein * 7.0, 0.55, 1.5), spray.a);')
+        .replace('#include <map_fragment>', `vec4 spray = texture2D(map, vMapUv, -1.3); float vein = dot(spray.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor *= vec4(spray.rgb * clamp(vein * uVein, 0.6, 1.5), spray.a);`)
         .replace('#include <alphatest_fragment>', `diffuseColor.rgb *= mix(0.34, 1.0, vAo);
 ${coverage('vMapUv * vec2(textureSize(map, 0))', '5.0', '1.5')}
 // Leaves right in front of the lens thin out, so a branch never fills the screen.
@@ -174,7 +174,7 @@ vec2 shell = textureLod(uNorm, vCard, 3.5).ba, pit = texture2D(uNorm, vCard).ba;
 float hollow = clamp((shell.x / max(shell.y, 0.05) - pit.x / max(pit.y, 0.05)) * 9.0 + 0.12, 0.0, 1.0) * smoothstep(0.05, 0.6, shell.y);
 // Edges and mips are blended with empty black, so divide the coverage back out.
 vec3 leaf = card.rgb / max(card.a, 0.05);
-diffuseColor.rgb = leaf * leaf * mix(vec3(0.80, 0.84, 0.80), vec3(1.02, 0.98, 0.80), vTint) * 0.86 * (1.0 - 0.62 * hollow);
+diffuseColor.rgb = leaf * leaf * mix(vec3(0.80, 0.84, 0.80), vec3(1.02, 0.98, 0.80), vTint) * 0.76 * (1.0 - 0.62 * hollow);
 diffuseColor.a = card.a;`)
         .replace('#include <alphatest_fragment>', coverage('vCard * vec2(textureSize(uColor, 0))', '1.0', '1.25'))
         .replace('#include <normal_fragment_begin>', /* glsl */`
