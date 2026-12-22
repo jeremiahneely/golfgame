@@ -30,7 +30,7 @@ COURSE = dict(
     ept=['https://usgs-lidar-public.s3.amazonaws.com/GA_Statewide_B8_2018/'],
     add=dict(water=_s['creeks']),
     drop=dict(water=_s['creek_spots'], building=_s['gone'] + NOT_BUILDINGS, path=_s['walks']),
-    buildings=_s['buildings'], decks=_s['decks'], trees=_s['trees'], surveyed_trees=False,   # every tree comes from the survey file
+    buildings=_s['buildings'], decks=_s['decks'], trees=_s['trees'],   # every tree comes from the survey file; see species() below
     paths=[dict(line=[(452, -503), (440, -481), (382, -375), (324, -268)], width=5.6, kind='road')],   # Magnolia Lane
     teeNames=['Masters', 'Members'], stimp=12.5,
     species=[['loblolly-a', 'loblolly-b'], ['loblolly-c'], ['magnolia'], ['hardwood-a', 'hardwood-b'], ['live-oak'], ['dogwood'], ['azalea-pink'], ['azalea-magenta'], ['azalea-white']],
@@ -61,3 +61,7 @@ HOLES = [
     dict(name='Nandina', par=4, index=14, card=(440, 370), green=(53, 249), tees=((-333, 127), (-269, 158)), line=((-110, 200),)),
     dict(name='Holly', par=4, index=10, card=(465, 385), green=(210, -93), tees=((98, 301), (101, 230)), line=((120, 40),)),
 ]
+
+
+def species(x, z, h, r, solid):
+    """The survey file already holds every tree, so the lidar search in fetch_course.py plants none."""

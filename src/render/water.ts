@@ -91,6 +91,7 @@ export class Water {
     }
   }
 
+  resize(size: number): void { this.target.setSize(size, size); }
   splash(x: number, z: number, time: number): void { this.ring.value.set(x, z, time, 1); }
 
   /** Renders the mirrored scene. Objects on layer 1 are left out. */

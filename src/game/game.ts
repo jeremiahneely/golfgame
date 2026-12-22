@@ -13,10 +13,12 @@ import type { Sound } from './audio';
 import { Caddie, type Decision, type Spot } from './caddie';
 import { CameraRig } from './camera';
 import { Explorer } from './explore';
+import { graphicsMenu, type Display } from './graphicsMenu';
 import { Hud, buttons, el, segment, type Choice } from './hud';
 import { YardageMap } from './map';
 import { holesOf, loadRound, overPar, saveRound, scorecard, type Part, type Round } from './round';
 import { DAYS, expectedStrokes, nth, rollWind, scoreName, toPar, type DayId, type WindPreset } from './rules';
+import { Scars } from './scars';
 import { SwingPad, type SwingResult, type SwingStyle } from './swing';
 
 type State = 'menu' | 'plan' | 'swing' | 'strike' | 'flight' | 'rest' | 'walk' | 'done';
@@ -24,7 +26,7 @@ export type Help = 'full' | 'numbers' | 'off';
 interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; player: string; part: Part; tee: string; day: DayId; hole: number; pin: string; wind: WindPreset; bests: Record<string, number> }
 const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', player: 'scratch', part: 'all', tee: 'middle', day: 'fair', hole: 1, pin: 'middle', wind: 'breezy', bests: {} };
 /** What the game needs from the page around it. */
-export interface Shell { signal: AbortSignal; open(course: string): void }
+export interface Shell { signal: AbortSignal; open(course: string): void; display: Display }
 interface ShotRecord { club: string; from: string; result: string; gained: number }
 
 const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', waste: 'desert', path: 'cart path', roof: 'roof', water: 'water' };
@@ -62,6 +64,7 @@ export class Game {
   private restAt = 0;
   private comment = '';
   private readonly explorer: Explorer;
+  private readonly scars: Scars;
   /** True once the golfer has been far enough from the ball that coming back means playing it. */
   private armed = false;
   private lookX = 0; private lookY = 0;
@@ -85,9 +88,11 @@ export class Game {
     this.pad = new SwingPad(this.options.swing, shell.signal);
     this.rig = new CameraRig(view.camera, course);
     this.explorer = new Explorer(course, golfer, cart, this.rig);
-    this.explorer.onStep = (s, run) => this.sound.step(s, run);
+    this.scars = new Scars(course, view);
+    this.explorer.onStep = (s, run, side) => { this.sound.step(s, run); this.scars.step(this.explorer.at, this.explorer.facing, side, s, run); };
+    this.explorer.onWheel = (...w) => this.scars.wheel(...w);
     this.explorer.onBump = (v) => this.sound.bump(v);
-    this.explorer.onKeepOff = (s) => { this.hud.toast(s === 'sand' ? 'Stuck in the sand' : 'Keep the cart off the green', s === 'sand' ? 'Reverse out.' : 'Park beside it and walk on.'); this.toastUntil = this.now + 2.5; };
+    this.explorer.onKeepOff = (s) => { this.hud.toast(s === 'sand' ? 'Ruts in the bunker' : 'Ruts in the green', s === 'sand' ? 'They stay for the round, and a ball can finish in one.' : 'They stay for the round, and putts will feel them.'); this.toastUntil = this.now + 2.5; };
     this.map = new YardageMap(course);
     this.hud = new Hud({
       club: (s) => this.changeClub(s),
@@ -170,9 +175,10 @@ export class Game {
       segment('Help from the caddie', [['full', 'Full'], ['numbers', 'Numbers'], ['off', 'None']], o.help, (v) => { o.help = v as Help; this.save(); }),
       segment('Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], o.swing, (v) => { o.swing = v as SwingStyle; this.pad.style = o.swing; this.save(); }),
       el('p', this.course.data.credits + ' Golfer: MakeHuman. Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree. Swing: MultiSenseGolf motion capture. Birdsong: National Park Service, U.S. Fish and Wildlife Service.', 'credits'),
-      buttons([{ label: 'Done', go: true, act: () => this.showStart() }]),
+      buttons([{ label: 'Graphics', act: () => this.showGraphics(() => this.showOptions()) }, { label: 'Done', go: true, act: () => this.showStart() }]),
     ]);
   }
+  private showGraphics(back: () => void): void { this.hud.dialog(graphicsMenu(this.shell.display, back)); }
 
   private showSetup(): void {
     const o = this.options;
@@ -195,6 +201,7 @@ export class Game {
   }
   private startRound(): void {
     const o = this.options, day = DAYS[o.day], turn = (this.random() * day.pins.length) | 0;
+    this.scars.clear();
     this.round = { player: o.player, part: o.part, tee: o.tee, day: o.day, pins: holesOf(this.course, o.part).map((_, i) => day.pins[(i + turn) % day.pins.length]), scores: [], ...rollWind(day.wind, this.course.data.heading, this.random) };
     saveRound(this.course, null); this.resume(this.round);
   }
@@ -393,16 +400,23 @@ export class Game {
     this.state = 'flight'; this.flightTime = 0; this.reverse = false; this.fast = false; this.hud.show(); this.hud.hideToast();
     this.view.tracer.reset();
     this.view.guide.group.visible = false;
+    if (!this.putting) { this.scars.strike(p, this.aim, this.decision.club, this.decision.type, this.decision.power + ex.power, surface); this.footing(); }
     if (this.putting) this.sound.putt(this.ball.speed, p); else this.sound.strike(this.decision.club.id, this.decision.power, surface, ex.strike, p);
   }
 
+  /** The prints a golfer leaves by standing in sand to play. */
+  private footing(): void {
+    if (this.lie.surface !== 'sand' && this.lie.surface !== 'waste') return;
+    const c = this.decision.club, s = this.golfer.stance(c.id, c.loft, this.shotStart, this.decision.aim), yaw = Math.PI / 2 - this.aim + Math.PI / 2;
+    for (const side of [1, -1]) this.scars.step({ x: s.x + Math.sin(yaw) * side * 0.21, z: s.z + Math.cos(yaw) * side * 0.21 }, s.yaw, 0, this.lie.surface, true);
+  }
   /** Distance left the way the hole is played: straight at the pin once that is on, round the corner before. */
   private playing(p: Spot): number { const c = this.course, d = Math.hypot(c.pin.x - p.x, c.pin.z - p.z); return d < 230 ? d : Math.max(d, c.hole.left(p)); }
 
   private onBallEvent(e: BallEvent): void {
     const at = { x: this.ball.pos.x, z: this.ball.pos.z };
     switch (e.kind) {
-      case 'bounce': this.sound.bounce(e.speed, e.surface, at); break;
+      case 'bounce': this.sound.bounce(e.speed, e.surface, at); this.scars.bounce(this.ball.pos, this.ball.vel, e.speed, e.surface); break;
       case 'tree': if (e.part === 'trunk') this.sound.trunk(at); else this.sound.leaves(at); break;
       case 'wall': this.sound.trunk(at); break;
       case 'pin': this.sound.pin(at); break;
@@ -427,7 +441,7 @@ export class Game {
     }
     const free = b.resting === 'path', to = free ? this.relief() : b.pos, surface = free ? 'rough' : b.resting, left = Math.hypot(this.course.pin.x - to.x, this.course.pin.z - to.z);
     if (free) b.place(to.x, to.z);
-    this.lie = free ? { ...judgeLie(this.course.surface(to.x, to.z), 0, () => 0.6), label: 'Free drop' } : judgeLie(surface, b.lastImpact, this.random);
+    this.lie = free ? { ...judgeLie(this.course.surface(to.x, to.z), 0, () => 0.6), label: 'Free drop' } : this.scars.spoil(judgeLie(surface, b.lastImpact, this.random), to);
     const gained = log(SURFACE_NAMES[surface], expectedStrokes(surface, this.playing(b.pos)));
     const away = surface === 'green' || left < 15 ? `${(left / FOOT).toFixed(left < 3 ? 1 : 0)} feet` : `${Math.round(left / YARD)} yards`;
     const title = free ? `Free drop off the path, ${away} left` : surface === 'green' ? `${away} left` : `${this.lie.label}, ${away} left`;
@@ -522,9 +536,10 @@ export class Game {
     const sprint = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.94;
     e.update(dt, idle ? { ahead: 0, right: 0, sprint: false, lookX: 0, lookY: 0 } : { ahead: Math.max(-1, Math.min(1, ahead)), right: Math.max(-1, Math.min(1, right)), sprint, lookX: this.lookX, lookY: this.lookY });
     this.lookX = this.lookY = 0; if (e.stopped) this.useCart();
-    this.sound.engine(e.driving ? e.speed : null, Math.max(0, ahead), c.surface(e.at.x, e.at.z));
+    this.sound.engine(e.driving ? e.speed : null, Math.max(0, ahead), e.ground);
     if (this.toastUntil && this.now > this.toastUntil) { this.toastUntil = 0; this.hud.hideToast(); }
     const b = this.ball.pos, d = Math.hypot(b.x - e.at.x, b.z - e.at.z);
+    if (!e.driving && this.scars.repair(e.at, 1.6)) { this.hud.toast('Pitch mark repaired'); this.toastUntil = this.now + 1.8; }
     if (d > 6) this.armed = true;
     if (this.armed && !e.driving && d < 1.7) { this.arrive(this.freshLie()); return; }
     const pin = Math.hypot(c.pin.x - e.at.x, c.pin.z - e.at.z), touch = matchMedia('(pointer: coarse)').matches;
@@ -575,6 +590,7 @@ export class Game {
       segment('Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], o.swing, (v) => { o.swing = v; this.pad.style = v; this.save(); }),
       segment('Sound', [['on', 'On'], ['off', 'Off']], o.sound, (v) => { o.sound = v; this.sound.setMuted(v === 'off'); this.save(); }),
       el('p', 'Full help adds the wind to the shot pattern, tells you what the shot plays, and draws the line of a putt. Numbers gives you distances and leaves the wind and the read to you.'),
+      buttons([{ label: 'Graphics', act: () => this.showGraphics(() => { this.hud.close(); this.showMenu(); }) }]),
       buttons([{ label: this.round ? 'Leave round' : 'Quit hole', act: () => this.quit() }, { label: 'Resume', go: true, act: () => { this.hud.close(); if (this.state === 'swing') this.startPlan(); } }]),
     ]);
   }
@@ -647,7 +663,8 @@ export class Game {
         break;
       case 'flight': {
         const speed = this.fast ? 4 : 1;
-        b.advance(dt * speed); this.flightTime += dt * speed; this.showGolfer(dt);
+        b.advance(dt * speed); if (b.mode === 'ground') this.scars.roll(b.pos, b.resting);
+        this.flightTime += dt * speed; this.showGolfer(dt);
         this.follow(dt);
         if (!b.moving) this.finishShot();
         break;
@@ -676,7 +693,7 @@ export class Game {
   }
   /** Stands the golfer over the shot being played, or the one just hit. */
   private showGolfer(dt: number): void {
-    const playing = this.state === 'plan' || this.state === 'swing' || this.state === 'strike', c = this.decision.club;
+    const playing = this.state === 'menu' || this.state === 'plan' || this.state === 'swing' || this.state === 'strike', c = this.decision.club;
     if (!playing && this.swung !== null) this.swung += dt;
     this.golfer.play(dt, c.id, c.loft, playing ? this.ball.pos : { ...this.shotStart, y: this.shotStart.y }, this.decision.aim, this.reach, this.swung, this.state === 'plan' ? 1 : 0);
   }
@@ -723,6 +740,8 @@ export class Game {
     const v = this.view, cam = v.camera, b = this.ball, onGreen = this.putting && (this.state === 'plan' || this.state === 'swing');
     const planning = this.state === 'plan' || this.state === 'swing';
     v.guide.group.visible = planning;
+    // Quiet moments get a shallow lens: the menu picture, and a putt once the eye is down on the green.
+    v.focus(this.state === 'menu' ? Math.hypot(b.pos.x - cam.position.x, b.pos.z - cam.position.z) + 2 : onGreen ? this.distance + 9 : null, 0.005);
     const read = (onGreen || (this.state === 'walk' && this.lie.surface === 'green')) && this.options.help !== 'off';
     v.beads.mesh.visible = read; v.grid = read ? 1 : 0;
     const step = dt > 0 ? 1 / dt : 0;

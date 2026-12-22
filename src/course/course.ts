@@ -2,6 +2,7 @@ import { rng, type SurfaceId, type TreeCollider, type V3, type World } from '../
 import type { CourseAsset, CourseData, PathData, Pin, Tee } from './data';
 import { Hole } from './hole';
 import { closedCurve, openCurve, fbm, mix, smoothstep, type Point } from './shapes';
+import { Wear } from './wear';
 import { Structures } from './structures';
 import { TREE_SPECS } from './treeSpecs';
 
@@ -68,6 +69,8 @@ export class Course implements World {
   readonly trees: PlacedTree[] = [];
   readonly data: CourseData;
   readonly structures: Structures;
+  /** Everything that has been done to the ground. */
+  readonly wear = new Wear(this);
   readonly holes: Hole[];
   /** The hole being played, and where its pin is today. */
   hole: Hole; pin: Pin;
