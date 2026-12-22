@@ -6,26 +6,21 @@ import type { Object3D } from 'three';
 import { ActorShadows } from './actorShadow';
 import type { Assets } from './assets';
 import { Grass } from './grass';
+import type { Settings } from './graphics';
 import { groundUniforms, terrainMaterial, type GroundUniforms } from './ground';
 import { AimGuide, BallView, Flag, SlopeBeads, Tracer, teeMarkers } from './props';
 import { Post } from './post';
+import { Debris } from './debris';
+import { Marks } from './marks';
 import { createReeds } from './reeds';
 import { createBuildings } from './buildings';
 import { createHorizon, createTown } from './scenery';
+import { Scrub } from './scrub';
 import { createSky, rippleNormals, skyEnvironment } from './sky';
 import { HAZE, HAZE_DENSITY, SUN_COLOR, SUN_INTENSITY, sunDirection } from './sun';
 import { Terrain } from './terrain';
 import { Trees } from './trees';
 import { Water } from './water';
-
-export type Quality = 'low' | 'medium' | 'high';
-/** `canvas` and `pixelRatio` are screen pixels per point: the size of the final picture, and of the scene drawn for it. */
-interface Settings { canvas: number; pixelRatio: number; occlusion: number; terrain: number; grass: number; treeRange: number; card: number; shadow: number; mirror: number; actor: number }
-const SETTINGS: Record<Quality, Settings> = {
-  low: { canvas: 3, pixelRatio: 2, occlusion: 7, terrain: 1, grass: 0.55, treeRange: 30, card: 448, shadow: 4096, mirror: 768, actor: 1024 },
-  medium: { canvas: 2, pixelRatio: 2, occlusion: 9, terrain: 0.6, grass: 0.7, treeRange: 45, card: 512, shadow: 4096, mirror: 768, actor: 1024 },
-  high: { canvas: 2, pixelRatio: 2, occlusion: 14, terrain: 0.5, grass: 1.25, treeRange: 85, card: 512, shadow: 4096, mirror: 1280, actor: 2048 },
-};
 
 /** Half the width in metres of the ground the shadow map covers. */
 const SHADOW = 115;
@@ -46,19 +41,23 @@ export class WorldView {
   readonly beads: SlopeBeads;
   readonly water: Water;
   private readonly trees: Trees;
-  private readonly grass: Grass;
+  private readonly marks: Marks;
+  private readonly scrub: Scrub;
+  /** Sand, soil and dust thrown up by clubs, balls and wheels. */
+  readonly debris: Debris;
+  private grass: Grass;
   private readonly uniforms: GroundUniforms;
   private readonly sun: Vector3;
   private readonly sky: Mesh;
-  private readonly settings: Settings;
+  private settings: Settings;
   private readonly actorShadows: ActorShadows;
   private readonly post: Post;
   private scale = 1; private frame = 0;
   private readonly reedTime = { value: 0 };
   time = 0;
 
-  constructor(canvas: HTMLCanvasElement, private readonly course: Course, private readonly assets: Assets, quality: Quality) {
-    const q = this.settings = SETTINGS[quality];
+  constructor(canvas: HTMLCanvasElement, private readonly course: Course, private readonly assets: Assets, settings: Settings) {
+    const q = this.settings = settings;
     const r = this.renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', logarithmicDepthBuffer: false, reversedDepthBuffer: true });
     // The post stage does the film response and colour encoding itself.
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping;
@@ -81,6 +80,8 @@ export class WorldView {
     this.scene.add(light, light.target);
 
     this.uniforms = groundUniforms(course, this.sun);
+    this.marks = new Marks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms);
+    this.debris = new Debris(course, 700);
     this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms), q.terrain); this.scene.add(this.terrain.group);
     this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course));
     this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
@@ -89,7 +90,8 @@ export class WorldView {
     this.ball = new BallView(course, this.sun);
     this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
     this.scene.add(this.trees.group, this.grass.group, ...this.water.meshes, this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
-    this.scene.add(createReeds(course, q.grass, this.reedTime));
+    this.scrub = new Scrub(course, q.treeRange);
+    this.scene.add(this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
     this.camera.layers.enable(1);
     this.actorShadows = new ActorShadows(this.sun, q.actor);
     this.guide.group.visible = false; this.beads.mesh.visible = false;
@@ -126,11 +128,33 @@ export class WorldView {
     const target = this.renderer.getRenderTarget(); this.renderer.setRenderTarget(this.spare); this.renderer.render(this.scene, cam); this.renderer.setRenderTarget(target);
   }
 
+  /** Switches to other picture settings while the game runs. Tree pictures keep the size they were made at. */
+  apply(next: Settings): void {
+    const was = this.settings, shadow = this.light.shadow; this.settings = next;
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, next.canvas));
+    if (next.occlusion !== was.occlusion) this.post.occlusion = next.occlusion;
+    if (next.shadow !== was.shadow) { shadow.mapSize.set(next.shadow, next.shadow); shadow.map?.dispose(); shadow.map = null; this.lit.set(1e9, 0, 0); }
+    if (next.actor !== was.actor) this.actorShadows.resize(next.actor);
+    if (next.mirror !== was.mirror) this.water.resize(next.mirror);
+    if (next.terrain !== was.terrain) this.terrain.detail(next.terrain);
+    this.trees.range = next.treeRange; this.scrub.range = next.treeRange;
+    if (next.grass !== was.grass) {
+      this.scene.remove(this.grass.group); this.grass.dispose();
+      this.grass = new Grass(this.course, this.uniforms, next.grass); this.scene.add(this.grass.group); this.actorShadows.install(this.grass.group);
+    }
+    this.last.set(1e9, 0, 0);
+  }
+  /** Focuses the lens on something `distance` metres away and blurs what lies well behind it, or with null keeps everything sharp. */
+  focus(distance: number | null, blur = 0.012): void {
+    const l = this.post.lens; if (distance === null || !this.settings.lens) { l.y = Math.max(0, l.y - 0.0008); return; }
+    l.x = l.y ? l.x + (distance - l.x) * 0.15 : distance; l.y = Math.min(blur, l.y + 0.0008);
+  }
+
   /** Frees everything on the graphics card. The textures every course shares are uploaded again by the next view. */
   dispose(): void {
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) m.dispose(); } });
     for (const t of [...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex)]) t.dispose();
-    this.renderer.dispose(); this.renderer.forceContextLoss();
+    this.marks.dispose(); this.post.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss();
   }
 
   set grid(v: number) { this.uniforms.uGrid.value = v; }
@@ -153,8 +177,11 @@ export class WorldView {
     if (this.beads.mesh.visible) this.beads.update(this.time);
     for (const f of this.others) f.update(this.time, wind.windX, wind.windZ, cam.position, pixel);
     this.terrain.update(cam, cam.position.distanceToSquared(this.last) > 400); this.last.copy(cam.position);
+    const ahead = cam.getWorldDirection(AHEAD), flat = Math.hypot(ahead.x, ahead.z) || 1; this.marks.update(this.renderer, cam.position.x, cam.position.z, ahead.x / flat, ahead.z / flat);
+    this.debris.update(dt, cam); this.scrub.update(cam.position);
     this.bakeShadows();
     this.trees.update(cam.position, this.time);
+    this.actorShadows.cloud.x = this.time * 3.1; this.actorShadows.cloud.y = this.time * 1.4;
     this.actorShadows.render(this.renderer, this.scene);
     this.grass.update(cam, cam.position, this.time, true);
     // Phones redraw the reflection every other frame.
@@ -162,3 +189,4 @@ export class WorldView {
     this.post.render(this.scene, cam, this.sun, this.time);
   }
 }
+const AHEAD = new Vector3();

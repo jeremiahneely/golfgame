@@ -13,6 +13,8 @@ type P3 = [number, number, number];
 class Faces {
   readonly pos: number[] = []; readonly nor: number[] = []; readonly col: number[] = []; readonly uv: number[] = []; readonly info: number[] = [];
   tri(a: P3, b: P3, c: P3, n: P3, color: Color, style: number, uv: [number, number][], length = 0, height = 0): void {
+    // Wound to face the way the normal does, or the far side of a double-sided face is lit from below.
+    if (dot(cross(sub(b, a), sub(c, a)), n) < 0) { [b, c] = [c, b]; uv = [uv[0], uv[2], uv[1]]; }
     for (const [i, p] of [a, b, c].entries()) { this.pos.push(...p); this.nor.push(...n); this.col.push(color.r, color.g, color.b); this.uv.push(...uv[i]); this.info.push(style, length, height); }
   }
   /** Corners run round the face; `u` metres along the first edge and `v` metres up the second. */
@@ -251,7 +253,7 @@ else if (kind == 8) {
 }
 diffuseColor.rgb = paint;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bRough;')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor * 0.5, vec3(0.09), bGlass);');
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor * 0.5, vec3(0.09), bGlass); material.specularF90 = mix(0.12, 1.0, bGlass);');
   };
   return m;
 }

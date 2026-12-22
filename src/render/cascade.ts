@@ -70,7 +70,7 @@ diffuseColor.rgb = mix(vec3(0.10, 0.17, 0.16), vec3(0.86, 0.9, 0.92), white); di
 
 /** A plume of drops thrown up from a ring of jets. */
 function spray(f: Fountain, random: () => number, flow: { value: number }): Points {
-  const n = 1400, seed = new Float32Array(n * 4), up = Math.sqrt(2 * 9.8 * f.tall), airtime = (2 * up) / 9.8;
+  const n = 3600, seed = new Float32Array(n * 4), up = Math.sqrt(2 * 9.8 * f.tall), airtime = (2 * up) / 9.8;
   for (let i = 0; i < n; i++) { const tier = i % 3 === 0 ? 1 : 0.72; seed[i * 4] = random() * 6.283; seed[i * 4 + 1] = (tier === 1 ? 0.25 : 0.75) + random() * 0.25; seed[i * 4 + 2] = random(); seed[i * 4 + 3] = tier * (0.93 + random() * 0.07); }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('seed', new BufferAttribute(seed, 4));
   const material = new ShaderMaterial({
@@ -81,13 +81,13 @@ void main() {
   float air = uAir * seed.w, t = fract(uFlow / air + seed.z) * air; vAge = t / air;
   vec3 p = vec3(cos(seed.x) * uOut * seed.y * t, uUp * seed.w * t - 4.9 * t * t, sin(seed.x) * uOut * seed.y * t);
   vec4 mvPosition = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mvPosition;
-  gl_PointSize = clamp((0.09 + 0.16 * vAge) * projectionMatrix[1][1] * 540.0 / -mvPosition.z, 1.0, 40.0);
+  gl_PointSize = clamp((0.035 + 0.06 * vAge) * projectionMatrix[1][1] * 540.0 / -mvPosition.z, 1.0, 40.0);
 #include <fog_vertex>
 }`,
     fragmentShader: /* glsl */`varying float vAge;
 #include <fog_pars_fragment>
 void main() {
-  float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(0.82, 0.87, 0.9), (1.0 - smoothstep(0.2, 1.0, d)) * mix(0.75, 0.3, vAge));
+  float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vec3(0.82, 0.87, 0.9), (1.0 - smoothstep(0.2, 1.0, d)) * mix(0.6, 0.22, vAge));
 #include <fog_fragment>
 }`,
   });

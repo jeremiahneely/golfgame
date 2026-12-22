@@ -80,10 +80,11 @@ COURSE = dict(
     extent=(-912, 981, -699, 720), cell=1.5,
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_Albuquerque_2010/'],
     sentinel='13/S/CU', aerial='NM_Alameda_20230714',
-    lots=True, paths_in=True,
+    lots=True, paths_in=True, look=dict(region='desert', bareEdge=True),
     teeNames=['Professional', 'Championship', 'Club', 'Resort', 'Forward'],
     min_tree=99,  # none from the lidar, which is older than most of the planting
-    decks=_decks(ZERO), buildings=BUILDINGS, trees=TREES, shrubs=SHRUBS,
+    # The last deck is a footbridge over the stream.
+    decks=_decks(ZERO) + [dict(line=[(-64.6, 151.6), (-65.6, 157), (-67.2, 165.8)], width=3, top=[-5.35, -5.2, -5.35], thick=.3, kind='wood', rail=1)], buildings=BUILDINGS, trees=TREES, shrubs=SHRUBS,
     add=dict(water=[[utm(356600 + (800 + x) / 2, 3898050 - (1000 + y) / 2) for x, y in ((1045, 705), (1073, 700), (1081, 740), (1064, 795), (1052, 843), (1022, 850), (1012, 812), (1030, 752))],
         # Two pools on the channel the lidar shows running from the 18th's pond to the hotel's.
         [(-35.2, 158.2), (-34.8, 161.4), (-40, 162.6), (-46, 162.2), (-50.5, 161.6), (-50.6, 159), (-45, 158), (-40, 157.4)],

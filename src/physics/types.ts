@@ -30,6 +30,8 @@ export interface World {
   treesNear(x: number, z: number): readonly TreeCollider[];
   outOfBounds(x: number, z: number): boolean;
   /** Buildings, bridges and tunnels, where the course has any. */
+  /** Ruts that a rolling ball feels. */
+  wear?: { tilt(x: number, z: number, out: { x: number; z: number }): void };
   structures?: Built;
 }
 

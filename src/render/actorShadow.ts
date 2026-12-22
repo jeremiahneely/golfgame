@@ -13,12 +13,22 @@ ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace('#
 #if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
   float actorLight = 1.0;
   #ifdef ACTOR_SHADOWS
-    actorLight = actorShadow( transpose( mat3( viewMatrix ) ) * ( - vViewPosition - viewMatrix[ 3 ].xyz ) );
+    vec3 litAt = transpose( mat3( viewMatrix ) ) * ( - vViewPosition - viewMatrix[ 3 ].xyz );
+    actorLight = actorShadow( litAt + transpose( mat3( viewMatrix ) ) * geometryNormal * 0.014 ) * cloudShade( litAt );
   #endif`).replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= actorLight;');
 
 const GLSL = /* glsl */`
 #define ACTOR_SHADOWS
 uniform sampler2D uActorMap; uniform mat4 uActorMatrix[${SLOTS}]; uniform vec4 uActorInfo[${SLOTS}];
+uniform vec4 uCloud;
+float cloudHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float cloudNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + 1.0), f.x), f.y); }
+/** Shadows of drifting clouds on the land further off. The player stays in the sun, where the shadow would only dull the picture. */
+float cloudShade(vec3 world) {
+  float far = smoothstep(uCloud.w, uCloud.w * 3.5, distance(world.xz, cameraPosition.xz)); if (far <= 0.0) return 1.0;
+  vec2 p = (world.xz + uCloud.xy) / 150.0; float n = cloudNoise(p) * 0.62 + cloudNoise(p * 2.3 + 7.0) * 0.26 + cloudNoise(p * 5.1 + 3.0) * 0.12;
+  return 1.0 - uCloud.z * far * smoothstep(0.5, 0.66, n);
+}
 float actorTap(vec2 uv, float d) { return step(d, texture2D(uActorMap, uv).r); }
 float actorShadow(vec3 world) {
   float light = 1.0;
@@ -41,14 +51,16 @@ export class ActorShadows {
   private readonly target: WebGLRenderTarget;
   private readonly slots: { object: Object3D; size: number; lift: number; camera: OrthographicCamera }[] = [];
   private readonly uniforms: Record<string, IUniform>;
+  /** Drift of the clouds in x and z, how dark their shadows are, and the distance at which they start. */
+  readonly cloud = new Vector4(0, 0, 0.62, 70);
   private readonly depth: ShaderMaterial;
   private readonly bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
-  constructor(private readonly sun: Vector3, private readonly resolution: number) {
+  constructor(private readonly sun: Vector3, private resolution: number) {
     this.target = new WebGLRenderTarget(resolution * SLOTS, resolution, { type: HalfFloatType, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter });
     this.uniforms = {
       uActorMap: { value: this.target.texture }, uActorMatrix: { value: Array.from({ length: SLOTS }, () => new Matrix4()) },
-      uActorInfo: { value: Array.from({ length: SLOTS }, () => new Vector4()) },
+      uActorInfo: { value: Array.from({ length: SLOTS }, () => new Vector4()) }, uCloud: { value: this.cloud },
     };
     // Depth goes out as plain distance along the sunlight, whatever depth convention the canvas uses.
     this.depth = new ShaderMaterial({
@@ -65,6 +77,8 @@ export class ActorShadows {
     object.traverse((o) => { if (o instanceof Mesh && o.castShadow) { o.layers.enable(layer); o.castShadow = false; } });
     this.slots.push({ object, size, lift, camera });
   }
+
+  resize(resolution: number): void { this.resolution = resolution; this.target.setSize(resolution * SLOTS, resolution); }
 
   /** Teaches every lit material in the scene to read these maps. */
   install(root: Object3D): void {
