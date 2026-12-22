@@ -1,0 +1,94 @@
+# Adding a course
+
+1. Write `tools/courses/<id>.py` with a `COURSE` dictionary and a `HOLES` list. `dam9.py` is the smallest complete example.
+2. Run `python tools/fetch_course.py <id>`. Downloads are kept in `/tmp/course-cache/<id>`; delete a file there to fetch it again.
+3. It writes `public/assets/<id>.json`, `public/assets/<id>.b64.txt` and `src/courses/<id>.json`. The picker finds the last one by itself.
+4. Play it at `?course=<id>`, and run `COURSE=<id> npm test`.
+
+Only the chosen course is downloaded by a player. A course should stay under about 6 MB in all; use a larger `cell` or a tighter `extent` if it does not.
+
+## The frame
+
+Everything is in metres. `origin` is the zero point and -z runs toward `toward`, so a point is (x to the right, z behind).
+With `lonlat=True` every point in the config is (longitude, latitude) instead; `origin`, `toward` and `extent` never change meaning.
+Heights are metres above the ground at `toward`.
+
+## COURSE
+
+| Key | Meaning |
+| --- | --- |
+| `name`, `place`, `blurb`, `order` | Shown in the picker, sorted by `order` |
+| `opening` | Number of the hole behind the opening screen |
+| `epsg` | A local projection in metres, such as UTM 13N, 26913 |
+| `origin`, `toward` | Easting and northing of the frame's zero and of a point straight ahead |
+| `extent` | Detailed ground: x min, x max, z min, z max. Beyond it is a coarse horizon |
+| `cell` | Metres between ground samples, 1 unless given |
+| `dem` | USGS elevation files (path under `StagedProducts/Elevation`, without `.tif`) or any raster path. Or define `dem(W, S, E, N)` in the config, returning rows from the north at 1 m |
+| `ept` | USGS lidar clouds, for trees and roof heights |
+| `sentinel` | Sentinel-2 tile, such as `13/S/CU`: finds where the ground is watered |
+| `aerial` | USGS US Topo map name, such as `NM_Alameda_20230714`: its photograph sharpens the turf edge. Leave out both on a course that is green everywhere |
+| `lonlat` | True when points are in degrees |
+| `add`, `drop` | Corrections to the map, by kind: `green`, `fairway`, `bunker`, `tee`, `water`, `wash`, `straw`, `waste`, `turf`. `add` takes outlines; `drop` takes a point inside the feature, and also knows `building` and `path` |
+| `water_classes` | Mapped water to fill besides golf hazards, such as `('river', 'lake')`. A creek works best as a chain of up to about 60 short ponds, each level |
+| `bounds` | Out-of-bounds edge, when the mapped property is wrong |
+| `paths_in` | True to widen the bounds round cart paths that leave the property, such as at a road crossing. Carts can't cross the edge |
+| `paths`, `buildings`, `decks`, `trees` | More of each, in the shapes below |
+| `lots` | True to lay asphalt on mapped car parks |
+| `shrubs` | Desert brush, each `(x, z, radius)`, drawn by `src/render/scrub.ts`. Only for looks |
+| `clear` | `{hole: metres}`: keeps tree crowns that far off the opening drive |
+| `min_tree` | Shortest tree planted, 2.5 m unless given |
+| `teeNames` | Names of the tee sets, longest first. Any number; every hole needs that many tees |
+| `species`, `treeSets` | Which trees grow here, below |
+| `look` | `region` (`desert` or `woods`), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground) |
+| `stimp` | Green speed on an ordinary day, 10 unless given |
+| `credits` | Replaces the credit line when the sources differ |
+
+### Turf, desert, straw
+
+Ground is turf where `sentinel` and `aerial` show it green and desert where they show it bare. `add['turf']` outlines replace that answer: inside is turf, outside is desert.
+`add['waste']` outlines are always desert and `add['straw']` outlines are pine needles. Greens, fairways, tees and bunkers always win over all of these.
+
+### Paths
+
+`dict(line=[(x, z), ...], width=2.4, kind='cart')`. `kind` is `cart` (concrete), `dirt` or `road` (asphalt). A ball at rest on any of them gets a free drop.
+
+### Buildings
+
+Mapped buildings near the course arrive with heights measured from the lidar. Add or replace one with
+`dict(outline=[...], base=0.0, eaves=6.5, ridge=6.5, roof='flat', kind='clubhouse', wall='#c9ab84', roofColour='#8a6a55', trim='#5d4a3a')`.
+
+- `base` is the height of the ground at the walls in the frame; `eaves` and `ridge` are heights above `base`.
+- `roof` is `flat` (a parapet at the eaves) or `hip`. `kind` `shed` has no windows; anything else gets windows and a door.
+- Overlapping outlines are fine, so a stepped pueblo-style hotel is several flat blocks of different heights.
+- `hidden=True` keeps it solid without drawing it, for something the course's own scenery draws.
+- Resting on a roof is out of bounds; walls bounce balls, golfers and carts.
+
+### Bridges and tunnels
+
+The ground grid holds the **lower** surface: under a road crossing, make sure `dem` gives the level of the cart path, not of the road.
+What passes over it is a deck:
+
+`dict(line=[(x, z), (x, z)], width=11, top=[4.2, 4.3], thick=0.8, kind='road', rail=0.9, passage=dict(line=[(x, z), (x, z)], width=4))`
+
+- `top` gives the height of the deck in the frame at each point of `line`, so it can slope. `width` is measured across `line`.
+- `kind` is `road`, `grass`, `cart`, `wood` or `stone`. `rail` is the height of a parapet or railing on both sides.
+- `passage` makes it a tunnel: earth and masonry fill the space below apart from a way through along `passage['line']`, `passage['width']` across. Leave it out for a bridge that is open underneath.
+- Extend each end of `line` until `top` meets the ground, so carts can roll on and off.
+- Balls, golfers, carts and the camera all go over and under.
+
+### Trees
+
+`species` is a list of lists of ids from `src/course/treeSpecs.ts`. Each surveyed tree names a list by number (0 broadleaf, 1 evergreen, unless `species(x, z, h, r, solid)` in the config picks one) and one of its species is planted.
+The usual lists are `[['elm-a', 'elm-b', 'cottonwood'], ['pine-a', 'pine-b']]`.
+A course that adds its own list of `trees`, as Augusta does, can define `species` to return None, and the lidar search plants none.
+New species: bake them into their own `public/assets/<set>.json` and `.b64.txt`, add their sizes to `treeSpecs.ts` with `set: '<set>'`, and list the sets the course needs in `treeSets`, such as `['trees', 'pines']`.
+
+## HOLES
+
+One `dict` a hole, in playing order: `par`, `index` (stroke index), `card` (yardages, longest first), `green` (a point inside it), `tees` (a point inside each, longest first), `line` (the corners between tee and green, `[]` on a par 3) and, if it has one, `name`.
+The script prints each hole's length beside the card's; check they agree.
+
+## Landmarks
+
+A bridge with arches, a sign or anything else that belongs to one course goes in `src/courses/<id>.ts`, which exports `build(course): Object3D`. It is only downloaded with that course.
+Use `course.height(x, z)` for the ground. Give anything solid a matching `hidden` building or deck in the config.

@@ -1,0 +1,103 @@
+import type { Point } from './shapes';
+
+export interface Outline { outline: Point[]; hole?: string; colour?: string }
+
+/** One hole of the course. `green` counts into `CourseData.greens`; tees run from the longest to the shortest. */
+export interface HoleData {
+  number: number; par: number;
+  /** Difficulty rank from the scorecard: 1 is the hardest. */
+  index: number;
+  green: number; tees: Point[]; name?: string;
+  /** The way the hole is meant to be played, between the tees and the green. */
+  line: Point[];
+}
+
+/** `eaves` and `ridge` are heights above `base`. A flat roof stops at the eaves and has a parapet. */
+export interface BuildingData {
+  outline: Point[]; base: number; eaves: number; ridge: number; roof: 'flat' | 'hip'; kind: string;
+  /** Colours as #rrggbb; left out, they are picked to suit the region. */
+  wall?: string; roofColour?: string; trim?: string;
+  /** Solid but not drawn, for shapes a course's own scenery draws. */
+  hidden?: boolean;
+}
+/** A road, lawn or bridge carried over lower ground. The survey grid holds the ground underneath. */
+export interface DeckData {
+  line: Point[]; width: number;
+  /** Height of the top at each point of the line, and how thick it is. */
+  top: number[]; thick: number;
+  kind: 'road' | 'grass' | 'cart' | 'wood' | 'stone';
+  /** Height of a railing or parapet along both sides. */
+  rail?: number;
+  /** A tunnel through earth or masonry. Without it the space below is open, as under a bridge. */
+  passage?: { line: [Point, Point]; width: number };
+  hidden?: boolean;
+}
+export interface PathData { line: Point[]; width: number; kind: 'cart' | 'dirt' | 'road' }
+/** What a region looks like. Everything left out is New Mexico. */
+export interface Look {
+  region?: 'desert' | 'woods';
+  /** Sand in the bunkers, as #rrggbb. */
+  sand?: string;
+  /** False where the banks and far corners stay green. */
+  native?: boolean;
+  reeds?: boolean; birds?: boolean;
+  /** Colours of the cloth and the stick in the hole, as #rrggbb. */
+  flag?: string; stick?: string;
+  /** True for a shaded creek, dark and hardly rippled. */
+  stillWater?: boolean;
+  /** True where the land just past the surveyed ground is dry too, not more golf course. */
+  bareEdge?: boolean;
+  /** Species ids for trees beyond the surveyed ground. */
+  farTrees?: string[];
+}
+
+/** A course as written by tools/fetch_course.py, in metres in one frame that every hole shares. */
+export interface CourseData {
+  id: string; name: string; place: string;
+  /** The hole the menus offer first when playing only one; the 1st when left out. */
+  opening?: number;
+  holes: HoleData[];
+  /** Edge of the golf course; past it is out of bounds. */
+  bounds: Point[];
+  /** Height of zero above sea level; thinner air up here means longer shots. */
+  elevation: number;
+  /** Compass bearing of -z. */
+  heading: number;
+  latitude: number; longitude: number;
+  grid: { x: number; z: number; nx: number; nz: number; cell: number; scale: number };
+  horizon: { rings: number; spokes: number; r0: number; r1: number; x: number; z: number; scale: number };
+  /** Coarse map of how green the ground is, 0 bare to 255 watered turf. */
+  cover: { x: number; z: number; nx: number; nz: number; cell: number };
+  greens: Outline[]; fairways: Outline[]; bunkers: Outline[]; tees: Outline[];
+  water: { outline: Point[]; level: number }[];
+  /** The arroyo: sand and brush, with water only after a storm. */
+  washes: Point[][];
+  /** Pine needles, and extra bare ground, as outlines. */
+  straw: Point[][]; waste: Point[][];
+  paths: PathData[]; buildings: BuildingData[]; decks: DeckData[];
+  /** Names of the sets of tees, longest first. */
+  teeNames?: string[];
+  /** Lists of tree species ids; the last number of each tree picks a list. */
+  species?: string[][];
+  /** Tree model files to load, without extension. */
+  treeSets?: string[];
+  look?: Look;
+  /** Green speed on an ordinary day, in feet on the stimpmeter. */
+  stimp?: number;
+  /** x, z, height, crown radius, which list in `species`. */
+  trees: [number, number, number, number, number][];
+  /** Desert shrubs seen from the air: x, z, radius. */
+  shrubs?: [number, number, number][];
+  /** x, z, base, length, width, angle, height. */
+  town: [number, number, number, number, number, number, number][];
+  credits: string;
+}
+export interface CourseAsset { data: CourseData; heights: Int16Array; horizon: Int16Array; cover: Uint8Array }
+
+export function parseCourse(data: CourseData, bin: ArrayBuffer): CourseAsset {
+  const n = data.grid.nx * data.grid.nz, m = data.horizon.rings * data.horizon.spokes;
+  return { data, heights: new Int16Array(bin, 0, n), horizon: new Int16Array(bin, n * 2, m), cover: new Uint8Array(bin, (n + m) * 2, data.cover.nx * data.cover.nz) };
+}
+
+export interface Pin { id: string; name: string; x: number; z: number; note: string }
+export interface Tee { id: string; name: string; x: number; z: number }
