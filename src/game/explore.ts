@@ -77,6 +77,8 @@ export class Explorer {
   private fume = 0;
   /** True while a wrecked cart has to stay where it lies, because the golfer is only away for a while. */
   leave = false;
+  /** Other machines about, which neither the golfer nor the cart can go through. */
+  others: () => readonly { x: number; z: number; r: number }[] = () => [];
   private readonly frame = new Matrix4();
   private settled = false;
 
@@ -323,6 +325,7 @@ export class Explorer {
         const ox = px - t.x, oz = pz - t.z, d = Math.hypot(ox, oz) || 1, r = t.trunkRadius + 0.62;
         if (d < r) { nx += (ox / d) * (r - d); nz += (oz / d) * (r - d); if (this.hitSomething(ox / d, oz / d, 0.35, t.trunkRadius > 0)) return; }
       }
+      for (const o of this.others()) { const ox = px - o.x, oz = pz - o.z, d = Math.hypot(ox, oz) || 1, r = o.r + 0.6; if (d < r) { nx += (ox / d) * (r - d); nz += (oz / d) * (r - d); if (this.hitSomething(ox / d, oz / d)) return; } }
       const body = { x: px, y: c.y, z: pz }, wall = this.clear(body, 0.62); if (wall) { nx += body.x - px; nz += body.z - pz; if (this.hitSomething(wall.x, wall.z)) return; }
       // The edge of the property turns the cart back without hurting it.
       if (g.outOfBounds(px, pz)) { nx = c.x; nz = c.z; c.vx *= -0.2; c.vz *= -0.2; }
@@ -415,7 +418,7 @@ export class Explorer {
     if (wet(this.at.x + dx, this.at.z)) dx = 0; if (wet(this.at.x + dx, this.at.z + dz)) dz = 0;
     this.at.x += dx; this.at.z += dz;
     for (const t of c.treesNear(this.at.x, this.at.z)) this.keepOut(t.x, t.z, t.trunkRadius + 0.32);
-    this.keepOut(c.pin.x, c.pin.z, 0.25);
+    this.keepOut(c.pin.x, c.pin.z, 0.25); for (const o of this.others()) this.keepOut(o.x, o.z, o.r + 0.3);
     // Around the cart, which is a box.
     const q = this.car, sin = Math.sin(q.yaw), cos = Math.cos(q.yaw), rx = this.at.x - q.x, rz = this.at.z - q.z, side = rx * cos - rz * sin, end = rx * sin + rz * cos, W = 0.95, L = 1.6;
     if (Math.abs(side) < W && Math.abs(end) < L) {

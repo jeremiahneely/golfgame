@@ -1,6 +1,6 @@
 import {
   BufferAttribute, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PlaneGeometry, SRGBColorSpace,
+  MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Course } from '../course/course';
@@ -19,6 +19,8 @@ export class PracticeGround {
   private readonly balls: InstancedMesh;
   private readonly pins: { at: Pin[]; meshes: InstancedMesh[] };
   private spent = 0; private readonly fixed: number;
+  /** How many of the first balls sit in baskets, and where the others were lying to begin with. */
+  private baskets = 0; private lies: [number, number, number][] = [];
 
   constructor(private readonly course: Course) {
     const line = rangeLine(course), spots: [number, number, number][] = [], random = rng(8161);
@@ -42,6 +44,7 @@ export class PracticeGround {
       });
       if (boards.length) this.group.add(numbers(boards));
       this.group.add(kit.build());
+      this.baskets = spots.length;
       for (let i = 0; i < LITTER; i++) {
         const along = 25 + (reach - 35) * random() ** 1.15, p = at(along, (random() + random() - 1) * (width * 0.5 + along * 0.1));
         if (['fairway', 'rough', 'green', 'fringe', 'waste'].includes(course.surface(...p))) spots.push([p[0], ground(p) + BALL_RADIUS * 0.7, p[1]]);
@@ -50,7 +53,7 @@ export class PracticeGround {
     // Distant balls keep a little size, or they would flicker in and out of the grass.
     const m = new MeshStandardMaterial({ color: 0xf2f1ea, roughness: 0.4 });
     m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position * clamp(distance(instanceMatrix[3].xyz, cameraPosition) / 24.0, 1.0, 3.2);'); };
-    this.balls = new InstancedMesh(new IcosahedronGeometry(BALL_RADIUS, 1), m, spots.length + OWN); this.balls.frustumCulled = false; this.fixed = spots.length;
+    this.balls = new InstancedMesh(new IcosahedronGeometry(BALL_RADIUS, 1), m, spots.length + OWN); this.balls.frustumCulled = false; this.fixed = spots.length; this.lies = spots.slice(this.baskets);
     spots.forEach((p, i) => this.balls.setMatrixAt(i, new Matrix4().setPosition(...p))); this.balls.count = spots.length; this.group.add(this.balls);
 
     // A practice green has several holes cut at once, marked by short pins. The one in play gets the real flag.
@@ -74,6 +77,17 @@ export class PracticeGround {
   leave(p: { x: number; y: number; z: number }): void {
     this.balls.setMatrixAt(this.fixed + (this.spent++ % OWN), new Matrix4().setPosition(p.x, p.y, p.z));
     this.balls.count = this.fixed + Math.min(OWN, this.spent); this.balls.instanceMatrix.needsUpdate = true;
+  }
+  private readonly gathered = new Matrix4(); private readonly lying = new Vector3();
+  /** Picks up every ball within `wide` of the middle of a line across the range at `x, z`, facing `fx, fz`. Someone else soon hits it out again somewhere further on. */
+  sweep(x: number, z: number, fx: number, fz: number, wide: number): number {
+    let n = 0;
+    for (let i = this.baskets; i < this.balls.count; i++) {
+      this.balls.getMatrixAt(i, this.gathered); const p = this.lying.setFromMatrixPosition(this.gathered), dx = p.x - x, dz = p.z - z; if (Math.abs(dx * fx + dz * fz) > 0.7 || Math.abs(dx * fz - dz * fx) > wide) continue;
+      n++; const to = i < this.fixed ? this.lies[(Math.random() * this.lies.length) | 0] : null;
+      this.balls.setMatrixAt(i, to && Math.hypot(to[0] - x, to[2] - z) > 20 ? this.gathered.makeTranslation(to[0], to[1], to[2]) : HIDDEN);
+    }
+    if (n) this.balls.instanceMatrix.needsUpdate = true; return n;
   }
   /** Picks up the player's own balls. */
   clear(): void { this.spent = 0; this.balls.count = this.fixed; }

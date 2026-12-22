@@ -12,12 +12,14 @@ import type { WorldView } from '../render/world';
 import type { Sound } from './audio';
 import { Caddie, type Decision, type Spot } from './caddie';
 import { CameraRig } from './camera';
+import { type Collector, type Collectors, type Noise } from './collectors';
 import { cause, delivery, describe, lucky, opening, taunt } from './crashes';
 import { Explorer, type Crash } from './explore';
 import type { Display } from './graphicsMenu';
 import { Hud } from './hud';
 import { YardageMap } from './map';
 import { MiniGame, loadMini, miniRecord, saveMini } from './minigolf';
+import { grumble, mood, uproar } from './operators';
 import { DRILLS, record, saveOptions, type Options } from './options';
 import { Practice } from './practice';
 import { holesOf, overPar, saveRound, scorecard, type Round } from './round';
@@ -99,7 +101,7 @@ export class Game {
   private bookOpen = false;
   private now = 0;
 
-  constructor(private readonly course: Course, private readonly view: WorldView, private readonly canvas: HTMLCanvasElement, private readonly golfer: Golfer, cart: Cart, private readonly sound: Sound, private readonly shell: Shell) {
+  constructor(private readonly course: Course, private readonly view: WorldView, private readonly canvas: HTMLCanvasElement, private readonly golfer: Golfer, cart: Cart, private readonly collectors: Collectors, private readonly sound: Sound, private readonly shell: Shell) {
     this.options = shell.options; grassNames(course);
     this.cond = { windX: 0, windZ: 0, stimp: 10, firmness: 0.5, airDensity: airDensity(course.data.elevation, 22) };
     this.caddie = new Caddie(course, this.cond, playerBy(this.options.player));
@@ -117,6 +119,8 @@ export class Game {
     this.explorer.onKnock = (v, at, solid) => this.wreckage(v, at, solid);
     this.explorer.onSplash = (x, y, z, v) => this.plunge(x, y, z, v);
     this.explorer.onFume = (x, y, z, wet) => { if (wet) { this.sound.bubble({ x, z }); view.debris.spray('water', { x, y, z }, Math.random() - 0.5, Math.random() - 0.5, 4, 0.3, 0.8, 3, 0.012); view.water.splash(x, z, view.time); } else view.debris.puff('smoke', { x, y, z }, (Math.random() - 0.5) * 0.3, 1.1, (Math.random() - 0.5) * 0.3, 0.3, 0.3, 2.2); };
+    this.explorer.others = () => collectors.solids;
+    collectors.onNoise = (n, at, c) => { this.unheard.push([n, at, c]); }; collectors.onSweep = (...a) => { view.practice.sweep(...a); };
     this.explorer.onDown = (c) => this.injure(c);
     this.explorer.onUp = () => this.getUp();
     this.map = new YardageMap(course);
@@ -150,7 +154,7 @@ export class Game {
     this.away = false;
     const o = this.options; if (o.hole > this.course.holes.length) o.hole = 1; o.tee = this.course.holes[0].tee(o.tee).id;
     if (this.course.holes.length <= 9) o.part = 'all';
-    this.pad.style = o.swing; this.swung = null; this.pending = null; this.explorer.reset(); this.hurts = start === 'practice' || start === 'round' || start === 'hole' ? [] : start.hurts ?? []; this.carts = typeof start === 'object' ? start.carts ?? 0 : 0; this.practice = this.waiting = this.mini = this.outside = null; this.hud.mini(false); this.view.practice.clear();
+    this.pad.style = o.swing; this.swung = null; this.pending = null; this.explorer.reset(); this.hurts = start === 'practice' || start === 'round' || start === 'hole' ? [] : start.hurts ?? []; this.carts = typeof start === 'object' ? start.carts ?? 0 : 0; this.practice = this.waiting = this.mini = this.outside = null; this.hud.mini(false); this.view.practice.clear(); this.collectors.reset(); this.smack = null;
     if (start === 'practice') this.startPractice(); else if (start === 'round') this.startRound(); else if (start === 'hole') this.startSingle(); else this.resume(start);
   }
 
@@ -577,11 +581,44 @@ export class Game {
     this.landing = preview.firstLanding ?? { ...preview.pos };
     this.ball = start();
     this.ball.onEvent = (e) => this.onBallEvent(e);
+    this.launch = this.ball.speed; this.smack = null;
     this.state = 'flight'; this.flightTime = 0; this.reverse = false; this.fast = false; this.hud.show(); this.hud.hideToast();
     this.view.tracer.reset();
     this.view.guide.group.visible = false;
     if (!this.putting) { this.scars.strike(p, this.aim, this.decision.club, this.decision.type, this.decision.power + ex.power, surface); this.footing(); }
     if (this.putting) this.sound.putt(this.ball.speed, p); else this.sound.strike(this.decision.club.id, this.decision.power * (this.setup ? this.decision.type.speed : 1), surface, ex.strike, p);
+  }
+
+  // -------------------------------------------------------- ball collectors
+
+  /** How fast the ball left the club, and the collector it has hit since. */
+  private launch = 0; private smack: { collector: Collector; boom: boolean; at: number; until: number; eye: Spot; aside: number } | null = null;
+  /** Noises kept until the ears are where the eye has cut to. */
+  private readonly unheard: [Noise, Spot, Collector][] = [];
+  /** Moves the ball in steps too short to pass through a collector. */
+  private fly(dt: number): void {
+    const b = this.ball; if (!this.collectors.list.length || !this.collectors.group.visible || this.putting) { b.advance(dt); return; }
+    for (let left = dt; left > 1e-6 && b.moving; left -= 1 / 240) {
+      b.advance(Math.min(left, 1 / 240)); const hit = this.collectors.strike(b, this.launch, !this.smack); if (!hit) continue;
+      const c = hit.collector, said = hit.boom ? uproar() : grumble(c.hits), long = hit.boom ? 9.5 : [3.4, 5, 7.6][mood(c.hits)], s = this.shotStart, cross = mood(c.hits);
+      // From the tee's side, unless that would show only the back of a driver who stays in the seat.
+      const tee = Math.atan2(s.x - c.at.x, s.z - c.at.z), off = Math.atan2(Math.sin(tee - c.yaw), Math.cos(tee - c.yaw)), from = hit.boom || cross === 2 ? tee : c.yaw + Math.max(-0.95, Math.min(0.95, off));
+      this.smack = { ...hit, at: this.now, until: this.now + long, eye: { x: Math.sin(from), z: Math.cos(from) }, aside: from === tee ? (Math.random() < 0.5 ? 0.45 : -0.45) : 0 };
+      this.hud.toast(said.title, said.body, true); this.view.tracer.reset(); this.rig.cut();
+    }
+  }
+  /** Watches what a hit has done from close by, on the tee's side, where the driver's anger is aimed. */
+  private watch(dt: number): boolean {
+    const k = this.smack; if (!k || this.now > k.until) return false;
+    const tall = innerWidth < innerHeight, t = this.now - k.at, c = k.collector, a = k.aside + t * 0.02, back = k.boom ? 15 - 6.5 * Math.min(1, Math.max(0, (t - 3.4) / 2.2)) : tall ? 9.4 : 7.4, dx = k.eye.x * Math.cos(a) - k.eye.z * Math.sin(a), dz = k.eye.x * Math.sin(a) + k.eye.z * Math.cos(a);
+    const face = c.face, lean = tall ? 0.6 : 0.3, close = k.boom && t > 3.4, look = close ? face : { x: c.at.x + (face.x - c.at.x) * lean, y: c.at.y + (k.boom ? Math.max(1.1, 1 + (face.y - c.at.y) * 0.45) : 1.1), z: c.at.z + (face.z - c.at.z) * lean }, from = close ? face : c.at;
+    this.rig.want(from.x + dx * back, k.boom ? 2 : 1.7, from.z + dz * back, look, tall ? 38 : 40); this.rig.update(dt, 2.2, 5); return true;
+  }
+  private hear(): void {
+    for (const [n, at, c] of this.unheard.splice(0)) switch (n) {
+      case 'clang': this.sound.cage(this.ball.speed, at); break; case 'boom': this.sound.explode(at); break; case 'honk': this.sound.honk(at); break; case 'land': this.sound.scrap(at); break;
+      case 'shout': this.sound.shout(c.blown !== null ? 2 : mood(c.hits), at, c === this.collectors.list[0] ? 1 : 0.9); break;
+    }
   }
 
   /** The prints a golfer leaves by standing in sand to play. */
@@ -629,6 +666,7 @@ export class Game {
     const gained = log(SURFACE_NAMES[surface], expectedStrokes(surface, this.playing(b.pos)));
     const away = surface === 'green' || left < 15 ? `${(left / FOOT).toFixed(left < 3 ? 1 : 0)} feet` : `${Math.round(left / YARD)} yards`;
     const title = free ? `Free drop off the path, ${away} left` : surface === 'green' ? `${away} left` : `${this.lie.label}, ${away} left`;
+    if (this.smack && this.now < this.smack.until) { this.restAt = this.smack.until; return; }
     this.hud.toast(title, `${this.comment} ${gained >= 0 ? 'Gained' : 'Lost'} ${Math.abs(gained).toFixed(2)} strokes on a tour player.`);
   }
 
@@ -639,6 +677,7 @@ export class Game {
 
   private practised(): void {
     const p = this.practice!, b = this.ball, lost = b.mode === 'water' || b.mode === 'ob';
+    if (this.smack) { p.smacked(this.smack.boom); this.fresh = false; this.restAt = Math.max(this.now + 0.4, this.smack.until); return; }
     const said = p.finish({ club: this.decision.club.name, from: this.shotStart, carry: this.landing, end: b.pos, aim: this.decision.aim, holed: b.mode === 'holed', lost });
     if (!lost && b.mode !== 'holed' && p.kind === 'range') this.view.practice.leave(b.pos);
     this.fresh = said.fresh; this.hud.toast(said.title, `${said.body} ${b.mode === 'holed' ? '' : this.comment}`.trim());
@@ -916,7 +955,7 @@ export class Game {
         break;
       case 'flight': {
         const speed = this.fast ? 4 : 1;
-        b.advance(dt * speed); if (b.mode === 'ground') this.scars.roll(b.pos, b.resting);
+        this.fly(dt * speed); if (b.mode === 'ground') this.scars.roll(b.pos, b.resting);
         this.flightTime += dt * speed; this.showGolfer(dt);
         this.follow(dt);
         if (!b.moving) this.finishShot();
@@ -931,6 +970,7 @@ export class Game {
       case 'done': this.follow(dt); this.showGolfer(dt); break;
     }
     if (this.state !== 'walk' && this.state !== 'dead') this.explorer.rest(dt);
+    const e = this.explorer; this.collectors.update(dt * (this.state === 'flight' && this.fast ? 4 : 1), this.state === 'walk' ? e.at : b.pos, this.state === 'walk' ? [e.at, e.cartAt] : [e.cartAt]);
     this.frame(dt, before);
   }
 
@@ -963,6 +1003,7 @@ export class Game {
   private distanceAtAddress = 5;
 
   private follow(dt: number): void {
+    if (this.watch(dt)) return;
     const b = this.ball, s = this.shotStart, p = b.pos;
     const total = Math.hypot(this.landing.x - s.x, this.landing.z - s.z), gone = Math.hypot(p.x - s.x, p.z - s.z);
     const dir = total > 0.5 ? { x: (this.landing.x - s.x) / total, z: (this.landing.z - s.z) / total } : { x: 0, z: -1 };
@@ -1011,7 +1052,8 @@ export class Game {
     v.beads.mesh.visible = read; v.grid = read ? 1 : 0;
     const step = dt > 0 ? 1 / dt : 0;
     v.ball.update(b.pos, { x: (b.pos.x - before.x) * step, z: (b.pos.z - before.z) * step }, dt, cam.position, cam.fov, innerHeight);
-    if (this.state === 'flight' && !this.putting) v.tracer.add(b.pos);
+    this.collectors.seenFrom(cam.position);
+    if (this.state === 'flight' && !this.putting && !this.smack) v.tracer.add(b.pos);
     if ((this.state === 'flight' || this.state === 'rest') && !this.putting) { v.tracer.opacity = this.state === 'rest' ? Math.max(0, (this.restAt - this.now) / 2.6) : 1; v.tracer.update(cam.position, 0.0011); }
     else v.tracer.reset();
 
@@ -1034,7 +1076,7 @@ export class Game {
     const from = this.state === 'walk' ? this.explorer.at : b.pos, d = Math.hypot(pin.x - from.x, pin.z - from.z);
     this.hud.tag(((this.ndc.x + 1) / 2) * innerWidth, ((1 - this.ndc.y) / 2) * innerHeight, visible && tagged && this.ndc.y < 1 - 190 / innerHeight && this.options.help !== 'off' ? (d < 25 ? `${(d / FOOT).toFixed(0)} ft` : `${Math.round(d / YARD)} yd`) : null);
     this.pointTheWay();
-    const e = cam.matrixWorld.elements; this.sound.listen(cam.position.x, cam.position.z, e[0], e[2]); this.sound.ambience(this.windMph, this.now, dt);
+    const e = cam.matrixWorld.elements; this.sound.listen(cam.position.x, cam.position.z, e[0], e[2]); this.sound.ambience(this.windMph, this.now, dt); this.hear();
   }
 
   /** Marks the ball or the next tee while the golfer is on the way to it. */

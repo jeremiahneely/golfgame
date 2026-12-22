@@ -81,6 +81,7 @@ kbd { font: inherit; font-size: 12px; opacity: .7; margin-left: 8px; } @media (h
 .toast { position: absolute; left: 50%; top: 21%; transform: translateX(-50%); text-align: center; padding: 12px 20px; max-width: min(460px, calc(100% - 24px)); width: max-content; }
 .toast b { display: block; font-size: 26px; font-weight: 800; font-stretch: 114%; line-height: 1.2; }
 .toast span { color: var(--dim); }
+.toast.low { top: auto; bottom: calc(6% + env(safe-area-inset-bottom)); }
 .walk { position: absolute; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); padding: 0 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .walk .info { text-align: center; padding: 10px 14px; margin: 0 0 0 auto; display: grid; gap: 8px; }
 .walk .info > div { display: flex; gap: 8px; justify-content: center; }

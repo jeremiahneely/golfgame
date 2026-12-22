@@ -5,12 +5,14 @@ import {
 import type { Course } from '../course/course';
 import { G } from '../physics/types';
 
-export type Stuff = 'sand' | 'soil' | 'grass' | 'dust' | 'water' | 'smoke' | 'glass' | 'paint';
+export type Stuff = 'sand' | 'soil' | 'grass' | 'dust' | 'water' | 'smoke' | 'glass' | 'paint' | 'fire';
 interface Grain { on: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; life: number; drag: number; turn: number }
-interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; grow: number; age: number; life: number; dense: number; r: number; g: number; b: number }
+interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; grow: number; age: number; life: number; dense: number; r: number; g: number; b: number;
+  /** Burning: brighter than anything in daylight, and turning to smoke as it cools. */
+  hot: boolean }
 interface Sod { mesh: Mesh; vx: number; vy: number; vz: number; sx: number; sz: number; flying: boolean }
 
-const TINT: Record<Stuff, string> = { sand: '#d9c39c', soil: '#5d432c', grass: '#5c7a30', dust: '#cbb18c', water: '#e4eef0', smoke: '#4a4a4c', glass: '#dcecee', paint: '#ebe9e1' };
+const TINT: Record<Stuff, string> = { sand: '#d9c39c', soil: '#5d432c', grass: '#5c7a30', dust: '#cbb18c', water: '#e4eef0', smoke: '#4a4a4c', glass: '#dcecee', paint: '#ebe9e1', fire: '#ff9a3c' };
 
 /** Loose stuff in the air: grains that arc and fall, puffs of dust, and the turf that comes out of a divot. */
 export class Debris {
@@ -52,7 +54,7 @@ export class Debris {
   puff(stuff: Stuff, at: { x: number; y: number; z: number }, vx: number, vy: number, vz: number, size: number, dense: number, life = 1.4): void {
     if (this.puffs.length >= PUFFS) this.puffs.shift();
     const c = this.colours[stuff];
-    this.puffs.push({ x: at.x, y: at.y, z: at.z, vx, vy, vz, size, grow: size * 1.7, age: 0, life: life * (0.7 + 0.6 * Math.random()), dense, r: c.r * 1.1, g: c.g * 1.1, b: c.b * 1.1 });
+    this.puffs.push({ x: at.x, y: at.y, z: at.z, vx, vy, vz, size, grow: size * 1.7, age: 0, life: life * (0.7 + 0.6 * Math.random()), dense, r: c.r * 1.1, g: c.g * 1.1, b: c.b * 1.1, hot: stuff === 'fire' });
   }
   /** Sends the turf from a divot tumbling. It lies where it lands. */
   sod(at: { x: number; y: number; z: number }, dx: number, dz: number, long: number, wide: number, speed: number): void {
@@ -76,7 +78,7 @@ export class Debris {
       this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true;
     } else this.mesh.count = 0;
     for (let i = this.puffs.length - 1; i >= 0; i--) { const p = this.puffs[i]; p.age += dt; if (p.age > p.life) { this.puffs.splice(i, 1); continue; } const k = Math.exp(-1.8 * dt); p.vx *= k; p.vy *= k; p.vz *= k; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.size += p.grow * dt * Math.exp(-p.age); }
-    this.puffs.forEach((p, i) => { const t = p.age / p.life; this.cloud.setMatrixAt(i, M.compose(P.set(p.x, p.y, p.z), Q.identity(), S.setScalar(p.size))); this.look.setXYZW(i, p.r, p.g, p.b, p.dense * Math.min(1, t * 8) * (1 - t) ** 1.5); });
+    this.puffs.forEach((p, i) => { const t = p.age / p.life; this.cloud.setMatrixAt(i, M.compose(P.set(p.x, p.y, p.z), Q.identity(), S.setScalar(p.size))); const heat = p.hot ? 9 * (1 - t) ** 3 : 1, ash = p.hot ? 0.05 * t : 0; this.look.setXYZW(i, p.r * heat + ash, p.g * heat * (p.hot ? 1 - 0.55 * t : 1) + ash, p.b * heat * (p.hot ? 1 - t : 1) + ash, p.dense * Math.min(1, t * 8) * (1 - t) ** 1.5); });
     this.cloud.count = this.puffs.length; if (this.puffs.length) { this.cloud.instanceMatrix.needsUpdate = true; this.look.needsUpdate = true; }
     for (const s of this.sods) if (s.flying) {
       const p = s.mesh.position; s.vy -= G * dt; p.x += s.vx * dt; p.y += s.vy * dt; p.z += s.vz * dt; s.mesh.rotation.x += s.sx * dt; s.mesh.rotation.z += s.sz * dt;
@@ -89,7 +91,7 @@ export class Debris {
     }
   }
 }
-const PUFFS = 70;
+const PUFFS = 96;
 const M = new Matrix4(), P = new Vector3(), Q = new Quaternion(), S = new Vector3(), UP = new Vector3(0, 1, 0), TINTED = new Color();
 
 /** A torn strip of turf: grass above, roots and soil below. */

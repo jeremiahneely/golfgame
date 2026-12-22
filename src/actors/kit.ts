@@ -119,7 +119,14 @@ const CAP = /* glsl */`
   diffuseColor.rgb = mix(diffuseColor.rgb, ink, max(mark, bill * (gl_FrontFacing ? 0.0 : 1.0)));
 `;
 
-export const PANELS = { shirt: SHIRT, cap: CAP, trousers: TROUSERS,
+/** A plain work shirt in the cloth's own colour, with reflective tape round the chest and the arms. */
+const WORK = /* glsl */`
+  float arm = abs(p.x), sleeve = smoothstep(0.231, 0.257, arm), hem = dot(vec2(arm, -p.y) - vec2(0.215, -1.492), vec2(0.65, 0.76));
+  float tape = max((1.0 - sleeve) * stripe(p.y - 1.2, 0.02), sleeve * stripe(hem - 0.13, 0.018)), edge = max((1.0 - sleeve) * stripe(p.y - 1.2, 0.032), sleeve * stripe(hem - 0.13, 0.03));
+  diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(0.02, 0.024, 0.03), edge), vec3(0.62, 0.65, 0.66), tape);
+`;
+
+export const PANELS = { shirt: SHIRT, work: WORK, cap: CAP, trousers: TROUSERS,
   plain: 'diffuseColor.rgb *= 1.0 + vec3(1.6, 4.2, 2.1) * stripe(vCloth.y - 0.456, 0.013);' };
 
 const GLOVE = /* glsl */`

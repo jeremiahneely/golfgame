@@ -99,6 +99,10 @@ export class Practice {
     return { title: `${feet(left)} ${kind === 'putting' ? (far(end) > far(this.pin) ? 'past' : 'short') : 'left'}`, body: done ? 'Close enough. On to a new spot.' : 'Same spot again.', fresh: done };
   }
 
+  /** Notes a ball that found a ball collector. It says nothing about the swing, so it stays out of the averages. */
+  smacked(boom: boolean): void { this.balls++; if (boom) this.wrecks++; else this.clangs++; }
+  private clangs = 0; private wrecks = 0;
+
   /** Short enough for the top of a phone. */
   get title(): string { return { range: 'Range', putting: 'Putting', chipping: 'Chipping' }[this.kind]; }
   get sub(): string {
@@ -123,6 +127,8 @@ export class Practice {
     const lines: string[] = [], { putting, chipping } = this.attempts;
     if (putting.length) lines.push(`Putting: ${putting.filter((a) => a.holed).length} of ${putting.length} holed first time.`);
     if (chipping.length) lines.push(`Chipping: ${chipping.filter((a) => a.left < CLOSE).length} of ${chipping.length} inside 6 feet first time, ${feet(mean(chipping.map((a) => a.left)))} left on average.`);
+    const { clangs, wrecks } = this, hits = [...(clangs ? [`hit ${clangs === 1 ? 'once' : clangs === 2 ? 'twice' : `${clangs} times`}`] : []), ...(wrecks ? [`${wrecks} blown up`] : [])];
+    if (hits.length) lines.push(`Ball collectors: ${hits.join(', ')}.`);
     if (lines.length) out.push(box('sofar', ...lines.map((l) => el('p', l))));
     return out;
   }

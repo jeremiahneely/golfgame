@@ -163,8 +163,8 @@ export class Hud {
   }
 
   swingHint(text: string): void { this.$.swinghint.textContent = text; }
-  toast(title: string, body = ''): void {
-    const t = this.$.toast; t.hidden = false; t.querySelector('b')!.textContent = title; t.querySelector('span')!.textContent = body;
+  toast(title: string, body = '', low = false): void {
+    const t = this.$.toast; t.hidden = false; t.classList.toggle('low', low); t.querySelector('b')!.textContent = title; t.querySelector('span')!.textContent = body;
     t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
   }
   hideToast(): void { this.$.toast.hidden = true; }
