@@ -189,7 +189,7 @@ gNormal = vec3(nt.x, 0.0, nt.y) * bump;
 gRough = mix(0.93, 1.0, turf.sand);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(gNormal, 0.0)).xyz);')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.35;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.35; material.specularF90 = 0.3;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 1.0 - 0.45 * turf.duff;')
       .replace('#include <lights_fragment_begin>', /* glsl */`#include <lights_fragment_begin>
 #if NUM_DIR_LIGHT_SHADOWS > 0

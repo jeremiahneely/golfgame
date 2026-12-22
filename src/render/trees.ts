@@ -9,8 +9,18 @@ import type { Assets, TreeKind, TreeModel } from './assets';
 
 const VIEWS = 8;
 const UP = new Vector3(0, 1, 0);
-const LEAF: Record<TreeKind, Color> = { pine: new Color(1.0, 1.05, 0.95), oak: new Color(1.25, 1.24, 1.12), locust: new Color(0.76, 0.86, 0.72) };
+const LEAF: Record<TreeKind, Color> = { pine: new Color(0.95, 1.0, 0.86), oak: new Color(0.78, 0.8, 0.72), locust: new Color(0.66, 0.72, 0.62) };
 const leafMap = (kind: TreeKind, a: Assets): Texture => (kind === 'pine' ? a.tex.leafPine : kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
+
+/**
+ * Cuts leaves out of a card. Close up the edge is crisp; once leaves shrink below a pixel, the share of the pixel they
+ * cover decides how many of its samples are kept, so far crowns stay feathery instead of closing up into solid flakes.
+ */
+const coverage = (texels: string, fill: string): string => /* glsl */`
+vec2 perPixel = fwidth(${texels}); float small = smoothstep(0.9, 2.6, max(perPixel.x, perPixel.y));
+float grit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+diffuseColor.a = mix(smoothstep(0.42, 0.42 + max(fwidth(diffuseColor.a), 0.02), diffuseColor.a), clamp(diffuseColor.a * ${fill} + (grit - 0.5) * 0.24, 0.0, 1.0), small);
+if (diffuseColor.a < 0.06) discard;`;
 
 /** Full models close to the camera, pre-rendered cards beyond. */
 export class Trees {
@@ -65,19 +75,19 @@ float ph = instanceMatrix[3].x + instanceMatrix[3].z;
 transformed.xz += (sin(uTime * 1.3 + ph + position.y * 0.6) * 0.5 + sin(uTime * 3.1 + position.x * 2.0 + ph)) * 0.022 * smoothstep(1.0, 9.0, position.y);
 #endif`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo;')
-        // Coverage shrinks in small mips, which would thin the crown with distance.
-        .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 + 0.13 * max(0.0, 0.5 * log2(max(dot(dFdx(vMapUv * 1024.0), dFdx(vMapUv * 1024.0)), 1.0)));
-diffuseColor.rgb *= mix(0.42, 0.92, vAo);\n#include <alphatest_fragment>
+        .replace('#include <alphatest_fragment>', `diffuseColor.rgb *= mix(0.34, 1.0, vAo);
+${coverage('vMapUv * vec2(textureSize(map, 0))', '1.45')}
 // Leaves right in front of the lens thin out, so a branch never fills the screen.
-if (smoothstep(1.4, 4.0, length(vViewPosition)) < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;`)
+if (smoothstep(1.4, 4.0, length(vViewPosition)) < grit) discard;`)
         // Shade both sides of a card alike: the normal already describes the crown.
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.45; material.specularF90 = 0.25;')
         .replace('#include <aomap_fragment>', /* glsl */`
 reflectedLight.indirectDiffuse *= vAo; reflectedLight.indirectSpecular *= vAo * 0.4;
 #if NUM_DIR_LIGHTS > 0
 // Sun coming through the leaves.
 float through = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 3.0);
-reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directionalLights[0].color * (0.05 + 0.45 * through) * vAo * RECIPROCAL_PI;
+reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * directLight.color * (0.10 + 0.55 * through) * vAo * RECIPROCAL_PI;
 #endif`);
     };
     return m;
@@ -94,8 +104,8 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directi
       side: DoubleSide, uniforms: { uMap: { value: map }, uTint: { value: tint }, uSize: { value: size } },
       vertexShader: 'attribute float ao; varying vec2 vUv2; varying vec3 vN; varying float vAo, vDeep; void main(){ vUv2=uv; vDeep=-(modelViewMatrix*vec4(position,1.0)).z; vN=normal; vAo=ao; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader: `uniform sampler2D uMap; uniform vec3 uTint; varying vec2 vUv2; varying vec3 vN; varying float vAo, vDeep; uniform float uSize;
-        void main(){ vec4 t=texture2D(uMap,vUv2); ${leaf ? 'if(t.a<0.35) discard;' : ''}
-        gl_FragColor=${mode === 'color' ? `vec4(sqrt(t.rgb*uTint*(${leaf ? 'mix(0.42,0.95,vAo)' : '0.6'})),1.0)` : 'vec4(normalize(vN).xy*0.5+0.5, clamp((60.0-vDeep)/uSize+0.5,0.004,1.0), 1.0)'}; }`,
+        void main(){ vec4 t=texture2D(uMap,vUv2,-1.0); ${leaf ? 'if(t.a<0.4) discard;' : ''}
+        gl_FragColor=${mode === 'color' ? `vec4(sqrt(t.rgb*uTint*(${leaf ? 'mix(0.34,1.0,vAo)' : '0.6'})),1.0)` : 'vec4(normalize(vN).xy*0.5+0.5, clamp((60.0-vDeep)/uSize+0.5,0.004,1.0), 1.0)'}; }`,
     });
     const scene = new Scene();
     const camera = new OrthographicCamera(-0.5, 0.5, 1, 0, 0.1, 200);
@@ -152,11 +162,15 @@ float facing = view * ${((Math.PI * 2) / VIEWS).toFixed(6)} + aCard.w; vTo = vec
         .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(transformed + to * aCard.x * 0.3, 1.0);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uColor, uNorm; uniform mat4 uSunView; varying vec2 vCard; varying vec3 vSide, vTo, vFoot; varying float vTint, vSpin, vWide;')
         .replace('#include <map_fragment>', /* glsl */`
-vec4 card = texture2D(uColor, vCard);
+vec4 card = texture2D(uColor, vCard, -0.6);
+// Pits between boughs sit deeper than the crown around them, and hold less light.
+vec2 shell = textureLod(uNorm, vCard, 3.5).ba, pit = texture2D(uNorm, vCard).ba;
+float hollow = clamp((shell.x / max(shell.y, 0.05) - pit.x / max(pit.y, 0.05)) * 9.0 + 0.12, 0.0, 1.0) * smoothstep(0.05, 0.6, shell.y);
 // Edges and mips are blended with empty black, so divide the coverage back out.
 vec3 leaf = card.rgb / max(card.a, 0.05);
-diffuseColor.rgb = leaf * leaf * mix(vec3(0.74, 0.78, 0.74), vec3(1.08, 1.0, 0.86), vTint);
+diffuseColor.rgb = leaf * leaf * mix(vec3(0.80, 0.84, 0.80), vec3(1.02, 0.98, 0.80), vTint) * 0.86 * (1.0 - 0.62 * hollow);
 diffuseColor.a = card.a;`)
+        .replace('#include <alphatest_fragment>', coverage('vCard * vec2(textureSize(uColor, 0))', '1.25'))
         .replace('#include <normal_fragment_begin>', /* glsl */`
 vec4 nt = texture2D(uNorm, vCard);
 vec3 raw = nt.xyz / max(nt.a, 0.05), on = vec3(raw.xy * 2.0 - 1.0, 0.0);
@@ -172,9 +186,10 @@ vec4 cardSun = uSunView * vec4(vFoot + vTo * (raw.z - 0.5) * vWide + sunward * 0
         .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace('vDirectionalShadowCoord[ i ]', 'cardSun').replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
 		// Trees past the edge of the shadow map shade themselves by how deep each leaf sits in the crown.
 		vec2 off = abs(cardSun.xy - 0.5); directLight.color *= mix(1.0, 0.18 + 0.62 * smoothstep(0.35, 0.75, card.a * dot(leaf, vec3(1.0))) , smoothstep(0.47, 0.5, max(off.x, off.y)));`))
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.2; material.specularF90 = 0.08;')
         .replace('#include <aomap_fragment>', `reflectedLight.indirectSpecular *= 0.3;
 float through = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 3.0);
-reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directionalLights[0].color * (0.05 + 0.4 * through) * RECIPROCAL_PI; reflectedLight.indirectDiffuse *= 1.15;`);
+reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * directLight.color * (0.08 + 0.45 * through) * (1.0 - hollow) * RECIPROCAL_PI; reflectedLight.indirectDiffuse *= 1.0 - 0.5 * hollow;`);
     };
     return m;
   }

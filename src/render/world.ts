@@ -145,6 +145,7 @@ export class WorldView {
     this.terrain.update(cam, cam.position.distanceToSquared(this.last) > 400); this.last.copy(cam.position);
     this.bakeShadows();
     this.trees.update(cam.position, this.time);
+    this.actorShadows.cloud.x = this.time * 3.1; this.actorShadows.cloud.y = this.time * 1.4;
     this.actorShadows.render(this.renderer, this.scene);
     this.grass.update(cam, cam.position, this.time, true);
     // Phones redraw the reflection every other frame.

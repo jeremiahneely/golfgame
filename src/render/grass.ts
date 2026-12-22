@@ -98,7 +98,7 @@ vec3 transformed = vec3(root.x + across.x * aBlade.x * w + lean.x, ground - 0.00
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint; varying float vUp;')
         .replace('#include <map_fragment>', 'diffuseColor.rgb = vTint * mix(0.5, 1.28, vUp);')
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.6;')
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.6; material.specularF90 = 0.4;')
         .replace('#include <aomap_fragment>', /* glsl */`
 #if NUM_DIR_LIGHTS > 0
 // Low sun shining through the blades toward the camera.

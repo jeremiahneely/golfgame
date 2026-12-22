@@ -13,8 +13,8 @@ from scipy import ndimage as nd
 CACHE = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/polyhaven')
 OUT = Path(__file__).resolve().parent.parent / 'public/assets'
 SITE = 'https://dl.polyhaven.org/file/ph-assets/'
-SKY = 'kloppenheim_06_puresky'
-SUN_AZIMUTH = 200           # must match src/render/sun.ts
+SKY = 'kloofendal_48d_partly_cloudy_puresky'
+SUN_AZIMUTH, SUN_ELEVATION = 214, 38           # must match src/render/sun.ts
 
 
 def fetch(path):
@@ -52,15 +52,18 @@ def sky():
     a = read_hdr(fetch(f'HDRIs/hdr/8k/{SKY}_8k.hdr'))
     h, w = a.shape[:2]
     y, x = np.unravel_index(nd.gaussian_filter(a.sum(2), 6).argmax(), (h, w))
-    print('sun elevation', 90 * (1 - y / h))
+    photographed = 1 - y / h
+    # Lower the sun for longer shadows by squeezing the sky toward the horizon, most of all where clouds are flattest anyway.
+    squeeze = np.log(photographed) / np.log(SUN_ELEVATION / 90)
+    print('sun elevation', 90 * photographed, 'drawn at', SUN_ELEVATION)
     a = np.roll(a, int(w * SUN_AZIMUTH / 360) - x, 1)
-    a *= .42 / np.median(a[h // 4:])
+    a *= .4 / np.median(a[h // 4:])
     # The game draws its own sun, so soften the one in the photograph.
     a = np.minimum(a, 14)
     for width, name in ((8192, 'sky-hd.webp'), (6144, 'sky.webp')):
         rows = width // 4
         v = 1 - (np.arange(rows) + .5) / rows                 # texture rows spend more on the horizon
-        at = np.clip((1 - v ** 2) * h - .5, 0, h - 1)
+        at = np.clip((1 - v ** (2 * squeeze)) * h - .5, 0, h - 1)
         i = at.astype(int)
         f = (at - i)[:, None, None]
         s = a[i] * (1 - f) + a[np.minimum(i + 1, h - 1)] * f
