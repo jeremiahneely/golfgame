@@ -1,5 +1,5 @@
 import {
-  Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, UnsignedByteType, Vector3, WebGLRenderTarget, ShaderChunk, type IUniform, type Texture, type WebGLRenderer, BufferAttribute, NearestFilter, NoBlending,
+  Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial, OrthographicCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, UnsignedByteType, Vector3, Vector4, WebGLRenderTarget, ShaderChunk, type IUniform, type WebGLProgramParametersWithUniforms, type Texture, type WebGLRenderer, BufferAttribute, NearestFilter, NoBlending,
 } from 'three';
 import type { Course, PlacedTree } from '../course/course';
 import { TREE_SPECS } from '../course/treeSpecs';
@@ -51,8 +51,11 @@ export class Trees {
   private readonly time = { value: 0 };
   private readonly last = new Vector3(1e9, 0, 0);
   private sorted = 0;
+  /** The mini golf, if there is one, and the height branches start at over it. */
+  private readonly yard: { box: Vector4; top: number } | null = null;
 
   constructor(renderer: WebGLRenderer, course: Course, assets: Assets, private readonly models: (TreeModel | undefined)[], public range: number, private readonly cell: number, private readonly shadowMatrix: IUniform<Matrix4>) {
+    if (course.mini) { const m = course.mini; this.yard = { box: new Vector4(m.minX - 4, m.minZ - 4, m.maxX + 4, m.maxZ + 4), top: Math.max(...m.lanes.map((l) => l.height(...l.data.tee))) + 3.4 }; }
     const random = rng(77);
     const place = (t: PlacedTree, far: boolean) => ({
       ...t, far, tint: random(),
@@ -72,6 +75,7 @@ export class Trees {
         map: pine ? assets.tex.barkPine : assets.tex.barkOak, normalMap: pine ? assets.tex.barkPineNormal : assets.tex.barkOakNormal,
         color: pine ? 0xb8a594 : 0xa8a29a, roughness: 1,
       }), count);
+      if (this.yard) (bark.material as MeshStandardMaterial).onBeforeCompile = (s) => this.prune(s);
       if (m.barkTint) (bark.material as MeshStandardMaterial).color.multiply(new Color(...m.barkTint));
       for (const mesh of [leaves, bark]) { mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; this.group.add(mesh); }
       this.near.push({ leaves, bark });
@@ -84,6 +88,15 @@ export class Trees {
     plane.setAttribute('aRoot', new InstancedBufferAttribute(new Float32Array(this.spots.length * 4), 4));
     this.cards.frustumCulled = false;
     this.group.add(this.cards);
+  }
+
+  /** Over a mini golf course the low branches are sawn off, up to a height people can walk and putt under. */
+  private prune(s: WebGLProgramParametersWithUniforms): void {
+    const y = this.yard; if (!y) return;
+    s.uniforms.uYard = { value: y.box };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec4 vSawn;').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec4 stands = instanceMatrix * vec4(position, 1.0); vSawn = vec4(stands.xyz, length(stands.xz - instanceMatrix[3].xz));\n#endif');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vSawn; uniform vec4 uYard;')
+      .replace('#include <clipping_planes_fragment>', `if (vSawn.y < ${y.top.toFixed(2)} && vSawn.w > 0.75 && all(greaterThan(vSawn.xz, uYard.xy)) && all(lessThan(vSawn.xz, uYard.zw))) discard;\n#include <clipping_planes_fragment>`);
   }
 
   private leafMaterial(map: Texture, color: Color): MeshStandardMaterial {
@@ -116,6 +129,7 @@ reflectedLight.indirectDiffuse *= vAo * 1.45; reflectedLight.indirectSpecular *=
 float through = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 3.0);
 reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * directLight.color * (0.10 + 0.55 * through) * vAo * RECIPROCAL_PI;
 #endif`);
+      this.prune(s);
     };
     return m;
   }

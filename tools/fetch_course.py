@@ -309,6 +309,8 @@ def clear_of_drives(x, z, r):
             if short > 0:
                 move = min(short, 3.0) * (1 if off > 0 else -1); x -= f[1] * move; z += f[0] * move; r = max(1.6, r - max(0, short - 3))
     return x, z, r
+# Nothing grows through the carpets of a mini golf course.
+carpets = shapely.union_all([shapely.Polygon(h['outline']).buffer(.35) for h in COURSE['mini']['holes']]) if 'mini' in COURSE else None
 trees = []
 ids = range(1, count + 1)
 spots = np.array(nd.center_of_mass(peaks, labels, ids)).reshape(-1, 2) * CELL + (EXTENT[2], EXTENT[0])
@@ -321,7 +323,10 @@ for (z, x), h, radius in zip(spots, tall, sizes):
     # Surveyed in March: bare broadleaf crowns let most pulses through to the grass.
     solid = (above[near] > 1.5).mean() if near else 0
     x, z, r = clear_of_drives(x, z, min(radius, 7))
+    if carpets is not None and carpets.contains(shapely.Point(x, z)): continue
     kind = config.species(x, z, h, r, solid) if hasattr(config, 'species') else int(solid > .62)
+    # An evergreen's low branches stop short of the carpets, as they would where people putt.
+    if carpets is not None and kind == 1: r = max(1.6, min(r, carpets.distance(shapely.Point(x, z)) - .4))
     if kind is not None: trees.append([round(x, 1), round(z, 1), round(h, 1), round(r, 1), kind])
 # Trees a course lists itself may come from a photograph, so keep them off the grass, the paths and the roofs.
 taken = shapely.union_all([s_['poly'].buffer(1) for k in ('green', 'tee', 'bunker') for s_ in shapes[k]] + [shapely.Polygon(p['outline']) for p in ponds] + [shapely.LineString(p['line']).buffer(p['width'] / 2 + .6) for p in paths if p['width'] != 10]
@@ -485,6 +490,13 @@ for b in COURSE.get('buildings', []):
     if 'above' in b:  # a flat top this far over the highest ground it stands on
         foot = ground(*to_utm(*np.array(b['outline']).T)) - base; b |= dict(base=round(float(foot.min()), 2), roof='flat', kind=b.get('kind', 'house')); b['eaves'] = b['ridge'] = round(float(foot.max() - foot.min()) + b.pop('above'), 2)
     buildings.append(b)
+def mini(plan):
+    """The mini golf: its concrete as one outline with holes in it, and heights in the frame."""
+    slab = shapely.union_all([shapely.Polygon(o) for o in plan['concrete']]).simplify(.02)
+    assert all(slab.contains(shapely.Polygon(h['outline'])) for h in plan['holes']), 'every carpet must lie inside the concrete'
+    assert all(shapely.Polygon(h['outline']).is_valid and shapely.Polygon(h['outline']).contains(shapely.MultiPoint([h['tee'], h['cup']]).buffer(.15)) for h in plan['holes'])
+    rings_ = [[[round(x, 2), round(z, 2)] for x, z in list(r.coords)[:-1]] for q in getattr(slab, 'geoms', [slab]) for r in (q.exterior, *q.interiors)]
+    return dict(concrete=rings_, holes=[{**h, 'level': [round(v + plan['datum'] - base, 3) for v in h['level']]} for h in plan['holes']])
 def line(points): return [[round(x, 2), round(z, 2)] for x, z in place(points)]
 decks = [{**d, 'line': line(d['line']), **({'passage': {**d['passage'], 'line': line(d['passage']['line'])}} if 'passage' in d else {})} for d in COURSE.get('decks', [])]
 
@@ -501,6 +513,7 @@ data = dict(
     cover=dict(x=EXTENT[0], z=EXTENT[2], nx=kx.shape[1], nz=kx.shape[0], cell=COVER),
     greens=out_shapes('green'), fairways=out_shapes('fairway'), bunkers=out_shapes('bunker'), tees=out_shapes('tee'),
     practice=practice(COURSE['practice']), water=ponds, washes=washes, straw=loops('straw'), waste=loops('waste'), paths=paths, buildings=buildings, decks=decks, trees=trees, town=town, **({'shrubs': shrubs} if shrubs else {}),
+    **({'mini': mini(COURSE['mini'])} if 'mini' in COURSE else {}),
     **({'prairie': dict(x=EXTENT[0], z=EXTENT[2], nx=prairie.shape[1], nz=prairie.shape[0], cell=TALL_CELL, scale=round(TALL / 255, 5))} if prairie is not None else {}),
     **{k: COURSE[k] for k in ('teeNames', 'species', 'treeSets', 'look', 'stimp', 'opening', 'windFrom') if k in COURSE},
     **({'lie': lie, 'sea': round(COURSE['sea'] - base, 2)} if lie else {}),

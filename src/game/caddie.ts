@@ -162,7 +162,7 @@ export class Caddie {
   /** True when the green is within reach of the longest club worth trying. */
   reaches(from: Spot, lie: Lie): boolean {
     const pin = this.course.pin;
-    return lie.surface === 'green' || Math.hypot(pin.x - from.x, pin.z - from.z) < this.stockCarry(this.longest(lie), SHOT_TYPES[0], 1, lie) + 12;
+    return lie.surface === 'green' || lie.surface === 'carpet' || Math.hypot(pin.x - from.x, pin.z - from.z) < this.stockCarry(this.longest(lie), SHOT_TYPES[0], 1, lie) + 12;
   }
 
   /** Where the usual line is blocked: the shot that stays in play and leaves the least of the hole, however far sideways it goes. */
@@ -197,7 +197,7 @@ export class Caddie {
       return this.prudent(most > 1.2 && !this.clips(usual, from, lie) ? usual : this.wayOut(from, lie, line) ?? usual, from, lie);
     }
     const base = { aim, shape: 0, power: 1, pace: Math.max(1, dist * 1.08) };
-    if (lie.surface === 'green' || (lie.surface === 'fringe' && dist < 14)) return { ...base, club: PUTTER, type: SHOT_TYPES[0] };
+    if (lie.surface === 'green' || lie.surface === 'carpet' || (lie.surface === 'fringe' && dist < 14)) return { ...base, club: PUTTER, type: SHOT_TYPES[0] };
     const by = (id: string) => CLUBS.find((c) => c.id === id)!;
     const fit = (club: Club, t: ShotType, goal: number, setup = t.setup): Decision => {
       let best = 1, err = Infinity;

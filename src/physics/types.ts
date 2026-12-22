@@ -4,7 +4,7 @@
  */
 export interface V3 { x: number; y: number; z: number }
 
-export type SurfaceId = 'tee' | 'green' | 'fringe' | 'fairway' | 'rough' | 'sand' | 'straw' | 'native' | 'prairie' | 'waste' | 'path' | 'roof' | 'water';
+export type SurfaceId = 'tee' | 'green' | 'fringe' | 'fairway' | 'rough' | 'sand' | 'straw' | 'native' | 'prairie' | 'waste' | 'path' | 'carpet' | 'roof' | 'water';
 
 export interface TreeCollider {
   x: number; z: number; base: number;
@@ -16,7 +16,7 @@ export interface Built {
   near(x: number, z: number): boolean;
   floor(x: number, z: number, y: number): { y: number; kind: 'roof' | 'path' | 'rough' } | null;
   ceiling(x: number, z: number, y: number): number;
-  push(x: number, z: number, y: number, r: number, out: { x: number; z: number; depth: number }): boolean;
+  push(x: number, z: number, y: number, r: number, out: { x: number; z: number; depth: number; bounce?: number }): boolean;
 }
 
 /** What the ball simulation needs to know about the world. */
@@ -26,7 +26,8 @@ export interface World {
   gradient(x: number, z: number, out: V3): void;
   surface(x: number, z: number): SurfaceId;
   waterLevel(x: number, z: number): number;
-  pin: { x: number; z: number };
+  /** `bare` is a cup with no flagstick. */
+  pin: { x: number; z: number; bare?: boolean };
   treesNear(x: number, z: number): readonly TreeCollider[];
   outOfBounds(x: number, z: number): boolean;
   /** Depth of tall grass in metres, where the course has any. */

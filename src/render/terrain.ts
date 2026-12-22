@@ -42,9 +42,9 @@ export class Terrain {
     for (let j = 0, k = 0, n = 0; j < rows; j++) for (let i = 0; i < cols; i++, k += 3, n += 4) {
       const u = Math.max(0, Math.min(cols - 3, i - 1)), v = Math.max(0, Math.min(rows - 3, j - 1)), skirt = u !== i - 1 || v !== j - 1;
       const x = tile.x + (u * w) / (cols - 3), z = tile.z + (v * d) / (rows - 3);
-      c.gradient(x, z, g);
+      c.groundGradient(x, z, g);
       const l = 127 / Math.hypot(g.x, 1, g.z);
-      pos[k] = x; pos[k + 1] = c.height(x, z) - (skirt ? SKIRT : 0); pos[k + 2] = z;
+      pos[k] = x; pos[k + 1] = c.ground(x, z) - (skirt ? SKIRT : 0); pos[k + 2] = z;
       nor[n] = -g.x * l; nor[n + 1] = l; nor[n + 2] = -g.z * l;
     }
     const index = new (total > 65535 ? Uint32Array : Uint16Array)(((cols - 1) * (rows - 1) - bent.length + bent.length * SPLIT * SPLIT) * 6); let k = 0;
@@ -59,9 +59,9 @@ export class Terrain {
       // An edge shared with a whole cell stays straight, so no gap opens along it.
       const loose = { left: split.has(cell - 1), right: split.has(cell + 1), top: split.has(cell - wide), bottom: split.has(cell + wide) };
       for (let b = 0; b <= SPLIT; b++) for (let a = 0; a <= SPLIT; a++) {
-        const u = a / SPLIT, v = b / SPLIT, x = flat(u, v, 0), z = flat(u, v, 2), n = base + b * side + a; c.gradient(x, z, g);
+        const u = a / SPLIT, v = b / SPLIT, x = flat(u, v, 0), z = flat(u, v, 2), n = base + b * side + a; c.groundGradient(x, z, g);
         const straight = (a === 0 && !loose.left) || (a === SPLIT && !loose.right) || (b === 0 && !loose.top) || (b === SPLIT && !loose.bottom), l = 127 / Math.hypot(g.x, 1, g.z);
-        pos[n * 3] = x; pos[n * 3 + 1] = straight ? flat(u, v, 1) : c.height(x, z); pos[n * 3 + 2] = z;
+        pos[n * 3] = x; pos[n * 3 + 1] = straight ? flat(u, v, 1) : c.ground(x, z); pos[n * 3 + 2] = z;
         nor[n * 4] = -g.x * l; nor[n * 4 + 1] = l; nor[n * 4 + 2] = -g.z * l;
         if (a < SPLIT && b < SPLIT) { const e = n + side; index[k++] = n; index[k++] = e; index[k++] = n + 1; index[k++] = n + 1; index[k++] = e; index[k++] = e + 1; }
       }
@@ -77,10 +77,10 @@ export class Terrain {
   /** The bunker cells of a fine tile that curve too much to be drawn as two flat triangles, numbered as the index buffer counts them. */
   private bends(tile: Tile, nx: number, nz: number, w: number, d: number): number[] {
     const c = this.course, out: number[] = [], at = new Float32Array((nx + 1) * (nz + 1)), wide = nx + 2;
-    for (let j = 0, k = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) at[k++] = c.height(tile.x + (i * w) / nx, tile.z + (j * d) / nz);
+    for (let j = 0, k = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) at[k++] = c.ground(tile.x + (i * w) / nx, tile.z + (j * d) / nz);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       if (c.fields.sand.bilinear(tile.x + ((i + 0.5) * w) / nx, tile.z + ((j + 0.5) * d) / nz) < -0.6) continue;
-      const a = j * (nx + 1) + i, middle = c.height(tile.x + ((i + 0.5) * w) / nx, tile.z + ((j + 0.5) * d) / nz);
+      const a = j * (nx + 1) + i, middle = c.ground(tile.x + ((i + 0.5) * w) / nx, tile.z + ((j + 0.5) * d) / nz);
       if (Math.abs((at[a + 1] + at[a + nx + 1]) / 2 - middle) > BEND || Math.abs((at[a] + at[a + nx + 2]) / 2 - middle) > BEND) out.push((j + 1) * wide + i + 1);
     }
     return out;

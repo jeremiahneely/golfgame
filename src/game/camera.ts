@@ -36,11 +36,19 @@ export class CameraRig {
     c.updateProjectionMatrix();
   }
 
+  /** How far behind a spot the eye can stand, up to `back`, before it is in a wall. */
+  room(from: { x: number; y: number; z: number }, fx: number, fz: number, back: number, over: number): number {
+    const b = this.course.structures, free = (d: number) => { const x = from.x - fx * d - fz * over, z = from.z - fz * d + fx * over; return !b.near(x, z) || !b.push(x, z, from.y + 1.1, 0.3, WALL); };
+    let d = back; for (let k = 1.2; k <= back; k += 0.2) if (!free(k)) { d = Math.max(1.2, k - 0.2); break; }
+    return d;
+  }
+
   /** Behind the ball, a little closer for a `short` shot, and right of the target line, so the golfer stands to the left of it and never covers it. */
   address(ball: { x: number; y: number; z: number }, aim: number, distance: number, putting: boolean, short = false): void {
     const h = (aim * Math.PI) / 180, fx = Math.sin(h), fz = -Math.cos(h);
-    const tall = this.camera.aspect < 1, back = (putting ? 3.1 : short ? 3.5 : 4.7) + (tall ? 0.7 : 0), up = putting ? 1.95 : short ? 1.7 : 1.85;
-    const over = putting ? 0.7 : tall ? 0.5 : 0.6;
+    const tall = this.camera.aspect < 1, over = putting ? 0.7 : tall ? 0.5 : 0.6, usual = (putting ? 3.1 : short ? 3.5 : 4.7) + (tall ? 0.7 : 0), back = this.room(ball, fx, fz, usual, over);
+    // With its back to a wall the eye goes up instead.
+    const up = (putting ? 1.95 : short ? 1.7 : 1.85) + (usual - back) * 0.3;
     const reach = Math.max(6, Math.min(distance, 60));
     // Turning a little to the left keeps the golfer in a narrow picture, and clear of the panel in a wide one.
     const turn = reach * (tall ? 0.085 : 0.13), tx = ball.x + fx * reach + fz * turn, tz = ball.z + fz * reach - fx * turn;
@@ -55,3 +63,4 @@ export class CameraRig {
     this.want(x, y - this.floor(x, z), z, { x: tx, y: level + this.pitch * reach, z: tz }, putting ? 46 : 48);
   }
 }
+const WALL = { x: 0, z: 0, depth: 0 };

@@ -37,10 +37,10 @@ transformed.x *= mix(0.45, 1.0, uWind);`);
     this.group.add(stick, this.cloth, cup, base, lip);
   }
   /** `colour` replaces the course's own flag. */
-  place(course: Course, p: { x: number; z: number }, colour?: string): void {
+  place(course: Course, p: { x: number; z: number; bare?: boolean }, colour?: string): void {
     const { flag = '#c92f25', stick = '#f2efe2' } = course.data.look ?? {};
     (this.cloth.material as MeshStandardMaterial).color.set(colour ?? flag); (this.stick.material as MeshStandardMaterial).color.set(stick);
-    this.group.position.set(p.x, course.height(p.x, p.z), p.z);
+    this.group.position.set(p.x, course.height(p.x, p.z), p.z); this.group.visible = !p.bare;
   }
   /** `pixel` is the size of a screen pixel at one metre, used to keep the flag visible from the tee. */
   update(time: number, windX: number, windZ: number, eye: Vector3, pixel: number): void {
@@ -250,6 +250,8 @@ const MOST = 900;
 /** Beads that run downhill across the green, quicker where it is steeper. */
 export class SlopeBeads {
   readonly mesh: InstancedMesh;
+  /** Metres a bead runs before it starts again. */
+  private travel = 1;
   private seeds: { x: number; z: number; gx: number; gz: number; s: number; phase: number }[] = [];
   constructor(private readonly course: Course) {
     const dot = new CircleGeometry(0.028, 10); dot.rotateX(-Math.PI / 2);
@@ -260,8 +262,10 @@ export class SlopeBeads {
   /** Covers the green being played to. */
   place(): void {
     const course = this.course, c = course.greenCentre, g = { x: 0, y: 0, z: 0 }; this.seeds = [];
-    for (let x = c.x - 20; x <= c.x + 20; x++) for (let z = c.z - 20; z <= c.z + 20; z++) {
-      if (this.seeds.length >= MOST || course.fields.green.bilinear(x, z) < 0.3) continue;
+    // A mini golf carpet is small, so its beads sit closer together.
+    const lane = course.pin.bare ? course.mini!.lane(course.pin.x, course.pin.z) : null, reach = lane ? 7 : 20; this.travel = lane ? 0.35 : 1; const step = lane ? 0.35 : 1;
+    for (let x = c.x - reach; x <= c.x + reach; x += step) for (let z = c.z - reach; z <= c.z + reach; z += step) {
+      if (this.seeds.length >= MOST || (lane ? lane.inside(x, z) < 0.08 : course.fields.green.bilinear(x, z) < 0.3)) continue;
       course.gradient(x, z, g);
       const s = Math.hypot(g.x, g.z);
       this.seeds.push({ x, z, gx: -g.x / (s + 1e-6), gz: -g.z / (s + 1e-6), s, phase: ((x * 7 + z * 13) % 10) / 10 });
@@ -274,7 +278,7 @@ export class SlopeBeads {
     const m = new Matrix4();
     this.seeds.forEach((s, i) => {
       const t = ((((time * (0.12 + s.s * 14) + s.phase) % 1) + 1) % 1) - 0.5;
-      const x = s.x + s.gx * t, z = s.z + s.gz * t, k = Math.min(1, (0.5 - Math.abs(t)) * 6);
+      const x = s.x + s.gx * t * this.travel, z = s.z + s.gz * t * this.travel, k = Math.min(1, (0.5 - Math.abs(t)) * 6);
       this.mesh.setMatrixAt(i, m.makeScale(k, 1, k).setPosition(x, this.course.height(x, z) + 0.012, z));
     });
     this.mesh.instanceMatrix.needsUpdate = true;

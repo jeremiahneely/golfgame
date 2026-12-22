@@ -1,5 +1,5 @@
 import type { AreaKind } from '../course/practice';
-import type { CourseInfo } from './data';
+import type { CourseInfo, MiniInfo } from './data';
 
 const NS = 'http://www.w3.org/2000/svg';
 const make = (tag: string, attrs: Record<string, string | number>): SVGElement => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v)); return e; };
@@ -23,6 +23,18 @@ export function courseMap(d: CourseInfo, holes: readonly number[], pick?: (hole:
     }
     svg.append(g);
   }
+  return svg;
+}
+
+/** The mini golf from above, with every hole numbered at its tee. */
+export function miniMap(m: MiniInfo): SVGElement {
+  const all = m.concrete.flat(), xs = all.filter((_, i) => i % 2 === 0), ys = all.filter((_, i) => i % 2 === 1), pad = 2, x0 = Math.min(...xs) - pad, y0 = Math.min(...ys) - pad, w = Math.max(...xs) + pad - x0, h = Math.max(...ys) + pad - y0;
+  const svg = make('svg', { class: 'coursemap mini', viewBox: `${x0} ${y0} ${w} ${h}`, role: 'img', 'aria-label': 'Map of the mini golf' });
+  svg.append(make('path', { class: 'slab', 'fill-rule': 'evenodd', d: m.concrete.map((p) => path(p)).join('') }), make('path', { class: 'green', d: m.holes.map((k) => path(k.carpet)).join('') }));
+  m.holes.forEach((k, i) => {
+    const g = make('g', { class: 'hole on' }), [x, y] = k.tee, t = make('text', { x, y: y + 0.62, 'font-size': 1.8, 'text-anchor': 'middle' }); t.textContent = String(i + 1);
+    g.append(make('circle', { cx: x, cy: y, r: 1.45 }), t, make('circle', { class: 'pin', cx: k.cup[0], cy: k.cup[1], r: 0.42 })); svg.append(g);
+  });
   return svg;
 }
 
