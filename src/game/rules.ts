@@ -33,6 +33,9 @@ export function expectedStrokes(surface: SurfaceId, metres: number): number {
   return lookup(TABLES.rough, yards);
 }
 
+/** What a shot was worth: the strokes it saved from where it was played to where the next one is played, less those it used, penalties included. */
+export const strokesGained = (before: number, after: number, used = 1): number => before - after - used;
+
 export type WindPreset = 'calm' | 'breezy' | 'windy';
 export type DayId = 'easy' | 'fair' | 'tough';
 export interface DaySetup { name: string; hint: string; wind: WindPreset; stimp: number; firmness: number; pins: readonly string[] }
