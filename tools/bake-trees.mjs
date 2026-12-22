@@ -1,6 +1,7 @@
 /**
  * Grows tree skeletons with EZ-Tree (MIT, Daniel Greenheck) for tools/bake-foliage.py,
  * which hangs photographed leaves on them. Run: npm run assets:trees
+ * A third argument names the set to grow: high-desert (the default) or georgia.
  */
 import { build } from 'esbuild';
 import { mkdtemp, writeFile, copyFile } from 'node:fs/promises';
@@ -11,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 
 const root = resolve(import.meta.dirname, '..');
 const src = join(root, 'node_modules/@dgreenheck/ez-tree/src/lib');
-const out = join(root, 'public/assets'), raw = process.argv[2];
+const out = join(root, 'public/assets'), raw = process.argv[2], set = process.argv[3] ?? 'high-desert';
 
 // EZ-Tree loads its textures through the DOM; the geometry does not need them.
 const bundle = join(await mkdtemp(join(tmpdir(), 'trees-')), 'ez-tree.mjs');
@@ -43,13 +44,39 @@ const broadleaf = (seed, height, o = {}) => ({
   tweak(t) { t.leaves.size = o.size ?? 3.4; t.leaves.count = 13; t.branch.children[0] = o.limbs ?? 7; t.branch.start[1] = o.start ?? 0.42; },
 });
 // Heights here must match src/course/treeSpecs.ts.
-const VARIANTS = [
+const loblolly = (seed, height, o) => ({
+  base: 'Oak Medium', kind: 'loblolly', height, seed,
+  // A straight, bare trunk under a short crown of upswept limbs.
+  tweak(t) {
+    Object.assign(t.branch.length, { 0: 62, 1: o.limb, 2: o.limb * 0.62, 3: 4.5 }); Object.assign(t.branch.radius, { 0: 1.05, 1: 0.42, 2: 0.55, 3: 0.8 });
+    Object.assign(t.branch.gnarliness, { 0: 0.012, 1: 0.14, 2: 0.16, 3: 0.1 }); Object.assign(t.branch.sections, { 0: 12, 1: 5, 2: 3, 3: 1 });
+    Object.assign(t.branch.angle, { 1: o.angle, 2: 48, 3: 40 }); Object.assign(t.branch.children, { 0: o.limbs, 1: 3, 2: 2 }); t.branch.start[1] = o.bare; t.branch.start[2] = 0.35;
+    t.branch.taper[0] = 0.8; t.branch.twist[0] = 0; t.leaves.count = 7; t.leaves.size = 3;
+  },
+});
+const shrub = (id, seed, height) => ({
+  id, base: 'Bush 1', kind: 'azalea', height, seed, tweak(t) { t.leaves.count = 4; t.branch.levels = 2; },
+});
+const SETS = { 'high-desert': [
   { id: 'pine-a', ...pine(11, { height: 14, start: 0.12, branches: 88, reach: 22, angle: 98, tufts: 17, leaf: 4 }) },
   { id: 'pine-b', ...pine(29, { height: 11, start: 0.1, branches: 80, reach: 24, angle: 104, tufts: 17, leaf: 4.4 }) },
   { id: 'elm-a', ...broadleaf(35729, 13) },
   { id: 'elm-b', ...broadleaf(812, 11, { size: 3.7 }) },
   { id: 'cottonwood', ...broadleaf(4410, 15, { limbs: 8, start: 0.34, size: 3.8 }) },
-];
+], georgia: [
+  { id: 'loblolly-a', ...loblolly(71, 30, { bare: 0.56, limbs: 19, limb: 7.6, angle: 66 }) },
+  { id: 'loblolly-b', ...loblolly(208, 27, { bare: 0.47, limbs: 22, limb: 8.4, angle: 72 }) },
+  { id: 'loblolly-c', ...loblolly(913, 20, { bare: 0.3, limbs: 25, limb: 10, angle: 70 }) },
+  { id: 'magnolia', ...broadleaf(5521, 14, { limbs: 12, start: 0.1, size: 3.4 }), kind: 'magnolia' },
+  { id: 'hardwood-a', ...broadleaf(35729, 21, { start: 0.3 }) },
+  { id: 'hardwood-b', ...broadleaf(812, 17, { limbs: 8, start: 0.26, size: 3.7 }) },
+  { id: 'live-oak', base: 'Oak Large', kind: 'oak', height: 15, seed: 40331, tweak(t) {
+    Object.assign(t.branch.length, { 0: 18, 1: 27, 2: 14 }); t.branch.angle[1] = 68; t.branch.start[1] = 0.32; t.branch.children[0] = 9; t.branch.gnarliness[1] = 0.12;
+  } },
+  { ...shrub('dogwood', 77, 6), base: 'Ash Medium', kind: 'azalea', tweak(t) { t.leaves.count = 9; t.branch.start[1] = 0.25; } },
+  shrub('azalea-pink', 5, 2), shrub('azalea-magenta', 6, 2), shrub('azalea-white', 9, 2),
+] };
+const VARIANTS = SETS[set];
 
 const chunks = []; let offset = 0; const meta = [];
 function push(typed) {
