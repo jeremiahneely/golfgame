@@ -287,7 +287,7 @@ PLAN = {'pine-a': (6200, .8, .4), 'pine-b': (5200, .72, .4), 'elm-a': (6400, .82
         'hardwood-a': (7600, 1.0, .75), 'hardwood-b': (6400, .95, .7), 'live-oak': (9500, 1.1, .75), 'dogwood': (1100, .6, .35),
         'azalea-pink': (420, .48, .1), 'azalea-magenta': (420, .48, .1), 'azalea-white': (420, .48, .1)}
 # Leaf picture and colour for kinds the engine has no texture of its own for.
-LOOK = {'loblolly': dict(leaf='leaf-loblolly', trunk='pine', tint=[1.0, 1.04, .86]), 'magnolia': dict(leaf='leaf-magnolia', trunk='oak', tint=[.5, .66, .42]),
+LOOK = {'loblolly': dict(leaf='leaf-loblolly', trunk='pine', barkTint=[1.05, 1.35, 1.6], tint=[1.0, 1.04, .86]), 'magnolia': dict(leaf='leaf-magnolia', trunk='oak', tint=[.5, .66, .42]),
         'azalea': dict(leaf='leaf-azalea', trunk='oak', tint=[.95, .92, .92])}
 FLOWER = {'dogwood': 2, 'azalea-pink': 0, 'azalea-magenta': 1, 'azalea-white': 2}
 KIND = {'elm-b': 'locust'}
