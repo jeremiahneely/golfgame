@@ -14,7 +14,7 @@ ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace('#
   float actorLight = 1.0;
   #ifdef ACTOR_SHADOWS
     vec3 litAt = transpose( mat3( viewMatrix ) ) * ( - vViewPosition - viewMatrix[ 3 ].xyz );
-    actorLight = actorShadow( litAt + transpose( mat3( viewMatrix ) ) * normalize( vNormal ) * 0.014 ) * cloudShade( litAt );
+    actorLight = actorShadow( litAt + transpose( mat3( viewMatrix ) ) * geometryNormal * 0.014 ) * cloudShade( litAt );
   #endif`).replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= actorLight;');
 
 const GLSL = /* glsl */`

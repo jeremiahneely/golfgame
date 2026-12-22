@@ -11,7 +11,8 @@ import type { Assets, TreeKind, TreeModel } from './assets';
 const VIEWS = 8;
 const UP = new Vector3(0, 1, 0);
 const LEAF: Record<TreeKind, Color> = { pine: new Color(0.95, 1.0, 0.86), oak: new Color(0.78, 0.8, 0.72), locust: new Color(0.66, 0.72, 0.62) };
-const leafMap = (kind: TreeKind, a: Assets): Texture => (kind === 'pine' ? a.tex.leafPine : kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
+const leafMap = (m: TreeModel, a: Assets): Texture => m.leaf ?? (m.kind === 'pine' ? a.tex.leafPine : m.kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
+const leafTint = (m: TreeModel): Color => (m.tint ? new Color(...m.tint) : LEAF[m.kind]);
 
 /**
  * Cuts leaves out of a card. Close up the edge is crisp; once leaves shrink below a pixel, the share of the pixel they
@@ -26,6 +27,8 @@ if (diffuseColor.a < 0.06) discard;`;
 /** Full models close to the camera, pre-rendered cards beyond. */
 export class Trees {
   readonly group = new Group();
+  /** The species on this course, which is the order of their rows in the distant pictures. */
+  private readonly kinds: number[];
   private readonly near: ({ leaves: InstancedMesh; bark: InstancedMesh } | undefined)[] = [];
   private readonly cards: InstancedMesh;
   private readonly spots: (PlacedTree & { matrix: Matrix4; tint: number; far: boolean })[];
@@ -41,12 +44,14 @@ export class Trees {
         new Vector3(t.scale * t.spread, t.scale, t.scale * t.spread)),
     });
     this.spots = [...course.trees.map((t) => place(t, false)), ...townTrees(course, assets).map((t) => place(t, true))];
+    this.kinds = [...new Set(this.spots.map((t) => t.variant))].sort((a, b) => a - b);
+    for (const k of this.kinds) if (!models[k]) throw new Error(`${TREE_SPECS[k].id} grows here, but none of the course's tree sets holds it`);
 
     models.forEach((m, i) => {
       if (!m) { this.near.push(undefined); return; }
       const count = Math.max(1, course.trees.filter((t) => t.variant === i).length);
-      const pine = m.kind === 'pine';
-      const leaves = new InstancedMesh(m.leaves, this.leafMaterial(leafMap(m.kind, assets), m.kind), count);
+      const pine = m.trunk === 'pine';
+      const leaves = new InstancedMesh(m.leaves, this.leafMaterial(leafMap(m, assets), leafTint(m)), count);
       const bark = new InstancedMesh(m.bark, new MeshStandardMaterial({
         map: pine ? assets.tex.barkPine : assets.tex.barkOak, normalMap: pine ? assets.tex.barkPineNormal : assets.tex.barkOakNormal,
         color: pine ? 0xb8a594 : 0xa8a29a, roughness: 1,
@@ -64,9 +69,9 @@ export class Trees {
     this.group.add(this.cards);
   }
 
-  private leafMaterial(map: Texture, kind: TreeKind): MeshStandardMaterial {
+  private leafMaterial(map: Texture, color: Color): MeshStandardMaterial {
     const m = new MeshStandardMaterial({
-      map, alphaTest: 0.42, alphaToCoverage: true, side: DoubleSide, roughness: 0.75, color: LEAF[kind],
+      map, alphaTest: 0.42, alphaToCoverage: true, side: DoubleSide, roughness: 0.75, color,
     });
     m.onBeforeCompile = (s) => {
       s.uniforms.uTime = this.time; s.uniforms.uVein = { value: { pine: 11, oak: 8, locust: 5.5 }[kind] ?? 8 };
@@ -101,7 +106,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
   /** Photographs each model from eight sides into two atlases: colour, and surface direction with depth. */
   private bakeCards(renderer: WebGLRenderer, assets: Assets): { color: Texture; normal: Texture } {
     const cell = this.cell;
-    const target = () => new WebGLRenderTarget(VIEWS * cell, this.models.length * cell, {
+    const target = () => new WebGLRenderTarget(VIEWS * cell, this.kinds.length * cell, {
       type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, samples: 4,
     });
     const color = target(), normal = target();
@@ -120,13 +125,12 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
       renderer.setRenderTarget(rt);
       renderer.setClearColor(0x000000, 0);
       renderer.clear();
-      this.models.forEach((m, row) => {
-        if (!m) return;
-        const pine = m.kind === 'pine';
-        const leafTint = LEAF[m.kind];
+      this.kinds.forEach((kind, row) => {
+        const m = this.models[kind]!;
+        const pine = m.trunk === 'pine';
         const parts = [
           new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56), m.height * 1.02)),
-          new Mesh(m.leaves, shader(mode, leafMap(m.kind, assets), true, leafTint, m.height * 1.02)),
+          new Mesh(m.leaves, shader(mode, leafMap(m, assets), true, leafTint(m), m.height * 1.02)),
         ];
         scene.add(...parts);
         const s = m.height * 1.02;
@@ -147,7 +151,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
   }
 
   private cardMaterial(atlas: { color: Texture; normal: Texture }): MeshStandardMaterial {
-    const rows = this.models.length;
+    const rows = this.kinds.length;
     const m = new MeshStandardMaterial({ roughness: 0.9, alphaTest: 0.4, alphaToCoverage: true });
     m.onBeforeCompile = (s) => {
       s.uniforms.uSunView = this.shadowMatrix; s.uniforms.uColor = { value: atlas.color }; s.uniforms.uNorm = { value: atlas.normal };
@@ -225,7 +229,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
         near.leaves.setColorAt(i, TINT.setRGB(k * 1.04, k, k * 0.92));
       } else {
         const h = this.models[t.variant]!.height * 1.02 * t.scale;
-        card.setXYZW(far, h * t.spread, h, t.variant, t.rotation); root.setXYZW(far, t.x, t.y, t.z, t.tint);
+        card.setXYZW(far, h * t.spread, h, this.kinds.indexOf(t.variant), t.rotation); root.setXYZW(far, t.x, t.y, t.z, t.tint);
         far++;
       }
     }

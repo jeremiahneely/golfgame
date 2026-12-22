@@ -27,6 +27,7 @@ from pyproj import Transformer
 from rasterio.transform import from_origin
 from rasterio.warp import Resampling, reproject
 from scipy import ndimage as nd
+from scipy.spatial import cKDTree
 
 ID = sys.argv[1]
 ROOT = Path(__file__).resolve().parent.parent
@@ -242,14 +243,16 @@ def clear_of_drives(x, z, r):
                 move = min(short, 3.0) * (1 if off > 0 else -1); x -= f[1] * move; z += f[0] * move; r = max(1.6, r - max(0, short - 3))
     return x, z, r
 trees = []
-for i, (r, c) in enumerate(nd.center_of_mass(peaks, labels, range(1, count + 1)), 1):
-    x, z = EXTENT[0] + c * CELL, EXTENT[2] + r * CELL
-    cells = owner == i; h = float(canopy[cells].max()) if cells.any() else 0
-    radius = math.sqrt(cells.sum() * CELL ** 2 / math.pi)
+ids = range(1, count + 1)
+spots = np.array(nd.center_of_mass(peaks, labels, ids)).reshape(-1, 2) * CELL + (EXTENT[2], EXTENT[0])
+tall, sizes = nd.maximum(canopy, owner, ids), np.sqrt(np.bincount(owner.ravel(), minlength=count + 1)[1:] * CELL ** 2 / math.pi)
+echoes = cKDTree(np.c_[pz_, px_])
+for (z, x), h, radius in zip(spots, tall, sizes):
+    h, radius = float(h), float(radius)
     if h < COURSE.get('min_tree', 2.5) or radius < .8 or shapely.contains_xy(roofs, x, z): continue
-    near = np.hypot(px_ - x, pz_ - z) < radius * .7
+    near = echoes.query_ball_point((z, x), radius * .7)
     # Surveyed in March: bare broadleaf crowns let most pulses through to the grass.
-    solid = (above[near] > 1.5).mean() if near.any() else 0
+    solid = (above[near] > 1.5).mean() if near else 0
     x, z, r = clear_of_drives(x, z, min(radius, 7))
     kind = config.species(x, z, h, r, solid) if hasattr(config, 'species') else int(solid > .62)
     if kind is not None: trees.append([round(x, 1), round(z, 1), round(h, 1), round(r, 1), kind])
@@ -327,14 +330,32 @@ if 'turf' in added:  # hand-drawn turf wins over the satellite
 def outline(p): return [[round(a, 2), round(b, 2)] for a, b in list(shapely.geometry.polygon.orient(p.simplify(.4)).exterior.coords)[:-1]]
 
 all_x, all_z = to_hole(P[:, 0], P[:, 1]); all_up = P[:, 2] - ground(P[:, 0], P[:, 1]); roof_hit = (P[:, 3] == 6)
+up_there = (all_up > 1.6) & (all_up < 25); roof_x, roof_z, roof_up = all_x[up_there], all_z[up_there], all_up[up_there]; roof_near = roof_hit[up_there]
 def measure(p):
     """Eaves and ridge above the ground, from the lidar returns inside a footprint."""
-    x0, z0, x1, z1 = p.bounds; m = (all_x > x0) & (all_x < x1) & (all_z > z0) & (all_z < z1) & (all_up > 1.6) & (all_up < 25)
+    x0, z0, x1, z1 = p.bounds; m = (roof_x > x0) & (roof_x < x1) & (roof_z > z0) & (roof_z < z1)
+    if (m & roof_near).sum() >= 60: m &= roof_near  # leaves out trees that lean over a house
     if m.sum() < 25: return None
-    q = shapely.points(all_x[m], all_z[m]); up = all_up[m]; inside = shapely.contains(p.buffer(-.4), q)
+    q = shapely.points(roof_x[m], roof_z[m]); up = roof_up[m]; inside = shapely.contains(p.buffer(-.4), q)
     if inside.sum() < 20: return None
     rim = shapely.distance(p.exterior, q); edge = inside & (rim < 1.8)
-    return float(np.percentile(up[edge] if edge.sum() > 6 else up[inside], 35)), float(np.percentile(up[inside], 94))
+    even = level(roof_x[m][inside], roof_z[m][inside], up[inside])
+    return float(np.percentile(up[edge] if edge.sum() > 6 else up[inside], 35)), float(np.percentile(up[inside], 60 if even else 94)), even
+def level(x, z, up):
+    """True when most of a roof is level, however many heights it steps between."""
+    i, j = ((z - z.min()) / 1.5).astype(int), ((x - x.min()) / 1.5).astype(int); top = np.full((i.max() + 1, j.max() + 1), np.nan)
+    order = np.argsort(up); top[i[order], j[order]] = up[order]
+    steps = np.concatenate([np.abs(np.diff(top, axis=0)).ravel(), np.abs(np.diff(top, axis=1)).ravel()]); steps = steps[np.isfinite(steps)]
+    return steps.size > 8 and float(np.median(steps)) < .16  # under about 6 degrees from one 1.5 m square to the next
+def roof_colour(p):
+    """The roof as the aerial photograph shows it, past the shade and trees at its edges."""
+    if 'aerial' not in COURSE or not extent.contains(p): return None
+    x0, z0, x1, z1 = p.bounds; x, z = np.meshgrid(np.arange(x0, x1, .7), np.arange(z0, z1, .7)); q = shapely.contains_xy(p.buffer(-1), x, z)
+    if q.sum() < 12: return None
+    e, n = to_utm(x[q], z[q]); c = np.array([nd.map_coordinates(PHOTO[..., k], [(N - n) * 2 - .5, (e - W) * 2 - .5], order=1, mode='nearest') for k in range(3)], float)
+    c = c[:, (c.sum(0) > np.percentile(c.sum(0), 35)) & (c[1] <= c[0] + 12)]
+    return None if c.shape[1] < 8 else '#%02x%02x%02x' % tuple(int(v) for v in np.median(c, axis=1).clip(40, 225))
+PHOTO = cached('photo', photo) if 'aerial' in COURSE else None
 buildings, town, known = [], [], []
 def mapped_house(r):
     for p in rings(r):
@@ -358,11 +379,12 @@ for p, h, was_mapped in found:
     q = np.array(box.exterior.coords)[:4]; a, b = q[1] - q[0], q[2] - q[1]; la, lb = np.hypot(*a), np.hypot(*b)
     e, n = to_utm(c.x, c.y)
     if near:
-        size = measure(p); eaves, ridge = size or (min(h, 3.2) if h < 6 else h - 1.5, h + .6)
+        size = measure(p); eaves, ridge, even = size or (min(h, 3.2) if h < 6 else h - 1.5, h + .6, p.area > 500); tint = roof_colour(p)
         on = extent.contains(c); foot = np.array(p.exterior.coords); base_ = float(ground(*to_utm(*foot.T)).min()) - base if on else float(terrain(np.array([e]), np.array([n]), 14)[0]) - base
         if size and ridge < 2.2: continue
-        flat = ridge - eaves < .9
-        buildings.append(dict(outline=outline(p), base=round(base_, 2), eaves=round(ridge if flat else eaves, 2), roof='flat' if flat else 'hip', ridge=round(ridge, 2), kind='house' if was_mapped else 'shed'))
+        ridge = min(ridge, eaves + .55 * shapely.maximum_inscribed_circle(p).length)  # a tree over the roof can read as a tall ridge
+        flat = even or ridge - eaves < .9
+        buildings.append(dict(outline=outline(p), base=round(base_, 2), eaves=round(ridge if flat else eaves, 2), roof='flat' if flat else 'hip', ridge=round(ridge, 2), kind='house' if was_mapped else 'shed', **({'roofColour': tint} if tint else {})))
     elif box.area >= 40:
         y = terrain(np.array([e]), np.array([n]), 14)[0] - base
         town.append([round(float(c.x), 1), round(float(c.y), 1), round(float(y), 1), round(float(la), 1), round(float(lb), 1), round(math.atan2(a[1], a[0]), 3), round(float(h), 1)])

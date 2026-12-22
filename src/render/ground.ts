@@ -6,6 +6,7 @@ import type { Course } from '../course/course';
 import { TREE_SPECS } from '../course/treeSpecs';
 import { smoothstep } from '../course/shapes';
 import type { Assets } from './assets';
+import { MARKS_GLSL } from './marks';
 
 /** Shared by the terrain and the grass blades, so blades grow out of matching turf. */
 export const GROUND_GLSL = /* glsl */`
@@ -164,6 +165,7 @@ uniform sampler2D uMown, uMownN, uRough, uRoughN, uSand, uSandN, uEarth;
 uniform vec3 uSandColor;
 uniform vec2 uPin; uniform float uGrid;
 ${GROUND_GLSL}
+${MARKS_GLSL}
 vec3 gNormal; float gRough;`)
       .replace('#include <map_fragment>', /* glsl */`
 vec2 p = vGround.xz;
@@ -202,6 +204,13 @@ float furrow = fa.b * 118.0 + texture2D(uNoise, p / 5.0).r * 14.0, raked = turf.
 sandC *= 1.0 + 0.045 * sin(furrow) * (1.0 - mid) * raked;
 sandC *= 0.92 + 0.16 * texture2D(uNoise, p / 3.1).a;
 c = mix(c, sandC, turf.sand);
+// Divots, craters, footprints and ruts: earth laid bare, turf pressed flat, old scars, and shade in the hollows.
+vec4 mk = marksAt(p); float loose = max(turf.sand, turf.waste);
+vec3 soil = mix(lin(66., 53., 38.), lin(104., 86., 63.), t1.g) * (0.5 + 1.0 * earth.b);
+c = mix(c, mix(soil, c * 0.8, loose), clamp(mk.g, 0.0, 1.0));
+c *= 1.0 - mix(0.26, 0.08, loose) * clamp(mk.b, 0.0, 1.0);
+c = mix(c, mix(lin(190., 172., 134.), lin(136., 128., 76.), turf.green) * (0.8 + 0.4 * t3.r), clamp(mk.a, 0.0, 1.0) * (1.0 - loose));
+c *= clamp(1.0 + mk.r * mix(0.34, 0.15, loose), 0.45, 1.06);
 c *= 1.0 - 0.5 * smoothstep(0.32, 0.02, abs(fa.b + 0.04)) * (1.0 - turf.sand * 0.6);
 // Damp, bare bank at the waterline.
 float bank = smoothstep(-0.75, -0.1, fa.a + (texture2D(uNoise, p / 2.3).g - 0.5) * 0.9);
@@ -216,11 +225,12 @@ diffuseColor.rgb = c;
 vec3 nt = mix(mix(texture2D(uRoughN, p / 1.6).xyz, texture2D(uMownN, p / 0.8).xyz, trim), mix(texture2D(uSandN, p / 1.6).xyz, texture2D(uSandN, p / 0.55).xyz * 0.55 + 0.225, turf.sand), max(max(turf.sand, turf.duff), turf.waste)) * 2.0 - 1.0;
 float bump = mix(0.6, 0.38, trim) * (1.0 - mid * 0.75);
 bump = mix(bump, 0.75 * (1.0 - far), max(turf.sand, turf.waste)) * (1.0 - turf.path * 0.8);
-gNormal = vec3(nt.x, 0.0, nt.y) * bump;
+vec2 cut = marksTilt(p, mix(0.009, 0.075, smoothstep(3.5, 8.0, dist)));
+gNormal = vec3(nt.x, 0.0, nt.y) * bump - vec3(cut.x, 0.0, cut.y);
 // The rake's teeth leave ridges across the way the sand falls from the lip.
 vec2 fall = vec2(dFdx(fa.b), dFdy(fa.b)); vec2 px = dFdx(p), py = dFdy(p); float area = px.x * py.y - px.y * py.x;
 vec2 away = abs(area) > 1e-9 ? vec2(fall.x * py.y - fall.y * px.y, fall.y * px.x - fall.x * py.x) / area : vec2(0.0);
-gNormal.xz -= away / max(length(away), 1.0) * cos(furrow) * 0.24 * raked * (1.0 - smoothstep(3.0, 22.0, dist));
+gNormal.xz -= away / max(length(away), 1.0) * cos(furrow) * 0.24 * raked * (1.0 - clamp(mk.g * 1.4 + mk.b, 0.0, 1.0)) * (1.0 - smoothstep(3.0, 22.0, dist));
 // Long grass and mown turf roll in small hummocks that break up the light far beyond single blades.
 vec4 h1 = texture2D(uNoise, p / 4.7), h2 = texture2D(uNoise, turn * p / 1.9);
 gNormal.xz += ((h1.rg - 0.5) * 0.34 + (h2.gb - 0.5) * 0.22) * mix(0.85, 0.16, trim) * (1.0 - max(turf.sand, turf.path));

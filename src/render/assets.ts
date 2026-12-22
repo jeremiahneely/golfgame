@@ -9,8 +9,14 @@ import { TREE_SPECS } from '../course/treeSpecs';
 interface Slice { offset: number; length: number }
 interface PartMeta { count: number; position: Slice; normal: Slice; uv: Slice; ao: Slice; index: Slice; wide: boolean }
 export type TreeKind = 'pine' | 'oak' | 'locust';
-interface TreeMeta { id: string; kind: TreeKind; height: number; bark: PartMeta; sprays: Slice; crown: [middle: number, radius: number, half: number] }
-export interface TreeModel { id: string; kind: TreeKind; height: number; bark: BufferGeometry; leaves: BufferGeometry }
+interface TreeMeta { id: string; kind: TreeKind;
+  /** For species with leaves of their own: a picture in public/assets, without .webp, a tint, and which bark it wears. */
+  leaf?: string; tint?: [number, number, number]; trunk?: 'pine' | 'oak';
+  height: number; bark: PartMeta; sprays: Slice; crown: [middle: number, radius: number, half: number] }
+export interface TreeModel { id: string; kind: TreeKind; trunk: 'pine' | 'oak';
+  /** Its own leaf picture; without one the picture for its kind is used. */
+  leaf?: Texture; tint?: [number, number, number];
+  height: number; bark: BufferGeometry; leaves: BufferGeometry }
 
 /** Everything the game needs whichever course is played. */
 export interface Shared {
@@ -129,15 +135,16 @@ function part(bin: ArrayBuffer, m: PartMeta): BufferGeometry {
 
 /** One course and the trees that grow on it. */
 export async function loadCourse(id: string, progress: Progress): Promise<Pick<Assets, 'course' | 'trees'>> {
-  const track = tracker(progress);
+  const track = tracker(progress), texture = textures(track), pictures = new Map<string, Promise<Texture>>();
+  const picture = (name: string) => { let p = pictures.get(name); if (!p) pictures.set(name, p = texture(`${name}.webp`, true, false)); return p; };
   const [data, bin] = await Promise.all([track(get(`${id}.json`).then((r) => r.json() as Promise<CourseData>)), track(binary(id))]);
   const trees: (TreeModel | undefined)[] = TREE_SPECS.map(() => undefined);
   await Promise.all((data.treeSets ?? ['trees']).map(async (set) => {
     const [list, models] = await Promise.all([track(get(`${set}.json`).then((r) => r.json() as Promise<TreeMeta[]>)), track(binary(set))]);
-    for (const t of list) {
+    await Promise.all(list.map(async (t) => {
       const i = TREE_SPECS.findIndex((s) => s.id === t.id); if (i < 0) throw new Error(`No tree called ${t.id} in treeSpecs.ts`);
-      trees[i] = { id: t.id, kind: t.kind, height: t.height, bark: part(models, t.bark), leaves: foliage(models, t) };
-    }
+      trees[i] = { id: t.id, kind: t.kind, trunk: t.trunk ?? (t.kind === 'pine' ? 'pine' : 'oak'), leaf: t.leaf ? await picture(t.leaf) : undefined, tint: t.tint, height: t.height, bark: part(models, t.bark), leaves: foliage(models, t) };
+    }));
   }));
   return { course: parseCourse(data, bin), trees };
 }
