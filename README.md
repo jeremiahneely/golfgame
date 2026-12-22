@@ -118,9 +118,10 @@ What a links adds, on any course whose `look` asks for it:
 ### The Canyons at Blackjack Ridge
 
 - **Measured:** ground and trees from the USGS survey of winter 2016 to 2017, which has more than 20 laser points in every square metre; greens, fairways, tees, bunkers, paths and buildings from OpenStreetMap; the edge of the woods from how the crowns close over in the survey; bare rock and dirt from steep walls and the 2022 photograph (`tools/courses/blackjack_ridge_survey.py`). The course climbs and falls about 65 metres. The towers of downtown Tulsa (`src/courses/blackjack-ridge.ts`) stand ten kilometres off at their mapped places and heights.
-- **From the scorecard:** pars, stroke indexes and yardages. The map numbers no holes, so they were matched by length, by the walk between them and by players' descriptions.
-- **Shorter than the card from the back tees:** the 1st (338 yards against 360), 4th (292, 336), 5th (438, 510), 10th (322, 360), 11th (271, 310), 13th (439, 474), 15th (297, 330) and 18th (335, 380). The tees and greens stand where the map has them. The other ten come within about 7%.
-- **Guessed:** the property line, tree species beyond oak and cedar, the look of the clubhouse, pins, lines of play, bunker depth, green speed and range flags. The map shows one practice green, so putting and chipping share it.
+- **From the club's scorecard (June 2018):** pars, yardages, stroke indexes (the gold and silver row) and hole numbers. OpenStreetMap numbers no holes, but the card has a course map: laid over the survey, all 18 of its flags fall on the right greens.
+- **From photographs on the club's site, Oklahoma's golf trail and GolfPass:** white sand, brown clubhouse, yellow sticks with a red, yellow or blue flag for a front, middle or back pin, the pines by the 10th and the range, how clearly Tulsa shows, and a bunker each at the 4th, 11th, 15th and 16th that is newer than the map. Those four are placed by eye, to within a few metres. The photographs themselves are not in the game.
+- **Shorter than the card from the back tees:** the 1st (322 yards against 360), 4th (292, 336), 5th (438, 510), 10th (338, 360), 11th (271, 310), 13th (439, 474), 15th (297, 330) and 18th (335, 380). The tees and greens stand where the map has them. The other ten come within about 7%.
+- **Guessed:** the property line, tree species beyond oak, cedar and pine, the clubhouse's windows, pins, lines of play, bunker depth, green speed and range flags. The map shows one practice green, so putting and chipping share it.
 
 `look=dict(forest=True)` covers the hills with oak woods to the horizon, browns the bare ground, and names lies after leaves and dirt. It works on any course.
 

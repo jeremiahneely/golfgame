@@ -6,6 +6,11 @@ describe.skipIf(!COURSES.includes('blackjack-ridge'))('Blackjack Ridge', () => {
   it('drops the 12th from the cliff to the canyon floor', () => {
     const h = at(12); for (const t of h.tees) expect(course.height(t.x, t.z) - course.height(h.centre.x, h.centre.z)).toBeGreaterThan(25);
   });
+  it('numbers the holes as the map on the scorecard does', () => {
+    // The 1st and 10th run side by side to the east, the 1st on the south. The 9th comes home from the north, the 18th from the south.
+    expect(at(1).centre.z).toBeGreaterThan(at(10).centre.z + 40); expect(at(9).tees[0].z).toBeLessThan(at(9).centre.z); expect(at(18).tees[0].z).toBeGreaterThan(at(18).centre.z);
+    expect(course.holes.map((h) => h.index).sort((a, b) => a - b)).toEqual(course.holes.map((_, i) => i + 1));
+  });
   it('leaves room over every tee to start the ball', () => {
     for (const h of course.holes) for (const t of h.tees) {
       const a = h.heading(t), fx = Math.sin(a), fz = -Math.cos(a);

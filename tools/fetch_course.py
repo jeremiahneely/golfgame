@@ -285,6 +285,11 @@ above = P[:, 2] - ground(P[:, 0], P[:, 1])
 px_, pz_ = to_hole(P[:, 0], P[:, 1])
 ok = ~np.isin(P[:, 3], (7, 18)) & (above < COURSE.get('max_tree', 32)) & (px_ > EXTENT[0]) & (px_ < EXTENT[1]) & (pz_ > EXTENT[2]) & (pz_ < EXTENT[3])
 px_, pz_, above = px_[ok], pz_[ok], above[ok]
+if COURSE.get('lone_echoes'):
+    # Some surveys are full of stray echoes over the trees. A real crown gives several close together.
+    high = np.flatnonzero(above > 2); cloud = np.c_[px_[high], pz_[high], above[high]]
+    stray = high[~np.isfinite(cKDTree(cloud).query(cloud, k=6, distance_upper_bound=COURSE['lone_echoes'], workers=-1)[0][:, -1])]
+    print('stray echoes', len(stray), 'of', len(high)); above[stray] = 0
 CELL = .5
 shape = (int((EXTENT[3] - EXTENT[2]) / CELL) + 1, int((EXTENT[1] - EXTENT[0]) / CELL) + 1)
 canopy = np.zeros(shape); ij = (((pz_ - EXTENT[2]) / CELL).astype(int), ((px_ - EXTENT[0]) / CELL).astype(int))
