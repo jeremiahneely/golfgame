@@ -75,7 +75,7 @@ export class Others {
         }
         a.who = p; a.body = null; a.golfer.group.visible = true; a.golfer.cut(); a.golfer.gait.phase = this.poses.phase(p.act, p.t);
       }
-      a.used = this.clock; this.pose(a, p, dt);
+      a.used = this.clock; a.golfer.far(p !== this.star && Math.hypot(p.x - this.eye.x, p.z - this.eye.z) > 15); this.pose(a, p, dt);
     }
   }
   /** Set by the scene: lets a new golfer read the same light as everything else. */

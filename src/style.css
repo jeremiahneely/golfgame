@@ -87,6 +87,9 @@ kbd { font: inherit; font-size: 12px; opacity: .7; margin-left: 8px; } @media (h
 .ahead p { margin: 0 6px 0 0; } .ahead b { display: block; font-weight: 800; font-stretch: 110%; line-height: 1.2; } .ahead span { color: var(--dim); font-size: 14px; } .ahead button { white-space: nowrap; padding: 0 12px; }
 @media (max-width: 520px) { .ahead { display: grid; grid-template-columns: 1fr 1.7fr; padding: 10px; width: min(340px, calc(100% - 20px)); } .ahead p { grid-column: 1 / -1; text-align: center; } .ahead [data-id=hold]:has(+ [hidden]) { grid-column: 1 / -1; } }
 @media (max-height: 480px) { .ahead { top: auto; bottom: 10px; left: auto; right: 10px; transform: none; } }
+.ahead:not([hidden]) ~ .toast:not(.low) { top: calc(max(10px, env(safe-area-inset-top)) + 150px); }
+@media (max-width: 520px) { .ahead:not([hidden]) ~ .toast:not(.low) { top: calc(max(10px, env(safe-area-inset-top)) + 196px); } }
+@media (max-height: 480px) { .ahead:not([hidden]) ~ .toast:not(.low) { top: 10px; } }
 .walk { position: absolute; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); padding: 0 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .walk .info { text-align: center; padding: 10px 14px; margin: 0 0 0 auto; display: grid; gap: 8px; }
 .walk .info > div { display: flex; gap: 8px; justify-content: center; }

@@ -30,7 +30,7 @@ import { holesOf, overPar, saveRound, scorecard, type Round } from './round';
 import { settingsPages } from './settings';
 import { box, buttons, el, segment, type Choice } from '../menu/parts';
 import type { AreaKind } from '../course/practice';
-import { DAYS, expectedStrokes, nth, rollWind, scoreName, toPar } from './rules';
+import { DAYS, expectedStrokes, nth, rollWind, scoreName, strokesGained, toPar } from './rules';
 import { Scars } from './scars';
 import { SwingPad, type SwingResult } from './swing';
 
@@ -617,8 +617,8 @@ export class Game {
   /** Watches what a hit has done from close by, on the tee's side, where the driver's anger is aimed. */
   private watch(dt: number): boolean {
     const k = this.smack; if (!k || this.now > k.until) return false;
-    const t = this.now - k.at, c = k.collector, a = k.aside + t * 0.02, back = k.boom ? 15 - 6.5 * Math.min(1, Math.max(0, (t - 3.4) / 2.2)) : 7.4, dx = k.eye.x * Math.cos(a) - k.eye.z * Math.sin(a), dz = k.eye.x * Math.sin(a) + k.eye.z * Math.cos(a), tall = innerWidth < innerHeight;
-    const face = c.face, close = k.boom && t > 3.4, look = close ? face : { x: c.at.x + (face.x - c.at.x) * 0.3, y: c.at.y + (k.boom ? Math.max(1.1, 1 + (face.y - c.at.y) * 0.45) : 1.1), z: c.at.z + (face.z - c.at.z) * 0.3 }, from = close ? face : c.at;
+    const tall = innerWidth < innerHeight, t = this.now - k.at, c = k.collector, a = k.aside + t * 0.02, back = k.boom ? 15 - 6.5 * Math.min(1, Math.max(0, (t - 3.4) / 2.2)) : tall ? 9.4 : 7.4, dx = k.eye.x * Math.cos(a) - k.eye.z * Math.sin(a), dz = k.eye.x * Math.sin(a) + k.eye.z * Math.cos(a);
+    const face = c.face, lean = tall ? 0.6 : 0.3, close = k.boom && t > 3.4, look = close ? face : { x: c.at.x + (face.x - c.at.x) * lean, y: c.at.y + (k.boom ? Math.max(1.1, 1 + (face.y - c.at.y) * 0.45) : 1.1), z: c.at.z + (face.z - c.at.z) * lean }, from = close ? face : c.at;
     this.rig.want(from.x + dx * back, k.boom ? 2 : 1.7, from.z + dz * back, look, tall ? 38 : 40); this.rig.update(dt, 2.2, 5); return true;
   }
   private hear(): void {
@@ -738,25 +738,31 @@ export class Game {
     this.state = 'rest'; this.restAt = this.now + 2.6;
     if (this.mini) { this.afterPutt(); return; }
     if (this.practice) { this.practised(); return; }
-    const log = (result: string, after: number, penalty = 0) => { const gained = s.expected - after - 1 - penalty; this.records.push({ club, from, result, gained }); return gained; };
+    const log = (result: string, after: number, used = 1) => { const gained = strokesGained(s.expected, after, used); this.records.push({ club, from, result, gained }); return gained; };
     if (b.mode === 'holed') {
       log('holed', 0); this.hud.toast(scoreName(this.strokes, this.course.hole.par), this.comment); return;
     }
     if (b.mode === 'water' || b.mode === 'ob') {
       this.strokes++;
-      const drop = b.mode === 'water' ? this.dropSpot() : s, left = this.playing(drop);
-      log(b.mode === 'water' ? 'water' : 'out of bounds', expectedStrokes(b.mode === 'water' ? 'rough' : s.surface, left), 1);
+      // The usual way to go on. `penalised` corrects it when the player picks the other.
+      const wet = b.mode === 'water', drop = wet ? this.dropSpot() : s;
+      log(wet ? 'water' : 'out of bounds', expectedStrokes(wet ? this.course.surface(drop.x, drop.z) : s.surface, this.playing(drop)), 2);
       this.hud.toast(b.mode === 'water' ? 'In the water' : 'Out of bounds', this.comment); return;
     }
-    const free = b.resting === 'path', to = free ? this.relief() : b.pos, surface = free ? 'rough' : b.resting, left = Math.hypot(this.course.pin.x - to.x, this.course.pin.z - to.z);
+    const free = b.resting === 'path', to = free ? this.relief() : b.pos, surface = free ? this.course.surface(to.x, to.z) : b.resting, left = Math.hypot(this.course.pin.x - to.x, this.course.pin.z - to.z);
     if (free) b.place(to.x, to.z);
-    this.lie = free ? { ...judgeLie(this.course.surface(to.x, to.z), 0, () => 0.6), label: 'Free drop' } : this.scars.spoil(local(this.course, judgeLie(surface, b.lastImpact, this.random), to), to);
+    this.lie = free ? { ...judgeLie(surface, 0, () => 0.6), label: 'Free drop' } : this.scars.spoil(local(this.course, judgeLie(surface, b.lastImpact, this.random), to), to);
     const gained = log(SURFACE_NAMES[surface], expectedStrokes(surface, this.playing(b.pos)));
     const away = surface === 'green' || left < 15 ? `${(left / FOOT).toFixed(left < 3 ? 1 : 0)} feet` : `${Math.round(left / YARD)} yards`;
     const title = free ? `Free drop off the path, ${away} left` : surface === 'green' ? `${away} left` : `${this.lie.label}, ${away} left`;
     if (this.smack && this.now < this.smack.until) { this.restAt = this.smack.until; return; }
     if (this.floored && this.now < this.floored.until) { this.restAt = this.floored.until; return; }
     this.hud.toast(title, `${this.comment} ${gained >= 0 ? 'Gained' : 'Lost'} ${Math.abs(gained).toFixed(2)} strokes on a tour player.`);
+  }
+
+  /** Counts the last shot by where its penalty drop really leaves the ball. */
+  private penalised(p: Spot, surface: SurfaceId): void {
+    this.records[this.records.length - 1].gained = strokesGained(this.shotStart.expected, expectedStrokes(surface, this.playing(p)), 2);
   }
 
   private practised(): void {
@@ -817,7 +823,7 @@ export class Game {
   private showUnplayable(): void {
     const s = this.shotStart, pin = this.course.pin, yd = (p: Spot) => Math.round(Math.hypot(pin.x - p.x, pin.z - p.z) / YARD), { by, back } = this.clearSpot(), cost = `playing stroke ${this.strokes + 2}`;
     const drop = (p: Spot, surface: SurfaceId) => {
-      this.hud.close(); this.strokes++; this.records[this.records.length - 1].gained -= 1;
+      this.hud.close(); this.strokes++; this.penalised(p, surface);
       this.ball = new BallSim(this.course, this.cond); this.ball.place(p.x, p.z, p.y); this.lie = { ...judgeLie(surface, 0, () => 0.6), ...(surface === 'tee' ? {} : { label: `Dropped in the ${SURFACE_NAMES[surface]}` }) }; this.goToBall();
     };
     const at = (p: Spot) => this.course.surface(p.x, p.z), choices: Choice[] = [{ label: 'Play it as it lies', hint: `${yd(this.ball.pos)} yards left. Expect to lose ${this.lie.speed < 0.5 ? 'more than half' : 'about 40%'} of the distance.`, go: true, act: () => { this.hud.close(); this.goToBall(); } }];
@@ -830,7 +836,7 @@ export class Game {
   private showPenalty(mode: 'water' | 'ob'): void {
     const s = this.shotStart, pin = this.course.pin, yd = (p: Spot) => Math.round(Math.hypot(pin.x - p.x, pin.z - p.z) / YARD);
     const to = (p: Spot, surface: SurfaceId) => {
-      this.hud.close();
+      this.hud.close(); this.penalised(p, surface);
       const origin = s; this.ball = new BallSim(this.course, this.cond); this.ball.place(p.x, p.z, p.y);
       this.lie = surface === 'rough' ? { ...judgeLie('rough', 0, () => 0.6), label: 'Rough, dropped' } : judgeLie(surface, 0, () => 0.6);
       this.shotStart = origin; this.goToBall();
@@ -1139,6 +1145,7 @@ export class Game {
     v.beads.mesh.visible = read; v.grid = read ? 1 : 0;
     const step = dt > 0 ? 1 / dt : 0;
     v.ball.update(b.pos, { x: (b.pos.x - before.x) * step, z: (b.pos.z - before.z) * step }, dt, cam.position, cam.fov, innerHeight);
+    this.collectors.seenFrom(cam.position);
     if (this.state === 'flight' && !this.putting && !this.smack && !this.floored) v.tracer.add(b.pos);
     if ((this.state === 'flight' || this.state === 'rest') && !this.putting) { v.tracer.opacity = this.state === 'rest' ? Math.max(0, (this.restAt - this.now) / 2.6) : 1; v.tracer.update(cam.position, 0.0011); }
     else v.tracer.reset();

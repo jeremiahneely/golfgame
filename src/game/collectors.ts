@@ -21,7 +21,7 @@ export const blowsUp = (launch: number, now: number): boolean => launch >= FULL 
 
 type Spot = { x: number; z: number };
 export type Noise = 'clang' | 'boom' | 'honk' | 'shout' | 'land' | 'poof';
-const CRUISE = 4.2, TURN = 2.3, BRAKE = 7;
+const CRUISE = 2.8, TURN = 1.8, BRAKE = 7;
 /** Seconds after an explosion when the driver has said enough, and when a new collector turns up. */
 const LEAVE = 11, BACK = 32;
 /** Further than this from the eye nothing is drawn or moved. */
@@ -101,7 +101,7 @@ export class Collector {
     // A fist for a driver at the wheel, both arms for one who has got out.
     const wild = rig.pose().copy(p), pump = Math.sin(t * 13);
     for (const i of standing ? [0, 1] : [this.at.x && side > 0 ? 0 : 1]) {
-      const other = standing && i === 1 && Math.sin(t * 1.7) > 0; rig.swingArm(wild, i, other ? 1.15 : 2.15 + pump * 0.16, other ? 0.75 : 0.35, other ? 0.5 + pump * 0.25 : 1.05 + pump * 0.42);
+      const other = standing && i === 1 && Math.sin(t * 1.7) > 0; rig.swingArm(wild, i, other ? 1.15 : 1.8 + pump * 0.14, other ? 0.75 : 0.35, other ? 0.5 + pump * 0.25 : 1.05 + pump * 0.42);
       const h = p.hands[i], w = wild.hands[i]; w.curl = other ? 0.2 : 0.95; h.at.lerp(w.at, k); h.turn.slerp(w.turn, k); h.elbow.lerp(w.elbow, k); h.curl += (w.curl - h.curl) * k; h.collar.lerp(w.collar, k);
     }
     if (standing) { p.chest.slerp(trunk(0.14 + 0.05 * pump, Math.sin(t * 2.3) * 0.2), k); p.hip.y += Math.max(0, Math.sin(t * 6.5)) * 0.018 * k; }
@@ -130,7 +130,7 @@ export class Collector {
   explode(): void {
     const { at, model, debris: d } = this, m = model.group.matrixWorld, f = P.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)).clone(); this.blown = 0; this.stood = -1; this.fume = 0; this.speed = 0; this.noise('boom', this);
     // Out of the driver's side and mostly upward.
-    const off = new Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); if (this.out) this.driver.cut();
+    const off = new Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)); if (this.out) this.driver.cut(); this.out = false;
     this.body = this.driver.fling(this.round, new Vector3(off.x * 2.6 - f.x * 0.6, 9.4, off.z * 2.6 - f.z * 0.6), new Vector3(3.4 * f.x + off.x * 2.2, 1.5, 3.4 * f.z + off.z * 2.2)); this.driver.soot(1);
     this.body.clear = (q, r) => { if (this.body!.time < 0.5) return; const l = q.clone().applyMatrix4(this.inverse), x = 0.8 + r - Math.abs(l.x), z = 1.4 + r - Math.abs(l.z); if (x > 0 && z > 0 && l.y < 1.1) { if (x < z) l.x += Math.sign(l.x || 1) * Math.min(x, 0.04); else l.z += Math.sign(l.z || 1) * Math.min(z, 0.04); q.copy(l.applyMatrix4(m)); } };
     model.blown = true; const a = () => Math.random() - 0.5, homes = [[0, 1.86, 0], [0, 0.4, 2.1], [0.63, 1.4, 0], [-0.63, 1.4, 0], [0.49, 0.23, 0.83], [-0.49, 0.23, 0.83], [0.49, 0.23, -0.83], [-0.49, 0.23, -0.83]];
@@ -182,7 +182,7 @@ export class Collector {
   /** The part of the route furthest from the tee, where a replacement is least likely to be seen arriving. */
   private furthest(): number { let best = 0, far = 0; for (let s = 0; s < this.lap.length; s += 4) { const p = this.lap.at(s), d = Math.hypot(p.x - this.from.x, p.z - this.from.z); if (d > far) { far = d; best = s; } } return best; }
   /** Where to look to see how the driver is taking it. */
-  get face(): Vector3 { const g = this.driver.group.position; return this.body ? P.copy(this.body.hips).clone() : this.blown !== null && this.stood >= 0 ? new Vector3(this.foot.x, g.y + 1.3, this.foot.z) : new Vector3(this.at.x, this.at.y + 1.2, this.at.z); }
+  get face(): Vector3 { const g = this.driver.group.position; return this.body ? P.copy(this.body.hips).clone() : this.out || (this.blown !== null && this.stood >= 0) ? new Vector3(this.foot.x, g.y + 1.3, this.foot.z) : new Vector3(this.at.x, this.at.y + 1.2, this.at.z); }
 }
 
 const SPILL = 64;
@@ -216,6 +216,8 @@ export class Collectors {
     }
     this.scatter(dt);
   }
+  /** Called with where the eye is, so that distant drivers are drawn cheaply. */
+  seenFrom(eye: Vector3): void { for (const c of this.list) c.driver.far(eye.distanceTo(c.driver.group.position) > 26); }
   /** What stands in the way of a golfer or a cart. */
   get solids(): { x: number; z: number; r: number }[] {
     if (!this.group.visible) return [];
@@ -225,7 +227,7 @@ export class Collectors {
   /** Lets the ball meet a collector. `launch` is how fast it left the club. A `first` meeting gets a reaction; after that the ball only bounces. */
   strike(ball: BallSim, launch: number, first: boolean): { collector: Collector; boom: boolean } | null {
     for (const c of this.list) {
-      const now = ball.speed, hit = c.touch(ball, ball.mode === 'air' && launch >= FULL && first ? 0.3 : 0.03); if (!hit) continue;
+      const now = ball.speed, hit = c.touch(ball, ball.mode === 'air' && first && now > LIVE ? 0.8 : 0.03); if (!hit) continue;
       const fresh = first && c.blown === null && now > 0.7, boom = fresh && blowsUp(launch, now);
       ball.ricochet(hit.n, hit.deep, 0.42); if (!fresh) return null;
       if (boom) { ball.vel.y += 6; c.explode(); } else c.clang();

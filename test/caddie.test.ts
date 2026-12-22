@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Caddie } from '../src/game/caddie';
-import { expectedStrokes, rollWind, scoreName } from '../src/game/rules';
+import { expectedStrokes, rollWind, scoreName, strokesGained } from '../src/game/rules';
 import { CLUBS, PUTTER, SHOT_TYPES, judgeLie, typeBy } from '../src/physics/shot';
 import { YARD, airDensity, rng, type Conditions } from '../src/physics/types';
 import { loadCourse } from './helpers';
@@ -66,6 +66,13 @@ describe('rules', () => {
   it('expects more strokes from further away and from worse lies', () => {
     expect(expectedStrokes('green', 1)).toBeLessThan(expectedStrokes('green', 10));
     expect(expectedStrokes('fairway', 90)).toBeLessThan(expectedStrokes('rough', 90));
+  });
+  it('adds the shots of a hole up to the score, penalties included', () => {
+    // Off the tee into water and dropped, replayed out of bounds, onto the green, two putts.
+    const at = [expectedStrokes('tee', 350), expectedStrokes('fairway', 150), expectedStrokes('fairway', 150), expectedStrokes('green', 8), expectedStrokes('green', 1), 0], used = [2, 2, 1, 1, 1];
+    const gained = used.map((n, i) => strokesGained(at[i], at[i + 1], n));
+    expect(gained[1]).toBe(-2);
+    expect(gained.reduce((a, b) => a + b)).toBeCloseTo(at[0] - 7, 9);
   });
   it('keeps wind within the preset', () => {
     const r = rng(3);
