@@ -1,0 +1,48 @@
+import { MathUtils, Vector3, type PerspectiveCamera } from 'three';
+import type { Course } from '../course/course';
+
+/** Eases the view toward a wanted position and target. */
+export class CameraRig {
+  private readonly at = new Vector3();
+  private readonly look = new Vector3();
+  private readonly wantAt = new Vector3();
+  private readonly wantLook = new Vector3();
+  private fov = 50;
+  private wantFov = 50;
+  /** Extra tilt and zoom the player adds while planning. */
+  pitch = 0;
+
+  constructor(private readonly camera: PerspectiveCamera, private readonly course: Course) {}
+
+  private floor(x: number, z: number): number { return Math.max(this.course.height(x, z), this.course.waterLevel(x, z)); }
+
+  want(x: number, up: number, z: number, look: { x: number; y: number; z: number }, fov: number): void {
+    this.wantAt.set(x, this.floor(x, z) + up, z); this.wantLook.set(look.x, look.y, look.z); this.wantFov = fov;
+  }
+  /** Jump straight to the next wanted view instead of easing to it. */
+  cut(): void { this.jump = true; }
+  private jump = true;
+
+  update(dt: number, move: number, turn: number): void {
+    if (this.jump) { this.at.copy(this.wantAt); this.look.copy(this.wantLook); this.fov = this.wantFov; this.jump = false; }
+    const a = 1 - Math.exp(-dt * move), b = 1 - Math.exp(-dt * turn);
+    this.at.lerp(this.wantAt, a); this.look.lerp(this.wantLook, b); this.fov = MathUtils.lerp(this.fov, this.wantFov, a);
+    const c = this.camera;
+    c.position.copy(this.at);
+    c.position.y = Math.max(c.position.y, this.floor(this.at.x, this.at.z) + 0.25);
+    c.lookAt(this.look);
+    // Portrait screens would otherwise see a very narrow slice.
+    c.fov = c.aspect < 1 ? Math.min(78, this.fov * (1 + (1 - c.aspect) * 0.55)) : this.fov;
+    c.updateProjectionMatrix();
+  }
+
+  /** Behind the ball, looking down the target line. */
+  address(ball: { x: number; y: number; z: number }, aim: number, distance: number, putting: boolean): void {
+    const h = (aim * Math.PI) / 180, fx = Math.sin(h), fz = -Math.cos(h);
+    const back = putting ? 2.5 : 3.4, up = putting ? 1.25 : 1.62;
+    const reach = Math.max(6, Math.min(distance, 60));
+    const tx = ball.x + fx * reach, tz = ball.z + fz * reach;
+    const level = this.floor(tx, tz) + (putting ? 0 : 0.6) + this.pitch * reach;
+    this.want(ball.x - fx * back, up, ball.z - fz * back, { x: tx, y: level, z: tz }, putting ? 46 : 48);
+  }
+}

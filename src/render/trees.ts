@@ -1,0 +1,234 @@
+import {
+  Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial,
+  OrthographicCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, UnsignedByteType, Vector3, WebGLRenderTarget,
+  type Texture, type WebGLRenderer,
+} from 'three';
+import type { Course, PlacedTree } from '../course/course';
+import { rng } from '../physics/types';
+import type { Assets, TreeModel } from './assets';
+
+const VIEWS = 8, CELL = 384;
+const UP = new Vector3(0, 1, 0);
+
+/** Full models close to the camera, pre-rendered cards beyond. */
+export class Trees {
+  readonly group = new Group();
+  private readonly near: { leaves: InstancedMesh; bark: InstancedMesh }[] = [];
+  private readonly cards: InstancedMesh;
+  private readonly spots: (PlacedTree & { matrix: Matrix4; tint: number; far: boolean })[];
+  private readonly time = { value: 0 };
+  private readonly last = new Vector3(1e9, 0, 0);
+
+  constructor(renderer: WebGLRenderer, course: Course, assets: Assets, private readonly models: TreeModel[], private readonly range: number) {
+    const random = rng(77);
+    const place = (t: PlacedTree, far: boolean) => ({
+      ...t, far, tint: random(),
+      matrix: new Matrix4().compose(new Vector3(t.x, t.y, t.z), new Quaternion().setFromAxisAngle(UP, t.rotation),
+        new Vector3(t.scale * t.spread, t.scale, t.scale * t.spread)),
+    });
+    this.spots = [...course.trees.map((t) => place(t, false)), ...townTrees(course, assets).map((t) => place(t, true))];
+
+    models.forEach((m, i) => {
+      const count = Math.max(1, course.trees.filter((t) => t.variant === i).length);
+      const pine = m.kind === 'pine';
+      const leaves = new InstancedMesh(m.leaves, this.leafMaterial(pine ? assets.tex.leafPine : assets.tex.leafOak, pine), count);
+      const bark = new InstancedMesh(m.bark, new MeshStandardMaterial({
+        map: pine ? assets.tex.barkPine : assets.tex.barkOak, normalMap: pine ? assets.tex.barkPineNormal : assets.tex.barkOakNormal,
+        color: pine ? 0xb8a594 : 0xa8a29a, roughness: 1,
+      }), count);
+      for (const mesh of [leaves, bark]) { mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; this.group.add(mesh); }
+      this.near.push({ leaves, bark });
+    });
+
+    const atlas = this.bakeCards(renderer, assets);
+    const plane = new PlaneGeometry(1, 1); plane.translate(0, 0.5, 0);
+    this.cards = new InstancedMesh(plane, this.cardMaterial(atlas), this.spots.length);
+    plane.setAttribute('aCard', new InstancedBufferAttribute(new Float32Array(this.spots.length * 4), 4));
+    plane.setAttribute('aRoot', new InstancedBufferAttribute(new Float32Array(this.spots.length * 4), 4));
+    this.cards.frustumCulled = false;
+    this.group.add(this.cards);
+  }
+
+  private leafMaterial(map: Texture, pine: boolean): MeshStandardMaterial {
+    const m = new MeshStandardMaterial({
+      map, alphaTest: 0.42, alphaToCoverage: true, side: DoubleSide, roughness: 0.75, color: pine ? new Color(0.50, 0.62, 0.42) : new Color(0.62, 0.66, 0.40),
+    });
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uTime = this.time;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ao; varying float vAo; uniform float uTime;')
+        .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
+vAo = ao;
+#ifdef USE_INSTANCING
+float ph = instanceMatrix[3].x + instanceMatrix[3].z;
+transformed.xz += (sin(uTime * 1.3 + ph + position.y * 0.6) * 0.5 + sin(uTime * 3.1 + position.x * 2.0 + ph)) * 0.022 * smoothstep(1.0, 9.0, position.y);
+#endif`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo;')
+        // Coverage shrinks in small mips, which would thin the crown with distance.
+        .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 + 0.28 * max(0.0, 0.5 * log2(max(dot(dFdx(vMapUv * 1024.0), dFdx(vMapUv * 1024.0)), 1.0)));
+diffuseColor.rgb *= mix(0.42, 0.92, vAo);\n#include <alphatest_fragment>`)
+        // Shade both sides of a card alike: the normal already describes the crown.
+        .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+        .replace('#include <aomap_fragment>', /* glsl */`
+reflectedLight.indirectDiffuse *= vAo; reflectedLight.indirectSpecular *= vAo * 0.4;
+#if NUM_DIR_LIGHTS > 0
+// Sun coming through the leaves.
+float through = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 3.0);
+reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directionalLights[0].color * (0.05 + 0.45 * through) * vAo * RECIPROCAL_PI;
+#endif`);
+    };
+    return m;
+  }
+
+  /** Photographs each model from eight sides into colour and normal atlases. */
+  private bakeCards(renderer: WebGLRenderer, assets: Assets): { color: Texture; normal: Texture } {
+    const target = () => new WebGLRenderTarget(VIEWS * CELL, this.models.length * CELL, {
+      type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, samples: 4,
+    });
+    const color = target(), normal = target();
+    const shader = (mode: 'color' | 'normal', map: Texture, leaf: boolean, tint: Color) => new ShaderMaterial({
+      side: DoubleSide, uniforms: { uMap: { value: map }, uTint: { value: tint } },
+      vertexShader: 'attribute float ao; varying vec2 vUv2; varying vec3 vN; varying float vAo; void main(){ vUv2=uv; vN=normal; vAo=ao; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: `uniform sampler2D uMap; uniform vec3 uTint; varying vec2 vUv2; varying vec3 vN; varying float vAo;
+        void main(){ vec4 t=texture2D(uMap,vUv2); ${leaf ? 'if(t.a<0.35) discard;' : ''}
+        gl_FragColor=${mode === 'color' ? `vec4(sqrt(t.rgb*uTint*(${leaf ? 'mix(0.4,1.05,vAo)' : '0.6'})),1.0)` : 'vec4(normalize(vN)*0.5+0.5,1.0)'}; }`,
+    });
+    const scene = new Scene();
+    const camera = new OrthographicCamera(-0.5, 0.5, 1, 0, 0.1, 200);
+    const prevTarget = renderer.getRenderTarget(), prevClear = renderer.getClearColor(new Color()), prevAlpha = renderer.getClearAlpha();
+    const autoClear = renderer.autoClear; renderer.autoClear = false;
+    for (const [mode, rt] of [['color', color], ['normal', normal]] as const) {
+      renderer.setRenderTarget(rt);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      this.models.forEach((m, row) => {
+        const pine = m.kind === 'pine';
+        const leafTint = pine ? new Color(0.50, 0.62, 0.42) : new Color(0.62, 0.66, 0.40);
+        const parts = [
+          new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56))),
+          new Mesh(m.leaves, shader(mode, pine ? assets.tex.leafPine : assets.tex.leafOak, true, leafTint)),
+        ];
+        scene.add(...parts);
+        const s = m.height * 1.02;
+        camera.left = -s / 2; camera.right = s / 2; camera.top = s; camera.bottom = 0; camera.updateProjectionMatrix();
+        for (let v = 0; v < VIEWS; v++) {
+          const a = (v / VIEWS) * Math.PI * 2;
+          camera.position.set(Math.sin(a) * 60, 0, Math.cos(a) * 60); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+          rt.viewport.set(v * CELL, row * CELL, CELL, CELL); rt.scissor.set(v * CELL, row * CELL, CELL, CELL); rt.scissorTest = true;
+          renderer.setRenderTarget(rt);
+          renderer.render(scene, camera);
+        }
+        scene.remove(...parts);
+        for (const p of parts) (p.material as ShaderMaterial).dispose();
+      });
+    }
+    renderer.autoClear = autoClear; renderer.setRenderTarget(prevTarget); renderer.setClearColor(prevClear, prevAlpha);
+    return { color: color.texture, normal: normal.texture };
+  }
+
+  private cardMaterial(atlas: { color: Texture; normal: Texture }): MeshStandardMaterial {
+    const rows = this.models.length;
+    const m = new MeshStandardMaterial({ roughness: 0.9, alphaTest: 0.4, alphaToCoverage: true });
+    m.onBeforeCompile = (s) => {
+      s.uniforms.uColor = { value: atlas.color }; s.uniforms.uNorm = { value: atlas.normal };
+      s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
+attribute vec4 aCard, aRoot; varying vec2 vCard; varying vec3 vSide, vTo; varying float vTint, vSpin;`)
+        .replace('#include <beginnormal_vertex>', /* glsl */`
+vec3 to = cameraPosition - aRoot.xyz; to.y = 0.0; to = normalize(to);
+vec3 side = vec3(to.z, 0.0, -to.x);
+vec3 objectNormal = to;
+float rel = atan(to.x, to.z) - aCard.w;
+float view = mod(floor(rel / ${((Math.PI * 2) / VIEWS).toFixed(6)} + 0.5), ${VIEWS.toFixed(1)});
+vCard = vec2((view + position.x * 0.996 + 0.5) / ${VIEWS.toFixed(1)}, (aCard.z + clamp(position.y, 0.003, 0.997)) / ${rows.toFixed(1)});
+vSide = side; vTo = to; vTint = aRoot.w; vSpin = aCard.w;`)
+        .replace('#include <begin_vertex>', 'vec3 transformed = aRoot.xyz + side * position.x * aCard.x + vec3(0.0, position.y * aCard.y, 0.0);')
+        .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.0); gl_Position = projectionMatrix * mvPosition;')
+        .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(transformed + to * aCard.x * 0.3, 1.0);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uColor, uNorm; varying vec2 vCard; varying vec3 vSide, vTo; varying float vTint, vSpin;')
+        .replace('#include <map_fragment>', /* glsl */`
+vec4 card = texture2D(uColor, vCard);
+// Edges and mips are blended with empty black, so divide the coverage back out.
+vec3 leaf = card.rgb / max(card.a, 0.05);
+diffuseColor.rgb = leaf * leaf * mix(vec3(0.74, 0.78, 0.74), vec3(1.08, 1.0, 0.86), vTint);
+diffuseColor.a = card.a * 1.12;`)
+        .replace('#include <normal_fragment_begin>', /* glsl */`
+vec4 nt = texture2D(uNorm, vCard);
+vec3 on = nt.xyz / max(nt.a, 0.05) * 2.0 - 1.0;
+float sc = cos(vSpin), ss = sin(vSpin);
+vec3 normal = normalize((viewMatrix * vec4(on.x * sc + on.z * ss, on.y, -on.x * ss + on.z * sc, 0.0)).xyz);
+vec3 nonPerturbedNormal = normal;`)
+        .replace('#include <aomap_fragment>', `reflectedLight.indirectSpecular *= 0.3;
+reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * 0.12; reflectedLight.indirectDiffuse *= 0.8;`);
+    };
+    return m;
+  }
+
+  /** Every near tree in full, for the one-off shadow render. */
+  showAll(): void { this.sort(new Vector3(0, 0, -75), 1e9); this.last.set(1e9, 0, 0); }
+
+  update(eye: Vector3, time: number): void {
+    this.time.value = time;
+    if (this.last.distanceToSquared(eye) < 9) return;
+    this.last.copy(eye);
+    this.sort(eye, this.range);
+  }
+
+  private sort(eye: Vector3, range: number): void {
+    const counts = this.models.map(() => 0);
+    const card = this.cards.geometry.getAttribute('aCard') as InstancedBufferAttribute;
+    const root = this.cards.geometry.getAttribute('aRoot') as InstancedBufferAttribute;
+    let far = 0;
+    for (const t of this.spots) {
+      const d = Math.hypot(t.x - eye.x, t.z - eye.z);
+      if (!t.far && d < range) {
+        const i = counts[t.variant]++;
+        this.near[t.variant].leaves.setMatrixAt(i, t.matrix); this.near[t.variant].bark.setMatrixAt(i, t.matrix);
+        const k = 0.8 + 0.4 * t.tint;
+        this.near[t.variant].leaves.setColorAt(i, TINT.setRGB(k * 1.04, k, k * 0.92));
+      } else {
+        const h = this.models[t.variant].height * 1.02 * t.scale;
+        card.setXYZW(far, h * t.spread, h, t.variant, t.rotation); root.setXYZW(far, t.x, t.y, t.z, t.tint);
+        far++;
+      }
+    }
+    this.near.forEach((n, i) => {
+      for (const m of [n.leaves, n.bark]) { m.count = counts[i]; m.visible = counts[i] > 0; m.instanceMatrix.needsUpdate = true; }
+      if (n.leaves.instanceColor) n.leaves.instanceColor.needsUpdate = true;
+    });
+    this.cards.count = far; card.needsUpdate = root.needsUpdate = true;
+  }
+}
+const TINT = new Color();
+
+/** Street and garden trees for the neighbourhood past the surveyed ground. */
+function townTrees(course: Course, assets: Assets): PlacedTree[] {
+  const random = rng(4242), out: PlacedTree[] = [];
+  const h = course.heights, maxX = h.minX + (h.nx - 1) * h.cell, maxZ = h.minZ + (h.nz - 1) * h.cell;
+  const houses = assets.hole.data.town;
+  for (let i = 0; i < 2600; i++) {
+    const near = random() < 0.35;
+    let x: number, z: number, y: number;
+    if (near) {
+      // The rest of the course, just outside the surveyed window.
+      const a = random() * Math.PI * 2, r = 190 + 260 * random();
+      x = Math.sin(a) * r; z = -110 - Math.cos(a) * r; y = NaN;
+    } else {
+      const b = houses[(random() * houses.length) | 0];
+      x = b[0] + (random() - 0.5) * 34; z = b[1] + (random() - 0.5) * 34; y = b[2];
+    }
+    if (x > h.minX - 4 && x < maxX + 4 && z > h.minZ - 4 && z < maxZ + 4) continue;
+    if (Number.isNaN(y)) y = horizonHeight(assets, x, z);
+    const variant = random() < 0.35 ? (random() * 2) | 0 : 2 + ((random() * 3) | 0);
+    out.push({ x, y: y - 0.3, z, variant, scale: 0.45 + 0.5 * random(), spread: 1 + 0.25 * random(), rotation: random() * Math.PI * 2 });
+  }
+  return out;
+}
+
+export function horizonHeight(assets: Assets, x: number, z: number): number {
+  const { rings, spokes, r0, r1, z: cz, scale } = assets.hole.data.horizon, d = assets.hole.horizon;
+  const dx = x, dz = z - cz, r = Math.hypot(dx, dz);
+  const f = Math.max(0, Math.min(rings - 1.001, (Math.log(r / r0) / Math.log(r1 / r0)) * (rings - 1)));
+  let a = (Math.atan2(dx, -dz) / (2 * Math.PI)) * spokes; if (a < 0) a += spokes;
+  const i = f | 0, j = (a | 0) % spokes, k = (j + 1) % spokes, u = f - i, v = a - (a | 0);
+  const at = (p: number, q: number) => d[p * spokes + q];
+  return scale * ((at(i, j) * (1 - v) + at(i, k) * v) * (1 - u) + (at(i + 1, j) * (1 - v) + at(i + 1, k) * v) * u);
+}

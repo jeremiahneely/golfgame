@@ -1,0 +1,432 @@
+import {
+  BALL_MASS, BALL_RADIUS as R, G, HOLE_DEPTH, HOLE_RADIUS, PIN_HEIGHT, PIN_RADIUS, rng,
+  type Conditions, type SurfaceId, type V3, type World,
+} from './types';
+
+export type BallMode = 'air' | 'ground' | 'cup' | 'rest' | 'holed' | 'water' | 'ob';
+export type BallEvent =
+  | { kind: 'bounce'; surface: SurfaceId; speed: number }
+  | { kind: 'tree'; part: 'trunk' | 'leaves'; speed: number }
+  | { kind: 'pin'; speed: number }
+  | { kind: 'lip'; speed: number }
+  | { kind: 'splash' }
+  | { kind: 'holed' };
+
+/** Multiplied by air density, drag or lift coefficient and speed squared. */
+const AREA_OVER_MASS = (0.5 * Math.PI * R * R) / BALL_MASS;
+
+/**
+ * Drag and lift against spin ratio, fitted to published Trackman PGA Tour
+ * averages (test/flight.test.ts holds the table and the tolerance).
+ */
+const DRAG_BASE = 0.2276, DRAG_SPIN = 0.1715;
+const LIFT_SCALE = 0.5341, LIFT_POWER = 0.4817, LIFT_MAX = 0.2946;
+/** Below this speed the boundary layer turns laminar and drag climbs. */
+const DRAG_CRISIS_SPEED = 37.7, DRAG_CRISIS = 0.3;
+const SPIN_DECAY = 40;
+
+interface SurfaceProps {
+  /** Rolling deceleration in m/s². Greens and fringe derive from the stimp. */
+  roll: number;
+  /** Multiplier on restitution. */
+  bounce: number;
+  /** How far the turf deforms under the ball (Penner's critical angle). */
+  give: number;
+  friction: number;
+}
+
+const SURFACES: Record<SurfaceId, SurfaceProps> = {
+  green: { roll: 0, bounce: 1, give: 1, friction: 0.4 },
+  fringe: { roll: 0.95, bounce: 0.95, give: 1, friction: 0.42 },
+  tee: { roll: 0.95, bounce: 0.95, give: 1, friction: 0.42 },
+  fairway: { roll: 1.25, bounce: 0.95, give: 1.05, friction: 0.42 },
+  rough: { roll: 4.6, bounce: 0.55, give: 1.3, friction: 0.55 },
+  straw: { roll: 2.6, bounce: 0.7, give: 1.1, friction: 0.45 },
+  sand: { roll: 8, bounce: 0.18, give: 1.6, friction: 0.8 },
+  water: { roll: 8, bounce: 0, give: 1, friction: 1 },
+};
+
+/** v0²/2d for a ball leaving the stimpmeter at 1.83 m/s. */
+export function stimpDeceleration(stimp: number): number {
+  return (1.83 * 1.83) / (2 * stimp * 0.3048);
+}
+
+/** Wind relative to the reading on the tee: slower at grass height, stronger above the trees. */
+export function windFactor(heightAboveGround: number): number {
+  const t = Math.min(1, Math.max(0, heightAboveGround / 24));
+  return 0.55 + 0.7 * t * t * (3 - 2 * t);
+}
+
+export class BallSim {
+  readonly pos: V3 = { x: 0, y: 0, z: 0 };
+  readonly vel: V3 = { x: 0, y: 0, z: 0 };
+  readonly spin: V3 = { x: 0, y: 0, z: 0 };
+  mode: BallMode = 'rest';
+  time = 0;
+  /** Where the ball first touched down, for carry and safe drops. */
+  firstLanding: V3 | null = null;
+  /** Last dry point under the ball's path, used for water drops. */
+  readonly lastDry: V3 = { x: 0, y: 0, z: 0 };
+  onEvent: ((e: BallEvent) => void) | null = null;
+  apex = 0;
+  /** Steepness and speed of the last landing, used to judge a plugged lie. */
+  lastImpact = 0;
+  private readonly grad: V3 = { x: 0, y: 0, z: 0 };
+  private random: () => number;
+  private stillTime = 0;
+  private ticks = 0;
+  private leafDistance = 0;
+
+  private readonly aero: number;
+
+  constructor(readonly world: World, readonly cond: Conditions, seed = 1) {
+    this.aero = AREA_OVER_MASS * cond.airDensity;
+    this.random = rng(seed);
+  }
+
+  place(x: number, z: number): void {
+    this.pos.x = x; this.pos.z = z; this.pos.y = this.world.height(x, z) + R;
+    set(this.vel, 0, 0, 0); set(this.spin, 0, 0, 0);
+    this.mode = 'rest';
+  }
+
+  launch(vel: V3, spin: V3, onGround: boolean): void {
+    set(this.vel, vel.x, vel.y, vel.z);
+    set(this.spin, spin.x, spin.y, spin.z);
+    this.mode = onGround ? 'ground' : 'air';
+    this.time = 0; this.stillTime = 0; this.firstLanding = null;
+    this.apex = this.pos.y;
+    set(this.lastDry, this.pos.x, this.pos.y, this.pos.z);
+  }
+
+  get speed(): number { return Math.hypot(this.vel.x, this.vel.y, this.vel.z); }
+  get moving(): boolean { return this.mode === 'air' || this.mode === 'ground' || this.mode === 'cup'; }
+
+  /** Advances by dt, choosing sub-steps to suit what the ball is doing. */
+  advance(dt: number): void {
+    let left = dt;
+    while (left > 1e-9 && this.moving) {
+      const h = Math.min(left, this.stepSize());
+      this.step(h);
+      left -= h;
+    }
+  }
+
+  private stepSize(): number {
+    if (this.mode === 'cup') return 1 / 2000;
+    const near = Math.hypot(this.pos.x - this.world.pin.x, this.pos.z - this.world.pin.z) < 0.6;
+    if (this.mode === 'ground') return near ? 1 / 1000 : 1 / 300;
+    if (near) return 1 / 1000;
+    const clearance = this.pos.y - this.world.height(this.pos.x, this.pos.z);
+    return clearance < 1.5 ? 1 / 400 : 1 / 120;
+  }
+
+  private step(dt: number): void {
+    this.time += dt;
+    if (this.time > 90) { this.mode = 'rest'; return; }
+    if (this.mode === 'air') this.fly(dt);
+    else if (this.mode === 'ground') this.roll(dt);
+    else this.cup(dt);
+    if (!this.moving) return;
+    this.hitPin();
+    if (this.world.outOfBounds(this.pos.x, this.pos.z)) this.mode = 'ob';
+  }
+
+  private fly(dt: number): void {
+    const p = this.pos, v = this.vel, w = this.spin;
+    const ground = this.world.height(p.x, p.z);
+    const gust = 1 + 0.14 * Math.sin(this.time * 1.7) * Math.sin(this.time * 0.6 + 1);
+    const wf = windFactor(p.y - ground) * gust;
+    const wx = this.cond.windX * wf, wz = this.cond.windZ * wf;
+    const omega = Math.hypot(w.x, w.y, w.z);
+
+    // Midpoint integration.
+    const a1 = this.accel(v.x, v.y, v.z, wx, wz, omega);
+    const a1x = a1.x, a1y = a1.y, a1z = a1.z;
+    const a2 = this.accel(v.x + a1x * dt / 2, v.y + a1y * dt / 2, v.z + a1z * dt / 2, wx, wz, omega);
+    p.x += (v.x + a1x * dt / 2) * dt;
+    p.y += (v.y + a1y * dt / 2) * dt;
+    p.z += (v.z + a1z * dt / 2) * dt;
+    v.x += a2.x * dt; v.y += a2.y * dt; v.z += a2.z * dt;
+    const decay = Math.exp(-dt / SPIN_DECAY);
+    w.x *= decay; w.y *= decay; w.z *= decay;
+    if (p.y > this.apex) this.apex = p.y;
+
+    this.hitTrees(dt);
+    // Remember where the ball last crossed dry land, for taking a drop.
+    if ((this.ticks++ & 7) === 0 && this.world.surface(p.x, p.z) !== 'water') set(this.lastDry, p.x, ground, p.z);
+
+    const pin = this.world.pin;
+    const holeDist = Math.hypot(p.x - pin.x, p.z - pin.z);
+    const floor = this.world.height(p.x, p.z) + R;
+    if (p.y > floor) return;
+    if (holeDist < HOLE_RADIUS) { this.mode = 'cup'; return; }
+    const surface = this.world.surface(p.x, p.z);
+    if (surface === 'water') {
+      // The bed is below the surface, so the ball has already gone under.
+      this.enterWater();
+      return;
+    }
+    p.y = floor;
+    this.bounce(surface);
+  }
+
+  private readonly acc: V3 = { x: 0, y: 0, z: 0 };
+  private accel(vx: number, vy: number, vz: number, wx: number, wz: number, omega: number): V3 {
+    const ax = vx - wx, az = vz - wz;
+    const speed = Math.hypot(ax, vy, az) + 1e-9;
+    const ratio = (omega * R) / speed;
+    const cd = DRAG_BASE + DRAG_SPIN * Math.min(ratio, 1.2)
+      + DRAG_CRISIS * Math.max(0, 1 - speed / DRAG_CRISIS_SPEED);
+    const cl = Math.min(LIFT_MAX, LIFT_SCALE * Math.pow(ratio, LIFT_POWER));
+    const drag = this.aero * cd * speed;
+    const o = this.acc;
+    o.x = -drag * ax; o.y = -G - drag * vy; o.z = -drag * az;
+    if (omega > 1) {
+      const w = this.spin;
+      // Lift acts along spin × airspeed.
+      const lift = (this.aero * cl * speed) / omega;
+      o.x += lift * (w.y * az - w.z * vy);
+      o.y += lift * (w.z * ax - w.x * az);
+      o.z += lift * (w.x * vy - w.y * ax);
+    }
+    return o;
+  }
+
+  /**
+   * Penner, "The run of a golf ball" (2002): the turf gives under the ball, so
+   * it rebounds as if from a slope tilted back toward where it came from.
+   */
+  private bounce(surface: SurfaceId): void {
+    const v = this.vel, w = this.spin;
+    const props = SURFACES[surface];
+    const speed = this.speed;
+    this.world.gradient(this.pos.x, this.pos.z, this.grad);
+    let nx = -this.grad.x, ny = 1, nz = -this.grad.z;
+    const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
+    let vn = -(v.x * nx + v.y * ny + v.z * nz);
+    if (vn <= 0) { this.mode = 'air'; this.pos.y += 1e-4; return; }
+    if (!this.firstLanding) this.firstLanding = { x: this.pos.x, y: this.pos.y, z: this.pos.z };
+    this.lastImpact = vn;
+    this.onEvent?.({ kind: 'bounce', surface, speed: vn });
+
+    let tx = v.x + vn * nx, ty = v.y + vn * ny, tz = v.z + vn * nz;
+    const vt = Math.hypot(tx, ty, tz);
+    if (vt > 1e-6) {
+      const incidence = Math.atan2(vt, vn) * (180 / Math.PI);
+      const give = props.give * (1.25 - 0.5 * this.cond.firmness);
+      const tilt = Math.min(24, 15.4 * (speed / 18.6) * (incidence / 44.4) * give) * (Math.PI / 180);
+      const c = Math.cos(tilt), s = Math.sin(tilt);
+      nx = c * nx - (s * tx) / vt; ny = c * ny - (s * ty) / vt; nz = c * nz - (s * tz) / vt;
+      vn = -(v.x * nx + v.y * ny + v.z * nz);
+      tx = v.x + vn * nx; ty = v.y + vn * ny; tz = v.z + vn * nz;
+    }
+    const e0 = vn <= 20 ? 0.51 - 0.0375 * vn + 0.000903 * vn * vn : 0.12;
+    const e = e0 * props.bounce * (0.85 + 0.3 * this.cond.firmness);
+
+    // Friction either stops the contact point slipping or saturates.
+    const ux = tx - R * (w.y * nz - w.z * ny);
+    const uy = ty - R * (w.z * nx - w.x * nz);
+    const uz = tz - R * (w.x * ny - w.y * nx);
+    const u = Math.hypot(ux, uy, uz);
+    const dv = Math.min(props.friction * (1 + e) * vn, (2 / 7) * u);
+    if (u > 1e-6) {
+      const fx = ux / u, fy = uy / u, fz = uz / u;
+      tx -= dv * fx; ty -= dv * fy; tz -= dv * fz;
+      const k = (5 / (2 * R)) * dv;
+      w.x += k * (ny * fz - nz * fy);
+      w.y += k * (nz * fx - nx * fz);
+      w.z += k * (nx * fy - ny * fx);
+    }
+    v.x = tx + e * vn * nx; v.y = ty + e * vn * ny; v.z = tz + e * vn * nz;
+    if (surface === 'sand') { v.x *= 0.45; v.z *= 0.45; w.x *= 0.2; w.y *= 0.2; w.z *= 0.2; }
+
+    const g = this.grad;
+    const lift = v.y - (g.x * v.x + g.z * v.z);
+    if (lift < 0.32) { this.mode = 'ground'; w.y *= 0.3; }
+  }
+
+  private rollDeceleration(surface: SurfaceId): number {
+    const green = stimpDeceleration(this.cond.stimp);
+    return surface === 'green' ? green : Math.max(green, SURFACES[surface].roll);
+  }
+
+  private roll(dt: number): void {
+    const p = this.pos, v = this.vel, w = this.spin, g = this.grad;
+    const pin = this.world.pin;
+    if (Math.hypot(p.x - pin.x, p.z - pin.z) < HOLE_RADIUS) {
+      this.world.gradient(p.x, p.z, g);
+      v.y = g.x * v.x + g.z * v.z;
+      this.mode = 'cup';
+      return;
+    }
+    const surface = this.world.surface(p.x, p.z);
+    if (surface === 'water' && p.y - R < this.world.waterLevel(p.x, p.z)) { this.enterWater(); return; }
+    set(this.lastDry, p.x, p.y, p.z);
+    this.world.gradient(p.x, p.z, g);
+    const slope = 1 / (1 + g.x * g.x + g.z * g.z);
+    const gx = -G * g.x * slope, gz = -G * g.z * slope;
+    const resist = this.rollDeceleration(surface);
+
+    // Slip at the contact patch: zero once the ball is truly rolling.
+    const ux = v.x + R * w.z, uz = v.z - R * w.x;
+    const slip = Math.hypot(ux, uz);
+    const mu = SURFACES[surface].friction * G;
+    if (slip > 3.5 * mu * dt + 1e-3) {
+      const fx = (-mu * ux) / slip, fz = (-mu * uz) / slip;
+      v.x += (fx + gx) * dt; v.z += (fz + gz) * dt;
+      const k = 5 / (2 * R);
+      w.x -= k * fz * dt; w.z += k * fx * dt;
+      const drag = Math.max(0, 1 - ((resist * 0.5) / (Math.hypot(v.x, v.z) + 1e-6)) * dt);
+      v.x *= drag; v.z *= drag;
+    } else {
+      v.x += (5 / 7) * gx * dt; v.z += (5 / 7) * gz * dt;
+      const speed = Math.hypot(v.x, v.z);
+      const keep = speed > resist * dt ? 1 - (resist * dt) / speed : 0;
+      v.x *= keep; v.z *= keep;
+      w.z = -v.x / R; w.x = v.z / R;
+    }
+    w.y *= Math.exp(-dt * 2);
+
+    p.x += v.x * dt; p.z += v.z * dt;
+    const floor = this.world.height(p.x, p.z) + R;
+    const ballistic = p.y + v.y * dt - 0.5 * G * dt * dt;
+    if (ballistic > floor + 0.004 && surface !== 'green') {
+      // The ground has dropped away faster than the ball can fall.
+      p.y = ballistic; v.y -= G * dt; this.mode = 'air';
+      return;
+    }
+    p.y = floor;
+    v.y = g.x * v.x + g.z * v.z;
+
+    const speed = Math.hypot(v.x, v.z);
+    const pull = (5 / 7) * Math.hypot(gx, gz);
+    if (speed < 0.012 && pull <= resist * 1.02) this.stillTime += dt; else this.stillTime = 0;
+    if (this.stillTime > 0.08) { this.mode = 'rest'; set(v, 0, 0, 0); set(w, 0, 0, 0); }
+  }
+
+  /** Ball over the hole: it can drop, rattle, ride the rim or lip out. */
+  private cup(dt: number): void {
+    const p = this.pos, v = this.vel, pin = this.world.pin;
+    const rimY = this.world.height(pin.x, pin.z);
+    v.y -= G * dt;
+    p.x += v.x * dt; p.y += v.y * dt; p.z += v.z * dt;
+    const dx = p.x - pin.x, dz = p.z - pin.z;
+    const d = Math.hypot(dx, dz) + 1e-9;
+    const ox = dx / d, oz = dz / d;
+
+    if (p.y >= rimY) {
+      if (d >= HOLE_RADIUS) {
+        if (p.y <= rimY + R + 0.002) {
+          p.y = this.world.height(p.x, p.z) + R;
+          v.y = 0;
+          this.mode = 'ground';
+          this.onEvent?.({ kind: 'lip', speed: this.speed });
+        } else this.mode = 'air';
+        return;
+      }
+      // Nearest point on the rim, treated as a sharp edge.
+      const ex = (d - HOLE_RADIUS) * ox, ey = p.y - rimY, ez = (d - HOLE_RADIUS) * oz;
+      const gap = Math.hypot(ex, ey, ez);
+      if (gap < R && gap > 1e-6) {
+        const nx = ex / gap, ny = ey / gap, nz = ez / gap;
+        const vn = v.x * nx + v.y * ny + v.z * nz;
+        if (vn < 0) {
+          const j = -vn * (vn < -0.3 ? 1.3 : 1);
+          v.x += j * nx; v.y += j * ny; v.z += j * nz;
+        }
+        const push = R - gap;
+        p.x += push * nx; p.y += push * ny; p.z += push * nz;
+      }
+      return;
+    }
+
+    const wall = HOLE_RADIUS - R;
+    if (d > wall) {
+      p.x = pin.x + ox * wall; p.z = pin.z + oz * wall;
+      const vr = v.x * ox + v.z * oz;
+      if (vr > 0) {
+        if (vr > 0.25) this.onEvent?.({ kind: 'lip', speed: vr });
+        v.x -= 1.35 * vr * ox; v.z -= 1.35 * vr * oz;
+      }
+    }
+    const bottom = rimY - HOLE_DEPTH + R;
+    if (p.y < bottom) {
+      p.y = bottom;
+      if (Math.abs(v.y) < 0.35) {
+        this.mode = 'holed'; set(v, 0, 0, 0); set(this.spin, 0, 0, 0);
+        this.onEvent?.({ kind: 'holed' });
+        return;
+      }
+      v.y *= -0.3; v.x *= 0.6; v.z *= 0.6;
+    }
+  }
+
+  private hitPin(): void {
+    const p = this.pos, v = this.vel, pin = this.world.pin;
+    const dx = p.x - pin.x, dz = p.z - pin.z;
+    const reach = R + PIN_RADIUS;
+    if (Math.abs(dx) > reach || Math.abs(dz) > reach) return;
+    const d = Math.hypot(dx, dz);
+    if (d >= reach || p.y > this.world.height(pin.x, pin.z) + PIN_HEIGHT) return;
+    const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dz / d : 0;
+    p.x = pin.x + nx * reach; p.z = pin.z + nz * reach;
+    const vn = v.x * nx + v.z * nz;
+    if (vn >= 0) return;
+    if (vn < -0.3) this.onEvent?.({ kind: 'pin', speed: -vn });
+    // The stick flexes, so it takes most of the ball's energy.
+    v.x -= 1.3 * vn * nx; v.z -= 1.3 * vn * nz;
+    v.x *= 0.85; v.z *= 0.85;
+    this.spin.x *= 0.6; this.spin.z *= 0.6;
+  }
+
+  private hitTrees(dt: number): void {
+    const p = this.pos, v = this.vel;
+    const trees = this.world.treesNear(p.x, p.z);
+    for (let i = 0; i < trees.length; i++) {
+      const t = trees[i];
+      const dx = p.x - t.x, dz = p.z - t.z;
+      const d = Math.hypot(dx, dz);
+      const y = p.y - t.base;
+      if (y < t.canopyTop && d < t.trunkRadius + R) {
+        const nx = dx / (d + 1e-9), nz = dz / (d + 1e-9);
+        const vn = v.x * nx + v.z * nz;
+        if (vn < 0) {
+          this.onEvent?.({ kind: 'tree', part: 'trunk', speed: -vn });
+          v.x -= 1.5 * vn * nx; v.z -= 1.5 * vn * nz;
+          v.x *= 0.7; v.z *= 0.7;
+          p.x = t.x + nx * (t.trunkRadius + R); p.z = t.z + nz * (t.trunkRadius + R);
+          this.damp(0.3);
+        }
+        return;
+      }
+      if (y < t.canopyBottom || y > t.canopyTop) continue;
+      const half = (t.canopyTop - t.canopyBottom) / 2;
+      const k = (y - t.canopyBottom - half) / half;
+      if (d > t.canopyRadius * Math.sqrt(Math.max(0, 1 - k * k))) continue;
+      // Roughly one solid contact for every few metres of foliage.
+      this.leafDistance -= this.speed * dt;
+      if (this.leafDistance > 0) return;
+      this.leafDistance = 1.2 + 5 * this.random();
+      const speed = this.speed;
+      this.onEvent?.({ kind: 'tree', part: 'leaves', speed });
+      const keep = 0.3 + 0.5 * this.random();
+      v.x = v.x * keep + (this.random() - 0.5) * speed * 0.35;
+      v.y = v.y * keep + (this.random() - 0.6) * speed * 0.2;
+      v.z = v.z * keep + (this.random() - 0.5) * speed * 0.35;
+      this.damp(0.5);
+      return;
+    }
+  }
+
+  private damp(k: number): void { this.spin.x *= k; this.spin.y *= k; this.spin.z *= k; }
+
+  private enterWater(): void {
+    this.pos.y = this.world.waterLevel(this.pos.x, this.pos.z);
+    if (!this.firstLanding) this.firstLanding = { x: this.pos.x, y: this.pos.y, z: this.pos.z };
+    this.mode = 'water';
+    this.onEvent?.({ kind: 'splash' });
+  }
+}
+
+function set(v: V3, x: number, y: number, z: number): void { v.x = x; v.y = y; v.z = z; }
