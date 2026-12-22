@@ -14,6 +14,7 @@ impact-plastic 385940 Pól; impact-metal-clank 151624, impact-heavy-crunch 33205
 craigsmith; grass-rustle-layer 767220 Wigglesworth; scrape-metal-concrete 488901 Rvgerxini; golf-clubs-rattle and golf-bag
 244595 Aaron Port, uploaded as Cornwallis89. skid-grass-layered mixes 675277 and 767220. glass-03 to glass-06 and fall-1 to
 fall-3 are from rubberduck's packs on OpenGameArt.
+The ball collector's layers are CC0 recordings from Freesound in tools/recordings/collector, listed in its SOURCES.md.
 
     python3 tools/build-sounds.py <unpacked @fastmotion/sfx package> <folder of birds>        needs numpy, scipy and ffmpeg
 """
@@ -212,6 +213,22 @@ def steady(name, a, b, k=0.2):
     return y
 slides = {'skid-road': steady('skid-pavement', 0.3, 1.2), 'skid-dirt': steady('skid-dirt', 2.3, 4.2), 'skid-grass': steady('skid-grass-layered', 0.7, 2.6), 'rustle': steady('grass-rustle-layer', 0.6, 2.65), 'scrape': steady('scrape-metal-concrete', 0.12, 0.95)}
 
+# ------------------------------------------------------ the range's ball collectors
+gather = {f.stem: recording(f) for f in sorted((Path(__file__).resolve().parent / 'recordings/collector').iterdir()) if f.suffix != '.md'}
+def tight(x, floor=0.03):
+    """Without the silence before and after."""
+    loud = np.flatnonzero(np.abs(x) > floor * np.abs(x).max()); return x[max(0, loud[0] - 200):loud[-1] + SR // 20]
+for n in (1, 2, 3): keep('cage', fade(onset(gather[f'cage-hit-0{n}'], 0.2)[:int(0.9 * SR)], 0, 0.25), 0.95, 32000)
+keep('boom', fade(onset(gather['explosion']), 0, 0.4), 0.98)
+# A few sharp cracks stand far above the rest of these two, so those are rounded off.
+round_off = lambda x, k: np.tanh(k * x / np.abs(x).max())
+keep('rubble', fade(round_off(tight(gather['debris'], 0.01), 6), 0.01, 0.3), 0.85)
+keep('fire', fade(round_off(gather['fire'], 7), 0.4, 1.2), 0.7)
+keep('horn', fade(tight(gather['horn']), 0.002, 0.03), 0.8, 32000)
+# Voices are evened out, so that a mutter is heard as well as a shout.
+for name, takes in (('hey', ('hey', 'ay')), ('rant', ('come-on', 'ugh', 'pfft'))):
+    for n in takes: x = band(tight(gather[f'shout-{n}']), 90, None); keep(name, fade(round_off(x, 2), 0.004, 0.05), 0.85, 32000)
+
 def mp3(x, kbps):
     ch = 1 if x.ndim == 1 else 2
     out = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(SR), '-ac', str(ch), '-i', '-', '-c:a', 'libmp3lame', '-b:a', f'{kbps}k', '-f', 'mp3', '-'], input=(x if ch == 1 else x.T).astype(np.float32).tobytes(), capture_output=True, check=True).stdout
@@ -221,7 +238,7 @@ blob, index = b'', {'clips': {}, 'loops': {}}
 for name, takes in clips.items():
     index['clips'][name] = []
     for x, rate in takes:
-        if name in ('bird', 'dove', 'clubs', 'glass', 'metal'):
+        if name in ('bird', 'dove', 'clubs', 'glass', 'metal', 'boom', 'rubble', 'fire'):
             pack = mp3(x, 48 if name in ('bird', 'dove') else 80); index['clips'][name].append([len(blob), len(pack), 0]); blob += pack; continue
         if rate != SR:
             x = band(x, 0, rate * 0.46, 6); x = np.interp(np.arange(int(len(x) * rate / SR)) * SR / rate, np.arange(len(x)), x)

@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Vector3,
+  BoxGeometry, BufferAttribute, BufferGeometry, DataTexture, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, LinearFilter, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Vector3,
   type Material,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -79,8 +79,9 @@ function charred(g: BufferGeometry): BufferGeometry {
 
 /** A soft dark patch, for things too far off or too brief to be worth a shadow map. */
 function shadow(): Mesh {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.62)'); r.addColorStop(0.55, 'rgba(0,0,0,.42)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
-  const p = new PlaneGeometry(1, 1); p.rotateX(-Math.PI / 2); return new Mesh(p, new MeshBasicMaterial({ map: new CanvasTexture(c), color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  const n = 32, px = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const d = Math.hypot((i % n) + 0.5 - n / 2, Math.floor(i / n) + 0.5 - n / 2) / (n / 2), k = Math.max(0, 1 - d); px[i * 4 + 3] = 255 * Math.min(0.62, k * (0.95 - 0.25 * k)); }
+  const map = new DataTexture(px, n, n); map.magFilter = map.minFilter = LinearFilter; map.needsUpdate = true;
+  const p = new PlaneGeometry(1, 1); p.rotateX(-Math.PI / 2); return new Mesh(p, new MeshBasicMaterial({ map, color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
 }
 
 /** A caged cart that pushes ball-picking gear across the range. In one piece it costs six draw calls. */

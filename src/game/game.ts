@@ -610,8 +610,8 @@ export class Game {
   /** Watches what a hit has done from close by, on the tee's side, where the driver's anger is aimed. */
   private watch(dt: number): boolean {
     const k = this.smack; if (!k || this.now > k.until) return false;
-    const t = this.now - k.at, c = k.collector, a = k.aside + t * 0.02, back = k.boom ? 15 - 6.5 * Math.min(1, Math.max(0, (t - 3.4) / 2.2)) : 7.4, dx = k.eye.x * Math.cos(a) - k.eye.z * Math.sin(a), dz = k.eye.x * Math.sin(a) + k.eye.z * Math.cos(a), tall = innerWidth < innerHeight;
-    const face = c.face, close = k.boom && t > 3.4, look = close ? face : { x: c.at.x + (face.x - c.at.x) * 0.3, y: c.at.y + (k.boom ? Math.max(1.1, 1 + (face.y - c.at.y) * 0.45) : 1.1), z: c.at.z + (face.z - c.at.z) * 0.3 }, from = close ? face : c.at;
+    const tall = innerWidth < innerHeight, t = this.now - k.at, c = k.collector, a = k.aside + t * 0.02, back = k.boom ? 15 - 6.5 * Math.min(1, Math.max(0, (t - 3.4) / 2.2)) : tall ? 9.4 : 7.4, dx = k.eye.x * Math.cos(a) - k.eye.z * Math.sin(a), dz = k.eye.x * Math.sin(a) + k.eye.z * Math.cos(a);
+    const face = c.face, lean = tall ? 0.6 : 0.3, close = k.boom && t > 3.4, look = close ? face : { x: c.at.x + (face.x - c.at.x) * lean, y: c.at.y + (k.boom ? Math.max(1.1, 1 + (face.y - c.at.y) * 0.45) : 1.1), z: c.at.z + (face.z - c.at.z) * lean }, from = close ? face : c.at;
     this.rig.want(from.x + dx * back, k.boom ? 2 : 1.7, from.z + dz * back, look, tall ? 38 : 40); this.rig.update(dt, 2.2, 5); return true;
   }
   private hear(): void {
@@ -1046,6 +1046,7 @@ export class Game {
     v.beads.mesh.visible = read; v.grid = read ? 1 : 0;
     const step = dt > 0 ? 1 / dt : 0;
     v.ball.update(b.pos, { x: (b.pos.x - before.x) * step, z: (b.pos.z - before.z) * step }, dt, cam.position, cam.fov, innerHeight);
+    this.collectors.seenFrom(cam.position);
     if (this.state === 'flight' && !this.putting && !this.smack) v.tracer.add(b.pos);
     if ((this.state === 'flight' || this.state === 'rest') && !this.putting) { v.tracer.opacity = this.state === 'rest' ? Math.max(0, (this.restAt - this.now) / 2.6) : 1; v.tracer.update(cam.position, 0.0011); }
     else v.tracer.reset();

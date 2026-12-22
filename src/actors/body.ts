@@ -72,10 +72,26 @@ export class Body {
       put(g, p.name);
     }
   }
+  private fine = new Map<SkinnedMesh, BufferGeometry>();
+  /** Draws a body that is far off with about a fifth of the triangles, and without eyes. */
+  far(yes: boolean): void {
+    if (yes === !!this.fine.size) return;
+    for (const m of this.meshes) if (yes) { this.fine.set(m, m.geometry); m.geometry = coarse(m.geometry); } else m.geometry = this.fine.get(m)!;
+    for (const m of this.meshes) if (['eyes', 'brows', 'lashes'].includes(m.name)) m.visible = !yes;
+    if (!yes) this.fine.clear();
+  }
   private readonly clean = new Map<MeshStandardMaterial, Color>();
   soot(k: number): void {
     for (const { material: m } of this.meshes) if (m instanceof MeshStandardMaterial) { if (!this.clean.has(m)) this.clean.set(m, m.color.clone()); m.color.copy(this.clean.get(m)!).multiplyScalar(1 - 0.86 * k); }
   }
+}
+const COARSE = new WeakMap<BufferGeometry, BufferGeometry>();
+/** The same surface with every point within a small cell drawn at one of them. Made once for each shape. */
+function coarse(g: BufferGeometry, cell = 0.022): BufferGeometry {
+  const known = COARSE.get(g); if (known) return known;
+  const p = g.attributes.position, seen = new Map<string, number>(), to = Array.from({ length: p.count }, (_, i) => { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v / cell)).join(); if (!seen.has(k)) seen.set(k, i); return seen.get(k)!; });
+  const index: number[] = [], from = g.index!.array; for (let i = 0; i < from.length; i += 3) { const a = to[from[i]], b = to[from[i + 1]], c = to[from[i + 2]]; if (a !== b && b !== c && c !== a) index.push(a, b, c); }
+  const out = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a); out.setIndex(index); COARSE.set(g, out); return out;
 }
 /** Colours of a golfer's clothes, for anyone who is not the player. */
 export interface Wear { shirt: number; cap: number; trousers: number; collar: number }

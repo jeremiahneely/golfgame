@@ -161,22 +161,16 @@ export class Sound {
   }
   /** A ball off the cage of a ball collector. */
   cage(speed: number, at: { x: number; z: number }): void {
-    const k = Math.min(1, 0.35 + speed / 26), rate = 0.94 + Math.random() * 0.12; if (this.takes.has('cage')) { this.play('cage', { gain: 2.2 * k, rate, at }); return; }
-    this.play('clank', { gain: 1.9 * k, rate: 1.25 * rate, at }); this.play('pin', { gain: 1.6 * k, rate: 0.72 * rate, at }); this.play('metal', { gain: 0.7 * k, rate: 1.3 * rate, delay: 0.05, at });
+    const k = Math.min(1, 0.35 + speed / 26); this.play('cage', { gain: 2.4 * k, rate: 0.94 + Math.random() * 0.12, at }); this.play('clank', { gain: 0.5 * k, rate: 1.3, at });
   }
   /** A ball collector blowing up, and what it was made of coming down again. */
   explode(at: { x: number; z: number }): void {
-    if (this.takes.has('boom')) this.play('boom', { gain: 3.4, rate: 0.96 + Math.random() * 0.08, at });
-    else { this.play('smash', { gain: 2.6, rate: 0.6, at }); this.play('thud', { gain: 2.6, rate: 0.5, at }); this.hiss(2.4, 420, 60, 2.2, 0.5, 0, at); this.hiss(1.2, 2400, 300, 0.7, 0.5, 0, at); this.ring(0.5, 74, 1.3, 0, 'sine', 31); }
-    this.play('glass', { gain: 0.9, rate: 0.9, delay: 0.12, at }); this.play(this.takes.has('rubble') ? 'rubble' : 'metal', { gain: 1.4, delay: 0.7, at });
-    if (this.takes.has('fire')) this.play('fire', { gain: 1.5, delay: 0.5, at });
+    this.play('boom', { gain: 3.4, rate: 0.96 + Math.random() * 0.08, at }); this.play('glass', { gain: 0.9, rate: 0.9, delay: 0.12, at });
+    this.play('rubble', { gain: 1.6, delay: 1.1, at }); this.play('fire', { gain: 1.6, delay: 0.6, at });
   }
   /** A piece of it landing. */
   scrap(at: { x: number; z: number }): void { this.play('metal', { gain: 0.8, rate: 0.75 + Math.random() * 0.5, at }); this.play('thud', { gain: 0.8, rate: 1.1 + Math.random() * 0.3, at }); }
-  honk(at: { x: number; z: number }): void {
-    if (this.takes.has('horn')) { this.play('horn', { gain: 1.1, delay: 0.55, at }); return; }
-    const k = 0.11 / (1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 9) ** 1.25); for (const d of [0.55, 0.78]) for (const p of [415, 523]) this.ring(k, p, 0.2, d, 'square');
-  }
+  honk(at: { x: number; z: number }): void { this.play('horn', { gain: 1.1, delay: 0.55, at }); }
   /** Someone who has had enough, from 0 to 2. */
   shout(cross: number, at: { x: number; z: number }, voice: number): void { this.play(cross ? 'rant' : 'hey', { gain: 1.4 + cross * 0.4, rate: voice * (0.98 + Math.random() * 0.05), delay: cross ? 0.9 : 0.4, at }); }
   /** A cart going into a pond. */

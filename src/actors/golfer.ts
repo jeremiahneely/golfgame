@@ -81,6 +81,8 @@ export class Golfer {
   gesture: ((pose: Pose, rig: Rig) => void) | null = null;
   /** Darkens the whole golfer, from 0 as dressed to 1 for black with soot. */
   soot(k: number): void { this.body.soot(k); }
+  /** Draws the golfer in less detail, for one seen from a long way off. */
+  far(yes: boolean): void { this.body.far(yes); }
   /** Degrees the club in hand is turned open about its shaft. */
   private face = 0;
   private readonly clubNow: ClubPose = { at: new Vector3(), turn: new Quaternion() };
