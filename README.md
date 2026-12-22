@@ -22,7 +22,7 @@ Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the gra
 
 ## Courses
 
-Each course is a small Python file in `tools/courses`, described in `tools/courses/README.md`. `tools/fetch_course.py <id>` reads it, downloads the survey data and writes `<id>.json` and `<id>.b64.txt`; the course also needs a card in `src/course/catalogue.ts`. `src/courses/<id>.ts` can add landmarks. `COURSE=<id> npx vitest run` tests one course alone.
+Each course is a small Python file in `tools/courses`, described in `tools/courses/README.md`. `tools/fetch_course.py <id>` reads it, downloads the survey data and writes its ground, its data and the card the course picker finds. `src/courses/<id>.ts` can add landmarks. `COURSE=<id> npx vitest run` tests one course alone.
 
 ## Rebuilding assets
 
