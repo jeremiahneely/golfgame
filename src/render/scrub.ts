@@ -12,15 +12,20 @@ export class Scrub {
   private readonly meshes: InstancedMesh[] = [];
   private lastX = 1e9; private lastZ = 1e9;
 
-  constructor(private readonly course: Course, private readonly reach: number) {
+  constructor(private readonly course: Course, trees: number) {
+    this.range = trees;
     if (course.data.look?.region === 'woods') return;
-    const random = rng(90), most = Math.round(reach * reach * 0.13);
+    const random = rng(90), most = 2600;
     const leafy = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 1 }), stone = new MeshStandardMaterial({ roughness: 1, flatShading: true });
     leafy.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.3; material.specularF90 = 0.1;'); };
     leafy.customProgramCacheKey = () => 'scrub';
     const shapes = [bush(random, ['#565a41', '#858a68', '#a5a684'], 1), bush(random, ['#59683a', '#8a9a4c', '#c9ab3d'], 1.15), tuft(random), rock(random)];
     shapes.forEach((g, i) => { const m = new InstancedMesh(g, i === 3 ? stone : leafy, most); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, new Color()); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.meshes.push(m); this.group.add(m); });
   }
+
+  private reach = 60;
+  /** Set from how far off trees are drawn in full. */
+  set range(trees: number) { this.reach = Math.max(55, Math.min(140, 25 + trees * 1.4)); this.lastX = 1e9; }
 
   private plant(cx: number, cz: number): Plant[] {
     const c = this.course, f = c.fields, h = c.heights, out: Plant[] = [], x0 = cx * CELL, z0 = cz * CELL;

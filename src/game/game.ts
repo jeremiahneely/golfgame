@@ -13,6 +13,7 @@ import type { Sound } from './audio';
 import { Caddie, type Decision, type Spot } from './caddie';
 import { CameraRig } from './camera';
 import { Explorer } from './explore';
+import { graphicsMenu, type Display } from './graphicsMenu';
 import { Hud, buttons, el, segment, type Choice } from './hud';
 import { YardageMap } from './map';
 import { holesOf, loadRound, overPar, saveRound, scorecard, type Part, type Round } from './round';
@@ -25,7 +26,7 @@ export type Help = 'full' | 'numbers' | 'off';
 interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; player: string; part: Part; tee: string; day: DayId; hole: number; pin: string; wind: WindPreset; bests: Record<string, number> }
 const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', player: 'scratch', part: 'all', tee: 'middle', day: 'fair', hole: 1, pin: 'middle', wind: 'breezy', bests: {} };
 /** What the game needs from the page around it. */
-export interface Shell { signal: AbortSignal; open(course: string): void }
+export interface Shell { signal: AbortSignal; open(course: string): void; display: Display }
 interface ShotRecord { club: string; from: string; result: string; gained: number }
 
 const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', waste: 'desert', path: 'cart path', roof: 'roof', water: 'water' };
@@ -174,9 +175,10 @@ export class Game {
       segment('Help from the caddie', [['full', 'Full'], ['numbers', 'Numbers'], ['off', 'None']], o.help, (v) => { o.help = v as Help; this.save(); }),
       segment('Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], o.swing, (v) => { o.swing = v as SwingStyle; this.pad.style = o.swing; this.save(); }),
       el('p', this.course.data.credits + ' Golfer: MakeHuman. Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree. Swing: MultiSenseGolf motion capture. Birdsong: National Park Service, U.S. Fish and Wildlife Service.', 'credits'),
-      buttons([{ label: 'Done', go: true, act: () => this.showStart() }]),
+      buttons([{ label: 'Graphics', act: () => this.showGraphics(() => this.showOptions()) }, { label: 'Done', go: true, act: () => this.showStart() }]),
     ]);
   }
+  private showGraphics(back: () => void): void { this.hud.dialog(graphicsMenu(this.shell.display, back)); }
 
   private showSetup(): void {
     const o = this.options;
@@ -588,6 +590,7 @@ export class Game {
       segment('Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], o.swing, (v) => { o.swing = v; this.pad.style = v; this.save(); }),
       segment('Sound', [['on', 'On'], ['off', 'Off']], o.sound, (v) => { o.sound = v; this.sound.setMuted(v === 'off'); this.save(); }),
       el('p', 'Full help adds the wind to the shot pattern, tells you what the shot plays, and draws the line of a putt. Numbers gives you distances and leaves the wind and the read to you.'),
+      buttons([{ label: 'Graphics', act: () => this.showGraphics(() => { this.hud.close(); this.showMenu(); }) }]),
       buttons([{ label: this.round ? 'Leave round' : 'Quit hole', act: () => this.quit() }, { label: 'Resume', go: true, act: () => { this.hud.close(); if (this.state === 'swing') this.startPlan(); } }]),
     ]);
   }
@@ -690,7 +693,7 @@ export class Game {
   }
   /** Stands the golfer over the shot being played, or the one just hit. */
   private showGolfer(dt: number): void {
-    const playing = this.state === 'plan' || this.state === 'swing' || this.state === 'strike', c = this.decision.club;
+    const playing = this.state === 'menu' || this.state === 'plan' || this.state === 'swing' || this.state === 'strike', c = this.decision.club;
     if (!playing && this.swung !== null) this.swung += dt;
     this.golfer.play(dt, c.id, c.loft, playing ? this.ball.pos : { ...this.shotStart, y: this.shotStart.y }, this.decision.aim, this.reach, this.swung, this.state === 'plan' ? 1 : 0);
   }
@@ -737,6 +740,8 @@ export class Game {
     const v = this.view, cam = v.camera, b = this.ball, onGreen = this.putting && (this.state === 'plan' || this.state === 'swing');
     const planning = this.state === 'plan' || this.state === 'swing';
     v.guide.group.visible = planning;
+    // Quiet moments get a shallow lens: the menu picture, and a putt once the eye is down on the green.
+    v.focus(this.state === 'menu' ? Math.hypot(b.pos.x - cam.position.x, b.pos.z - cam.position.z) + 2 : onGreen ? this.distance + 9 : null, 0.005);
     const read = (onGreen || (this.state === 'walk' && this.lie.surface === 'green')) && this.options.help !== 'off';
     v.beads.mesh.visible = read; v.grid = read ? 1 : 0;
     const step = dt > 0 ? 1 / dt : 0;

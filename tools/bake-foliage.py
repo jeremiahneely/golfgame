@@ -239,12 +239,12 @@ for t in src:
     away /= np.maximum(.2, np.linalg.norm(away, axis=1, keepdims=True))
     up = away * (1.0 if pine else .55) + rng.normal(0, .5 if pine else .75, (count, 3)) + [0, .25 if pine else .15, 0]       # the way the spray grows
     up /= np.linalg.norm(up, axis=1, keepdims=True)
-    side = np.cross(up, rng.normal(0, .8, (count, 3)) + [0, 1.2, 0])
+    side = np.cross(up, rng.normal(0, .8, (count, 3)) + [0, 1.2 if pine else .15, 0])
     side /= np.linalg.norm(side, axis=1, keepdims=True)
     s = size * rng.uniform(.55, 1.3, count)
     # Shade: dark in the heart of the crown and underneath, bright on the skin.
     depth = np.clip(np.linalg.norm(rel, axis=1), 0, 1)
-    ao = np.clip(.3 + .6 * depth ** 1.6 + .14 * rel[:, 1], .2, 1)
+    ao = np.clip(.36 + .6 * depth ** 1.5 + .14 * rel[:, 1] + rng.normal(0, .1, count), .24, 1)
     rec = np.zeros(count, dtype=[('c', '<i2', 3), ('u', 'i1', 3), ('s', 'i1', 3), ('size', 'u1'), ('cell', 'u1'), ('ao', 'u1'), ('pad', 'u1')])
     rec['c'], rec['u'], rec['s'] = np.round(c * 1000), np.round(up * 127), np.round(side * 127)
     rec['size'], rec['cell'], rec['ao'] = np.round(s * 100), rng.integers(4, size=count), np.round(ao * 255)

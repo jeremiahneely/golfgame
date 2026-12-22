@@ -14,7 +14,7 @@ ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace('#
   float actorLight = 1.0;
   #ifdef ACTOR_SHADOWS
     vec3 litAt = transpose( mat3( viewMatrix ) ) * ( - vViewPosition - viewMatrix[ 3 ].xyz );
-    actorLight = actorShadow( litAt ) * cloudShade( litAt );
+    actorLight = actorShadow( litAt + transpose( mat3( viewMatrix ) ) * geometryNormal * 0.014 ) * cloudShade( litAt );
   #endif`).replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= actorLight;');
 
 const GLSL = /* glsl */`
@@ -56,7 +56,7 @@ export class ActorShadows {
   private readonly depth: ShaderMaterial;
   private readonly bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
-  constructor(private readonly sun: Vector3, private readonly resolution: number) {
+  constructor(private readonly sun: Vector3, private resolution: number) {
     this.target = new WebGLRenderTarget(resolution * SLOTS, resolution, { type: HalfFloatType, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter });
     this.uniforms = {
       uActorMap: { value: this.target.texture }, uActorMatrix: { value: Array.from({ length: SLOTS }, () => new Matrix4()) },
@@ -77,6 +77,8 @@ export class ActorShadows {
     object.traverse((o) => { if (o instanceof Mesh && o.castShadow) { o.layers.enable(layer); o.castShadow = false; } });
     this.slots.push({ object, size, lift, camera });
   }
+
+  resize(resolution: number): void { this.resolution = resolution; this.target.setSize(resolution * SLOTS, resolution); }
 
   /** Teaches every lit material in the scene to read these maps. */
   install(root: Object3D): void {
