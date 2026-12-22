@@ -3,7 +3,7 @@ import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 import { bush, leafMaterial } from './scrub';
 
-const TILE = 80, NEAR = 45;
+const TILE = 120, NEAR = 30;
 /** Sage, saltbush and chamisa differ in shade. */
 const TINTS = ['#ffffff', '#e8ecd8', '#d6d8bc', '#f2e6c0', '#cfd6c4'], LEAVES = ['#565a41', '#858a68', '#a5a684'];
 
@@ -24,7 +24,7 @@ export function createShrubs(course: Course): Group {
     for (const [g, from] of [[leafy, 0], [sparse, NEAR + TILE / 2]] as const) {
       const mesh = new InstancedMesh(g, material, items.length);
       items.forEach(({ m, c }, i) => { mesh.setMatrixAt(i, new Matrix4().multiplyMatrices(back, m)); mesh.setColorAt(i, c); });
-      mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); lod.addLevel(mesh, from);
+      mesh.castShadow = mesh.receiveShadow = !from; mesh.computeBoundingSphere(); lod.addLevel(mesh, from);
     }
     group.add(lod);
   }

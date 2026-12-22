@@ -283,7 +283,9 @@ for (z, x), h, radius in zip(spots, tall, sizes):
 taken = shapely.union_all([s_['poly'].buffer(1) for k in ('green', 'tee', 'bunker') for s_ in shapes[k]] + [shapely.Polygon(p['outline']) for p in ponds] + [shapely.LineString(p['line']).buffer(p['width'] / 2 + .6) for p in paths if p['width'] != 10]
                           + [shapely.LineString(place(d['line'])).buffer(d['width'] / 2 + 1, cap_style='flat') for d in COURSE.get('decks', [])] + [shapely.Polygon(place(b['outline'])).buffer(1.5) for b in COURSE.get('buildings', [])] + [roofs])
 shapely.prepare(taken)
-trees += [list(t) for t in COURSE.get('trees', []) if window.contains(shapely.Point(t[:2])) and not shapely.contains_xy(taken, *t[:2])]
+for x, z, h, r, kind in COURSE.get('trees', []):
+    if not window.contains(shapely.Point(x, z)) or shapely.contains_xy(taken, x, z): continue
+    x, z, r = clear_of_drives(x, z, r); trees.append([round(x, 1), round(z, 1), h, round(r, 1), kind])
 
 shrubs = [list(t) for t in COURSE.get('shrubs', []) if window.contains(shapely.Point(t[:2])) and not shapely.contains_xy(taken, *t[:2])]
 

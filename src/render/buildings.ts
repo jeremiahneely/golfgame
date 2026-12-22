@@ -150,7 +150,7 @@ const TOPS: Record<DeckData['kind'], [string, number]> = { road: ['#5d5d5f', ASP
 
 /** A bridge, or a road over a tunnel: top, sides, underside and railings, with walls down to the ground on either hand of a passage. */
 function span(f: Faces, course: Course, d: DeckData): void {
-  const deck = new Deck(d), [tint, style] = TOPS[d.kind], top = new Color(tint), side = new Color(d.kind === 'wood' ? '#7d6146' : d.kind === 'stone' ? '#9d927f' : '#b5aa97'), face = d.kind === 'wood' ? PLANKS : d.kind === 'stone' ? STONE : PLAIN, half = d.width / 2;
+  const deck = new Deck(d), [tint, style] = TOPS[d.kind], top = new Color(tint), side = new Color(d.kind === 'wood' ? '#7d6146' : d.kind === 'stone' ? '#9d927f' : '#b5aa97'), face = d.kind === 'wood' ? PLANKS : d.kind === 'stone' ? STONE : PLAIN, half = d.width / 2, below = side.clone().lerp(new Color('#4a4f5c'), 0.7).multiplyScalar(0.35);  // the light off sunny ground is no use under here
   const pass = d.passage, [ax, az] = pass?.line[0] ?? [0, 0], [bx, bz] = pass?.line[1] ?? [1, 0], l = Math.hypot(bx - ax, bz - az), fx = (bx - ax) / l, fz = (bz - az) / l;
   const across = (x: number, z: number) => (x - ax) * -fz + (z - az) * fx, room = (pass?.width ?? 0) / 2;
   // Stations along the deck, with one exactly on each side of the passage where it meets either face.
@@ -167,7 +167,7 @@ function span(f: Faces, course: Course, d: DeckData): void {
         const m = across((p[0] + q[0]) / 2, (p[2] + q[2]) / 2), open = !pass || Math.abs(m) < room, foot = (s: P3) => open ? thin(s) : Math.min(thin(s), course.height(s[0] - ez * out * 0.3, s[2] + ex * out * 0.3) - 0.6);
         f.quad(down(p, foot(p)), down(q, foot(q)), q, p, side, face, 0, 0, 0);
       }
-      f.quad(down(al, thin(al)), down(bl, thin(bl)), down(br, thin(br)), down(ar, thin(ar)), side);
+      f.quad(down(al, thin(al)), down(bl, thin(bl)), down(br, thin(br)), down(ar, thin(ar)), below);
     }
     if (d.rail) {
       const metal = new Color('#4c4f4e'), solid = d.kind === 'stone' || d.kind === 'road', wood = d.kind === 'wood', posts = Math.max(1, Math.round(long / 1.8));
