@@ -9,8 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "assets:trees": "node tools/bake-trees.mjs",
-    "assets:sky": "node tools/bake-sky.mjs"
+    "assets:trees": "mkdir -p /tmp/golf-trees && node tools/bake-trees.mjs /tmp/golf-trees && python3 tools/bake-foliage.py /tmp/golf-trees"
   },
   "dependencies": {
     "three": "^0.188.0"

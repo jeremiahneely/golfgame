@@ -5,10 +5,12 @@ import {
 } from 'three';
 import type { Course, PlacedTree } from '../course/course';
 import { rng } from '../physics/types';
-import type { Assets, TreeModel } from './assets';
+import type { Assets, TreeKind, TreeModel } from './assets';
 
 const VIEWS = 8, CELL = 384;
 const UP = new Vector3(0, 1, 0);
+const LEAF: Record<TreeKind, Color> = { pine: new Color(1.0, 1.05, 0.95), oak: new Color(1.25, 1.24, 1.12), locust: new Color(0.88, 1.02, 0.78) };
+const leafMap = (kind: TreeKind, a: Assets): Texture => (kind === 'pine' ? a.tex.leafPine : kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
 
 /** Full models close to the camera, pre-rendered cards beyond. */
 export class Trees {
@@ -31,7 +33,7 @@ export class Trees {
     models.forEach((m, i) => {
       const count = Math.max(1, course.trees.filter((t) => t.variant === i).length);
       const pine = m.kind === 'pine';
-      const leaves = new InstancedMesh(m.leaves, this.leafMaterial(pine ? assets.tex.leafPine : assets.tex.leafOak, pine), count);
+      const leaves = new InstancedMesh(m.leaves, this.leafMaterial(leafMap(m.kind, assets), m.kind), count);
       const bark = new InstancedMesh(m.bark, new MeshStandardMaterial({
         map: pine ? assets.tex.barkPine : assets.tex.barkOak, normalMap: pine ? assets.tex.barkPineNormal : assets.tex.barkOakNormal,
         color: pine ? 0xb8a594 : 0xa8a29a, roughness: 1,
@@ -49,9 +51,9 @@ export class Trees {
     this.group.add(this.cards);
   }
 
-  private leafMaterial(map: Texture, pine: boolean): MeshStandardMaterial {
+  private leafMaterial(map: Texture, kind: TreeKind): MeshStandardMaterial {
     const m = new MeshStandardMaterial({
-      map, alphaTest: 0.42, alphaToCoverage: true, side: DoubleSide, roughness: 0.75, color: pine ? new Color(0.50, 0.62, 0.42) : new Color(0.62, 0.66, 0.40),
+      map, alphaTest: 0.42, alphaToCoverage: true, side: DoubleSide, roughness: 0.75, color: LEAF[kind],
     });
     m.onBeforeCompile = (s) => {
       s.uniforms.uTime = this.time;
@@ -64,7 +66,7 @@ transformed.xz += (sin(uTime * 1.3 + ph + position.y * 0.6) * 0.5 + sin(uTime * 
 #endif`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo;')
         // Coverage shrinks in small mips, which would thin the crown with distance.
-        .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 + 0.28 * max(0.0, 0.5 * log2(max(dot(dFdx(vMapUv * 1024.0), dFdx(vMapUv * 1024.0)), 1.0)));
+        .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 + 0.13 * max(0.0, 0.5 * log2(max(dot(dFdx(vMapUv * 1024.0), dFdx(vMapUv * 1024.0)), 1.0)));
 diffuseColor.rgb *= mix(0.42, 0.92, vAo);\n#include <alphatest_fragment>`)
         // Shade both sides of a card alike: the normal already describes the crown.
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
@@ -102,10 +104,10 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directi
       renderer.clear();
       this.models.forEach((m, row) => {
         const pine = m.kind === 'pine';
-        const leafTint = pine ? new Color(0.50, 0.62, 0.42) : new Color(0.62, 0.66, 0.40);
+        const leafTint = LEAF[m.kind];
         const parts = [
           new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56))),
-          new Mesh(m.leaves, shader(mode, pine ? assets.tex.leafPine : assets.tex.leafOak, true, leafTint)),
+          new Mesh(m.leaves, shader(mode, leafMap(m.kind, assets), true, leafTint)),
         ];
         scene.add(...parts);
         const s = m.height * 1.02;
@@ -149,7 +151,7 @@ vec4 card = texture2D(uColor, vCard);
 // Edges and mips are blended with empty black, so divide the coverage back out.
 vec3 leaf = card.rgb / max(card.a, 0.05);
 diffuseColor.rgb = leaf * leaf * mix(vec3(0.74, 0.78, 0.74), vec3(1.08, 1.0, 0.86), vTint);
-diffuseColor.a = card.a * 1.12;`)
+diffuseColor.a = card.a;`)
         .replace('#include <normal_fragment_begin>', /* glsl */`
 vec4 nt = texture2D(uNorm, vCard);
 vec3 on = nt.xyz / max(nt.a, 0.05) * 2.0 - 1.0;

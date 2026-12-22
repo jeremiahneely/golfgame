@@ -11,7 +11,7 @@ const ICONS = {
 export interface Choice { label: string; hint?: string; go?: boolean; act: () => void }
 export interface HudHandlers {
   club(step: number): void; type(t: ShotType): void; shape(v: number): void; power(v: number): void; pace(v: number): void;
-  nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void;
+  nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; cart(): void;
 }
 
 /** All on-screen controls. It shows state and reports presses; the game decides. */
@@ -46,14 +46,14 @@ export class Hud {
       <section class="swing panel" data-id="swing" aria-label="Swing" hidden><p data-id="swinghint"></p><button data-id="back">Back</button></section>
       <section class="walk" data-id="walk" hidden>
         <div class="stick" data-id="stick"><i></i></div>
-        <div class="info panel"><span class="num" data-id="walktext"></span><button data-id="skip"></button></div>
+        <div class="info panel"><p data-id="hint" hidden></p><span class="num" data-id="walktext"></span><div><button class="go" data-id="cart" hidden></button><button data-id="skip"></button></div></div>
       </section>
       <div data-id="modal"></div>`;
     this.root.querySelectorAll<HTMLElement>('[data-id]').forEach((e) => { this.$[e.dataset.id!] = e; });
     this.$.swing.append(pad.element);
     const click = (id: string, f: () => void) => this.$[id].addEventListener('click', f);
     click('less', () => on.club(-1)); click('more', () => on.club(1)); click('ready', on.ready); click('scout', on.scout); click('back', on.back);
-    click('bookbtn', on.book); click('menubtn', on.menu); click('skip', on.skip);
+    click('bookbtn', on.book); click('menubtn', on.menu); click('skip', on.skip); click('cart', on.cart);
     this.hold('left', () => on.nudge(-1)); this.hold('right', () => on.nudge(1));
     const slide = (id: string, f: (v: number) => void) => this.input(id).addEventListener('input', (e) => f(Number((e.target as HTMLInputElement).value)));
     slide('power', (v) => on.power(v / 100)); slide('shape', on.shape); slide('pace', on.pace);
@@ -84,7 +84,9 @@ export class Hud {
 
   show(...ids: ('plan' | 'swing' | 'walk')[]): void { for (const id of ['plan', 'swing', 'walk'] as const) this.$[id].hidden = !ids.includes(id); if (!ids.includes('walk')) { this.stick.x = this.stick.y = 0; } }
   chrome(on: boolean): void { for (const id of ['card', 'windbox', 'bookbtn', 'menubtn']) this.$[id].hidden = !on; if (!on) this.$.tag.hidden = true; }
-  planHeight(): number { const p = this.$.plan; return p.hidden ? 0 : p.offsetHeight; }
+  panelWidth(): number { return this.$.plan.hidden ? 0 : this.$.plan.offsetWidth; }
+  /** Height of whichever panel covers the bottom of the screen. */
+  panelHeight(): number { return Math.max(this.$.plan.hidden ? 0 : this.$.plan.offsetHeight, this.$.swing.hidden ? 0 : this.$.swing.offsetHeight); }
 
   header(title: string, sub: string): void { this.$.title.textContent = title; this.$.sub.textContent = sub; }
 
@@ -126,7 +128,11 @@ export class Hud {
     t.style.animation = 'none'; void t.offsetWidth; t.style.animation = '';
   }
   hideToast(): void { this.$.toast.hidden = true; }
-  walkInfo(text: string, button: string): void { this.$.walktext.textContent = text; if (this.$.skip.textContent !== button) this.$.skip.textContent = button; }
+  walkInfo(text: string, skip: string, cart: string | null, hint: string): void {
+    const put = (id: string, t: string) => { if (this.$[id].textContent !== t) this.$[id].textContent = t; };
+    put('walktext', text); put('skip', skip); put('hint', hint); this.$.hint.hidden = !hint;
+    this.$.cart.hidden = cart === null; if (cart) put('cart', cart);
+  }
 
   get modalOpen(): boolean { return this.$.modal.childElementCount > 0; }
   close(): void { this.$.modal.replaceChildren(); }

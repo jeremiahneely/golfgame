@@ -28,6 +28,12 @@ export class SwingPad {
   private side = 0;
   private tap: { phase: 'back' | 'through'; start: number; top: number } | null = null;
   private cooldown = 0;
+  /** What the clubhead should be doing: how far back it is, and seconds until it meets the ball once it is on the way down. */
+  get stroke(): { position: number; top: number; down: number | null } {
+    if (this.tap) return { position: Math.max(0, this.position), top: Math.max(this.tap.top, this.position), down: this.tap.phase === 'through' ? Math.max(0, this.position / 1.25) : null };
+    const p = this.pointer, top = p?.top ?? 0;
+    return { position: Math.max(0, this.position), top, down: p && top > 0.12 && this.position < top - 0.07 ? 0 : null };
+  }
   onSwing: ((r: SwingResult) => void) | null = null;
   onBackswing: (() => void) | null = null;
 

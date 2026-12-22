@@ -1,7 +1,10 @@
 import './game/style.css';
+import { Cart } from './actors/cart';
+import { Golfer } from './actors/golfer';
 import { Course } from './course/course';
 import { Game } from './game/game';
-import { loadAssets } from './render/assets';
+import { CLUBS } from './physics/shot';
+import { loadAssets, loadSounds } from './render/assets';
 import { WorldView, type Quality } from './render/world';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
@@ -26,7 +29,10 @@ async function start(): Promise<void> {
   bar.style.width = '88%'; await paint();
   const view = new WorldView(canvas, course, assets, quality);
   bar.style.width = '96%'; await paint();
-  const game = new Game(course, view, canvas);
+  const golfer = new Golfer(assets.golfer, course), cart = new Cart();
+  for (const c of CLUBS) golfer.setup(c.id, c.loft);
+  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); view.actorsReady();
+  const game = new Game(course, view, canvas, golfer, cart, loadSounds());
   const resize = () => view.resize(innerWidth, innerHeight);
   addEventListener('resize', resize); resize();
 

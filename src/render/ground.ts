@@ -31,12 +31,12 @@ Turf turfAt(vec2 p) {
   rough *= 0.80 + 0.40 * n3.r;
   rough = mix(rough, lin(142., 134., 80.), smoothstep(0.58, 0.85, n2.a * 0.6 + n1.g * 0.45) * 0.45);
   float stripe = smoothstep(-0.12, 0.12, sin(p.x * 3.14159 / 2.6 + (n1.b - 0.5) * 1.2));
-  vec3 fairway = mix(lin(88., 116., 52.), lin(110., 135., 66.), 0.42 * stripe + 0.3 + macro * 0.7);
+  vec3 fairway = mix(lin(80., 101., 47.), lin(100., 120., 60.), 0.42 * stripe + 0.3 + macro * 0.7);
   float cutA = smoothstep(-0.2, 0.2, sin((p.x * 0.8 + p.y * 0.6) * 3.14159 / 0.62));
   float cutB = smoothstep(-0.2, 0.2, sin((p.x * 0.6 - p.y * 0.8) * 3.14159 / 0.62));
-  vec3 green = mix(lin(108., 138., 72.), lin(124., 152., 86.), 0.25 + 0.3 * cutA + 0.3 * cutB + macro * 0.5);
-  vec3 collar = lin(92., 122., 56.) * (1.0 + macro * 0.25);
-  vec3 teeC = mix(lin(94., 122., 58.), lin(112., 138., 70.), 0.5 * cutA + macro * 0.6);
+  vec3 green = mix(lin(98., 121., 66.), lin(113., 135., 79.), 0.25 + 0.3 * cutA + 0.3 * cutB + macro * 0.5);
+  vec3 collar = lin(82., 104., 50.) * (1.0 + macro * 0.25);
+  vec3 teeC = mix(lin(86., 107., 53.), lin(102., 123., 64.), 0.5 * cutA + macro * 0.6);
 
   t.short_ = max(max(fair, fringe), t.tee);
   t.dry *= 1.0 - max(t.short_, t.green);
@@ -179,7 +179,7 @@ float mid = smoothstep(6.0, 30.0, dist), far = smoothstep(30.0, 110.0, dist);
 vec3 d1 = texture2D(uTurf, p / 1.35).rgb, d2 = texture2D(uTurf, mat2(0.8, 0.6, -0.6, 0.8) * p / 4.7).rgb;
 vec3 dg = texture2D(uTurf, p / 0.62).rgb;
 vec3 longGrass = mix(d1 * 2.0, d2 * 2.0, 0.3 + 0.5 * mid);
-vec3 cut = mix(vec3(1.0), mix(dg, d2, 0.4) * 2.0, 0.5);
+vec3 cut = mix(vec3(1.0), mix(dg, d2, 0.4) * 2.0, 0.8);
 float strength = mix(1.0, 0.45, far);
 vec3 c = turf.color * mix(vec3(1.0), mix(longGrass, cut, max(turf.short_, turf.green)), strength);
 vec3 dryT = texture2D(uDry, p / 3.1).rgb * 2.0;

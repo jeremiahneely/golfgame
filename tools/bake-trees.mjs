@@ -1,6 +1,6 @@
 /**
- * Grows the tree models with EZ-Tree (MIT, Daniel Greenheck) and packs them
- * into public/assets/trees.b64.txt + trees.json. Run: npm run assets:trees
+ * Grows tree skeletons with EZ-Tree (MIT, Daniel Greenheck) for tools/bake-foliage.py,
+ * which hangs photographed leaves on them. Run: npm run assets:trees
  */
 import { build } from 'esbuild';
 import { mkdtemp, writeFile, copyFile } from 'node:fs/promises';
@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 
 const root = resolve(import.meta.dirname, '..');
 const src = join(root, 'node_modules/@dgreenheck/ez-tree/src/lib');
-const out = join(root, 'public/assets');
+const out = join(root, 'public/assets'), raw = process.argv[2];
 
 // EZ-Tree loads its textures through the DOM; the geometry does not need them.
 const bundle = join(await mkdtemp(join(tmpdir(), 'trees-')), 'ez-tree.mjs');
@@ -106,13 +106,11 @@ for (const v of VARIANTS) {
   console.log(v.id, 'tris', (parts.bark.index.length + parts.leaves.index.length) / 3,
     `trunk ${(tree.options.branch.radius[0] * scale).toFixed(2)} canopy from ${bottom.toFixed(1)} radius ${canopyR.toFixed(1)}`);
 }
-await writeFile(join(out, 'trees.b64.txt'), Buffer.concat(chunks).toString('base64'));
-await writeFile(join(out, 'trees.json'), JSON.stringify(meta));
+await writeFile(join(raw, 'trees.bin'), Buffer.concat(chunks));
+await writeFile(join(raw, 'trees.json'), JSON.stringify(meta));
 
 const assets = join(src, 'assets');
 const convert = (from, to, ...args) => execFileSync('convert', [from, ...args, join(out, to)]);
-convert(join(assets, 'leaves/pine_color.png'), 'leaf-pine.webp', '-quality', '88', '-define', 'webp:alpha-quality=95');
-convert(join(assets, 'leaves/oak_color.png'), 'leaf-oak.webp', '-quality', '88', '-define', 'webp:alpha-quality=95');
 for (const t of ['pine', 'oak']) for (const k of ['color', 'normal']) {
   convert(join(assets, `bark/${t}_${k}_1k.jpg`), `bark-${t}-${k}.webp`, '-resize', '512x512', '-quality', '82');
 }

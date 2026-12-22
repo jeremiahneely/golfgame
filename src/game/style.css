@@ -49,7 +49,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 0; bord
 .act { display: grid; grid-template-columns: 48px 1fr 2.2fr 48px; gap: 8px; }
 .act button { padding: 0 8px; }
 
-.swing { position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(300px, calc(100% - 20px)); height: min(46vh, 380px); display: grid; grid-template-rows: auto 1fr; }
+.swing { background: rgba(16, 24, 20, .5); position: absolute; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(300px, calc(100% - 20px)); height: min(46vh, 380px); display: grid; grid-template-rows: auto 1fr; }
 .swing p { margin: 0; padding: 10px 14px 0; font-size: 14px; text-align: center; color: var(--dim); }
 .pad { position: relative; touch-action: none; cursor: grab; border-radius: 12px; }
 .pad canvas { width: 100%; height: 100%; display: block; position: absolute; inset: 0; }
@@ -59,13 +59,17 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 0; bord
 .toast b { display: block; font-size: 22px; font-weight: 700; line-height: 1.2; }
 .toast span { color: var(--dim); }
 .walk { position: absolute; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); padding: 0 14px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
-.walk .info { text-align: center; padding: 10px 14px; margin: 0 auto; display: grid; gap: 8px; white-space: nowrap; }
+.walk .info { text-align: center; padding: 10px 14px; margin: 0 0 0 auto; display: grid; gap: 8px; }
+.walk .info > div { display: flex; gap: 8px; justify-content: center; }
+.walk .info button { white-space: nowrap; }
+.walk .info p { margin: 0; max-width: 34ch; font-size: 14px; color: var(--dim); text-wrap: balance; }
 .stick { width: 118px; height: 118px; border-radius: 50%; background: var(--panel); position: relative; touch-action: none; flex: none; }
 .stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: rgba(244, 243, 236, .8); }
 @media (hover: hover) and (pointer: fine) { .stick { display: none; } }
 
 .shade { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; background: rgba(12, 18, 14, .35); pointer-events: auto; overflow: auto; }
 .dialog { width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 22px; background: rgba(18, 27, 22, .93); border-radius: 16px; display: grid; gap: 16px; }
+@media (min-width: 901px) { .shade:has(.credits) { justify-items: start; padding-left: 5vw; background: linear-gradient(90deg, rgba(12, 18, 14, .5), transparent 60%); } }
 .dialog h1 { margin: 0; font-size: 34px; line-height: 1.05; font-weight: 750; font-stretch: 112%; text-wrap: balance; }
 .dialog h2 { margin: 0; font-size: 22px; line-height: 1.15; }
 .dialog p { margin: 0; color: var(--dim); max-width: 60ch; }
