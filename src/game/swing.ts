@@ -28,14 +28,7 @@ export class SwingPad {
   private side = 0;
   private tap: { phase: 'back' | 'through'; start: number; top: number } | null = null;
   private cooldown = 0;
-  /** What the clubhead should be doing: how far back it is, and seconds until it meets the ball once it is on the way down. */
-  get stroke(): { position: number; top: number; down: number | null } {
-    if (this.tap) return { position: Math.max(0, this.position), top: Math.max(this.tap.top, this.position), down: this.tap.phase === 'through' ? Math.max(0, this.position / 1.25) : null };
-    const p = this.pointer, top = p?.top ?? 0;
-    return { position: Math.max(0, this.position), top, down: p && top > 0.12 && this.position < top - 0.07 ? 0 : null };
-  }
   onSwing: ((r: SwingResult) => void) | null = null;
-  onBackswing: (() => void) | null = null;
 
   constructor(public style: SwingStyle) {
     this.element = document.createElement('div');
@@ -69,7 +62,6 @@ export class SwingPad {
       const pull = ((c.clientY - p.y0) / this.track) * 1.1;
       this.position = Math.max(-0.1, Math.min(1.1, pull));
       if (this.position >= p.top) {
-        if (p.top < 0.08 && this.position >= 0.08) this.onBackswing?.();
         p.top = this.position; p.topTime = c.timeStamp; p.topX = c.clientX;
       }
       this.side = (c.clientX - p.topX) / (this.track * 0.55);
@@ -88,7 +80,7 @@ export class SwingPad {
   press(): void {
     if (!this.active || performance.now() < this.cooldown) return;
     const now = performance.now() / 1000;
-    if (!this.tap) { this.tap = { phase: 'back', start: now, top: 0 }; this.onBackswing?.(); return; }
+    if (!this.tap) { this.tap = { phase: 'back', start: now, top: 0 }; return; }
     if (this.tap.phase === 'back') { this.tap = { phase: 'through', start: now, top: Math.max(0.08, this.position) }; return; }
     this.finish({ length: this.tap.top, side: clamp((this.position / 0.12) * -1), tempo: 1 });
   }
@@ -120,13 +112,13 @@ export class SwingPad {
     g.lineCap = 'round';
     g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 10; line(g, cx, y(0), cx, y(1.1));
     // The good zone around the planned length.
-    g.strokeStyle = '#38c7b4'; g.lineWidth = 10; line(g, cx, y(Math.max(0.02, this.target - 0.03)), cx, y(Math.min(1.1, this.target + 0.03)));
+    g.strokeStyle = '#f4c65a'; g.lineWidth = 10; line(g, cx, y(Math.max(0.02, this.target - 0.03)), cx, y(Math.min(1.1, this.target + 0.03)));
     g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3; line(g, cx - 34, y(this.target), cx - 14, y(this.target)); line(g, cx + 14, y(this.target), cx + 34, y(this.target));
     g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; line(g, cx - 46, y(0), cx + 46, y(0));
     g.fillStyle = '#f6f6f1'; g.beginPath(); g.arc(cx, y(0), 7, 0, 7); g.fill();
     if (this.pointer || this.tap) {
       const px = cx + Math.max(-w / 2 + 20, Math.min(w / 2 - 20, this.pointer ? this.side * 60 : 0));
-      g.fillStyle = Math.abs(this.position - this.target) < 0.03 ? '#38c7b4' : '#ffffff';
+      g.fillStyle = Math.abs(this.position - this.target) < 0.03 ? '#f4c65a' : '#ffffff';
       g.beginPath(); g.arc(px, y(this.position), 15, 0, 7); g.fill();
     }
   }

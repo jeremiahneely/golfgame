@@ -33,11 +33,11 @@ export class Hud {
       <div id="flagtag" class="num" data-id="tag" hidden></div>
       <div class="toast panel" data-id="toast" role="status" hidden><b></b><span></span></div>
       <section class="plan panel" data-id="plan" aria-label="Plan your shot" hidden>
-        <div class="facts num" data-id="facts"></div>
         <div class="clubrow"><button data-id="less" aria-label="Longer club">&lsaquo;</button><div><b data-id="club"></b><span class="num" data-id="carry"></span></div><button data-id="more" aria-label="Shorter club">&rsaquo;</button></div>
+        <div class="facts num" data-id="facts"></div>
         <div class="chips" data-id="types"></div>
         <div class="sliders" data-id="sliders">
-          <label data-id="powerbox"><span>Swing length<output class="num" data-id="powerout"></output></span><input type="range" id="power" min="30" max="100" step="1"></label>
+          <label data-id="powerbox"><span>Length<output class="num" data-id="powerout"></output></span><input type="range" id="power" min="30" max="100" step="1"></label>
           <label data-id="shapebox"><span>Shape<output data-id="shapeout"></output></span><input type="range" id="shape" min="-2" max="2" step="1"></label>
           <label data-id="pacebox"><span>Pace: roll it as far as<output class="num" data-id="paceout"></output></span><input type="range" id="pace" min="0" max="1000" step="1"></label>
         </div>
@@ -141,6 +141,10 @@ export class Hud {
     shade.className = 'shade'; d.className = 'dialog'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
     d.append(...content); shade.append(d); this.$.modal.replaceChildren(shade);
     return d;
+  }
+  /** The opening screen: a title and choices laid straight over the course. */
+  home(title: string, line: string, actions: HTMLElement): void {
+    const h = el('div', '', 'home'), top = el('div', '', 'title'); top.append(el('h1', title), el('p', line)); h.append(top, actions); this.$.modal.replaceChildren(h);
   }
   overlay(node: HTMLElement): void { this.$.modal.replaceChildren(node); }
 }

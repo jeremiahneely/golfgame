@@ -112,9 +112,9 @@ function dimples(): Texture {
 export function teeMarkers(course: Course): Group {
   const g = new Group(), colours: Record<string, number> = { back: 0x1f4fa8, middle: 0xf0efe8, front: 0xb3261e };
   for (const t of course.tees) for (const s of [-1, 1]) {
-    const m = new Mesh(new SphereGeometry(0.065, 20, 14), new MeshStandardMaterial({ color: colours[t.id], roughness: 0.4 }));
+    const m = new Mesh(new SphereGeometry(0.05, 28, 20), new MeshStandardMaterial({ color: colours[t.id], roughness: 0.4 }));
     const x = t.x + s * 1.9, z = t.z - 0.7;
-    m.position.set(x, course.height(x, z) + 0.05, z); m.castShadow = true; g.add(m);
+    m.position.set(x, course.height(x, z) + 0.042, z); m.castShadow = true; g.add(m);
   }
   return g;
 }

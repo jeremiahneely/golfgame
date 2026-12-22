@@ -60,9 +60,9 @@ export class Game {
   private armed = false;
   private lookX = 0; private lookY = 0;
   private hintUntil = 0;
-  /** How far back the club is shown, and seconds since it started down. */
-  private back = 0; private down: number | null = null;
-  private pending: Execution | null = null; private pendingTop = 0;
+  /** The golfer's swing runs on its own clock, whatever the player's hand did: how far back it goes, and seconds since it started. */
+  private reach = 0; private swung: number | null = null;
+  private pending: Execution | null = null;
   private readonly keys = new Set<string>();
   private readonly ndc = new Vector3();
   private bookOpen = false;
@@ -109,18 +109,22 @@ export class Game {
   private showStart(): void {
     this.state = 'menu'; this.hud.chrome(false); this.hud.show(); this.view.guide.group.visible = false; this.view.beads.mesh.visible = false; this.view.grid = 0;
     const d = this.course.data, o = this.options;
-    const pick = <K extends keyof Options>(k: K) => (v: Options[K] & string) => { o[k] = v; this.save(); };
-    this.rig.cut(); this.golfer.cut(); this.back = 0; this.down = null; this.explorer.mode = 'foot'; this.explorer.park(this.ball.pos, this.aim);
+    this.rig.cut(); this.golfer.cut(); this.swung = null; this.explorer.mode = 'foot'; this.explorer.park(this.ball.pos, this.aim);
+    this.hud.home('Dam 9', `The 6th at Arroyo del Oso, Albuquerque. Par 3, 160 yards, water on both sides, ${Math.round(d.elevation / FOOT / 10) * 10} feet up.`, buttons([
+      { label: 'Play the four days', hint: o.best === null ? 'Thursday to Sunday, harder each day' : `Thursday to Sunday. Your best is ${toPar(o.best)}`, go: true, act: () => this.startTournament() },
+      { label: 'Play one hole', act: () => this.showSetup() },
+      { label: 'Options', act: () => this.showOptions() },
+    ], 'homeacts'));
+  }
+
+  private showOptions(): void {
+    const o = this.options;
     this.hud.dialog([
-      el('h1', 'The 6th at Dam 9'),
-      el('p', `Par 3, 160 yards from the back, water both sides. Arroyo del Oso, Albuquerque, at ${Math.round(d.elevation / FOOT / 10) * 10} feet, where the ball flies further than your yardages say.`),
-      buttons([
-        { label: 'Play the four days', hint: o.best === null ? 'Thursday to Sunday. The pin, wind and greens get harder.' : `Thursday to Sunday. Your best is ${toPar(o.best)}.`, go: true, act: () => this.startTournament() },
-        { label: 'Play one hole', hint: 'Set the tee, pin and wind yourself.', act: () => this.showSetup() },
-      ], 'stack'),
-      segment('Help from the caddie', [['full', 'Full'], ['numbers', 'Numbers'], ['off', 'None']], o.help, pick('help')),
-      segment('Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], o.swing, (v) => { o.swing = v; this.pad.style = v; this.save(); }),
-      el('p', d.credits + ' Golfer: MakeHuman. Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree. Birdsong: National Park Service, U.S. Fish and Wildlife Service.', 'credits'),
+      el('h2', 'Options'),
+      segment('Help from the caddie', [['full', 'Full'], ['numbers', 'Numbers'], ['off', 'None']], o.help, (v) => { o.help = v as Help; this.save(); }),
+      segment('Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], o.swing, (v) => { o.swing = v as SwingStyle; this.pad.style = o.swing; this.save(); }),
+      el('p', this.course.data.credits + ' Golfer: MakeHuman. Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree. Birdsong: National Park Service, U.S. Fish and Wildlife Service.', 'credits'),
+      buttons([{ label: 'Done', go: true, act: () => this.showStart() }]),
     ]);
   }
 
@@ -175,7 +179,7 @@ export class Game {
 
   /** `fresh` starts from a new lie; otherwise the last choices are kept. */
   private startPlan(fresh = false): void {
-    this.state = 'plan'; this.planned = this.strokes; this.back = 0; this.down = null; this.pending = null; this.pad.stop(); this.rig.pitch = 0;
+    this.state = 'plan'; this.planned = this.strokes; this.swung = null; this.pending = null; this.pad.stop(); this.rig.pitch = 0;
     if (fresh) this.decision = this.caddie.firstGuess(this.ball.pos, this.lie);
     this.hud.show('plan');
     this.view.tracer.reset();
@@ -295,7 +299,7 @@ export class Game {
     if (Math.abs(side) > 0.12) notes.push(putt ? (side > 0 ? 'pushed' : 'pulled') : side > 0 ? 'face open' : 'face shut');
     if (hurry < -0.2) notes.push('rushed'); else if (hurry > 0.2) notes.push('decelerated');
     this.comment = notes.length ? `Swing: ${notes.join(', ')}.` : 'Good swing.';
-    this.pending = ex; this.pendingTop = Math.min(1, putt ? r.length : Math.max(0.16, r.length)); this.state = 'strike'; this.hud.show(); this.hud.hideToast();
+    this.pending = ex; this.swung = 0; this.reach = putt ? Math.min(1, r.length) * this.puttSwing() : Math.max(0.16, Math.min(1, r.length)); this.state = 'strike'; this.hud.show(); this.hud.hideToast();
     this.view.guide.group.visible = false;
   }
 
@@ -529,8 +533,8 @@ export class Game {
     switch (this.state) {
       case 'menu': {
         // Drift slowly round the golfer on the tee, with the hole beyond.
-        const a = this.aim - 0.1 + Math.sin(this.now * 0.09) * 0.32, r = 5.6, fx = Math.sin(a), fz = -Math.cos(a), wide = innerWidth > 900 ? -2.6 : 0;
-        this.rig.want(b.pos.x - fx * r, 1.35, b.pos.z - fz * r, { x: b.pos.x + fx * 6 - fz * wide, y: this.course.height(b.pos.x, b.pos.z) + 1.1, z: b.pos.z + fz * 6 + fx * wide }, 44);
+        const a = this.aim - 0.1 + Math.sin(this.now * 0.09) * 0.32, r = innerWidth < innerHeight ? 5.2 : 4.6, fx = Math.sin(a), fz = -Math.cos(a), wide = innerWidth > innerHeight ? -2.6 : 1.35;
+        this.rig.want(b.pos.x - fx * r, 1.25, b.pos.z - fz * r, { x: b.pos.x + fx * 6 - fz * wide, y: this.course.height(b.pos.x, b.pos.z) + 1.1, z: b.pos.z + fz * 6 + fx * wide }, 44);
         this.rig.update(dt, 3, 3); this.showGolfer(dt);
         break;
       }
@@ -563,28 +567,22 @@ export class Game {
     this.frame(dt, before);
   }
 
-  /** Moves the club with the player's pull, brings it down when they do, and strikes the ball at the bottom. */
+  /** Plays the swing at a golfer's tempo once the player has finished theirs, and strikes the ball at the bottom. */
   private swingClub(dt: number): void {
-    const s = this.pad.stroke, putt = this.putting, contact = Golfer.impact(putt), ready = this.pending;
-    if (this.down === null) {
-      const to = ready ? this.pendingTop : s.down !== null ? s.top : s.position, rate = ready ? 3.4 : 2.6;
-      this.back += Math.max(-rate * dt, Math.min(rate * dt, (to - this.back) * Math.min(1, dt * 16)));
-      const soon = s.down === 0 || (s.down !== null && s.down <= contact);
-      if ((ready || (this.state === 'swing' && soon)) && this.back > to - 0.05) { this.down = 0; if (!putt) this.sound.whoosh(this.back); }
-    } else {
-      if (!ready && this.state === 'swing' && s.down === null) { this.down = null; this.golfer.ease(); this.showGolfer(0); return; }
-      this.down += dt;
-      // Wait just above the ball until the player has pushed through it.
-      if (!ready) this.down = Math.min(this.down, contact - 0.05);
-      else if (this.down >= contact) { this.pending = null; this.hit(ready); }
+    const ready = this.pending;
+    if (ready && this.swung !== null) {
+      const contact = Golfer.impact(this.putting, this.reach), before = this.swung, whoosh = contact - 0.27;
+      this.swung += dt;
+      if (!this.putting && before < whoosh && this.swung >= whoosh) this.sound.whoosh(this.reach);
+      if (this.swung >= contact) { this.pending = null; this.hit(ready); return; }
     }
-    if (this.state !== 'flight') this.showGolfer(dt);
+    this.showGolfer(dt);
   }
   /** Stands the golfer over the shot being played, or the one just hit. */
   private showGolfer(dt: number): void {
     const playing = this.state === 'plan' || this.state === 'swing' || this.state === 'strike', c = this.decision.club;
-    if (!playing && this.down !== null) this.down += dt;
-    this.golfer.play(dt, c.id, c.loft, playing ? this.ball.pos : { ...this.shotStart, y: this.course.height(this.shotStart.x, this.shotStart.z) }, this.decision.aim, this.back * (this.putting ? this.puttSwing() : 1), this.down, this.state === 'plan' ? 1 : 0);
+    if (!playing && this.swung !== null) this.swung += dt;
+    this.golfer.play(dt, c.id, c.loft, playing ? this.ball.pos : { ...this.shotStart, y: this.course.height(this.shotStart.x, this.shotStart.z) }, this.decision.aim, this.reach, this.swung, this.state === 'plan' ? 1 : 0);
   }
   /** Long putts take a longer stroke. */
   private puttSwing(): number { return 0.35 + 0.65 * Math.min(1, this.distanceAtAddress / 18); }
@@ -595,9 +593,9 @@ export class Game {
     const total = Math.hypot(this.landing.x - s.x, this.landing.z - s.z), gone = Math.hypot(p.x - s.x, p.z - s.z);
     const dir = total > 0.5 ? { x: (this.landing.x - s.x) / total, z: (this.landing.z - s.z) / total } : { x: 0, z: -1 };
     if (this.putting || total < 45) {
-      const lag = this.putting ? 2.6 : 5.5, up = this.putting ? 1.15 : 1.9;
+      const lag = this.putting ? 3 : 5.5, up = this.putting ? 1.5 : 1.9, side = this.putting ? 0.75 : 0.6;
       const h = (this.decision.aim * Math.PI) / 180, k = Math.max(0, gone - 1.5) * 0.75;
-      this.rig.want(s.x + Math.sin(h) * k - Math.sin(h) * lag, up, s.z - Math.cos(h) * k + Math.cos(h) * lag, { x: p.x, y: p.y + 0.1, z: p.z }, this.putting ? 44 : 46);
+      this.rig.want(s.x + Math.sin(h) * (k - lag) + Math.cos(h) * side, up, s.z - Math.cos(h) * (k - lag) + Math.sin(h) * side, { x: p.x, y: p.y + 0.1, z: p.z }, this.putting ? 44 : 46);
       this.rig.update(dt, 2.4, 6);
       return;
     }

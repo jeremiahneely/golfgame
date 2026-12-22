@@ -2,6 +2,7 @@
 
 Impacts, footsteps and wind are modelled here: struck parts ring at the frequencies their size and
 material give, turf and sand are thousands of tiny grains, and the club's whoosh follows its real speed.
+The driver and iron strikes in tools/recordings are cut from the player's own swings, filmed at the range.
 The splash, seat and latch are recordings from Wyzowl's SFX Kit (CC0), from the npm package @fastmotion/sfx.
 The birds are public domain recordings on Wikimedia Commons, saved in one folder as robin.mp3 (National Park Service,
 "Yellowstone sound library - American Robin - 001.mp3") and blackbird.ogg (U.S. Fish and Wildlife Service,
@@ -57,19 +58,29 @@ def thud(sec, f0, f1, decay): x = t(sec); f = f1 + (f0 - f1) * np.exp(-x / 0.012
 
 # --------------------------------------------------------------- club on ball
 def click(ms, lo, hi): x = t(0.02); return band(R.standard_normal(len(x)) * np.exp(-x / (ms / 1000)), lo, hi)
-for v in range(4):
+def recording(path):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).astype(float)
+def strike(name, low):
+    """A filmed strike from the moment of contact, with the wind and hiss behind it turned down as the hit dies away."""
+    x = band(recording(Path(__file__).resolve().parent / f'recordings/{name}.wav'), low, None, 4)
+    hit = int(np.argmax(np.abs(x) > 0.25 * np.abs(x).max())); x = x[max(0, hit - 44):]
+    late = np.maximum(0, np.arange(len(x)) / SR - 0.05)
+    return fade((x * np.exp(-late / 0.045))[:int(0.3 * SR)] / np.abs(x).max(), 0.0004, 0.08)
+def pitch(x, k): return np.interp(np.arange(int(len(x) / k)) * k, np.arange(len(x)), x)
+def shade(x, tilt): return x + band(x, 2500, None) * tilt
+real = {'driver': strike('driver', 140), 'iron': strike('iron', 120)}
+for v, (k, tilt) in enumerate([(1.0, 0.0), (0.975, -0.15), (1.02, 0.1), (0.99, -0.08)]):
     j = lambda f: f * R.uniform(0.975, 1.025)
     ball = modes(0.05, [(j(1150), 0.018, 0.5), (j(2300), 0.012, 0.35)])
     turf = add(thud(0.16, 150, 72, 0.034), grains(0.13, 260, 900, 6500, lambda u: np.exp(-u * 5)), 0.004, 0.13)
-    iron = modes(0.16, [(j(2750), 0.05, 0.5), (j(3900), 0.045, 0.75), (j(5350), 0.035, 0.6), (j(7100), 0.026, 0.4), (j(9300), 0.018, 0.25)], 0.00015)
-    keep('iron', outdoors(add(add(add(iron, click(0.9, 1500, 11000), 0, 1.5), ball, 0, 1.0), turf, 0.0015, 0.95)), 0.92)
-    soft = modes(0.1, [(j(2100), 0.035, 0.45), (j(3300), 0.03, 0.5), (j(4700), 0.02, 0.3)], 0.0002)
     brush = add(thud(0.2, 130, 62, 0.045), grains(0.22, 560, 700, 6000, lambda u: np.exp(-u * 3.5)), 0.0, 0.17)
-    keep('wedge', outdoors(add(add(add(soft, click(1.1, 1000, 8000), 0, 0.9), ball, 0, 0.8), brush, 0.001, 1.1)), 0.8)
-    wood = modes(0.32, [(j(2950), 0.13, 0.35), (j(3650), 0.17, 0.9), (j(4480), 0.12, 0.7), (j(5900), 0.08, 0.4), (j(7600), 0.05, 0.25), (j(980), 0.05, 0.4)], 0.00012)
-    keep('driver', outdoors(add(add(add(wood, click(0.8, 1800, 12000), 0, 2.2), ball, 0, 1.4), thud(0.09, 190, 110, 0.018), 0, 0.7), 0.075), 0.98)
-    fair = modes(0.2, [(j(2300), 0.07, 0.5), (j(3150), 0.08, 0.75), (j(4300), 0.06, 0.5), (j(6100), 0.035, 0.3)], 0.00015)
-    keep('wood', outdoors(add(add(add(fair, click(0.9, 1500, 10000), 0, 1.7), ball, 0, 1.2), turf, 0.001, 0.6), 0.06), 0.95)
+    low = lambda y: y / np.abs(y).max()
+    # Phone microphones lose the thump underfoot, so a little of it goes back in under each recording.
+    keep('driver', outdoors(add(shade(pitch(real['driver'], k), tilt), low(thud(0.09, 190, 110, 0.018)), 0, 0.16), 0.05), 0.98)
+    keep('wood', outdoors(add(shade(pitch(real['driver'], k * 0.93), tilt - 0.25), low(turf), 0.001, 0.2), 0.05), 0.95)
+    keep('iron', outdoors(add(shade(pitch(real['iron'], k), tilt), low(turf), 0.001, 0.22), 0.045), 0.95)
+    keep('wedge', outdoors(add(shade(pitch(real['iron'], k * 0.9), tilt - 0.3), low(brush), 0.001, 0.34), 0.045), 0.85)
     putt = modes(0.09, [(j(1320), 0.03, 0.6), (j(2150), 0.028, 0.7), (j(3480), 0.018, 0.35), (j(5200), 0.01, 0.15)], 0.0003)
     keep('putt', add(putt, click(0.7, 1200, 7000), 0, 0.45), 0.7)
     blast = add(add(thud(0.3, 105, 48, 0.07), band(noise(0.12) * np.exp(-t(0.12) / 0.03), 200, 1800), 0, 0.55), grains(0.75, 2600, 1500, 11000, lambda u: np.exp(-u * 5) + 0.12 * np.exp(-((u - 0.6) / 0.15) ** 2), 0.0012), 0.003, 0.16)
@@ -144,9 +155,6 @@ def tyres(sec): return band(noise(sec), 70, 420) * drift(sec, 0.7, 1, 0.12) + ba
 loops = {'wind': (loop(22, trees), 96), 'tyres': (loop(6, tyres), 64)}
 
 
-def recording(path):
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(path), '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, np.float32).astype(float)
 kit = Path(sys.argv[1]) / 'sounds'
 splash = recording(next(kit.rglob('props-splash.flac')))
 keep('splash', outdoors(add(splash, band(noise(0.5) * np.exp(-t(0.5) / 0.1), 150, 900), 0.0, 0.25 * np.abs(splash).max()), 0.08), 0.85, 32000)

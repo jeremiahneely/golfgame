@@ -27,9 +27,9 @@ export function createHorizon(assets: Assets, uniforms: GroundUniforms, course: 
   const h = course.heights;
   const window4 = new Vector4(h.minX + 0.6, h.minZ + 0.6, h.minX + (h.nx - 1) * h.cell - 0.6, h.minZ + (h.nz - 1) * h.cell - 0.6);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 } });
+    Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, uHeading: { value: course.data.heading / 360 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; uniform vec4 uWindow;\n${GROUND_GLSL}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; uniform vec4 uWindow; uniform sampler2D uSky; uniform float uHeading;\n${GROUND_GLSL}`)
       .replace('#include <map_fragment>', /* glsl */`
 vec2 p = vLand.xz;
 if (all(greaterThan(p, uWindow.xy)) && all(lessThan(p, uWindow.zw))) discard;
@@ -48,7 +48,12 @@ c = mix(c, mix(rock, wood, smoothstep(0.35, 0.7, n2.r + (n1.a - 0.5) * 0.7)), sm
 c = mix(c, wood, smoothstep(850.0, 1250.0, up + (n2.b - 0.5) * 500.0) * 0.85);
 c = mix(c, rock, steep * smoothstep(330.0, 600.0, up));
 diffuseColor.rgb = c * (0.82 + 0.36 * n4.r);`)
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.2;');
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.2;')
+      // Far land fades into the very sky behind it, so there is never a hard line at the horizon.
+      .replace('#include <fog_fragment>', /* glsl */`
+vec3 ray = vLand - cameraPosition; float haze = 1.0 - exp(-length(ray) / 6500.0);
+vec3 air = textureLod(uSky, vec2(atan(ray.x, -ray.z) / 6.2831853 + uHeading, 0.14), 0.0).rgb; air *= air; air = air / max(1.0 - air, 0.004);
+gl_FragColor.rgb = mix(gl_FragColor.rgb, air * 0.92, haze);`);
   };
   return new Mesh(g, m);
 }

@@ -155,7 +155,7 @@ function terrainMaterial(assets: Assets, uniforms: GroundUniforms): MeshStandard
   const m = new MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 1 });
   const t = assets.tex;
   const own: Record<string, { value: Texture | number }> = {
-    uTurf: { value: t.turf }, uTurfN: { value: t.turfNormal }, uSand: { value: t.sand }, uSandN: { value: t.sandNormal }, uDuff: { value: t.duff }, uDry: { value: t.dry },
+    uMown: { value: t.mown }, uMownN: { value: t.mownNormal }, uRough: { value: t.rough }, uRoughN: { value: t.roughNormal }, uSand: { value: t.sand }, uSandN: { value: t.sandNormal }, uDuff: { value: t.duff }, uDry: { value: t.dry },
   };
   const grid = uniforms.uGrid ?? (uniforms.uGrid = { value: 0 });
   m.onBeforeCompile = (s) => {
@@ -165,7 +165,7 @@ function terrainMaterial(assets: Assets, uniforms: GroundUniforms): MeshStandard
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vGround;
-uniform sampler2D uTurf, uTurfN, uSand, uSandN, uDuff, uDry, uHeight;
+uniform sampler2D uMown, uMownN, uRough, uRoughN, uSand, uSandN, uDuff, uDry, uHeight;
 uniform vec2 uPin; uniform float uGrid;
 ${GROUND_GLSL}
 vec3 gNormal; float gRough;`)
@@ -175,19 +175,24 @@ if (distance(p, uPin) < 0.054) discard;
 Turf turf = turfAt(p);
 float dist = length(vViewPosition);
 float mid = smoothstep(6.0, 30.0, dist), far = smoothstep(30.0, 110.0, dist);
-// Repeat each texture at two unrelated scales so the tiling never lines up.
-vec3 d1 = texture2D(uTurf, p / 1.35).rgb, d2 = texture2D(uTurf, mat2(0.8, 0.6, -0.6, 0.8) * p / 4.7).rgb;
-vec3 dg = texture2D(uTurf, p / 0.62).rgb;
-vec3 longGrass = mix(d1 * 2.0, d2 * 2.0, 0.3 + 0.5 * mid);
-vec3 cut = mix(vec3(1.0), mix(dg, d2, 0.4) * 2.0, 0.8);
-float strength = mix(1.0, 0.45, far);
-vec3 c = turf.color * mix(vec3(1.0), mix(longGrass, cut, max(turf.short_, turf.green)), strength);
+// Repeat each texture at two unrelated scales and angles so the tiling never lines up.
+mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
+vec3 r1 = texture2D(uRough, p / 1.6).rgb, r2 = texture2D(uRough, turn * p / 4.3).rgb, d2 = r2;
+vec3 m1 = texture2D(uMown, p / 0.8).rgb, m2 = texture2D(uMown, turn * p / 2.3).rgb;
+float trim = max(turf.short_, turf.green);
+vec3 grain = mix(mix(r1, r2, 0.25 + 0.35 * mid), mix(m1, m2, 0.3 + 0.4 * mid), trim) * 2.0;
+// Past the distance where single blades can be seen, what is left is tufts and thin patches.
+vec4 t1 = texture2D(uNoise, p / 1.15), t2 = texture2D(uNoise, turn * p / 3.4), t3 = texture2D(uNoise, turn * p / 0.43);
+float tuft = (t3.r - 0.5) * 0.5 * (1.0 - far) + (t1.g - 0.5) * 0.8 + (t2.b - 0.5) * 0.7;
+grain *= 1.0 + tuft * mix(0.62, 0.17, trim);
+vec3 c = turf.color * mix(vec3(1.0), grain, mix(1.0, 0.75, far));
+c = mix(c, c * vec3(1.28, 1.06, 0.82), smoothstep(0.1, 0.5, (t2.r - 0.5) + (t1.a - 0.5) * 0.6) * mix(0.55, 0.16, trim));
 vec3 dryT = texture2D(uDry, p / 3.1).rgb * 2.0;
 c = mix(c, c * dryT, turf.dry * 0.8);
 vec3 duffC = lin(134., 100., 66.) * texture2D(uDuff, p / 1.7).rgb * 2.0;
 c = mix(c, duffC, turf.duff * 0.8);
 vec4 fa = texture2D(uFieldA, fieldUv(p));
-vec3 sandC = lin(222., 200., 160.) * mix(texture2D(uSand, p / 0.9).rgb, texture2D(uSand, p / 3.7).rgb, 0.4) * 2.0;
+vec3 sandC = lin(196., 174., 138.) * mix(texture2D(uSand, p / 0.9).rgb, texture2D(uSand, p / 3.7).rgb, 0.4) * 2.0;
 // Rake lines follow the bunker's edge.
 sandC *= 0.97 + 0.06 * sin(fa.b * 95.0 + texture2D(uNoise, p / 5.0).r * 9.0) * (1.0 - far) * smoothstep(0.3, 0.7, fa.b);
 c = mix(c, sandC, turf.sand);
@@ -202,8 +207,8 @@ if (uGrid > 0.0 && fa.r > -1.4) {
   c = mix(c, vec3(0.85, 0.95, 0.9), line * 0.17 * uGrid * smoothstep(40.0, 20.0, dist));
 }
 diffuseColor.rgb = c;
-vec3 nt = mix(texture2D(uTurfN, p / 1.35).xyz, texture2D(uSandN, p / 1.6).xyz, max(turf.sand, turf.duff)) * 2.0 - 1.0;
-float bump = mix(0.55, 0.3, max(turf.green, turf.short_)) * (1.0 - mid * 0.8);
+vec3 nt = mix(mix(texture2D(uRoughN, p / 1.6).xyz, texture2D(uMownN, p / 0.8).xyz, trim), texture2D(uSandN, p / 1.6).xyz, max(turf.sand, turf.duff)) * 2.0 - 1.0;
+float bump = mix(0.6, 0.38, trim) * (1.0 - mid * 0.75);
 bump = mix(bump, 0.75 * (1.0 - far), turf.sand);
 gNormal = vec3(nt.x, 0.0, nt.y) * bump;
 gRough = mix(0.93, 1.0, turf.sand);`)

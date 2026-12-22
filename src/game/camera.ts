@@ -36,14 +36,14 @@ export class CameraRig {
     c.updateProjectionMatrix();
   }
 
-  /** Behind the ball, looking down the target line. */
+  /** Behind the ball and right of the target line, so the golfer stands to the left of it and never covers it. */
   address(ball: { x: number; y: number; z: number }, aim: number, distance: number, putting: boolean): void {
     const h = (aim * Math.PI) / 180, fx = Math.sin(h), fz = -Math.cos(h);
-    const tall = this.camera.aspect < 1, back = (putting ? 3.1 : 4.7) + (tall ? 0.7 : 0), up = putting ? 1.45 : 1.85;
-    // Tall screens frame the golfer and the ball together; wide ones keep the line to the target open.
-    const over = tall ? -0.42 : putting ? 0.1 : 0.25;
+    const tall = this.camera.aspect < 1, back = (putting ? 3.1 : 4.7) + (tall ? 0.7 : 0), up = putting ? 1.95 : 1.85;
+    const over = putting ? 0.7 : tall ? 0.5 : 0.6;
     const reach = Math.max(6, Math.min(distance, 60));
-    const tx = ball.x + fx * reach, tz = ball.z + fz * reach;
+    // Turning a little to the left keeps the golfer in a narrow picture, and clear of the panel in a wide one.
+    const turn = reach * (tall ? 0.085 : 0.13), tx = ball.x + fx * reach + fz * turn, tz = ball.z + fz * reach - fx * turn;
     const level = this.floor(tx, tz) + (putting ? 0 : 0.6) + this.pitch * reach;
     this.want(ball.x - fx * back - fz * over, up, ball.z - fz * back + fx * over, { x: tx, y: level, z: tz }, putting ? 46 : 48);
   }

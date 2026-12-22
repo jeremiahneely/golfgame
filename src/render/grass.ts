@@ -17,8 +17,9 @@ export class Grass {
   private lastZ = 1e9;
 
   constructor(private readonly course: Course, uniforms: GroundUniforms, density: number) {
-    this.addRing(uniforms, Math.round(2000 * density), 3, 0, 9, 0.0046);
-    this.addRing(uniforms, Math.round(420 * density), 1, 9, density > 0.6 ? 36 : 24, 0.0115);
+    this.addRing(uniforms, Math.round(5200 * density), 5, 0, 7, 0.0034);
+    this.addRing(uniforms, Math.round(2600 * density), 3, 7, 17, 0.0043);
+    this.addRing(uniforms, Math.round(520 * density), 1, 17, density > 0.6 ? 40 : 30, 0.0115);
   }
 
   private addRing(uniforms: GroundUniforms, blades: number, tris: number, from: number, to: number, width: number): void {
@@ -71,7 +72,7 @@ float eyeDist = distance(root, uEye.xz);
 Turf turf = turfAt(root);
 vec4 edge = texture2D(uFieldA, fieldUv(root));
 vec4 clump = texture2D(uNoise, root / 1.7), wide = texture2D(uNoise, root / 7.0);
-float tall = mix(0.042 + 0.034 * clump.r, 0.012, turf.short_);
+float tall = mix(0.040 + 0.045 * clump.r * wide.g * 2.0, 0.012, turf.short_);
 tall = mix(tall, 0.10 + 0.13 * clump.g, turf.dry * 0.75);
 tall += 0.05 * smoothstep(-0.6, -0.05, edge.b) * (1.0 - turf.sand) * (1.0 - turf.short_);
 float keep = (1.0 - smoothstep(0.1, 0.5, turf.sand)) * (1.0 - turf.green) * (1.0 - turf.tee) * (1.0 - turf.duff * 0.85) * step(edge.a, -0.35);
@@ -85,17 +86,25 @@ vec2 lean = (vec2(cos(wide.r * 9.0), sin(wide.r * 9.0)) * 0.45 + dir * 0.55 + ve
 // Turn the blade's flat side toward the camera enough to stay visible.
 vec2 view = normalize(uEye.xz - root + 1e-4);
 vec2 across = normalize(mix(vec2(-dir.y, dir.x), vec2(-view.y, view.x), 0.55) + 1e-4);
-float w = ${width.toFixed(4)} * (0.7 + 0.6 * aBlade.w) * (1.0 - 0.75 * aBlade.y) * (1.0 + eyeDist * 0.035) * step(0.0005, len);
+float w = ${width.toFixed(4)} * (0.7 + 0.6 * aBlade.w) * (1.0 - 0.85 * aBlade.y * aBlade.y) * (1.0 + eyeDist * 0.02) * step(0.0005, len);
 vec3 objectNormal = normalize(vec3(lean.x * 4.0 + dir.x * 0.35, 1.0, lean.y * 4.0 + dir.y * 0.35));
 vUp = aBlade.y;
-vTint = turf.color * (0.75 + 0.5 * clump.b) * mix(1.0, 1.12, aBlade.w - 0.5);`)
+// Every tenth blade or so has dried out.
+float seed = fract(aBlade.z * 7.31 + aBlade.w * 13.7);
+vTint = turf.color * (0.8 + 0.4 * clump.b) * (0.8 + 0.45 * seed) * mix(vec3(1.0), vec3(2.0, 1.35, 1.2), step(0.9, seed));`)
         .replace('#include <begin_vertex>', /* glsl */`
 float ground = texture2D(uHeight, fieldUv(root)).r;
 vec3 transformed = vec3(root.x + across.x * aBlade.x * w + lean.x, ground - 0.004 + len * aBlade.y * (1.0 - 0.2 * aBlade.y), root.y + across.y * aBlade.x * w + lean.y);`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint; varying float vUp;')
-        .replace('#include <map_fragment>', 'diffuseColor.rgb = vTint * mix(0.62, 1.3, vUp);')
+        .replace('#include <map_fragment>', 'diffuseColor.rgb = vTint * mix(0.5, 1.28, vUp);')
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.6;');
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.6;')
+        .replace('#include <aomap_fragment>', /* glsl */`
+#if NUM_DIR_LIGHTS > 0
+// Low sun shining through the blades toward the camera.
+float glow = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 4.0);
+reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.1, 1.15, 0.4) * directionalLights[0].color * glow * vUp * 0.35 * RECIPROCAL_PI;
+#endif`);
     };
     m.customProgramCacheKey = () => `grass${from}`;
     return m;

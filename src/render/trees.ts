@@ -1,15 +1,15 @@
 import {
   Color, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial,
-  OrthographicCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, UnsignedByteType, Vector3, WebGLRenderTarget,
-  type Texture, type WebGLRenderer,
+  OrthographicCamera, PlaneGeometry, Quaternion, Scene, ShaderMaterial, UnsignedByteType, Vector3, WebGLRenderTarget, ShaderChunk,
+  type IUniform, type Texture, type WebGLRenderer,
 } from 'three';
 import type { Course, PlacedTree } from '../course/course';
 import { rng } from '../physics/types';
 import type { Assets, TreeKind, TreeModel } from './assets';
 
-const VIEWS = 8, CELL = 384;
+const VIEWS = 8;
 const UP = new Vector3(0, 1, 0);
-const LEAF: Record<TreeKind, Color> = { pine: new Color(1.0, 1.05, 0.95), oak: new Color(1.25, 1.24, 1.12), locust: new Color(0.88, 1.02, 0.78) };
+const LEAF: Record<TreeKind, Color> = { pine: new Color(1.0, 1.05, 0.95), oak: new Color(1.25, 1.24, 1.12), locust: new Color(0.76, 0.86, 0.72) };
 const leafMap = (kind: TreeKind, a: Assets): Texture => (kind === 'pine' ? a.tex.leafPine : kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
 
 /** Full models close to the camera, pre-rendered cards beyond. */
@@ -21,7 +21,7 @@ export class Trees {
   private readonly time = { value: 0 };
   private readonly last = new Vector3(1e9, 0, 0);
 
-  constructor(renderer: WebGLRenderer, course: Course, assets: Assets, private readonly models: TreeModel[], private readonly range: number) {
+  constructor(renderer: WebGLRenderer, course: Course, assets: Assets, private readonly models: TreeModel[], private readonly range: number, private readonly cell: number, private readonly shadowMatrix: IUniform<Matrix4>) {
     const random = rng(77);
     const place = (t: PlacedTree, far: boolean) => ({
       ...t, far, tint: random(),
@@ -81,18 +81,19 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directi
     return m;
   }
 
-  /** Photographs each model from eight sides into colour and normal atlases. */
+  /** Photographs each model from eight sides into two atlases: colour, and surface direction with depth. */
   private bakeCards(renderer: WebGLRenderer, assets: Assets): { color: Texture; normal: Texture } {
-    const target = () => new WebGLRenderTarget(VIEWS * CELL, this.models.length * CELL, {
+    const cell = this.cell;
+    const target = () => new WebGLRenderTarget(VIEWS * cell, this.models.length * cell, {
       type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, samples: 4,
     });
     const color = target(), normal = target();
-    const shader = (mode: 'color' | 'normal', map: Texture, leaf: boolean, tint: Color) => new ShaderMaterial({
-      side: DoubleSide, uniforms: { uMap: { value: map }, uTint: { value: tint } },
-      vertexShader: 'attribute float ao; varying vec2 vUv2; varying vec3 vN; varying float vAo; void main(){ vUv2=uv; vN=normal; vAo=ao; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: `uniform sampler2D uMap; uniform vec3 uTint; varying vec2 vUv2; varying vec3 vN; varying float vAo;
+    const shader = (mode: 'color' | 'normal', map: Texture, leaf: boolean, tint: Color, size: number) => new ShaderMaterial({
+      side: DoubleSide, uniforms: { uMap: { value: map }, uTint: { value: tint }, uSize: { value: size } },
+      vertexShader: 'attribute float ao; varying vec2 vUv2; varying vec3 vN; varying float vAo, vDeep; void main(){ vUv2=uv; vDeep=-(modelViewMatrix*vec4(position,1.0)).z; vN=normal; vAo=ao; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+      fragmentShader: `uniform sampler2D uMap; uniform vec3 uTint; varying vec2 vUv2; varying vec3 vN; varying float vAo, vDeep; uniform float uSize;
         void main(){ vec4 t=texture2D(uMap,vUv2); ${leaf ? 'if(t.a<0.35) discard;' : ''}
-        gl_FragColor=${mode === 'color' ? `vec4(sqrt(t.rgb*uTint*(${leaf ? 'mix(0.4,1.05,vAo)' : '0.6'})),1.0)` : 'vec4(normalize(vN)*0.5+0.5,1.0)'}; }`,
+        gl_FragColor=${mode === 'color' ? `vec4(sqrt(t.rgb*uTint*(${leaf ? 'mix(0.42,0.95,vAo)' : '0.6'})),1.0)` : 'vec4(normalize(vN).xy*0.5+0.5, clamp((60.0-vDeep)/uSize+0.5,0.004,1.0), 1.0)'}; }`,
     });
     const scene = new Scene();
     const camera = new OrthographicCamera(-0.5, 0.5, 1, 0, 0.1, 200);
@@ -106,8 +107,8 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directi
         const pine = m.kind === 'pine';
         const leafTint = LEAF[m.kind];
         const parts = [
-          new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56))),
-          new Mesh(m.leaves, shader(mode, leafMap(m.kind, assets), true, leafTint)),
+          new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56), m.height * 1.02)),
+          new Mesh(m.leaves, shader(mode, leafMap(m.kind, assets), true, leafTint, m.height * 1.02)),
         ];
         scene.add(...parts);
         const s = m.height * 1.02;
@@ -115,7 +116,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directi
         for (let v = 0; v < VIEWS; v++) {
           const a = (v / VIEWS) * Math.PI * 2;
           camera.position.set(Math.sin(a) * 60, 0, Math.cos(a) * 60); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
-          rt.viewport.set(v * CELL, row * CELL, CELL, CELL); rt.scissor.set(v * CELL, row * CELL, CELL, CELL); rt.scissorTest = true;
+          rt.viewport.set(v * cell, row * cell, cell, cell); rt.scissor.set(v * cell, row * cell, cell, cell); rt.scissorTest = true;
           renderer.setRenderTarget(rt);
           renderer.render(scene, camera);
         }
@@ -131,9 +132,9 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directi
     const rows = this.models.length;
     const m = new MeshStandardMaterial({ roughness: 0.9, alphaTest: 0.4, alphaToCoverage: true });
     m.onBeforeCompile = (s) => {
-      s.uniforms.uColor = { value: atlas.color }; s.uniforms.uNorm = { value: atlas.normal };
+      s.uniforms.uSunView = this.shadowMatrix; s.uniforms.uColor = { value: atlas.color }; s.uniforms.uNorm = { value: atlas.normal };
       s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
-attribute vec4 aCard, aRoot; varying vec2 vCard; varying vec3 vSide, vTo; varying float vTint, vSpin;`)
+attribute vec4 aCard, aRoot; varying vec2 vCard; varying vec3 vSide, vTo, vFoot; varying float vTint, vSpin, vWide;`)
         .replace('#include <beginnormal_vertex>', /* glsl */`
 vec3 to = cameraPosition - aRoot.xyz; to.y = 0.0; to = normalize(to);
 vec3 side = vec3(to.z, 0.0, -to.x);
@@ -141,11 +142,13 @@ vec3 objectNormal = to;
 float rel = atan(to.x, to.z) - aCard.w;
 float view = mod(floor(rel / ${((Math.PI * 2) / VIEWS).toFixed(6)} + 0.5), ${VIEWS.toFixed(1)});
 vCard = vec2((view + position.x * 0.996 + 0.5) / ${VIEWS.toFixed(1)}, (aCard.z + clamp(position.y, 0.003, 0.997)) / ${rows.toFixed(1)});
-vSide = side; vTo = to; vTint = aRoot.w; vSpin = aCard.w;`)
-        .replace('#include <begin_vertex>', 'vec3 transformed = aRoot.xyz + side * position.x * aCard.x + vec3(0.0, position.y * aCard.y, 0.0);')
+vSide = side; vTo = to; vTint = aRoot.w; vSpin = aCard.w;
+// The view was photographed square on, so the depth is measured along that direction.
+float facing = view * ${((Math.PI * 2) / VIEWS).toFixed(6)} + aCard.w; vTo = vec3(sin(facing), 0.0, cos(facing)); vWide = aCard.y;`)
+        .replace('#include <begin_vertex>', 'vec3 transformed = aRoot.xyz + side * position.x * aCard.x + vec3(0.0, position.y * aCard.y, 0.0); vFoot = transformed;')
         .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.0); gl_Position = projectionMatrix * mvPosition;')
         .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(transformed + to * aCard.x * 0.3, 1.0);');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uColor, uNorm; varying vec2 vCard; varying vec3 vSide, vTo; varying float vTint, vSpin;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uColor, uNorm; uniform mat4 uSunView; varying vec2 vCard; varying vec3 vSide, vTo, vFoot; varying float vTint, vSpin, vWide;')
         .replace('#include <map_fragment>', /* glsl */`
 vec4 card = texture2D(uColor, vCard);
 // Edges and mips are blended with empty black, so divide the coverage back out.
@@ -154,12 +157,22 @@ diffuseColor.rgb = leaf * leaf * mix(vec3(0.74, 0.78, 0.74), vec3(1.08, 1.0, 0.8
 diffuseColor.a = card.a;`)
         .replace('#include <normal_fragment_begin>', /* glsl */`
 vec4 nt = texture2D(uNorm, vCard);
-vec3 on = nt.xyz / max(nt.a, 0.05) * 2.0 - 1.0;
+vec3 raw = nt.xyz / max(nt.a, 0.05), on = vec3(raw.xy * 2.0 - 1.0, 0.0);
+// Leaves facing away were never photographed, so the third axis always points at the camera that took the picture.
+float at = floor(vCard.x * ${VIEWS.toFixed(1)}) * ${((Math.PI * 2) / VIEWS).toFixed(6)};
+float rest = sqrt(max(0.0, 1.0 - dot(on.xy, on.xy))); on.z = rest * (cos(at) * rest + sin(at) * on.x >= 0.0 ? 1.0 : -1.0);
 float sc = cos(vSpin), ss = sin(vSpin);
 vec3 normal = normalize((viewMatrix * vec4(on.x * sc + on.z * ss, on.y, -on.x * ss + on.z * sc, 0.0)).xyz);
-vec3 nonPerturbedNormal = normal;`)
+vec3 nonPerturbedNormal = normal;
+// Where this leaf really is, so that branches shade the ones behind them just as they do up close.
+vec3 sunward = transpose(mat3(viewMatrix)) * directionalLights[0].direction;
+vec4 cardSun = uSunView * vec4(vFoot + vTo * (raw.z - 0.5) * vWide + sunward * 0.25, 1.0);`)
+        .replace('#include <lights_fragment_begin>', ShaderChunk.lights_fragment_begin.replace('vDirectionalShadowCoord[ i ]', 'cardSun').replace('getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight );
+		// Trees past the edge of the shadow map shade themselves by how deep each leaf sits in the crown.
+		vec2 off = abs(cardSun.xy - 0.5); directLight.color *= mix(1.0, 0.18 + 0.62 * smoothstep(0.35, 0.75, card.a * dot(leaf, vec3(1.0))) , smoothstep(0.47, 0.5, max(off.x, off.y)));`))
         .replace('#include <aomap_fragment>', `reflectedLight.indirectSpecular *= 0.3;
-reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * 0.12; reflectedLight.indirectDiffuse *= 0.8;`);
+float through = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 3.0);
+reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directionalLights[0].color * (0.05 + 0.4 * through) * RECIPROCAL_PI; reflectedLight.indirectDiffuse *= 1.15;`);
     };
     return m;
   }

@@ -50,7 +50,7 @@ export class Water {
           vec3 a = texture2D(uRipple, p / 2.3 + uTime * vec2(0.031, 0.017)).xyz * 2.0 - 1.0;
           vec3 b = texture2D(uRipple, p / 5.9 - uTime * vec2(0.014, 0.022)).xyz * 2.0 - 1.0;
           vec3 d = texture2D(uRipple, p / 0.8 + uTime * vec2(-0.05, 0.04)).xyz * 2.0 - 1.0;
-          float calm = (0.10 + 0.32 * smoothstep(0.3, 0.75, gust)) / (1.0 + dist * 0.011);
+          float calm = (0.10 + 0.32 * smoothstep(0.3, 0.75, gust)) / (1.0 + dist * 0.004);
           vec2 tilt = (a.xy + b.xy * 1.2 + d.xy * 0.45 / (1.0 + dist * 0.1)) * calm;
           vec2 away = p - uRing.xy; float rr = length(away), age = uTime - uRing.z;
           float wave = sin((rr - age * 1.5) * 11.0) * exp(-abs(rr - age * 1.5) * 1.6) * exp(-age * 0.8) * uRing.w * step(0.0, age);
@@ -60,10 +60,13 @@ export class Water {
           float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
           vec2 uv = vMirror.xy / vMirror.w + tilt * vec2(0.07, 0.15);
           vec3 sky = texture2D(uReflection, clamp(uv, 0.002, 0.998)).rgb;
+          // Waves too small to draw still tip the surface, and far water mirrors higher, darker sky.
+          float rough = smoothstep(8.0, 90.0, dist); sky = mix(sky, texture2D(uReflection, clamp(uv + vec2(0.0, 0.10 * rough), 0.002, 0.998)).rgb, 0.5);
+          sky *= mix(vec3(1.0), vec3(0.74, 0.92, 1.1), 0.35 + 0.5 * rough); sky *= 1.0 - rough * (0.16 + 0.34 * smoothstep(0.35, 0.8, gust + (a.x + b.y) * 0.5));
           vec3 body = mix(uMud, uDeep, smoothstep(0.0, 3.5, depth));
           vec3 h = normalize(v + uSun);
           float glint = pow(max(dot(n, h), 0.0), 420.0) * 26.0;
-          vec3 col = mix(body * 2.2, sky, clamp(fresnel * 1.05 + 0.03, 0.0, 1.0)) + uSunColor * glint * (0.2 + fresnel);
+          vec3 col = mix(body * 1.7, sky, clamp(fresnel * mix(1.05, 0.86, smoothstep(5.0, 80.0, dist)) + 0.03, 0.0, 1.0)) + uSunColor * glint * (0.2 + fresnel);
           float alpha = smoothstep(-0.25, 0.55, depth + (texture2D(uNoise, p / 2.7).r - 0.5) * 0.35);
           gl_FragColor = vec4(col, alpha);
           #include <tonemapping_fragment>

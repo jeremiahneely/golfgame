@@ -4,7 +4,7 @@ import { SEAT } from './cart';
 import { buildClub, clubSpec } from './clubs';
 import { Gait, type Stride } from './gait';
 import { Pose, Rig, Y, about, trunk } from './rig';
-import { DOWN, PUTT_DOWN, Strokes, type ClubPose, type Setup } from './strokes';
+import { Strokes, impactAt, type ClubPose, type Setup } from './strokes';
 
 export interface Ground { height(x: number, z: number): number }
 const ONE = new Vector3(1, 1, 1);
@@ -51,8 +51,6 @@ export class Golfer {
   /** Skips the blend into the next pose, for camera cuts. */
   cut(): void { this.doing = ''; this.blend = 1; this.cutting = true; }
   private cutting = true;
-  /** Blends out of the current pose even though the activity stays the same. */
-  ease(): void { this.doing = ''; }
 
   /** Starts a new activity: remembers the current pose, rewritten for the new place, and eases out of it. */
   private begin(what: string, seconds: number, x: number, y: number, z: number, turn: Quaternion): void {
@@ -104,15 +102,15 @@ export class Golfer {
   }
 
   /**
-   * Plays a shot. Before the downswing `time` is null and `length` is how far back the club is; after it, `time` counts seconds
-   * from the top. `look` turns the head to the target while planning.
+   * Stands over a shot or plays it. `time` is seconds since the club started back, or null while waiting at address;
+   * `length` is how far back it goes. `look` turns the head to the target while planning.
    */
   play(dt: number, id: string, loft: number, ball: { x: number; y: number; z: number }, aim: number, length: number, time: number | null, look: number): void {
     const s = this.setup(id, loft), at = this.stance(id, loft, ball, aim), sin = Math.sin(at.yaw), cos = Math.cos(at.yaw);
     this.begin(`play ${id}`, 0.5, at.x, ball.y, at.z, about(Y, at.yaw)); this.show(id);
-    if (time === null) this.strokes.back(this.want, this.club, s, length); else this.strokes.through(this.want, this.club, s, length, time);
+    this.strokes.pose(this.want, this.club, s, length, time ?? 0);
     const w = this.want;
-    if (time === null && length < 0.02) {
+    if (time === null) {
       const sway = Math.sin(this.time * 1.7) * 0.006; w.hip.x += sway;
       this.looking += (look - this.looking) * Math.min(1, dt * 5);
       if (this.looking > 0.01) w.head.slerp(trunk(0.42, 1.05, 0.1), this.looking);
@@ -124,8 +122,8 @@ export class Golfer {
     this.finish(dt);
   }
   private looking = 0;
-  /** Seconds from the top of the swing to the ball. */
-  static impact(putt: boolean): number { return putt ? PUTT_DOWN : DOWN; }
+  /** Seconds from the start of the swing to the ball. */
+  static impact(putt: boolean, length: number): number { return impactAt(putt, length); }
 
   /** Sits at the wheel. `frame` is the cart body's place in the world. */
   drive(dt: number, frame: Matrix4, steer: number, lean: number, speed: number): void {

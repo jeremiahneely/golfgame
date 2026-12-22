@@ -22,11 +22,15 @@ Add `?q=low`, `?q=medium` or `?q=high` to the address to fix the graphics qualit
 
 ## Rebuilding assets
 
-`tools/fetch_course.py` downloads the survey data and writes `dam9-6.json` and `dam9-6.b64.txt`. `npm run assets:trees` grows the trees and dresses them in photographed leaves; tree heights in `tools/bake-trees.mjs` must match `src/course/treeSpecs.ts`. `tools/photo-assets.py` prepares the sky, sand and dry grass; the sky and `src/render/sun.ts` must agree on the sun's position. `tools/build-golfer.py` builds the golfer from the npm package `ara3d-data`, and `tools/build-sounds.py` makes the sounds.
+`tools/fetch_course.py` downloads the survey data and writes `dam9-6.json` and `dam9-6.b64.txt`. `npm run assets:trees` grows the trees and dresses them in photographed leaves; tree heights in `tools/bake-trees.mjs` must match `src/course/treeSpecs.ts`. `tools/photo-assets.py` prepares the sky, sand and dry grass; the sky and `src/render/sun.ts` must agree on the sun's position. `node tools/bake-turf.mjs <playwright module> <work dir>` grows the mown and rough turf textures blade by blade. `tools/build-golfer.py` builds the golfer from the npm package `ara3d-data`, and `tools/build-sounds.py` makes the sounds, using the club strikes in `tools/recordings`.
 
 ## How the golfer moves
 
-`src/actors/strokes.ts` holds the swing as the positions coaches check, with timing solved so the clubhead gathers speed into the ball and the face meets it exactly. The player's pull drives the backswing directly. `src/actors/gait.ts` walks and runs from one set of curves with planted feet. `src/actors/rig.ts` turns either into bone rotations.
+`src/actors/strokes.ts` holds the swing as the positions coaches check, with timing solved so the clubhead gathers speed into the ball and the face meets it exactly. Tempo and finish follow film of a real driver and iron swing. The swing runs on its own clock: the golfer waits at address while the player drags or taps, then swings at a real golfer's pace whatever the player's timing. `src/actors/gait.ts` walks and runs from one set of curves with planted feet. `src/actors/rig.ts` turns either into bone rotations.
+
+## How a frame is drawn
+
+`src/render/post.ts` draws the scene in high dynamic range, adds soft shading where surfaces meet, glow and a film grade, then sharpens onto a full-resolution canvas. Only the scene behind it drops resolution when the frame rate falls.
 
 ## What is measured and what is inferred
 
@@ -34,4 +38,4 @@ Ground shape comes from the USGS 1 m elevation model and tree positions from USG
 
 ## Credits
 
-Elevation and lidar: USGS 3DEP. Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Sky, leaves, sand and dry grass: Poly Haven (CC0). Splash and cart latch recordings: SFX Kit by Wyzowl (CC0). Robin: National Park Service. Red-winged blackbird: U.S. Fish and Wildlife Service (both public domain). Font: Archivo (OFL).
+Elevation and lidar: USGS 3DEP. Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Sky, leaves, sand and dry grass: Poly Haven (CC0). Splash and cart latch recordings: SFX Kit by Wyzowl (CC0). Club strikes: recorded by the game's owner. Robin: National Park Service. Red-winged blackbird: U.S. Fish and Wildlife Service (both public domain). Font: Archivo (OFL).

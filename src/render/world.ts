@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping, DirectionalLight, FogExp2, PCFShadowMap, PerspectiveCamera, SRGBColorSpace, Scene, WebGLRenderer, type Mesh, type Vector3,
+  DirectionalLight, NoToneMapping, FogExp2, PCFShadowMap, PerspectiveCamera, LinearSRGBColorSpace, Scene, WebGLRenderer, type Mesh, type Vector3,
 } from 'three';
 import type { Course } from '../course/course';
 import type { Object3D } from 'three';
@@ -8,6 +8,7 @@ import type { Assets } from './assets';
 import { Grass } from './grass';
 import { createTerrain, groundUniforms, type GroundUniforms } from './ground';
 import { AimGuide, BallView, Flag, SlopeBeads, Tracer, teeMarkers } from './props';
+import { Post } from './post';
 import { createReeds } from './reeds';
 import { createHorizon, createTown } from './scenery';
 import { createSky, rippleNormals, skyEnvironment } from './sky';
@@ -16,11 +17,12 @@ import { Trees } from './trees';
 import { Water } from './water';
 
 export type Quality = 'low' | 'medium' | 'high';
-interface Settings { pixelRatio: number; terrain: number; grass: number; treeRange: number; shadow: number; mirror: number; actor: number }
+/** `canvas` and `pixelRatio` are screen pixels per point: the size of the final picture, and of the scene drawn for it. */
+interface Settings { canvas: number; pixelRatio: number; occlusion: number; terrain: number; grass: number; treeRange: number; card: number; shadow: number; mirror: number; actor: number }
 const SETTINGS: Record<Quality, Settings> = {
-  low: { pixelRatio: 1.25, terrain: 1, grass: 0.35, treeRange: 26, shadow: 2048, mirror: 512, actor: 512 },
-  medium: { pixelRatio: 1.5, terrain: 0.6, grass: 0.7, treeRange: 45, shadow: 4096, mirror: 768, actor: 1024 },
-  high: { pixelRatio: 2, terrain: 0.5, grass: 1.25, treeRange: 85, shadow: 4096, mirror: 1280, actor: 1024 },
+  low: { canvas: 3, pixelRatio: 2, occlusion: 7, terrain: 1, grass: 0.55, treeRange: 30, card: 448, shadow: 4096, mirror: 768, actor: 1024 },
+  medium: { canvas: 2, pixelRatio: 2, occlusion: 9, terrain: 0.6, grass: 0.7, treeRange: 45, card: 512, shadow: 4096, mirror: 768, actor: 1024 },
+  high: { canvas: 2, pixelRatio: 2, occlusion: 14, terrain: 0.5, grass: 1.25, treeRange: 85, card: 512, shadow: 4096, mirror: 1280, actor: 2048 },
 };
 
 /** Owns the scene. Knows nothing about the rules of golf. */
@@ -41,15 +43,19 @@ export class WorldView {
   private readonly sky: Mesh;
   private readonly settings: Settings;
   private readonly actorShadows: ActorShadows;
+  private readonly post: Post;
+  private scale = 1;
   private readonly reedTime = { value: 0 };
   time = 0;
 
   constructor(canvas: HTMLCanvasElement, private readonly course: Course, assets: Assets, quality: Quality) {
     const q = this.settings = SETTINGS[quality];
-    const r = this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: false, reversedDepthBuffer: true });
-    r.outputColorSpace = SRGBColorSpace; r.toneMapping = ACESFilmicToneMapping; r.toneMappingExposure = 0.82;
+    const r = this.renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', logarithmicDepthBuffer: false, reversedDepthBuffer: true });
+    // The post stage does the film response and colour encoding itself.
+    r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping;
     r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.shadowMap.autoUpdate = false;
-    r.setPixelRatio(Math.min(devicePixelRatio, q.pixelRatio));
+    r.setPixelRatio(Math.min(devicePixelRatio, q.canvas));
+    this.post = new Post(r, 4, q.occlusion);
 
     const heading = course.data.heading;
     this.sun = sunDirection(heading);
@@ -71,7 +77,7 @@ export class WorldView {
     this.uniforms = groundUniforms(course);
     this.scene.add(createTerrain(course, assets, this.uniforms, q.terrain).group);
     this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets));
-    this.trees = new Trees(r, course, assets, assets.trees, q.treeRange);
+    this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
     this.grass = new Grass(course, this.uniforms, q.grass);
     this.water = new Water(course, this.uniforms, rippleNormals(), this.sun, q.mirror);
     this.ball = new BallView(course, this.sun);
@@ -100,11 +106,12 @@ export class WorldView {
 
   resize(width: number, height: number): void {
     this.renderer.setSize(width, height, false);
+    const k = Math.min(devicePixelRatio, this.settings.pixelRatio) * this.scale; this.post.resize(width * k, height * k);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
-  /** Drops resolution when the device cannot keep up. */
-  scaleResolution(k: number): void { this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.settings.pixelRatio) * k); }
+  /** Draws the scene smaller or larger to suit the device; the canvas and its panels stay sharp. */
+  scaleResolution(k: number): void { this.scale = k; }
 
   render(dt: number, wind: { windX: number; windZ: number }): void {
     this.time += dt; this.reedTime.value = this.time;
@@ -116,12 +123,12 @@ export class WorldView {
     if (this.bakeShadows) {
       // Trees do not move, so their shadows are drawn once with every tree at full detail.
       this.trees.showAll(); this.renderer.shadowMap.needsUpdate = true; this.bakeShadows = false;
-      this.renderer.render(this.scene, cam);
+      this.post.render(this.scene, cam, this.sun, this.time);
     }
     this.trees.update(cam.position, this.time);
     this.actorShadows.render(this.renderer, this.scene);
     this.grass.update(cam, cam.position, this.time, true);
     this.water.update(this.renderer, this.scene, cam, this.time);
-    this.renderer.render(this.scene, cam);
+    this.post.render(this.scene, cam, this.sun, this.time);
   }
 }

@@ -13,7 +13,7 @@ export interface TreeModel { id: string; kind: TreeKind; height: number; bark: B
 
 export interface Assets {
   hole: HoleAsset; trees: TreeModel[]; golfer: GolferAssets;
-  tex: Record<'sky' | 'turf' | 'turfNormal' | 'sand' | 'sandNormal' | 'duff' | 'dry' | 'leafPine' | 'leafOak' | 'leafLocust' | 'barkPine' | 'barkPineNormal' | 'barkOak' | 'barkOakNormal', Texture>;
+  tex: Record<'sky' | 'mown' | 'mownNormal' | 'rough' | 'roughNormal' | 'sand' | 'sandNormal' | 'duff' | 'dry' | 'leafPine' | 'leafOak' | 'leafLocust' | 'barkPine' | 'barkPineNormal' | 'barkOak' | 'barkOakNormal', Texture>;
 }
 
 const url = (name: string) => `./assets/${name}`;
@@ -77,12 +77,12 @@ export async function loadAssets(hole: string, sharpSky: boolean, progress: (f: 
     track(get(`${hole}.json`).then((r) => r.json())), track(binary(hole)),
     track(get('trees.json').then((r) => r.json() as Promise<TreeMeta[]>)), track(binary('trees')),
     track(get('golfer.json').then((r) => r.json() as Promise<GolferData>)), track(binary('golfer')), Promise.all(GOLFER_TEXTURES.map(([, file, srgb]) => texture(`golfer-${file}.webp`, srgb))),
-    texture(sharpSky ? 'sky-hd.webp' : 'sky.webp', false, false), texture('turf.webp', false), texture('turf-normal.webp', false), texture('sand.webp', false),
+    texture(sharpSky ? 'sky-hd.webp' : 'sky.webp', false, false), texture('mown.webp', false), texture('mown-normal.webp', false), texture('rough.webp', false), texture('rough-normal.webp', false), texture('sand.webp', false),
     texture('sand-normal.webp', false), texture('duff.webp', false), texture('dry.webp', false),
     texture('leaf-pine.webp', true, false), texture('leaf-oak.webp', true, false), texture('leaf-locust.webp', true, false), texture('bark-pine-color.webp', true),
     texture('bark-pine-normal.webp', false), texture('bark-oak-color.webp', true), texture('bark-oak-normal.webp', false),
   ]);
-  const [sky, turf, turfNormal, sand, sandNormal, duff, dry, leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal] = textures;
+  const [sky, mown, mownNormal, rough, roughNormal, sand, sandNormal, duff, dry, leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal] = textures;
   const part = (m: PartMeta): BufferGeometry => {
     const g = new BufferGeometry();
     const p = new Int16Array(treeBin, m.position.offset, m.position.length), metres = new Float32Array(p.length);
@@ -98,6 +98,6 @@ export async function loadAssets(hole: string, sharpSky: boolean, progress: (f: 
     hole: parseHole(json, bin),
     trees: treeJson.map((t) => ({ id: t.id, kind: t.kind, height: t.height, bark: part(t.bark), leaves: foliage(treeBin, t) })),
     golfer: { data: golferData, bin: golferBin, tex: Object.fromEntries(GOLFER_TEXTURES.map(([name], i) => [name, golferTex[i]])) as GolferAssets['tex'] },
-    tex: { sky, turf, turfNormal, sand, sandNormal, duff, dry, leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal },
+    tex: { sky, mown, mownNormal, rough, roughNormal, sand, sandNormal, duff, dry, leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal },
   };
 }

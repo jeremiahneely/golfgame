@@ -13,8 +13,8 @@ from scipy import ndimage as nd
 CACHE = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/polyhaven')
 OUT = Path(__file__).resolve().parent.parent / 'public/assets'
 SITE = 'https://dl.polyhaven.org/file/ph-assets/'
-SKY = 'kloofendal_48d_partly_cloudy_puresky'
-SUN_AZIMUTH = 128           # must match src/render/sun.ts
+SKY = 'kloppenheim_06_puresky'
+SUN_AZIMUTH = 200           # must match src/render/sun.ts
 
 
 def fetch(path):
@@ -54,19 +54,20 @@ def sky():
     y, x = np.unravel_index(nd.gaussian_filter(a.sum(2), 6).argmax(), (h, w))
     print('sun elevation', 90 * (1 - y / h))
     a = np.roll(a, int(w * SUN_AZIMUTH / 360) - x, 1)
-    a *= .42 / np.median(a[h // 4:]) * np.array([.96, 1.03, 1.0], np.float32)      # lift out the camera's violet cast
+    a *= .42 / np.median(a[h // 4:])
     # The game draws its own sun, so soften the one in the photograph.
     a = np.minimum(a, 14)
-    for width, name in ((8192, 'sky-hd.webp'), (4096, 'sky.webp')):
+    for width, name in ((8192, 'sky-hd.webp'), (6144, 'sky.webp')):
         rows = width // 4
         v = 1 - (np.arange(rows) + .5) / rows                 # texture rows spend more on the horizon
         at = np.clip((1 - v ** 2) * h - .5, 0, h - 1)
         i = at.astype(int)
         f = (at - i)[:, None, None]
         s = a[i] * (1 - f) + a[np.minimum(i + 1, h - 1)] * f
+        picture = Image.fromarray(np.uint8(np.sqrt(s / (1 + s)) * 255 + .5))
         if width < w:
-            s = s.reshape(rows, width, w // width, 3).mean(2)
-        Image.fromarray(np.uint8(np.sqrt(s / (1 + s)) * 255 + .5)).save(OUT / name, quality=86 if width > 5000 else 88, method=6)
+            picture = picture.resize((width, rows), Image.LANCZOS)
+        picture.save(OUT / name, quality=90, method=6)
         print(name, (OUT / name).stat().st_size, 'horizon', s[-rows // 24:].mean((0, 1)))
 
 
