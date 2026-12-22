@@ -110,7 +110,7 @@ export class Game {
     this.state = 'menu'; this.hud.chrome(false); this.hud.show(); this.view.guide.group.visible = false; this.view.beads.mesh.visible = false; this.view.grid = 0;
     const d = this.course.data, o = this.options;
     this.rig.cut(); this.golfer.cut(); this.swung = null; this.explorer.mode = 'foot'; this.explorer.park(this.ball.pos, this.aim);
-    this.hud.home('Dam 9', `The 6th at Arroyo del Oso, Albuquerque. Par 3, 160 yards, water on both sides, ${Math.round(d.elevation / FOOT / 10) * 10} feet up.`, buttons([
+    this.hud.home('Veeter Golf+', `Dam 9, Arroyo del Oso, Albuquerque. The 6th: par 3, 160 yards, water on both sides, ${Math.round(d.elevation / FOOT / 10) * 10} feet up.`, buttons([
       { label: 'Play the four days', hint: o.best === null ? 'Thursday to Sunday, harder each day' : `Thursday to Sunday. Your best is ${toPar(o.best)}`, go: true, act: () => this.startTournament() },
       { label: 'Play one hole', act: () => this.showSetup() },
       { label: 'Options', act: () => this.showOptions() },
@@ -123,7 +123,7 @@ export class Game {
       el('h2', 'Options'),
       segment('Help from the caddie', [['full', 'Full'], ['numbers', 'Numbers'], ['off', 'None']], o.help, (v) => { o.help = v as Help; this.save(); }),
       segment('Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], o.swing, (v) => { o.swing = v as SwingStyle; this.pad.style = o.swing; this.save(); }),
-      el('p', this.course.data.credits + ' Golfer: MakeHuman. Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree. Birdsong: National Park Service, U.S. Fish and Wildlife Service.', 'credits'),
+      el('p', this.course.data.credits + ' Golfer: MakeHuman. Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree. Swing: MultiSenseGolf motion capture. Birdsong: National Park Service, U.S. Fish and Wildlife Service.', 'credits'),
       buttons([{ label: 'Done', go: true, act: () => this.showStart() }]),
     ]);
   }

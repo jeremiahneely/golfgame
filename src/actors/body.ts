@@ -48,8 +48,9 @@ export class Body {
       g.setAttribute('skinIndex', new BufferAttribute(new Uint8Array(bin, p.bone[0], p.bone[1]), 4));
       g.setAttribute('skinWeight', new BufferAttribute(new Uint8Array(bin, p.weight[0], p.weight[1]), 4, true));
       g.setIndex(new BufferAttribute(new Uint16Array(bin, p.index[0], p.index[1]), 1));
+      if (p.name === 'skin') tuck(g, this.rest);
       if (['shirt', 'trousers', 'collar', 'cap', 'glove'].includes(p.name)) smooth(g);
-      const under = p.name === 'glove' && cuff(g, this.rest['wrist.L'].head, axis, list.indexOf(this.bones['wrist.L']));
+      const under = p.name === 'glove' && cuff(g, this.rest['wrist.L'].head, axis, list.indexOf(this.bones['wrist.L']), ['lowerarm01.L', 'lowerarm02.L'].map((n) => list.indexOf(this.bones[n])));
       const m = new SkinnedMesh(g, material[p.name]);
       m.bind(skeleton, new Matrix4()); m.frustumCulled = false; m.name = p.name;
       this.group.add(m); this.meshes.push(m);
@@ -59,9 +60,24 @@ export class Body {
   }
 }
 
+/** Leaves out the part of each arm that a sleeve always hides, so skin never shows through the cloth as the shoulder moves. */
+function tuck(g: BufferGeometry, rest: Body['rest']): void {
+  const pos = g.attributes.position, p = new Vector3(), hidden = new Uint8Array(pos.count);
+  for (const s of ['.L', '.R']) {
+    const from = rest['upperarm01' + s].head, line = rest['lowerarm01' + s].head.clone().sub(from).normalize();
+    for (let i = 0; i < pos.count; i++) {
+      p.fromBufferAttribute(pos, i).sub(from); const along = p.dot(line); p.addScaledVector(line, -along); const r = p.length(); if (r > 0.1 || along < -0.05 || along > 0.16) continue;
+      if (along < 0.125) hidden[i] = 1; else { const k = (0.16 - along) / 0.035; p.multiplyScalar(1 - (0.008 * k) / r).addScaledVector(line, along).add(from); pos.setXYZ(i, p.x, p.y, p.z); }
+    }
+  }
+  const all = g.index!.array, kept: number[] = [];
+  for (let i = 0; i < all.length; i += 3) if (!(hidden[all[i]] && hidden[all[i + 1]] && hidden[all[i + 2]])) kept.push(all[i], all[i + 1], all[i + 2]);
+  g.setIndex(kept);
+}
+
 /** Finishes the glove with a rounded band round the wrist. The band follows the glove's own outline and covers its ragged edge.
- * The ragged triangles themselves are returned to be drawn as skin. */
-function cuff(g: BufferGeometry, wrist: Vector3, axis: Vector3, bone: number): BufferGeometry {
+ * The same patch is returned again to be drawn as the skin inside it. */
+function cuff(g: BufferGeometry, wrist: Vector3, axis: Vector3, bone: number, fore: number[]): BufferGeometry {
   const AROUND = 28, pos = g.attributes.position, p = new Vector3(), side = new Vector3(0, 1, 0).cross(axis).normalize(), up = new Vector3().crossVectors(axis, side);
   let end = Infinity; const from: { along: number; angle: number; r: number; i: number }[] = [];
   for (let i = 0; i < pos.count; i++) {
@@ -82,7 +98,7 @@ function cuff(g: BufferGeometry, wrist: Vector3, axis: Vector3, bone: number): B
   const position = grown('position').b, normal = grown('normal').b; ring.forEach((q, i) => position.setXYZ(base + i, q.x, q.y, q.z));
   for (const name of ['uv', 'skinIndex', 'skinWeight']) { const { a, b } = grown(name); near.forEach((n, i) => { for (let c = 0; c < a.itemSize; c++) b.array[(base + i) * a.itemSize + c] = a.array[n * a.itemSize + c]; }); }
   const index: number[] = [], bare: number[] = [], all = g.index!.array, edge = (i: number) => p.fromBufferAttribute(position, i).sub(wrist).dot(axis) < end + 0.016;
-  for (let i = 0; i < all.length; i += 3) (edge(all[i]) || edge(all[i + 1]) || edge(all[i + 2]) ? bare : index).push(all[i], all[i + 1], all[i + 2]);
+  for (let i = 0; i < all.length; i += 3) { index.push(all[i], all[i + 1], all[i + 2]); if (edge(all[i]) || edge(all[i + 1]) || edge(all[i + 2])) bare.push(all[i], all[i + 1], all[i + 2]); }
   for (let j = 0; j < rows.length - 1; j++) for (let k = 0; k < AROUND; k++) { const a = base + j * AROUND + k, b = base + j * AROUND + ((k + 1) % AROUND); index.push(a, b, a + AROUND, b, b + AROUND, a + AROUND); }
   // The band moves as one piece with the hand, so the forearm turns inside it.
   for (let i = 0; i < near.length; i++) { (g.attributes.skinIndex as BufferAttribute).setXYZW(base + i, bone, 0, 0, 0); (g.attributes.skinWeight as BufferAttribute).setXYZW(base + i, 1, 0, 0, 0); }
@@ -91,7 +107,10 @@ function cuff(g: BufferGeometry, wrist: Vector3, axis: Vector3, bone: number): B
     const i = j * AROUND + k, along = ring[Math.min(rows.length - 1, j + 1) * AROUND + k].clone().sub(ring[Math.max(0, j - 1) * AROUND + k]), round = ring[j * AROUND + ((k + 1) % AROUND)].clone().sub(ring[j * AROUND + ((k + AROUND - 1) % AROUND)]);
     const n = round.cross(along).normalize(); if (n.dot(ring[i].clone().sub(wrist)) < 0 && j > 0 && j < rows.length - 1) n.negate(); normal.setXYZ(base + i, n.x, n.y, n.z);
   }
-  const under = new BufferGeometry(); for (const name of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) under.setAttribute(name, g.attributes[name]);
+  const under = new BufferGeometry(); for (const name of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) under.setAttribute(name, g.attributes[name].clone());
+  // The skin at the wrist bends with the arm, just inside the glove. The glove itself bends only with the hand, so no gap opens at its edge.
+  for (let i = 0; i < base; i++) { p.fromBufferAttribute(pos, i).sub(wrist); const along = p.dot(axis); p.addScaledVector(axis, -along).multiplyScalar(0.8).addScaledVector(axis, along).add(wrist); if (along > end + 0.004) under.attributes.position.setXYZ(i, p.x, p.y, p.z); }
+  const joint = g.attributes.skinIndex as BufferAttribute; for (let i = 0; i < base * 4; i++) if (fore.includes(joint.array[i])) joint.array[i] = bone;
   return under.setIndex(bare);
 }
 

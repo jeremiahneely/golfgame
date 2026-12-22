@@ -74,14 +74,14 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 0; bord
 .shade { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; background: rgba(12, 18, 14, .35); pointer-events: auto; overflow: auto; }
 .dialog { width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 22px; background: rgba(15, 23, 20, .82); backdrop-filter: blur(24px) saturate(1.3); -webkit-backdrop-filter: blur(24px) saturate(1.3); border-radius: 22px; display: grid; gap: 16px; }
 .home { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; padding: max(34px, calc(env(safe-area-inset-top) + 18px)) 22px max(24px, calc(env(safe-area-inset-bottom) + 12px)); pointer-events: none; background: linear-gradient(rgba(14, 20, 30, .5), transparent 34%, transparent 58%, rgba(8, 14, 10, .72)); }
-.home h1 { white-space: nowrap; margin: 0 0 10px; font-size: clamp(64px, 20.5vw, 168px); line-height: .8; font-weight: 850; font-stretch: 125%; letter-spacing: -.035em; }
+.home h1 { max-width: 6em; margin: 0 0 10px; font-size: clamp(54px, 18.5vw, 150px); line-height: .88; font-weight: 850; font-stretch: 125%; letter-spacing: -.035em; }
 .home p { margin: 0; font-size: 16px; line-height: 1.4; max-width: 38ch; text-wrap: pretty; text-shadow: 0 1px 12px rgba(8, 14, 20, .6); }
 .homeacts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .homeacts button { min-height: 52px; border-radius: 26px; background: rgba(13, 20, 18, .5); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .homeacts button:first-child { grid-column: 1 / -1; min-height: 66px; border-radius: 33px; font-size: 18px; font-weight: 700; background: var(--go); }
 .homeacts button small { display: block; font-size: 14px; font-weight: 500; opacity: .78; }
 @media (min-width: 901px) and (min-height: 521px) { .home { padding: 6vh 5vw; background: linear-gradient(90deg, rgba(14, 20, 30, .55), transparent 55%); } .homeacts { width: 440px; } .home p { font-size: 18px; } }
-@media (max-height: 520px) { .home h1 { white-space: nowrap; font-size: 84px; } .homeacts { width: 420px; } .homeacts button:first-child { min-height: 54px; } .home p { font-size: 14px; } }
+@media (max-height: 520px) { .home h1 { white-space: nowrap; font-size: 60px; } .homeacts { width: 420px; } .homeacts button:first-child { min-height: 54px; } .home p { font-size: 14px; } }
 .dialog h1 { margin: 0; font-size: 40px; line-height: 1.05; font-weight: 800; font-stretch: 118%; text-wrap: balance; }
 .dialog h2 { margin: 0; font-size: 26px; font-weight: 800; font-stretch: 114%; line-height: 1.15; }
 .dialog p { margin: 0; color: var(--dim); max-width: 60ch; }
@@ -107,7 +107,7 @@ td:last-child, th:last-child { text-align: right; }
 .book .sheet { background: rgba(18, 27, 22, .95); border-radius: 16px; padding: 12px; display: grid; gap: 10px; max-height: 100%; }
 .map { border-radius: 10px; touch-action: none; cursor: crosshair; display: block; }
 .load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; text-align: center; background: #22301f; font-size: 17px; z-index: 5; }
-.load b { font-size: clamp(64px, 20vw, 120px); line-height: .8; font-weight: 850; font-stretch: 125%; letter-spacing: -.035em; }
+.load b { font-size: clamp(34px, 11vw, 96px); line-height: .9; white-space: nowrap; font-weight: 850; font-stretch: 125%; letter-spacing: -.035em; }
 .load span { color: var(--dim); }
 .load div { width: 240px; height: 4px; border-radius: 3px; background: rgba(244, 243, 236, .2); overflow: hidden; }
 .load i { display: block; height: 100%; width: 0; background: var(--go); }

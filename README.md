@@ -1,4 +1,4 @@
-# golfgame
+# Veeter Golf+
 
 A realistic 3D golf game for the browser. One hole so far: the par 3 6th at the Arroyo del Oso Dam 9, Albuquerque, built from public elevation, lidar and map data.
 
@@ -26,7 +26,7 @@ Add `?q=low`, `?q=medium` or `?q=high` to the address to fix the graphics qualit
 
 ## How the golfer moves
 
-`src/actors/strokes.ts` holds the swing as the positions coaches check, written as plain angles: the lead arm, the shaft's swing round its plane, and the turn and tilt of the body. Posture at address and impact is solved for each club so the lead arm just reaches, and timing so the clubhead gathers speed into the ball. The model is Rory McIlroy: a full shoulder turn (about 115 degrees at the top against 48 for the hips), a straight lead arm, the shaft at parallel, and a strong lead hand with a slightly weak trail hand. `Rig.wrap` closes the fingers round the grip, and `Rig.settleElbow` puts each elbow where the wrist can bend comfortably; check wrist angles when changing a position. Tempo and finish follow film of a real driver and iron swing. The swing runs on its own clock: the golfer waits at address while the player drags or taps, then swings at a real golfer's pace whatever the player's timing. `src/actors/gait.ts` walks and runs from one set of curves with planted feet. `src/actors/rig.ts` turns either into bone rotations.
+`src/actors/strokes.ts` plays back a real professional's swing. `src/actors/swing-data.ts` holds the recording: hips, chest, head, collarbones, lead arm, elbows, knees and club, 100 times a second, from the MultiSenseGolf motion capture set. A 20 degree tilt in the sensors is already taken out. On top of that the code adds wrist hinge so the longer clubs reach parallel, stands the shaft up halfway back, wraps the club behind the neck at the finish, re-times the way down so the clubhead gathers speed to the ball (the sensors blur the fastest part), and nudges the hips and hands a few centimetres so each club meets the ball. Shorter shots use less of the recording. `src/actors/grip.ts` is how both hands hold a club, solved against the grip's surface from photographs of good grips. When changing any of this, check clubhead speed over time as well as still frames. The swing runs on its own clock: the golfer waits at address while the player drags or taps, then swings at a real golfer's pace whatever the player's timing. `src/actors/gait.ts` walks and runs from one set of curves with planted feet. `src/actors/rig.ts` turns either into bone rotations.
 
 ## How a frame is drawn
 
@@ -38,4 +38,4 @@ Ground shape comes from the USGS 1 m elevation model and tree positions from USG
 
 ## Credits
 
-Elevation and lidar: USGS 3DEP. Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Sky, leaves, sand and dry grass: Poly Haven (CC0). Splash and cart latch recordings: SFX Kit by Wyzowl (CC0). Club strikes: recorded by the game's owner. Robin: National Park Service. Red-winged blackbird: U.S. Fish and Wildlife Service (both public domain). Font: Archivo (OFL).
+Elevation and lidar: USGS 3DEP. Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Swing: MultiSenseGolf, Harvard Dataverse, doi:10.7910/DVN/LCCLLW (CC0). Sky, leaves, sand and dry grass: Poly Haven (CC0). Splash and cart latch recordings: SFX Kit by Wyzowl (CC0). Club strikes: recorded by the game's owner. Robin: National Park Service. Red-winged blackbird: U.S. Fish and Wildlife Service (both public domain). Font: Archivo (OFL).
