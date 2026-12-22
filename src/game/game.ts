@@ -436,7 +436,7 @@ export class Game {
     if (d > 6) this.armed = true;
     if (this.armed && !e.driving && d < 1.7) { this.arrive(this.freshLie()); return; }
     const pin = Math.hypot(c.pin.x - e.at.x, c.pin.z - e.at.z), touch = matchMedia('(pointer: coarse)').matches;
-    const hint = this.now > this.hintUntil ? '' : touch ? 'The stick moves you, and pushing it all the way sprints. Drag anywhere else to look.' : e.driving ? 'W and S drive, A and D steer. Drag to look around.' : 'WASD to move, Shift to sprint. Drag to look around.';
+    const hint = this.now > this.hintUntil ? '' : touch ? 'The stick moves you, and pushing it all the way sprints. Drag anywhere else to look.' : e.driving ? 'W and S drive, A and D steer. Drag to look around.' : 'WASD to move, Shift to jog. Drag to look around.';
     const arriving = e.driving && d < 14 ? 'Your ball is close. Get out and walk to it.' : hint;
     this.hud.walkInfo(d > 12 ? `Ball ${Math.round(d / YARD)} yd, pin ${Math.round(pin / YARD)} yd` : `Ball ${(d / FOOT).toFixed(0)} ft away`, this.freshLie() ? 'Skip' : 'Go back', e.driving ? 'Get out' : e.nearCart ? 'Drive' : null, arriving);
   }

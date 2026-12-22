@@ -26,7 +26,7 @@ Add `?q=low`, `?q=medium` or `?q=high` to the address to fix the graphics qualit
 
 ## How the golfer moves
 
-`src/actors/strokes.ts` holds the swing as the positions coaches check, with timing solved so the clubhead gathers speed into the ball and the face meets it exactly. Tempo and finish follow film of a real driver and iron swing. The swing runs on its own clock: the golfer waits at address while the player drags or taps, then swings at a real golfer's pace whatever the player's timing. `src/actors/gait.ts` walks and runs from one set of curves with planted feet. `src/actors/rig.ts` turns either into bone rotations.
+`src/actors/strokes.ts` holds the swing as the positions coaches check, written as plain angles: the lead arm, the shaft's swing round its plane, and the turn and tilt of the body. Posture at address and impact is solved for each club so the lead arm just reaches, and timing so the clubhead gathers speed into the ball. `Rig.wrap` closes the fingers round the grip. Tempo and finish follow film of a real driver and iron swing. The swing runs on its own clock: the golfer waits at address while the player drags or taps, then swings at a real golfer's pace whatever the player's timing. `src/actors/gait.ts` walks and runs from one set of curves with planted feet. `src/actors/rig.ts` turns either into bone rotations.
 
 ## How a frame is drawn
 

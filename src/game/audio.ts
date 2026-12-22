@@ -107,9 +107,12 @@ export class Sound {
   splash(at: { x: number; z: number }): void { this.play('splash', { gain: 2, at }); }
   pin(at: { x: number; z: number }): void { this.play('pin', { gain: 1, at }); }
   cup(at: { x: number; z: number }): void { this.play('cup', { gain: 1.1, at }); }
+  private foot = 1;
   step(surface: SurfaceId, run: boolean): void {
     const name = surface === 'sand' ? 'step-sand' : surface === 'rough' || surface === 'straw' ? 'step-rough' : 'step-turf';
-    this.play(name, { gain: (name === 'step-turf' ? 0.34 : 0.3) * (run ? 1.7 : 1), rate: (run ? 1.18 : 1) * (0.95 + Math.random() * 0.1), pan: Math.random() * 0.12 - 0.06 });
+    // Left and right feet sit a little apart, and no two steps land equally hard.
+    this.foot = -this.foot;
+    this.play(name, { gain: (name === 'step-turf' ? 0.13 : 0.17) * (run ? 1.6 : 1) * (0.75 + Math.random() * 0.5), rate: (run ? 1.12 : 1) * (0.92 + Math.random() * 0.16), pan: this.foot * 0.07 });
   }
   seat(): void { this.play('seat', { gain: 0.5, delay: 0.35 }); this.play('latch', { gain: 0.4, delay: 0.75 }); }
   bump(speed: number): void { this.play('trunk', { gain: Math.min(0.9, 0.25 + speed * 0.12), rate: 0.6 }); this.play('latch', { gain: 0.5, rate: 0.7 }); }
@@ -117,7 +120,7 @@ export class Sound {
   /** The electric cart: null when nobody is driving. `pull` is how hard the pedal is pressed. */
   engine(speed: number | null, pull = 0, surface: SurfaceId = 'fairway'): void {
     const c = this.ctx, m = this.motor; if (!c || !m) return;
-    const now = c.currentTime, v = speed ?? 0, on = speed !== null && v > 0.05;
+    const now = c.currentTime, v = (speed ?? 0) * 0.66, on = speed !== null && v > 0.05;
     m.hum.frequency.setTargetAtTime(38 + v * 21, now, 0.06); m.whine.frequency.setTargetAtTime(150 + v * 118, now, 0.06); m.tone.frequency.setTargetAtTime(240 + v * 60 + pull * 260, now, 0.1);
     m.gain.gain.setTargetAtTime(on ? 0.035 + 0.05 * pull + v * 0.004 : 0, now, 0.09);
     m.road.gain.setTargetAtTime(on ? Math.min(0.4, v * 0.042) * (surface === 'rough' ? 1.25 : surface === 'sand' ? 1.5 : 0.9) : 0, now, 0.1);

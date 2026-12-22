@@ -1,9 +1,9 @@
 """Builds public/assets/sounds.json and sounds.b64.txt.
 
-Impacts, footsteps and wind are modelled here: struck parts ring at the frequencies their size and
+Impacts and wind are modelled here: struck parts ring at the frequencies their size and
 material give, turf and sand are thousands of tiny grains, and the club's whoosh follows its real speed.
 The driver and iron strikes in tools/recordings are cut from the player's own swings, filmed at the range.
-The splash, seat and latch are recordings from Wyzowl's SFX Kit (CC0), from the npm package @fastmotion/sfx.
+The splash, seat, latch and the cloth and paper behind the footsteps are recordings from Wyzowl's SFX Kit (CC0), from the npm package @fastmotion/sfx.
 The birds are public domain recordings on Wikimedia Commons, saved in one folder as robin.mp3 (National Park Service,
 "Yellowstone sound library - American Robin - 001.mp3") and blackbird.ogg (U.S. Fish and Wildlife Service,
 "Red-winged Blackbird (Agelaius phoeniceus).ogg"). Only the mourning dove is modelled.
@@ -111,12 +111,22 @@ for n in range(9):
 keep('cup', cup, 0.8)
 
 # ------------------------------------------------------------------ footsteps
-heel_toe = lambda u: np.exp(-((u - 0.12) / 0.07) ** 2) + 0.75 * np.exp(-((u - 0.62) / 0.13) ** 2) + 0.12
-for v in range(6):
-    n = R.uniform(0.9, 1.1)
-    keep('step-turf', add(grains(0.24 * n, 170, 900, 5200, heel_toe, 0.0028), thud(0.09, 95, 58, 0.02), 0.012, 1.5), 0.5, 22050)
-    keep('step-rough', add(grains(0.3 * n, 460, 1300, 8800, heel_toe, 0.003), thud(0.09, 90, 55, 0.02), 0.014, 1.3), 0.6, 32000)
-    keep('step-sand', add(grains(0.32 * n, 1500, 1400, 8500, lambda u: heel_toe(u) + 0.25, 0.0009), thud(0.1, 80, 50, 0.022), 0.015, 1.4), 0.55, 32000)
+# Built the way film sound is: real cloth pressed and dragged stands in for a shoe on grass. The heel presses,
+# the sole rolls through, and longer grass or sand adds its own light brush on top. Nothing here is a tone.
+foley = {n: recording(Path(sys.argv[1]) / f'sounds/foley/foley-{n}.flac') for n in ('fabric-touch', 'fabric-slide', 'paper-slide')}
+foley = {n: x / np.abs(x).max() for n, x in foley.items()}
+def drag(name, start, sec, k):
+    """A piece from the middle of a dragging sound, played at speed `k`, swelling and dying away."""
+    x = pitch(foley[name], k); i = int(start * len(x)); x = x[i:i + int(sec * SR)]; u = np.linspace(0, 1, len(x)); return x * np.sin(np.pi * u ** 0.7) ** 1.5
+for v in range(8):
+    k, roll = R.uniform(0.62, 0.8), R.uniform(0.075, 0.11)
+    press = fade(band(pitch(foley['fabric-touch'], k), 70, 2600), 0.004, 0.06)
+    sole = band(drag('fabric-slide', R.uniform(0.15, 0.4), R.uniform(0.13, 0.18), R.uniform(0.7, 0.95)), 180, 3800)
+    step = add(press, sole, roll, R.uniform(0.7, 1.0))
+    grass = lambda sec, lo, hi: band(drag('paper-slide', R.uniform(0.1, 0.4), sec, R.uniform(0.75, 1.1)), lo, hi)
+    keep('step-turf', add(step, grass(0.15, 1500, 5200), 0.03, 0.16), 0.5, 32000)
+    keep('step-rough', add(add(step, grass(0.22, 1100, 6000), 0.0, 0.5), grass(0.16, 1300, 6500), 0.15, 0.36), 0.5, 32000)
+    keep('step-sand', add(add(step * 0.8, grains(0.26, 1100, 900, 5200, lambda u: np.sin(np.pi * u ** 0.6) ** 2, 0.0008), 0.01, 0.05), sole, roll * 1.3, 0.6), 0.5, 32000)
 
 # ---------------------------------------------------------------------- birds
 def voice(notes, breath=0.0, over=(1.0, 0.12, 0.03)):

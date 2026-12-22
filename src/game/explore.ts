@@ -8,7 +8,7 @@ import type { CameraRig } from './camera';
 export interface Steering { ahead: number; right: number; sprint: boolean; lookX: number; lookY: number }
 type Spot = { x: number; z: number };
 
-const TOP_SPEED = 8.6, REVERSE = 2.6, WHEELBASE = AXLE_FRONT - AXLE_REAR;
+const TOP_SPEED = 13, REVERSE = 2.6, WHEELBASE = AXLE_FRONT - AXLE_REAR;
 /** Turns by the shorter way round. */
 const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
@@ -36,7 +36,7 @@ export class Explorer {
   private settled = false;
 
   constructor(private readonly course: Course, private readonly golfer: Golfer, private readonly cart: Cart, private readonly rig: CameraRig) {
-    golfer.gait.onStep = () => this.onStep?.(course.surface(this.at.x, this.at.z), this.speed > 3);
+    golfer.gait.onStep = () => this.onStep?.(course.surface(this.at.x, this.at.z), this.speed > 2.6);
   }
 
   get driving(): boolean { return this.mode === 'cart'; }
@@ -91,7 +91,7 @@ export class Explorer {
     if (s === 'green' || s === 'sand') { if (!c.warned) { c.warned = true; this.onKeepOff?.(s); } } else if (s === 'fairway' || s === 'rough') c.warned = false;
     const slope = (g.height(c.x + sin * 0.8, c.z + cos * 0.8) - g.height(c.x - sin * 0.8, c.z - cos * 0.8)) / 1.6, was = along;
     if (Math.abs(ahead) < 0.06) along -= Math.sign(along) * Math.min(Math.abs(along), 1.5 * dt);
-    else if (ahead > 0) along += (along < 0 ? 6.5 : 3.1 * Math.max(0, 1 - along / (TOP_SPEED * soft))) * ahead * dt;
+    else if (ahead > 0) along += (along < 0 ? 6.5 : 4.6 * Math.max(0, 1 - along / (TOP_SPEED * soft))) * ahead * dt;
     else along += (along > 0.1 ? 6.8 : 2.2 * Math.max(0, 1 + along / REVERSE)) * ahead * dt;
     if (along > TOP_SPEED * soft) along -= Math.min(along - TOP_SPEED * soft, 6 * dt);
     if (Math.abs(along) > 0.3) along -= slope * 3.2 * dt;
@@ -149,7 +149,7 @@ export class Explorer {
     const c = this.course, l = Math.min(1, Math.hypot(i.ahead, i.right));
     let want = 0;
     if (l > 0.08) {
-      want = i.sprint ? 6.6 : l < 0.55 ? 1.0 + l * 1.4 : 3.9;
+      want = i.sprint ? 4.2 : l < 0.55 ? 0.7 + l * 0.9 : 1.55;
       const s = c.surface(this.at.x, this.at.z); if (s === 'sand') want *= 0.62; else if (s === 'rough') want *= 0.94;
       const heading = this.orbit + Math.atan2(i.right, i.ahead), facing = Math.PI - heading, turn = turnTo(this.yaw, facing), rate = MathUtils.lerp(11, 6.5, Math.min(1, this.speed / 6));
       const step = turn * ease(rate, dt); this.yaw += step;
@@ -207,7 +207,7 @@ export class Explorer {
       const off = turnTo(this.orbit, cart && this.car.vx * Math.sin(this.car.yaw) + this.car.vz * Math.cos(this.car.yaw) < -0.4 ? view + Math.PI : view), k = cart ? 1 : Math.max(0, Math.cos(off / 2)) ** 2;
       this.orbit += off * k * ease((cart ? 2.6 : 1.1) * Math.min(1, this.speed / 3), dt); this.tilt += ((cart ? 0.2 : 0.14) - this.tilt) * ease(0.8, dt);
     }
-    const fast = Math.min(1, this.speed / (cart ? TOP_SPEED : 6.6)), fx = Math.sin(this.orbit), fz = -Math.cos(this.orbit), base = this.course.height(this.at.x, this.at.z);
+    const fast = Math.min(1, this.speed / (cart ? TOP_SPEED : 4.2)), fx = Math.sin(this.orbit), fz = -Math.cos(this.orbit), base = this.course.height(this.at.x, this.at.z);
     const long = cart ? 5.6 + fast * 0.9 : 3.5 + fast * 0.7, high = cart ? 1.55 : 1.42, shoulder = cart ? 0 : 0.42, up = Math.sin(this.tilt), flat = Math.cos(this.tilt);
     // The point looked at sits by the golfer's shoulder, so the way ahead stays open.
     const px = this.at.x - fz * shoulder, pz = this.at.z + fx * shoulder, py = base + high;

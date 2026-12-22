@@ -37,7 +37,7 @@ export class Body {
       list[i] = b; this.bones[name] = b;
     });
     const inverses = data.bones.map((b) => new Matrix4().makeTranslation(-b[2], -b[3], -b[4]));
-    const skeleton = new Skeleton(list, inverses);
+    const skeleton = new Skeleton(list, inverses), axis = this.rest['wrist.L'].head.clone().sub(this.rest['lowerarm02.L'].head).normalize();
     const material = materials(assets);
     for (const p of data.parts) {
       const g = new BufferGeometry(), raw = new Int16Array(bin, p.position[0], p.position[1]), pos = new Float32Array(raw.length);
@@ -49,12 +49,50 @@ export class Body {
       g.setAttribute('skinWeight', new BufferAttribute(new Uint8Array(bin, p.weight[0], p.weight[1]), 4, true));
       g.setIndex(new BufferAttribute(new Uint16Array(bin, p.index[0], p.index[1]), 1));
       if (['shirt', 'trousers', 'collar', 'cap', 'glove'].includes(p.name)) smooth(g);
+      const under = p.name === 'glove' && cuff(g, this.rest['wrist.L'].head, axis, list.indexOf(this.bones['wrist.L']));
       const m = new SkinnedMesh(g, material[p.name]);
       m.bind(skeleton, new Matrix4()); m.frustumCulled = false; m.name = p.name;
       this.group.add(m); this.meshes.push(m);
+      if (under) { const wristSkin = new SkinnedMesh(under, material.skin); wristSkin.bind(skeleton, new Matrix4()); wristSkin.frustumCulled = false; wristSkin.name = 'skin'; this.group.add(wristSkin); this.meshes.push(wristSkin); }
       if (['cap', 'hair', 'eyes', 'brows', 'lashes', 'collar'].includes(p.name)) this.headParts.push(m);
     }
   }
+}
+
+/** Finishes the glove with a rounded band round the wrist. The band follows the glove's own outline and covers its ragged edge.
+ * The ragged triangles themselves are returned to be drawn as skin. */
+function cuff(g: BufferGeometry, wrist: Vector3, axis: Vector3, bone: number): BufferGeometry {
+  const AROUND = 28, pos = g.attributes.position, p = new Vector3(), side = new Vector3(0, 1, 0).cross(axis).normalize(), up = new Vector3().crossVectors(axis, side);
+  let end = Infinity; const from: { along: number; angle: number; r: number; i: number }[] = [];
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i).sub(wrist); const along = p.dot(axis); end = Math.min(end, along);
+    if (along < 0.03) from.push({ along, angle: Math.atan2(p.dot(up), p.dot(side)), r: p.addScaledVector(axis, -along).length(), i });
+  }
+  // How far out the hand is in each direction, close to the edge, smoothed round the wrist.
+  const reach = Array.from({ length: AROUND }, (_, k) => { const a = (k / AROUND) * Math.PI * 2; let sum = 0, w = 0; for (const v of from) { const d = Math.atan2(Math.sin(v.angle - a), Math.cos(v.angle - a)), c = Math.exp(-((d / 0.25) ** 2) - ((v.along - end - 0.008) / 0.01) ** 2); sum += v.r * c; w += c; } return sum / w; });
+  const nearest = (q: Vector3) => { let best = 0, d = Infinity; for (const v of from) { const e = p.fromBufferAttribute(pos, v.i).distanceToSquared(q); if (e < d) { d = e; best = v.i; } } return best; };
+  // Outline of the band: distance along the arm, and how far it stands off the hand.
+  const rows = [[-0.004, -0.002], [-0.0055, 0.0022], [-0.004, 0.0042], [0.006, 0.0036], [0.02, 0.003], [0.0245, 0.0022], [0.026, -0.0015]], base = pos.count;
+  const grown = (name: string) => { const a = g.attributes[name] as BufferAttribute, more = new (a.array.constructor as new (n: number) => typeof a.array)(a.array.length + rows.length * AROUND * a.itemSize); more.set(a.array as never); const b = new BufferAttribute(more, a.itemSize, a.normalized); g.setAttribute(name, b); return { a, b }; };
+  const ring: Vector3[] = [], near: number[] = [];
+  for (const [along, off] of rows) for (let k = 0; k < AROUND; k++) {
+    const a = (k / AROUND) * Math.PI * 2, r = (reach[(k + 1) % AROUND] + reach[k] * 2 + reach[(k + AROUND - 1) % AROUND]) / 4 + off;
+    const q = wrist.clone().addScaledVector(axis, end + along).addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r); ring.push(q); near.push(nearest(q));
+  }
+  const position = grown('position').b, normal = grown('normal').b; ring.forEach((q, i) => position.setXYZ(base + i, q.x, q.y, q.z));
+  for (const name of ['uv', 'skinIndex', 'skinWeight']) { const { a, b } = grown(name); near.forEach((n, i) => { for (let c = 0; c < a.itemSize; c++) b.array[(base + i) * a.itemSize + c] = a.array[n * a.itemSize + c]; }); }
+  const index: number[] = [], bare: number[] = [], all = g.index!.array, edge = (i: number) => p.fromBufferAttribute(position, i).sub(wrist).dot(axis) < end + 0.016;
+  for (let i = 0; i < all.length; i += 3) (edge(all[i]) || edge(all[i + 1]) || edge(all[i + 2]) ? bare : index).push(all[i], all[i + 1], all[i + 2]);
+  for (let j = 0; j < rows.length - 1; j++) for (let k = 0; k < AROUND; k++) { const a = base + j * AROUND + k, b = base + j * AROUND + ((k + 1) % AROUND); index.push(a, b, a + AROUND, b, b + AROUND, a + AROUND); }
+  // The band moves as one piece with the hand, so the forearm turns inside it.
+  for (let i = 0; i < near.length; i++) { (g.attributes.skinIndex as BufferAttribute).setXYZW(base + i, bone, 0, 0, 0); (g.attributes.skinWeight as BufferAttribute).setXYZW(base + i, 1, 0, 0, 0); }
+  g.setIndex(index);
+  for (let j = 0; j < rows.length; j++) for (let k = 0; k < AROUND; k++) {
+    const i = j * AROUND + k, along = ring[Math.min(rows.length - 1, j + 1) * AROUND + k].clone().sub(ring[Math.max(0, j - 1) * AROUND + k]), round = ring[j * AROUND + ((k + 1) % AROUND)].clone().sub(ring[j * AROUND + ((k + AROUND - 1) % AROUND)]);
+    const n = round.cross(along).normalize(); if (n.dot(ring[i].clone().sub(wrist)) < 0 && j > 0 && j < rows.length - 1) n.negate(); normal.setXYZ(base + i, n.x, n.y, n.z);
+  }
+  const under = new BufferGeometry(); for (const name of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight']) under.setAttribute(name, g.attributes[name]);
+  return under.setIndex(bare);
 }
 
 /**
@@ -114,7 +152,7 @@ function materials({ tex }: GolferAssets): Record<string, MeshStandardMaterial> 
   const skin = new MeshPhysicalMaterial({ map: tex.skin, roughness: 0.52, color: 0xf0dccf, sheen: 0.25, sheenRoughness: 0.5, sheenColor: new Color(0.9, 0.35, 0.22) });
   return {
     skin,
-    glove: new MeshStandardMaterial({ color: 0xe9e8e4, roughness: 0.7 }),
+    glove: new MeshStandardMaterial({ color: 0xe9e8e4, roughness: 0.7, side: DoubleSide }),
     shoes: new MeshStandardMaterial({ map: tex.shoes, color: 0xffffff, roughness: 0.5 }),
     eyes: new MeshStandardMaterial({ map: tex.eyes, roughness: 0.12, transparent: false }),
     brows: new MeshStandardMaterial({ map: tex.brows, color: 0x8a6a52, transparent: true, depthWrite: false, roughness: 0.9 }),

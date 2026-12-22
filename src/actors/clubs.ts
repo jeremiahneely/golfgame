@@ -9,9 +9,9 @@ export type ClubKind = 'driver' | 'wood' | 'hybrid' | 'iron' | 'wedge' | 'putter
 export interface ClubSpec { kind: ClubKind; length: number; lie: number; loft: number }
 
 const SPECS: Record<string, ClubSpec> = {
-  dr: { kind: 'driver', length: 1.14, lie: 58, loft: 10.5 },
-  '3w': { kind: 'wood', length: 1.085, lie: 58, loft: 15 }, '5w': { kind: 'wood', length: 1.06, lie: 58.5, loft: 18 },
-  hy: { kind: 'hybrid', length: 1.01, lie: 59.5, loft: 22 }, pt: { kind: 'putter', length: 0.88, lie: 71, loft: 3 },
+  dr: { kind: 'driver', length: 1.14, lie: 50.5, loft: 10.5 },
+  '3w': { kind: 'wood', length: 1.085, lie: 53, loft: 15 }, '5w': { kind: 'wood', length: 1.06, lie: 54, loft: 18 },
+  hy: { kind: 'hybrid', length: 1.01, lie: 56.5, loft: 22 }, pt: { kind: 'putter', length: 0.88, lie: 71, loft: 3 },
 };
 export function clubSpec(id: string, loft: number): ClubSpec {
   const known = SPECS[id];
