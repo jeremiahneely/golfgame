@@ -34,4 +34,4 @@ Ground shape comes from the USGS 1 m elevation model and tree positions from USG
 
 ## Credits
 
-Elevation and lidar: USGS 3DEP. Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Sky, leaves, sand and dry grass: Poly Haven (CC0). Splash and cart latch recordings: SFX Kit by Wyzowl (CC0). Font: Archivo (OFL).
+Elevation and lidar: USGS 3DEP. Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Sky, leaves, sand and dry grass: Poly Haven (CC0). Splash and cart latch recordings: SFX Kit by Wyzowl (CC0). Robin: National Park Service. Red-winged blackbird: U.S. Fish and Wildlife Service (both public domain). Font: Archivo (OFL).

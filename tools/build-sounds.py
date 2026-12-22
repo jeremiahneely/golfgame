@@ -1,10 +1,13 @@
 """Builds public/assets/sounds.json and sounds.b64.txt.
 
-Impacts, footsteps, wind and birds are modelled here: struck parts ring at the frequencies their size and
+Impacts, footsteps and wind are modelled here: struck parts ring at the frequencies their size and
 material give, turf and sand are thousands of tiny grains, and the club's whoosh follows its real speed.
-The splash and the seat are recordings from Wyzowl's SFX Kit (CC0), from the npm package @fastmotion/sfx.
+The splash, seat and latch are recordings from Wyzowl's SFX Kit (CC0), from the npm package @fastmotion/sfx.
+The birds are public domain recordings on Wikimedia Commons, saved in one folder as robin.mp3 (National Park Service,
+"Yellowstone sound library - American Robin - 001.mp3") and blackbird.ogg (U.S. Fish and Wildlife Service,
+"Red-winged Blackbird (Agelaius phoeniceus).ogg"). Only the mourning dove is modelled.
 
-    python3 tools/build-sounds.py <unpacked @fastmotion/sfx package>        needs numpy, scipy and ffmpeg
+    python3 tools/build-sounds.py <unpacked @fastmotion/sfx package> <folder of birds>        needs numpy, scipy and ffmpeg
 """
 import base64, json, subprocess, sys
 from pathlib import Path
@@ -120,25 +123,7 @@ def voice(notes, breath=0.0, over=(1.0, 0.12, 0.03)):
     return out
 far = lambda x, dark, wet: band(outdoors(x, wet, 1.1, dark), 200, dark)
 dove = lambda k: voice([(0, 0.42, [(0, 430 * k), (0.4, 455 * k), (0.62, 620 * k), (1, 470 * k)], 0.8), (0.62, 0.52, [(0, 480 * k), (0.2, 505 * k), (1, 470 * k)], 1), (1.42, 0.42, [(0, 465 * k), (1, 455 * k)], 0.8), (2.15, 0.45, [(0, 460 * k), (1, 445 * k)], 0.65)], 0.05, (1, 0.05, 0.02))
-def finch():
-    notes, at = [], 0.0
-    for n in range(int(R.integers(13, 20))):
-        f = R.uniform(2300, 4300); l = R.uniform(0.05, 0.12); notes.append((at, l, [(0, f), (0.5, f * R.uniform(0.8, 1.3)), (1, f * R.uniform(0.75, 1.15))], R.uniform(0.5, 1))); at += l + R.uniform(0.012, 0.05)
-    return voice(notes + [(at, 0.3, [(0, 2500), (1, 3900)], 0.7, 95, 0.09)], 0, (1, 0.2, 0.05))
-def robin():
-    notes, at = [], 0.0
-    for p in range(5):
-        for n in range(3):
-            f = R.uniform(1950, 2900); l = R.uniform(0.09, 0.15); notes.append((at, l, [(0, f), (0.45, f * R.uniform(1.05, 1.3)), (1, f * R.uniform(0.8, 1))], R.uniform(0.7, 1))); at += l + 0.02
-        at += R.uniform(0.28, 0.42)
-    return voice(notes, 0, (1, 0.07, 0.02))
-meadowlark = lambda k: voice([(0, 0.24, [(0, 2050 * k), (1, 1980 * k)], 0.8), (0.3, 0.2, [(0, 2650 * k), (1, 2560 * k)], 0.9), (0.56, 0.16, [(0, 1900 * k), (1, 2150 * k)], 0.8), (0.75, 0.09, [(0, 3100 * k), (1, 2300 * k)], 1), (0.85, 0.1, [(0, 2100 * k), (1, 3000 * k)], 1), (0.96, 0.1, [(0, 2900 * k), (1, 1900 * k)], 1), (1.08, 0.24, [(0, 2350 * k), (1, 1750 * k)], 0.9, 42, 0.05)], 0, (1, 0.16, 0.05))
-blackbird = lambda: voice([(0, 0.08, [(0, 1700), (1, 2000)], 0.7), (0.12, 0.11, [(0, 2900), (1, 2700)], 0.7), (0.26, 0.85, [(0, 3300), (0.2, 3700), (1, 3450)], 1, 62, 0.13)], 0, (1, 0.35, 0.15))
-sparrow = lambda: voice([(0.04 + n * 0.36 + R.uniform(-0.03, 0.03), 0.09, [(0, 3300), (0.4, 4300), (1, 2900)], R.uniform(0.6, 1)) for n in range(5)], 0, (1, 0.4, 0.2))
 for k in (1.0, 0.95): keep('dove', far(dove(k), 1800, 0.35), 0.5, 11025)
-for f in (finch, finch, robin, robin, blackbird, sparrow): keep('bird', far(f(), 7500, 0.3), 0.5, 22050)
-for k in (1.0, 1.08): keep('bird', far(meadowlark(k), 6500, 0.35), 0.5, 22050)
-
 
 # ------------------------------------------------------ long loops, compressed
 def loop(sec, make):
@@ -165,6 +150,13 @@ def recording(path):
 kit = Path(sys.argv[1]) / 'sounds'
 splash = recording(next(kit.rglob('props-splash.flac')))
 keep('splash', outdoors(add(splash, band(noise(0.5) * np.exp(-t(0.5) / 0.1), 150, 900), 0.0, 0.25 * np.abs(splash).max()), 0.08), 0.85, 32000)
+def songs(path, low, spans):
+    """Cuts songs out of a field recording, without the rumble below the bird."""
+    x = band(recording(path), low, None, 4)
+    for a, b in spans: keep('bird', fade(x[int(a * SR):int(b * SR)], 0.25, 0.5), 0.5)
+birds = Path(sys.argv[2])
+songs(birds / 'robin.mp3', 1600, [(0.4, 4.1), (7.5, 14.3), (17.8, 24.0), (26.1, 34.8)])
+songs(birds / 'blackbird.ogg', 900, [(4.0, 6.1)])
 keep('seat', recording(next(kit.rglob('foley-fabric-slide.flac'))), 0.5, 32000)
 keep('latch', recording(next(kit.rglob('mechanical-latch-light.flac'))), 0.45)
 
@@ -187,7 +179,7 @@ for name, (x, kbps) in loops.items():
 (OUT / 'sounds.json').write_text(json.dumps(index, separators=(',', ':')))
 (OUT / 'sounds.b64.txt').write_text(base64.b64encode(blob).decode())
 print({k: len(v) for k, v in clips.items()}, len(blob))
-if len(sys.argv) > 2:
+if len(sys.argv) > 3:
     import wave
     for name, takes in clips.items():
-        with wave.open(f'{sys.argv[2]}/{name}.wav', 'wb') as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(SR); f.writeframes(np.int16(np.concatenate([np.pad(x, (0, SR // 4)) for x, _ in takes]) * 32000).tobytes())
+        with wave.open(f'{sys.argv[3]}/{name}.wav', 'wb') as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(SR); f.writeframes(np.int16(np.concatenate([np.pad(x, (0, SR // 4)) for x, _ in takes]) * 32000).tobytes())

@@ -120,7 +120,7 @@ export class Game {
       ], 'stack'),
       segment('Help from the caddie', [['full', 'Full'], ['numbers', 'Numbers'], ['off', 'None']], o.help, pick('help')),
       segment('Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], o.swing, (v) => { o.swing = v; this.pad.style = v; this.save(); }),
-      el('p', d.credits + ' Golfer: MakeHuman. Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree.', 'credits'),
+      el('p', d.credits + ' Golfer: MakeHuman. Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree. Birdsong: National Park Service, U.S. Fish and Wildlife Service.', 'credits'),
     ]);
   }
 
