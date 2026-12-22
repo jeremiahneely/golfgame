@@ -54,8 +54,8 @@ function carry(a0: Vector3, b0: Vector3, a1: Vector3, b1: Vector3): Quaternion {
 
 const SIDES = ['L', 'R'] as const;
 const FINGERS = [2, 3, 4, 5], CURL = [1.15, 1.45, 0.95];
-/** The angle between a hand and the shaft it holds, and half the thickness of a grip and of a finger. */
-const THUMB = 0.6, SLANT = 1.05, GRIP = 0.0115, FINGER = 0.0085;
+/** The angle between each hand and the shaft it holds (lead, trail), and half the thickness of a grip and of a finger. */
+const THUMB = 0.6, SLANT = [0.82, 0.7], GRIP = 0.0115, FINGER = 0.0085;
 interface Grip {
   along: Vector3; palm: Vector3; hold: Vector3; fold: Vector3;
   /** Finger and thumb joint rotations when closed round a shaft, by bone name without its side. */
@@ -90,7 +90,7 @@ export class Rig {
 
   /** Closes a hand round a shaft: each finger runs under the grip and round it, and the thumb lies down the top. */
   private wrap(s: 'L' | 'R', along: Vector3, palm: Vector3, axis: Vector3, fold: Vector3): Pick<Grip, 'closed' | 'reach'> {
-    const rest = this.body.rest, closed: Grip['closed'] = {}, down = along.clone().applyQuaternion(about(palm, s === 'R' ? -SLANT : SLANT));
+    const rest = this.body.rest, closed: Grip['closed'] = {}, down = along.clone().applyQuaternion(about(palm, s === 'R' ? -SLANT[1] : SLANT[0]));
     const out = along.clone().addScaledVector(down, -along.dot(down)).normalize(), hinge = new Vector3().crossVectors(out, palm).normalize();
     const bones = (f: number) => [1, 2, 3].map((k) => { const b = rest[`finger${f}-${k}.${s}`]; return { name: `finger${f}-${k}`, run: (k < 3 ? rest[`finger${f}-${k + 1}.${s}`].head : b.tail).clone().sub(b.head) }; });
     const settle = (list: { name: string; turn: Quaternion }[]) => list.forEach((b, k) => { closed[b.name] = k ? list[k - 1].turn.clone().invert().multiply(b.turn) : b.turn; });
@@ -99,14 +99,16 @@ export class Rig {
       // The trail little finger rides on top of the lead hand's index finger.
       const around = GRIP + FINGER + (s === 'R' && f === 5 ? 0.013 : 0);
       let x = base.dot(out), y = base.dot(palm);
-      settle(bones(f).map(({ name, run }) => {
+      // Fingers run on a slant too, crossing the grip like the thread of a screw, less so toward the tip.
+      let far = level;
+      settle(bones(f).map(({ name, run }, k) => {
         // The next joint is where a circle of this bone's length meets the ring the joints lie on.
-        const l = run.length(), ring = Math.hypot(around, l / 2) - 0.001, d = Math.hypot(x, y) || 1e-6, m = Math.max(-1, Math.min(1, (d * d + ring * ring - l * l) / (2 * d * ring)));
+        const pitch = (Math.PI / 2 - (s === 'R' ? SLANT[1] : SLANT[0])) * [0.75, 0.4, 0.2][k], drop = run.length() * Math.sin(pitch), l = run.length() * Math.cos(pitch), ring = Math.hypot(around, l / 2) - 0.001, d = Math.hypot(x, y) || 1e-6, m = Math.max(-1, Math.min(1, (d * d + ring * ring - l * l) / (2 * d * ring)));
         const angle = Math.atan2(y, x) + Math.acos(m), nx = Math.cos(angle) * ring, ny = Math.sin(angle) * ring;
-        const dir = out.clone().multiplyScalar(nx - x).addScaledVector(palm, ny - y).normalize(); x = nx; y = ny;
+        const dir = out.clone().multiplyScalar(nx - x).addScaledVector(palm, ny - y).addScaledVector(down, drop).normalize(); x = nx; y = ny; if (k < 1) far += drop;
         return { name, turn: carry(run, fold, dir, hinge) };
       }));
-      return level;
+      return far;
     });
     // The thumb closes from the other side and points down the shaft.
     const lie = out.clone().multiplyScalar(-Math.cos(THUMB)).addScaledVector(palm, Math.sin(THUMB)), at = rest[`finger1-1.${s}`].head.clone().sub(axis), parts = bones(1);
@@ -125,14 +127,14 @@ export class Rig {
    * Places a hand on a shaft. `at` is the point held, `down` runs toward the clubhead and `palm` is the way the palm faces.
    * The shaft crosses the fingers on a slant, as in a real grip.
    */
-  hold(i: number, out: HandPose, at: Vector3, down: Vector3, palm: Vector3, slant = SLANT): void {
+  hold(i: number, out: HandPose, at: Vector3, down: Vector3, palm: Vector3, slant = SLANT[i]): void {
     const g = this.grips[i], n = palm.clone().addScaledVector(down, -palm.dot(down)).normalize();
     const along = down.clone().applyQuaternion(about(n, i ? slant : -slant));
     out.turn.copy(carry(g.along, g.palm, along, n));
     out.at.copy(at).sub(g.hold.clone().applyQuaternion(out.turn)); out.curl = 1;
   }
   /** The point and direction a closed hand would hold a shaft at. */
-  held(i: number, h: HandPose, slant = SLANT): { at: Vector3; down: Vector3; palm: Vector3 } {
+  held(i: number, h: HandPose, slant = SLANT[i]): { at: Vector3; down: Vector3; palm: Vector3 } {
     const g = this.grips[i], down = g.along.clone().applyQuaternion(about(g.palm, i ? -slant : slant)).applyQuaternion(h.turn);
     return { at: h.at.clone().add(g.hold.clone().applyQuaternion(h.turn)), down, palm: g.palm.clone().applyQuaternion(h.turn) };
   }

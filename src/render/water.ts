@@ -98,8 +98,8 @@ export class Water {
   splash(x: number, z: number, time: number): void { this.ring.value.set(x, z, time, 1); }
 
   /** Renders the mirrored scene. Objects on layer 1 are left out. */
-  update(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, time: number): void {
-    this.time.value = time;
+  update(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, time: number, keep = false): void {
+    this.time.value = time; if (keep) return;
     if (camera.position.y < this.level + 0.05) return;
     this.frustum.setFromProjectionMatrix(this.scratch.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     if (!this.meshes.some((w) => this.frustum.intersectsObject(w))) return;

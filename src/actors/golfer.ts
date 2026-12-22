@@ -4,6 +4,7 @@ import { SEAT } from './cart';
 import { buildClub, clubSpec } from './clubs';
 import { Gait, type Stride } from './gait';
 import { Pose, Rig, Y, about, trunk } from './rig';
+import { BALL_RADIUS } from '../physics/types';
 import { Strokes, impactAt, type ClubPose, type Setup } from './strokes';
 
 export interface Ground { height(x: number, z: number): number }
@@ -107,7 +108,8 @@ export class Golfer {
    */
   play(dt: number, id: string, loft: number, ball: { x: number; y: number; z: number }, aim: number, length: number, time: number | null, look: number): void {
     const s = this.setup(id, loft), at = this.stance(id, loft, ball, aim), sin = Math.sin(at.yaw), cos = Math.cos(at.yaw);
-    this.begin(`play ${id}`, 0.5, at.x, ball.y, at.z, about(Y, at.yaw)); this.show(id);
+    const ground = ball.y - BALL_RADIUS;
+    this.begin(`play ${id}`, 0.5, at.x, ground, at.z, about(Y, at.yaw)); this.show(id);
     this.strokes.pose(this.want, this.club, s, length, time ?? 0);
     const w = this.want;
     if (time === null) {
@@ -117,7 +119,7 @@ export class Golfer {
     } else this.looking = 0;
     // Feet follow the slope; the ball decides where the club goes.
     let sum = 0;
-    for (const f of w.feet) { const d = Math.max(-0.3, Math.min(0.3, this.ground.height(at.x + f.at.x * cos + f.at.z * sin, at.z - f.at.x * sin + f.at.z * cos) - ball.y)); f.at.y += d; sum += d / 2; }
+    for (const f of w.feet) { const d = Math.max(-0.3, Math.min(0.3, this.ground.height(at.x + f.at.x * cos + f.at.z * sin, at.z - f.at.x * sin + f.at.z * cos) - ground)); f.at.y += d; sum += d / 2; }
     w.hip.y += Math.min(0.02, sum) * 0.5;
     this.finish(dt);
   }

@@ -6,6 +6,7 @@ import { Game } from './game/game';
 import { CLUBS } from './physics/shot';
 import { loadAssets, loadSounds } from './render/assets';
 import { WorldView, type Quality } from './render/world';
+import { Sharpness } from './render/sharpness';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const loading = document.getElementById('loading')!;
@@ -36,16 +37,13 @@ async function start(): Promise<void> {
   const resize = () => view.resize(innerWidth, innerHeight);
   addEventListener('resize', resize); resize();
 
-  let last = performance.now(), pace = 16, held = 0, scale = 1, ceiling = 1;
+  const sharpness = new Sharpness((k) => { view.scaleResolution(k); resize(); });
+  let last = performance.now();
   const tick = (dt: number) => { game.update(dt); view.render(dt, game.wind); };
   const loop = (t: number) => {
     const raw = (t - last) / 1000; last = t;
     tick(Math.min(0.05, Math.max(0.001, raw)));
-    // Trade sharpness for smoothness on slower devices, and take it back when there is room.
-    if (raw < 0.25) { pace += (raw * 1000 - pace) * 0.05; held++; }
-    const resizeTo = (k: number) => { scale = k; held = 0; pace = 16; view.scaleResolution(k); resize(); };
-    if (pace > 21 && held > 50 && scale > 0.5) { ceiling = scale * 0.95; resizeTo(Math.max(0.5, scale * 0.85)); }
-    else if (pace < 17.5 && held > 400 && scale * 1.1 < ceiling) resizeTo(scale * 1.1);
+    if (raw < 0.25) sharpness.frame(raw * 1000);
     requestAnimationFrame(loop);
   };
   tick(0.016);

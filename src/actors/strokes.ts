@@ -92,7 +92,7 @@ export class Strokes {
   /** Where the hands hold, measured down from the butt: the lead little finger sits just below it and the trail ring finger meets the lead index. */
   private readonly lead: number; private readonly trail: number;
   constructor(private readonly rig: Rig) {
-    this.lead = 0.026 - rig.fingerAt(0, 3); this.trail = this.lead + rig.fingerAt(0, 0) + 0.018 - rig.fingerAt(1, 2);
+    this.lead = 0.026 - rig.fingerAt(0, 3); this.trail = this.lead + rig.fingerAt(0, 0) + 0.03 - rig.fingerAt(1, 2);
   }
 
   setup(spec: ClubSpec): Setup {
@@ -100,9 +100,9 @@ export class Strokes {
     const shaft = new Vector3(0, -Math.sin(lie), Math.cos(lie)), offset = faceOffset(spec);
     const turn = this.clubTurn(shaft, new Vector3(1, 0, 0)), face = offset.applyQuaternion(turn);
     // Longer clubs stand the player further from the ball and a little taller.
-    const butt = new Vector3({ putter: 0, driver: 0.13, wood: 0.1, hybrid: 0.08, iron: 0.055, wedge: 0.03 }[spec.kind], 0.018 - face.y, putt ? 0.27 : 0.335 + (spec.length - 0.92) * 0.25);
+    const butt = new Vector3({ putter: 0, driver: 0.075, wood: 0.07, hybrid: 0.065, iron: 0.055, wedge: 0.03 }[spec.kind], 0.018 - face.y, putt ? 0.27 : 0.335 + (spec.length - 0.92) * 0.25);
     const ball = new Vector3(butt.x + face.x + 0.02, 0, butt.z + face.z);
-    const s: Setup = { back: BACK, through: THROUGH, pace: new Float32Array(0), spec, putt, ball, butt, shaft, bend: putt ? 40 : 36 - (spec.length - 0.9) * 14, stance: putt ? 0.15 : spec.kind === 'wedge' ? 0.17 : spec.kind === 'driver' ? 0.26 : 0.205, crouch: putt ? 0.03 : 0.045 };
+    const s: Setup = { back: BACK, through: THROUGH, pace: new Float32Array(0), spec, putt, ball, butt, shaft, bend: putt ? 43 : 36 - (spec.length - 0.9) * 14, stance: putt ? 0.15 : spec.kind === 'wedge' ? 0.17 : spec.kind === 'driver' ? 0.26 : 0.205, crouch: putt ? 0.05 : 0.045 };
     if (!putt) this.tune(s);
     return s;
   }
@@ -118,9 +118,11 @@ export class Strokes {
       return { ...k, bend, rise, ax: arm.x, ay: arm.y, az: arm.z, ext };
     };
     const clear = new Vector3(-0.021, 0.02, 0).add(s.ball);
-    // Stand where the arms can hang.
-    for (let n = 0; n < 6; n++) { const k = fit(BACK[0], s.ball.clone().add(new Vector3(-0.02, 0.018, 0))), move = (0.17 - k.az) * k.ext * this.rig.armLength; s.ball.z += move; s.butt.z += move; clear.z += move; }
-    s.back = [fit(BACK[0], s.ball.clone().add(new Vector3(-0.02, 0.018, 0))), ...BACK.slice(1)];
+    // Stand where the arms can hang, with the trail shoulder dropped just far enough for that hand to reach.
+    let stand = BACK[0];
+    const short = (k: Key) => { this.body(pose, s, k); const down = this.shaft(s, k), face = this.face(s, k), wrist = new Vector3(k.ax, k.ay, k.az).multiplyScalar(k.ext * this.rig.armLength).add(this.rig.shoulder(pose, 0)); this.grip(pose, club, wrist.sub(this.gripOne(0, new Vector3(), down, face).at), down, face); return pose.hands[1].at.distanceTo(this.rig.shoulder(pose, 1)) > this.rig.armLength * 0.985; };
+    for (let n = 0; n < 40; n++) { const k = fit(stand, s.ball.clone().add(new Vector3(-0.02, 0.018, 0))), move = (0.17 - k.az) * k.ext * this.rig.armLength; s.ball.z += move; s.butt.z += move; clear.z += move; if (n > 4 && short(k)) stand = { ...stand, side: stand.side - 0.7, ext: stand.ext - 0.001 }; }
+    s.back = [fit(stand, s.ball.clone().add(new Vector3(-0.02, 0.018, 0))), ...BACK.slice(1)];
     s.through = THROUGH.map((k) => (k.t === DOWN ? fit({ ...k, swing: wood ? 1 : k.swing }, clear) : k));
     const face = (t: number) => { this.build(pose, club, s, at(s.through, t), t); return head.clone().applyQuaternion(club.turn).add(club.at); };
     const N = 64, half = (from: number, to: number, share: (u: number) => number) => {
@@ -185,12 +187,15 @@ export class Strokes {
       m = at(s.through, DOWN + ease * span);
     }
     // A short swing is mostly arms and chest: the head stays level and the hips only follow.
-    const calm = Math.min(1, Math.max(0, (0.92 - l) / 0.35));
+    const meet = new Vector3(), calm = Math.min(1, Math.max(0, (0.92 - l) / 0.35));
     if (calm > 0) {
-      const top = at(s.back, l), hit: Body = { hips: 10 + 22 * l, chest: 3 + 8 * l, bend: 34.5, side: -5, slide: 0.05 * l, rise: 0, heel: 0.2 * l };
+      const top = at(s.back, l), hit: Body = { hips: 10 + 22 * l, chest: 9 + 6 * l, bend: 35, side: -12, slide: 0.05 * l, rise: 0, heel: 0.2 * l };
       const end: Body = { hips: 14 + 66 * l, chest: 18 + 80 * l, bend: 33 - 17 * l, side: -5, slide: 0.02 + 0.1 * l, rise: 0.025 * l, heel: 0.95 * l * l };
       const late = after > DOWN, u = late ? 1 - (1 - Math.min(1, (after - DOWN) / 0.55)) ** 2 : (after / DOWN) ** 1.6, a = late ? hit : top, b = late ? end : hit;
       for (const f of BODY) m[f] += (a[f] + (b[f] - a[f]) * u - m[f]) * calm;
+      // The arm was fitted to a full swing's impact, so the hands make up the difference in where the shoulder is.
+      const full = s.through.find((k) => k.t === DOWN)!, there = { ...full }; for (const f of BODY) there[f] += (hit[f] - full[f]) * calm;
+      this.body(pose, s, full); meet.copy(this.rig.shoulder(pose, 0)); this.body(pose, s, there); meet.sub(this.rig.shoulder(pose, 0)).multiplyScalar(Math.exp(-(((after - DOWN) / 0.09) ** 2)));
     }
     const idle = (after - FINISH - HOLD) / LOWER;
     if (idle > 0) {
@@ -199,7 +204,7 @@ export class Strokes {
       const still = { ...WATCH }; if (l < 0.6) for (const f of BODY) still[f] = m[f];
       m = mix(m, still, ease((idle - (l > 0.6 ? 0.35 : 0)) / 0.65));
     }
-    this.build(pose, club, s, m, time, 1 - Math.min(1, Math.max(0, idle)));
+    this.build(pose, club, s, m, time, 1 - Math.min(1, Math.max(0, idle)), meet);
   }
 
   private body(pose: Pose, s: Setup, m: Body): void {
@@ -215,11 +220,11 @@ export class Strokes {
     }
   }
 
-  private build(pose: Pose, club: ClubPose, s: Setup, m: Moment, time: number, wrapped = 1): void {
+  private build(pose: Pose, club: ClubPose, s: Setup, m: Moment, time: number, wrapped = 1, meet?: Vector3): void {
     this.body(pose, s, m);
     const down = this.shaft(s, m), face = this.face(s, m); club.turn.copy(this.clubTurn(down, face));
     const wrist = new Vector3(m.ax, m.ay, m.az).normalize().multiplyScalar(m.ext * this.rig.armLength).add(this.rig.shoulder(pose, 0));
-    const lead = wrist.sub(this.gripOne(0, new Vector3(), down, face).at);
+    const lead = wrist.sub(this.gripOne(0, new Vector3(), down, face).at); if (meet) lead.add(meet);
     // Through the ball it is the trail arm that stays long, so the lead arm folds to keep both hands on the club.
     for (let n = 0; n < 4; n++) {
       this.grip(pose, club, lead, down, face);

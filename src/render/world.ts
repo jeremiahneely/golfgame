@@ -44,7 +44,7 @@ export class WorldView {
   private readonly settings: Settings;
   private readonly actorShadows: ActorShadows;
   private readonly post: Post;
-  private scale = 1;
+  private scale = 1; private frame = 0;
   private readonly reedTime = { value: 0 };
   time = 0;
 
@@ -128,7 +128,8 @@ export class WorldView {
     this.trees.update(cam.position, this.time);
     this.actorShadows.render(this.renderer, this.scene);
     this.grass.update(cam, cam.position, this.time, true);
-    this.water.update(this.renderer, this.scene, cam, this.time);
+    // Phones redraw the reflection every other frame.
+    this.water.update(this.renderer, this.scene, cam, this.time, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
     this.post.render(this.scene, cam, this.sun, this.time);
   }
 }
