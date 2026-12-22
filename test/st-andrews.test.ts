@@ -36,7 +36,8 @@ describe.skipIf(!COURSES.includes('st-andrews'))('the Old Course', () => {
     expect(count).toBeGreaterThan(200); expect(steep / count).toBeGreaterThan(0.6);
   });
   it('puts the Road Hole beside a road and a wall that a ball can reach but not pass', () => {
-    course.play(17); const c = course.hole.centre, walls = course.data.buildings.filter((b) => b.kind === 'wall').flatMap((b) => b.outline);
+    course.play(17); expect(course.pins[1].note).toMatch(/Sand/);
+    const c = course.hole.centre, walls = course.data.buildings.filter((b) => b.kind === 'wall').flatMap((b) => b.outline);
     expect(Math.min(...walls.map(([x, z]) => apart({ x, z }, c)))).toBeLessThan(40);
     let road = false; for (let a = 0; a < 6.3; a += 0.05) for (let r = 8; r < 32; r += 1) road ||= course.surface(c.x + Math.cos(a) * r, c.z + Math.sin(a) * r) === 'path';
     expect(road).toBe(true);

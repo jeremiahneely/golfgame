@@ -107,10 +107,12 @@ export class Hole {
   /** Names the nearest hazard on each side of a pin, for a player facing `fx, fz`. */
   private trouble(p: Spot, fx: number, fz: number): string {
     const f = this.course.fields, found: Record<string, string[]> = { Water: [], Sand: [] };
+    // A pot bunker is small enough to sit between the four lines, so look to both sides of them.
+    const fan = this.course.data.look?.revetted ? [0, -0.3, 0.3, -0.6, 0.6] : [0];
     for (const [side, dx, dz] of [['short', -fx, -fz], ['left', fz, -fx], ['right', -fz, fx], ['long', fx, fz]] as const) {
-      for (let r = 4; r < 20; r++) {
-        const x = p.x + dx * r, z = p.z + dz * r, kind = f.water.bilinear(x, z) > 0 ? 'Water' : f.sand.bilinear(x, z) > 0 ? 'Sand' : '';
-        if (kind) { found[kind].push(side); break; }
+      look: for (let r = 4; r < 20; r++) for (const a of fan) {
+        const c = Math.cos(a) * r, s = Math.sin(a) * r, x = p.x + dx * c - dz * s, z = p.z + dz * c + dx * s, kind = f.water.bilinear(x, z) > 0 ? 'Water' : f.sand.bilinear(x, z) > 0 ? 'Sand' : '';
+        if (kind) { found[kind].push(side); break look; }
       }
     }
     const say = Object.entries(found).filter(([, sides]) => sides.length).map(([kind, sides]) => `${kind} ${sides.join(' and ')}.`);
