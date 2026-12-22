@@ -76,7 +76,7 @@ export class Explorer {
     const c = this.course, fx = Math.sin(aim), fz = -Math.cos(aim);
     for (let r = near; r < 60; r += 1.5) for (const side of [1, -1]) for (const back of [0.5, 2, -1.5, 4]) {
       const x = spot.x - fz * side * r - fx * back, z = spot.z + fx * side * r - fz * back, s = c.surface(x, z);
-      if (s === 'green' || s === 'sand' || s === 'tee' || s === 'fringe' || !this.dry(x, z, 2.5) || c.structures.near(x, z)) continue;
+      if (s === 'green' || s === 'sand' || s === 'tee' || s === 'fringe' || (s === 'prairie' && r < 25) || !this.dry(x, z, 2.5) || c.structures.near(x, z)) continue;
       if (Math.hypot(x - c.pin.x, z - c.pin.z) < 9 || c.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.trunkRadius + 2)) continue;
       if (Math.abs(c.height(x + 1, z) - c.height(x - 1, z)) > 0.5 || Math.abs(c.height(x, z + 1) - c.height(x, z - 1)) > 0.5) continue;
       Object.assign(this.car, { x, y: c.height(x, z), z, yaw: Math.PI - aim + side * 0.35, vx: 0, vz: 0, steer: 0.25 * side, sway: 0, dive: 0, lift: 0 });
@@ -112,7 +112,7 @@ export class Explorer {
     const c = this.car, g = this.course, sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
     let along = c.vx * sin + c.vz * cos; if (this.stopping) ahead = -Math.sign(along);
     let across = c.vx * cos - c.vz * sin;
-    const s = this.under(c), soft = s === 'sand' ? 0.3 : s === 'green' || s === 'fringe' ? 0.6 : s === 'waste' ? 0.7 : s === 'rough' || s === 'straw' || s === 'native' ? 0.86 : 1;
+    const s = this.under(c), soft = s === 'sand' ? 0.3 : s === 'green' || s === 'fringe' ? 0.6 : s === 'waste' ? 0.7 : s === 'prairie' ? 0.62 : s === 'rough' || s === 'straw' || s === 'native' ? 0.86 : 1;
     if (s === 'green' || s === 'sand') { if (!c.warned) { c.warned = true; this.onKeepOff?.(s); } } else if (s === 'fairway' || s === 'rough') c.warned = false;
     const slope = (g.stand(c.x + sin * 0.8, c.z + cos * 0.8, c.y) - g.stand(c.x - sin * 0.8, c.z - cos * 0.8, c.y)) / 1.6, was = along;
     if (Math.abs(ahead) < 0.06) along -= Math.sign(along) * Math.min(Math.abs(along), 2.4 * dt);

@@ -233,6 +233,21 @@ def practice(plan):
     return out
 assert COURSE.get('practice'), 'Every course needs its practice ground: see "The practice ground" in tools/courses/README.md'
 
+# ---------------------------------------------------------------- prairie
+# A course in tall grass says where it stands and how high, on the 1 m cells its own survey uses.
+TALL, TALL_CELL = 1.6, 2.5  # metres of grass at full scale, and between samples
+prairie, thickets = None, []
+if hasattr(config, 'plant'):
+    from rasterio.features import rasterize
+    w, _, _, n = config.survey.BOX; r = config.survey.SHAPE; at_ = from_origin(w, n, 1, 1)
+    def cells(polys):
+        out = [shapely.transform(p, lambda a: np.c_[to_utm(a[:, 0], a[:, 1])]) for p in polys if not p.is_empty]
+        return rasterize(out, r, transform=at_, all_touched=True).astype(bool) if out else np.zeros(r, bool)
+    grass, thickets = config.plant(cells([s_['poly'] for k in ('green', 'fairway', 'tee') for s_ in shapes[k]] + [p for r_ in land if r_['class'] == 'driving_range' for p in rings(r_)]), cells([p for h in houses for p in rings(h)]),
+                                   cells([shapely.LineString(p['line']).buffer(p['width'] / 2) for p in paths if p['kind'] == 'road'] + added.get('waste', [])), property_)
+    px3, pz3 = np.meshgrid(np.arange(EXTENT[0], EXTENT[1] + TALL_CELL, TALL_CELL), np.arange(EXTENT[2], EXTENT[3] + TALL_CELL, TALL_CELL)); e, n3 = to_utm(px3, pz3)
+    prairie = nd.map_coordinates(nd.gaussian_filter(grass, .6), [n - n3 - .5, e - w - .5], order=1, mode='nearest')
+
 # ---------------------------------------------------------------- trees
 def cloud(EPT):
     info = json.loads(fetch(EPT + 'ept.json')); b = info['bounds']
@@ -306,7 +321,7 @@ for x, z, h, r, kind in COURSE.get('trees', []):
     if not window.contains(shapely.Point(x, z)) or shapely.contains_xy(taken, x, z): continue
     x, z, r = clear_of_drives(x, z, r); trees.append([round(x, 1), round(z, 1), h, round(r, 1), kind])
 
-shrubs = [list(t) for t in COURSE.get('shrubs', []) if window.contains(shapely.Point(t[:2])) and not shapely.contains_xy(taken, *t[:2])]
+shrubs = [list(t) for t in [*COURSE.get('shrubs', []), *thickets] if window.contains(shapely.Point(t[:2])) and not shapely.contains_xy(taken, *t[:2])]
 
 # ---------------------------------------------------------------- horizon
 RINGS, SPOKES, R0, R1 = 96, 360, round(min(EXTENT[1] - EXTENT[0], EXTENT[3] - EXTENT[2]) * .4), 45000
@@ -455,14 +470,16 @@ data = dict(
     cover=dict(x=EXTENT[0], z=EXTENT[2], nx=kx.shape[1], nz=kx.shape[0], cell=COVER),
     greens=out_shapes('green'), fairways=out_shapes('fairway'), bunkers=out_shapes('bunker'), tees=out_shapes('tee'),
     practice=practice(COURSE['practice']), water=ponds, washes=washes, straw=loops('straw'), waste=loops('waste'), paths=paths, buildings=buildings, decks=decks, trees=trees, town=town, **({'shrubs': shrubs} if shrubs else {}),
-    **{k: COURSE[k] for k in ('teeNames', 'species', 'treeSets', 'look', 'stimp', 'opening') if k in COURSE},
+    **({'prairie': dict(x=EXTENT[0], z=EXTENT[2], nx=prairie.shape[1], nz=prairie.shape[0], cell=TALL_CELL, scale=round(TALL / 255, 5))} if prairie is not None else {}),
+    **{k: COURSE[k] for k in ('teeNames', 'species', 'treeSets', 'look', 'stimp', 'opening', 'windFrom') if k in COURSE},
     credits=COURSE.get('credits', 'Elevation and trees: USGS 3DEP. Course outlines, paths and buildings: © OpenStreetMap contributors, Overture Maps Foundation. Turf: contains modified Copernicus Sentinel data 2025-2026. Horizon: Terrain Tiles, AWS.'),
 )
 OUT.mkdir(parents=True, exist_ok=True)
 (OUT / f"{ID}.json").write_text(json.dumps(data, separators=(',', ':')))
 (OUT / f"{ID}.b64.txt").write_text(base64.b64encode(
     np.round(heights / HEIGHT).clip(-32767, 32767).astype('<i2').tobytes() + np.round(far / .1).clip(-32767, 32767).astype('<i2').tobytes()
-    + np.round(np.clip(cover, 0, 1) * 255).astype(np.uint8).tobytes()).decode())
+    + np.round(np.clip(cover, 0, 1) * 255).astype(np.uint8).tobytes()
+    + (b'' if prairie is None else np.round(np.clip(prairie / TALL, 0, 1) * 255).astype(np.uint8).tobytes())).decode())
 lengths = []
 for h in holes:
     way = shapely.LineString([h['tees'][0], *h['line'], shapes['green'][h['green']]['poly'].centroid]); lengths.append(way.length / .9144)

@@ -3,6 +3,8 @@ import { send } from './trees';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 
+/** Sandhill plum and sumac: green below, reddening leaves at the top. */
+const THICKET = ['#46532c', '#71803f', '#a0764a'];
 /** Sage, saltbush and chamisa differ in shade. */
 const SHADES = ['#ffffff', '#e8ecd8', '#d6d8bc', '#f2e6c0', '#cfd6c4'], SAGE = ['#565a41', '#858a68', '#a5a684'];
 const CELL = 8, UP = new Vector3(0, 1, 0);
@@ -36,7 +38,8 @@ export class Scrub {
       this.mapped.push({ x, z, far: r * 330, matrix, tint: new Color(SHADES[(random() * SHADES.length) | 0]).multiplyScalar(0.75 + random() * 0.4) });
     }
     if (!this.mapped.length) return;
-    [bush(random, SAGE, 1, 1100, 0.62), bush(random, SAGE, 1, 260, 1.35), bush(random, SAGE, 1, 36, 4.2)].forEach((g, i) => {
+    const leaves = course.data.look?.region === 'prairie' ? THICKET : SAGE;
+    [bush(random, leaves, 1, 1100, 0.62), bush(random, leaves, 1, 260, 1.35), bush(random, leaves, 1, 36, 4.2)].forEach((g, i) => {
       const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
     });
   }

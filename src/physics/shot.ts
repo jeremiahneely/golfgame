@@ -90,6 +90,12 @@ export function judgeLie(surface: SurfaceId, impact: number, random: () => numbe
     case 'fairway': return make('clean', 'Fairway', 1, 1, 0, 1);
     case 'straw': return make('normal', 'Pine straw', 0.95, 0.85, 0, 1.35);
     case 'native': return random() < 0.6 ? make('normal', 'Native grass', 0.86, 0.6, 0, 1.55) : make('buried', 'Native grass, deep', 0.7, 0.4, -1, 2);
+    case 'prairie': {
+      const r = random();
+      if (r < 0.28) return make('normal', 'Prairie grass, held up', 0.82, 0.45, 1, 1.75);
+      if (r < 0.7) return make('buried', 'Deep in prairie grass', 0.6, 0.32, 0, 2.2);
+      return make('buried', 'Tangled in prairie grass', 0.42, 0.22, 0, 2.6);
+    }
     case 'waste': return random() < 0.65 ? make('normal', 'Desert sand, firm', 0.95, 0.8, 0, 1.25) : make('buried', 'Desert, loose and scrubby', 0.8, 0.5, 0, 1.7);
     case 'path': return make('clean', 'Cart path', 0.98, 0.9, 0, 1.15);
     case 'sand':
@@ -169,7 +175,7 @@ const HANDS_UP = 34;
 function sole(lie: Lie): [suits: number, slack: number] {
   switch (lie.surface) {
     case 'sand': return lie.quality === 'clean' ? [19, 15] : [3, 12];
-    case 'rough': case 'native': case 'straw': return lie.quality === 'buried' ? [7, 13] : [12, 15];
+    case 'rough': case 'native': case 'prairie': case 'straw': return lie.quality === 'buried' ? [7, 13] : [12, 15];
     case 'waste': case 'path': return [3, 11];
     default: return [8, 12];
   }

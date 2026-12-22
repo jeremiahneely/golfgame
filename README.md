@@ -1,6 +1,6 @@
 # Veeter Golf+
 
-A realistic 3D golf game for the browser. It plays five real courses. Each is one continuous course built from public elevation, lidar and map data.
+A realistic 3D golf game for the browser. It plays six real courses. Each is one continuous course built from public elevation, lidar and map data.
 
 ```sh
 npm install
@@ -77,7 +77,21 @@ Ground shape comes from the USGS 1 m elevation model and tree positions from USG
 
 ### Practice grounds
 
-The map outlines Augusta's tournament practice ground in full. At the other four the greens, range tees and range turf that the map lacks were traced from USGS aerial photographs of 2023, and the ground is surveyed. Cochiti's photograph shows one practice green, so putting and chipping share it. Estimated everywhere: hole positions, baskets, stands and boards, and, except at Augusta, where the range flags stand.
+The map outlines Augusta's tournament practice ground in full. At Dam 9, UNM North, Sandia and Cochiti the greens, range tees and range turf that the map lacks were traced from USGS aerial photographs of 2023, and the ground is surveyed. Cochiti's photograph shows one practice green, so putting and chipping share it. Estimated everywhere: hole positions, baskets, stands and boards, and, except at Augusta, where the range flags stand.
+
+### Prairie Dunes
+
+Measured: ground, trees and building heights from USGS lidar of 2018; greens, fairways, tees, bunkers, paths, the range and its five target greens from OpenStreetMap; pars, stroke indexes and yardages from the scorecard. The map numbers no holes, so greens were matched to the card by length and description, and all but the 2nd (158 yards against 170) come within about 5% of it.
+
+The edge between turf and prairie is measured too. The prairie had been burned shortly before the lidar flight, so its echo is nearly black where watered turf is nearly white. `tools/courses/prairie_dunes_survey.py` turns that into the height of the grass, which `fetch_course.py` stores in 2.5 m cells.
+
+Estimated: how tall the grass stands (knee to chest high) and its colours, which stems are plum or sumac thickets, tree species, the look of the clubhouse, pins, lines of play, bunker depth and green speed.
+
+How tall grass works, on any course whose file has a `plant` function:
+
+- `course.tall(x, z)` is its height in metres. A ball loses speed for every metre it cuts through it, and rests in one of three lies that cost between a fifth and more than half of the speed. From the worse two the game also offers an unplayable drop for one stroke.
+- `src/render/prairie.ts` draws it in three distance bands of opaque blades without textures: single blades and seed heads to 15 m, broader ones to 46 m, and clumps to 100 to 170 m, by the grass setting. Past that the ground shader takes the canopy's colour. Only patches in view are drawn.
+- Gusts cross it as waves in the direction of the wind in play. It parts round the golfer, the cart and the ball, stays down where wheels have been, and is cut short where it would hide the golfer.
 
 ### Augusta National
 

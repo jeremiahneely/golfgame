@@ -42,7 +42,7 @@ export interface PracticeData {
 export interface PathData { line: Point[]; width: number; kind: 'cart' | 'dirt' | 'road' }
 /** What a region looks like. Everything left out is New Mexico. */
 export interface Look {
-  region?: 'desert' | 'woods';
+  region?: 'desert' | 'woods' | 'prairie';
   /** Sand in the bunkers, as #rrggbb. */
   sand?: string;
   /** False where the banks and far corners stay green. */
@@ -75,6 +75,8 @@ export interface CourseData {
   horizon: { rings: number; spokes: number; r0: number; r1: number; x: number; z: number; scale: number };
   /** Coarse map of how green the ground is, 0 bare to 255 watered turf. */
   cover: { x: number; z: number; nx: number; nz: number; cell: number };
+  /** Height of tall prairie grass, in steps of `scale` metres; only where a course has any. */
+  prairie?: { x: number; z: number; nx: number; nz: number; cell: number; scale: number };
   greens: Outline[]; fairways: Outline[]; bunkers: Outline[]; tees: Outline[];
   practice: PracticeData;
   water: { outline: Point[]; level: number }[];
@@ -90,6 +92,8 @@ export interface CourseData {
   /** Tree model files to load, without extension. */
   treeSets?: string[];
   look?: Look;
+  /** Compass bearing the wind usually blows from. */
+  windFrom?: number;
   /** Green speed on an ordinary day, in feet on the stimpmeter. */
   stimp?: number;
   /** x, z, height, crown radius, which list in `species`. */
@@ -100,11 +104,12 @@ export interface CourseData {
   town: [number, number, number, number, number, number, number][];
   credits: string;
 }
-export interface CourseAsset { data: CourseData; heights: Int16Array; horizon: Int16Array; cover: Uint8Array }
+export interface CourseAsset { data: CourseData; heights: Int16Array; horizon: Int16Array; cover: Uint8Array; prairie?: Uint8Array }
 
 export function parseCourse(data: CourseData, bin: ArrayBuffer): CourseAsset {
   const n = data.grid.nx * data.grid.nz, m = data.horizon.rings * data.horizon.spokes;
-  return { data, heights: new Int16Array(bin, 0, n), horizon: new Int16Array(bin, n * 2, m), cover: new Uint8Array(bin, (n + m) * 2, data.cover.nx * data.cover.nz) };
+  const at = (n + m) * 2, k = data.cover.nx * data.cover.nz, p = data.prairie;
+  return { data, heights: new Int16Array(bin, 0, n), horizon: new Int16Array(bin, n * 2, m), cover: new Uint8Array(bin, at, k), prairie: p && new Uint8Array(bin, at + k, p.nx * p.nz) };
 }
 
 export interface Pin { id: string; name: string; x: number; z: number; note: string }

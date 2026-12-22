@@ -14,6 +14,7 @@ import { PracticeGround } from './practice';
 import { Post } from './post';
 import { Debris } from './debris';
 import { Marks } from './marks';
+import { Prairie, type Body } from './prairie';
 import { createReeds } from './reeds';
 import { createBuildings } from './buildings';
 import { createHorizon, createTown } from './scenery';
@@ -48,7 +49,9 @@ export class WorldView {
   private readonly scrub: Scrub;
   /** Sand, soil and dust thrown up by clubs, balls and wheels. */
   readonly debris: Debris;
-  private grass: Grass;
+  private grass: Grass; private prairie: Prairie;
+  /** Everything that moves: the golfer first, then the cart. */
+  private readonly actors: Object3D[] = [];
   private readonly uniforms: GroundUniforms;
   private readonly sun: Vector3;
   private readonly sky: Mesh;
@@ -95,11 +98,11 @@ export class WorldView {
     this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms, q.compact), q.terrain); this.scene.add(this.terrain.group);
     this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course));
     this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
-    this.grass = new Grass(course, this.uniforms, q.grass);
+    this.grass = new Grass(course, this.uniforms, q.grass); this.prairie = new Prairie(course, this.uniforms, q.grass);
     this.water = new Water(course, this.uniforms, rippleNormals(), this.sun, q.mirror);
     this.ball = new BallView(course, this.sun);
     this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
-    this.scene.add(this.trees.group, this.grass.group, ...this.water.meshes, this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
+    this.scene.add(this.trees.group, this.grass.group, this.prairie.group, ...this.water.meshes, this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
     this.scrub = new Scrub(course, q.treeRange);
     this.scene.add(this.practice.group, this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
     this.camera.layers.enable(1);
@@ -109,7 +112,7 @@ export class WorldView {
   }
 
   /** Adds something that moves. `size` is the width in metres its shadow map covers, centred `lift` above its origin. */
-  addActor(o: Object3D, size: number, lift: number): void { this.scene.add(o); this.actorShadows.add(o, size, lift); }
+  addActor(o: Object3D, size: number, lift: number): void { this.scene.add(o); this.actors.push(o); this.actorShadows.add(o, size, lift); }
   /** Tells which of the moving things are standing still in one shape. */
   parked: (o: Object3D) => boolean = () => false;
   /** Call once every actor is in. */
@@ -155,8 +158,8 @@ export class WorldView {
     if (next.terrain !== was.terrain) this.terrain.detail(next.terrain);
     this.trees.range = next.treeRange; this.scrub.range = next.treeRange;
     if (next.grass !== was.grass) {
-      this.scene.remove(this.grass.group); this.grass.dispose();
-      this.grass = new Grass(this.course, this.uniforms, next.grass); this.scene.add(this.grass.group); this.actorShadows.install(this.grass.group);
+      this.scene.remove(this.grass.group, this.prairie.group); this.grass.dispose(); this.prairie.dispose();
+      this.grass = new Grass(this.course, this.uniforms, next.grass); this.prairie = new Prairie(this.course, this.uniforms, next.grass); this.scene.add(this.grass.group, this.prairie.group); this.actorShadows.install(this.grass.group); this.actorShadows.install(this.prairie.group);
     }
     this.last.set(1e9, 0, 0);
   }
@@ -181,6 +184,15 @@ export class WorldView {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
+  /** Tall grass gives way to the golfer, the cart and a ball lying in it, and never stands between the eye and the golfer. */
+  private part(eye: Vector3, dt: number, wind: { windX: number; windZ: number }): void {
+    const [golfer, cart] = this.actors, ball = this.ball.mesh.position, bodies: Body[] = [];
+    if (golfer?.visible) bodies.push({ x: golfer.position.x, z: golfer.position.z, r: 0.95 }); if (cart?.visible) bodies.push({ x: cart.position.x, z: cart.position.z, r: 2.1 });
+    if (ball.y - this.course.height(ball.x, ball.z) < 0.3) bodies.push({ x: ball.x, z: ball.z, r: 0.5 });
+    const near = golfer?.visible && golfer.position.distanceTo(eye) < 14; if (near) FOCUS.copy(golfer.position).setY(golfer.position.y + 0.9); else if (ball.distanceTo(eye) < 45) FOCUS.copy(ball); else FOCUS.copy(eye);
+    this.prairie.update(this.camera, this.time, dt, wind, bodies, FOCUS);
+  }
+
   /** Draws the scene smaller or larger to suit the device; the canvas and its panels stay sharp. */
   scaleResolution(k: number): void { this.scale = k; }
 
@@ -200,12 +212,13 @@ export class WorldView {
     this.actorShadows.cloud.x = this.time * 3.1; this.actorShadows.cloud.y = this.time * 1.4;
     this.actorShadows.render(this.renderer, this.scene, cam.position, this.parked);
     this.grass.update(cam, cam.position, this.time, true);
+    if (this.course.prairie) this.part(cam.position, dt, wind);
     // Phones redraw the reflection every other frame.
     this.water.update(this.renderer, this.scene, cam, this.time, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
     this.post.render(this.scene, cam, this.sun, this.time);
   }
 }
-const AHEAD = new Vector3();
+const AHEAD = new Vector3(), FOCUS = new Vector3();
 /** Range flags change colour with distance, the way ranges tell them apart. */
 const FLAGS = ['#c92f25', '#f2efe2', '#2456a8', '#f2c81a', '#1d1e22', '#e8762c'];
 const rangeFlags = (c: Course): readonly Hole[] => c.areas.find((a) => a.kind === 'range')?.holes ?? [];

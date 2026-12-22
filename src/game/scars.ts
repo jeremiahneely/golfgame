@@ -5,7 +5,7 @@ import type { SurfaceId } from '../physics/types';
 import type { WorldView } from '../render/world';
 
 type Spot = { x: number; y: number; z: number };
-const LOOSE: readonly SurfaceId[] = ['sand', 'waste'], TURF: readonly SurfaceId[] = ['tee', 'fairway', 'fringe', 'rough', 'native', 'straw'];
+const LOOSE: readonly SurfaceId[] = ['sand', 'waste'], TURF: readonly SurfaceId[] = ['tee', 'fairway', 'fringe', 'rough', 'native', 'prairie', 'straw'];
 
 /** Turns what happens in play into marks on the ground and things thrown into the air. */
 export class Scars {
@@ -36,7 +36,7 @@ export class Scars {
     }
     if (!TURF.includes(surface)) return;
     if (club.id === 'dr') { d.spray('grass', ahead(0), dx, dz, 8, 3, 1.6, 0.5, 0.004); return; }
-    const long = surface === 'rough' || surface === 'native';
+    const long = surface === 'rough' || surface === 'native' || surface === 'prairie';
     if (full < 0.5) { if (type.id === 'chip' && !long) return; scuff(0.028, 0.02, 0.003, 0.4); d.spray('grass', ahead(0), dx, dz, 16, 2, 1.6, 0.6, 0.004); return; }
     const size = (wood ? 0.6 : club.loft > 44 ? 1.1 : 1) * (0.65 + 0.35 * full), s = scuff(0.082 * size, 0.04 * (0.8 + 0.2 * size), wood ? 0.005 : 0.013 * size, long ? 0.7 : 0.95);
     d.spray('soil', s, dx, dz, wood ? 14 : 46, 6 * full, 2.8, 0.4, 0.0045); d.spray('grass', s, dx, dz, long ? 60 : 26, 5 * full, 2.6, 0.5, 0.0048);
@@ -82,6 +82,7 @@ export class Scars {
       case 'green': case 'fringe': put(0.013 + 0.012 * slip, 0.22 + 0.85 * slip, 0.9); if (slip > 0.25) fly(7 * slip, 'soil'); break;
       case 'tee': case 'fairway': put(0.002 + 0.01 * slip, slip > 0.4 ? slip * 0.8 : 0, 0.42); if (slip > 0.45) fly(4, 'soil'); break;
       case 'rough': case 'native': case 'straw': put(0.003 + 0.009 * slip, slip > 0.5 ? slip * 0.6 : 0, 0.6); break;
+      case 'prairie': put(0.003, 0, 1); break;
       default: break;
     }
   }

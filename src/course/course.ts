@@ -67,6 +67,8 @@ export class Course implements World {
   readonly heights: Grid;
   /** Signed distances in metres, positive inside. `dry`, `duff`, `waste` and `tarmac` are 0 to 1. */
   readonly fields: Record<FieldName, Grid>;
+  /** Height of the prairie grass in metres, on the cells of `fields`, for courses that have any. */
+  prairie: Grid | null = null;
   readonly trees: PlacedTree[] = [];
   readonly data: CourseData;
   readonly structures: Structures;
@@ -97,6 +99,7 @@ export class Course implements World {
     this.inside = new Grid(g.x, g.z, 2, Math.floor(((g.nx - 1) * g.cell) / 2) + 1, Math.floor(((g.nz - 1) * g.cell) / 2) + 1);
     this.bakeFields();
     this.bakeHeights(survey, asset.cover);
+    if (asset.prairie) this.bakePrairie(asset.prairie);
     this.structures = new Structures(d.buildings, d.decks);
     this.plant();
     this.holes = d.holes.map((h) => new Hole(this, h, d.greens[h.green].outline));
@@ -225,6 +228,18 @@ export class Course implements World {
     }
   }
 
+  /** Keeps the prairie off everything mown, raked, built or wet, and lets it hang over the edges of bunkers. */
+  private bakePrairie(grass: Uint8Array): void {
+    const p = this.data.prairie!, f = this.fields, h = this.heights, coarse = new Grid(p.x, p.z, p.cell, p.nx, p.nz), tall = this.prairie = new Grid(h.minX, h.minZ, h.cell, h.nx, h.nz, FINE);
+    coarse.data.set(grass);
+    for (let iz = 0, i = 0; iz < h.nz; iz++) for (let ix = 0; ix < h.nx; ix++, i++) {
+      const mown = Math.max(f.green.get(i), f.fairway.get(i), f.tee.get(i)), room = Math.min(smoothstep(0.8, 2.6, -mown), smoothstep(0, 0.5, -f.sand.get(i)), smoothstep(0.1, 1, -f.path.get(i)), smoothstep(0.3, 1.2, -f.water.get(i)), 1 - f.waste.get(i));
+      if (room > 0) tall.data[i] = (coarse.bilinear(h.minX + ix * h.cell, h.minZ + iz * h.cell) * p.scale * room) / FINE;
+    }
+  }
+  /** How deep the prairie grass is at a spot, in metres. */
+  tall(x: number, z: number): number { return this.prairie ? this.prairie.bilinear(x, z) : 0; }
+
   height(x: number, z: number): number { return this.heights.spline(x, z, 0); }
   /** The ground, deck or roof under something at height `y`. */
   stand(x: number, z: number, y: number): number { return (this.structures.near(x, z) ? this.structures.floor(x, z, y)?.y : undefined) ?? this.height(x, z); }
@@ -249,6 +264,7 @@ export class Course implements World {
     if (f.tee.bilinear(x, z) > 0) return 'tee';
     if (f.fairway.bilinear(x, z) > 0) return 'fairway';
     if (f.path.bilinear(x, z) > 0) return 'path';
+    if (this.tall(x, z) > 0.28) return 'prairie';
     return f.duff.bilinear(x, z) > 0.5 ? 'straw' : f.waste.bilinear(x, z) > 0.5 ? 'waste' : f.dry.bilinear(x, z) > 0.8 ? 'native' : 'rough';
   }
 

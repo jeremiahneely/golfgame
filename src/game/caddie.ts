@@ -112,7 +112,7 @@ export class Caddie {
     sim.place(from.x, from.z, from.y); sim.onEvent = (e) => { hit ||= e.kind === 'tree'; };
     this.strike(sim, d, from, lie, PERFECT);
     while (sim.moving && !hit && !sim.firstLanding) sim.advance(1 / 30);
-    return hit || sim.mode === 'water' || sim.mode === 'ob' ? 0 : this.course.surface(sim.pos.x, sim.pos.z) === 'fairway' ? 1.6 : 1;
+    return hit || sim.mode === 'water' || sim.mode === 'ob' ? 0 : { fairway: 1.6, prairie: 0.35 }[this.course.surface(sim.pos.x, sim.pos.z) as string] ?? 1;
   }
 
   strike(sim: BallSim, d: Decision, from: Spot, lie: Lie, ex: Execution): void {
@@ -156,7 +156,7 @@ export class Caddie {
 
   /** The longest club worth trying from a lie. */
   private longest(lie: Lie): Club {
-    const id = lie.surface === 'tee' ? 'dr' : lie.surface === 'sand' ? '8i' : lie.speed > 0.97 ? '3w' : lie.speed > 0.9 ? 'hy' : '7i';
+    const id = lie.surface === 'tee' ? 'dr' : lie.surface === 'prairie' && lie.speed < 0.75 ? (lie.speed < 0.5 ? 'gw' : '9i') : lie.surface === 'sand' ? '8i' : lie.speed > 0.97 ? '3w' : lie.speed > 0.9 ? 'hy' : '7i';
     return CLUBS.find((c) => c.id === id)!;
   }
   /** True when the green is within reach of the longest club worth trying. */
@@ -174,7 +174,7 @@ export class Caddie {
         const d: Decision = { club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim: line + off };
         if (!this.safety(d, from, lie)) continue;
         const { end, mode } = this.simulate(d, from, lie, PERFECT, this.still); if (mode === 'water' || mode === 'ob') continue;
-        const left = this.course.hole.left(end) + (this.course.surface(end.x, end.z) === 'fairway' ? 0 : 12) + ([-2.5, 2.5].some((miss) => !this.safety({ ...d, aim: d.aim + miss }, from, lie)) ? 25 : 0);
+        const left = this.course.hole.left(end) + ({ fairway: 0, prairie: 60 }[this.course.surface(end.x, end.z) as string] ?? 12) + ([-2.5, 2.5].some((miss) => !this.safety({ ...d, aim: d.aim + miss }, from, lie)) ? 25 : 0);
         if (left < least) { least = left; best = d; }
       }
     }

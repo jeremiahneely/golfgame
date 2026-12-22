@@ -79,6 +79,7 @@ export class YardageMap {
       const dry = f.dry.bilinear(x, z);
       c = [88 + 70 * dry, 116 + 22 * dry, 60 + 36 * dry];
       const waste = f.waste.bilinear(x, z); if (waste > 0.1) c = [c[0] + (196 - c[0]) * waste, c[1] + (170 - c[1]) * waste, c[2] + (132 - c[2]) * waste];
+      const tall = Math.min(1, this.course.tall(x, z) / 0.45); if (tall > 0) c = [c[0] + (168 - c[0]) * tall, c[1] + (142 - c[1]) * tall, c[2] + (86 - c[2]) * tall];
       if (f.path.bilinear(x, z) > 0) c = f.tarmac.bilinear(x, z) > 0.5 ? [112, 112, 114] : [196, 188, 170];
       if (f.fairway.bilinear(x, z) > 0) c = [112, 148, 78];
       if (green > -1.4) c = [122, 160, 88];

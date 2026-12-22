@@ -28,6 +28,8 @@ export function expectedStrokes(surface: SurfaceId, metres: number): number {
   if (surface === 'tee') return lookup(TABLES.tee, yards);
   if (surface === 'sand') return lookup(TABLES.sand, yards);
   if (surface === 'fairway' || surface === 'fringe') return lookup(TABLES.fairway, yards);
+  // From tall grass most players first have to get back in play.
+  if (surface === 'prairie') return lookup(TABLES.rough, yards) + 0.45;
   return lookup(TABLES.rough, yards);
 }
 
@@ -43,11 +45,11 @@ export const DAYS: Record<DayId, DaySetup> = {
 };
 const WIND_MPH: Record<WindPreset, [number, number]> = { calm: [0, 4], breezy: [6, 12], windy: [14, 21] };
 
-/** Picks a wind. Albuquerque's usually comes from the west and southwest. */
-export function rollWind(preset: WindPreset, heading: number, random: () => number): { mph: number; windX: number; windZ: number } {
+/** Picks a wind that comes from around the compass bearing `usual`. Albuquerque's is from the west and southwest. */
+export function rollWind(preset: WindPreset, heading: number, random: () => number, usual = 245): { mph: number; windX: number; windZ: number } {
   const [lo, hi] = WIND_MPH[preset];
   const mph = lo + (hi - lo) * random();
-  const from = 245 + (random() + random() + random() - 1.5) * 130;
+  const from = usual + (random() + random() + random() - 1.5) * 130;
   const toward = ((from + 180 - heading) * Math.PI) / 180, speed = mph * 0.44704;
   return { mph, windX: speed * Math.sin(toward), windZ: -speed * Math.cos(toward) };
 }

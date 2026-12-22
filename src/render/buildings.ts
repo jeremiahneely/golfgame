@@ -40,8 +40,8 @@ const sub = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], scale
 const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a: P3, b: P3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a: P3): number => Math.hypot(...a), unit = (a: P3): P3 => scale(a, 1 / (len(a) || 1));
 
-const WALLS = { desert: ['#cbb391', '#c2a27c', '#d6c6a8', '#b8946f', '#d9cdb8', '#c7ab8c', '#bfa58a'], woods: ['#e9e6dc', '#d8d4c6', '#c9bfa8', '#a9a493', '#8d8577'] };
-const ROOFS = { desert: ['#8a6a55', '#7b6a5e', '#94765c', '#6f6259', '#9a6a50'], woods: ['#5a5550', '#4b4a49', '#6a5d50', '#59605f'] };
+const WALLS = { desert: ['#cbb391', '#c2a27c', '#d6c6a8', '#b8946f', '#d9cdb8', '#c7ab8c', '#bfa58a'], prairie: ['#ece9e0', '#dcd8cc', '#cfc7b4', '#b4b3a6', '#a7805f'], woods: ['#e9e6dc', '#d8d4c6', '#c9bfa8', '#a9a493', '#8d8577'] };
+const ROOFS = { desert: ['#8a6a55', '#7b6a5e', '#94765c', '#6f6259', '#9a6a50'], prairie: ['#5d5751', '#4e4c4a', '#6b5f54', '#7a7468'], woods: ['#5a5550', '#4b4a49', '#6a5d50', '#59605f'] };
 
 const BLOCK = 220;
 /** Everything built near the holes: houses and clubhouses from their mapped outlines, bridges, and tunnels under roads. */
@@ -206,10 +206,10 @@ function span(f: Faces, course: Course, d: DeckData): void {
 function builtMaterial(): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: DoubleSide });
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv; attribute vec3 aInfo; varying vec2 vFace; varying vec3 vInfo; varying vec3 vSpot;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv; attribute vec3 aInfo; varying vec2 vFace; flat varying vec3 vInfo; varying vec3 vSpot;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = aUv; vInfo = aInfo; vSpot = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
-varying vec2 vFace; varying vec3 vInfo; varying vec3 vSpot;
+varying vec2 vFace; flat varying vec3 vInfo; varying vec3 vSpot;
 float bRough; float bGlass;
 float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float bNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bHash(i), bHash(i + vec2(1, 0)), f.x), mix(bHash(i + vec2(0, 1)), bHash(i + vec2(1, 1)), f.x), f.y); }
