@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Caddie, type Decision } from '../src/game/caddie';
-import { CLUBS, PUTTER, SHOT_TYPES, judgeLie, type Lie } from '../src/physics/shot';
+import { Caddie } from '../src/game/caddie';
+import { PUTTER, judgeLie, type Lie } from '../src/physics/shot';
 import { YARD, airDensity, rng, type Conditions } from '../src/physics/types';
 import { PLAYERS, SCRATCH, type Player } from '../src/physics/player';
 import type { Course } from '../src/course/course';
@@ -8,41 +8,13 @@ import { COURSES, loadCourse } from './helpers';
 
 const conditions = (course: Course): Conditions => ({ windX: 2, windZ: 1, stimp: course.data.stimp ?? 10, firmness: 0.5, airDensity: airDensity(course.data.elevation, 22) });
 
-/** What a person does after two shots in a row find water or trees: the longest shot that stays out of trouble even when missed a little. */
-function layUp(caddie: Caddie, course: Course, at: { x: number; z: number }, lie: Lie, cond: Conditions): Decision | null {
-  let best: Decision | null = null, least = course.hole.left(at) - 15;
-  for (const club of CLUBS.filter((c) => ['hy', '5i', '7i', '9i', 'gw'].includes(c.id) && (c.id !== 'hy' || lie.speed > 0.9))) {
-    const line = caddie.headingTo(at, course.hole.toward(at, 140));
-    for (const off of [0, 6, -6, 12, -12, 20, -20, 30, -30]) {
-      const d: Decision = { club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim: line + off };
-      const ends = [[0, 0], [-0.12, 0], [-0.06, 3], [0.05, -3]].map(([power, face]) => caddie.simulate(d, at, lie, { power, face, path: 0, strike: 1 }, cond));
-      if (ends.some((o) => o.mode !== 'rest' && o.mode !== 'holed')) continue;
-      const left = Math.max(...ends.map((o) => course.hole.left(o.end)));
-      if (left < least) { least = left; best = d; }
-    }
-  }
-  return best;
-}
-
-/** A chip or pitch chosen by where it finishes, for another go at one that keeps coming back down a slope or falling in a creek. */
-function wiser(caddie: Caddie, course: Course, at: { x: number; z: number }, lie: Lie, cond: Conditions, d: Decision): Decision {
-  let best = d, least = Infinity;
-  for (const [id, shot] of [['gw', 'chip'], ['sw', 'pitch'], ['sw', 'full'], ['gw', 'full']]) for (let power = 0.2; power <= 1.001; power += 0.1) {
-    const next: Decision = { ...d, club: CLUBS.find((c) => c.id === id)!, type: SHOT_TYPES.find((t) => t.id === shot)!, power }, o = caddie.simulate(next, at, lie, { power: 0, face: 0, path: 0, strike: 1 }, cond);
-    const left = Math.hypot(o.end.x - course.pin.x, o.end.z - course.pin.z);
-    if ((o.mode === 'rest' || o.mode === 'holed') && left < least) { least = left; best = next; }
-  }
-  return best;
-}
-
-/** Plays a hole by taking the caddie's opening suggestion, with ordinary mis-hits, and thinking again when two go nowhere. */
+/** Plays a hole by taking the caddie's opening suggestion every time, with ordinary mis-hits. */
 function play(course: Course, number: number, seed: number, who: Player = SCRATCH): { strokes: number; log: string[] } {
   course.play(number);
   const cond = conditions(course), caddie = new Caddie(course, cond, who), random = rng(seed * 101 + number), log: string[] = [];
-  let at = { x: course.hole.tee('middle').x, z: course.hole.tee('middle').z }, lie: Lie = judgeLie('tee', 0, random), strokes = 0, stuck = 0;
+  let at = { x: course.hole.tee('middle').x, z: course.hole.tee('middle').z }, lie: Lie = judgeLie('tee', 0, random), strokes = 0;
   while (strokes < 14) {
-    let d = caddie.firstGuess(at, lie); const away = course.hole.left(at);
-    if (stuck > 1 && d.club !== PUTTER) d = away > 100 ? layUp(caddie, course, at, lie, cond) ?? d : wiser(caddie, course, at, lie, cond, d);
+    const d = caddie.firstGuess(at, lie);
     if (d.club === PUTTER) {
       // Read the break the way a person would: roll it, see where it goes, allow for it.
       for (let i = 0; i < 4; i++) {
@@ -54,8 +26,8 @@ function play(course: Course, number: number, seed: number, who: Player = SCRATC
     const o = caddie.simulate(d, at, lie, caddie.naturalError(d, at, lie, random, 0.7), cond, (random() * 1e9) | 0);
     strokes++; log.push(`${d.club.short} ${lie.surface} ${Math.round(Math.hypot(course.pin.x - at.x, course.pin.z - at.z))}m ${o.mode}`);
     if (o.mode === 'holed') return { strokes, log };
-    if (o.mode === 'water' || o.mode === 'ob') { strokes++; stuck++; continue; }
-    at = { x: o.end.x, z: o.end.z }; lie = judgeLie(course.surface(at.x, at.z), 5, random); stuck = away - course.hole.left(at) < away * 0.12 ? stuck + 1 : 0;
+    if (o.mode === 'water' || o.mode === 'ob') { strokes++; if (lie.surface === 'rough') lie = judgeLie('rough', 0, () => 0.6); continue; }  // a dropped ball is never buried
+    at = { x: o.end.x, z: o.end.z }; lie = judgeLie(course.surface(at.x, at.z), 5, random);
   }
   return { strokes, log };
 }

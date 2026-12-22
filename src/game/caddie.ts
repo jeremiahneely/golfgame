@@ -175,9 +175,9 @@ export class Caddie {
       for (let p = 0.2; p <= 1.001; p += 0.05) { const e = Math.abs(this.stockCarry(club, t, p, lie) - goal); if (e < err) { err = e; best = p; } }
       return { ...base, club, type: t, power: Math.round(best * 20) / 20 };
     };
-    if (lie.surface === 'sand' && dist < 45) return fit(by('sw'), type('splash'), dist * 0.85);
-    if (dist < 25) return fit(by('gw'), type('chip'), dist * 0.5);
-    if (dist < 62 && this.stockCarry(by('sw'), type('pitch'), 1, lie) > dist * 0.95) return fit(by('sw'), type('pitch'), dist * 0.92);
+    if (lie.surface === 'sand' && dist < 45) return this.settle(fit(by('sw'), type('splash'), dist * 0.85), from, lie);
+    if (dist < 25) return this.settle(fit(by('gw'), type('chip'), dist * 0.5), from, lie);
+    if (dist < 62 && this.stockCarry(by('sw'), type('pitch'), 1, lie) > dist * 0.95) return this.settle(fit(by('sw'), type('pitch'), dist * 0.92), from, lie);
     let pick = CLUBS[0], gap = Infinity;
     for (const c of CLUBS) {
       if (c === PUTTER) continue;
@@ -185,9 +185,25 @@ export class Caddie {
       if (g < gap) { gap = g; pick = c; }
     }
     const straight: Decision = { ...base, club: pick, type: SHOT_TYPES[0] };
-    if (pick.id === 'lw') return fit(pick, SHOT_TYPES[0], Math.min(dist, this.stockCarry(pick, SHOT_TYPES[0], 1, lie)));
+    if (pick.id === 'lw') return this.settle(fit(pick, SHOT_TYPES[0], Math.min(dist, this.stockCarry(pick, SHOT_TYPES[0], 1, lie))), from, lie);
     const d = this.safety(straight, from, lie) ? straight : this.wayOut(from, lie, aim) ?? straight;
-    return dist > 200 ? this.prudent(d, from, lie) : d;
+    return this.prudent(d, from, lie);
+  }
+
+  /** A short shot, or another one when it would roll back off the green, run away past the hole or find water: the one whose ordinary strikes stay closest on average. */
+  private settle(d: Decision, from: Spot, lie: Lie): Decision {
+    const pin = this.course.pin, dist = Math.hypot(pin.x - from.x, pin.z - from.z);
+    const left = (o: Outcome): number => (this.dry(o) ? Math.hypot(pin.x - o.end.x, pin.z - o.end.z) : dist + 20);
+    const usual = (d: Decision): number => [1, 2, 3, 4, 5, 6].reduce((sum, seed) => sum + left(this.sample(d, from, lie, false, seed)) / 6, 0);
+    let best = d, least = usual(d);
+    if (least < Math.max(5, dist * 0.45)) return d;
+    const others: { d: Decision; left: number }[] = [];
+    for (const club of CLUBS.filter((c) => ['gw', 'sw', 'lw'].includes(c.id))) for (const type of this.allowedTypes(club, lie)) for (let k = 4; k <= 20; k += 2) {
+      const carry = this.stockCarry(club, type, k / 20, lie); if (carry < dist * 0.35 || carry > dist * 1.25) continue;
+      const other: Decision = { ...d, club, type, power: k / 20 }; others.push({ d: other, left: left(this.simulate(other, from, lie, PERFECT, this.still)) });
+    }
+    for (const o of others.sort((a, b) => a.left - b.left).slice(0, 6)) { const n = usual(o.d); if (n < least - 0.5) { least = n; best = o.d; } }
+    return best;
   }
 
   /** True when half of a player's ordinary swings would catch a tree on the way out, though a perfect one slips past. */
@@ -212,7 +228,7 @@ export class Caddie {
   /** The longest shot down the line of the hole that stays dry and in play on a slight miss either way. */
   private layUp(from: Spot, lie: Lie, below: Club): Decision | null {
     for (const club of CLUBS.slice(CLUBS.indexOf(below) + 1)) {
-      if (club === PUTTER || club.loft > 40) break;
+      if (club === PUTTER || club.loft > 50) break;
       const carry = this.stockCarry(club, SHOT_TYPES[0], 1, lie), run = club.loft < 25 ? 18 : 8;
       const d: Decision = { club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim: this.headingTo(from, this.course.hole.toward(from, carry + run)) };
       if ([-2.5, 0, 2.5].every((miss) => this.safety({ ...d, aim: d.aim + miss }, from, lie) > 0 && this.dry(this.simulate({ ...d, aim: d.aim + miss }, from, lie, PERFECT, this.still)))) return d;
