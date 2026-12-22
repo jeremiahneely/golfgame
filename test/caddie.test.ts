@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Caddie } from '../src/game/caddie';
 import { expectedStrokes, rollWind, scoreName } from '../src/game/rules';
-import { CLUBS, PUTTER, SHOT_TYPES, judgeLie } from '../src/physics/shot';
+import { CLUBS, PUTTER, SHOT_TYPES, judgeLie, typeBy } from '../src/physics/shot';
 import { YARD, airDensity, rng, type Conditions } from '../src/physics/types';
 import { loadCourse } from './helpers';
 
@@ -24,7 +24,7 @@ describe('caddie', () => {
       last = carry;
     }
     const wedge = CLUBS.find((k) => k.id === 'lw')!;
-    expect(c.stockCarry(wedge, SHOT_TYPES[4], 1, lie)).toBeLessThan(c.stockCarry(wedge, SHOT_TYPES[0], 1, lie));
+    expect(c.stockCarry(wedge, typeBy('flop'), 1, lie)).toBeLessThan(c.stockCarry(wedge, SHOT_TYPES[0], 1, lie));
   });
   it('brings a shaped shot back to the target', () => {
     const c = new Caddie(course, still);

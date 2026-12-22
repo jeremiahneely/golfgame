@@ -5,7 +5,9 @@ import { buildClub, clubSpec } from './clubs';
 import { Gait, type Stride } from './gait';
 import { Pose, Rig, Y, about, trunk } from './rig';
 import { BALL_RADIUS } from '../physics/types';
+import { Finesse, alignment, shortImpact, type Short, type ShortSetup } from './finesse';
 import { Strokes, impactAt, type ClubPose, type Setup } from './strokes';
+export type { Short } from './finesse';
 
 export interface Ground { height(x: number, z: number): number }
 const ONE = new Vector3(1, 1, 1);
@@ -18,6 +20,7 @@ export class Golfer {
   private readonly body: Body;
   private readonly rig: Rig;
   private readonly strokes: Strokes;
+  private readonly finesse: Finesse;
   private readonly want = new Pose();
   private readonly shown = new Pose();
   private readonly from = new Pose();
@@ -25,6 +28,7 @@ export class Golfer {
   private readonly clubFrom: ClubPose = { at: new Vector3(), turn: new Quaternion() };
   private readonly clubs = new Map<string, Object3D>();
   private readonly setups = new Map<string, Setup>();
+  private readonly shorts = new Map<string, ShortSetup>();
   private held = '';
   private doing = '';
   private blend = 1; private blendTime = 0.3;
@@ -33,7 +37,7 @@ export class Golfer {
   private readonly before = new Matrix4();
 
   constructor(assets: GolferAssets, private readonly ground: Ground) {
-    this.body = new Body(assets); this.rig = new Rig(this.body); this.strokes = new Strokes(this.rig); this.gait = new Gait(this.rig);
+    this.body = new Body(assets); this.rig = new Rig(this.body); this.strokes = new Strokes(this.rig); this.finesse = new Finesse(this.rig); this.gait = new Gait(this.rig);
     this.body.meshes.forEach((m) => { m.castShadow = !['eyes', 'brows', 'lashes'].includes(m.name); m.receiveShadow = true; });
     this.group.add(this.body.group);
   }
@@ -46,6 +50,10 @@ export class Golfer {
       const c = buildClub(spec); c.visible = false; this.clubs.set(id, c); this.group.add(c);
     }
     return s;
+  }
+  private short(id: string, loft: number, s: Short): ShortSetup {
+    const { spec } = this.setup(id, loft), at = { ...s, ball: Math.round(s.ball * 4) / 4, hands: Math.round(s.hands * 4) / 4 }, key = [id, at.kind, at.ball, at.hands].join();
+    let made = this.shorts.get(key); if (!made) { if (this.shorts.size > 60) this.shorts.clear(); this.shorts.set(key, made = this.finesse.setup(spec, at)); } return made;
   }
   private show(id: string): void { this.held = id; this.clubs.forEach((c, k) => { c.visible = k === id; }); }
 
@@ -66,6 +74,8 @@ export class Golfer {
     }
     this.group.position.set(x, y, z); this.group.quaternion.copy(turn);
   }
+  /** Degrees the club in hand is turned open about its shaft. */
+  private face = 0;
   private readonly clubNow: ClubPose = { at: new Vector3(), turn: new Quaternion() };
   private finish(dt: number, arc = 0): void {
     this.time += dt;
@@ -77,13 +87,13 @@ export class Golfer {
       this.clubNow.at.copy(this.clubFrom.at).lerp(this.club.at, k); this.clubNow.turn.copy(this.clubFrom.turn).slerp(this.club.turn, k);
     } else { this.shown.copy(this.want); this.clubNow.at.copy(this.club.at); this.clubNow.turn.copy(this.club.turn); }
     this.rig.apply(this.shown);
-    const c = this.clubs.get(this.held); if (c) { c.position.copy(this.clubNow.at); c.quaternion.copy(this.clubNow.turn); }
+    const c = this.clubs.get(this.held); if (c) { c.position.copy(this.clubNow.at); c.quaternion.copy(this.clubNow.turn); if (this.face) c.quaternion.multiply(about(Y, (this.face * Math.PI) / 180)); }
   }
 
   /** Stands on the ground at a spot. `yaw` turns the golfer to face (sin yaw, cos yaw). */
   move(dt: number, x: number, z: number, yaw: number, s: Omit<Stride, 'ground'>, club: string | null): void {
     const y = this.ground.height(x, z), sin = Math.sin(yaw), cos = Math.cos(yaw);
-    this.begin('move', 0.45, x, y, z, about(Y, yaw));
+    this.face = 0; this.begin('move', 0.45, x, y, z, about(Y, yaw));
     this.gait.advance(dt, s.speed);
     this.gait.pose(this.want, { ...s, ground: (a, b) => Math.max(-0.35, Math.min(0.35, this.ground.height(x + a * cos + b * sin, z - a * sin + b * cos) - y)) });
     if (club) { this.show(club); this.carry(); } else this.show('');
@@ -97,8 +107,8 @@ export class Golfer {
   }
 
   /** Where the golfer stands to play a ball, in the world. `aim` is the heading in degrees, 0 along -z. */
-  stance(id: string, loft: number, ball: { x: number; y: number; z: number }, aim: number): { x: number; z: number; yaw: number } {
-    const s = this.setup(id, loft), yaw = Math.PI / 2 - (aim * Math.PI) / 180, b = s.ball;
+  stance(id: string, loft: number, ball: { x: number; y: number; z: number }, aim: number, short?: Short): { x: number; z: number; yaw: number } {
+    const yaw = Math.PI / 2 - ((aim - (short ? alignment(short.face) : 0)) * Math.PI) / 180, b = (short ? this.short(id, loft, short) : this.setup(id, loft)).ball;
     return { x: ball.x - (b.x * Math.cos(yaw) + b.z * Math.sin(yaw)), z: ball.z - (-b.x * Math.sin(yaw) + b.z * Math.cos(yaw)), yaw };
   }
 
@@ -106,11 +116,12 @@ export class Golfer {
    * Stands over a shot or plays it. `time` is seconds since the club started back, or null while waiting at address;
    * `length` is how far back it goes. `look` turns the head to the target while planning.
    */
-  play(dt: number, id: string, loft: number, ball: { x: number; y: number; z: number }, aim: number, length: number, time: number | null, look: number): void {
-    const s = this.setup(id, loft), at = this.stance(id, loft, ball, aim), sin = Math.sin(at.yaw), cos = Math.cos(at.yaw);
+  play(dt: number, id: string, loft: number, ball: { x: number; y: number; z: number }, aim: number, length: number, time: number | null, look: number, short?: Short): void {
+    const at = this.stance(id, loft, ball, aim, short), sin = Math.sin(at.yaw), cos = Math.cos(at.yaw);
     const ground = ball.y - BALL_RADIUS;
-    this.begin(`play ${id}`, 0.5, at.x, ground, at.z, about(Y, at.yaw)); this.show(id);
-    this.strokes.pose(this.want, this.club, s, length, time ?? 0);
+    this.face = short ? short.face : 0;
+    this.begin(`play ${id} ${short ? `${short.kind} ${Math.round(short.ball * 4)} ${Math.round(short.hands * 4)}` : ''}`, 0.5, at.x, ground, at.z, about(Y, at.yaw)); this.show(id);
+    if (short) this.finesse.pose(this.want, this.club, this.short(id, loft, short), length, time ?? 0); else this.strokes.pose(this.want, this.club, this.setup(id, loft), length, time ?? 0);
     const w = this.want;
     if (time === null) {
       const sway = Math.sin(this.time * 1.7) * 0.006; w.hip.x += sway;
@@ -125,7 +136,7 @@ export class Golfer {
   }
   private looking = 0;
   /** Seconds from the start of the swing to the ball. */
-  static impact(putt: boolean, length: number): number { return impactAt(putt, length); }
+  static impact(putt: boolean, length: number, short?: Short): number { return short ? shortImpact(short.kind) : impactAt(putt, length); }
 
   /** Sits at the wheel. `frame` is the cart body's place in the world. */
   drive(dt: number, frame: Matrix4, steer: number, lean: number, speed: number): void {

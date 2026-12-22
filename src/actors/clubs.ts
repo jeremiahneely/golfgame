@@ -34,7 +34,8 @@ const WHITE = new MeshStandardMaterial({ color: 0xf4f4f0, roughness: 0.4 });
  */
 export function buildClub(spec: ClubSpec): Group {
   const g = new Group(), L = spec.length, putter = spec.kind === 'putter';
-  const grip = new Mesh(new LatheGeometry([[0, 0], [0.0125, 0.001], [0.0135, 0.004], [0.0132, 0.02], [0.0118, 0.13], [0.0102, 0.262], [0.0088, 0.268], [0, 0.268]].map(([r, y]) => new Vector2(r * (putter ? 1.15 : 1), -y)).reverse(), 14), RUBBER);
+  const grip = new Mesh<BufferGeometry>(new LatheGeometry([[0, 0], [0.0125, 0.001], [0.0135, 0.004], [0.0132, 0.02], [0.0118, 0.13], [0.0102, 0.262], [0.0088, 0.268], [0, 0.268]].map(([r, y]) => new Vector2(r, -y)).reverse(), 14), RUBBER);
+  if (putter) { grip.geometry.dispose(); grip.geometry = paddle(); }
   const shaft = new Mesh(new CylinderGeometry(0.0072, putter ? 0.0066 : 0.0047, L - 0.3, 10, 1), STEEL); shaft.position.y = -0.24 - (L - 0.3) / 2;
   const ferrule = new Mesh(new CylinderGeometry(0.0058, 0.0068, 0.024, 12), FERRULE); ferrule.position.y = -(L - 0.066);
   g.add(grip, shaft, ferrule);
@@ -43,6 +44,12 @@ export function buildClub(spec: ClubSpec): Group {
   const holder = new Group(); holder.position.y = -L; holder.rotation.x = ((90 - spec.lie) * Math.PI) / 180; holder.add(head);
   g.add(holder);
   return fuse(g);
+}
+/** A putter's grip: thick, the same size most of the way down, and flat along the front for the thumbs. */
+function paddle(): BufferGeometry {
+  const g = new LatheGeometry([[0, 0], [0.0128, 0.0008], [0.0142, 0.004], [0.0142, 0.02], [0.0142, 0.1], [0.0142, 0.2], [0.012, 0.25], [0.0082, 0.268], [0, 0.268]].map(([r, y]) => new Vector2(r, -y)).reverse(), 40), p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) p.setZ(i, Math.min(p.getZ(i), 0.0105));
+  g.computeVertexNormals(); return g;
 }
 /** From the butt of the grip to the middle of the face, in the club's own frame. */
 export function faceOffset(spec: ClubSpec): Vector3 {

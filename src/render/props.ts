@@ -177,6 +177,7 @@ export class AimGuide {
   private readonly line: Mesh;
   private readonly path: Mesh;
   private readonly dots: InstancedMesh;
+  private readonly flight: InstancedMesh;
   private dotSize = 0.3;
   private readonly white = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: DoubleSide });
   constructor(private readonly course: Course) {
@@ -187,8 +188,21 @@ export class AimGuide {
     const dot = new CircleGeometry(1, 14); dot.rotateX(-Math.PI / 2);
     this.dots = new InstancedMesh(dot, new MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false }), 64);
     this.dots.setColorAt(0, new Color());
-    for (const m of [this.ring, this.line, this.path, this.dots]) { m.renderOrder = 4; m.frustumCulled = false; m.layers.set(1); }
-    this.group.add(this.ring, this.line, this.path, this.dots);
+    this.flight = new InstancedMesh(new SphereGeometry(1, 8, 6), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }), ARC); this.flight.count = 0;
+    for (const m of [this.ring, this.line, this.path, this.dots, this.flight]) { m.renderOrder = 4; m.frustumCulled = false; m.layers.set(1); }
+    this.group.add(this.ring, this.line, this.path, this.dots, this.flight);
+  }
+  /** The planned flight as beads in the air, evenly spaced. */
+  arc(points: { x: number; y: number; z: number }[] | null): void {
+    const n = points?.length ?? 0; this.flight.count = n > 2 ? ARC : 0; if (!points || n <= 2) return;
+    const far = [0]; for (let i = 1; i < n; i++) far.push(far[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y, points[i].z - points[i - 1].z));
+    const at = new Matrix4();
+    for (let k = 0, i = 1; k < ARC; k++) {
+      const want = (far[n - 1] * (k + 0.7)) / (ARC + 0.4); while (i < n - 1 && far[i] < want) i++;
+      const t = (want - far[i - 1]) / Math.max(1e-6, far[i] - far[i - 1]), a = points[i - 1], b = points[i], size = 0.0026 * (3.6 + want);
+      this.flight.setMatrixAt(k, at.makeScale(size, size, size).setPosition(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t));
+    }
+    this.flight.instanceMatrix.needsUpdate = true;
   }
   clearDots(): void { this.dots.count = 0; }
   addDot(p: { x: number; z: number }, wet: boolean): void {
@@ -224,7 +238,7 @@ export class AimGuide {
     mesh.geometry.setDrawRange(0, (n - 1) * 6); attr.needsUpdate = true;
   }
 }
-const LINE = 90, PATH = 400;
+const LINE = 90, PATH = 400, ARC = 26;
 function strip(n: number): BufferGeometry {
   const g = new BufferGeometry(), index: number[] = [];
   for (let i = 0; i < n - 1; i++) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
