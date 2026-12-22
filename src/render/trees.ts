@@ -181,6 +181,10 @@ float facing = view * ${((Math.PI * 2) / VIEWS).toFixed(6)} + aCard.w; vTo = vec
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uColor, uNorm; uniform mat4 uSunView; varying vec2 vCard; varying vec3 vSide, vTo, vFoot; varying float vTint, vSpin, vWide;')
         .replace('#include <map_fragment>', /* glsl */`
 vec4 card = texture2D(uColor, vCard, -0.6);
+// Shrunken copies of the atlas run neighbouring pictures together, so the outermost pixel of a card is left out.
+vec2 grid = vCard * vec2(${VIEWS.toFixed(1)}, ${rows.toFixed(1)}), rim = 0.5 - abs(fract(grid) - 0.5), pixel = max(fwidth(grid), vec2(0.002));
+rim.y = fract(grid.y) < 0.5 ? 1.0 : rim.y; pixel = min(pixel, vec2(0.2)); // the foot of a tree stands on the ground
+card.a *= smoothstep(0.6, 1.6, rim.x / pixel.x) * smoothstep(0.6, 1.6, rim.y / pixel.y);
 // Pits between boughs sit deeper than the crown around them, and hold less light.
 vec2 shell = textureLod(uNorm, vCard, 3.5).ba, pit = texture2D(uNorm, vCard).ba;
 float hollow = clamp((shell.x / max(shell.y, 0.05) - pit.x / max(pit.y, 0.05)) * 9.0 + 0.12, 0.0, 1.0) * smoothstep(0.05, 0.6, shell.y);
