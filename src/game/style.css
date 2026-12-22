@@ -134,3 +134,8 @@ td:last-child, th:last-child { text-align: right; }
 .courses { display: grid; gap: 8px; }
 .courses button { text-align: left; padding: 12px 14px; font-size: 18px; font-weight: 700; }
 .courses small { display: block; font-size: 14px; font-weight: 500; opacity: .75; margin-top: 2px; }
+
+#meter { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); padding: 2px 8px; border-radius: 9px; background: rgba(13, 20, 18, .55); font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.graphics { display: grid; gap: 14px; }
+.graphics .num { min-height: 1.35em; }
+@media (max-width: 520px) { .graphics .levels .seg { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); } }

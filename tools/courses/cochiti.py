@@ -30,7 +30,7 @@ COURSE = dict(
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_NorthCentral_B2_2016/'],
     teeNames=['Gold', 'Blue', 'White'], stimp=9.5, min_tree=1.5,
     species=[['juniper-a', 'juniper-c'], ['juniper-b'], ['pine-a', 'pine-b'], ['elm-a', 'elm-b', 'cottonwood']], treeSets=['trees', 'trees-juniper'],
-    look=dict(region='desert', sand='#cdb893', reeds=False, farTrees=['juniper-a', 'juniper-b', 'juniper-c']),
+    look=dict(region='desert', bareEdge=True, sand='#cdb893', reeds=False, farTrees=['juniper-a', 'juniper-b', 'juniper-c']),
     add=dict(
         turf=TRACED['turf'], wash=TRACED['wash'], waste=TRACED['waste'],
         # Back tees, and a few forward ones, that the map lacks.

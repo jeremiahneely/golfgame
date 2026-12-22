@@ -26,8 +26,8 @@ const leafTint = (m: TreeModel): Color => (m.tint ? new Color(...m.tint) : LEAF[
  * Cuts leaves out of a card. Close up the edge is crisp; once leaves shrink below a pixel, the share of the pixel they
  * cover decides how many of its samples are kept, so far crowns stay feathery instead of closing up into solid flakes.
  */
-const coverage = (texels: string, fill: string): string => /* glsl */`
-vec2 perPixel = fwidth(${texels}); float small = smoothstep(0.9, 2.6, max(perPixel.x, perPixel.y));
+const coverage = (texels: string, from: string, fill: string): string => /* glsl */`
+vec2 perPixel = fwidth(${texels}); float small = smoothstep(${from}, ${from} * 2.6, max(perPixel.x, perPixel.y));
 float grit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 diffuseColor.a = mix(smoothstep(0.42, 0.42 + max(fwidth(diffuseColor.a), 0.02), diffuseColor.a), clamp(diffuseColor.a * ${fill} + (grit - 0.5) * 0.24, 0.0, 1.0), small);
 if (diffuseColor.a < 0.06) discard;`;
@@ -42,8 +42,9 @@ export class Trees {
   private readonly spots: (PlacedTree & { matrix: Matrix4; tint: number; far: boolean })[];
   private readonly time = { value: 0 };
   private readonly last = new Vector3(1e9, 0, 0);
+  private sorted = 0;
 
-  constructor(renderer: WebGLRenderer, course: Course, assets: Assets, private readonly models: (TreeModel | undefined)[], private readonly range: number, private readonly cell: number, private readonly shadowMatrix: IUniform<Matrix4>) {
+  constructor(renderer: WebGLRenderer, course: Course, assets: Assets, private readonly models: (TreeModel | undefined)[], public range: number, private readonly cell: number, private readonly shadowMatrix: IUniform<Matrix4>) {
     const random = rng(77);
     const place = (t: PlacedTree, far: boolean) => ({
       ...t, far, tint: random(),
@@ -90,15 +91,17 @@ float ph = instanceMatrix[3].x + instanceMatrix[3].z;
 transformed.xz += (sin(uTime * 1.3 + ph + position.y * 0.6) * 0.5 + sin(uTime * 3.1 + position.x * 2.0 + ph)) * 0.022 * smoothstep(1.0, 9.0, position.y);
 #endif`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo;')
+        // Sampled a little sharper than usual: leaves should glitter, and the four samples a pixel take care of the edges.
+        .replace('#include <map_fragment>', 'vec4 spray = texture2D(map, vMapUv, -1.3); float vein = dot(spray.rgb, vec3(0.3, 0.6, 0.1)); diffuseColor *= vec4(spray.rgb * clamp(vein * 7.0, 0.55, 1.5), spray.a);')
         .replace('#include <alphatest_fragment>', `diffuseColor.rgb *= mix(0.34, 1.0, vAo);
-${coverage('vMapUv * vec2(textureSize(map, 0))', '1.45')}
+${coverage('vMapUv * vec2(textureSize(map, 0))', '5.0', '1.5')}
 // Leaves right in front of the lens thin out, so a branch never fills the screen.
 if (smoothstep(1.4, 4.0, length(vViewPosition)) < grit) discard;`)
         // Shade both sides of a card alike: the normal already describes the crown.
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.45; material.specularF90 = 0.25;')
         .replace('#include <aomap_fragment>', /* glsl */`
-reflectedLight.indirectDiffuse *= vAo; reflectedLight.indirectSpecular *= vAo * 0.4;
+reflectedLight.indirectDiffuse *= vAo * 1.45; reflectedLight.indirectSpecular *= vAo * 0.4;
 #if NUM_DIR_LIGHTS > 0
 // Sun coming through the leaves.
 float through = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 3.0);
@@ -185,7 +188,7 @@ float hollow = clamp((shell.x / max(shell.y, 0.05) - pit.x / max(pit.y, 0.05)) *
 vec3 leaf = card.rgb / max(card.a, 0.05);
 diffuseColor.rgb = leaf * leaf * mix(vec3(0.80, 0.84, 0.80), vec3(1.02, 0.98, 0.80), vTint) * 0.86 * (1.0 - 0.62 * hollow);
 diffuseColor.a = card.a;`)
-        .replace('#include <alphatest_fragment>', coverage('vCard * vec2(textureSize(uColor, 0))', '1.25'))
+        .replace('#include <alphatest_fragment>', coverage('vCard * vec2(textureSize(uColor, 0))', '1.0', '1.25'))
         .replace('#include <normal_fragment_begin>', /* glsl */`
 vec4 nt = texture2D(uNorm, vCard);
 vec3 raw = nt.xyz / max(nt.a, 0.05), on = vec3(raw.xy * 2.0 - 1.0, 0.0);
@@ -204,7 +207,7 @@ vec4 cardSun = uSunView * vec4(vFoot + vTo * (raw.z - 0.5) * vWide + sunward * 0
         .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.2; material.specularF90 = 0.08;')
         .replace('#include <aomap_fragment>', `reflectedLight.indirectSpecular *= 0.3;
 float through = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 3.0);
-reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * directLight.color * (0.08 + 0.45 * through) * (1.0 - hollow) * RECIPROCAL_PI; reflectedLight.indirectDiffuse *= 1.0 - 0.5 * hollow;`);
+reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * directLight.color * (0.08 + 0.45 * through) * (1.0 - hollow) * RECIPROCAL_PI; reflectedLight.indirectDiffuse *= 1.35 - 0.6 * hollow;`);
     };
     return m;
   }
@@ -214,8 +217,8 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
 
   update(eye: Vector3, time: number): void {
     this.time.value = time;
-    if (this.last.distanceToSquared(eye) < 9) return;
-    this.last.copy(eye);
+    if (this.last.distanceToSquared(eye) < 9 && this.sorted === this.range) return;
+    this.last.copy(eye); this.sorted = this.range;
     this.sort(eye, this.range);
   }
 
