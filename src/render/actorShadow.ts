@@ -47,6 +47,9 @@ float actorShadow(vec3 world) {
   return light;
 }`;
 
+/** What each material was before it was taught to read the maps. The clubs' materials outlive a course, so they are taught again for the next one. */
+const PLAIN = new WeakMap<MeshStandardMaterial, { own: MeshStandardMaterial['onBeforeCompile']; key: string }>();
+
 export class ActorShadows {
   private readonly target: WebGLRenderTarget;
   private readonly slots: { object: Object3D; size: number; lift: number; camera: OrthographicCamera }[] = [];
@@ -88,7 +91,8 @@ export class ActorShadows {
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         if (!(m instanceof MeshStandardMaterial) || seen.has(m)) continue;
         seen.add(m);
-        const own = m.onBeforeCompile, key = own.toString() + m.customProgramCacheKey();
+        if (!PLAIN.has(m)) PLAIN.set(m, { own: m.onBeforeCompile, key: m.onBeforeCompile.toString() + m.customProgramCacheKey() });
+        const { own, key } = PLAIN.get(m)!;
         m.onBeforeCompile = (s, r) => {
           own.call(m, s, r);
           Object.assign(s.uniforms, this.uniforms);

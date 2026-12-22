@@ -25,4 +25,7 @@ export const TREE_SPECS: readonly TreeSpec[] = [
   { id: 'azalea-pink', evergreen: false, height: 2, trunkRadius: 0.05, canopyBottom: 0, canopyRadius: 1.35, shrub: true, set: 'trees-georgia' },
   { id: 'azalea-magenta', evergreen: false, height: 2, trunkRadius: 0.05, canopyBottom: 0, canopyRadius: 1.35, shrub: true, set: 'trees-georgia' },
   { id: 'azalea-white', evergreen: false, height: 2, trunkRadius: 0.05, canopyBottom: 0, canopyRadius: 1.35, shrub: true, set: 'trees-georgia' },
+  { id: 'juniper-a', evergreen: true, height: 3, trunkRadius: 0.1, canopyBottom: 0.2, canopyRadius: 1.8, shrub: true, set: 'trees-juniper' },
+  { id: 'juniper-b', evergreen: true, height: 4.2, trunkRadius: 0.12, canopyBottom: 0.2, canopyRadius: 1.7, shrub: true, set: 'trees-juniper' },
+  { id: 'juniper-c', evergreen: true, height: 2.2, trunkRadius: 0.08, canopyBottom: 0.2, canopyRadius: 1.6, shrub: true, set: 'trees-juniper' },
 ];

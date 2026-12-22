@@ -12,12 +12,15 @@ const VIEWS = 8;
 const UP = new Vector3(0, 1, 0);
 const LEAF: Record<TreeKind, Color> = { pine: new Color(0.95, 1.0, 0.86), oak: new Color(0.78, 0.8, 0.72), locust: new Color(0.66, 0.72, 0.62) };
 const leafMap = (m: TreeModel, a: Assets): Texture => m.leaf ?? (m.kind === 'pine' ? a.tex.leafPine : m.kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
+/** Side of the square a tree is photographed in. Junipers are wider than they are tall. */
+const frames = new WeakMap<TreeModel, number>();
+function frame(m: TreeModel): number {
+  let s = frames.get(m); if (s) return s;
+  const p = m.leaves.getAttribute('position'); let r = 0;
+  for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i)));
+  frames.set(m, s = Math.max(m.height, 2 * r) * 1.02); return s;
+}
 const leafTint = (m: TreeModel): Color => (m.tint ? new Color(...m.tint) : LEAF[m.kind]);
-/** Side of the square picture that holds a whole tree, however wide it is. */
-const frame = (m: TreeModel): number => {
-  const b = m.leaves.boundingBox ?? (m.leaves.computeBoundingBox(), m.leaves.boundingBox!);
-  return Math.max(m.height * 1.02, 2.04 * Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z));
-};
 
 /**
  * Cuts leaves out of a card. Close up the edge is crisp; once leaves shrink below a pixel, the share of the pixel they
@@ -178,6 +181,10 @@ float facing = view * ${((Math.PI * 2) / VIEWS).toFixed(6)} + aCard.w; vTo = vec
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uColor, uNorm; uniform mat4 uSunView; varying vec2 vCard; varying vec3 vSide, vTo, vFoot; varying float vTint, vSpin, vWide;')
         .replace('#include <map_fragment>', /* glsl */`
 vec4 card = texture2D(uColor, vCard, -0.6);
+// Shrunken copies of the atlas run neighbouring pictures together, so the outermost pixel of a card is left out.
+vec2 grid = vCard * vec2(${VIEWS.toFixed(1)}, ${rows.toFixed(1)}), rim = 0.5 - abs(fract(grid) - 0.5), pixel = max(fwidth(grid), vec2(0.002));
+rim.y = fract(grid.y) < 0.5 ? 1.0 : rim.y; pixel = min(pixel, vec2(0.2)); // the foot of a tree stands on the ground
+card.a *= smoothstep(0.6, 1.6, rim.x / pixel.x) * smoothstep(0.6, 1.6, rim.y / pixel.y);
 // Pits between boughs sit deeper than the crown around them, and hold less light.
 vec2 shell = textureLod(uNorm, vCard, 3.5).ba, pit = texture2D(uNorm, vCard).ba;
 float hollow = clamp((shell.x / max(shell.y, 0.05) - pit.x / max(pit.y, 0.05)) * 9.0 + 0.12, 0.0, 1.0) * smoothstep(0.05, 0.6, shell.y);

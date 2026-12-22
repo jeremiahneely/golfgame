@@ -1,0 +1,10 @@
+{
+  "id": "unm-north",
+  "name": "UNM North",
+  "place": "University of New Mexico, Albuquerque",
+  "blurb": "Nine holes from 1942: green corridors through bare desert, lined with old trees.",
+  "holes": 9,
+  "par": 35,
+  "yards": 3300,
+  "order": 2
+}

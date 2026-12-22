@@ -41,7 +41,10 @@ vec3 mesa = mix(lin(164., 142., 108.), lin(132., 124., 88.), n3.r);
 vec3 rock = mix(lin(142., 118., 100.), lin(172., 150., 132.), n2.b * 0.6 + n1.b * 0.4);
 vec3 wood = mix(lin(52., 64., 44.), lin(86., 92., 64.), n2.r);
 vec3 c = mix(turf, town, max(uBare, smoothstep(60.0, 260.0, r + (n2.a - 0.5) * 240.0)));
-c = mix(c, mesa, smoothstep(2500.0, 6500.0, r));
+// Desert hills are dotted with junipers.
+float dots = mix(smoothstep(0.58, 0.64, n4.b * 0.7 + n1.a * 0.3) * 0.9, 0.22 + 0.3 * n1.g, smoothstep(200.0, 900.0, distance(vLand, cameraPosition)));
+c = mix(c, mix(lin(162., 136., 106.), lin(58., 64., 46.), dots), uBare * (1.0 - smoothstep(6000.0, 14000.0, r)));
+c = mix(c, mesa, (1.0 - uBare * 0.6) * smoothstep(2500.0, 6500.0, r));
 float up = vLand.y;
 float steep = 1.0 - smoothstep(0.62, 0.86, normalize(vNormal * mat3(viewMatrix)).y + (n2.g - 0.5) * 0.2);
 c = mix(c, mix(rock, wood, smoothstep(0.35, 0.7, n2.r + (n1.a - 0.5) * 0.7)), smoothstep(260.0, 520.0, up));
@@ -52,7 +55,10 @@ diffuseColor.rgb = c * (0.82 + 0.36 * n4.r);`)
       // Far land fades into the very sky behind it, so there is never a hard line at the horizon.
       .replace('#include <fog_fragment>', /* glsl */`
 vec3 ray = vLand - cameraPosition; float haze = 1.0 - exp(-length(ray) / 6500.0);
-vec3 air = textureLod(uSky, vec2(atan(ray.x, -ray.z) / 6.2831853 + uHeading, 0.14), 0.0).rgb; air *= air; air = air / max(1.0 - air, 0.004);
+// Averaged along the horizon, or each cloud low in the sky would streak the land below it.
+vec3 air = vec3(0.0); float bearing = atan(ray.x, -ray.z) / 6.2831853 + uHeading;
+for (int i = -4; i <= 4; i++) air += textureLod(uSky, vec2(bearing + float(i) * 0.011, 0.14), 0.0).rgb / 9.0;
+air *= air; air = air / max(1.0 - air, 0.004);
 gl_FragColor.rgb = mix(gl_FragColor.rgb, air * 0.92, haze);`);
   };
   return new Mesh(g, m);

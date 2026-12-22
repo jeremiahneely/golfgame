@@ -82,6 +82,8 @@ export interface CourseData {
   stimp?: number;
   /** x, z, height, crown radius, which list in `species`. */
   trees: [number, number, number, number, number][];
+  /** Desert shrubs seen from the air: x, z, radius. */
+  shrubs?: [number, number, number][];
   /** x, z, base, length, width, angle, height. */
   town: [number, number, number, number, number, number, number][];
   credits: string;

@@ -156,6 +156,12 @@ for b in config.BRIDGES:
     d = np.array([math.cos(math.radians(b['dir'])), -math.sin(math.radians(b['dir']))]); half = b['length'] / 2; t = np.linspace(-1, 1, 9)
     at = np.array([b['x'], -b['n']]) + np.outer(t * half, d); ends = ground(*(np.array([b['x'], -b['n']]) + np.outer([-half, half], d)).T) - BASE + .05
     decks.append(dict(line=[[round(v, 2) for v in p] for p in at], width=b['width'], top=[round(float(ends.mean() + (ends[1] - ends[0]) / 2 * s + b['rise'] * (1 - s * s)), 3) for s in t], thick=.45, kind='stone', hidden=True, rail=b['kerb']))
+# Crowns meet over Magnolia Lane, so lidar puts some of its trees on the road: they are stood at its edge.
+road = [np.array(a['line'], float) for a in COURSE['paths']][0]
+for t in trees:
+    if t[4] != MAGNOLIA: continue
+    q = np.array(t[:2]); lane_ = shapely.LineString(road); near = np.array(lane_.interpolate(lane_.project(shapely.Point(q))).coords[0]); off = q - near; d = np.hypot(*off)
+    if 0 < d < 4.4: t[0], t[1] = (round(float(v), 1) for v in near + off / d * 4.4)
 out = dict(trees=trees + azaleas, creeks=[ring(q) for q in creeks], creek_spots=[list(q.coords[0]) for q in creek_spots], buildings=hidden, gone=gone, walks=walks, decks=decks)
 (HERE / 'augusta-survey.json').write_text(json.dumps(out, separators=(',', ':')))
 print({k: len(v) for k, v in out.items()})
