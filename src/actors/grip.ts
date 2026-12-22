@@ -1,5 +1,6 @@
 /**
- * Poses fitted offline to the skinned glove, bare hand and tapered grip. The lead hand goes
+ * Poses fitted offline to the skinned glove, bare hand and tapered grip, with the fingers hinged
+ * at the knuckles (see knuckles.ts) and photographs of good grips as the guide. The lead hand goes
  * first. The trail little finger overlaps the lead index, or vice versa for a putter.
  * Lengths are metres in the grip frame (+x toward the target, +y away from the golfer,
  * +z down the shaft from the butt). Rotations are local xyzw quaternions from rest.
