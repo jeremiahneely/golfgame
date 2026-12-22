@@ -1,10 +1,10 @@
 import { Vector3 } from 'three';
-import { Golfer } from '../actors/golfer';
+import { Golfer, type Short } from '../actors/golfer';
 import type { Cart } from '../actors/cart';
 import type { Course } from '../course/course';
 import type { Hole } from '../course/hole';
 import { BallSim, type BallEvent } from '../physics/ball';
-import { CLUBS, PUTTER, judgeLie, type Execution, type Lie } from '../physics/shot';
+import { CLUBS, PUTTER, SETUP_RANGE, deliver, judgeLie, riskOf, type Execution, type Lie, type Setup } from '../physics/shot';
 import { playerBy } from '../physics/player';
 import { BALL_RADIUS, FOOT, YARD, airDensity, rng, type Conditions, type SurfaceId } from '../physics/types';
 import type { WorldView } from '../render/world';
@@ -38,6 +38,8 @@ interface ShotRecord { club: string; from: string; result: string; gained: numbe
 
 const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', waste: 'desert', path: 'cart path', roof: 'roof', water: 'water' };
 const SAMPLES = 34;
+/** Keys that work a short shot's setup, and how far one press moves it. */
+const LEVERS: Record<string, [keyof Setup | 'power', number]> = { KeyQ: ['face', -3], KeyE: ['face', 3], KeyA: ['ball', -0.5], KeyD: ['ball', 0.5], KeyZ: ['hands', -0.5], KeyC: ['hands', 0.5], KeyS: ['power', -0.02], KeyW: ['power', 0.02] };
 
 export class Game {
   private state: State = 'plan';
@@ -102,7 +104,8 @@ export class Game {
     this.map = new YardageMap(course);
     this.hud = new Hud({
       club: (s) => this.changeClub(s),
-      type: (t) => this.decide({ type: t }),
+      type: (t) => this.decide({ type: t, setup: undefined }),
+      setup: (c) => this.adjust(c),
       shape: (v) => this.decide({ shape: v }),
       power: (v) => this.decide({ power: v }),
       pace: (v) => { const [lo, hi] = this.paceRange(); this.decide({ pace: (Math.sqrt(lo) + (v / 1000) * (Math.sqrt(hi) - Math.sqrt(lo))) ** 2 }); },
@@ -185,7 +188,7 @@ export class Game {
   /** Leaves for another part of the practice ground, or for the course, on foot or by cart unless the player skips that. */
   private moveTo(place: AreaKind | Round): void {
     const going = this.state === 'walk';
-    const c = this.decision.club, p = this.ball.pos, from = this.golfer.stance(c.id, c.loft, { ...p, y: p.y - BALL_RADIUS }, this.decision.aim);
+    const c = this.decision.club, p = this.ball.pos, from = this.golfer.stance(c.id, c.loft, { ...p, y: p.y - BALL_RADIUS }, this.decision.aim, this.short);
     this.shotStart = { ...this.shotStart, x: p.x, y: p.y - BALL_RADIUS, z: p.z }; this.hud.close(); this.hud.hideToast();
     if (typeof place === 'string') this.practise(place);
     else {
@@ -245,7 +248,7 @@ export class Game {
   }
   /** After holing out in a round: the next tee, on foot or by cart from here unless the player skips that. */
   private nextHole(): void {
-    const r = this.round!, c = this.decision.club, from = this.golfer.stance(c.id, c.loft, this.shotStart, this.decision.aim), n = r.scores.length;
+    const r = this.round!, c = this.decision.club, from = this.golfer.stance(c.id, c.loft, this.shotStart, this.decision.aim, this.short), n = r.scores.length;
     this.teeUp(this.holeAt(r).number, r.pins[n]); this.planned = -1; this.hud.close();
     if (this.options.between === 'walk') this.setOff(from, true);
     else { this.golfer.cut(); this.arrive(true); this.rig.cut(); }
@@ -278,24 +281,35 @@ export class Game {
     while (CLUBS[i] && CLUBS[i] !== PUTTER && !this.caddie.allowedTypes(CLUBS[i], this.lie).length) i += step;
     const club = CLUBS[Math.max(0, Math.min(CLUBS.length - 1, i))];
     const types = this.caddie.allowedTypes(club, this.lie);
-    this.decide({ club, type: types.includes(this.decision.type) ? this.decision.type : types[0] ?? this.decision.type });
+    const type = types.includes(this.decision.type) ? this.decision.type : types[0] ?? this.decision.type;
+    this.decide({ club, type, setup: type === this.decision.type ? this.decision.setup : undefined });
+  }
+  /** The setup to a short shot, or null for a full swing or a putt. */
+  private get setup(): Setup | null { const d = this.decision; return d.club === PUTTER ? null : d.setup ?? d.type.setup ?? null; }
+  private get short(): Short | undefined { const s = this.setup; return s ? { kind: this.decision.type.id as Short['kind'], ...s } : undefined; }
+  private adjust(change: Partial<Setup>): void {
+    const s = this.setup; if (!s) return;
+    const next = { ...s, ...change }; for (const k of ['face', 'ball', 'hands'] as const) next[k] = Math.max(SETUP_RANGE[k][0], Math.min(SETUP_RANGE[k][1], next[k]));
+    this.decide({ setup: next });
   }
 
   /** Applies a change to the plan and refreshes everything that depends on it. */
   private decide(change: Partial<Decision>): void {
     Object.assign(this.decision, change);
     const d = this.decision, putt = d.club === PUTTER;
-    const target = this.target();
-    const carry = putt ? d.pace : this.caddie.stockCarry(d.club, d.type, d.power, this.lie);
-    const facts = this.options.help === 'off' ? [] : putt ? this.puttFacts() : this.caddie.numbers(this.ball.pos, d, this.lie).filter((f) => f.label !== 'Pin');
-    if (this.options.help === 'full' && !putt) {
+    const touch = this.setup ? this.caddie.touch(d, this.lie) : null, arc = touch && this.options.help !== 'off' ? this.caddie.arc(d, this.ball.pos, this.lie, this.options.help === 'full' ? this.caddie.cond : this.caddie.still) : null;
+    const target = arc ? arc[arc.length - 1] : this.target();
+    const carry = putt ? d.pace : this.caddie.stockCarry(d.club, d.type, d.power, this.lie, d.setup);
+    const facts = this.options.help === 'off' ? [] : putt ? this.puttFacts() : this.caddie.numbers(this.ball.pos, d, this.lie).filter((f) => (touch ? f.label === 'Green' : f.label !== 'Pin'));
+    if (touch && this.options.help !== 'off') facts.unshift({ label: 'Launch', value: `${Math.round(touch.launch)}°` }, { label: 'Spin', value: (Math.round(touch.spin / 100) * 100).toLocaleString('en-US') }, { label: 'Peak', value: `${Math.round(touch.peak / FOOT)} ft` });
+    else if (this.options.help === 'full' && !putt) {
       const near = this.caddie.reaches(this.ball.pos, this.lie), m = near ? this.caddie.playsLike(d, this.ball.pos, this.lie) : this.caddie.carryToday(d, this.ball.pos, this.lie);
       facts.unshift({ label: near ? 'Plays' : 'Carries today', value: `${Math.round(m / YARD)}` });
     }
-    this.hud.plan(d, this.lie, this.caddie.allowedTypes(d.club, this.lie), carry, facts, this.paceRange());
-    this.view.guide.aim(this.ball.pos, target, putt ? 0.09 : Math.max(0.7, this.shotLength() * 0.012), putt ? 0.0022 : 0.0016);
+    this.hud.plan(d, this.lie, this.caddie.allowedTypes(d.club, this.lie), carry, facts, this.paceRange(), touch, this.options.help === 'off' ? '' : this.caddie.advice(d, this.lie));
+    this.view.guide.aim(this.ball.pos, target, putt ? 0.09 : touch ? 0.35 + this.shotLength() * 0.008 : Math.max(0.7, this.shotLength() * 0.012), putt ? 0.0022 : 0.0016);
     this.path = putt && this.options.help === 'full' ? this.caddie.puttPath(d, this.ball.pos, this.lie) : null;
-    this.view.guide.roll(this.path);
+    this.view.guide.roll(this.path); this.view.guide.arc(arc);
     this.pattern = []; this.view.guide.clearDots();
     this.patternNext = putt || this.options.help === 'off' ? SAMPLES : 0;
     this.patternDue = this.now + 0.12;
@@ -303,7 +317,7 @@ export class Game {
     this.drawBook();
   }
 
-  private shotLength(): number { const d = this.decision; return d.club === PUTTER ? d.pace : this.caddie.stockCarry(d.club, d.type, d.power, this.lie); }
+  private shotLength(): number { const d = this.decision; return d.club === PUTTER ? d.pace : this.caddie.stockCarry(d.club, d.type, d.power, this.lie, d.setup); }
   private target(): Spot {
     const a = (this.decision.aim * Math.PI) / 180, r = this.shotLength();
     return { x: this.ball.pos.x + Math.sin(a) * r, z: this.ball.pos.z - Math.cos(a) * r };
@@ -379,16 +393,17 @@ export class Game {
     const natural = this.caddie.naturalError(this.decision, this.ball.pos, this.lie, this.random, 0.55);
     const long = miss(r.length - planned, 0.022), side = miss(r.side, 0.07);
     const hurry = miss(Math.log(r.tempo), 0.55);
-    const care = this.lie.spread * this.decision.type.risk;
+    const care = this.lie.spread * riskOf({ ...this.decision, lie: this.lie }), short = this.short;
     const ex: Execution = putt
       ? { power: natural.power + (long / planned) * 0.8, face: natural.face + side * 2.2, path: 0, strike: 1 - Math.min(0.12, Math.abs(hurry) * 0.05) }
       : { power: natural.power + long * 0.75, face: natural.face + side * 5.5 * care, path: natural.path + side * 2.5, strike: natural.strike - Math.min(0.16, Math.abs(hurry) * 0.06 * care + Math.max(0, r.length - 1.02) * 0.4) };
     const notes: string[] = [];
     if (long > 0.03) notes.push('longer than planned'); else if (long < -0.03) notes.push('shorter than planned');
     if (Math.abs(side) > 0.12) notes.push(putt ? (side > 0 ? 'pushed' : 'pulled') : side > 0 ? 'face open' : 'face shut');
+    if (short && ex.strike < 0.95) notes.push(deliver(this.decision.club, this.lie, short).sit > 0 ? 'caught a little thin' : 'a little fat');
     if (hurry < -0.2) notes.push('rushed'); else if (hurry > 0.2) notes.push('decelerated');
     this.comment = notes.length ? `Swing: ${notes.join(', ')}.` : 'Good swing.';
-    this.pending = ex; this.swung = 0; this.reach = putt ? Math.min(1, r.length) * this.puttSwing() : fullness(r.length); this.state = 'strike'; this.hud.show(); this.hud.hideToast();
+    this.pending = ex; this.swung = 0; this.reach = putt ? Math.min(1, r.length) * this.puttSwing() : short ? Math.min(1, r.length) : fullness(r.length); this.state = 'strike'; this.hud.show(); this.hud.hideToast();
     this.view.guide.group.visible = false;
   }
 
@@ -408,13 +423,13 @@ export class Game {
     this.view.tracer.reset();
     this.view.guide.group.visible = false;
     if (!this.putting) { this.scars.strike(p, this.aim, this.decision.club, this.decision.type, this.decision.power + ex.power, surface); this.footing(); }
-    if (this.putting) this.sound.putt(this.ball.speed, p); else this.sound.strike(this.decision.club.id, this.decision.power, surface, ex.strike, p);
+    if (this.putting) this.sound.putt(this.ball.speed, p); else this.sound.strike(this.decision.club.id, this.decision.power * (this.setup ? this.decision.type.speed : 1), surface, ex.strike, p);
   }
 
   /** The prints a golfer leaves by standing in sand to play. */
   private footing(): void {
     if (this.lie.surface !== 'sand' && this.lie.surface !== 'waste') return;
-    const c = this.decision.club, s = this.golfer.stance(c.id, c.loft, this.shotStart, this.decision.aim), yaw = Math.PI / 2 - this.aim + Math.PI / 2;
+    const c = this.decision.club, s = this.golfer.stance(c.id, c.loft, this.shotStart, this.decision.aim, this.short), yaw = Math.PI / 2 - this.aim + Math.PI / 2;
     for (const side of [1, -1]) this.scars.step({ x: s.x + Math.sin(yaw) * side * 0.21, z: s.z + Math.cos(yaw) * side * 0.21 }, s.yaw, 0, this.lie.surface, true);
   }
   /** Distance left the way the hole is played: straight at the pin once that is on, round the corner before. */
@@ -519,7 +534,7 @@ export class Game {
   /** Sets off after a shot, or steps away from the ball to look around. */
   private startWalk(after = false): void {
     const c = this.decision.club;
-    this.setOff(this.golfer.stance(c.id, c.loft, after ? this.shotStart : this.ball.pos, this.decision.aim), after);
+    this.setOff(this.golfer.stance(c.id, c.loft, after ? this.shotStart : this.ball.pos, this.decision.aim, this.short), after);
   }
   private setOff(from: { x: number; z: number; yaw: number }, after: boolean): void {
     this.state = 'walk'; this.hud.show('walk'); this.hud.hideToast(); this.refreshHeader();
@@ -655,6 +670,7 @@ export class Game {
         const step = (e.shiftKey ? 4 : 1) * (this.putting ? 0.12 : 0.35);
         if (e.code === 'ArrowLeft') this.decide({ aim: this.decision.aim - step });
         else if (e.code === 'ArrowRight') this.decide({ aim: this.decision.aim + step });
+        else if (this.setup && LEVERS[e.code]) { const [k, by] = LEVERS[e.code]; if (k === 'power') this.decide({ power: Math.max(0.12, Math.min(1, this.decision.power + by)) }); else this.adjust({ [k]: this.setup[k] + by }); }
         else if (e.code === 'ArrowUp') this.changeClub(-1);
         else if (e.code === 'ArrowDown') this.changeClub(1);
         else if (e.code === 'Space' || (e.code === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON')) { e.preventDefault(); this.stepUp(); }
@@ -678,12 +694,12 @@ export class Game {
       case 'plan': case 'swing':
         if (this.restAt && this.now > this.restAt) { this.hud.hideToast(); this.restAt = 0; }
         this.growPattern();
-        this.rig.address(b.pos, this.decision.aim, this.distance, this.putting);
+        this.rig.address(b.pos, this.decision.aim, this.distance, this.putting, !!this.setup);
         this.settle -= dt; this.rig.update(dt, this.settle > 0 ? 3.2 : 9, this.settle > 0 ? 3.8 : 12);
         this.swingClub(dt);
         break;
       case 'strike':
-        this.rig.address(b.pos, this.decision.aim, this.distance, this.putting); this.rig.update(dt, 9, 12);
+        this.rig.address(b.pos, this.decision.aim, this.distance, this.putting, !!this.setup); this.rig.update(dt, 9, 12);
         this.swingClub(dt);
         break;
       case 'flight': {
@@ -709,9 +725,9 @@ export class Game {
   private swingClub(dt: number): void {
     const ready = this.pending;
     if (ready && this.swung !== null) {
-      const contact = Golfer.impact(this.putting, this.reach), before = this.swung, whoosh = contact - 0.27;
+      const contact = Golfer.impact(this.putting, this.reach, this.short), before = this.swung, whoosh = contact - 0.27;
       this.swung += dt;
-      if (!this.putting && before < whoosh && this.swung >= whoosh) this.sound.whoosh(this.reach);
+      if (!this.putting && before < whoosh && this.swung >= whoosh) this.sound.whoosh(this.reach * (this.setup ? this.decision.type.speed * 0.8 : 1));
       if (this.swung >= contact) { this.pending = null; this.hit(ready); return; }
     }
     this.showGolfer(dt);
@@ -720,7 +736,7 @@ export class Game {
   private showGolfer(dt: number): void {
     const playing = this.state === 'plan' || this.state === 'swing' || this.state === 'strike', c = this.decision.club;
     if (!playing && this.swung !== null) this.swung += dt;
-    this.golfer.play(dt, c.id, c.loft, playing ? this.ball.pos : { ...this.shotStart, y: this.shotStart.y }, this.decision.aim, this.reach, this.swung, this.state === 'plan' ? 1 : 0);
+    this.golfer.play(dt, c.id, c.loft, playing ? this.ball.pos : { ...this.shotStart, y: this.shotStart.y }, this.decision.aim, this.reach, this.swung, this.state === 'plan' && !this.setup ? 1 : 0, this.short);
   }
   /** Long putts take a longer stroke. */
   private puttSwing(): number { return 0.35 + 0.65 * Math.min(1, this.distanceAtAddress / 18); }

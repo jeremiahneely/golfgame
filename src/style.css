@@ -45,6 +45,14 @@ input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2
 input[type=range]::-moz-range-track { height: 4px; border-radius: 2px; background: rgba(244, 243, 236, .32); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -10px; box-shadow: 0 1px 6px rgba(0, 0, 0, .35); border-radius: 50%; background: var(--ink); }
 input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: var(--ink); }
+/* A short shot's setup: the stance from above beside its four sliders */
+.setup { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 16px; align-items: center; }
+.stance { display: block; width: 124px; height: 168px; touch-action: none; cursor: grab; border-radius: 6px; background: rgba(169, 221, 140, .13); pointer-events: auto; }
+.stance path, .stance circle { stroke-linecap: round; stroke-linejoin: round; } .stance .line { fill: none; stroke: rgba(244, 243, 236, .5); stroke-width: 1.5; } .stance .toes { stroke: rgba(244, 243, 236, .3); stroke-width: 1.5; stroke-dasharray: 3 5; }
+.stance .shoe { fill: rgba(244, 243, 236, .34); } .stance .shaft { stroke: rgba(244, 243, 236, .75); stroke-width: 2.5; } .stance .blade { fill: var(--go); } .stance .ball { fill: #fff; } .stance .hands { fill: var(--ink); stroke: var(--night); stroke-width: 2; }
+.levers { display: grid; gap: 2px; } .levers label { gap: 0; } .levers input[type=range] { height: 26px; } .levers output { white-space: nowrap; }
+kbd { font: inherit; font-size: 12px; opacity: .7; margin-left: 8px; } @media (hover: none), (pointer: coarse) { kbd { display: none; } }
+.advice { margin: 0; font-size: 14px; line-height: 1.3; color: var(--dim); text-align: center; text-wrap: balance; }
 .plan .facts { justify-content: center; }
 .facts { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--dim); }
 .facts b { color: var(--ink); font-weight: 700; }
@@ -103,6 +111,7 @@ td:last-child, th:last-child { text-align: right; }
 }
 @media (max-height: 480px) {
   .plan { left: max(10px, env(safe-area-inset-left)); right: auto; bottom: 8px; margin: 0; width: min(400px, 46%); gap: 5px; padding: 8px 10px; max-height: calc(100% - 92px); overflow: auto; }
+  .setup { grid-template-columns: 78px minmax(0, 1fr); gap: 10px; } .stance { width: 78px; height: 106px; } .levers { gap: 0; } .levers input[type=range] { height: 18px; } .levers label { font-size: 13px; } .advice { display: none; }
   .toast { left: 150px; right: 244px; top: 10px; transform: none; width: auto; max-width: none; padding: 8px 12px; font-size: 14px; }
   .toast b { font-size: 18px; }
   .swing { left: auto; right: 12px; transform: none; width: 220px; height: calc(100% - 80px); }

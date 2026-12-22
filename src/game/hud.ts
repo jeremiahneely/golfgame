@@ -1,6 +1,7 @@
-import { CLUBS, PUTTER, type Lie, type ShotType } from '../physics/shot';
+import { CLUBS, PUTTER, SETUP_RANGE, type Lie, type Setup, type ShotType } from '../physics/shot';
 import { FOOT, YARD } from '../physics/types';
-import type { Decision } from './caddie';
+import type { Decision, Touch } from './caddie';
+import { StancePicture } from './stancePicture';
 import type { SwingPad } from './swing';
 import { arrows } from '../menu/parts';
 
@@ -9,7 +10,7 @@ const ICONS = {
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
 };
 export interface HudHandlers {
-  club(step: number): void; type(t: ShotType): void; shape(v: number): void; power(v: number): void; pace(v: number): void;
+  club(step: number): void; type(t: ShotType): void; shape(v: number): void; power(v: number): void; pace(v: number): void; setup(change: Partial<Setup>): void;
   nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; cart(): void;
 }
 
@@ -18,6 +19,7 @@ export class Hud {
   readonly root = document.getElementById('ui')!;
   private readonly $: Record<string, HTMLElement> = {};
   readonly stick = { x: 0, y: 0 };
+  private readonly stance: StancePicture;
 
   constructor(private readonly on: HudHandlers, pad: SwingPad) {
     this.root.innerHTML = `
@@ -36,6 +38,16 @@ export class Hud {
         <div class="clubrow"><button data-id="less" aria-label="Longer club">&lsaquo;</button><div><b data-id="club"></b><span class="num" data-id="carry"></span></div><button data-id="more" aria-label="Shorter club">&rsaquo;</button></div>
         <div class="facts num" data-id="facts"></div>
         <div class="chips" data-id="types"></div>
+        <div class="setup" data-id="setup" hidden>
+          <div data-id="stance"></div>
+          <div class="levers">
+            <label><span>Face<kbd>Q E</kbd><output data-id="faceout"></output></span><input type="range" id="face" min="${SETUP_RANGE.face[0]}" max="${SETUP_RANGE.face[1]}" step="1"></label>
+            <label><span>Ball<kbd>A D</kbd><output data-id="ballout"></output></span><input type="range" id="ball" min="${SETUP_RANGE.ball[0]}" max="${SETUP_RANGE.ball[1]}" step="0.5"></label>
+            <label><span>Hands<kbd>Z C</kbd><output data-id="handsout"></output></span><input type="range" id="hands" min="${SETUP_RANGE.hands[0]}" max="${SETUP_RANGE.hands[1]}" step="0.5"></label>
+            <label><span>Swing<kbd>S W</kbd><output class="num" data-id="lengthout"></output></span><input type="range" id="length" min="12" max="100" step="1"></label>
+          </div>
+        </div>
+        <p class="advice" data-id="advice" hidden></p>
         <div class="sliders" data-id="sliders">
           <label data-id="powerbox"><span>Length<output class="num" data-id="powerout"></output></span><input type="range" id="power" min="30" max="100" step="1"></label>
           <label data-id="shapebox"><span>Shape<output data-id="shapeout"></output></span><input type="range" id="shape" min="-2" max="2" step="1"></label>
@@ -57,6 +69,8 @@ export class Hud {
     this.hold('left', () => on.nudge(-1)); this.hold('right', () => on.nudge(1));
     const slide = (id: string, f: (v: number) => void) => this.input(id).addEventListener('input', (e) => f(Number((e.target as HTMLInputElement).value)));
     slide('power', (v) => on.power(v / 100)); slide('shape', on.shape); slide('pace', on.pace);
+    slide('length', (v) => on.power(v / 100)); for (const k of ['face', 'ball', 'hands'] as const) slide(k, (v) => on.setup({ [k]: v }));
+    this.stance = new StancePicture(on.setup); this.$.stance.append(this.stance.element);
     this.$.modal.addEventListener('keydown', (e) => { arrows(this.$.modal, e); });
     this.bindStick();
   }
@@ -113,15 +127,17 @@ export class Hud {
     t.style.left = `${left}px`; t.style.top = `${Math.max(120, Math.min(innerHeight * 0.6, y))}px`;
   }
 
-  plan(d: Decision, lie: Lie, types: ShotType[], carry: number, facts: { label: string; value: string }[], paceRange: [number, number]): void {
+  plan(d: Decision, lie: Lie, types: ShotType[], carry: number, facts: { label: string; value: string }[], paceRange: [number, number], touch: Touch | null, advice: string): void {
     const putt = d.club === PUTTER;
     this.$.club.textContent = d.club.name;
-    this.$.carry.textContent = putt ? `Level roll ${(d.pace / FOOT).toFixed(0)} ft` : `Carries ${Math.round(carry / YARD)} yd in still air`;
+    this.$.carry.textContent = touch ? `Flies ${Math.round(touch.carry / YARD)} yd, rolls ${Math.round(touch.roll / YARD)} on the level` : putt ? `Level roll ${(d.pace / FOOT).toFixed(0)} ft` : `Carries ${Math.round(carry / YARD)} yd in still air`;
     (this.$.less as HTMLButtonElement).disabled = d.club === CLUBS[0]; (this.$.more as HTMLButtonElement).disabled = putt;
     this.$.facts.replaceChildren(...[{ label: 'Lie', value: lie.label }, ...facts].map((f) => { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = f.value; s.append(`${f.label} `, b); return s; }));
     this.$.types.hidden = putt;
     this.$.types.replaceChildren(...types.map((t) => { const b = document.createElement('button'); b.textContent = t.name; b.title = t.hint; b.setAttribute('aria-pressed', String(t === d.type)); b.onclick = () => this.on.type(t); return b; }));
     this.$.powerbox.hidden = this.$.shapebox.hidden = putt; this.$.pacebox.hidden = !putt;
+    this.$.setup.hidden = !touch; this.$.sliders.hidden = !!touch; this.$.advice.hidden = !touch || !advice; this.$.advice.textContent = advice;
+    if (touch) this.setup(d);
     this.$.sliders.classList.toggle('one', putt);
     this.input('power').value = String(Math.round(d.power * 100)); this.$.powerout.textContent = `${Math.round(d.power * 100)}%`;
     this.input('shape').value = String(d.shape); this.$.shapeout.textContent = ['Big draw', 'Draw', 'Straight', 'Fade', 'Big fade'][d.shape + 2];
@@ -129,6 +145,14 @@ export class Hud {
     const [lo, hi] = paceRange;
     this.input('pace').value = String(Math.round(((Math.sqrt(d.pace) - Math.sqrt(lo)) / (Math.sqrt(hi) - Math.sqrt(lo))) * 1000));
     const feet = d.pace / FOOT; this.$.paceout.textContent = feet < 20 ? `${feet.toFixed(1)} ft` : `${feet.toFixed(0)} ft`;
+  }
+
+  private setup(d: Decision): void {
+    const s = d.setup ?? d.type.setup!, inches = (v: number, ahead: string, behind: string, level: string) => (v ? `${String(Math.abs(v)).replace('0.5', '½').replace('.5', '½')} in ${v > 0 ? ahead : behind}` : level);
+    this.stance.show(s); for (const k of ['face', 'ball', 'hands'] as const) this.input(k).value = String(s[k]);
+    this.$.faceout.textContent = s.face ? `${Math.abs(s.face)}° ${s.face > 0 ? 'open' : 'shut'}` : 'Square';
+    this.$.ballout.textContent = inches(s.ball, 'forward', 'back', 'Middle'); this.$.handsout.textContent = inches(s.hands, 'ahead', 'behind', 'Normal');
+    this.input('length').value = String(Math.round(d.power * 100)); this.$.lengthout.textContent = `${Math.round(d.power * 100)}%`;
   }
 
   swingHint(text: string): void { this.$.swinghint.textContent = text; }
