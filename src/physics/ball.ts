@@ -8,6 +8,7 @@ export type BallEvent =
   | { kind: 'bounce'; surface: SurfaceId; speed: number }
   | { kind: 'tree'; part: 'trunk' | 'leaves'; speed: number }
   | { kind: 'wall'; speed: number }
+  | { kind: 'grass'; speed: number }
   | { kind: 'pin'; speed: number }
   | { kind: 'lip'; speed: number }
   | { kind: 'splash' }
@@ -44,6 +45,8 @@ const SURFACES: Record<SurfaceId, SurfaceProps> = {
   rough: { roll: 4.6, bounce: 0.55, give: 1.3, friction: 0.55 },
   straw: { roll: 2.6, bounce: 0.7, give: 1.1, friction: 0.45 },
   native: { roll: 4.2, bounce: 0.75, give: 1.15, friction: 0.5 },
+  // Stems as thick as straw, standing knee to waist deep: a ball drops in and stays.
+  prairie: { roll: 13, bounce: 0.3, give: 1.5, friction: 0.7 },
   waste: { roll: 3, bounce: 0.72, give: 1.15, friction: 0.55 },
   path: { roll: 0.7, bounce: 1.35, give: 0.15, friction: 0.35 },
   roof: { roll: 1.2, bounce: 1, give: 0.2, friction: 0.5 },
@@ -81,6 +84,9 @@ export class BallSim {
   private stillTime = 0;
   private ticks = 0;
   private leafDistance = 0;
+  /** Where the shot started, and whether the ball is brushing through tall grass. */
+  private readonly from: V3 = { x: 0, y: 0, z: 0 };
+  private brushing = false;
 
   private readonly aero: number;
 
@@ -100,7 +106,7 @@ export class BallSim {
     set(this.vel, vel.x, vel.y, vel.z);
     set(this.spin, spin.x, spin.y, spin.z);
     this.mode = onGround ? 'ground' : 'air';
-    this.time = 0; this.stillTime = 0; this.firstLanding = null;
+    this.time = 0; this.stillTime = 0; this.firstLanding = null; this.brushing = false; set(this.from, this.pos.x, this.pos.y, this.pos.z);
     this.apex = this.pos.y;
     set(this.lastDry, this.pos.x, this.pos.y, this.pos.z);
   }
@@ -182,7 +188,7 @@ export class BallSim {
     w.x *= decay; w.y *= decay; w.z *= decay;
     if (p.y > this.apex) this.apex = p.y;
 
-    this.hitTrees(dt);
+    this.hitTrees(dt); this.hitGrass(dt, ground);
     // Remember where the ball last crossed dry land, for taking a drop.
     if ((this.ticks++ & 7) === 0 && this.under(p.x, p.z) !== 'water') set(this.lastDry, p.x, ground, p.z);
 
@@ -199,6 +205,16 @@ export class BallSim {
     }
     p.y = floor;
     this.bounce(surface);
+  }
+
+  /** Tall stems take speed off a ball for every metre it cuts through them. The lie already allows for the grass it starts in. */
+  private hitGrass(dt: number, ground: number): void {
+    const p = this.pos, deep = this.world.tall?.(p.x, p.z) ?? 0, up = p.y - ground;
+    if (deep < 0.1 || up > deep || Math.hypot(p.x - this.from.x, p.z - this.from.z) < 2.5) { this.brushing = false; return; }
+    const speed = this.speed; if (!this.brushing) { this.brushing = true; if (speed > 4) this.onEvent?.({ kind: 'grass', speed }); }
+    // Stems are dense at the foot and thin out toward the seed heads.
+    const v = this.vel, keep = Math.exp(-1.1 * (1 - 0.75 * (up / deep)) * speed * dt);
+    v.x *= keep; v.y *= keep; v.z *= keep; this.damp(keep);
   }
 
   private readonly acc: V3 = { x: 0, y: 0, z: 0 };

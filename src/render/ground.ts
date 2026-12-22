@@ -8,15 +8,27 @@ import { smoothstep } from '../course/shapes';
 import type { Assets } from './assets';
 import { MARKS_GLSL } from './marks';
 
+/** Height in metres of the tallest prairie grass the shaders can be told of. */
+export const TALL = 1.6;
+
 /** Shared by the terrain and the grass blades, so blades grow out of matching turf. */
 export const GROUND_GLSL = /* glsl */`
 uniform sampler2D uFieldA, uNoise;
-// Layer 0: tee, dry grass, needles, tree shade. Layer 1: desert, path, tarmac, spare.
+// Layer 0: tee, dry grass, needles, tree shade. Layer 1: desert, path, tarmac, height of prairie grass.
 uniform highp sampler2DArray uFieldB;
 uniform vec4 uArea;
 vec2 fieldUv(vec2 p) { return (p - uArea.xy) * uArea.zw; }
-struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac; };
+struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie; };
 vec3 lin(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
+// Prairie: metres at full scale, how far gusts have travelled with where the tufts end, and the wind's direction and strength.
+const float PRAIRIE_TALL = ${TALL.toFixed(2)}; uniform vec4 uGust, uWind;
+/** Drifts of straw, rust and olive, greener where the grass is lush. n1, n2 and n3 are the noise of turfAt. */
+vec3 prairieColor(float deep, vec4 n1, vec4 n2, vec4 n3) {
+  vec3 c = mix(lin(104., 116., 56.), lin(164., 146., 88.), smoothstep(0.34, 0.66, n1.r * 0.45 + n2.b * 0.55));
+  c = mix(c, lin(146., 98., 66.), smoothstep(0.5, 0.74, n2.r * 0.6 + n1.a * 0.4) * 0.6);
+  c = mix(c, lin(88., 106., 52.), smoothstep(0.75, 1.15, deep + (n2.g - 0.5) * 0.3) * 0.65);
+  return c * (0.82 + 0.36 * n3.r);
+}
 Turf turfAt(vec2 p) {
   vec2 uv = fieldUv(p);
   vec4 a = texture2D(uFieldA, uv), b = texture(uFieldB, vec3(uv, 0.0)), g = texture(uFieldB, vec3(uv, 1.0));
@@ -64,6 +76,8 @@ Turf turfAt(vec2 p) {
   t.nap = vec2(0.0, 1.0) * (stripe * 2.0 - 1.0) * 0.8 + vec2(0.574, -0.819) * smoothstep(-0.15, 0.15, weave) * 0.45;
   t.nap = mix(t.nap * fair, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
   t.nap = mix(t.nap, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.45 + vec2(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.45, t.green) * (1.0 - t.sand);
+  float deep = g.a * PRAIRIE_TALL; t.prairie = smoothstep(0.1, 0.32, deep + wob * 0.22) * step(0.004, deep);
+  if (t.prairie > 0.0) c = mix(c, prairieColor(deep, n1, n2, n3), t.prairie);
   t.color = c;
   return t;
 }
@@ -86,7 +100,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
   const cover = new Uint8Array(n * 8), shade = distantShade(course, sun);
   for (let i = 0; i < n; i++) {
     cover[i * 4] = Math.max(0, Math.min(255, (f.tee.get(i) / 8 + 0.5) * 255)); cover[i * 4 + 1] = f.dry.get(i) * 255; cover[i * 4 + 2] = f.duff.get(i) * 255; cover[i * 4 + 3] = shade[i];
-    const k = (n + i) * 4; cover[k] = f.waste.get(i) * 255; cover[k + 1] = Math.max(0, Math.min(255, (f.path.get(i) / 6 + 0.5) * 255)); cover[k + 2] = f.tarmac.get(i) * 255;
+    const k = (n + i) * 4; cover[k] = f.waste.get(i) * 255; cover[k + 1] = Math.max(0, Math.min(255, (f.path.get(i) / 6 + 0.5) * 255)); cover[k + 2] = f.tarmac.get(i) * 255; if (course.prairie) cover[k + 3] = Math.min(255, (course.prairie.get(i) / TALL) * 255);
   }
   const layers = new DataArrayTexture(cover, h.nx, h.nz, 2); layers.minFilter = layers.magFilter = LinearFilter; layers.needsUpdate = true;
   const half = new Uint16Array(n);
@@ -102,6 +116,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uArea: { value: new Vector4(h.minX - h.cell / 2, h.minZ - h.cell / 2, sx, sz) },
     uPin: { value: new Vector2(course.pin.x, course.pin.z) },
     uPlain: { value: 0 },
+    uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
   };
 }
 
@@ -212,6 +227,11 @@ grain = mix(grain, pow(max(grain, 0.0), vec3(1.7)), trim * (1.0 - mid) * 0.85);
 vec3 c = turf.color * mix(vec3(1.0), grain, mix(1.0, 0.75, far));
 c *= napLight(turf.nap, normalize(cameraPosition - vGround));
 c = mix(c, c * vec3(1.28, 1.06, 0.82), smoothstep(0.1, 0.5, (t2.r - 0.5) + (t1.a - 0.5) * 0.6) * mix(0.55, 0.16, trim) * (1.0 - bare));
+if (WHEN(turf.prairie > 0.0)) {
+  // Thatch in the shade between the tufts close by. Where tufts are no longer drawn, the canopy itself, rippling with the gusts.
+  float open = smoothstep(8.0, uGust.w * 0.75, dist), gust = read(uNoise, p - uGust.xy, 47.0).r;
+  c *= mix(1.0, mix(0.4, 1.0 + (t2.g - 0.5) * 0.9 + (t1.r - 0.5) * 0.5 + (gust - 0.5) * 0.9 * uWind.z, open), turf.prairie);
+}
 vec4 earth = vec4(0.5);
 if (WHEN(bare + turf.duff + mk.g > 0.0)) earth = read(uEarth, p, 1.7);
 // Desert floor: gravel over sand, with darker crust in the hollows.

@@ -95,7 +95,7 @@ export class Sound {
     if (surface === 'sand') { this.play('blast', { gain: 0.95 * k, at }); this.play('wedge', { gain: 0.25 * k, at }); return; }
     const kind = id === 'dr' ? 'driver' : id === '3w' || id === '5w' || id === 'hy' ? 'wood' : ['pw', 'gw', 'sw', 'lw'].includes(id) ? 'wedge' : 'iron';
     this.play(kind, { gain: 1.15 * k * (0.75 + 0.25 * flush), rate: 0.93 + 0.07 * flush, at });
-    if (surface === 'rough' || surface === 'straw' || surface === 'native') this.play('step-rough', { gain: 0.7 * k, rate: 0.9, at });
+    if (surface === 'rough' || surface === 'straw' || surface === 'native' || surface === 'prairie') this.play('step-rough', { gain: 0.7 * k, rate: 0.9, at });
   }
   whoosh(back: number): void { this.play('whoosh', { gain: 0.1 + 0.8 * back ** 2.2, rate: 0.72 + 0.28 * back }); }
   putt(speed: number, at: { x: number; z: number }): void { this.play('putt', { gain: 0.22 + Math.min(0.6, speed * 0.1), at }); }
@@ -105,13 +105,15 @@ export class Sound {
     this.play(name, { gain: 1.5 * k, rate: 1.12 - 0.15 * k, at });
   }
   leaves(at: { x: number; z: number }): void { this.play('leaves', { gain: 1.6, rate: 0.9 + Math.random() * 0.2, at }); }
+  /** A ball cutting through tall grass. */
+  brush(speed: number, at: { x: number; z: number }): void { this.play('step-rough', { gain: 0.5 + Math.min(1, speed / 30), rate: 1.25, at }); this.play('leaves', { gain: 0.5, rate: 1.3, at }); }
   trunk(at: { x: number; z: number }): void { this.play('trunk', { gain: 2, rate: 0.92 + Math.random() * 0.16, at }); }
   splash(at: { x: number; z: number }): void { this.play('splash', { gain: 2, at }); }
   pin(at: { x: number; z: number }): void { this.play('pin', { gain: 1, at }); }
   cup(at: { x: number; z: number }): void { this.play('cup', { gain: 1.1, at }); }
   private foot = 1;
   step(surface: SurfaceId, run: boolean): void {
-    const name = surface === 'sand' ? 'step-sand' : surface === 'rough' || surface === 'straw' || surface === 'native' ? 'step-rough' : 'step-turf';
+    const name = surface === 'sand' ? 'step-sand' : surface === 'rough' || surface === 'straw' || surface === 'native' || surface === 'prairie' ? 'step-rough' : 'step-turf';
     // Left and right feet sit a little apart, and no two steps land equally hard.
     this.foot = -this.foot;
     this.play(name, { gain: (name === 'step-turf' ? 0.13 : 0.17) * (run ? 1.6 : 1) * (0.75 + Math.random() * 0.5), rate: (run ? 1.12 : 1) * (0.92 + Math.random() * 0.16), pan: this.foot * 0.07 });

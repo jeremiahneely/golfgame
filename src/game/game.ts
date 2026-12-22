@@ -36,7 +36,7 @@ export interface Shell { signal: AbortSignal; options: Options; display: Display
 export type Start = 'round' | 'hole' | 'practice' | Round;
 interface ShotRecord { club: string; from: string; result: string; gained: number }
 
-const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', waste: 'desert', path: 'cart path', roof: 'roof', water: 'water' };
+const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', prairie: 'prairie grass', waste: 'desert', path: 'cart path', roof: 'roof', water: 'water' };
 const SAMPLES = 34;
 /** Keys that work a short shot's setup, and how far one press moves it. */
 const LEVERS: Record<string, [keyof Setup | 'power', number]> = { KeyQ: ['face', -3], KeyE: ['face', 3], KeyA: ['ball', -0.5], KeyD: ['ball', 0.5], KeyZ: ['hands', -0.5], KeyC: ['hands', 0.5], KeyS: ['power', -0.02], KeyW: ['power', 0.02] };
@@ -138,7 +138,7 @@ export class Game {
 
   private startSingle(): void {
     const o = this.options;
-    this.round = null; this.setWind(rollWind(o.wind, this.course.data.heading, this.random), this.stimp(10), 0.5); this.caddie.player = playerBy(o.player);
+    this.round = null; this.setWind(rollWind(o.wind, this.course.data.heading, this.random, this.course.data.windFrom), this.stimp(10), 0.5); this.caddie.player = playerBy(o.player);
     this.startHole(o.hole, o.pin);
   }
   private startRound(): void { this.resume(this.newRound()); }
@@ -146,7 +146,7 @@ export class Game {
     const o = this.options, day = DAYS[o.day], turn = (this.random() * day.pins.length) | 0;
     this.scars.clear();
     saveRound(this.course.data.id, null);
-    return { player: o.player, part: o.part, tee: o.tee, day: o.day, pins: holesOf(this.course.holes, o.part).map((_, i) => day.pins[(i + turn) % day.pins.length]), scores: [], ...rollWind(day.wind, this.course.data.heading, this.random) };
+    return { player: o.player, part: o.part, tee: o.tee, day: o.day, pins: holesOf(this.course.holes, o.part).map((_, i) => day.pins[(i + turn) % day.pins.length]), scores: [], ...rollWind(day.wind, this.course.data.heading, this.random, this.course.data.windFrom) };
   }
   private resume(r: Round): void {
     this.round = r; this.setWind(r, this.stimp(DAYS[r.day].stimp), DAYS[r.day].firmness); this.caddie.player = playerBy(r.player);
@@ -156,7 +156,7 @@ export class Game {
 
   private startPractice(): void {
     const o = this.options;
-    this.round = null; this.setWind(rollWind(o.wind, this.course.data.heading, this.random), this.stimp(10), 0.5); this.caddie.player = playerBy(o.player);
+    this.round = null; this.setWind(rollWind(o.wind, this.course.data.heading, this.random, this.course.data.windFrom), this.stimp(10), 0.5); this.caddie.player = playerBy(o.player);
     this.practise(o.area);
     this.hud.close(); this.hud.hideToast(); this.hud.chrome(true);
     this.startPlan(true); this.introduce(); this.rig.cut(); this.golfer.cut(); this.explorer.park(this.ball.pos, this.aim);
@@ -446,6 +446,7 @@ export class Game {
       case 'bounce': this.sound.bounce(e.speed, e.surface, at); this.scars.bounce(this.ball.pos, this.ball.vel, e.speed, e.surface); break;
       case 'tree': if (e.part === 'trunk') this.sound.trunk(at); else this.sound.leaves(at); break;
       case 'wall': this.sound.trunk(at); break;
+      case 'grass': this.sound.brush(e.speed, at); break;
       case 'pin': this.sound.pin(at); break;
       case 'lip': if (e.speed > 0.3) this.sound.pin(at); break;
       case 'splash': this.sound.splash(at); this.view.water.splash(this.ball.pos.x, this.ball.pos.z, this.view.time); break;
@@ -490,6 +491,7 @@ export class Game {
     const mode = this.ball.mode;
     if (mode === 'holed') { this.showScore(); return; }
     if (mode === 'water' || mode === 'ob') { this.showPenalty(mode); return; }
+    if (this.lie.surface === 'prairie' && this.lie.quality === 'buried') { this.showUnplayable(); return; }
     this.goToBall();
   }
   private goToBall(): void {
@@ -515,6 +517,29 @@ export class Game {
       if (c.fields.water.bilinear(x, z) < -1.8 && Math.hypot(x - pin.x, z - pin.z) >= limit - 0.2 && c.surface(x, z) !== 'sand') return { x, z };
     }
     return this.shotStart;
+  }
+
+  /** The first mown ground going straight back from the hole, or beside the ball within two club lengths, which is allowed to be no nearer. */
+  private clearSpot(): { by: Spot | null; back: Spot | null } {
+    const c = this.course, b = this.ball.pos, pin = c.pin, d = Math.hypot(b.x - pin.x, b.z - pin.z) || 1, ux = (b.x - pin.x) / d, uz = (b.z - pin.z) / d;
+    const good = (x: number, z: number) => ['rough', 'fairway', 'native', 'tee'].includes(c.surface(x, z)) && !c.outOfBounds(x, z) && c.fields.water.bilinear(x, z) < -1 && !c.structures.near(x, z) && !c.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.trunkRadius + 0.6);
+    let by: Spot | null = null, back: Spot | null = null;
+    for (let r = 0.4; r <= 2.3 && !by; r += 0.3) for (let a = 0; a < 24; a++) { const x = b.x + Math.cos((a / 24) * 2 * Math.PI) * r, z = b.z + Math.sin((a / 24) * 2 * Math.PI) * r; if (good(x, z) && Math.hypot(x - pin.x, z - pin.z) >= d) { by = { x, z }; break; } }
+    for (let r = 1; r < 160 && !back; r += 0.5) if (good(b.x + ux * r, b.z + uz * r)) back = { x: b.x + ux * r, z: b.z + uz * r };
+    return { by, back };
+  }
+  /** Deep in tall grass: hack it out, or pay a stroke for a better place. */
+  private showUnplayable(): void {
+    const s = this.shotStart, pin = this.course.pin, yd = (p: Spot) => Math.round(Math.hypot(pin.x - p.x, pin.z - p.z) / YARD), { by, back } = this.clearSpot(), cost = `playing stroke ${this.strokes + 2}`;
+    const drop = (p: Spot, surface: SurfaceId) => {
+      this.hud.close(); this.strokes++; this.records[this.records.length - 1].gained -= 1;
+      this.ball = new BallSim(this.course, this.cond); this.ball.place(p.x, p.z, p.y); this.lie = { ...judgeLie(surface, 0, () => 0.6), ...(surface === 'tee' ? {} : { label: `Dropped in the ${SURFACE_NAMES[surface]}` }) }; this.goToBall();
+    };
+    const at = (p: Spot) => this.course.surface(p.x, p.z), choices: Choice[] = [{ label: 'Play it as it lies', hint: `${yd(this.ball.pos)} yards left. Expect to lose ${this.lie.speed < 0.5 ? 'more than half' : 'about 40%'} of the distance.`, go: true, act: () => { this.hud.close(); this.goToBall(); } }];
+    if (by) choices.push({ label: 'Drop beside it', hint: `${yd(by)} yards left, ${cost}`, act: () => drop(by, at(by)) });
+    else if (back) choices.push({ label: 'Drop back in line with the hole', hint: `${yd(back)} yards left from the ${SURFACE_NAMES[at(back)]}, ${cost}`, act: () => drop(back, at(back)) });
+    choices.push({ label: 'Go back and replay the shot', hint: `${yd(s)} yards left, ${cost}`, act: () => drop(s, s.surface) });
+    this.hud.dialog([el('h2', this.lie.label), el('p', 'A drop costs one penalty stroke.'), buttons(choices, 'stack')]);
   }
 
   private showPenalty(mode: 'water' | 'ob'): void {

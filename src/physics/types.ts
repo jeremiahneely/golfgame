@@ -4,7 +4,7 @@
  */
 export interface V3 { x: number; y: number; z: number }
 
-export type SurfaceId = 'tee' | 'green' | 'fringe' | 'fairway' | 'rough' | 'sand' | 'straw' | 'native' | 'waste' | 'path' | 'roof' | 'water';
+export type SurfaceId = 'tee' | 'green' | 'fringe' | 'fairway' | 'rough' | 'sand' | 'straw' | 'native' | 'prairie' | 'waste' | 'path' | 'roof' | 'water';
 
 export interface TreeCollider {
   x: number; z: number; base: number;
@@ -29,6 +29,8 @@ export interface World {
   pin: { x: number; z: number };
   treesNear(x: number, z: number): readonly TreeCollider[];
   outOfBounds(x: number, z: number): boolean;
+  /** Depth of tall grass in metres, where the course has any. */
+  tall?(x: number, z: number): number;
   /** Buildings, bridges and tunnels, where the course has any. */
   /** Ruts that a rolling ball feels. */
   wear?: { tilt(x: number, z: number, out: { x: number; z: number }): void };

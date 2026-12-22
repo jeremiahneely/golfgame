@@ -1,0 +1,10 @@
+{
+  "id": "prairie-dunes",
+  "name": "Prairie Dunes",
+  "place": "Hutchinson, Kansas",
+  "blurb": "Eighteen holes in sand dunes and waist-high prairie grass, where the wind never rests.",
+  "holes": 18,
+  "par": 70,
+  "yards": 6930,
+  "order": 6
+}
