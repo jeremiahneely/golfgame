@@ -99,6 +99,7 @@ def ground(crossings, bank):
         t, off, l = _along(x, y, a, b); d = (np.array(b, float) - a) / l
         def at(s): return nd.map_coordinates(D0, [N - (a[1] + d[1] * s - d[0] * off) - .5, a[0] + d[0] * s + d[1] * off - W - .5], order=1, mode='nearest')
         D0 = nd.gaussian_filter(bare_ground(), .8); inside = (t > 0) & (t < l) & (np.abs(off) < half)
+        if half < 5: off = off * np.clip(1 - np.minimum(t, l - t) / 4, 0, 1)  # a tunnel's floor is flat from side to side
         D = np.where(inside, at(-.5) + (at(l + .5) - at(-.5)) * np.clip(t / l, 0, 1), D)
     return D.astype(np.float32)
 

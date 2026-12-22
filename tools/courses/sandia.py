@@ -23,7 +23,7 @@ CROSSINGS = [
     dict(name='Rainbow Road, in', spot=(357259, 3896736), road=(.01, 1), cart=(.993, -.12), span=(-19, 0, 14.5), top=(1626.92, 1626.86, 1626.75), across=(-5.2, 6.2)),
     dict(name='Hummingbird Road, west', spot=(356844, 3896890), road=(-.14, .99), cart=(.993, .12), span=(-25, -5, 14.5), top=(1612.85, 1613.0, 1612.8), across=(-6.5, 8.7)),
     dict(name='Hummingbird Road, east', spot=(357984, 3896821), road=(.15, .99), cart=(.998, .06), span=(-7, 0, 19), top=(1650.33, 1650.33, 1650.0), across=(-8, 10.5), tunnel=5, lane=9),
-    dict(name='Jaral Canyon Road', spot=(357006, 3897524.5), road=(-.23, .97), cart=(.985, .17), span=(-6, 0, 6), top=(1613.74, 1613.7, 1613.65), across=(-9.5, 9.5), tunnel=5, lane=9, wings=9),
+    dict(name='Jaral Canyon Road', spot=(357006, 3897524.5), road=(-.23, .97), cart=(.969, .245), span=(-6, 0, 6), top=(1613.74, 1613.7, 1613.65), across=(-9.5, 9.5), tunnel=5, lane=9, wings=9),
 ]
 # Jaral Canyon Road comes down off the hill and runs north on a bank.
 BANK = dict(line=[(357021, 3897461), (357009.5, 3897510), (357002.8, 3897538), (356986, 3897618)], top=[1614.0, 1613.7, 1613.55, 1609.3], half=9.8)
@@ -35,16 +35,16 @@ def _decks(zero):
         road, cart = _unit(c['road']), _unit(c['cart']); (a, b) = c['across']; mid = step(c['spot'], cart, (a + b) / 2)
         line = [utm(*step(mid, road, s)) for s in c['span']]; top = [round(t - zero + .03, 2) for t in c['top']]
         if 'tunnel' not in c: out.append(dict(line=line, width=b - a, top=top, thick=.8, kind='road', rail=.85)); continue
-        # The road is narrower than the bank it crosses, so it lies as a strip on a wider masonry deck.
+        # The road is narrower than the bank it crosses, so it lies as a strip on a wider plastered deck.
         way = dict(line=[utm(*step(c['spot'], cart, a)), utm(*step(c['spot'], cart, b))], width=c['tunnel'])
-        out += [dict(line=line, width=b - a, top=top, thick=.6, kind='stone', rail=.7, passage=way), dict(line=line, width=c['lane'], top=[round(t + .05, 2) for t in top], thick=.05, kind='road')]
+        out += [dict(line=line, width=b - a, top=top, thick=.6, kind='cart', rail=1, passage=way), dict(line=line, width=c['lane'], top=[round(t + .05, 2) for t in top], thick=.05, kind='road')]
     return out
 
 def dem(w, s, e, n):
     cuts = []
     for c in CROSSINGS:
         cart = _unit(c['cart']); a, b = c['across']; a -= c.get('wings', 0); b += c.get('wings', 0)  # the way in is dug through the foot of the bank
-        cuts.append(((step(c['spot'], cart, a - .5), step(c['spot'], cart, b + .5)), c.get('tunnel', 0) / 2 + 1.2 if 'tunnel' in c else 27))
+        cuts.append(((step(c['spot'], cart, a - .5), step(c['spot'], cart, b + .5)), c.get('tunnel', 0) / 2 + 2.4 if 'tunnel' in c else 27))
     D = survey.ground(cuts, BANK); r, k = int(survey.N - n), int(w - survey.W)
     return D[r:r + int(n - s), k:k + int(e - w)]
 
@@ -80,11 +80,14 @@ COURSE = dict(
     extent=(-912, 981, -699, 720), cell=1.5,
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_Albuquerque_2010/'],
     sentinel='13/S/CU', aerial='NM_Alameda_20230714',
-    lots=True,
+    lots=True, paths_in=True,
     teeNames=['Professional', 'Championship', 'Club', 'Resort', 'Forward'],
     min_tree=99,  # none from the lidar, which is older than most of the planting
     decks=_decks(ZERO), buildings=BUILDINGS, trees=TREES, shrubs=SHRUBS,
-    add=dict(water=[[utm(356600 + (800 + x) / 2, 3898050 - (1000 + y) / 2) for x, y in ((1045, 705), (1073, 700), (1081, 740), (1064, 795), (1052, 843), (1022, 850), (1012, 812), (1030, 752))]]),
+    add=dict(water=[[utm(356600 + (800 + x) / 2, 3898050 - (1000 + y) / 2) for x, y in ((1045, 705), (1073, 700), (1081, 740), (1064, 795), (1052, 843), (1022, 850), (1012, 812), (1030, 752))],
+        # Two pools on the channel the lidar shows running from the 18th's pond to the hotel's.
+        [(-35.2, 158.2), (-34.8, 161.4), (-40, 162.6), (-46, 162.2), (-50.5, 161.6), (-50.6, 159), (-45, 158), (-40, 157.4)],
+        [(-54, 158.6), (-53.8, 161.8), (-60, 163), (-66, 162.4), (-71, 160.6), (-71.6, 157.8), (-65, 157), (-59, 157.4)]]),
     drop=dict(building=[utm(*p) for p in resort.REPLACED]),
     credits='Elevation: USGS 3DEP lidar (2010). Trees and turf: USGS aerial photograph (2023) and modified Copernicus Sentinel data 2025-2026. Course outlines, roads and buildings: © OpenStreetMap contributors, Overture Maps Foundation. Horizon: Terrain Tiles, AWS.',
 )

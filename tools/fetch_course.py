@@ -190,6 +190,15 @@ if not carried.is_empty:
     cut = [(p, shapely.LineString(p['line']).difference(carried)) if p['kind'] == 'road' else (p, shapely.LineString(p['line'])) for p in paths]
     paths = [{**p, 'line': [[round(a, 2), round(b, 2)] for a, b in q.coords]} for p, g in cut for q in getattr(g, 'geoms', [g]) if q.geom_type == 'LineString' and q.length > 1]
 for p in COURSE.get('paths', []): paths.append(dict(line=[[round(a, 2), round(b, 2)] for a, b in place(p['line'])], width=p.get('width', 2.4), kind=p.get('kind', 'cart')))
+if COURSE.get('paths_in'):  # a cart stops at the out-of-bounds edge, so the edge steps round any cart path that leaves the property
+    verge = shapely.union_all([shapely.LineString(p['line']).buffer(10) for p in paths if p['kind'] == 'cart'])
+    joined = property_.union(verge).intersection(extent); joined = max(getattr(joined, 'geoms', [joined]), key=lambda p: p.area).simplify(.5)
+    edge = list(joined.exterior.coords)[:-1]
+    for ring in joined.interiors:  # land the paths ring stays out: the one outline runs in to it along a slit of no width, round it and back
+        if shapely.Polygon(ring).area < 2000: continue
+        hole = list(ring.coords)[:-1]; i, j = min(((i, j) for i in range(len(edge)) for j in range(len(hole))), key=lambda k: math.dist(edge[k[0]], hole[k[1]]))
+        edge = edge[:i + 1] + hole[j:] + hole[:j + 1] + edge[i:]
+    property_ = shapely.Polygon(edge)
 
 # ---------------------------------------------------------------- holes
 def mapped(kind, at):

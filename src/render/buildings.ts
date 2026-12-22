@@ -184,7 +184,9 @@ function span(f: Faces, course: Course, d: DeckData): void {
   const lining = new Color('#a39a89');
   for (const s of [room, -room]) {
     let last: { p: P3; y: number } | null = null;
-    for (let t = -d.width; t <= l + d.width; t += 0.25) {
+    // Fine steps, so the wall reaches the face of the deck with no gap to see through.
+    const under = (t: number) => deck.top(ax + fx * t - fz * s, az + fz * t + fx * s) !== null;
+    for (let t = -d.width; t <= l + d.width; t += under(t) === under(t + 0.25) ? 0.25 : 0.02) {
       const x = ax + fx * t - fz * s, z = az + fz * t + fx * s, h = deck.top(x, z);
       if (h === null) { last = null; continue; }
       const now = { p: [x, course.height(x, z) - 0.6, z] as P3, y: h - d.thick + 0.02 };
