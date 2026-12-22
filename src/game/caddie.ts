@@ -4,7 +4,8 @@ import {
   CLUBS, PERFECT, PUTTER, SHOT_TYPES, judgeLie, launchConditions, puttLaunch, puttSpeed, randomExecution, runToRest,
   type Club, type Execution, type Lie, type ShotPlan, type ShotType,
 } from '../physics/shot';
-import { YARD, gaussian, rng, type Conditions, type V3, type World } from '../physics/types';
+import { SCRATCH, type Player } from '../physics/player';
+import { FOOT, YARD, gaussian, rng, type Conditions, type V3, type World } from '../physics/types';
 
 /** The player's choices for the next shot. */
 export interface Decision {
@@ -18,7 +19,7 @@ export interface Decision {
   pace: number;
 }
 export interface Outcome { carry: V3; end: V3; mode: BallMode }
-export interface Spot { x: number; z: number }
+export interface Spot { x: number; z: number; y?: number }
 
 const FLAT: World = {
   height: () => 0, gradient: (_x, _z, o) => { o.x = 0; o.z = 0; }, surface: () => 'fairway', waterLevel: () => -1e3,
@@ -27,7 +28,10 @@ const FLAT: World = {
 
 export class Caddie {
   private readonly chart = new Map<string, number>();
-  constructor(private readonly course: Course, public cond: Conditions) {}
+  constructor(private readonly course: Course, public cond: Conditions, private who: Player = SCRATCH) {}
+
+  get player(): Player { return this.who; }
+  set player(p: Player) { if (p !== this.who) { this.who = p; this.chart.clear(); } }
 
   get still(): Conditions { return { ...this.cond, windX: 0, windZ: 0 }; }
 
@@ -36,7 +40,7 @@ export class Caddie {
     this.course.gradient(from.x, from.z, g);
     const a = (d.aim * Math.PI) / 180, fx = Math.sin(a), fz = -Math.cos(a);
     const plan: ShotPlan = {
-      club: d.club, type: d.type, lie, aim: d.aim, power: d.power, shape: d.shape, shapeOffset: 0,
+      player: this.who, club: d.club, type: d.type, lie, aim: d.aim, power: d.power, shape: d.shape, shapeOffset: 0,
       slopeAlong: g.x * fx + g.z * fz, slopeAcross: g.x * -fz + g.z * fx,
     };
     if (d.shape !== 0) {
@@ -58,7 +62,7 @@ export class Caddie {
     if (v === undefined) {
       const sim = new BallSim(FLAT, this.still);
       sim.place(0, 0);
-      const { vel, spin } = launchConditions({ club, type, lie, aim: 0, power, shape: 0, shapeOffset: 0, slopeAlong: 0, slopeAcross: 0 }, PERFECT);
+      const { vel, spin } = launchConditions({ player: this.who, club, type, lie, aim: 0, power, shape: 0, shapeOffset: 0, slopeAlong: 0, slopeAcross: 0 }, PERFECT);
       sim.launch(vel, spin, false);
       v = -runToRest(sim, true).carry.z;
       this.chart.set(key, v);
@@ -68,7 +72,7 @@ export class Caddie {
 
   simulate(d: Decision, from: Spot, lie: Lie, ex: Execution, cond: Conditions, seed = 1): Outcome {
     const sim = new BallSim(this.course, cond, seed);
-    sim.place(from.x, from.z);
+    sim.place(from.x, from.z, from.y);
     this.strike(sim, d, from, lie, ex);
     return { ...runToRest(sim), mode: sim.mode };
   }
@@ -76,7 +80,7 @@ export class Caddie {
   /** 0 for a clean strike that finds trees, water or the fence, 1 for one that lands in play, more on the fairway. */
   private safety(d: Decision, from: Spot, lie: Lie): number {
     const sim = new BallSim(this.course, this.still); let hit = false;
-    sim.place(from.x, from.z); sim.onEvent = (e) => { hit ||= e.kind === 'tree'; };
+    sim.place(from.x, from.z, from.y); sim.onEvent = (e) => { hit ||= e.kind === 'tree'; };
     this.strike(sim, d, from, lie, PERFECT);
     while (sim.moving && !hit && !sim.firstLanding) sim.advance(1 / 30);
     return hit || sim.mode === 'water' || sim.mode === 'ob' ? 0 : this.course.surface(sim.pos.x, sim.pos.z) === 'fairway' ? 1.6 : 1;
@@ -101,7 +105,7 @@ export class Caddie {
 
   naturalError(d: Decision, from: Spot, lie: Lie, random: () => number, scale: number): Execution {
     if (d.club === PUTTER) {
-      return { power: gaussian(random) * 0.022 * scale, face: gaussian(random) * 0.42 * scale, path: 0, strike: 1 };
+      return { power: gaussian(random) * 0.022 * scale * this.who.putt, face: gaussian(random) * 0.42 * scale * this.who.putt, path: 0, strike: 1 };
     }
     const e = randomExecution(this.plan(d, from, lie), random);
     return { power: e.power * scale, face: e.face * scale, path: e.path * scale, strike: 1 - (1 - e.strike) * scale };
@@ -110,7 +114,7 @@ export class Caddie {
   /** Rolling path of a putt as aimed, for the full-help setting. */
   puttPath(d: Decision, from: Spot, lie: Lie): Spot[] {
     const sim = new BallSim(this.course, this.cond);
-    sim.place(from.x, from.z);
+    sim.place(from.x, from.z, from.y);
     this.strike(sim, d, from, lie, PERFECT);
     const out: Spot[] = [{ x: from.x, z: from.z }];
     while (sim.moving && out.length < 400) { sim.advance(1 / 30); out.push({ x: sim.pos.x, z: sim.pos.z }); }
@@ -169,7 +173,7 @@ export class Caddie {
   /** What a rangefinder and a yardage book would tell you about the shot being planned. */
   numbers(from: Spot, d: Decision, lie: Lie): { label: string; value: string }[] {
     const c = this.course, pin = c.pin, dist = Math.hypot(pin.x - from.x, pin.z - from.z), yd = (m: number) => `${Math.round(m / YARD)}`;
-    const rise = (c.height(pin.x, pin.z) - c.height(from.x, from.z)) / 0.3048, height = { label: 'Green', value: Math.abs(rise) < 0.5 ? 'level' : `${Math.abs(rise).toFixed(0)} ft ${rise > 0 ? 'up' : 'down'}` };
+    const rise = (c.height(pin.x, pin.z) - c.height(from.x, from.z)) / FOOT, height = { label: 'Green', value: Math.abs(rise) < 0.5 ? 'level' : `${Math.abs(rise).toFixed(0)} ft ${rise > 0 ? 'up' : 'down'}` };
     if (!this.reaches(from, lie)) return this.positional(from, d, lie, yd);
     const fx = (pin.x - from.x) / dist, fz = (pin.z - from.z) / dist;
     let front = 0, back = 0, wetEnd = 0;
@@ -194,8 +198,10 @@ export class Caddie {
       if (c.fields.fairway.bilinear(x, z) > 0) fairwayEnd = s;
       for (const [f, span] of [[c.fields.water, water], [c.fields.sand, sand]] as const) if (f.bilinear(x, z) > 0) { if (!span[0]) span[0] = s; if (s - span[1] < 25 || !span[1]) span[1] = s; }
     }
+    const rise = (c.height(c.pin.x, c.pin.z) - c.height(from.x, from.z)) / FOOT;
     const rest = { x: from.x + fx * (carry + 10), z: from.z + fz * (carry + 10) };
     const out = [{ label: 'Pin', value: yd(c.hole.left(from)) }, { label: 'Leaves', value: yd(Math.hypot(c.pin.x - rest.x, c.pin.z - rest.z)) }];
+    if (Math.abs(rise) >= 3) out.push({ label: 'Green', value: `${Math.abs(rise).toFixed(0)} ft ${rise > 0 ? 'up' : 'down'}` });
     if (water[0]) out.push({ label: 'Water', value: `${yd(water[0])} to ${yd(water[1])}` });
     if (sand[0]) out.push({ label: 'Bunker', value: `${yd(sand[0])} to ${yd(sand[1])}` });
     if (fairwayEnd && fairwayEnd < limit - 2) out.push({ label: 'Fairway ends', value: yd(fairwayEnd) });

@@ -4,6 +4,7 @@ import {
   type IUniform, type Texture, type WebGLRenderer,
 } from 'three';
 import type { Course, PlacedTree } from '../course/course';
+import { TREE_SPECS } from '../course/treeSpecs';
 import { rng } from '../physics/types';
 import type { Assets, TreeKind, TreeModel } from './assets';
 
@@ -25,13 +26,13 @@ if (diffuseColor.a < 0.06) discard;`;
 /** Full models close to the camera, pre-rendered cards beyond. */
 export class Trees {
   readonly group = new Group();
-  private readonly near: { leaves: InstancedMesh; bark: InstancedMesh }[] = [];
+  private readonly near: ({ leaves: InstancedMesh; bark: InstancedMesh } | undefined)[] = [];
   private readonly cards: InstancedMesh;
   private readonly spots: (PlacedTree & { matrix: Matrix4; tint: number; far: boolean })[];
   private readonly time = { value: 0 };
   private readonly last = new Vector3(1e9, 0, 0);
 
-  constructor(renderer: WebGLRenderer, course: Course, assets: Assets, private readonly models: TreeModel[], private readonly range: number, private readonly cell: number, private readonly shadowMatrix: IUniform<Matrix4>) {
+  constructor(renderer: WebGLRenderer, course: Course, assets: Assets, private readonly models: (TreeModel | undefined)[], private readonly range: number, private readonly cell: number, private readonly shadowMatrix: IUniform<Matrix4>) {
     const random = rng(77);
     const place = (t: PlacedTree, far: boolean) => ({
       ...t, far, tint: random(),
@@ -41,6 +42,7 @@ export class Trees {
     this.spots = [...course.trees.map((t) => place(t, false)), ...townTrees(course, assets).map((t) => place(t, true))];
 
     models.forEach((m, i) => {
+      if (!m) { this.near.push(undefined); return; }
       const count = Math.max(1, course.trees.filter((t) => t.variant === i).length);
       const pine = m.kind === 'pine';
       const leaves = new InstancedMesh(m.leaves, this.leafMaterial(leafMap(m.kind, assets), m.kind), count);
@@ -116,6 +118,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
       renderer.setClearColor(0x000000, 0);
       renderer.clear();
       this.models.forEach((m, row) => {
+        if (!m) return;
         const pine = m.kind === 'pine';
         const leafTint = LEAF[m.kind];
         const parts = [
@@ -211,18 +214,20 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
     let far = 0;
     for (const t of this.spots) {
       const d = Math.hypot(t.x - eye.x, t.z - eye.z);
+      const near = this.near[t.variant]; if (!near) continue;
       if (!t.far && d < range) {
         const i = counts[t.variant]++;
-        this.near[t.variant].leaves.setMatrixAt(i, t.matrix); this.near[t.variant].bark.setMatrixAt(i, t.matrix);
+        near.leaves.setMatrixAt(i, t.matrix); near.bark.setMatrixAt(i, t.matrix);
         const k = 0.8 + 0.4 * t.tint;
-        this.near[t.variant].leaves.setColorAt(i, TINT.setRGB(k * 1.04, k, k * 0.92));
+        near.leaves.setColorAt(i, TINT.setRGB(k * 1.04, k, k * 0.92));
       } else {
-        const h = this.models[t.variant].height * 1.02 * t.scale;
+        const h = this.models[t.variant]!.height * 1.02 * t.scale;
         card.setXYZW(far, h * t.spread, h, t.variant, t.rotation); root.setXYZW(far, t.x, t.y, t.z, t.tint);
         far++;
       }
     }
     this.near.forEach((n, i) => {
+      if (!n) return;
       for (const m of [n.leaves, n.bark]) { m.count = counts[i]; m.visible = counts[i] > 0; m.instanceMatrix.needsUpdate = true; }
       if (n.leaves.instanceColor) n.leaves.instanceColor.needsUpdate = true;
     });
@@ -234,10 +239,11 @@ const TINT = new Color();
 /** Street and garden trees for the neighbourhood past the surveyed ground. */
 function townTrees(course: Course, assets: Assets): PlacedTree[] {
   const random = rng(4242), out: PlacedTree[] = [];
+  const far = course.data.look?.farTrees?.map((id) => TREE_SPECS.findIndex((s) => s.id === id));
   const h = course.heights, maxX = h.minX + (h.nx - 1) * h.cell, maxZ = h.minZ + (h.nz - 1) * h.cell;
   const houses = assets.course.data.town;
   for (let i = 0; i < 2600; i++) {
-    const near = random() < 0.35;
+    const near = random() < 0.35 || !houses.length;
     let x: number, z: number, y: number;
     if (near) {
       // The rest of the course, just outside the surveyed ground.
@@ -250,7 +256,7 @@ function townTrees(course: Course, assets: Assets): PlacedTree[] {
     }
     if (x > h.minX - 4 && x < maxX + 4 && z > h.minZ - 4 && z < maxZ + 4) continue;
     if (Number.isNaN(y)) y = horizonHeight(assets, x, z);
-    const variant = random() < 0.35 ? (random() * 2) | 0 : 2 + ((random() * 3) | 0);
+    const variant = far?.length ? far[(random() * far.length) | 0] : random() < 0.35 ? (random() * 2) | 0 : 2 + ((random() * 3) | 0);
     out.push({ x, y: y - 0.3, z, variant, scale: 0.45 + 0.5 * random(), spread: 1 + 0.25 * random(), rotation: random() * Math.PI * 2 });
   }
   return out;

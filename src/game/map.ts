@@ -1,4 +1,5 @@
 import type { Course } from '../course/course';
+import type { Point } from '../course/shapes';
 import { YARD } from '../physics/types';
 import type { Spot } from './caddie';
 
@@ -77,6 +78,8 @@ export class YardageMap {
       let c = [88, 116, 60];
       const dry = f.dry.bilinear(x, z);
       c = [88 + 70 * dry, 116 + 22 * dry, 60 + 36 * dry];
+      const waste = f.waste.bilinear(x, z); if (waste > 0.1) c = [c[0] + (196 - c[0]) * waste, c[1] + (170 - c[1]) * waste, c[2] + (132 - c[2]) * waste];
+      if (f.path.bilinear(x, z) > 0) c = f.tarmac.bilinear(x, z) > 0.5 ? [112, 112, 114] : [196, 188, 170];
       if (f.fairway.bilinear(x, z) > 0) c = [112, 148, 78];
       if (green > -1.4) c = [122, 160, 88];
       if (f.tee.bilinear(x, z) > 0) c = [122, 160, 88];
@@ -94,6 +97,10 @@ export class YardageMap {
       img.data[o] = c[0] * l; img.data[o + 1] = c[1] * l; img.data[o + 2] = c[2] * l; img.data[o + 3] = 255;
     }
     ctx.putImageData(img, 0, 0); ctx.scale(dpr, dpr);
+    const shape = (points: readonly Point[]) => { ctx.beginPath(); points.forEach(([x, z], i) => { const s = screen(v, { x, z }); if (i) ctx.lineTo(s.x, s.y); else ctx.moveTo(s.x, s.y); }); };
+    for (const d of this.course.data.decks) { shape(d.line); ctx.lineWidth = d.width * v.k; ctx.strokeStyle = d.kind === 'grass' ? '#74985a' : d.kind === 'road' ? '#707072' : '#b7a98f'; ctx.stroke(); }
+    ctx.fillStyle = '#5d5148'; ctx.strokeStyle = 'rgba(20,24,20,.55)'; ctx.lineWidth = 1;
+    for (const b of this.course.data.buildings) { shape(b.outline); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     for (const t of this.course.data.trees) {
       const s = screen(v, { x: t[0], z: t[1] });
       ctx.fillStyle = t[4] ? 'rgba(40,66,40,.88)' : 'rgba(62,92,44,.85)';

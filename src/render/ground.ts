@@ -1,6 +1,6 @@
 import {
-  ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RGBAFormat,
-  RedFormat, RepeatWrapping, UnsignedByteType, Vector2, Vector4, type IUniform, type Texture, type Vector3,
+  ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RGBAFormat,
+  Color, RedFormat, RepeatWrapping, UnsignedByteType, Vector2, Vector4, type IUniform, type Texture, type Vector3,
 } from 'three';
 import type { Course } from '../course/course';
 import { TREE_SPECS } from '../course/treeSpecs';
@@ -9,14 +9,16 @@ import type { Assets } from './assets';
 
 /** Shared by the terrain and the grass blades, so blades grow out of matching turf. */
 export const GROUND_GLSL = /* glsl */`
-uniform sampler2D uFieldA, uFieldB, uNoise;
+uniform sampler2D uFieldA, uNoise;
+// Layer 0: tee, dry grass, needles, tree shade. Layer 1: desert, path, tarmac, spare.
+uniform highp sampler2DArray uFieldB;
 uniform vec4 uArea;
 vec2 fieldUv(vec2 p) { return (p - uArea.xy) * uArea.zw; }
-struct Turf { vec3 color; float green, short_, sand, dry, duff, tee; };
+struct Turf { vec3 color; float green, short_, sand, dry, duff, tee, waste, path, tarmac; };
 vec3 lin(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
 Turf turfAt(vec2 p) {
   vec2 uv = fieldUv(p);
-  vec4 a = texture2D(uFieldA, uv), b = texture2D(uFieldB, uv);
+  vec4 a = texture2D(uFieldA, uv), b = texture(uFieldB, vec3(uv, 0.0)), g = texture(uFieldB, vec3(uv, 1.0));
   vec4 n1 = texture2D(uNoise, p / 61.0), n2 = texture2D(uNoise, p / 11.3 + 0.37), n3 = texture2D(uNoise, p / 1.9);
   float wob = (n3.r - 0.5) * 0.35;
   Turf t;
@@ -27,6 +29,9 @@ Turf turfAt(vec2 p) {
   t.sand = smoothstep(-0.03, 0.05, a.b + wob * 0.45);
   t.duff = b.b * smoothstep(0.25, 0.6, n2.g * 0.6 + n3.g * 0.4 + b.b * 0.35);
   t.dry = clamp(b.g * 1.25 + (n2.b - 0.5) * 0.5 * step(0.05, b.g), 0.0, 1.0);
+  // Desert breaks into the turf in ragged tongues, and paths have crumbling edges.
+  t.waste = smoothstep(0.38, 0.62, g.r + (n2.r - 0.5) * 0.5 + (n3.g - 0.5) * 0.35);
+  t.path = smoothstep(-0.03, 0.05, (g.g - 0.5) * 6.0 + wob * 0.35); t.tarmac = g.b;
   float macro = (n1.r - 0.5) * 0.8 + (n2.r - 0.5) * 0.6 + (n3.b - 0.5) * 0.35;
 
   vec3 rough = mix(lin(72., 93., 42.), lin(112., 122., 62.), clamp(0.42 + macro * 1.1, 0.0, 1.0));
@@ -41,13 +46,18 @@ Turf turfAt(vec2 p) {
   vec3 teeC = mix(lin(86., 107., 53.), lin(102., 123., 64.), 0.5 * cutA + macro * 0.6);
 
   t.short_ = max(max(fair, fringe), t.tee);
-  t.dry *= 1.0 - max(t.short_, t.green);
+  t.path *= 1.0 - max(max(t.short_, t.green), t.sand); t.waste *= 1.0 - max(max(t.short_, t.green), t.path);
+  t.dry *= (1.0 - max(t.short_, t.green)) * (1.0 - t.waste) * (1.0 - t.path);
   vec3 c = mix(rough, lin(176., 158., 112.) * (0.85 + 0.4 * n2.b), t.dry);
   c = mix(c, fairway, fair);
   c = mix(c, collar, fringe);
   c = mix(c, teeC, t.tee);
   c = mix(c, green, t.green);
   t.duff *= 1.0 - max(t.short_, t.green);
+  vec3 dirt = mix(lin(176., 150., 118.), lin(203., 178., 144.), clamp(0.5 + macro * 1.3, 0.0, 1.0));
+  c = mix(c, dirt, t.waste);
+  c = mix(c, mix(lin(168., 158., 142.) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
+  t.duff *= 1.0 - max(t.path, t.waste * 0.6);
   t.color = c;
   return t;
 }`;
@@ -57,18 +67,20 @@ export interface GroundUniforms { [name: string]: IUniform }
 /** Uploads the course's distance fields and heights for shaders to read. */
 export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
   const h = course.heights, n = h.nx * h.nz;
-  const f = course.fields, map = (data: Uint16Array<ArrayBuffer> | Uint8Array<ArrayBuffer>, type: typeof HalfFloatType | typeof UnsignedByteType): DataTexture => {
+  const f = course.fields, map = (data: Uint16Array<ArrayBuffer>, type: typeof HalfFloatType): DataTexture => {
     const t = new DataTexture(data, h.nx, h.nz, RGBAFormat, type);
     t.minFilter = t.magFilter = LinearFilter; t.wrapS = t.wrapT = ClampToEdgeWrapping; t.needsUpdate = true;
     return t;
   };
   const shapes = new Uint16Array(n * 4);
-  [f.green, f.fairway, f.sand, f.water].forEach((g, c) => { for (let i = 0; i < n; i++) shapes[i * 4 + c] = DataUtils.toHalfFloat(g.data[i]); });
+  [f.green, f.fairway, f.sand, f.water].forEach((g, c) => { for (let i = 0; i < n; i++) shapes[i * 4 + c] = DataUtils.toHalfFloat(g.get(i)); });
   // Tee distance to four metres either side, dry grass, needles, and tree shade for ground too far off for the shadow map.
-  const cover = new Uint8Array(n * 4), shade = distantShade(course, sun);
+  const cover = new Uint8Array(n * 8), shade = distantShade(course, sun);
   for (let i = 0; i < n; i++) {
-    cover[i * 4] = Math.max(0, Math.min(255, (f.tee.data[i] / 8 + 0.5) * 255)); cover[i * 4 + 1] = f.dry.data[i] * 255; cover[i * 4 + 2] = f.duff.data[i] * 255; cover[i * 4 + 3] = shade[i];
+    cover[i * 4] = Math.max(0, Math.min(255, (f.tee.get(i) / 8 + 0.5) * 255)); cover[i * 4 + 1] = f.dry.get(i) * 255; cover[i * 4 + 2] = f.duff.get(i) * 255; cover[i * 4 + 3] = shade[i];
+    const k = (n + i) * 4; cover[k] = f.waste.get(i) * 255; cover[k + 1] = Math.max(0, Math.min(255, (f.path.get(i) / 6 + 0.5) * 255)); cover[k + 2] = f.tarmac.get(i) * 255;
   }
+  const layers = new DataArrayTexture(cover, h.nx, h.nz, 2); layers.minFilter = layers.magFilter = LinearFilter; layers.needsUpdate = true;
   const half = new Uint16Array(n);
   for (let i = 0; i < n; i++) half[i] = DataUtils.toHalfFloat(h.data[i]);
   const heightMap = new DataTexture(half, h.nx, h.nz, RedFormat, HalfFloatType);
@@ -76,7 +88,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
   const sx = 1 / (h.nx * h.cell), sz = 1 / (h.nz * h.cell);
   return {
     uFieldA: { value: map(shapes, HalfFloatType) },
-    uFieldB: { value: map(cover, UnsignedByteType) },
+    uFieldB: { value: layers },
     uHeight: { value: heightMap },
     uNoise: { value: noiseTexture() },
     uArea: { value: new Vector4(h.minX - h.cell / 2, h.minZ - h.cell / 2, sx, sz) },
@@ -127,10 +139,11 @@ function noiseTexture(size = 256): DataTexture {
 }
 
 export function terrainMaterial(assets: Assets, uniforms: GroundUniforms): MeshStandardMaterial {
+  const sand = new Color(assets.course.data.look?.sand ?? '#c4ae8a');
   const m = new MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 1 });
   const t = assets.tex;
-  const own: Record<string, { value: Texture | number }> = {
-    uMown: { value: t.mown }, uMownN: { value: t.mownNormal }, uRough: { value: t.rough }, uRoughN: { value: t.roughNormal }, uSand: { value: t.sand }, uSandN: { value: t.sandNormal }, uDuff: { value: t.duff }, uDry: { value: t.dry },
+  const own: Record<string, { value: Texture | number | Color }> = {
+    uMown: { value: t.mown }, uMownN: { value: t.mownNormal }, uRough: { value: t.rough }, uRoughN: { value: t.roughNormal }, uSand: { value: t.sand }, uSandN: { value: t.sandNormal }, uEarth: { value: t.earth }, uSandColor: { value: sand },
   };
   const grid = uniforms.uGrid ?? (uniforms.uGrid = { value: 0 });
   m.onBeforeCompile = (s) => {
@@ -140,7 +153,8 @@ export function terrainMaterial(assets: Assets, uniforms: GroundUniforms): MeshS
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vGround;
-uniform sampler2D uMown, uMownN, uRough, uRoughN, uSand, uSandN, uDuff, uDry, uHeight;
+uniform sampler2D uMown, uMownN, uRough, uRoughN, uSand, uSandN, uEarth;
+uniform vec3 uSandColor;
 uniform vec2 uPin; uniform float uGrid;
 ${GROUND_GLSL}
 vec3 gNormal; float gRough;`)
@@ -160,14 +174,19 @@ vec3 grain = mix(mix(r1, r2, 0.25 + 0.35 * mid), mix(m1, m2, 0.3 + 0.4 * mid), t
 vec4 t1 = texture2D(uNoise, p / 1.15), t2 = texture2D(uNoise, turn * p / 3.4), t3 = texture2D(uNoise, turn * p / 0.43);
 float tuft = (t3.r - 0.5) * 0.5 * (1.0 - far) + (t1.g - 0.5) * 0.8 + (t2.b - 0.5) * 0.7;
 grain *= 1.0 + tuft * mix(0.62, 0.17, trim);
+grain = mix(grain, vec3(1.0), max(turf.waste, turf.path));
 vec3 c = turf.color * mix(vec3(1.0), grain, mix(1.0, 0.75, far));
-c = mix(c, c * vec3(1.28, 1.06, 0.82), smoothstep(0.1, 0.5, (t2.r - 0.5) + (t1.a - 0.5) * 0.6) * mix(0.55, 0.16, trim));
-vec3 dryT = texture2D(uDry, p / 3.1).rgb * 2.0;
+c = mix(c, c * vec3(1.28, 1.06, 0.82), smoothstep(0.1, 0.5, (t2.r - 0.5) + (t1.a - 0.5) * 0.6) * mix(0.55, 0.16, trim) * (1.0 - max(turf.waste, turf.path)));
+vec4 earth = texture2D(uEarth, p / 1.7), earth2 = texture2D(uEarth, turn * p / 6.1);
+vec3 dryT = vec3(texture2D(uEarth, p / 3.1).g * 2.0);
+// Desert floor: gravel over sand, with darker crust in the hollows.
+c = mix(c, c * mix(earth.b, earth2.b, 0.45) * 2.0 * (0.86 + 0.28 * t2.g), turf.waste);
+c = mix(c, c * (0.9 + 0.2 * mix(earth.b, 0.5, far)), turf.path);
 c = mix(c, c * dryT, turf.dry * 0.8);
-vec3 duffC = lin(134., 100., 66.) * texture2D(uDuff, p / 1.7).rgb * 2.0;
+vec3 duffC = lin(134., 100., 66.) * earth.r * 2.0;
 c = mix(c, duffC, turf.duff * 0.8);
 vec4 fa = texture2D(uFieldA, fieldUv(p));
-vec3 sandC = lin(196., 174., 138.) * mix(texture2D(uSand, p / 0.9).rgb, texture2D(uSand, p / 3.7).rgb, 0.4) * 2.0;
+vec3 sandC = uSandColor * mix(texture2D(uSand, p / 0.9).rgb, texture2D(uSand, p / 3.7).rgb, 0.4) * 2.0;
 // Rake lines follow the bunker's edge.
 sandC *= 0.97 + 0.06 * sin(fa.b * 95.0 + texture2D(uNoise, p / 5.0).r * 9.0) * (1.0 - far) * smoothstep(0.3, 0.7, fa.b);
 c = mix(c, sandC, turf.sand);
@@ -182,9 +201,9 @@ if (uGrid > 0.0 && fa.r > -1.4) {
   c = mix(c, vec3(0.85, 0.95, 0.9), line * 0.17 * uGrid * smoothstep(40.0, 20.0, dist));
 }
 diffuseColor.rgb = c;
-vec3 nt = mix(mix(texture2D(uRoughN, p / 1.6).xyz, texture2D(uMownN, p / 0.8).xyz, trim), texture2D(uSandN, p / 1.6).xyz, max(turf.sand, turf.duff)) * 2.0 - 1.0;
+vec3 nt = mix(mix(texture2D(uRoughN, p / 1.6).xyz, texture2D(uMownN, p / 0.8).xyz, trim), texture2D(uSandN, p / 1.6).xyz, max(max(turf.sand, turf.duff), turf.waste)) * 2.0 - 1.0;
 float bump = mix(0.6, 0.38, trim) * (1.0 - mid * 0.75);
-bump = mix(bump, 0.75 * (1.0 - far), turf.sand);
+bump = mix(bump, 0.75 * (1.0 - far), max(turf.sand, turf.waste)) * (1.0 - turf.path * 0.8);
 gNormal = vec3(nt.x, 0.0, nt.y) * bump;
 gRough = mix(0.93, 1.0, turf.sand);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
@@ -195,7 +214,7 @@ gRough = mix(0.93, 1.0, turf.sand);`)
 #if NUM_DIR_LIGHT_SHADOWS > 0
 // The shadow map covers the ground nearby. Past its edge, trees cast the shade worked out in advance.
 vec2 rim = abs(vDirectionalShadowCoord[0].xy - 0.5);
-reflectedLight.directDiffuse *= 1.0 - texture2D(uFieldB, fieldUv(p)).a * smoothstep(0.45, 0.5, max(rim.x, rim.y));
+reflectedLight.directDiffuse *= 1.0 - texture(uFieldB, vec3(fieldUv(p), 0.0)).a * smoothstep(0.45, 0.5, max(rim.x, rim.y));
 #endif`);
   };
   return m;

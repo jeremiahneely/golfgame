@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, NoToneMapping, FogExp2, PCFShadowMap, PerspectiveCamera, LinearSRGBColorSpace, Scene, Vector3, WebGLRenderTarget, WebGLRenderer, type Mesh,
+  DirectionalLight, NoToneMapping, FogExp2, PCFShadowMap, PerspectiveCamera, LinearSRGBColorSpace, Scene, Vector3, WebGLRenderTarget, WebGLRenderer, Mesh, type Material,
 } from 'three';
 import type { Course } from '../course/course';
 import type { Object3D } from 'three';
@@ -10,6 +10,7 @@ import { groundUniforms, terrainMaterial, type GroundUniforms } from './ground';
 import { AimGuide, BallView, Flag, SlopeBeads, Tracer, teeMarkers } from './props';
 import { Post } from './post';
 import { createReeds } from './reeds';
+import { createBuildings } from './buildings';
 import { createHorizon, createTown } from './scenery';
 import { createSky, rippleNormals, skyEnvironment } from './sky';
 import { HAZE, HAZE_DENSITY, SUN_COLOR, SUN_INTENSITY, sunDirection } from './sun';
@@ -36,7 +37,7 @@ export class WorldView {
   readonly renderer: WebGLRenderer;
   readonly flag = new Flag();
   /** Flags on the greens not being played. */
-  private readonly others = Array.from({ length: 8 }, () => new Flag());
+  private readonly others = Array.from({ length: 17 }, () => new Flag());
   private readonly light: DirectionalLight;
   private readonly terrain: Terrain;
   readonly ball: BallView;
@@ -56,7 +57,7 @@ export class WorldView {
   private readonly reedTime = { value: 0 };
   time = 0;
 
-  constructor(canvas: HTMLCanvasElement, private readonly course: Course, assets: Assets, quality: Quality) {
+  constructor(canvas: HTMLCanvasElement, private readonly course: Course, private readonly assets: Assets, quality: Quality) {
     const q = this.settings = SETTINGS[quality];
     const r = this.renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', logarithmicDepthBuffer: false, reversedDepthBuffer: true });
     // The post stage does the film response and colour encoding itself.
@@ -81,7 +82,7 @@ export class WorldView {
 
     this.uniforms = groundUniforms(course, this.sun);
     this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms), q.terrain); this.scene.add(this.terrain.group);
-    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course));
+    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course));
     this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
     this.grass = new Grass(course, this.uniforms, q.grass);
     this.water = new Water(course, this.uniforms, rippleNormals(), this.sun, q.mirror);
@@ -103,7 +104,9 @@ export class WorldView {
   movePin(): void {
     const c = this.course;
     this.flag.place(c, c.pin); this.beads.place();
-    c.holes.filter((h) => h !== c.hole).forEach((h, i) => this.others[i]?.place(c, h.pins[1]));
+    // Nine-hole courses can share a green between two tees, which then has a single pin.
+    const rest = c.holes.filter((h) => Math.hypot(h.centre.x - c.hole.centre.x, h.centre.z - c.hole.centre.z) > 4);
+    this.others.forEach((f, i) => { f.group.visible = i < rest.length; if (rest[i]) f.place(c, rest[i].pins[1]); });
     this.uniforms.uPin.value.set(this.course.pin.x, this.course.pin.z);
     this.lit.set(1e9, 0, 0);
   }
@@ -121,6 +124,13 @@ export class WorldView {
     this.trees.showAll(this.lit, SHADOW * 1.5); this.renderer.shadowMap.needsUpdate = true;
     // Drawing the scene is what fills the map, so draw it somewhere tiny.
     const target = this.renderer.getRenderTarget(); this.renderer.setRenderTarget(this.spare); this.renderer.render(this.scene, cam); this.renderer.setRenderTarget(target);
+  }
+
+  /** Frees everything on the graphics card. The textures every course shares are uploaded again by the next view. */
+  dispose(): void {
+    this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) m.dispose(); } });
+    for (const t of [...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex)]) t.dispose();
+    this.renderer.dispose(); this.renderer.forceContextLoss();
   }
 
   set grid(v: number) { this.uniforms.uGrid.value = v; }

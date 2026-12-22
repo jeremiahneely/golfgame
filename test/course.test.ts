@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BallSim } from '../src/physics/ball';
 import { CLUBS, PERFECT, SHOT_TYPES, judgeLie, launchConditions, runToRest, type ShotPlan } from '../src/physics/shot';
+import { SCRATCH } from '../src/physics/player';
 import { YARD, airDensity, type Conditions } from '../src/physics/types';
 import { loadCourse } from './helpers';
 
@@ -10,7 +11,7 @@ const cond: Conditions = { windX: 0, windZ: 0, stimp: 10, firmness: 0.55, airDen
 function hit(club: string, tee: { x: number; z: number }, off = 0) {
   const c = course.greenCentre;
   const plan: ShotPlan = {
-    club: CLUBS.find((k) => k.id === club)!, type: SHOT_TYPES[0], lie: judgeLie('tee', 0, () => 0.5),
+    player: SCRATCH, club: CLUBS.find((k) => k.id === club)!, type: SHOT_TYPES[0], lie: judgeLie('tee', 0, () => 0.5),
     aim: (Math.atan2(c.x - tee.x, tee.z - c.z) * 180) / Math.PI + off,
     power: 1, shape: 0, shapeOffset: 0, slopeAlong: 0, slopeAcross: 0,
   };

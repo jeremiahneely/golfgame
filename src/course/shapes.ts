@@ -19,6 +19,23 @@ export function closedCurve(points: readonly Point[], perSegment = 8): Float64Ar
   return out;
 }
 
+/** Smooth open curve through the points, as a flat polyline. */
+export function openCurve(points: readonly Point[], perSegment = 4): Float64Array {
+  const n = points.length, out: number[] = [];
+  for (let i = 0; i < n - 1; i++) {
+    const b = points[i], c = points[i + 1], a = points[i - 1] ?? b, d = points[i + 2] ?? c, l = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    // Handles no longer than the piece they bend, so a sharp corner beside a long straight cannot loop.
+    const pull = (p: Point, q: Point): [number, number] => { const dx = (q[0] - p[0]) / 2, dz = (q[1] - p[1]) / 2, k = Math.min(1, l / (Math.hypot(dx, dz) + 1e-9)); return [dx * k, dz * k]; };
+    const u = pull(a, c), v = pull(b, d);
+    for (let j = 0; j < perSegment; j++) {
+      const t = j / perSegment, t2 = t * t, t3 = t2 * t;
+      for (const k of [0, 1] as const) out.push((2 * t3 - 3 * t2 + 1) * b[k] + (t3 - 2 * t2 + t) * u[k] + (3 * t2 - 2 * t3) * c[k] + (t3 - t2) * v[k]);
+    }
+  }
+  out.push(points[n - 1][0], points[n - 1][1]);
+  return Float64Array.from(out);
+}
+
 /** Signed distance to a closed polyline: positive inside. */
 export function signedDistance(poly: Float64Array, x: number, z: number): number {
   let best = Infinity, inside = false;

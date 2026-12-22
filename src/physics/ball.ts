@@ -7,6 +7,7 @@ export type BallMode = 'air' | 'ground' | 'cup' | 'rest' | 'holed' | 'water' | '
 export type BallEvent =
   | { kind: 'bounce'; surface: SurfaceId; speed: number }
   | { kind: 'tree'; part: 'trunk' | 'leaves'; speed: number }
+  | { kind: 'wall'; speed: number }
   | { kind: 'pin'; speed: number }
   | { kind: 'lip'; speed: number }
   | { kind: 'splash' }
@@ -43,6 +44,9 @@ const SURFACES: Record<SurfaceId, SurfaceProps> = {
   rough: { roll: 4.6, bounce: 0.55, give: 1.3, friction: 0.55 },
   straw: { roll: 2.6, bounce: 0.7, give: 1.1, friction: 0.45 },
   native: { roll: 4.2, bounce: 0.75, give: 1.15, friction: 0.5 },
+  waste: { roll: 3, bounce: 0.72, give: 1.15, friction: 0.55 },
+  path: { roll: 0.7, bounce: 1.35, give: 0.15, friction: 0.35 },
+  roof: { roll: 1.2, bounce: 1, give: 0.2, friction: 0.5 },
   sand: { roll: 8, bounce: 0.18, give: 1.6, friction: 0.8 },
   water: { roll: 8, bounce: 0, give: 1, friction: 1 },
 };
@@ -85,8 +89,9 @@ export class BallSim {
     this.random = rng(seed);
   }
 
-  place(x: number, z: number): void {
-    this.pos.x = x; this.pos.z = z; this.pos.y = this.world.height(x, z) + R;
+  /** `y` tells a spot on a bridge from the one underneath it. */
+  place(x: number, z: number, y?: number): void {
+    this.pos.x = x; this.pos.z = z; this.pos.y = y ?? this.world.height(x, z); this.pos.y = this.floor(x, z) + R;
     set(this.vel, 0, 0, 0); set(this.spin, 0, 0, 0);
     this.mode = 'rest';
   }
@@ -98,6 +103,29 @@ export class BallSim {
     this.time = 0; this.stillTime = 0; this.firstLanding = null;
     this.apex = this.pos.y;
     set(this.lastDry, this.pos.x, this.pos.y, this.pos.z);
+  }
+
+  /** Ground, deck or roof under a spot, for a ball at its present height. */
+  private floor(x: number, z: number): number { const b = this.world.structures; return (b?.near(x, z) ? b.floor(x, z, this.pos.y)?.y : undefined) ?? this.world.height(x, z); }
+  private slope(x: number, z: number, out: V3): void {
+    const b = this.world.structures;
+    if (!b?.near(x, z) || !b.floor(x, z, this.pos.y)) { this.world.gradient(x, z, out); return; }
+    const e = 0.1, here = this.floor(x, z), rise = (a: number, c: number) => { const d = this.floor(a, c) - here; return Math.abs(d) > 0.15 ? 0 : d / e; };
+    out.x = rise(x + e, z); out.z = rise(x, z + e);
+  }
+  private under(x: number, z: number): SurfaceId { const b = this.world.structures; return (b?.near(x, z) ? b.floor(x, z, this.pos.y)?.kind : undefined) ?? this.world.surface(x, z); }
+  /** What the ball is on, whether that is ground or something built. */
+  get resting(): SurfaceId { return this.under(this.pos.x, this.pos.z); }
+  private readonly wall = { x: 0, z: 0, depth: 0 };
+  /** Bounces off walls, and off the underside of anything overhead. */
+  private hitWalls(): void {
+    const b = this.world.structures, p = this.pos, v = this.vel; if (!b?.near(p.x, p.z)) return;
+    const n = this.wall;
+    if (b.push(p.x, p.z, p.y, R, n)) {
+      const into = v.x * n.x + v.z * n.z; p.x += n.x * n.depth; p.z += n.z * n.depth;
+      if (into < 0) { if (into < -0.5) this.onEvent?.({ kind: 'wall', speed: -into }); v.x -= 1.55 * into * n.x; v.z -= 1.55 * into * n.z; v.x *= 0.85; v.z *= 0.85; this.damp(0.4); }
+    }
+    const roof = b.ceiling(p.x, p.z, p.y); if (p.y + R > roof && v.y > 0) { p.y = roof - R; this.onEvent?.({ kind: 'wall', speed: v.y }); v.y *= -0.5; }
   }
 
   get speed(): number { return Math.hypot(this.vel.x, this.vel.y, this.vel.z); }
@@ -118,7 +146,7 @@ export class BallSim {
     const near = Math.hypot(this.pos.x - this.world.pin.x, this.pos.z - this.world.pin.z) < 0.6;
     if (this.mode === 'ground') return near ? 1 / 1000 : 1 / 300;
     if (near) return 1 / 1000;
-    const clearance = this.pos.y - this.world.height(this.pos.x, this.pos.z);
+    const clearance = this.pos.y - this.floor(this.pos.x, this.pos.z);
     return clearance < 1.5 ? 1 / 400 : 1 / 120;
   }
 
@@ -129,13 +157,13 @@ export class BallSim {
     else if (this.mode === 'ground') this.roll(dt);
     else this.cup(dt);
     if (!this.moving) return;
-    this.hitPin();
+    this.hitPin(); this.hitWalls();
     if (this.world.outOfBounds(this.pos.x, this.pos.z)) this.mode = 'ob';
   }
 
   private fly(dt: number): void {
     const p = this.pos, v = this.vel, w = this.spin;
-    const ground = this.world.height(p.x, p.z);
+    const ground = this.floor(p.x, p.z);
     const gust = 1 + 0.14 * Math.sin(this.time * 1.7) * Math.sin(this.time * 0.6 + 1);
     const wf = windFactor(p.y - ground) * gust;
     const wx = this.cond.windX * wf, wz = this.cond.windZ * wf;
@@ -155,14 +183,14 @@ export class BallSim {
 
     this.hitTrees(dt);
     // Remember where the ball last crossed dry land, for taking a drop.
-    if ((this.ticks++ & 7) === 0 && this.world.surface(p.x, p.z) !== 'water') set(this.lastDry, p.x, ground, p.z);
+    if ((this.ticks++ & 7) === 0 && this.under(p.x, p.z) !== 'water') set(this.lastDry, p.x, ground, p.z);
 
     const pin = this.world.pin;
     const holeDist = Math.hypot(p.x - pin.x, p.z - pin.z);
-    const floor = this.world.height(p.x, p.z) + R;
+    const floor = this.floor(p.x, p.z) + R;
     if (p.y > floor) return;
     if (holeDist < HOLE_RADIUS) { this.mode = 'cup'; return; }
-    const surface = this.world.surface(p.x, p.z);
+    const surface = this.under(p.x, p.z);
     if (surface === 'water') {
       // The bed is below the surface, so the ball has already gone under.
       this.enterWater();
@@ -202,7 +230,7 @@ export class BallSim {
     const v = this.vel, w = this.spin;
     const props = SURFACES[surface];
     const speed = this.speed;
-    this.world.gradient(this.pos.x, this.pos.z, this.grad);
+    this.slope(this.pos.x, this.pos.z, this.grad);
     let nx = -this.grad.x, ny = 1, nz = -this.grad.z;
     const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
     let vn = -(v.x * nx + v.y * ny + v.z * nz);
@@ -256,15 +284,15 @@ export class BallSim {
     const p = this.pos, v = this.vel, w = this.spin, g = this.grad;
     const pin = this.world.pin;
     if (Math.hypot(p.x - pin.x, p.z - pin.z) < HOLE_RADIUS) {
-      this.world.gradient(p.x, p.z, g);
+      this.slope(p.x, p.z, g);
       v.y = g.x * v.x + g.z * v.z;
       this.mode = 'cup';
       return;
     }
-    const surface = this.world.surface(p.x, p.z);
+    const surface = this.under(p.x, p.z);
     if (surface === 'water' && p.y - R < this.world.waterLevel(p.x, p.z)) { this.enterWater(); return; }
     set(this.lastDry, p.x, p.y, p.z);
-    this.world.gradient(p.x, p.z, g);
+    this.slope(p.x, p.z, g);
     const slope = 1 / (1 + g.x * g.x + g.z * g.z);
     const gx = -G * g.x * slope, gz = -G * g.z * slope;
     const resist = this.rollDeceleration(surface);
@@ -290,7 +318,7 @@ export class BallSim {
     w.y *= Math.exp(-dt * 2);
 
     p.x += v.x * dt; p.z += v.z * dt;
-    const floor = this.world.height(p.x, p.z) + R;
+    const floor = this.floor(p.x, p.z) + R;
     const ballistic = p.y + v.y * dt - 0.5 * G * dt * dt;
     if (ballistic > floor + 0.004 && surface !== 'green') {
       // The ground has dropped away faster than the ball can fall.
@@ -303,7 +331,7 @@ export class BallSim {
     const speed = Math.hypot(v.x, v.z);
     const pull = (5 / 7) * Math.hypot(gx, gz);
     if (speed < 0.012 && pull <= resist * 1.02) this.stillTime += dt; else this.stillTime = 0;
-    if (this.stillTime > 0.08) { this.mode = 'rest'; set(v, 0, 0, 0); set(w, 0, 0, 0); }
+    if (this.stillTime > 0.08) { this.mode = surface === 'roof' ? 'ob' : 'rest'; set(v, 0, 0, 0); set(w, 0, 0, 0); }
   }
 
   /** Ball over the hole: it can drop, rattle, ride the rim or lip out. */
@@ -319,7 +347,7 @@ export class BallSim {
     if (p.y >= rimY) {
       if (d >= HOLE_RADIUS) {
         if (p.y <= rimY + R + 0.002) {
-          p.y = this.world.height(p.x, p.z) + R;
+          p.y = this.floor(p.x, p.z) + R;
           v.y = 0;
           this.mode = 'ground';
           this.onEvent?.({ kind: 'lip', speed: this.speed });
