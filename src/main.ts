@@ -2,6 +2,7 @@ import { Cart } from './actors/cart';
 import { Golfer } from './actors/golfer';
 import { Course } from './course/course';
 import type { Sound } from './game/audio';
+import { Collectors } from './game/collectors';
 import { Game, type Shell, type Start } from './game/game';
 import { CLUBS } from './physics/shot';
 import { loadCourse, loadShared, type Shared } from './render/assets';
@@ -49,10 +50,11 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   progress(0.96); await paint();
   const golfer: Golfer = new Golfer(assets.golfer, { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), cart = new Cart();
   for (const c of CLUBS) golfer.setup(c.id, c.loft);
+  const collectors = new Collectors(course, assets.golfer, golfer, view.debris); view.scene.add(collectors.group);
   view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); view.actorsReady(); view.parked = (o) => o === cart.group;
 
   const over = new AbortController(), { signal } = over;
-  const game = new Game(course, view, canvas, golfer, cart, sound, { ...shell, signal });
+  const game = new Game(course, view, canvas, golfer, cart, collectors, sound, { ...shell, signal });
   const resize = () => view.resize(innerWidth, innerHeight);
   addEventListener('resize', resize, { signal }); resize();
 

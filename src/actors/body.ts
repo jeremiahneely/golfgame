@@ -30,7 +30,8 @@ export class Body {
   /** Hidden when the camera sits inside the head. */
   readonly headParts: SkinnedMesh[] = [];
 
-  constructor(assets: GolferAssets) {
+  /** Shares its shapes with `like`, if there is another body to copy. */
+  constructor(assets: GolferAssets, like?: Body, wear?: Wear) {
     const { bin } = assets, data = { ...assets.data, bones: knuckles(assets.data.bones) }, list: Bone[] = [];
     data.bones.forEach(([name, parent, hx, hy, hz, tx, ty, tz], i) => {
       const b = new Bone(); b.name = name;
@@ -42,7 +43,14 @@ export class Body {
     });
     const inverses = data.bones.map((b) => new Matrix4().makeTranslation(-b[2], -b[3], -b[4]));
     const skeleton = new Skeleton(list, inverses), axis = this.rest['wrist.L'].head.clone().sub(this.rest['lowerarm02.L'].head).normalize();
-    const material = materials(assets); let flesh: BufferGeometry | null = null;
+    const material = materials(assets, wear); let flesh: BufferGeometry | null = null;
+    const put = (g: BufferGeometry, name: string) => {
+      const m = new SkinnedMesh(g, material[name]);
+      m.bind(skeleton, new Matrix4()); m.frustumCulled = false; m.name = name;
+      this.group.add(m); this.meshes.push(m);
+      if (['cap', 'hair', 'eyes', 'brows', 'lashes', 'collar'].includes(name)) this.headParts.push(m);
+    };
+    if (like) { for (const m of like.meshes) put(m.geometry, m.name); return; }
     for (const p of data.parts) {
       const g = new BufferGeometry(), raw = new Int16Array(bin, p.position[0], p.position[1]), pos = new Float32Array(raw.length);
       for (let i = 0; i < raw.length; i++) pos[i] = raw[i] / 16000;
@@ -61,13 +69,16 @@ export class Body {
       if (p.name === 'glove') cuff(g, this.rest['wrist.L'].head, axis, list.indexOf(this.bones['wrist.L']), ['lowerarm01.L', 'lowerarm02.L'].map((n) => list.indexOf(this.bones[n])));
       tailor(g, p.name);
       shapePortrait(g, p.name);
-      const m = new SkinnedMesh(g, material[p.name]);
-      m.bind(skeleton, new Matrix4()); m.frustumCulled = false; m.name = p.name;
-      this.group.add(m); this.meshes.push(m);
-      if (['cap', 'hair', 'eyes', 'brows', 'lashes', 'collar'].includes(p.name)) this.headParts.push(m);
+      put(g, p.name);
     }
   }
+  private readonly clean = new Map<MeshStandardMaterial, Color>();
+  soot(k: number): void {
+    for (const { material: m } of this.meshes) if (m instanceof MeshStandardMaterial) { if (!this.clean.has(m)) this.clean.set(m, m.color.clone()); m.color.copy(this.clean.get(m)!).multiplyScalar(1 - 0.86 * k); }
+  }
 }
+/** Colours of a golfer's clothes, for anyone who is not the player. */
+export interface Wear { shirt: number; cap: number; trousers: number; collar: number }
 
 /** Finishes the glove with a rounded band round the wrist. The band follows the glove's own outline and covers its ragged edge.
  * The sleeve runs on inside it. */
@@ -135,7 +146,7 @@ float capHeight(vec3 p) { return -0.0009 * capSeam(p); }
 float capShade(vec3 p) { return 1.0 - 0.22 * capSeam(p) - 0.12 * (1.0 - smoothstep(0.0, 0.004, abs(p.y - 1.75))); }`;
 
 /** Fine cloth weave over the baked folds, plus the soft edge light that cotton has. */
-function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: number, folds = true, kind: 'shirt' | 'trousers' | 'cap' | 'plain' = 'plain'): MeshPhysicalMaterial {
+function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: number, folds = true, kind: 'shirt' | 'trousers' | 'cap' | 'plain' = 'plain', panel: keyof typeof PANELS = kind): MeshPhysicalMaterial {
   const m = new MeshPhysicalMaterial({
     color, map: folds ? tex.cloth : null, normalMap: folds ? tex.clothNormal : null, roughness: 0.94, specularIntensity: 0.5, side: DoubleSide,
     sheen, sheenRoughness: 0.55, sheenColor: new Color(color).lerp(new Color(0xffffff), 0.5),
@@ -152,20 +163,21 @@ ${kind === 'plain' ? '' : `float fold = ${kind}Height(vRest);
 vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), rx = cross(py, normal), ry = cross(normal, px); float area = dot(px, rx);
 vec3 slope = sign(area) * (dFdx(fold) * rx + dFdy(fold) * ry);
 normal = normalize(abs(area) * normal - slope);`}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${kind === 'plain' ? '' : `diffuseColor.rgb *= ${kind}Shade(vRest);`}\n{ vec3 p = vRest; ${PANELS[kind]} }`);
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${kind === 'plain' ? '' : `diffuseColor.rgb *= ${kind}Shade(vRest);`}\n{ vec3 p = vRest; ${PANELS[panel]} }`);
   };
-  m.customProgramCacheKey = () => `cloth${weave}${folds}${kind}`;
+  m.customProgramCacheKey = () => `cloth${weave}${folds}${panel}`;
   return m;
 }
 
-function materials({ tex }: GolferAssets): Record<string, MeshStandardMaterial> {
+function materials({ tex }: GolferAssets, own?: Wear): Record<string, MeshStandardMaterial> {
+  const wear = own ?? { shirt: 0xffffff, cap: 0xf3f1e9, trousers: 0x535e69, collar: 0x133449 };
   return {
     ...portraitMaterials(tex),
     glove: leather(),
     shoes: leather(tex.shoes),
-    shirt: cloth(tex, 0xffffff, 95, 0.025, true, 'shirt'),
-    collar: cloth(tex, 0x133449, 24, 0.035, false),
-    trousers: cloth(tex, 0x535e69, 130, 0.045, true, 'trousers'),
-    cap: cloth(tex, 0xf3f1e9, 20, 0.07, false, 'cap'),
+    shirt: cloth(tex, wear.shirt, 95, 0.025, true, 'shirt', own ? 'work' : 'shirt'),
+    collar: cloth(tex, wear.collar, 24, 0.035, false),
+    trousers: cloth(tex, wear.trousers, 130, 0.045, true, 'trousers'),
+    cap: cloth(tex, wear.cap, 20, 0.07, false, 'cap'),
   };
 }
