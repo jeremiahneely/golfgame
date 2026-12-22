@@ -299,7 +299,7 @@ export class Game {
     if (Math.abs(side) > 0.12) notes.push(putt ? (side > 0 ? 'pushed' : 'pulled') : side > 0 ? 'face open' : 'face shut');
     if (hurry < -0.2) notes.push('rushed'); else if (hurry > 0.2) notes.push('decelerated');
     this.comment = notes.length ? `Swing: ${notes.join(', ')}.` : 'Good swing.';
-    this.pending = ex; this.swung = 0; this.reach = putt ? Math.min(1, r.length) * this.puttSwing() : Math.max(0.16, Math.min(1, r.length)); this.state = 'strike'; this.hud.show(); this.hud.hideToast();
+    this.pending = ex; this.swung = 0; this.reach = putt ? Math.min(1, r.length) * this.puttSwing() : fullness(r.length); this.state = 'strike'; this.hud.show(); this.hud.hideToast();
     this.view.guide.group.visible = false;
   }
 
@@ -668,5 +668,8 @@ export class Game {
   }
   get wind(): Conditions { return this.cond; }
 }
+
+/** How far back the golfer goes for a length on the meter. Tour players barely shorten a full shot, so the upper half fills out. */
+function fullness(length: number): number { const l = Math.max(0.16, Math.min(1, length)); return l * (1 - l) + l * (1 - (1 - l) ** 1.5); }
 
 function load(): Partial<Options> { try { return JSON.parse(localStorage.getItem('dam9') ?? '{}') as Partial<Options>; } catch { return {}; } }

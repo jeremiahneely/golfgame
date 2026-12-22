@@ -39,24 +39,25 @@ const key = (t: number, arm: [number, number, number], ext: number, club: [numbe
 const DOWN = 0.29, FINISH = 1.2;
 //                 lead arm                    straight  swing plane roll   hips chest   bend side   slide rise heel
 const BACK: Key[] = [
-  key(0, [0, -1, 0.3], 0.97, [0, 0, 0], [0, 0], [34, -6], [0, 0, 0]),
-  key(0.17, [-0.16, -0.94, 0.3], 0.975, [-40, 1, 16], [-7, -22], [34, -5], [-0.006, 0, 0]),
-  key(0.38, [-0.5, -0.84, 0.2], 0.985, [-93, 2, 54], [-19, -50], [34, -3], [-0.012, 0, 0]),
-  key(0.7, [-0.95, -0.1, -0.2], 0.985, [-186, 0, 88], [-35, -80], [33, 1], [-0.012, 0, 0]),
-  key(1, [-0.66, 0.32, -0.68], 0.975, [-262, -3, 92], [-45, -97], [32, 3], [-0.004, 0.004, 0]),
+  key(0, [0, -1, 0.1], 0.996, [0, 0, 0], [0, 0], [34, -7], [0, 0, 0]),
+  key(0.17, [-0.2, -0.96, 0.1], 0.997, [-36, 0, 6], [-6, -22], [34, -6], [-0.008, 0, 0]),
+  key(0.36, [-0.58, -0.76, -0.22], 0.998, [-88, 0, 26], [-15, -43], [34, -3], [-0.016, 0, 0]),
+  key(0.53, [-0.76, -0.36, -0.48], 0.998, [-140, 0, 44], [-26, -66], [34, 0], [-0.018, 0, 0]),
+  key(0.7, [-0.82, 0.12, -0.56], 0.998, [-192, 0, 56], [-37, -90], [34, 3], [-0.018, 0, 0]),
+  key(1, [-0.24, 0.46, -0.85], 0.996, [-270, -3, 48], [-48, -114], [33, 6], [-0.006, 0.004, 0]),
 ];
 const THROUGH: Key[] = [
-  { ...BACK[4], t: 0 },
-  key(0.1, [-0.92, -0.08, -0.38], 0.98, [-206, -7, 90], [-14, -68], [35, -2], [0.045, -0.014, 0]),
-  key(0.18, [-0.74, -0.62, -0.12], 0.985, [-150, -7, 82], [14, -36], [37, -9], [0.075, -0.008, 0.08]),
-  key(0.236, [-0.4, -0.88, 0.14], 0.985, [-88, 1, 56], [30, -12], [36, -10], [0.09, -0.004, 0.2]),
-  key(DOWN, [0, -1, 0.2], 0.995, [-7, 8, 0], [43, 15], [35, -13], [0.105, 0, 0.36]),
-  key(0.34, [0.44, -0.84, 0.16], 0.985, [80, 4, -52], [60, 46], [30, -21], [0.12, 0.022, 0.52]),
-  key(0.43, [0.86, -0.14, -0.36], 0.96, [158, -4, -88], [78, 80], [20, -22], [0.13, 0.036, 0.76]),
-  key(0.56, [0.66, 0.52, -0.54], 0.8, [222, -4, -92], [90, 102], [8, -13], [0.14, 0.034, 0.94]),
-  key(0.74, [0.36, 0.86, -0.32], 0.62, [276, -14, -90], [96, 115], [0, -7], [0.146, 0.034, 1]),
-  key(0.98, [0.26, 0.92, -0.2], 0.56, [300, -26, -90], [98, 119], [-3, -5], [0.146, 0.034, 1]),
-  key(FINISH, [0.26, 0.92, -0.2], 0.56, [302, -26, -90], [98, 120], [-3, -5], [0.146, 0.034, 1]),
+  { ...BACK[BACK.length - 1], t: 0 },
+  key(0.1, [-0.74, 0.16, -0.6], 0.998, [-232, -6, 48], [-16, -86], [35, 1], [0.045, -0.014, 0]),
+  key(0.17, [-0.9, -0.34, -0.2], 0.998, [-178, -8, 50], [14, -46], [37, -8], [0.075, -0.01, 0.06]),
+  key(0.232, [-0.46, -0.88, 0.1], 0.998, [-98, 0, 42], [36, -8], [36, -13], [0.09, -0.004, 0.2]),
+  key(DOWN, [0, -1, 0.2], 0.998, [-7, 6, 0], [50, 24], [35, -11], [0.105, 0, 0.36]),
+  key(0.34, [0.42, -0.86, 0.22], 0.998, [76, 3, -50], [66, 58], [31, -21], [0.12, 0.02, 0.52]),
+  key(0.43, [0.92, -0.06, 0.04], 0.99, [158, -4, -88], [82, 94], [20, -20], [0.13, 0.036, 0.76]),
+  key(0.56, [0.74, 0.44, -0.26], 0.8, [222, -4, -92], [91, 110], [8, -12], [0.14, 0.034, 0.94]),
+  key(0.74, [0.46, 0.7, -0.24], 0.6, [276, -14, -90], [96, 120], [0, -7], [0.146, 0.034, 1]),
+  key(0.98, [0.4, 0.72, -0.16], 0.52, [300, -26, -90], [98, 124], [-3, -5], [0.146, 0.034, 1]),
+  key(FINISH, [0.4, 0.72, -0.16], 0.52, [302, -26, -90], [98, 125], [-3, -5], [0.146, 0.034, 1]),
 ];
 /** After holding the finish: the club comes back over the shoulder, then down in front while the golfer watches the ball. */
 const OVER: Key = key(0, [0.62, 0.42, -0.62], 0.76, [205, -4, -90], [90, 98], [4, -4], [0.13, 0.034, 0.8]);
@@ -92,7 +93,7 @@ export class Strokes {
   /** Where the hands hold, measured down from the butt: the lead little finger sits just below it and the trail ring finger meets the lead index. */
   private readonly lead: number; private readonly trail: number;
   constructor(private readonly rig: Rig) {
-    this.lead = 0.026 - rig.fingerAt(0, 3); this.trail = this.lead + rig.fingerAt(0, 0) + 0.03 - rig.fingerAt(1, 2);
+    this.lead = 0.026 - rig.fingerAt(0, 3); this.trail = this.lead + rig.fingerAt(0, 0) + 0.021 - rig.fingerAt(1, 2);
   }
 
   setup(spec: ClubSpec): Setup {
@@ -102,7 +103,7 @@ export class Strokes {
     // Longer clubs stand the player further from the ball and a little taller.
     const butt = new Vector3({ putter: 0, driver: 0.075, wood: 0.07, hybrid: 0.065, iron: 0.055, wedge: 0.03 }[spec.kind], 0.018 - face.y, putt ? 0.27 : 0.335 + (spec.length - 0.92) * 0.25);
     const ball = new Vector3(butt.x + face.x + 0.02, 0, butt.z + face.z);
-    const s: Setup = { back: BACK, through: THROUGH, pace: new Float32Array(0), spec, putt, ball, butt, shaft, bend: putt ? 43 : 36 - (spec.length - 0.9) * 14, stance: putt ? 0.15 : spec.kind === 'wedge' ? 0.17 : spec.kind === 'driver' ? 0.26 : 0.205, crouch: putt ? 0.05 : 0.045 };
+    const s: Setup = { back: BACK, through: THROUGH, pace: new Float32Array(0), spec, putt, ball, butt, shaft, bend: putt ? 43 : 36 - (spec.length - 0.9) * 14, stance: putt ? 0.15 : spec.kind === 'wedge' ? 0.17 : spec.kind === 'driver' ? 0.26 : 0.205, crouch: putt ? 0.05 : 0.02 };
     if (!putt) this.tune(s);
     return s;
   }
@@ -111,17 +112,17 @@ export class Strokes {
     // The ball fixes the club at address and impact, so the body bends until the lead arm just reaches the grip.
     const fit = (k: Key, face: Vector3): Key => {
       const turn = this.clubTurn(this.shaft(s, k), this.face(s, k)), hand = face.clone().sub(head.clone().applyQuaternion(turn)).addScaledVector(this.shaft(s, k), this.lead);
-      const down = this.shaft(s, k), wrist = this.gripOne(0, hand, down, this.face(s, k)).at, gap = (b: number) => { this.body(pose, s, { ...k, bend: k.bend + b, rise: k.rise - b * 0.003 }); return wrist.distanceTo(this.rig.shoulder(pose, 0)) - k.ext * this.rig.armLength; };
+      const down = this.shaft(s, k), wrist = this.gripOne(0, hand, down, this.face(s, k)).at, gap = (b: number) => { this.body(pose, s, { ...k, bend: k.bend + b, rise: k.rise - b * 0.003 }); return wrist.distanceTo(this.rig.shoulder(pose, 0, wrist)) - k.ext * this.rig.armLength; };
       let lo = -16, hi = 22; for (let i = 0; i < 24; i++) { const mid = (lo + hi) / 2; if (gap(mid) > 0) lo = mid; else hi = mid; }
       const bend = k.bend + lo, rise = k.rise - lo * 0.003; this.body(pose, s, { ...k, bend, rise });
-      const arm = wrist.clone().sub(this.rig.shoulder(pose, 0)), ext = arm.length() / this.rig.armLength; arm.normalize();
+      const arm = wrist.clone().sub(this.rig.shoulder(pose, 0, wrist)), ext = arm.length() / this.rig.armLength; arm.normalize();
       return { ...k, bend, rise, ax: arm.x, ay: arm.y, az: arm.z, ext };
     };
     const clear = new Vector3(-0.021, 0.02, 0).add(s.ball);
     // Stand where the arms can hang, with the trail shoulder dropped just far enough for that hand to reach.
     let stand = BACK[0];
-    const short = (k: Key) => { this.body(pose, s, k); const down = this.shaft(s, k), face = this.face(s, k), wrist = new Vector3(k.ax, k.ay, k.az).multiplyScalar(k.ext * this.rig.armLength).add(this.rig.shoulder(pose, 0)); this.grip(pose, club, wrist.sub(this.gripOne(0, new Vector3(), down, face).at), down, face); return pose.hands[1].at.distanceTo(this.rig.shoulder(pose, 1)) > this.rig.armLength * 0.985; };
-    for (let n = 0; n < 40; n++) { const k = fit(stand, s.ball.clone().add(new Vector3(-0.02, 0.018, 0))), move = (0.17 - k.az) * k.ext * this.rig.armLength; s.ball.z += move; s.butt.z += move; clear.z += move; if (n > 4 && short(k)) stand = { ...stand, side: stand.side - 0.7, ext: stand.ext - 0.001 }; }
+    const short = (k: Key) => { this.body(pose, s, k); const down = this.shaft(s, k), face = this.face(s, k), wrist = this.rig.reachOut(pose, 0, new Vector3(k.ax, k.ay, k.az), k.ext); this.grip(pose, club, wrist.sub(this.gripOne(0, new Vector3(), down, face).at), down, face); return pose.hands[1].at.distanceTo(this.rig.shoulder(pose, 1, pose.hands[1].at)) > this.rig.armLength * 0.985; };
+    for (let n = 0; n < 40; n++) { const k = fit(stand, s.ball.clone().add(new Vector3(-0.02, 0.018, 0))), move = (0.1 - k.az) * k.ext * this.rig.armLength; s.ball.z += move; s.butt.z += move; clear.z += move; if (n > 4 && short(k)) stand = { ...stand, side: stand.side - 0.8 }; }
     s.back = [fit(stand, s.ball.clone().add(new Vector3(-0.02, 0.018, 0))), ...BACK.slice(1)];
     s.through = THROUGH.map((k) => (k.t === DOWN ? fit({ ...k, swing: wood ? 1 : k.swing }, clear) : k));
     const face = (t: number) => { this.build(pose, club, s, at(s.through, t), t); return head.clone().applyQuaternion(club.turn).add(club.at); };
@@ -223,30 +224,31 @@ export class Strokes {
   private build(pose: Pose, club: ClubPose, s: Setup, m: Moment, time: number, wrapped = 1, meet?: Vector3): void {
     this.body(pose, s, m);
     const down = this.shaft(s, m), face = this.face(s, m); club.turn.copy(this.clubTurn(down, face));
-    const wrist = new Vector3(m.ax, m.ay, m.az).normalize().multiplyScalar(m.ext * this.rig.armLength).add(this.rig.shoulder(pose, 0));
+    const wrist = this.rig.reachOut(pose, 0, new Vector3(m.ax, m.ay, m.az), m.ext);
     const lead = wrist.sub(this.gripOne(0, new Vector3(), down, face).at); if (meet) lead.add(meet);
     // Through the ball it is the trail arm that stays long, so the lead arm folds to keep both hands on the club.
     for (let n = 0; n < 4; n++) {
       this.grip(pose, club, lead, down, face);
-      const line = pose.hands[1].at.clone().sub(this.rig.shoulder(pose, 1)), over = line.length() - this.rig.armLength * 1.0; if (over <= 0) break;
+      const line = pose.hands[1].at.clone().sub(this.rig.shoulder(pose, 1, pose.hands[1].at)), over = line.length() - this.rig.armLength * 1.0; if (over <= 0) break;
       lead.addScaledVector(line.normalize(), -over * 1.05);
     }
-    this.grip(pose, club, lead, down, face);
+    this.grip(pose, club, lead, down, face, Math.min(1, Math.max(0, -m.swing / 200)));
     const look = time > DOWN ? Math.min(1, (time - DOWN - 0.06) / 0.34) : 0, k = Math.max(0, look);
     const down0 = trunk(0.82, m.chest * RAD * 0.12, -0.1), away = trunk(0.02, 88 * RAD, -0.05);
     pose.head.copy(down0.slerp(away, k * k * (3 - 2 * k)));
     // Finishing, the lead elbow folds out level with the shoulder and the trail elbow points down the hole.
     if (time > DOWN) { const w = Math.min(1, Math.max(0, (time - DOWN - 0.1) / 0.3)), e = w * w * (3 - 2 * w) * wrapped; pose.hands[0].elbow.lerp(new Vector3(0.1, -0.45, -0.85), e); pose.hands[1].elbow.lerp(new Vector3(0.8, -0.55, 0.3), e); }
+    this.rig.settleElbow(pose, 0); this.rig.settleElbow(pose, 1);
   }
   /** One hand on the shaft. The backs of the hands look at the target and away from it, with the lead hand turned a little on top. */
   private gripOne(i: number, at: Vector3, down: Vector3, face: Vector3, out: HandPose = this.spare): HandPose {
     const side = new Vector3().crossVectors(down, face).normalize();
-    this.rig.hold(i, out, at, down, i ? face.clone().addScaledVector(side, 0.1) : face.clone().negate().addScaledVector(side, -0.4)); return out;
+    this.rig.hold(i, out, at, down, i ? face.clone().addScaledVector(side, -0.2) : face.clone().negate().addScaledVector(side, -0.55)); return out;
   }
   private readonly spare: HandPose = new Pose().hands[0];
-  private grip(pose: Pose, club: ClubPose, lead: Vector3, down: Vector3, face: Vector3): void {
+  private grip(pose: Pose, club: ClubPose, lead: Vector3, down: Vector3, face: Vector3, loaded = 0): void {
     this.gripOne(0, lead, down, face, pose.hands[0]); this.gripOne(1, lead.clone().addScaledVector(down, this.trail - this.lead), down, face, pose.hands[1]);
-    pose.hands[0].elbow.set(0.55, -0.75, -0.35); pose.hands[1].elbow.set(-0.35, -0.9, -0.25);
+    pose.hands[0].elbow.set(0.4, -0.8, -0.4); pose.hands[1].elbow.set(0.4 - loaded * 0.9, -0.8, -0.7 + loaded * 0.4);
     club.at.copy(lead).addScaledVector(down, -this.lead);
   }
 

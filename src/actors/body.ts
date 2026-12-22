@@ -72,7 +72,7 @@ function cuff(g: BufferGeometry, wrist: Vector3, axis: Vector3, bone: number): B
   const reach = Array.from({ length: AROUND }, (_, k) => { const a = (k / AROUND) * Math.PI * 2; let sum = 0, w = 0; for (const v of from) { const d = Math.atan2(Math.sin(v.angle - a), Math.cos(v.angle - a)), c = Math.exp(-((d / 0.25) ** 2) - ((v.along - end - 0.008) / 0.01) ** 2); sum += v.r * c; w += c; } return sum / w; });
   const nearest = (q: Vector3) => { let best = 0, d = Infinity; for (const v of from) { const e = p.fromBufferAttribute(pos, v.i).distanceToSquared(q); if (e < d) { d = e; best = v.i; } } return best; };
   // Outline of the band: distance along the arm, and how far it stands off the hand.
-  const rows = [[-0.004, -0.002], [-0.0055, 0.0022], [-0.004, 0.0042], [0.006, 0.0036], [0.02, 0.003], [0.0245, 0.0022], [0.026, -0.0015]], base = pos.count;
+  const rows = [[-0.004, -0.002], [-0.0055, 0.0018], [-0.004, 0.0036], [0.006, 0.0032], [0.02, 0.0027], [0.0245, 0.002], [0.026, -0.0015]], base = pos.count;
   const grown = (name: string) => { const a = g.attributes[name] as BufferAttribute, more = new (a.array.constructor as new (n: number) => typeof a.array)(a.array.length + rows.length * AROUND * a.itemSize); more.set(a.array as never); const b = new BufferAttribute(more, a.itemSize, a.normalized); g.setAttribute(name, b); return { a, b }; };
   const ring: Vector3[] = [], near: number[] = [];
   for (const [along, off] of rows) for (let k = 0; k < AROUND; k++) {

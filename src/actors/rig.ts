@@ -55,7 +55,7 @@ function carry(a0: Vector3, b0: Vector3, a1: Vector3, b1: Vector3): Quaternion {
 const SIDES = ['L', 'R'] as const;
 const FINGERS = [2, 3, 4, 5], CURL = [1.15, 1.45, 0.95];
 /** The angle between each hand and the shaft it holds (lead, trail), and half the thickness of a grip and of a finger. */
-const THUMB = 0.6, SLANT = [0.82, 0.7], GRIP = 0.0115, FINGER = 0.0085;
+const THUMB = [[0, 0.15, 0.3], [-0.2, 0.15, 0.55]], SLANT = [0.84, 0.72], GRIP = 0.0115, FINGER = 0.0085;
 interface Grip {
   along: Vector3; palm: Vector3; hold: Vector3; fold: Vector3;
   /** Finger and thumb joint rotations when closed round a shaft, by bone name without its side. */
@@ -82,7 +82,7 @@ export class Rig {
       const at = (n: string) => body.rest[`${n}.${s}`].head, w = at('wrist'), along = at('finger3-1').clone().sub(w).normalize();
       const across = at('finger2-1').clone().sub(at('finger5-1')), palm = new Vector3().crossVectors(along, across).normalize();
       if (s === 'R') palm.negate();
-      const hold = FINGERS.reduce((v, f) => v.add(at(`finger${f}-1`)), new Vector3()).multiplyScalar(0.25).sub(w).addScaledVector(palm, 0.026).addScaledVector(along, -0.004);
+      const hold = FINGERS.reduce((v, f) => v.add(at(`finger${f}-1`)), new Vector3()).multiplyScalar(0.25).sub(w).addScaledVector(palm, s === 'R' ? 0.031 : 0.026).addScaledVector(along, -0.004);
       const fold = new Vector3().crossVectors(along, palm).normalize();
       return { along, palm, hold, fold, ...this.wrap(s, along, palm, hold.clone().add(w), fold) };
     }) as [Grip, Grip];
@@ -111,9 +111,9 @@ export class Rig {
       return far;
     });
     // The thumb closes from the other side and points down the shaft.
-    const lie = out.clone().multiplyScalar(-Math.cos(THUMB)).addScaledVector(palm, Math.sin(THUMB)), at = rest[`finger1-1.${s}`].head.clone().sub(axis), parts = bones(1);
+    const at = rest[`finger1-1.${s}`].head.clone().sub(axis), parts = bones(1);
     settle(parts.map(({ name, run }, k) => {
-      const l = run.length(), line = lie.clone().multiplyScalar(GRIP + FINGER + (k ? 0.001 : 0.009)), to = line.clone().sub(at), along0 = to.dot(down), off = to.clone().addScaledVector(down, -along0);
+      const l = run.length(), a = THUMB[s === 'R' ? 1 : 0][k], line = out.clone().multiplyScalar(-Math.cos(a)).addScaledVector(palm, Math.sin(a)).multiplyScalar(GRIP + FINGER + (k ? 0.001 : 0.009)), to = line.clone().sub(at), along0 = to.dot(down), off = to.clone().addScaledVector(down, -along0);
       const dir = off.length() < l ? off.addScaledVector(down, Math.sqrt(l * l - off.lengthSq())) : off.addScaledVector(down, 0.01);
       dir.normalize(); at.addScaledVector(dir, l);
       return { name, turn: new Quaternion().setFromUnitVectors(run.clone().normalize(), dir) };
@@ -139,12 +139,45 @@ export class Rig {
     return { at: h.at.clone().add(g.hold.clone().applyQuaternion(h.turn)), down, palm: g.palm.clone().applyQuaternion(h.turn) };
   }
 
-  /** Where a shoulder sits for a given trunk, before the collarbone follows the arm. */
-  shoulder(p: Pose, i: number): Vector3 { return this.trunkPoint(p, this.body.rest[`upperarm01.${SIDES[i]}`].head); }
+  /** Where a shoulder sits for a given trunk. With `at`, the collarbone has followed an arm reaching for that point. */
+  shoulder(p: Pose, i: number, at?: Vector3): Vector3 {
+    const arm = this.body.rest[`upperarm01.${SIDES[i]}`].head; if (!at) return this.trunkPoint(p, arm);
+    const root = this.body.rest[`clavicle.${SIDES[i]}`].head;
+    return this.trunkPoint(p, root).add(arm.clone().sub(root).applyQuaternion(this.clavicle(p, i, at)));
+  }
+  /** The wrist position that puts an arm in a given direction, straightened by `ext` (1 is locked). */
+  reachOut(p: Pose, i: number, direction: Vector3, ext: number): Vector3 {
+    const arm = direction.clone().normalize().multiplyScalar(ext * this.armLength), at = this.shoulder(p, i).add(arm);
+    for (let n = 0; n < 3; n++) at.copy(this.shoulder(p, i, at)).add(arm);
+    return at;
+  }
+  /** The collarbone gives a little toward wherever the arm is reaching. */
+  private clavicle(p: Pose, i: number, at: Vector3): Quaternion {
+    const reach = at.clone().sub(this.trunkPoint(p, this.body.rest[`clavicle.${SIDES[i]}`].head)).applyQuaternion(p.chest.clone().invert()).normalize(), free = new Vector3(i ? -0.35 : 0.35, -0.9, 0.25).normalize();
+    return p.chest.clone().multiply(new Quaternion().slerp(new Quaternion().setFromUnitVectors(free, reach), 0.2));
+  }
   private trunkPoint(p: Pose, rest: Vector3): Vector3 {
     const r = this.body.rest, at = p.hip.clone(), spine = ['root', 'spine05', 'spine03', 'spine01'];
     for (let k = 0; k < 3; k++) at.add(r[spine[k + 1]].head.clone().sub(r[spine[k]].head).applyQuaternion(p.pelvis.clone().slerp(p.chest, k / 3)));
     return at.add(rest.clone().sub(r.spine01.head).applyQuaternion(p.chest));
+  }
+
+  /**
+   * Swings a bent elbow round to where the wrist is comfortable. A wrist bends back and forward freely but hardly
+   * sideways, so of all the places the elbow could be, those that would fold the hand sideways count for little.
+   * The elbow direction already in the pose breaks ties, and decides when the arm is nearly straight.
+   */
+  settleElbow(p: Pose, i: number): void {
+    const h = p.hands[i], g = this.grips[i], r = this.body.rest, L = `.${SIDES[i]}`, from = this.shoulder(p, i, h.at), line = h.at.clone().sub(from);
+    const l1 = r['lowerarm01' + L].head.distanceTo(r['upperarm01' + L].head), l2 = r['wrist' + L].head.distanceTo(r['lowerarm01' + L].head), d = Math.min(line.length(), (l1 + l2) * 0.9995); line.normalize();
+    const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x)), prefer = h.elbow.clone().addScaledVector(line, -h.elbow.dot(line)).normalize(), across = new Vector3().crossVectors(line, prefer);
+    const along = g.along.clone().applyQuaternion(h.turn), palm = g.palm.clone().applyQuaternion(h.turn), fold = g.fold.clone().applyQuaternion(h.turn), sum = new Vector3(), easy = i ? 0.35 + Math.min(0.6, (1 - d / (l1 + l2)) * 2) : 0.2;
+    for (let k = 0; k < 36; k++) {
+      const a = (k / 36) * Math.PI * 2, out = prefer.clone().multiplyScalar(Math.cos(a)).addScaledVector(across, Math.sin(a)), fore = line.clone().multiplyScalar(d - x).addScaledVector(out, -y).normalize();
+      const back = Math.asin(fore.dot(palm)), aside = Math.atan2(fore.dot(fold), fore.dot(along));
+      sum.addScaledVector(out, Math.exp(-(((back - easy) / 0.9) ** 2) - ((aside - (i ? 0.3 : -0.15)) / 0.8) ** 2 + 4 * Math.cos(a)));
+    }
+    h.elbow.copy(sum.normalize());
   }
 
   /** Places a hand by the angles of its arm, for arms that swing freely. `forward` and `out` move the upper arm, `bend` the elbow. */
@@ -170,9 +203,7 @@ export class Rig {
       this.set('foot' + L, f.turn); this.set('toe1-1' + L, f.turn.clone().multiply(about(X, -f.toe)));
 
       const h = p.hands[i], root = this.trunkPoint(p, r['clavicle' + L].head), bone = r['upperarm01' + L].head.clone().sub(r['clavicle' + L].head);
-      // The collarbone gives a little toward wherever the arm is reaching.
-      const reach = h.at.clone().sub(root).applyQuaternion(p.chest.clone().invert()).normalize(), free = new Vector3(i ? -0.35 : 0.35, -0.9, 0.25).normalize();
-      const shrug = new Quaternion().slerp(new Quaternion().setFromUnitVectors(free, reach), 0.17), clavicle = p.chest.clone().multiply(shrug);
+      const clavicle = this.clavicle(p, i, h.at);
       this.set('clavicle' + L, clavicle);
       this.limb('upperarm01' + L, 'lowerarm01' + L, 'wrist' + L, root.add(bone.applyQuaternion(clavicle)), h.at, h.elbow, false);
       T['upperarm02' + L] = T['upperarm01' + L]; B['upperarm02' + L].quaternion.identity();
