@@ -2,7 +2,10 @@ import type { BuildingData, DeckData } from './data';
 import { signedDistance } from './shapes';
 
 /** Anything built that stands on or over the ground: solid sides, and a top that can be stood on. */
-interface Solid { kind: 'roof' | 'path' | 'rough'; minX: number; maxX: number; minZ: number; maxZ: number }
+export interface Solid { kind: 'roof' | 'path' | 'rough'; minX: number; maxX: number; minZ: number; maxZ: number;
+  /** Height of the top at a spot, or null where there is none, and of its underside. */
+  top(x: number, z: number): number | null; under(x: number, z: number): number;
+  push(x: number, z: number, y: number, r: number, out: Push): boolean }
 class Building implements Solid {
   readonly kind = 'roof';
   readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number;
@@ -70,20 +73,21 @@ export class Deck implements Solid {
     out.x = (gx / g) * s; out.z = (gz / g) * s; out.depth = half + r - Math.abs(a.off); return out.depth > 0;
   }
 }
-export interface Push { x: number; z: number; depth: number }
+/** `bounce` is the share of its speed a ball keeps, where a wall says so itself. */
+export interface Push { x: number; z: number; depth: number; bounce?: number }
 
 const CELL = 8, STEP = 0.7;
 /** Finds what is built near a spot. Where nothing is, `near` is a single array lookup. */
 export class Structures {
   readonly decks: Deck[]; readonly buildings: Building[];
-  private readonly map = new Map<number, (Building | Deck)[]>();
-  constructor(buildings: readonly BuildingData[], decks: readonly DeckData[]) {
+  private readonly map = new Map<number, Solid[]>();
+  constructor(buildings: readonly BuildingData[], decks: readonly DeckData[], mini: Solid | null = null) {
     this.buildings = buildings.map((b) => new Building(b)); this.decks = decks.map((d) => new Deck(d));
-    for (const s of [...this.buildings, ...this.decks]) for (let ix = Math.floor((s.minX - 2) / CELL); ix <= Math.floor((s.maxX + 2) / CELL); ix++) for (let iz = Math.floor((s.minZ - 2) / CELL); iz <= Math.floor((s.maxZ + 2) / CELL); iz++) {
+    for (const s of [...this.buildings, ...this.decks, ...(mini ? [mini] : [])]) for (let ix = Math.floor((s.minX - 2) / CELL); ix <= Math.floor((s.maxX + 2) / CELL); ix++) for (let iz = Math.floor((s.minZ - 2) / CELL); iz <= Math.floor((s.maxZ + 2) / CELL); iz++) {
       const k = ix * 8192 + iz, l = this.map.get(k); if (l) l.push(s); else this.map.set(k, [s]);
     }
   }
-  private at(x: number, z: number): (Building | Deck)[] | undefined { return this.map.get(Math.floor(x / CELL) * 8192 + Math.floor(z / CELL)); }
+  private at(x: number, z: number): Solid[] | undefined { return this.map.get(Math.floor(x / CELL) * 8192 + Math.floor(z / CELL)); }
   near(x: number, z: number): boolean { return this.at(x, z) !== undefined; }
   /** The top that something at height `y` is on or above. */
   floor(x: number, z: number, y: number): { y: number; kind: Solid['kind'] } | null {

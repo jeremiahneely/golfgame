@@ -44,6 +44,7 @@ function describe(course: Course): CourseInfo {
     const c = closedCurve(outline, 4), pts: P[] = []; for (let i = 0; i < c.length; i += 2) pts.push(turn(c[i], c[i + 1]));
     const half = pts.length >> 1; return [...thin(pts.slice(0, half + 1), slack).slice(0, -1), ...thin([...pts.slice(half), pts[0]], slack).slice(0, -1)].flat();
   };
+  const fine = (o: readonly (readonly [number, number])[]) => o.flatMap(([x, z]) => [x * cos - z * sin, x * sin + z * cos].map((v) => Math.round(v * 10) / 10));
   // A club can have ground the round never visits, such as a short course. Only what lies along the holes is drawn.
   const legs = course.holes.flatMap((h) => { const l = [h.tees[0], ...d.holes[h.number - 1].line.map(([x, z]) => ({ x, z })), h.centre]; return l.slice(1).map((b, i) => [l[i], b] as const); });
   const near = (o: readonly (readonly [number, number])[]) => o.some(([x, z]) => legs.some(([a, b]) => {
@@ -74,6 +75,7 @@ function describe(course: Course): CourseInfo {
     })),
     carries: Object.fromEntries(PLAYERS.map((p) => { caddie.player = p; return [p.id, [CLUBS[0], iron].map((c) => yards(caddie.stockCarry(c, SHOT_TYPES[0], 1, tee)))]; })),
     practice: { areas, map: outlines(beside) },
+    ...(d.mini ? { mini: { concrete: d.mini.concrete.map(fine), holes: d.mini.holes.map((h) => ({ par: h.par, carpet: fine(h.outline), tee: fine([h.tee]), cup: fine([h.cup]) })) } } : {}),
     map: outlines(near),
   };
 }

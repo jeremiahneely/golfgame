@@ -108,6 +108,8 @@ export class Sound {
   /** A ball cutting through tall grass. */
   brush(speed: number, at: { x: number; z: number }): void { this.play('step-rough', { gain: 0.5 + Math.min(1, speed / 30), rate: 1.25, at }); this.play('leaves', { gain: 0.5, rate: 1.3, at }); }
   trunk(at: { x: number; z: number }): void { this.play('trunk', { gain: 2, rate: 0.92 + Math.random() * 0.16, at }); }
+  /** A putted ball meeting a kerb. */
+  kerb(speed: number, at: { x: number; z: number }): void { this.play('trunk', { gain: Math.min(1, 0.15 + speed * 0.3), rate: 1.45 + Math.random() * 0.12, at }); }
   splash(at: { x: number; z: number }): void { this.play('splash', { gain: 2, at }); }
   pin(at: { x: number; z: number }): void { this.play('pin', { gain: 1, at }); }
   cup(at: { x: number; z: number }): void { this.play('cup', { gain: 1.1, at }); }

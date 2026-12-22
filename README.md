@@ -1,6 +1,6 @@
 # Veeter Golf+
 
-A realistic 3D golf game for the browser. It plays seven real courses. Each is one continuous course built from public elevation, lidar and map data.
+A realistic 3D golf game for the browser. It plays eight real courses. Each is one continuous course built from public elevation, lidar and map data.
 
 ```sh
 npm install
@@ -92,6 +92,15 @@ How tall grass works, on any course whose file has a `plant` function:
 - `course.tall(x, z)` is its height in metres. A ball loses speed for every metre it cuts through it, and rests in one of three lies that cost between a fifth and more than half of the speed. From the worse two the game also offers an unplayable drop for one stroke.
 - `src/render/prairie.ts` draws it in three distance bands of opaque blades without textures: single blades and seed heads to 15 m, broader ones to 46 m, and clumps to 100 to 170 m, by the grass setting. Past that the ground shader takes the canopy's colour. Only patches in view are drawn.
 - Gusts cross it as waves in the direction of the wind in play. It parts round the golfer, the cart and the ball, stays down where wheels have been, and is cut short where it would hide the golfer.
+
+### Little Miami
+The par 3 course at Little Miami Golf Center in Newtown, Ohio, with its range and mini golf. The regulation nine next to it is left out.
+
+- **Measured:** ground, greens, tees and trees from the 2021 Ohio survey, which has about 45 laser points in every square metre. That is enough to see the mini golf too: the outline and slope of all eighteen carpets, the humps, the boulders and the little house come from it.
+- **From the Great Parks scorecard:** pars, stroke indexes and tees. Holes measure within about 5 yards of the card.
+- **Guessed:** the mini golf's playing order, cups, pars and hole names; what the arch, the house and the post on the last look like; brick edging and colours. On the course: pins, tree species and which range target is which.
+
+**How the mini golf works.** `src/course/minigolf.ts` holds the carpets as a surface of their own above the ground, with kerbs, boulders and walls a ball bounces off. `src/game/minigolf.ts` keeps score: six strokes at most, one penalty for leaving the carpet, a free drop for a ball that stops in a tunnel. `src/render/minigolf.ts` draws it in a few meshes that are hidden from far away. Branches over it are cut up to head height in `trees.ts`, so nothing hangs in front of a putt. Any course can have one: see `mini` in [tools/courses](tools/courses/README.md).
 
 ### The Old Course at St Andrews
 

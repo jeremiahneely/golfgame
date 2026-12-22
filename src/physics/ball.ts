@@ -49,6 +49,8 @@ const SURFACES: Record<SurfaceId, SurfaceProps> = {
   prairie: { roll: 13, bounce: 0.3, give: 1.5, friction: 0.7 },
   waste: { roll: 3, bounce: 0.72, give: 1.15, friction: 0.55 },
   path: { roll: 0.7, bounce: 1.35, give: 0.15, friction: 0.35 },
+  // Mini golf carpet runs at the speed of the greens.
+  carpet: { roll: 0, bounce: 0.9, give: 0.4, friction: 0.4 },
   roof: { roll: 1.2, bounce: 1, give: 0.2, friction: 0.5 },
   sand: { roll: 8, bounce: 0.18, give: 1.6, friction: 0.8 },
   water: { roll: 8, bounce: 0, give: 1, friction: 1 },
@@ -122,14 +124,18 @@ export class BallSim {
   private under(x: number, z: number): SurfaceId { const b = this.world.structures; return (b?.near(x, z) ? b.floor(x, z, this.pos.y)?.kind : undefined) ?? this.world.surface(x, z); }
   /** What the ball is on, whether that is ground or something built. */
   get resting(): SurfaceId { return this.under(this.pos.x, this.pos.z); }
-  private readonly wall = { x: 0, z: 0, depth: 0 };
+  private readonly wall: { x: number; z: number; depth: number; bounce?: number } = { x: 0, z: 0, depth: 0 };
   /** Bounces off walls, and off the underside of anything overhead. */
   private hitWalls(): void {
     const b = this.world.structures, p = this.pos, v = this.vel; if (!b?.near(p.x, p.z)) return;
-    const n = this.wall;
+    const n = this.wall; n.bounce = undefined;
     if (b.push(p.x, p.z, p.y, R, n)) {
       const into = v.x * n.x + v.z * n.z; p.x += n.x * n.depth; p.z += n.z * n.depth;
-      if (into < 0) { if (into < -0.5) this.onEvent?.({ kind: 'wall', speed: -into }); v.x -= 1.55 * into * n.x; v.z -= 1.55 * into * n.z; v.x *= 0.85; v.z *= 0.85; this.damp(0.4); }
+      if (into < 0 && n.bounce !== undefined) {
+        // A kerb gives most of the speed back, but stops the roll toward it, which then drags on the way out.
+        if (into < -0.15) this.onEvent?.({ kind: 'wall', speed: -into });
+        const w = this.spin, roll = w.x * n.z - w.z * n.x; v.x -= (1 + n.bounce) * into * n.x; v.z -= (1 + n.bounce) * into * n.z; w.x -= roll * n.z; w.z += roll * n.x;
+      } else if (into < 0) { if (into < -0.5) this.onEvent?.({ kind: 'wall', speed: -into }); v.x -= 1.55 * into * n.x; v.z -= 1.55 * into * n.z; v.x *= 0.85; v.z *= 0.85; this.damp(0.4); }
     }
     const roof = b.ceiling(p.x, p.z, p.y); if (p.y + R > roof && v.y > 0) { p.y = roof - R; this.onEvent?.({ kind: 'wall', speed: v.y }); v.y *= -0.5; }
   }
@@ -294,7 +300,7 @@ export class BallSim {
 
   private rollDeceleration(surface: SurfaceId): number {
     const green = stimpDeceleration(this.cond.stimp);
-    return surface === 'green' ? green : Math.max(green, SURFACES[surface].roll);
+    return surface === 'green' || surface === 'carpet' ? green : Math.max(green, SURFACES[surface].roll);
   }
 
   private roll(dt: number): void {
@@ -409,6 +415,7 @@ export class BallSim {
   }
 
   private hitPin(): void {
+    if (this.world.pin.bare) return;
     const p = this.pos, v = this.vel, pin = this.world.pin;
     const dx = p.x - pin.x, dz = p.z - pin.z;
     const reach = R + PIN_RADIUS;

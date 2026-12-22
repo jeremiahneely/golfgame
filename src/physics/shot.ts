@@ -85,6 +85,7 @@ export function judgeLie(surface: SurfaceId, impact: number, random: () => numbe
     ({ surface, quality, label, speed, spin, launch, spread });
   switch (surface) {
     case 'tee': return make('clean', 'Tee', 1, 1, 0, 1);
+    case 'carpet': return make('clean', 'Carpet', 1, 1, 0, 1);
     case 'green': return make('clean', 'Green', 1, 1, 0, 1);
     case 'fringe': return make('clean', 'Fringe', 1, 0.97, 0, 1);
     case 'fairway': return make('clean', 'Fairway', 1, 1, 0, 1);
