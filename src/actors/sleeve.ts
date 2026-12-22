@@ -29,7 +29,7 @@ class Arm {
   }
 }
 
-/** Leaves out the part of each arm that a sleeve always hides, so skin never shows through the cloth. */
+/** Leaves out the arms inside the sleeves and the slope of the shoulders outside the collar, so skin never shows through the cloth. */
 export function tuck(g: BufferGeometry, rest: Joints): void {
   const pos = g.attributes.position, p = new Vector3(), hidden = new Uint8Array(pos.count);
   for (const side of SIDES) {
@@ -39,6 +39,8 @@ export function tuck(g: BufferGeometry, rest: Joints): void {
       if (off < 0.1 && s > -0.05 && (s < end || side === '.L')) hidden[i] = 1;
     }
   }
+  // The shirt slides over the shoulder in the strike, and bare skin there would show beside the collar.
+  for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getX(i)) > 0.09 && pos.getY(i) > 1.45 && pos.getY(i) < 1.6) hidden[i] = 1;
   const all = g.index!.array, kept: number[] = [];
   for (let i = 0; i < all.length; i += 3) if (!(hidden[all[i]] && hidden[all[i + 1]] && hidden[all[i + 2]])) kept.push(all[i], all[i + 1], all[i + 2]);
   g.setIndex(kept);
@@ -72,7 +74,14 @@ export function lengthen(shirt: BufferGeometry, skin: BufferGeometry, rest: Join
     const spots = new Map<string, number>(), spot = Array.from({ length: pos.length / 3 }, (_, i) => { const k = point(i).multiplyScalar(5000).round().toArray().join(); if (!spots.has(k)) spots.set(k, i); return spots.get(k)!; });
     const beside = new Map<number, Set<number>>(), zone = new Map<number, number>();
     for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const a = spot[index[i + k]], b = spot[index[i + ((k + 1) % 3)]]; if (a === b) continue; for (const [u, v] of [[a, b], [b, a]]) { if (!beside.has(u)) beside.set(u, new Set()); beside.get(u)!.add(v); } }
-    for (const i of beside.keys()) for (const arm of arms) { const { s, off } = arm.find(point(i)), k = off < 0.14 ? ramp(s, -0.09, -0.02) * (1 - ramp(s, 0.13, 0.22)) : 0; if (k > 0) zone.set(i, k); }
+    // Feather the yoke into the torso. A hard radius leaves one row of
+    // vertices behind as the shoulder crosses the chest at the finish.
+    for (const i of beside.keys()) for (const arm of arms) {
+      const at = point(i), { s, off } = arm.find(at);
+      const yoke = ramp(Math.abs(at.x), 0.081, 0.143) * (1 - ramp(off, 0.105, 0.205));
+      const k = yoke * ramp(s, -0.145, -0.02) * (1 - ramp(s, 0.13, 0.22));
+      if (k > 0) zone.set(i, Math.max(k, zone.get(i) ?? 0));
+    }
     const near = new Set([...zone.keys()].flatMap((i) => [i, ...beside.get(i)!])), used = [...new Set([...near].flatMap((i) => bone.slice(i * 4, i * 4 + 4)))];
     const pull = new Map([...near].map((i) => { const m = used.map(() => 0); for (let k = 0; k < 4; k++) m[used.indexOf(bone[i * 4 + k])] += weight[i * 4 + k]; return [i, m] as const; }));
     for (let n = 0; n < 60; n++) {
@@ -126,6 +135,7 @@ export function lengthen(shirt: BufferGeometry, skin: BufferGeometry, rest: Join
       const { a, b } = frame(s), v = at.clone().sub(arm.at(s)), r = feel(s, Math.atan2(v.dot(b), v.dot(a))).off + ROOM + 0.002 + Math.max(0, first - s) * 0.15;
       v.multiplyScalar(1 + (Math.min(1, r / off) - 1) * k).add(arm.at(s)); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
     }
+    const glove = bones.indexOf('wrist.L'), down = arm.wrist.clone().sub(arm.elbow).normalize();
     const ends = [...new Set(hem.flat())], start = new Map(ends.map((i) => {
       const at = point(i), { s } = arm.find(at), { a, b } = frame(s), v = at.clone().sub(arm.at(s));
       // The cloth pattern runs back and forth over the piece of the old sleeve next to the hem.
@@ -137,7 +147,7 @@ export function lengthen(shirt: BufferGeometry, skin: BufferGeometry, rest: Join
     const rows: [t: number, off: number][] = [], hemAt = [...start.values()].reduce((m, v) => m + v.s, 0) / start.size, body = end - CUFF, n = Math.round((body - hemAt) / STEP);
     for (let k = 1; k <= n; k++) { const t = k / n, slack = Math.sin(Math.PI * t) * 0.002; rows.push([t, ROOM + slack - 0.0035 * Math.max(0, t * 6 - 5) ** 2]); }
     const band = (d: number, off: number) => rows.push([1 + d / CUFF, off]);
-// The lead sleeve narrows and disappears inside the glove; the other ends in a cuff.
+    // The lead sleeve narrows and disappears inside the glove; the other ends in a cuff.
     if (side === '.L') { band(0.008, 0.005); band(0.014, 0.0035); band(0.02, 0.001); band(0.026, -0.002); band(CUFF, -0.004); }
     else { band(0.002, 0.0062); band(0.012, 0.0062); band(0.024, 0.0058); band(CUFF - 0.002, 0.0056); band(CUFF, 0.0042); band(CUFF - 0.003, 0.0016); band(CUFF - 0.014, 0.0006); }
     const made = new Map<number, number[]>(), twin = new Map<string, Vector3>();
@@ -146,6 +156,15 @@ export function lengthen(shirt: BufferGeometry, skin: BufferGeometry, rest: Join
       for (const [t, room] of rows) {
         const s = t <= 1 ? h.s + (body - h.s) * t : body + (t - 1) * CUFF, { a, b } = frame(s), f = feel(s, h.angle), ease = Math.max(0, 1 - t * 2.2), k = ease * ease * (3 - 2 * ease);
         const r = f.off + room * (1 - k) + h.spare * k, at = arm.at(s).addScaledVector(a, Math.cos(h.angle) * r).addScaledVector(b, Math.sin(h.angle) * r), id = pos.length / 3;
+        // The hand can flex far enough for the open end of the sleeve to
+        // escape the glove. Bind its last ring to the same joint as the cuff.
+        if (side === '.L' && s > end - 0.065) {
+          const fit = ramp(s, end - 0.065, end - 0.01);
+          const target = arm.wrist.clone().addScaledVector(down, s - arm.length)
+            .addScaledVector(a, Math.cos(h.angle) * 0.022).addScaledVector(b, Math.sin(h.angle) * 0.022);
+          at.lerp(target, fit);
+          f.share = [[glove, fit], [bones.indexOf('lowerarm02.L'), 1 - fit]];
+        }
         const run = s - h.s, fold = 0.05 - Math.abs((run % 0.1) - 0.05);
         pos.push(at.x, at.y, at.z); nor.push(0, 0, 0); uv.push(uv[i * 2] + h.slope[0] * fold, uv[i * 2 + 1] + h.slope[1] * fold);
         const sum = f.share.reduce((x, [, w]) => x + w, 0); for (let c = 0; c < 4; c++) { bone.push(f.share[c]?.[0] ?? 0); weight.push((f.share[c]?.[1] ?? 0) / sum); }

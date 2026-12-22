@@ -62,7 +62,7 @@ function carry(a0: Vector3, b0: Vector3, a1: Vector3, b1: Vector3): Quaternion {
 /** From the grip's frame (z down the shaft) to a club hanging from its butt (-y down the shaft). */
 const UPRIGHT = about(X, Math.PI / 2);
 const SIDES = ['L', 'R'] as const;
-const quat = (q: number[]): Quaternion => new Quaternion(...(q as [number, number, number, number])), held = new Quaternion();
+const quat = (q: number[]): Quaternion => new Quaternion().fromArray(q).normalize(), held = new Quaternion();
 const FINGERS = [2, 3, 4, 5], CURL = [1.15, 1.45, 0.95];
 /** The angle between each hand and the shaft it holds (lead, trail), and half the thickness of a grip and of a finger. */
 const THUMB = [[0, 0.15, 0.3], [-0.2, 0.15, 0.55]], SLANT = [0.84, 0.72], GRIP = 0.0115, FINGER = 0.0085;
@@ -239,8 +239,34 @@ export class Rig {
 
       const h = p.hands[i], root = this.trunkPoint(p, r['clavicle' + L].head), bone = r['upperarm01' + L].head.clone().sub(r['clavicle' + L].head);
       const clavicle = this.clavicle(p, i, h.at);
+      // The club has priority at the limit of reach. Bring the shoulder round on its collarbone
+      // before solving the arm. This matters especially when choking down or rocking a long putt.
+      bone.applyQuaternion(clavicle);
+      if (h.joined > 0) {
+        // Keep elbow bend in reserve when the shaft wraps behind the head. The shoulder
+        // follows only when the recorded elbow is on the side that relaxes the wrist.
+        const line = h.at.clone().sub(root).sub(bone).normalize();
+        const palm = this.grips[i].along.clone().applyQuaternion(h.turn);
+        const bias = Math.max(0, -h.elbow.clone().projectOnPlane(line).normalize().dot(palm));
+        const relief = Math.min(0.48, Math.max(0, palm.angleTo(line) - 0.66) * bias);
+        const target = h.at.clone().sub(root), distance = target.distanceTo(bone);
+        const limitReach = this.armLength * 0.9995 * Math.cos(relief);
+        // Rock the shoulders together on putts. A low lead shoulder otherwise
+        // folds the arm back toward the torso, forcing the wrist into a sharp kink.
+        const puttingReach = Math.min(limitReach, Math.max(distance, this.armLength * 0.997));
+        const reach = Math.min(limitReach, distance) * (1 - h.putt) + h.putt * puttingReach;
+        if (Math.abs(distance - reach) > 1e-6) {
+          const d = target.length(), r = bone.length();
+          const limit = Math.acos(Math.max(-1, Math.min(1, (r * r + d * d - reach * reach) / (2 * r * d))));
+          const give = new Quaternion().setFromUnitVectors(bone.clone().normalize(), target.normalize());
+          const fraction = 1 - limit / Math.max(1e-6, bone.angleTo(target));
+          give.slerp(new Quaternion(), 1 - fraction * h.joined);
+          clavicle.premultiply(give); bone.applyQuaternion(give);
+        }
+      }
       this.set('clavicle' + L, clavicle);
-      this.limb('upperarm01' + L, 'lowerarm01' + L, 'wrist' + L, root.add(bone.applyQuaternion(clavicle)), h.at, h.elbow, false);
+      const shoulder = root.add(bone);
+      this.limb('upperarm01' + L, 'lowerarm01' + L, 'wrist' + L, shoulder, h.at, h.elbow, false, h);
       // The upper arm rolls gradually from the shoulder to the elbow, so cloth and skin don't wring at the shoulder.
       const upper = T['upperarm01' + L], long = r['lowerarm01' + L].head.clone().sub(r['upperarm01' + L].head).normalize(), roll = clavicle.clone().invert().multiply(upper);
       const rolled = new Quaternion(...long.clone().multiplyScalar(long.dot(new Vector3(roll.x, roll.y, roll.z))).toArray(), roll.w).normalize();
@@ -251,6 +277,19 @@ export class Rig {
       const twist = new Quaternion(...axis.clone().multiplyScalar(axis.dot(new Vector3(rel.x, rel.y, rel.z))).toArray(), rel.w).normalize();
       this.set('lowerarm02' + L, fore.clone().multiply(new Quaternion().slerp(twist, 0.6)), 'lowerarm01' + L);
       this.set('wrist' + L, h.turn, 'lowerarm02' + L);
+      // The roll bones don't lie exactly on the shoulder–elbow and elbow–wrist lines.
+      // Twisting them displaces the elbow by up to 8 mm. Restore the solved endpoints in
+      // their new parent frames so roll affects the skin, never the grip.
+      const elbow = B['lowerarm01' + L].position, wrist = B['wrist' + L].position;
+      elbow.subVectors(r['lowerarm01' + L].head, r['upperarm02' + L].head);
+      wrist.subVectors(r['wrist' + L].head, r['lowerarm02' + L].head);
+      if (h.joined > 0) {
+        const toElbow = long.multiplyScalar(r['lowerarm01' + L].head.distanceTo(r['upperarm01' + L].head)).applyQuaternion(upper);
+        const local = (v: Vector3, parent: string, turn: Quaternion) =>
+          v.sub(B[parent + L].position.clone().applyQuaternion(turn)).applyQuaternion(T[parent + L].clone().invert());
+        wrist.lerp(local(h.at.clone().sub(shoulder).sub(toElbow), 'lowerarm02', fore), h.joined);
+        elbow.lerp(local(toElbow, 'upperarm02', T['upperarm01' + L]), h.joined);
+      }
       const { fold, closed } = this.grips[i], firm = Math.min(1, Math.max(0, (h.curl - 0.5) / 0.4)), loose = Math.min(h.curl, 0.5);
       for (const n of FINGERS) for (let k = 0; k < 3; k++) {
         const name = `finger${n}-${k + 1}`; B[name + L].quaternion.setFromAxisAngle(fold, CURL[k] * loose * (1 + (n - 3) * 0.05 * (1 - loose))).slerp(closed[name], firm);
@@ -269,10 +308,27 @@ export class Rig {
   }
 
   /** Bends a two-part limb so its end reaches `to`, with the joint pointing along `pole`. */
-  private limb(a: string, b: string, c: string, from: Vector3, to: Vector3, pole: Vector3, leg: boolean): void {
+  private limb(a: string, b: string, c: string, from: Vector3, to: Vector3, pole: Vector3, leg: boolean, hand?: HandPose): void {
     const r = this.body.rest, u0 = r[b].head.clone().sub(r[a].head), v0 = r[c].head.clone().sub(r[b].head), l1 = u0.length(), l2 = v0.length();
     const line = to.clone().sub(from), d = Math.min(Math.max(line.length(), Math.abs(l1 - l2) + 0.05), (l1 + l2) * 0.9995); line.normalize();
     const out = pole.clone().addScaledVector(line, -pole.dot(line)).normalize(), x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+    if (hand && hand.joined) {
+      // The wrist and shoulder fix a circle of possible elbow positions. Bias the
+      // recording toward a straighter wrist, especially across the hand. Stay on
+      // the same half of the circle to keep the elbow from flipping at release.
+      const right = a.endsWith('.R'), grip = this.grips[right ? 1 : 0];
+      const palm = grip.along.clone().applyQuaternion(hand.turn), side = grip.fold.clone().applyQuaternion(hand.turn);
+      const across = new Vector3().crossVectors(line, out);
+      // A damped step toward the least bend, with angle zero at the captured pole.
+      // Using the tangent here keeps the answer continuous when the unconstrained
+      // optimum passes behind the elbow. No search or previous frame is needed.
+      const fore = line.clone().multiplyScalar(d - x).addScaledVector(out, -y).divideScalar(l2);
+      const tilt = fore.dot(side) - (right ? 0.14 : -0.1), bend = 1 - fore.dot(palm);
+      const dTilt = -y * across.dot(side) / l2, dBend = y * across.dot(palm) / l2;
+      const angle = hand.joined * Math.atan2(-14 * tilt * dTilt - 20 * bend * dBend,
+        4 + 14 * dTilt * dTilt + 20 * dBend * dBend);
+      out.multiplyScalar(Math.cos(angle)).addScaledVector(across, Math.sin(angle));
+    }
     const joint = line.clone().multiplyScalar(x).addScaledVector(out, y), end = line.clone().multiplyScalar(d), hinge = new Vector3().crossVectors(out, line).normalize();
     const hinge0 = leg ? new Vector3().crossVectors(Z, u0).normalize() : new Vector3().crossVectors(u0, v0).normalize();
     const side = a.slice(-2);
