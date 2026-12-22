@@ -198,6 +198,10 @@ export class Golfer {
     for (const i of [0, 1]) this.rig.swingArm(p, i, 0.75, 0.12, 0.55);
     this.finish(dt);
   }
+  /** The body, for whoever copies its poses, and the club in hand with its place in the golfer's own space. */
+  get figure(): { body: Body; held: string; club: Object3D | undefined } { return { body: this.body, held: this.held, club: this.clubs.get(this.held) }; }
+  /** Lets go of everything only this golfer had. Shapes and pictures belong to all of them. */
+  dispose(): void { for (const m of this.body.meshes) { (m.material as { dispose(): void }).dispose(); m.skeleton.dispose(); } }
   get busy(): boolean { return this.blend < 1; }
   /** The face and hair, hidden if the camera ends up inside them. */
   set faceless(v: boolean) { for (const m of this.body.headParts) m.visible = !v; }

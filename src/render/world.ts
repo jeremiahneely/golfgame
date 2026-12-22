@@ -122,6 +122,10 @@ export class WorldView {
   addActor(o: Object3D, size: number, lift: number): void { this.scene.add(o); this.actors.push(o); this.actorShadows.add(o, size, lift); }
   /** Tells which of the moving things are standing still in one shape. */
   parked: (o: Object3D) => boolean = () => false;
+  /** Draws anything that has a picture of its own to make before the scene. */
+  before: ((r: WebGLRenderer) => void) | null = null;
+  /** Lets something that joins the scene later read the golfer's and the cart's shadows, with the shaders that are already built. */
+  join(o: Object3D): void { this.actorShadows.install(o); }
   /** Call once every actor is in. */
   actorsReady(): void { this.actorShadows.install(this.scene); this.post.prepare(this.scene, this.camera); }
 
@@ -218,6 +222,7 @@ export class WorldView {
     this.trees.update(cam.position, this.time);
     this.actorShadows.cloud.x = this.time * 3.1; this.actorShadows.cloud.y = this.time * 1.4;
     this.actorShadows.render(this.renderer, this.scene, cam.position, this.parked);
+    this.before?.(this.renderer);
     this.grass.update(cam, cam.position, this.time, true);
     if (this.course.prairie) this.part(cam.position, dt, wind);
     this.sea?.update(this.time);

@@ -121,11 +121,11 @@ export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
   if (look) skin.color.multiply(new Color(look.skin));
   // Warm wrap at the light terminator. Keep the actor shadow over the face.
   const beard = { value: look?.beard ?? 0 }, stubble = { value: new Color(look?.hair ?? 0).multiplyScalar(.55) };
-  if (look) skin.customProgramCacheKey = () => `skin-other${look.hat === 'cap'}`;
+  if (look) skin.customProgramCacheKey = () => 'skin-other';
   skin.onBeforeCompile = (s) => {
     if (look) {
-      Object.assign(s.uniforms, { uBeard: beard, uStubble: stubble });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvFace = position;${look.hat === 'cap' ? '' : ' { float under = smoothstep(1.758, 1.785, position.y); transformed.xz = mix(transformed.xz, vec2(0.0, 0.05), 0.2 * under); }'}`);
+      Object.assign(s.uniforms, { uBeard: beard, uStubble: stubble, uUnder: { value: look.hat === 'cap' ? 0 : 0.2 } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uUnder;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvFace = position;\n{ float under = smoothstep(1.758, 1.785, position.y); transformed.xz = mix(transformed.xz, vec2(0.0, 0.05), uUnder * under); }`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uBeard; uniform vec3 uStubble;').replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
         {
           // Millimetres. Jaw, chin and upper lip, clear of the mouth.

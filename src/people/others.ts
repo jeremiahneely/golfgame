@@ -1,0 +1,98 @@
+import { Group as Scene3, PerspectiveCamera, Vector3, type WebGLRenderer } from 'three';
+import type { GolferAssets } from '../actors/body';
+import { Golfer } from '../actors/golfer';
+import type { Ragdoll } from '../actors/ragdoll';
+import type { Course } from '../course/course';
+import type { Quality } from '../render/graphics';
+import { sunDirection } from '../render/sun';
+import { Surroundings } from '../game/wreck';
+import { STROKES, gesture, isStroke, type Act, type Stroke } from './acts';
+import { Crowd, type Figure } from './crowd';
+import { Field, type Person, type You } from './field';
+import { CAST } from './look';
+import { Poses } from './poses';
+
+/** How many people each picture level gets, and how many of them can be drawn in full close to the eye. */
+const LEVELS: Record<Quality, { most: number; near: number }> = { low: { most: 10, near: 1 }, medium: { most: 16, near: 2 }, high: { most: 24, near: 4 }, ultra: { most: 28, near: 4 } };
+/** Closer than this a person is worth a full golfer. Further than `FAR` they are not drawn. */
+const CLOSE = 24, FAR = 420;
+
+interface Actor { golfer: Golfer; who: Person | null; look: number; used: number; act: Act; t: number; body: Ragdoll | null }
+
+/** The other golfers as they are seen: plain figures in the distance, real golfers beside you. */
+export class Others {
+  readonly group = new Scene3(); readonly field: Field;
+  readonly crowd: Crowd; private readonly poses: Poses; private readonly model: Golfer;
+  private readonly actors: Actor[] = []; private readonly round: Surroundings;
+  private level = LEVELS.medium; private clock = 0; private readonly eye = new Vector3(); private readonly slope = { x: 0, y: 0, z: 0 };
+  /** Somebody to draw in full whatever else is near. */
+  star: Person | null = null;
+
+  constructor(private readonly course: Course, private readonly assets: GolferAssets, private readonly like: Golfer) {
+    // One golfer stands for all of them while the poses are taken, and is on hand when the shaders are built.
+    const model = this.model = new Golfer(assets, { height: () => 0 }, like, { ...CAST[0], woman: true, glasses: true, hat: 'bucket' }); this.poses = new Poses(model);
+    const s = Object.fromEntries(Object.entries(STROKES).map(([k, v]) => { const hit = Golfer.impact(k === 'putt', v.length, v.short); return [k, [hit, hit + (k === 'putt' ? 1.9 : k === 'chip' ? 2.2 : 3.1)]]; })) as unknown as Record<Stroke, [number, number]>;
+    this.field = new Field(course, (k, b, a) => model.stance(STROKES[k].id, STROKES[k].loft, b, (a * 180) / Math.PI, STROKES[k].short), (k) => s[k]); this.field.tumble = Math.abs(this.poses.fell.z);
+    this.crowd = new Crowd(assets, model.figure.body, this.poses, CAST, sunDirection(course.data.heading)); this.round = new Surroundings(course); model.group.position.y = -500; this.group.add(this.crowd.group, model.group);
+  }
+  /** Once the shaders are built the model has done its work. */
+  ready(): void { this.model.group.visible = false; }
+  set quality(q: Quality) { this.level = LEVELS[q]; }
+  populate(hole: number | null, keep = false): void { this.field.populate(hole, this.level.most, keep); this.star = null; for (const a of this.actors) a.who = null; }
+  clear(): void { this.field.clear(); this.star = null; }
+  get out(): boolean { return this.field.groups.length > 0; }
+
+  /** Moves everyone, and works out who is drawn and how. `dt` is 0 when they have already been moved. */
+  update(dt: number, you: You, camera: PerspectiveCamera): void {
+    this.clock += dt; const { field } = this; if (dt) field.update(dt, you); this.group.visible = this.out; if (!this.out) return;
+    const eye = this.eye.copy(camera.position), ahead = camera.getWorldDirection(FORE), half = Math.min(1.5, (camera.fov * Math.PI) / 360 * Math.max(1, camera.aspect) + 0.12), seen: { p: Person; d: number }[] = [];
+    for (const p of field.people) {
+      const dx = p.x - eye.x, dy = p.y + 0.9 - eye.y, dz = p.z - eye.z, d = Math.hypot(dx, dy, dz); if (d > FAR) continue; if (d > 6 && Math.acos(Math.min(1, (dx * ahead.x + dy * ahead.y + dz * ahead.z) / d)) > half + 3 / d) continue; seen.push({ p, d });
+    }
+    seen.sort((a, b) => (a.p === this.star ? -1 : b.p === this.star ? 1 : a.d - b.d));
+    const lens = (camera.fov * Math.PI) / 180 / 0.87, full = seen.filter((s, i) => i < this.level.near && s.d * lens < CLOSE).map((s) => s.p);
+    this.cast(full, dt);
+    this.crowd.show(seen.map(({ p }): Figure => {
+      const rows: Figure['rows'] = [0, 0, 0], a = this.actors.find((q) => q.who === p); this.poses.frame(p.act, isStroke(p.act) ? Math.max(0, p.t) : p.t, rows); this.course.gradient(p.x, p.z, this.slope);
+      return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, tall: p.look.tall, look: p.who, rows, gx: this.slope.x, gz: this.slope.z, near: !!a };
+    }));
+    const balls: { x: number; y: number; z: number }[] = [...field.shots]; for (const p of field.people) if (p.ball && !p.flying && Math.hypot(p.x - eye.x, p.z - eye.z) < 60 && !field.shots.some((s) => s.by === p && s.spare)) balls.push({ x: p.ball.x, y: this.course.height(p.ball.x, p.ball.z) + 0.021, z: p.ball.z });
+    this.crowd.scatter(balls, eye);
+  }
+
+  /** Gives the closest people a real golfer. At most one new one is made in a frame. */
+  private cast(full: Person[], dt: number): void {
+    for (const a of this.actors) if (a.who && !full.includes(a.who)) { a.who = null; a.body = null; a.golfer.group.visible = false; }
+    let made = false;
+    for (const p of full) {
+      let a = this.actors.find((q) => q.who === p); if (!a) {
+        a = this.actors.find((q) => !q.who && q.look === p.who);
+        if (!a) {
+          if (made) continue; made = true;
+          if (this.actors.length > this.level.near + 3) { const old = this.actors.filter((q) => !q.who).sort((x, y) => x.used - y.used)[0]; if (old) { this.group.remove(old.golfer.group); old.golfer.dispose(); this.actors.splice(this.actors.indexOf(old), 1); } }
+          const golfer: Golfer = new Golfer(this.assets, { height: (x, z) => this.course.stand(x, z, a!.who?.y ?? 0) }, this.like, p.look); golfer.group.scale.setScalar(p.look.tall); a = { golfer, who: p, look: p.who, used: 0, act: 'stand', t: 0, body: null }; this.actors.push(a); this.group.add(golfer.group); this.dress(golfer); for (const s of Object.values(STROKES)) golfer.setup(s.id, s.loft);
+          golfer.gesture = (pose, rig) => gesture(pose, rig, a!.act, a!.t);
+        }
+        a.who = p; a.body = null; a.golfer.group.visible = true; a.golfer.cut(); a.golfer.gait.phase = this.poses.phase(p.act, p.t);
+      }
+      a.used = this.clock; this.pose(a, p, dt);
+    }
+  }
+  /** Set by the scene: lets a new golfer read the same light as everything else. */
+  dress: (g: Golfer) => void = () => {};
+  private pose(a: Actor, p: Person, dt: number): void {
+    const g = a.golfer; a.act = p.act; a.t = p.t;
+    if (p.act === 'fall') {
+      if (!a.body) { if (p.t > 0.4) g.move(0.01, p.x, p.z, p.yaw, STILL, null); const s = Math.sin(p.yaw), c = Math.cos(p.yaw); a.body = g.fling(this.round, new Vector3(0.2 * c - 1.5 * s, 2, -0.2 * s - 1.5 * c), new Vector3(-1.4 * c, 0.5, 1.4 * s)); if (p.t > 0.4) for (let i = 0; i < p.t * 60; i++) a.body.step(1 / 60); }
+      a.body.step(dt); g.flop(dt, a.body); return;
+    }
+    a.body = null;
+    if (p.act === 'rise') g.rise(dt, p.x, p.y, p.z, p.yaw);
+    else if (isStroke(p.act) && p.stroke) { const s = STROKES[p.act]; g.play(dt, s.id, s.loft, p.stroke.ball, (p.stroke.heading * 180) / Math.PI, s.length, p.t, 0, s.short); }
+    else { g.move(dt, p.x, p.z, p.yaw, { speed: p.speed, lean: 0, bank: 0 }, p.act === 'rant' || p.act === 'wave' || p.act === 'duck' ? null : '7i'); if (p.act === 'walk' || p.act === 'jog') p.t = this.poses.time(p.act, g.gait.phase); }
+  }
+  /** Draws the shadows' picture. */
+  draw(r: WebGLRenderer): void { if (this.group.visible) this.crowd.draw(r); }
+  dispose(): void { this.crowd.dispose(); }
+}
+const STILL = { speed: 0, lean: 0, bank: 0 }, FORE = new Vector3();

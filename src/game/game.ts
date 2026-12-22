@@ -5,7 +5,7 @@ import type { Course } from '../course/course';
 import type { Hole } from '../course/hole';
 import { BallSim, type BallEvent } from '../physics/ball';
 import { CLUBS, PUTTER, SETUP_RANGE, deliver, judgeLie, riskOf, typeBy, type Execution, type Lie, type Setup } from '../physics/shot';
-import { add, healed, hurt, left, level, nameOf, worsened, type Injury } from '../physics/injury';
+import { WORST_BALL, add, healed, hurt, left, level, nameOf, severity, worsened, type Injury } from '../physics/injury';
 import { playerBy } from '../physics/player';
 import { BALL_RADIUS, FOOT, YARD, airDensity, rng, type Conditions, type SurfaceId } from '../physics/types';
 import type { WorldView } from '../render/world';
@@ -19,6 +19,10 @@ import type { Display } from './graphicsMenu';
 import { Hud } from './hud';
 import { YardageMap } from './map';
 import { MiniGame, loadMini, miniRecord, saveMini } from './minigolf';
+import { STROKES } from '../people/acts';
+import type { Group, News, Person, You } from '../people/field';
+import type { Others } from '../people/others';
+import * as words from '../people/words';
 import { grumble, mood, uproar } from './operators';
 import { DRILLS, record, saveOptions, type Options } from './options';
 import { Practice } from './practice';
@@ -101,7 +105,7 @@ export class Game {
   private bookOpen = false;
   private now = 0;
 
-  constructor(private readonly course: Course, private readonly view: WorldView, private readonly canvas: HTMLCanvasElement, private readonly golfer: Golfer, cart: Cart, private readonly collectors: Collectors, private readonly sound: Sound, private readonly shell: Shell) {
+  constructor(private readonly course: Course, private readonly view: WorldView, private readonly canvas: HTMLCanvasElement, private readonly golfer: Golfer, cart: Cart, private readonly collectors: Collectors, private readonly others: Others, private readonly sound: Sound, private readonly shell: Shell) {
     this.options = shell.options; grassNames(course);
     this.cond = { windX: 0, windZ: 0, stimp: 10, firmness: 0.5, airDensity: airDensity(course.data.elevation, 22) };
     this.caddie = new Caddie(course, this.cond, playerBy(this.options.player));
@@ -121,6 +125,7 @@ export class Game {
     this.explorer.onFume = (x, y, z, wet) => { if (wet) { this.sound.bubble({ x, z }); view.debris.spray('water', { x, y, z }, Math.random() - 0.5, Math.random() - 0.5, 4, 0.3, 0.8, 3, 0.012); view.water.splash(x, z, view.time); } else view.debris.puff('smoke', { x, y, z }, (Math.random() - 0.5) * 0.3, 1.1, (Math.random() - 0.5) * 0.3, 0.3, 0.3, 2.2); };
     this.explorer.others = () => collectors.solids;
     collectors.onNoise = (n, at, c) => { this.unheard.push([n, at, c]); }; collectors.onSweep = (...a) => { view.practice.sweep(...a); };
+    this.explorer.folk = () => this.others.field.people; others.field.onNews = (n) => this.news(n);
     this.explorer.onDown = (c) => this.injure(c);
     this.explorer.onUp = () => this.getUp();
     this.map = new YardageMap(course);
@@ -133,7 +138,7 @@ export class Game {
       pace: (v) => { const [lo, hi] = this.paceRange(); this.decide({ pace: (Math.sqrt(lo) + (v / 1000) * (Math.sqrt(hi) - Math.sqrt(lo))) ** 2 }); },
       nudge: (s) => this.decide({ aim: this.decision.aim + s * (this.putting ? 0.12 : 0.35) }),
       ready: () => this.stepUp(), scout: () => { if (this.mini) this.shiftTee(); else if (this.practice) this.nextTarget(); else this.startWalk(); }, back: () => this.startPlan(),
-      book: () => this.toggleBook(), menu: () => this.showMenu(), skip: () => this.skipWalk(), cart: () => this.useCart(), find: () => this.enterMini(),
+      book: () => this.toggleBook(), menu: () => this.showMenu(), skip: () => this.skipWalk(), cart: () => this.useCart(), find: () => this.enterMini(), ask: () => this.askThrough(), hold: () => this.holdOn(),
     }, this.pad);
     this.pad.onSwing = (r) => this.swing(r);
     this.map.onPick = (p) => this.pickOnMap(p);
@@ -206,6 +211,7 @@ export class Game {
   }
   /** Finds out what a crash did to the golfer. True when it was the last thing they did. */
   private injure(c: Crash): boolean {
+    if (c.kind === 'ball') { this.hurts = add(this.hurts, 'ball', Math.min(WORST_BALL, c.bad)); this.report = { crash: c, injury: this.hurts[this.hurts.length - 1], before: this.felt }; this.feel(); return false; }
     const before = this.hurts, bad = worsened(c.bad * (0.87 + 0.26 * this.random()), before);
     if (bad >= 1) { this.die(c); return true; }
     let all = before, injury: Injury | null = null; const put = (kind: Crash['kind'], b: number) => { all = add(all, kind, b); injury = all[all.length - 1]; };
@@ -216,7 +222,7 @@ export class Game {
   private getUp(): void {
     if (this.state !== 'walk') return;
     this.hud.show('walk'); this.lookX = this.lookY = 0; const r = this.report; this.report = null; if (!r) return;
-    const e = this.explorer, cart = e.cartState === 'gone' ? (e.sunk ? 'The cart is at the bottom.' : 'The cart is finished.') : e.cartState === 'over' ? 'The cart can be tipped back up.' : 'The cart still runs.', i = r.injury;
+    const e = this.explorer, cart = r.crash.kind === 'ball' ? this.blame : e.cartState === 'gone' ? (e.sunk ? 'The cart is at the bottom.' : 'The cart is finished.') : e.cartState === 'over' ? 'The cart can be tipped back up.' : 'The cart still runs.', i = r.injury;
     if (!i || level(i.bad) === 0) { this.hud.toast(i ? opening(i) : lucky(), i ? `${describe(i)} ${cart}` : cart); this.toastUntil = this.now + 5; return; }
     const table = el('table'), head = el('tr'), lie = judgeLie('fairway', 0, () => 0.5), was = this.caddie.player, whole = playerBy(this.round?.player ?? this.options.player);
     const carries = (all: readonly Injury[]) => { this.caddie.player = hurt(whole, all); return ['dr', '7i', 'pw'].map((id) => Math.round(this.caddie.stockCarry(CLUBS.find((c) => c.id === id)!, typeBy('full'), 1, lie) / YARD)); };
@@ -226,6 +232,7 @@ export class Game {
     this.hud.dialog([el('h2', opening(i)), el('p', `${cause(r.crash)} ${cart}`), ...this.hurts.map((h) => el('p', describe(h))), table, buttons([{ label: 'Play on', go: true, act: () => this.hud.close() }])]);
   }
   private die(c: Crash): void {
+    this.hud.ahead(null); this.rush = null;
     // Whatever was being played is over, including a round saved at the last tee.
     this.after = this.outside ? (typeof this.outside.start === 'object' ? 'round' : this.outside.start) : this.practice && !this.waiting ? 'practice' : this.round || this.waiting ? 'round' : 'hole';
     if (this.practice) this.options.area = this.practice.kind; if (this.after === 'round') saveRound(this.course.data.id, null);
@@ -257,7 +264,7 @@ export class Game {
       this.mini = this.outside = null; this.swung = null; this.again = null; this.hud.mini(false); this.hud.close(); this.hud.hideToast();
       this.explorer.leave = false; this.explorer.restore(place); this.feel(); this.hud.find(null); this.state = 'walk'; this.hud.show('walk'); this.refreshHeader(); this.lookX = this.lookY = 0; this.golfer.cut(); this.rig.cut();
     } };
-    this.practice = this.waiting = null; this.startMini(loadMini(c.data.id, c.mini!.holes.length)?.mini ?? []);
+    this.hud.ahead(null); this.rush = null; this.practice = this.waiting = null; this.startMini(loadMini(c.data.id, c.mini!.holes.length)?.mini ?? []);
   }
   private startMini(scores: readonly number[]): void {
     this.round = null; this.setWind({ mph: 0, windX: 0, windZ: 0 }, this.stimp(10), 0.5); this.feel();
@@ -312,7 +319,7 @@ export class Game {
     this.round = null; this.setWind(rollWind(o.wind, this.course.data.heading, this.random, this.course.data.windFrom), this.stimp(10), 0.5); this.feel();
     this.practise(o.area);
     this.hud.close(); this.hud.hideToast(); this.hud.chrome(true);
-    this.startPlan(true); this.introduce(); this.rig.cut(); this.golfer.cut(); this.explorer.park(this.ball.pos, this.aim);
+    this.startPlan(true); this.introduce(); this.rig.cut(); this.golfer.cut(); this.explorer.park(this.ball.pos, this.aim); this.gather();
   }
   /** Puts the next ball down in a part of the practice ground. */
   private practise(kind: AreaKind): void {
@@ -346,7 +353,7 @@ export class Game {
     if (typeof place === 'string') this.practise(place);
     else {
       if (place !== this.waiting) { this.hurts = []; this.carts = 0; } this.practice = this.waiting = null; this.round = place; this.setWind(place, this.stimp(DAYS[place.day].stimp), DAYS[place.day].firmness); this.feel();
-      this.teeUp(this.holeAt(place).number, place.pins[place.scores.length]);
+      this.teeUp(this.holeAt(place).number, place.pins[place.scores.length]); if (this.gathered === 'practice') this.gather(true);
     }
     this.planned = -1; this.decision = this.caddie.firstGuess(this.ball.pos, this.lie);
     if (going) { this.armed = true; this.refreshHeader(); } else if (this.options.between === 'walk') this.setOff(from, true); else { this.golfer.cut(); this.arrive(true); this.rig.cut(); }
@@ -386,7 +393,7 @@ export class Game {
     this.teeUp(number, pin);
     this.hud.close(); this.hud.hideToast(); this.hud.chrome(true);
     this.startPlan(true); this.introduce();
-    this.rig.cut(); this.golfer.cut(); this.explorer.park(this.ball.pos, this.aim);
+    this.rig.cut(); this.golfer.cut(); this.explorer.park(this.ball.pos, this.aim); this.gather();
   }
   /** Makes a hole the one in play, with a ball waiting on its tee. */
   private teeUp(number: number, pin: string): void {
@@ -405,7 +412,7 @@ export class Game {
     const r = this.round!, c = this.decision.club, from = this.golfer.stance(c.id, c.loft, this.shotStart, this.decision.aim, this.short), n = r.scores.length;
     this.teeUp(this.holeAt(r).number, r.pins[n]); this.planned = -1; this.hud.close();
     if (this.options.between === 'walk') this.setOff(from, true);
-    else { this.golfer.cut(); this.arrive(true); this.rig.cut(); }
+    else { this.pass(Math.hypot(this.ball.pos.x - from.x, this.ball.pos.z - from.z) / 3.5); this.golfer.cut(); this.arrive(true); this.rig.cut(); }
   }
   private get aim(): number { return (this.decision.aim * Math.PI) / 180; }
 
@@ -536,7 +543,7 @@ export class Game {
 
   private stepUp(): void {
     if (this.state !== 'plan') return;
-    this.sound.unlock();
+    this.sound.unlock(); this.rush = null; this.hud.ahead(null);
     this.state = 'swing'; this.hud.show('swing'); this.distanceAtAddress = this.distance;
     this.hud.swingHint(this.options.swing === 'drag' ? 'Pull back to the mark, then push up through the ball.' : 'Tap to start, tap at the mark, tap at the ball.');
     this.pad.start(this.meterTarget());
@@ -581,7 +588,7 @@ export class Game {
     this.landing = preview.firstLanding ?? { ...preview.pos };
     this.ball = start();
     this.ball.onEvent = (e) => this.onBallEvent(e);
-    this.launch = this.ball.speed; this.smack = null;
+    this.launch = this.ball.speed; this.smack = null; this.floored = null; this.others.field.freshBall(); this.hud.ahead(null); this.rush = null;
     this.state = 'flight'; this.flightTime = 0; this.reverse = false; this.fast = false; this.hud.show(); this.hud.hideToast();
     this.view.tracer.reset();
     this.view.guide.group.visible = false;
@@ -597,15 +604,15 @@ export class Game {
   private readonly unheard: [Noise, Spot, Collector][] = [];
   /** Moves the ball in steps too short to pass through a collector. */
   private fly(dt: number): void {
-    const b = this.ball; if (!this.collectors.list.length || !this.collectors.group.visible || this.putting) { b.advance(dt); return; }
-    for (let left = dt; left > 1e-6 && b.moving; left -= 1 / 240) {
+    const b = this.ball; if (!this.collectors.list.length || !this.collectors.group.visible || this.putting) { this.among(() => b.advance(dt)); return; }
+    this.among(() => { for (let left = dt; left > 1e-6 && b.moving; left -= 1 / 240) {
       b.advance(Math.min(left, 1 / 240)); const hit = this.collectors.strike(b, this.launch, !this.smack); if (!hit) continue;
       const c = hit.collector, said = hit.boom ? uproar() : grumble(c.hits), long = hit.boom ? 9.5 : [3.4, 5, 7.6][mood(c.hits)], s = this.shotStart, cross = mood(c.hits);
       // From the tee's side, unless that would show only the back of a driver who stays in the seat.
       const tee = Math.atan2(s.x - c.at.x, s.z - c.at.z), off = Math.atan2(Math.sin(tee - c.yaw), Math.cos(tee - c.yaw)), from = hit.boom || cross === 2 ? tee : c.yaw + Math.max(-0.95, Math.min(0.95, off));
       this.smack = { ...hit, at: this.now, until: this.now + long, eye: { x: Math.sin(from), z: Math.cos(from) }, aside: from === tee ? (Math.random() < 0.5 ? 0.45 : -0.45) : 0 };
       this.hud.toast(said.title, said.body, true); this.view.tracer.reset(); this.rig.cut();
-    }
+    } });
   }
   /** Watches what a hit has done from close by, on the tee's side, where the driver's anger is aimed. */
   private watch(dt: number): boolean {
@@ -620,6 +627,88 @@ export class Game {
       case 'shout': this.sound.shout(c.blown !== null ? 2 : mood(c.hits), at, c === this.collectors.list[0] ? 1 : 0.9); break;
     }
   }
+
+  // ---------------------------------------------------------- other golfers
+
+  private gathered: 'practice' | 'course' = 'course';
+  /** Fills the course around the hole in play, or only the practice ground, unless the player would rather be alone. `keep` leaves whoever is practising where they are. */
+  private gather(keep = false): void {
+    this.gathered = this.practice ? 'practice' : 'course'; this.rush = null; this.hud.ahead(null); this.floored = null;
+    if (this.options.others === 'off') this.others.clear(); else this.others.populate(this.practice || this.mini ? null : this.course.hole.number, keep);
+  }
+  private get you(): You {
+    const e = this.explorer, walking = this.state === 'walk' || this.state === 'dead', b = this.ball.pos, play = this.state === 'plan' || this.state === 'swing' || this.state === 'strike', at = walking ? e.at : play ? this.golfer.group.position : this.shotStart;
+    return { x: at.x, y: at.y, z: at.z, hole: this.practice || this.mini ? null : this.course.hole.number, open: !this.mini && !this.rush && !this.hud.modalOpen && (this.state === 'plan' || (this.state === 'walk' && !e.crashing)), aiming: play && !this.mini ? { x: b.x, z: b.z, aim: this.aim } : null, cart: walking && e.driving ? { x: e.at.x, z: e.at.z, ...e.velocity } : null };
+  }
+  /** Moves everyone else on, and says what comes of it. */
+  private company(dt: number): void {
+    const o = this.others; if (!o.out) { this.hud.ahead(null); return; }
+    const you = this.you, quick = this.state === 'flight' && this.fast ? 4 : 1; this.lookout -= dt;
+    if (this.rush) { this.rush.t += dt; for (let k = 0; k < 5; k++) o.field.update(dt * 5, you); o.update(0, you, this.view.camera); for (const g of o.field.groups) g.held = 0; } else for (let k = 0; k < quick; k++) { if (k < quick - 1) o.field.update(dt, you); else o.update(dt, you, this.view.camera); }
+    const ran = o.field.ran; if (ran) { o.field.ran = null; const s = words.RAN(ran.look.name); this.sound.crunch(5, { x: ran.x, z: ran.z }, 'ground', false); this.hud.toast(s.title, s.body); this.toastUntil = this.now + 4; }
+    if (this.lookout > 0) return; this.lookout = 0.4; this.lookAhead();
+  }
+  private lookout = 0;
+  /** Set while time runs quickly until the way is clear. */
+  private rush: { t: number } | null = null;
+  /** The group in the way of the shot being planned. */
+  private inFront(): Group | null { return this.state !== 'plan' || this.putting || this.practice || this.mini ? null : this.others.field.ahead(this.ball.pos, this.course.hole.number, this.aim, this.shotLength() * 1.12); }
+  private lookAhead(): void {
+    const g = this.inFront();
+    if (this.rush) { if (!g) { this.rush = null; this.hud.toast(words.CLEAR.title, words.CLEAR.body); this.restAt = this.now + 2.2; } else if (this.rush.t > 14) { this.rush = null; this.hud.toast('They are taking their time', 'You could ask to play through.'); this.restAt = this.now + 3; } }
+    if (!g || this.hud.modalOpen) { this.hud.ahead(null); return; }
+    const n = g.people.length, d = Math.min(...g.people.map((p) => Math.hypot(p.x - this.ball.pos.x, p.z - this.ball.pos.z)));
+    this.hud.ahead({ title: this.rush ? 'Waiting for the group ahead' : 'Group in range', body: `${n === 1 ? 'One golfer' : `${n} golfers`}, ${Math.round(d / YARD)} yards away`, waiting: !!this.rush });
+  }
+  private askThrough(): void {
+    const g = this.inFront(); if (!g) { this.hud.ahead(null); return; } this.sound.unlock(); const said = this.others.field.ask(g), who = g.people[0].look, s = (said === 'yes' ? words.YES : said === 'no' ? words.NO : words.AGAIN)(who.name);
+    if (said === 'yes') this.sound.thanks(this.ball.pos, 1); else if (said === 'no') this.sound.shout(0, g.people[0], who.woman ? 1.25 : 1);
+    this.hud.toast(s.title, s.body); this.restAt = this.now + 4; this.lookAhead();
+  }
+  private holdOn(): void { this.rush = this.rush ? null : { t: 0 }; this.lookAhead(); }
+  /** Everyone else gets on with it while the player skips a walk. */
+  private pass(seconds: number): void { const o = this.others; if (!o.out) return; const you = { ...this.you, open: false, aiming: null, cart: null }; this.quiet = true; for (let t = 0; t < Math.min(150, seconds); t += 0.2) o.field.update(0.2, you); this.quiet = false; }
+  private quiet = false;
+
+  /** Somebody the ball has knocked down, while the eye is on them. */
+  private floored: { who: Person; at: number; until: number; eye: Spot } | null = null;
+  /** Runs `move` and finds out who the ball met on the way. */
+  private among(move: () => void): void {
+    const b = this.ball, was = { ...b.pos }, { field } = this.others; move(); if (!this.others.out || this.mini) return;
+    const hit = field.meet(was, b.pos, b.vel);
+    if (field.close && !this.floored) { const s = words.CLOSE(field.close.look.name); field.close = null; if (!hit) { this.hud.toast(s.title, s.body, true); } }
+    if (!hit) return; const v = Math.hypot(b.vel.x, b.vel.z) || 1, n = { x: -b.vel.x / v, y: 0.15, z: -b.vel.z / v }, { who } = hit, s = (hit.hard ? words.HIT : words.BONK)(who.look.name);
+    b.pos.x = hit.x + n.x * 0.05; b.pos.y = hit.y; b.pos.z = hit.z + n.z * 0.05; b.ricochet(n, 0.02, 0.12); this.sound.smack(hit.speed, { x: hit.x, z: hit.z });
+    if (this.floored) return; this.hud.toast(s.title, s.body, true); if (!hit.hard) return;
+    const from = this.shotStart, a = Math.atan2(from.x - who.x, from.z - who.z) + (Math.random() < 0.5 ? 0.55 : -0.55); this.others.star = who; this.floored = { who, at: this.now, until: this.now + 6.4, eye: { x: Math.sin(a), z: Math.cos(a) } }; this.view.tracer.reset(); this.rig.cut();
+  }
+  /** Stays with whoever is on the ground until they have said their piece. */
+  private gloat(dt: number): boolean {
+    const k = this.floored; if (!k || this.now > k.until) { if (k) { this.others.star = null; } return false; }
+    const p = k.who, up = p.over && (p.over.what === 'fall' || p.over.what === 'lie') ? 0.55 : 1.25, a = (this.now - k.at) * 0.04, dx = k.eye.x * Math.cos(a) - k.eye.z * Math.sin(a), dz = k.eye.x * Math.sin(a) + k.eye.z * Math.cos(a);
+    this.rig.want(p.x + dx * 5.4, 1.65, p.z + dz * 5.4, { x: p.x - k.eye.x * 0.4, y: p.y + up, z: p.z - k.eye.z * 0.4 }, 42); this.rig.update(dt, 2.2, 4); return true;
+  }
+  /** What the other golfers do that the player should hear about. */
+  private news(n: News): void {
+    if (this.quiet || this.away || this.mini) return; const s = this.sound;
+    if (n.kind === 'cup') { if (!this.rush) s.cup(n.at); return; } if (n.kind === 'land') { if (!this.rush) s.bounce(9, this.course.surface(n.at.x, n.at.z), n.at); return; }
+    const p: Person = n.by, voice = p.look.woman ? 1.3 : 0.92 + (p.who % 4) * 0.05;
+    switch (n.kind) {
+      case 'swing': if (this.rush) break; if (n.stroke === 'putt') s.putt(2, p); else s.strike(STROKES[n.stroke].id, n.stroke === 'chip' ? 0.35 : 0.95, 'fairway', 0.8, p); break;
+      case 'ow': s.ow(p, voice); break;
+      case 'hey': s.shout(p.group.mood < 0.35 ? 1 : 0, p, voice); break;
+      case 'fore': { s.fore(p, voice); const w = words.FORE(p.group.mood < 0.35); this.hud.toast(w.title, w.body); if (this.state === 'walk') this.toastUntil = this.now + 4.5; else this.restAt = this.now + 4.5; break; }
+      case 'struck': this.takeOne(n); break;
+    }
+  }
+  /** A ball has found the player. In the cart it is only noisy. */
+  private takeOne(n: Extract<News, { kind: 'struck' }>): void {
+    const e = this.explorer, who = n.by.look.name; if (this.state === 'walk' && e.driving) { this.sound.cage(n.speed, e.at); const w = words.ROOF(who); this.hud.toast(w.title, w.body); this.toastUntil = this.now + 3; return; }
+    if (this.state === 'plan') this.startWalk(); if (this.state !== 'walk' || e.crashing) return;
+    this.sound.smack(n.speed, e.at); this.sound.ow(e.at, 0.97); this.felt = this.hurts; this.blame = words.STRUCK(who); this.armed = true; e.struck(n.vx, n.vz, severity('ball', n.speed) * (0.45 + 1.4 * Math.random() ** 1.6));
+  }
+  /** What already hurt before the ball arrived, and whose it was. */
+  private felt: readonly Injury[] = []; private blame = '';
 
   /** The prints a golfer leaves by standing in sand to play. */
   private footing(): void {
@@ -666,12 +755,14 @@ export class Game {
     const away = surface === 'green' || left < 15 ? `${(left / FOOT).toFixed(left < 3 ? 1 : 0)} feet` : `${Math.round(left / YARD)} yards`;
     const title = free ? `Free drop off the path, ${away} left` : surface === 'green' ? `${away} left` : `${this.lie.label}, ${away} left`;
     if (this.smack && this.now < this.smack.until) { this.restAt = this.smack.until; return; }
+    if (this.floored && this.now < this.floored.until) { this.restAt = this.floored.until; return; }
     this.hud.toast(title, `${this.comment} ${gained >= 0 ? 'Gained' : 'Lost'} ${Math.abs(gained).toFixed(2)} strokes on a tour player.`);
   }
 
   private practised(): void {
     const p = this.practice!, b = this.ball, lost = b.mode === 'water' || b.mode === 'ob';
     if (this.smack) { p.smacked(this.smack.boom); this.fresh = false; this.restAt = Math.max(this.now + 0.4, this.smack.until); return; }
+    if (this.floored) { this.fresh = false; this.restAt = Math.max(this.now + 0.4, this.floored.until); return; }
     const said = p.finish({ club: this.decision.club.name, from: this.shotStart, carry: this.landing, end: b.pos, aim: this.decision.aim, holed: b.mode === 'holed', lost });
     if (!lost && b.mode !== 'holed' && p.kind === 'range') this.view.practice.leave(b.pos);
     this.fresh = said.fresh; this.hud.toast(said.title, `${said.body} ${b.mode === 'holed' ? '' : this.comment}`.trim());
@@ -691,7 +782,7 @@ export class Game {
   private goToBall(): void {
     const s = this.shotStart, far = Math.hypot(this.ball.pos.x - s.x, this.ball.pos.z - s.z);
     if (this.options.between === 'walk' && far > 7) this.startWalk(true);
-    else { this.startPlan(true); this.explorer.tidy(this.ball.pos, this.aim, 45); if (far > 7) this.golfer.cut(); this.rig.cut(); }
+    else { this.pass(far / 3.5); this.startPlan(true); this.explorer.tidy(this.ball.pos, this.aim, 45); if (far > 7) this.golfer.cut(); this.rig.cut(); }
   }
 
   /** The nearest spot off the cart path that is no closer to the hole. */
@@ -761,6 +852,7 @@ export class Game {
     this.setOff(this.golfer.stance(c.id, c.loft, after ? this.shotStart : this.ball.pos, this.decision.aim, this.short), after);
   }
   private setOff(from: { x: number; z: number; yaw: number }, after: boolean): void {
+    this.rush = null; this.hud.ahead(null);
     this.state = 'walk'; this.hud.show('walk'); this.hud.hideToast(); this.refreshHeader();
     this.armed = after; this.explorer.start(from.x, after ? this.shotStart.y : this.ball.pos.y, from.z, from.yaw, after ? Math.atan2(this.ball.pos.x - from.x, from.z - this.ball.pos.z) : this.aim);
     this.explorer.club = this.decision.club.id; this.explorer.easeIn = after ? 0 : 0.8; if (after) this.rig.cut();
@@ -782,7 +874,7 @@ export class Game {
   }
   /** What the golfer is on the way to, before a first shot. */
   private get place(): string { return this.mini ? `${nth(this.mini.at + 1)} tee` :  this.practice?.area.name ?? `${nth(this.course.hole.number)} tee`; }
-  private skipWalk(): void { if (this.state !== 'walk' || this.explorer.crashing) return; this.explorer.mode = 'foot'; this.golfer.cut(); this.arrive(this.freshLie()); this.rig.cut(); }
+  private skipWalk(): void { if (this.state !== 'walk' || this.explorer.crashing) return; this.explorer.mode = 'foot'; this.golfer.cut(); this.pass(Math.hypot(this.ball.pos.x - this.explorer.at.x, this.ball.pos.z - this.explorer.at.z) / 3.5); this.arrive(this.freshLie()); this.rig.cut(); }
   /** True when the ball has moved since the last plan, so the plan must start over. */
   private freshLie(): boolean { return this.planned !== this.strokes; }
   private planned = 0;
@@ -881,6 +973,7 @@ export class Game {
     this.hud.dialog([el('h2', 'Settings'), settingsPages(this.shell, this.course.data.credits, (k) => {
       if (k === 'swing') this.pad.style = this.options.swing;
       if (k === 'sound') this.sound.setMuted(this.options.sound === 'off');
+      if (k === 'others') this.gather();
       if (k === 'help' && this.state === 'plan') this.decide({});
     }), buttons([{ label: 'Done', go: true, act: () => this.showPause() }])]);
   }
@@ -965,7 +1058,7 @@ export class Game {
     }
     if (this.state !== 'walk' && this.state !== 'dead') this.explorer.rest(dt);
     const e = this.explorer; this.collectors.update(dt * (this.state === 'flight' && this.fast ? 4 : 1), this.state === 'walk' ? e.at : b.pos, this.state === 'walk' ? [e.at, e.cartAt] : [e.cartAt]);
-    this.frame(dt, before);
+    this.frame(dt, before); this.company(dt);
   }
 
   /** Plays the swing at a golfer's tempo once the player has finished theirs, and strikes the ball at the bottom. */
@@ -997,7 +1090,7 @@ export class Game {
   private distanceAtAddress = 5;
 
   private follow(dt: number): void {
-    if (this.watch(dt)) return;
+    if (this.watch(dt) || this.gloat(dt)) return;
     const b = this.ball, s = this.shotStart, p = b.pos;
     const total = Math.hypot(this.landing.x - s.x, this.landing.z - s.z), gone = Math.hypot(p.x - s.x, p.z - s.z);
     const dir = total > 0.5 ? { x: (this.landing.x - s.x) / total, z: (this.landing.z - s.z) / total } : { x: 0, z: -1 };
@@ -1046,7 +1139,7 @@ export class Game {
     v.beads.mesh.visible = read; v.grid = read ? 1 : 0;
     const step = dt > 0 ? 1 / dt : 0;
     v.ball.update(b.pos, { x: (b.pos.x - before.x) * step, z: (b.pos.z - before.z) * step }, dt, cam.position, cam.fov, innerHeight);
-    if (this.state === 'flight' && !this.putting && !this.smack) v.tracer.add(b.pos);
+    if (this.state === 'flight' && !this.putting && !this.smack && !this.floored) v.tracer.add(b.pos);
     if ((this.state === 'flight' || this.state === 'rest') && !this.putting) { v.tracer.opacity = this.state === 'rest' ? Math.max(0, (this.restAt - this.now) / 2.6) : 1; v.tracer.update(cam.position, 0.0011); }
     else v.tracer.reset();
 

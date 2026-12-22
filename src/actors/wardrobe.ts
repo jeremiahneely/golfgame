@@ -59,21 +59,21 @@ export function headwear(l: Look, pivot: Vector3): Object3D[] {
   const out: Object3D[] = [], put = (g: BufferGeometry, m: MeshStandardMaterial, name: string) => { g.translate(-pivot.x, -pivot.y, -pivot.z); const o = new Mesh(g, m); o.name = name; o.receiveShadow = true; out.push(o); };
   const hat = hatShape(l); if (hat) put(hat, new MeshStandardMaterial({ color: l.hat === 'straw' ? 0xdcc48c : l.hatColour, roughness: 0.95, side: DoubleSide }), 'hat');
   if (l.glasses) put(shades(), new MeshStandardMaterial({ color: 0x08090c, roughness: 0.12, metalness: 0.3 }), 'glasses');
-  if (l.woman) put(tail(), new MeshStandardMaterial({ color: new Color(l.hair).multiplyScalar(0.5), roughness: 0.75 }), 'tail');
+  if (l.woman) put(tailShape(), new MeshStandardMaterial({ color: new Color(l.hair).multiplyScalar(0.5), roughness: 0.75 }), 'tail');
   return out;
 }
-export function hatShape(l: Look): BufferGeometry | null {
+export function hatShape(l: Look, around = 28): BufferGeometry | null {
   if (l.hat !== 'bucket' && l.hat !== 'straw') return null;
   const straw = l.hat === 'straw', rows: [number, number][] = straw ? [[0, 0.118], [0.04, 0.12], [0.072, 0.112], [0.084, 0.09], [0.09, 0.02], [0.094, 0.004], [0.13, -0.003], [0.172, 0.004]] : [[0, 0.108], [0.05, 0.106], [0.078, 0.095], [0.088, 0.05], [0.093, 0.004], [0.112, -0.022], [0.134, -0.045]];
-  const g = new LatheGeometry(rows.map(([r, y]) => new Vector2(r, y)).reverse(), 28); g.scale(1, 1, 1.2); g.rotateX(-0.08); g.translate(0, 1.768, 0.054); return g;
+  const g = new LatheGeometry(rows.map(([r, y]) => new Vector2(r, y)).reverse(), around); g.scale(1, 1, 1.2); g.rotateX(-0.08); g.translate(0, 1.768, 0.054); return g;
 }
 function shades(): BufferGeometry {
   const lens = [1, -1].map((s) => { const g = new SphereGeometry(1, 14, 10); g.scale(0.026, 0.019, 0.006); g.rotateY(s * 0.24); g.translate(s * 0.033, 1.737, 0.151); return g; });
   const arms = [1, -1].map((s) => { const g = new CylinderGeometry(0.002, 0.002, 0.1, 6); g.rotateX(Math.PI / 2); g.rotateY(-s * 0.1); g.translate(s * 0.068, 1.74, 0.097); return g; });
   const bridge = new TorusGeometry(0.009, 0.002, 6, 10, Math.PI); bridge.translate(0, 1.737, 0.157); return mergeGeometries([...lens, ...arms, bridge])!;
 }
-function tail(): BufferGeometry {
-  const g = new SphereGeometry(1, 12, 14), p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) { const y = p.getY(i), down = (1 - y) / 2, r = 0.031 * (1 - 0.45 * down); p.setXYZ(i, p.getX(i) * r, 1.73 - down * 0.24, -0.052 - Math.sin(down * 2.1) * 0.035 + p.getZ(i) * r); }
+export function tailShape(around = 12, down = 14): BufferGeometry {
+  const g = new SphereGeometry(1, around, down), p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), fall = (1 - y) / 2, r = 0.031 * (1 - 0.45 * fall); p.setXYZ(i, p.getX(i) * r, 1.73 - fall * 0.24, -0.052 - Math.sin(fall * 2.1) * 0.035 + p.getZ(i) * r); }
   g.computeVertexNormals(); return g;
 }

@@ -1,7 +1,7 @@
 import type { Player } from './player';
 
-/** What went wrong with the cart: it rolled over, met a tree or a wall, came down hard, or went into the water. */
-export type CrashKind = 'roll' | 'hit' | 'fall' | 'sink';
+/** What went wrong: the cart rolled over, met a tree or a wall, came down hard or went into the water, or somebody's ball found the golfer. */
+export type CrashKind = 'roll' | 'hit' | 'fall' | 'sink' | 'ball';
 /** One thing that hurts. `bad` runs from 0, nothing, to 1, the end. */
 export interface Injury { kind: CrashKind; bad: number;
   /** Holes before it stops hurting, or null when it lasts the round. */
@@ -12,8 +12,13 @@ const FULL = 22;
 /** How badly a crash hurts whoever was driving, where 1 is fatal. `speed` is the cart's own for a rollover and the speed of the blow for anything else. */
 export function severity(kind: CrashKind, speed: number): number {
   const v = Math.max(0, speed) / FULL;
+  // A golf ball hurts whatever its speed, and never kills anybody here.
+  if (kind === 'ball') return Math.min(WORST_BALL, 0.08 + 0.0065 * Math.max(0, speed));
   return kind === 'roll' ? 0.1 + 0.5 * v ** 1.3 : kind === 'hit' ? (v * 1.13) ** 1.6 : kind === 'fall' ? (v * 1.35) ** 1.6 : 0.09 + 0.3 * v ** 1.6;
 }
+
+/** The most a golf ball can do. */
+export const WORST_BALL = 0.7;
 
 const LEVELS = [0.25, 0.5, 0.75];
 /** 0 for a knock, up to 3 for something that needs an ambulance. */
@@ -23,11 +28,12 @@ const NAMES: Record<CrashKind, [string, string, string, string]> = {
   hit: ['Bruised ribs', 'Whiplash', 'Cracked ribs', 'Broken ribs and a concussion'],
   fall: ['Jarred back', 'Twisted knee', 'Slipped disc', 'Broken leg'],
   sink: ['Soaked through', 'Soaked, with a stiff neck', 'Wrenched back', 'Half drowned'],
+  ball: ['Bruised arm', 'Lump on the head', 'Cracked elbow', 'Concussion'],
 };
 export const nameOf = (i: Injury): string => NAMES[i.kind][level(i.bad)];
 
 /** Legs and back drive a golf swing, so losing them costs more than a sore shoulder. Being wet mostly just feels bad. */
-const WEIGHT: Record<CrashKind, number> = { roll: 1, hit: 0.95, fall: 1.15, sink: 0.6 };
+const WEIGHT: Record<CrashKind, number> = { roll: 1, hit: 0.95, fall: 1.15, sink: 0.6, ball: 0.85 };
 /** Share of every distance that an injury takes away. */
 export const loss = (i: Injury): number => Math.min(0.55, (0.02 + 0.44 * i.bad) * WEIGHT[i.kind]);
 /** Share of every distance left with all of these at once. Even a wreck of a golfer can move the ball. */

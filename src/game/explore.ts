@@ -48,6 +48,8 @@ export class Explorer {
   /** Called for each wheel, every `step` metres it rolls. `slip` is 0 rolling freely to 1 sliding or spinning. */
   onWheel: ((x: number, z: number, angle: number, step: number, s: SurfaceId, slip: number, speed: number) => void) | null = null;
   onBump: ((speed: number) => void) | null = null;
+  /** People about. The golfer walks round them, and carts are their own lookout. */
+  folk: () => readonly Spot[] = () => [];
   /** Called when the cart rolls somewhere it will leave a mess. */
   onKeepOff: ((s: SurfaceId) => void) | null = null;
   /** The driver has lost it. */
@@ -139,6 +141,11 @@ export class Explorer {
     this.mode = 'crash'; this.stopping = false; this.crash = { kind, bad: kind === 'fall' ? 0 : severity(kind, speed), speed, t: 0, aboard: true, body: null, stage: 'fall', hold: 0, swing: kind === 'sink' ? 0 : this.clearSide() };
     this.onCrash?.(kind); if (kind === 'hit' || kind === 'roll') this.throwOut(kind === 'hit' ? 1 : 0.8);
   }
+  /** Somebody's ball has found the golfer, who goes down. `vx, vz` is the way it was going. */
+  struck(vx: number, vz: number, bad: number): void {
+    if (this.mode !== 'foot' || this.crash) return; const v = Math.hypot(vx, vz) || 1, dir = new Vector3(vx / v, 0, vz / v);
+    this.mode = 'crash'; this.crash = { kind: 'ball', bad, speed: v, t: 0, aboard: false, body: this.golfer.fling(this.round, dir.clone().multiplyScalar(1.7).setY(1.9), new Vector3().crossVectors(UP, dir).multiplyScalar(1.9)), stage: 'fall', hold: 0, swing: this.clearSide() }; this.onCrash?.('ball');
+  }
   /** Which way to swing the eye round for a view of a crash from the side, away from trees. */
   private clearSide(): number {
     const seen = [0.95, -0.95].map((a) => { let n = 0; for (let d = 1.5; d < 8; d += 1.5) { const x = this.at.x - Math.sin(this.orbit + a) * d, z = this.at.z + Math.cos(this.orbit + a) * d; for (const t of this.course.treesNear(x, z)) if (Math.hypot(t.x - x, t.z - z) < t.canopyRadius && t.canopyBottom < 3.5) n++; } return n; });
@@ -226,7 +233,7 @@ export class Explorer {
   private settle(swim: boolean): void {
     const k = this.crash!, b = k.body, wet = swim ? !!this.wreck?.under : b!.swam;
     // The ground is one thing. A tree on the way there is another.
-    if (b) k.bad = Math.max(k.bad, severity('hit', b.struck) * 0.95); k.aboard = false;
+    if (b) k.bad = Math.max(k.bad, k.kind === 'ball' ? 0 : severity('hit', b.struck) * 0.95); k.aboard = false;
     if (this.onDown?.({ kind: k.kind, bad: k.bad, speed: k.speed, swam: wet })) { k.stage = 'dead'; if (!b) { k.body = this.golfer.fling(this.round, new Vector3(0, 1, 0), new Vector3()); } return; }
     const from = b ? b.hips : new Vector3(this.car.x, 0, this.car.z), to = this.dry(from.x, from.z, 0.5) && !wet && b && Math.hypot(from.x - this.car.x, from.z - this.car.z) > 1.9 ? { x: from.x, z: from.z } : this.ashore(from.x, from.z);
     const face = b ? b.p[12] : from, dx = to.x - face.x, dz = to.z - face.z; this.yaw = wet ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
@@ -418,7 +425,7 @@ export class Explorer {
     if (wet(this.at.x + dx, this.at.z)) dx = 0; if (wet(this.at.x + dx, this.at.z + dz)) dz = 0;
     this.at.x += dx; this.at.z += dz;
     for (const t of c.treesNear(this.at.x, this.at.z)) this.keepOut(t.x, t.z, t.trunkRadius + 0.32);
-    this.keepOut(c.pin.x, c.pin.z, 0.25); for (const o of this.others()) this.keepOut(o.x, o.z, o.r + 0.3);
+    this.keepOut(c.pin.x, c.pin.z, 0.25); for (const o of this.others()) this.keepOut(o.x, o.z, o.r + 0.3); for (const p of this.folk()) this.keepOut(p.x, p.z, 0.55);
     // Around the cart, which is a box.
     const q = this.car, sin = Math.sin(q.yaw), cos = Math.cos(q.yaw), rx = this.at.x - q.x, rz = this.at.z - q.z, side = rx * cos - rz * sin, end = rx * sin + rz * cos, W = 0.95, L = 1.6;
     if (Math.abs(side) < W && Math.abs(end) < L) {
@@ -481,6 +488,8 @@ export class Explorer {
     this.rig.want(x, y - Math.max(this.course.height(x, z), this.course.waterLevel(x, z)), z, { x: px + fx * 6, y: py - up * 4.2, z: pz + fz * 6 }, (cart ? 54 : 52) + fast * (cart ? 11 : 7));
     this.rig.update(dt, this.easeIn > 0 ? 5 : 16, this.easeIn > 0 ? 6 : 18); this.easeIn -= dt;
   }
+  /** The cart's own speed over the ground. */
+  get velocity(): { vx: number; vz: number } { return { vx: this.car.vx, vz: this.car.vz }; }
   /** Seconds left of a gentler camera, for taking over from another view. */
   easeIn = 0;
 }

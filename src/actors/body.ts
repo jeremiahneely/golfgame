@@ -48,7 +48,7 @@ export class Body {
     for (const { name, geometry } of shapes(assets, data, this.rest)) {
       const m = new SkinnedMesh(geometry, material[name]);
       m.bind(skeleton, new Matrix4()); m.frustumCulled = false; m.name = name;
-      if (look && look.hat !== 'cap' && name === 'cap') continue;
+      if (look && look.hat !== 'cap' && name === 'cap') m.visible = false;
       this.group.add(m); this.meshes.push(m);
       if (['cap', 'hair', 'eyes', 'brows', 'lashes', 'collar'].includes(name)) this.headParts.push(m);
     }
