@@ -1,6 +1,7 @@
 import { rng, type SurfaceId, type TreeCollider, type V3, type World } from '../physics/types';
-import type { HoleAsset, HoleData, Pin, Tee } from './data';
-import { closedCurve, fbm, mix, signedDistance, smoothstep, type Point } from './shapes';
+import type { CourseAsset, CourseData, Pin, Tee } from './data';
+import { Hole } from './hole';
+import { closedCurve, fbm, mix, smoothstep, type Point } from './shapes';
 import { TREE_SPECS } from './treeSpecs';
 
 export interface PlacedTree { x: number; y: number; z: number; variant: number; scale: number;
@@ -8,8 +9,8 @@ export interface PlacedTree { x: number; y: number; z: number; variant: number; 
   spread: number; rotation: number }
 
 const FRINGE = 1.4;
-/** Outline distances are only worked out this far from an edge. */
-const FAR = -12;
+/** Outline distances are only worked out this far either side of an edge. */
+const FAR = 12;
 
 /** A regular grid read with smooth (cubic B-spline) interpolation. */
 export class Grid {
@@ -51,29 +52,25 @@ function weights(t: number, derivative: boolean, w: Float64Array): void {
 
 export type FieldName = 'green' | 'fairway' | 'sand' | 'water' | 'tee' | 'dry' | 'duff';
 
-const TEE_NAMES: Record<string, [string, string]> = { blue: ['back', 'Back'], white: ['middle', 'Middle'], red: ['front', 'Front'] };
-
 export class Course implements World {
   readonly cell = 0.5;
   readonly heights: Grid;
   /** Signed distances in metres, positive inside. `dry` and `duff` are 0 to 1. */
   readonly fields: Record<FieldName, Grid>;
   readonly trees: PlacedTree[] = [];
-  readonly tees: Tee[];
-  readonly pins: Pin[];
-  readonly data: HoleData;
-  /** Middle of the green being played to. */
-  readonly greenCentre: { x: number; z: number };
-  readonly greenOutline: readonly Point[];
-  pin: Pin;
-  private readonly survey: Grid;
+  readonly data: CourseData;
+  readonly holes: Hole[];
+  /** The hole being played, and where its pin is today. */
+  hole: Hole; pin: Pin;
+  /** Distance inside the edge of the golf course. */
+  private readonly inside: Grid;
   private readonly pond: Int8Array;
   private readonly buckets = new Map<number, TreeCollider[]>();
 
-  constructor(asset: HoleAsset) {
+  constructor(asset: CourseAsset) {
     const d = this.data = asset.data, g = d.grid;
-    this.survey = new Grid(g.x, g.z, g.cell, g.nx, g.nz);
-    for (let i = 0; i < asset.heights.length; i++) this.survey.data[i] = asset.heights[i] * g.scale;
+    const survey = new Grid(g.x, g.z, g.cell, g.nx, g.nz);
+    for (let i = 0; i < asset.heights.length; i++) survey.data[i] = asset.heights[i] * g.scale;
 
     const nx = Math.round(((g.nx - 1) * g.cell) / this.cell) + 1, nz = Math.round(((g.nz - 1) * g.cell) / this.cell) + 1;
     const grid = () => new Grid(g.x, g.z, this.cell, nx, nz);
@@ -81,19 +78,22 @@ export class Course implements World {
     this.fields = { green: grid(), fairway: grid(), sand: grid(), water: grid(), tee: grid(), dry: grid(), duff: grid() };
     this.pond = new Int8Array(nx * nz).fill(-1);
 
-    const own = d.greens.find((o) => o.hole === String(d.number)) ?? d.greens[0];
-    this.greenOutline = own.outline;
-    this.greenCentre = centroid(own.outline);
-    this.tees = d.tees.filter((t) => t.hole === String(d.number) && t.colour && TEE_NAMES[t.colour])
-      .map((t) => ({ id: TEE_NAMES[t.colour!][0], name: TEE_NAMES[t.colour!][1], ...centroid(t.outline) }))
-      .sort((a, b) => b.z - a.z);
-
+    this.inside = new Grid(g.x, g.z, 2, Math.floor((g.nx - 1) / 2) + 1, Math.floor((g.nz - 1) / 2) + 1);
     this.bakeFields();
-    this.bakeHeights();
+    this.bakeHeights(survey);
     this.plant();
-    this.pins = this.cutPins();
-    this.pin = this.pins[0];
+    this.holes = d.holes.map((h) => new Hole(this, h, d.greens[h.green].outline));
+    this.hole = this.holes[0]; this.pin = this.hole.pins[0];
   }
+
+  /** Moves play to another hole. */
+  play(number: number, pin = 'middle'): void {
+    this.hole = this.holes.find((h) => h.number === number) ?? this.holes[0];
+    this.pin = this.hole.pins.find((p) => p.id === pin) ?? this.hole.pins[1];
+  }
+  get greenCentre(): { x: number; z: number } { return this.hole.centre; }
+  get tees(): Tee[] { return this.hole.tees; }
+  get pins(): Pin[] { return this.hole.pins; }
 
   private bakeFields(): void {
     const d = this.data, f = this.fields;
@@ -102,82 +102,79 @@ export class Course implements World {
     this.rasterise(f.sand, d.bunkers.map((o) => o.outline));
     this.rasterise(f.tee, d.tees.map((o) => o.outline));
     this.rasterise(f.water, d.water.map((o) => o.outline), this.pond);
+    this.rasterise(this.inside, [d.bounds]);
   }
 
+  /** Writes the signed distance to the nearest outline into every cell close to one. */
   private rasterise(grid: Grid, outlines: readonly (readonly Point[])[], owner?: Int8Array): void {
-    grid.data.fill(FAR);
+    const { cell, nx, nz, minX, minZ } = grid;
+    grid.data.fill(-FAR);
     outlines.forEach((outline, index) => {
-      const poly = closedCurve(outline, 3);
-      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-      for (let i = 0; i < poly.length; i += 2) {
-        x0 = Math.min(x0, poly[i]); x1 = Math.max(x1, poly[i]);
-        z0 = Math.min(z0, poly[i + 1]); z1 = Math.max(z1, poly[i + 1]);
+      const poly = outline.length > 200 ? Float64Array.from(outline.flat()) : closedCurve(outline, 3), n = poly.length;
+      const span = (axis: 0 | 1, min: number, count: number): [number, number] => {
+        let lo = Infinity, hi = -Infinity;
+        for (let i = axis; i < n; i += 2) { lo = Math.min(lo, poly[i]); hi = Math.max(hi, poly[i]); }
+        return [Math.max(0, Math.floor((lo - FAR - min) / cell)), Math.min(count - 1, Math.ceil((hi + FAR - min) / cell))];
+      };
+      const [x0, x1] = span(0, minX, nx), [z0, z1] = span(1, minZ, nz), w = x1 - x0 + 1, h = z1 - z0 + 1;
+      if (w <= 0 || h <= 0) return;
+      const near = new Float32Array(w * h).fill(FAR * FAR), crossings: number[][] = Array.from({ length: h }, () => []);
+      for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+        const ax = (poly[j] - minX) / cell - x0, az = (poly[j + 1] - minZ) / cell - z0, ex = (poly[i] - minX) / cell - x0 - ax, ez = (poly[i + 1] - minZ) / cell - z0 - az;
+        const reach = FAR / cell, l = ex * ex + ez * ez + 1e-12, k = cell * cell;
+        const u0 = Math.max(0, Math.ceil(Math.min(ax, ax + ex) - reach)), u1 = Math.min(w - 1, Math.floor(Math.max(ax, ax + ex) + reach));
+        const v0 = Math.max(0, Math.ceil(Math.min(az, az + ez) - reach)), v1 = Math.min(h - 1, Math.floor(Math.max(az, az + ez) + reach));
+        for (let v = v0; v <= v1; v++) for (let u = u0, o = v * w + u0; u <= u1; u++, o++) {
+          const px = u - ax, pz = v - az, t = Math.max(0, Math.min(1, (px * ex + pz * ez) / l)), dx = px - t * ex, dz = pz - t * ez, d = (dx * dx + dz * dz) * k;
+          if (d < near[o]) near[o] = d;
+        }
+        const top = Math.min(az, az + ez), bottom = Math.max(az, az + ez);
+        for (let v = Math.max(0, Math.ceil(top)); v < bottom && v < h; v++) crossings[v].push(ax + (ex * (v - az)) / ez);
       }
-      const cx = (v: number) => Math.max(0, Math.min(grid.nx - 1, Math.round((v - grid.minX) / grid.cell)));
-      const cz = (v: number) => Math.max(0, Math.min(grid.nz - 1, Math.round((v - grid.minZ) / grid.cell)));
-      for (let iz = cz(z0 + FAR); iz <= cz(z1 - FAR); iz++) for (let ix = cx(x0 + FAR); ix <= cx(x1 - FAR); ix++) {
-        const i = iz * grid.nx + ix;
-        const v = signedDistance(poly, grid.minX + ix * grid.cell, grid.minZ + iz * grid.cell);
-        if (v > grid.data[i]) { grid.data[i] = v; if (owner) owner[i] = index; }
+      for (let v = 0, o = 0; v < h; v++) {
+        const row = crossings[v].sort((a, b) => a - b);
+        for (let u = 0, c = 0, i = (v + z0) * nx + x0; u < w; u++, o++, i++) {
+          while (c < row.length && row[c] <= u) c++;
+          const d = c & 1 ? Math.sqrt(near[o]) : -Math.sqrt(near[o]);
+          if (d > grid.data[i]) { grid.data[i] = d; if (owner) owner[i] = index; }
+        }
       }
     });
   }
 
-  private bakeHeights(): void {
-    const h = this.heights, f = this.fields, ponds = this.data.water;
-    const slope: V3 = { x: 0, y: 0, z: 0 };
-    for (let iz = 0, i = 0; iz < h.nz; iz++) for (let ix = 0; ix < h.nx; ix++, i++) {
-      const x = h.minX + ix * h.cell, z = h.minZ + iz * h.cell;
-      let y = this.survey.spline(x, z, 0);
-      const sand = f.sand.data[i], water = f.water.data[i];
-      slope.x = this.survey.spline(x, z, 1); slope.z = this.survey.spline(x, z, 2);
+  private bakeHeights(survey: Grid): void {
+    const h = this.heights, f = this.fields, d = this.data, ponds = d.water, { nx, nz } = h;
+    upsample(survey, h);
+    const wash = new Grid(survey.minX, survey.minZ, 1, survey.nx, survey.nz); this.rasterise(wash, d.washes);
+    // Broad patches change slowly, so a coarse grid carries them.
+    const patches = (at: (x: number, z: number) => number): Grid => {
+      const g = new Grid(h.minX, h.minZ, 3, Math.ceil(((nx - 1) * h.cell) / 3) + 2, Math.ceil(((nz - 1) * h.cell) / 3) + 2);
+      for (let iz = 0, i = 0; iz < g.nz; iz++) for (let ix = 0; ix < g.nx; ix++, i++) g.data[i] = at(g.minX + ix * 3, g.minZ + iz * 3);
+      return g;
+    };
+    const small = patches((x, z) => fbm(x / 13, z / 13, 3)), large = patches((x, z) => fbm(x / 34 + 9, z / 34, 4));
+    const { data: green } = f.green, { data: fairway } = f.fairway, { data: tee } = f.tee, { data: sands } = f.sand, { data: waters } = f.water, dry = f.dry.data;
+    // Slopes are read from the ground before any of it is reshaped below.
+    for (let iz = 0, i = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++, i++) {
+      const mown = Math.max(green[i], fairway[i], tee[i], sands[i], waters[i]);
+      if (mown > -4) continue;
+      const x = h.minX + ix * h.cell, z = h.minZ + iz * h.cell, l = ix ? 1 : 0, r = ix < nx - 1 ? 1 : 0, u = iz ? nx : 0, b = iz < nz - 1 ? nx : 0;
+      const steep = Math.hypot((h.data[i + r] - h.data[i - l]) / ((l + r) * h.cell), (h.data[i + b] - h.data[i - u]) / ((u + b) / nx * h.cell));
+      // Irrigated turf gives way to dry native grass on the dam and steep banks, in the arroyo and past the course fence.
+      const wild = smoothstep(0.17, 0.3, steep + 0.12 * small.bilinear(x, z)) * smoothstep(5, 11, -mown);
+      const bare = Math.max(smoothstep(-2, 1.5, wash.bilinear(x, z)), smoothstep(1, -3, this.inside.bilinear(x, z))) * smoothstep(4, 6, -mown);
+      dry[i] = Math.max(wild, bare, 0.55 * smoothstep(0.12, 0.42, large.bilinear(x, z)) * smoothstep(4, 12, -mown));
+    }
+    for (let i = 0; i < h.data.length; i++) {
+      const sand = sands[i], water = waters[i];
       // The survey softens small, sharp features, so give bunkers back their lip.
-      if (sand > -2.5) {
-        y += 0.1 * Math.exp(-((sand + 0.45) ** 2) / 0.6);
-        y -= 0.42 * smoothstep(-0.1, 1.6, sand);
-      }
+      if (sand > -2.5) h.data[i] += 0.1 * Math.exp(-((sand + 0.45) ** 2) / 0.6) - 0.42 * smoothstep(-0.1, 1.6, sand);
       // It also stops at the water surface: shape a bed, and keep banks above it.
       if (water > -3 && this.pond[i] >= 0) {
         const level = ponds[this.pond[i]].level;
-        y = water > 0 ? level - 0.08 - 1.5 * smoothstep(0, 5, water)
-          : Math.max(y, level - 0.08 + 0.3 * smoothstep(0, 1.2, -water));
+        h.data[i] = water > 0 ? level - 0.08 - 1.5 * smoothstep(0, 5, water) : Math.max(h.data[i], level - 0.08 + 0.3 * smoothstep(0, 1.2, -water));
       }
-      h.data[i] = y;
-      // Irrigated turf gives way to dry native grass on the dam and steep banks.
-      const mown = Math.max(f.green.data[i], f.fairway.data[i], f.tee.data[i], f.sand.data[i], f.water.data[i]);
-      const steep = Math.hypot(slope.x, slope.z);
-      const wild = smoothstep(0.17, 0.3, steep + 0.12 * fbm(x / 13, z / 13, 3)) * smoothstep(5, 11, -mown);
-      f.dry.data[i] = Math.max(wild, 0.55 * smoothstep(0.12, 0.42, fbm(x / 34 + 9, z / 34, 4)) * smoothstep(4, 12, -mown));
     }
-  }
-
-  /** Finds fair hole locations: flat enough, clear of the edge, spread around. */
-  private cutPins(): Pin[] {
-    const c = this.greenCentre, g: V3 = { x: 0, y: 0, z: 0 };
-    const spots: { x: number; z: number; slope: number }[] = [];
-    for (let x = c.x - 16; x <= c.x + 16; x += 0.5) for (let z = c.z - 16; z <= c.z + 16; z += 0.5) {
-      if (signedDistance(closedCurve(this.greenOutline, 3), x, z) < 3.1) continue;
-      let worst = 0;
-      for (const [ox, oz] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) {
-        this.gradient(x + ox, z + oz, g);
-        worst = Math.max(worst, Math.hypot(g.x, g.z));
-      }
-      spots.push({ x, z, slope: worst });
-    }
-    const pick = (id: string, name: string, note: string, score: (x: number, z: number) => number): Pin => {
-      let best = spots[0], top = -Infinity;
-      for (const s of spots) {
-        const v = score(s.x - c.x, s.z - c.z) - 900 * Math.max(0, s.slope - 0.03);
-        if (v > top) { top = v; best = s; }
-      }
-      return { id, name, note, x: best.x, z: best.z };
-    };
-    return [
-      pick('front', 'Front', 'Short of it feeds back down toward the ponds.', (_x, z) => z),
-      pick('middle', 'Middle', 'The friendliest of the four.', (x, z) => -Math.hypot(x, z)),
-      pick('left', 'Back left', 'Close to the south pond. Bail right and you putt across the slope.', (x, z) => -x - z * 0.4),
-      pick('right', 'Back right', 'The bunker and the north pond guard the right side.', (x, z) => x - z * 0.6),
-    ];
   }
 
   height(x: number, z: number): number { return this.heights.spline(x, z, 0); }
@@ -201,19 +198,19 @@ export class Course implements World {
     if (green > -FRINGE) return 'fringe';
     if (f.tee.bilinear(x, z) > 0) return 'tee';
     if (f.fairway.bilinear(x, z) > 0) return 'fairway';
-    return f.duff.bilinear(x, z) > 0.5 ? 'straw' : 'rough';
+    return f.duff.bilinear(x, z) > 0.5 ? 'straw' : f.dry.bilinear(x, z) > 0.8 ? 'native' : 'rough';
   }
 
   outOfBounds(x: number, z: number): boolean {
     const h = this.heights;
-    return x < h.minX + 8 || z < h.minZ + 8 || x > h.minX + (h.nx - 1) * h.cell - 8 || z > h.minZ + (h.nz - 1) * h.cell - 8;
+    return x < h.minX + 8 || z < h.minZ + 8 || x > h.minX + (h.nx - 1) * h.cell - 8 || z > h.minZ + (h.nz - 1) * h.cell - 8 || this.inside.bilinear(x, z) < 0;
   }
 
   treesNear(x: number, z: number): readonly TreeCollider[] { return this.buckets.get(key(x, z)) ?? NONE; }
 
   /** Stands a model on every surveyed tree, sized to match the survey. */
   private plant(): void {
-    const random = rng(this.data.number * 7919 + 11);
+    const random = rng(47525);
     const duff = this.fields.duff;
     for (const [x, z, height, radius, evergreen] of this.data.trees) {
       const kinds = TREE_SPECS.map((s, i) => ({ s, i })).filter(({ s }) => s.evergreen === !!evergreen);
@@ -252,11 +249,17 @@ const BUCKET = 6;
 const NONE: readonly TreeCollider[] = [];
 const key = (x: number, z: number) => Math.floor(x / BUCKET) * 4096 + Math.floor(z / BUCKET);
 
-function centroid(points: readonly Point[]): { x: number; z: number } {
-  let a = 0, x = 0, z = 0;
-  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
-    const c = points[j][0] * points[i][1] - points[i][0] * points[j][1];
-    a += c; x += (points[j][0] + points[i][0]) * c; z += (points[j][1] + points[i][1]) * c;
+/** Fills a grid with half the spacing from a coarser one, by the same smooth curve `Grid.spline` uses. */
+function upsample(from: Grid, to: Grid): void {
+  const w = [new Float64Array(4), new Float64Array(4)]; weights(0, false, w[0]); weights(0.5, false, w[1]);
+  const rows = new Float32Array(to.nx * from.nz), at = (i: number, n: number) => Math.max(0, Math.min(n - 1, i));
+  for (let iz = 0; iz < from.nz; iz++) for (let ix = 0; ix < to.nx; ix++) {
+    const k = w[ix & 1], c = ix >> 1; let sum = 0;
+    for (let j = 0; j < 4; j++) sum += k[j] * from.data[iz * from.nx + at(c + j - 1, from.nx)];
+    rows[iz * to.nx + ix] = sum;
   }
-  return { x: x / (3 * a), z: z / (3 * a) };
+  for (let iz = 0; iz < to.nz; iz++) {
+    const k = w[iz & 1], c = iz >> 1, [a, b, d, e] = [0, 1, 2, 3].map((j) => at(c + j - 1, from.nz) * to.nx);
+    for (let ix = 0; ix < to.nx; ix++) to.data[iz * to.nx + ix] = k[0] * rows[a + ix] + k[1] * rows[b + ix] + k[2] * rows[d + ix] + k[3] * rows[e + ix];
+  }
 }

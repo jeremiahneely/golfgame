@@ -1,6 +1,6 @@
 # Veeter Golf+
 
-A realistic 3D golf game for the browser. One hole so far: the par 3 6th at the Arroyo del Oso Dam 9, Albuquerque, built from public elevation, lidar and map data.
+A realistic 3D golf game for the browser. It plays the nine holes of the Dam 9 at Arroyo del Oso, Albuquerque, as one continuous course built from public elevation, lidar and map data.
 
 ```sh
 npm install
@@ -14,7 +14,7 @@ Add `?q=low`, `?q=medium` or `?q=high` to the address to fix the graphics qualit
 ## Layout
 
 - `src/physics` ball flight, bounce, roll and shot execution, in SI units with no rendering code
-- `src/course` hole data, ground lookups and tree positions
+- `src/course` course data, ground lookups, tree positions, and each hole's tees, pins and line of play
 - `src/actors` the golfer (skinned body, inverse kinematics, swing, walk and run), clubs and cart
 - `src/render` three.js scene
 - `src/game` planning, caddie, swing, third-person movement, sound, scoring and screens
@@ -22,7 +22,7 @@ Add `?q=low`, `?q=medium` or `?q=high` to the address to fix the graphics qualit
 
 ## Rebuilding assets
 
-`tools/fetch_course.py` downloads the survey data and writes `dam9-6.json` and `dam9-6.b64.txt`. `npm run assets:trees` grows the trees and dresses them in photographed leaves; tree heights in `tools/bake-trees.mjs` must match `src/course/treeSpecs.ts`. `tools/photo-assets.py` prepares the sky, sand and dry grass; the sky and `src/render/sun.ts` must agree on the sun's position. `node tools/bake-turf.mjs <playwright module> <work dir>` grows the mown and rough turf textures blade by blade. `tools/build-golfer.py` builds the golfer from the npm package `ara3d-data`, and `tools/build-sounds.py` makes the sounds, using the club strikes in `tools/recordings`.
+`tools/fetch_course.py` downloads the survey data and writes `dam9.json` and `dam9.b64.txt`. The holes are listed at its top: par, stroke index, where to find each tee and green, and the line the hole is played on. It prints each hole's length beside the scorecard's. `npm run assets:trees` grows the trees and dresses them in photographed leaves; tree heights in `tools/bake-trees.mjs` must match `src/course/treeSpecs.ts`. `tools/photo-assets.py` prepares the sky, sand and dry grass; the sky and `src/render/sun.ts` must agree on the sun's position. `node tools/bake-turf.mjs <playwright module> <work dir>` grows the mown and rough turf textures blade by blade. `tools/build-golfer.py` builds the golfer from the npm package `ara3d-data`, and `tools/build-sounds.py` makes the sounds, using the club strikes in `tools/recordings`.
 
 ## How the golfer moves
 
@@ -32,9 +32,13 @@ Add `?q=low`, `?q=medium` or `?q=high` to the address to fix the graphics qualit
 
 `src/render/post.ts` draws the scene in high dynamic range, adds soft shading where surfaces meet, glow and a film grade, then sharpens onto a full-resolution canvas. Only the scene behind it drops resolution when the frame rate falls.
 
+## How the big course stays fast
+
+All nine holes share one frame of metres, with the origin on the back tee of the 6th. `src/render/terrain.ts` meshes the ground finely near the camera and coarsely far away. `WorldView` draws one shadow map around the camera and redraws it only when the view leaves it; past its edge, `distantShade` in `src/render/ground.ts` supplies tree shade worked out at load time.
+
 ## What is measured and what is inferred
 
-Ground shape comes from the USGS 1 m elevation model and tree positions from USGS lidar. Greens, bunkers, water and buildings come from map outlines. Bunker depth, pond beds, pin positions, tree species, pond reeds and green speeds are estimates.
+Ground shape comes from the USGS 1 m elevation model and tree positions from USGS lidar. Greens, bunkers, water and buildings come from map outlines. Lengths follow the mapped tees and come within 5% of the scorecard, except the 2nd and 6th, whose back tees are mapped well forward of their scorecard yardage. The arroyo is drawn as dry sand and grass. Bunker depth, pond beds, pin positions, lines of play, tree species, pond reeds and green speeds are estimates.
 
 ## Credits
 

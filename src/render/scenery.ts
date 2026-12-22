@@ -6,15 +6,15 @@ import { rng } from '../physics/types';
 import type { Assets } from './assets';
 import { GROUND_GLSL, type GroundUniforms } from './ground';
 
-/** Surveyed land out to the Sandias and the West Mesa, as rings around the hole. */
+/** Surveyed land out to the Sandias and the West Mesa, as rings around the course. */
 export function createHorizon(assets: Assets, uniforms: GroundUniforms, course: Course): Mesh {
-  const { rings, spokes, r0, r1, z: cz, scale } = assets.hole.data.horizon, src = assets.hole.horizon;
+  const { rings, spokes, r0, r1, x: cx, z: cz, scale } = assets.course.data.horizon, src = assets.course.horizon;
   const pos = new Float32Array(rings * (spokes + 1) * 3), index: number[] = [];
   for (let i = 0, k = 0; i < rings; i++) {
     const r = r0 * Math.pow(r1 / r0, i / (rings - 1));
     for (let j = 0; j <= spokes; j++, k += 3) {
       const a = (j / spokes) * Math.PI * 2;
-      pos[k] = Math.sin(a) * r; pos[k + 1] = src[i * spokes + (j % spokes)] * scale - (r < 330 ? 0.6 : 0); pos[k + 2] = cz - Math.cos(a) * r;
+      pos[k] = cx + Math.sin(a) * r; pos[k + 1] = src[i * spokes + (j % spokes)] * scale - (r < 620 ? 0.6 : 0); pos[k + 2] = cz - Math.cos(a) * r;
       if (i < rings - 1 && j < spokes) {
         const p = i * (spokes + 1) + j, q = p + spokes + 1;
         index.push(p, p + 1, q, p + 1, q + 1, q);
@@ -33,14 +33,14 @@ export function createHorizon(assets: Assets, uniforms: GroundUniforms, course: 
       .replace('#include <map_fragment>', /* glsl */`
 vec2 p = vLand.xz;
 if (all(greaterThan(p, uWindow.xy)) && all(lessThan(p, uWindow.zw))) discard;
-float r = length(p - vec2(0.0, -73.0));
+float r = length(max(max(uWindow.xy - p, p - uWindow.zw), 0.0));
 vec4 n1 = texture2D(uNoise, p / 53.0), n2 = texture2D(uNoise, p / 410.0), n3 = texture2D(uNoise, p / 3300.0), n4 = texture2D(uNoise, p / 9.0);
 vec3 turf = mix(lin(82., 108., 44.), lin(118., 132., 62.), n1.r);
 vec3 town = mix(lin(150., 134., 106.), lin(108., 112., 80.), smoothstep(0.35, 0.65, n1.g * 0.5 + n2.g * 0.5));
 vec3 mesa = mix(lin(164., 142., 108.), lin(132., 124., 88.), n3.r);
 vec3 rock = mix(lin(142., 118., 100.), lin(172., 150., 132.), n2.b * 0.6 + n1.b * 0.4);
 vec3 wood = mix(lin(52., 64., 44.), lin(86., 92., 64.), n2.r);
-vec3 c = mix(turf, town, smoothstep(330.0, 560.0, r + (n2.a - 0.5) * 240.0));
+vec3 c = mix(turf, town, smoothstep(60.0, 260.0, r + (n2.a - 0.5) * 240.0));
 c = mix(c, mesa, smoothstep(2500.0, 6500.0, r));
 float up = vLand.y;
 float steep = 1.0 - smoothstep(0.62, 0.86, normalize(vNormal * mat3(viewMatrix)).y + (n2.g - 0.5) * 0.2);
@@ -61,8 +61,8 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, air * 0.92, haze);`);
 const STUCCO = [0xcbb391, 0xc2a27c, 0xd6c6a8, 0xb8946f, 0xd9cdb8, 0xc7ab8c];
 
 /** The neighbourhood, from mapped building footprints. */
-export function createTown(assets: Assets): InstancedMesh {
-  const town = assets.hole.data.town;
+export function createTown(assets: Assets, course: Course): InstancedMesh {
+  const town = assets.course.data.town;
   const box = new BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
   const material = new MeshStandardMaterial({ roughness: 0.95 });
   material.onBeforeCompile = (s) => {
@@ -80,9 +80,10 @@ else {
 }`);
   };
   const mesh = new InstancedMesh(box, material, town.length);
+  const h = course.heights, inside = (x: number, z: number) => x > h.minX && z > h.minZ && x < h.minX + (h.nx - 1) * h.cell && z < h.minZ + (h.nz - 1) * h.cell;
   const random = rng(5), q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
   town.forEach(([x, z, y, length, width, angle, height], i) => {
-    m.compose(new Vector3(x, y - 1.5, z), q.setFromAxisAngle(up, -angle), new Vector3(length, height + 1.5, width));
+    m.compose(new Vector3(x, (inside(x, z) ? course.height(x, z) : y) - 1.5, z), q.setFromAxisAngle(up, -angle), new Vector3(length, height + 1.5, width));
     mesh.setMatrixAt(i, m);
     mesh.setColorAt(i, c.set(STUCCO[(random() * STUCCO.length) | 0]).multiplyScalar(0.8 + 0.3 * random()));
   });

@@ -1,0 +1,118 @@
+import type { V3 } from '../physics/types';
+import type { Course } from './course';
+import type { HoleData, Pin, Tee } from './data';
+import { closedCurve, signedDistance, type Point } from './shapes';
+
+type Spot = { x: number; z: number };
+const TEES = [['back', 'Back'], ['middle', 'Middle'], ['front', 'Front']] as const;
+
+/** One hole: where it starts and ends, the way it is played, and where the pin can go. */
+export class Hole {
+  readonly number: number; readonly par: number; readonly index: number;
+  readonly outline: readonly Point[];
+  /** Middle of the green. */
+  readonly centre: Spot;
+  readonly tees: Tee[];
+  /** From the back tee to the middle of the green. */
+  private readonly line: Spot[];
+  /** Distance along the line at each of its points. */
+  private readonly along: number[] = [0];
+  private cut: Pin[] | null = null;
+
+  constructor(private readonly course: Course, data: HoleData, outline: readonly Point[]) {
+    this.number = data.number; this.par = data.par; this.index = data.index; this.outline = outline; this.centre = centroid(outline);
+    this.tees = data.tees.map(([x, z], i) => ({ id: TEES[i][0], name: TEES[i][1], x, z }));
+    this.line = [this.tees[0], ...data.line.map(([x, z]) => ({ x, z })), this.centre];
+    for (let i = 1; i < this.line.length; i++) this.along.push(this.along[i - 1] + gap(this.line[i], this.line[i - 1]));
+  }
+
+  /** Where the pin can be cut, worked out the first time it is asked for. */
+  get pins(): Pin[] { return this.cut ??= this.cutPins(); }
+
+  /** Distance along the line level with `p`. */
+  private progress(p: Spot): number {
+    let best = Infinity, at = 0;
+    for (let i = 1; i < this.line.length; i++) {
+      const a = this.line[i - 1], b = this.line[i], l = this.along[i] - this.along[i - 1];
+      const t = Math.max(0, Math.min(1, ((p.x - a.x) * (b.x - a.x) + (p.z - a.z) * (b.z - a.z)) / (l * l)));
+      const d = Math.hypot(a.x + (b.x - a.x) * t - p.x, a.z + (b.z - a.z) * t - p.z);
+      if (d < best) { best = d; at = this.along[i - 1] + l * t; }
+    }
+    return at;
+  }
+  private point(s: number): Spot {
+    let i = 1; while (i < this.line.length - 1 && this.along[i] < s) i++;
+    const a = this.line[i - 1], b = this.line[i], t = Math.max(0, Math.min(1, (s - this.along[i - 1]) / (this.along[i] - this.along[i - 1])));
+    return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
+  }
+
+  /** How far the hole still plays from `p`, going round its corners. */
+  left(p: Spot): number {
+    const s = this.progress(p), end = this.along.length - 1;
+    let i = 1; while (i < end && this.along[i] <= s + 1) i++;
+    return gap(p, this.line[i]) + this.along[end] - this.along[i];
+  }
+  /** The furthest spot on the line within `reach` of `p`. */
+  toward(p: Spot, reach: number): Spot {
+    const end = this.along[this.along.length - 1];
+    let best = this.point(Math.min(end, this.progress(p) + 5));
+    for (let s = this.progress(p) + 5; s <= end; s += 2) { const q = this.point(s); if (gap(p, q) <= reach) best = q; }
+    return best;
+  }
+  length(tee: string): number { return this.left(this.tees.find((t) => t.id === tee) ?? this.tees[0]); }
+  /** Heading of the opening shot in radians, 0 toward -z. */
+  heading(tee: Spot): number { const q = this.par === 3 ? this.centre : this.toward(tee, 210); return Math.atan2(q.x - tee.x, tee.z - q.z); }
+
+  /** Finds fair hole locations: flat enough, clear of the edge, spread around. */
+  private cutPins(): Pin[] {
+    const c = this.centre, g: V3 = { x: 0, y: 0, z: 0 }, edge = closedCurve(this.outline, 3), from = this.line[this.line.length - 2], d = gap(from, c);
+    const fx = (c.x - from.x) / d, fz = (c.z - from.z) / d;
+    const spots: { x: number; z: number; right: number; on: number; slope: number }[] = [];
+    for (let x = c.x - 18; x <= c.x + 18; x += 0.5) for (let z = c.z - 18; z <= c.z + 18; z += 0.5) {
+      if (signedDistance(edge, x, z) < 3.1) continue;
+      let worst = 0;
+      for (const [ox, oz] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) {
+        this.course.gradient(x + ox, z + oz, g);
+        worst = Math.max(worst, Math.hypot(g.x, g.z));
+      }
+      const dx = x - c.x, dz = z - c.z;
+      spots.push({ x, z, right: -dx * fz + dz * fx, on: dx * fx + dz * fz, slope: worst });
+    }
+    const pick = (id: string, name: string, score: (right: number, on: number) => number): Pin => {
+      let best = spots[0], top = -Infinity;
+      for (const s of spots) {
+        const v = score(s.right, s.on) - 900 * Math.max(0, s.slope - 0.03);
+        if (v > top) { top = v; best = s; }
+      }
+      return { id, name, note: this.trouble(best, fx, fz), x: best.x, z: best.z };
+    };
+    return [
+      pick('front', 'Front', (_r, on) => -on), pick('middle', 'Middle', (r, on) => -Math.hypot(r, on)),
+      pick('left', 'Back left', (r, on) => -r + on * 0.4), pick('right', 'Back right', (r, on) => r + on * 0.6),
+    ];
+  }
+
+  /** Names the nearest hazard on each side of a pin, for a player facing `fx, fz`. */
+  private trouble(p: Spot, fx: number, fz: number): string {
+    const f = this.course.fields, found: Record<string, string[]> = { Water: [], Sand: [] };
+    for (const [side, dx, dz] of [['short', -fx, -fz], ['left', fz, -fx], ['right', -fz, fx], ['long', fx, fz]] as const) {
+      for (let r = 4; r < 20; r++) {
+        const x = p.x + dx * r, z = p.z + dz * r, kind = f.water.bilinear(x, z) > 0 ? 'Water' : f.sand.bilinear(x, z) > 0 ? 'Sand' : '';
+        if (kind) { found[kind].push(side); break; }
+      }
+    }
+    const say = Object.entries(found).filter(([, sides]) => sides.length).map(([kind, sides]) => `${kind} ${sides.join(' and ')}.`);
+    return say.length ? say.join(' ') : 'No hazard close to it.';
+  }
+}
+
+const gap = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.z - b.z);
+
+function centroid(points: readonly Point[]): Spot {
+  let a = 0, x = 0, z = 0;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const c = points[j][0] * points[i][1] - points[i][0] * points[j][1];
+    a += c; x += (points[j][0] + points[i][0]) * c; z += (points[j][1] + points[i][1]) * c;
+  }
+  return { x: x / (3 * a), z: z / (3 * a) };
+}

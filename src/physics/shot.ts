@@ -85,6 +85,7 @@ export function judgeLie(surface: SurfaceId, impact: number, random: () => numbe
     case 'fringe': return make('clean', 'Fringe', 1, 0.97, 0, 1);
     case 'fairway': return make('clean', 'Fairway', 1, 1, 0, 1);
     case 'straw': return make('normal', 'Pine straw', 0.95, 0.85, 0, 1.35);
+    case 'native': return random() < 0.6 ? make('normal', 'Native grass', 0.86, 0.6, 0, 1.55) : make('buried', 'Native grass, deep', 0.7, 0.4, -1, 2);
     case 'sand':
       return impact > 15 && random() < 0.6
         ? make('plugged', 'Sand, plugged', 0.62, 0.35, -4, 2.1)
@@ -128,8 +129,8 @@ export const PERFECT: Execution = { power: 0, face: 0, path: 0, strike: 1 };
 
 export function randomExecution(plan: ShotPlan, random: () => number): Execution {
   const k = plan.lie.spread * plan.type.risk;
-  // Longer clubs are harder to square up.
-  const length = 0.75 + (60 - plan.club.loft) / 75;
+  // Longer clubs are harder to square up, and the woods most of all: that is what laying up buys.
+  const length = 0.75 + (60 - plan.club.loft) / 75 + Math.max(0, 24 - plan.club.loft) * 0.04;
   return {
     power: gaussian(random) * 0.016 * k,
     face: gaussian(random) * 0.95 * k * length,

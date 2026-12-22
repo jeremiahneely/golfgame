@@ -42,6 +42,7 @@ const SURFACES: Record<SurfaceId, SurfaceProps> = {
   fairway: { roll: 1.25, bounce: 0.95, give: 1.05, friction: 0.42 },
   rough: { roll: 4.6, bounce: 0.55, give: 1.3, friction: 0.55 },
   straw: { roll: 2.6, bounce: 0.7, give: 1.1, friction: 0.45 },
+  native: { roll: 4.2, bounce: 0.75, give: 1.15, friction: 0.5 },
   sand: { roll: 8, bounce: 0.18, give: 1.6, friction: 0.8 },
   water: { roll: 8, bounce: 0, give: 1, friction: 1 },
 };

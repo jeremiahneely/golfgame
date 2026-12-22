@@ -4,7 +4,7 @@ import { CLUBS, PERFECT, SHOT_TYPES, judgeLie, launchConditions, runToRest, type
 import { YARD, airDensity, type Conditions } from '../src/physics/types';
 import { loadCourse } from './helpers';
 
-const course = loadCourse();
+const course = loadCourse(); course.play(6);
 const cond: Conditions = { windX: 0, windZ: 0, stimp: 10, firmness: 0.55, airDensity: airDensity(course.data.elevation, 22) };
 
 function hit(club: string, tee: { x: number; z: number }, off = 0) {

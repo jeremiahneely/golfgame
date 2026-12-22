@@ -5,7 +5,7 @@ import { CLUBS, PUTTER, SHOT_TYPES, judgeLie } from '../src/physics/shot';
 import { YARD, airDensity, rng, type Conditions } from '../src/physics/types';
 import { loadCourse } from './helpers';
 
-const course = loadCourse();
+const course = loadCourse(); course.play(6);
 course.pin = course.pins[1];
 const still: Conditions = { windX: 0, windZ: 0, stimp: 10, firmness: 0.5, airDensity: airDensity(course.data.elevation, 22) };
 const tee = course.tees[0], lie = judgeLie('tee', 0, () => 0.5);

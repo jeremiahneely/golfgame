@@ -94,7 +94,7 @@ export class Explorer {
     const c = this.car, g = this.course, sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
     let along = c.vx * sin + c.vz * cos; if (this.stopping) ahead = -Math.sign(along);
     let across = c.vx * cos - c.vz * sin;
-    const s = g.surface(c.x, c.z), soft = s === 'sand' ? 0.3 : s === 'green' || s === 'fringe' ? 0.32 : s === 'rough' || s === 'straw' ? 0.86 : 1;
+    const s = g.surface(c.x, c.z), soft = s === 'sand' ? 0.3 : s === 'green' || s === 'fringe' ? 0.32 : s === 'rough' || s === 'straw' || s === 'native' ? 0.86 : 1;
     if (s === 'green' || s === 'sand') { if (!c.warned) { c.warned = true; this.onKeepOff?.(s); } } else if (s === 'fairway' || s === 'rough') c.warned = false;
     const slope = (g.height(c.x + sin * 0.8, c.z + cos * 0.8) - g.height(c.x - sin * 0.8, c.z - cos * 0.8)) / 1.6, was = along;
     if (Math.abs(ahead) < 0.06) along -= Math.sign(along) * Math.min(Math.abs(along), 1.5 * dt);

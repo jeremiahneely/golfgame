@@ -1,18 +1,19 @@
 import {
-  DirectionalLight, NoToneMapping, FogExp2, PCFShadowMap, PerspectiveCamera, LinearSRGBColorSpace, Scene, WebGLRenderer, type Mesh, type Vector3,
+  DirectionalLight, NoToneMapping, FogExp2, PCFShadowMap, PerspectiveCamera, LinearSRGBColorSpace, Scene, Vector3, WebGLRenderTarget, WebGLRenderer, type Mesh,
 } from 'three';
 import type { Course } from '../course/course';
 import type { Object3D } from 'three';
 import { ActorShadows } from './actorShadow';
 import type { Assets } from './assets';
 import { Grass } from './grass';
-import { createTerrain, groundUniforms, type GroundUniforms } from './ground';
+import { groundUniforms, terrainMaterial, type GroundUniforms } from './ground';
 import { AimGuide, BallView, Flag, SlopeBeads, Tracer, teeMarkers } from './props';
 import { Post } from './post';
 import { createReeds } from './reeds';
 import { createHorizon, createTown } from './scenery';
 import { createSky, rippleNormals, skyEnvironment } from './sky';
 import { HAZE, HAZE_DENSITY, SUN_COLOR, SUN_INTENSITY, sunDirection } from './sun';
+import { Terrain } from './terrain';
 import { Trees } from './trees';
 import { Water } from './water';
 
@@ -25,12 +26,19 @@ const SETTINGS: Record<Quality, Settings> = {
   high: { canvas: 2, pixelRatio: 2, occlusion: 14, terrain: 0.5, grass: 1.25, treeRange: 85, card: 512, shadow: 4096, mirror: 1280, actor: 2048 },
 };
 
+/** Half the width in metres of the ground the shadow map covers. */
+const SHADOW = 115;
+
 /** Owns the scene. Knows nothing about the rules of golf. */
 export class WorldView {
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(50, 1, 0.06, 60000);
   readonly renderer: WebGLRenderer;
   readonly flag = new Flag();
+  /** Flags on the greens not being played. */
+  private readonly others = Array.from({ length: 8 }, () => new Flag());
+  private readonly light: DirectionalLight;
+  private readonly terrain: Terrain;
   readonly ball: BallView;
   readonly tracer = new Tracer();
   readonly guide: AimGuide;
@@ -65,24 +73,21 @@ export class WorldView {
     this.scene.add(this.sky);
     this.scene.fog = new FogExp2(HAZE.getHex(), HAZE_DENSITY); this.scene.fog.color.copy(HAZE);
 
-    const light = new DirectionalLight(SUN_COLOR, SUN_INTENSITY);
-    const c = { x: 0, z: -78 };
-    light.position.set(c.x + this.sun.x * 200, this.sun.y * 200, c.z + this.sun.z * 200);
-    light.target.position.set(c.x, 0, c.z);
+    const light = this.light = new DirectionalLight(SUN_COLOR, SUN_INTENSITY);
     light.castShadow = true; light.shadow.mapSize.set(q.shadow, q.shadow);
-    const s = light.shadow.camera; s.left = s.bottom = -115; s.right = s.top = 115; s.near = 20; s.far = 380;
+    const s = light.shadow.camera; s.left = s.bottom = -SHADOW; s.right = s.top = SHADOW; s.near = 10; s.far = 420;
     light.shadow.bias = -0.0004; light.shadow.normalBias = 0.05; light.shadow.radius = 2;
     this.scene.add(light, light.target);
 
-    this.uniforms = groundUniforms(course);
-    this.scene.add(createTerrain(course, assets, this.uniforms, q.terrain).group);
-    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets));
+    this.uniforms = groundUniforms(course, this.sun);
+    this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms), q.terrain); this.scene.add(this.terrain.group);
+    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course));
     this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
     this.grass = new Grass(course, this.uniforms, q.grass);
     this.water = new Water(course, this.uniforms, rippleNormals(), this.sun, q.mirror);
     this.ball = new BallView(course, this.sun);
     this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
-    this.scene.add(this.trees.group, this.grass.group, ...this.water.meshes, this.ball.group, this.flag.group, teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
+    this.scene.add(this.trees.group, this.grass.group, ...this.water.meshes, this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
     this.scene.add(createReeds(course, q.grass, this.reedTime));
     this.camera.layers.enable(1);
     this.actorShadows = new ActorShadows(this.sun, q.actor);
@@ -96,11 +101,27 @@ export class WorldView {
   actorsReady(): void { this.actorShadows.install(this.scene); }
 
   movePin(): void {
-    this.flag.place(this.course);
+    const c = this.course;
+    this.flag.place(c, c.pin); this.beads.place();
+    c.holes.filter((h) => h !== c.hole).forEach((h, i) => this.others[i]?.place(c, h.pins[1]));
     this.uniforms.uPin.value.set(this.course.pin.x, this.course.pin.z);
-    this.bakeShadows = true;
+    this.lit.set(1e9, 0, 0);
   }
-  private bakeShadows = true;
+  /** Where the shadow map is centred. Trees do not move, so it is only drawn again when the view leaves it. */
+  private readonly lit = new Vector3(1e9, 0, 0);
+  private readonly spare = new WebGLRenderTarget(4, 4);
+  private readonly last = new Vector3(1e9, 0, 0);
+
+  private bakeShadows(): void {
+    const cam = this.camera, ahead = cam.getWorldDirection(new Vector3()).setY(0).normalize();
+    const x = cam.position.x + ahead.x * 45, z = cam.position.z + ahead.z * 45;
+    if (Math.hypot(x - this.lit.x, z - this.lit.z) < 50) return;
+    this.lit.set(x, this.course.height(cam.position.x, cam.position.z), z);
+    this.light.target.position.copy(this.lit); this.light.position.copy(this.lit).addScaledVector(this.sun, 200); this.light.updateMatrixWorld(); this.light.target.updateMatrixWorld();
+    this.trees.showAll(this.lit, SHADOW * 1.5); this.renderer.shadowMap.needsUpdate = true;
+    // Drawing the scene is what fills the map, so draw it somewhere tiny.
+    const target = this.renderer.getRenderTarget(); this.renderer.setRenderTarget(this.spare); this.renderer.render(this.scene, cam); this.renderer.setRenderTarget(target);
+  }
 
   set grid(v: number) { this.uniforms.uGrid.value = v; }
 
@@ -120,11 +141,9 @@ export class WorldView {
     const pixel = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, this.renderer.domElement.clientHeight);
     this.flag.update(this.time, wind.windX, wind.windZ, cam.position, pixel);
     if (this.beads.mesh.visible) this.beads.update(this.time);
-    if (this.bakeShadows) {
-      // Trees do not move, so their shadows are drawn once with every tree at full detail.
-      this.trees.showAll(); this.renderer.shadowMap.needsUpdate = true; this.bakeShadows = false;
-      this.post.render(this.scene, cam, this.sun, this.time);
-    }
+    for (const f of this.others) f.update(this.time, wind.windX, wind.windZ, cam.position, pixel);
+    this.terrain.update(cam, cam.position.distanceToSquared(this.last) > 400); this.last.copy(cam.position);
+    this.bakeShadows();
     this.trees.update(cam.position, this.time);
     this.actorShadows.render(this.renderer, this.scene);
     this.grass.update(cam, cam.position, this.time, true);

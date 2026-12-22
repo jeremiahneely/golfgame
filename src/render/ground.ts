@@ -1,8 +1,10 @@
 import {
-  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter,
-  Mesh, MeshStandardMaterial, NoColorSpace, RGBAFormat, RedFormat, RepeatWrapping, UnsignedByteType, Vector2, Vector4, type IUniform, type Texture,
+  ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RGBAFormat,
+  RedFormat, RepeatWrapping, UnsignedByteType, Vector2, Vector4, type IUniform, type Texture, type Vector3,
 } from 'three';
-import type { Course, FieldName } from '../course/course';
+import type { Course } from '../course/course';
+import { TREE_SPECS } from '../course/treeSpecs';
+import { smoothstep } from '../course/shapes';
 import type { Assets } from './assets';
 
 /** Shared by the terrain and the grass blades, so blades grow out of matching turf. */
@@ -21,7 +23,7 @@ Turf turfAt(vec2 p) {
   t.green = smoothstep(-0.05, 0.05, a.r + wob * 0.25);
   float fringe = smoothstep(-0.05, 0.05, a.r + 1.4 + wob * 0.5);
   float fair = smoothstep(-0.12, 0.12, a.g + wob);
-  t.tee = smoothstep(-0.05, 0.05, b.r + wob * 0.3);
+  t.tee = smoothstep(-0.05, 0.05, (b.r - 0.5) * 8.0 + wob * 0.3);
   t.sand = smoothstep(-0.03, 0.05, a.b + wob * 0.45);
   t.duff = b.b * smoothstep(0.25, 0.6, n2.g * 0.6 + n3.g * 0.4 + b.b * 0.35);
   t.dry = clamp(b.g * 1.25 + (n2.b - 0.5) * 0.5 * step(0.05, b.g), 0.0, 1.0);
@@ -53,32 +55,49 @@ Turf turfAt(vec2 p) {
 export interface GroundUniforms { [name: string]: IUniform }
 
 /** Uploads the course's distance fields and heights for shaders to read. */
-export function groundUniforms(course: Course): GroundUniforms {
+export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
   const h = course.heights, n = h.nx * h.nz;
-  const pack = (names: (FieldName | null)[]): DataTexture => {
-    const data = new Uint16Array(n * 4);
-    names.forEach((name, c) => {
-      if (!name) return;
-      const src = course.fields[name].data;
-      for (let i = 0; i < n; i++) data[i * 4 + c] = DataUtils.toHalfFloat(src[i]);
-    });
-    const t = new DataTexture(data, h.nx, h.nz, RGBAFormat, HalfFloatType);
+  const f = course.fields, map = (data: Uint16Array<ArrayBuffer> | Uint8Array<ArrayBuffer>, type: typeof HalfFloatType | typeof UnsignedByteType): DataTexture => {
+    const t = new DataTexture(data, h.nx, h.nz, RGBAFormat, type);
     t.minFilter = t.magFilter = LinearFilter; t.wrapS = t.wrapT = ClampToEdgeWrapping; t.needsUpdate = true;
     return t;
   };
+  const shapes = new Uint16Array(n * 4);
+  [f.green, f.fairway, f.sand, f.water].forEach((g, c) => { for (let i = 0; i < n; i++) shapes[i * 4 + c] = DataUtils.toHalfFloat(g.data[i]); });
+  // Tee distance to four metres either side, dry grass, needles, and tree shade for ground too far off for the shadow map.
+  const cover = new Uint8Array(n * 4), shade = distantShade(course, sun);
+  for (let i = 0; i < n; i++) {
+    cover[i * 4] = Math.max(0, Math.min(255, (f.tee.data[i] / 8 + 0.5) * 255)); cover[i * 4 + 1] = f.dry.data[i] * 255; cover[i * 4 + 2] = f.duff.data[i] * 255; cover[i * 4 + 3] = shade[i];
+  }
   const half = new Uint16Array(n);
   for (let i = 0; i < n; i++) half[i] = DataUtils.toHalfFloat(h.data[i]);
   const heightMap = new DataTexture(half, h.nx, h.nz, RedFormat, HalfFloatType);
   heightMap.minFilter = heightMap.magFilter = LinearFilter; heightMap.needsUpdate = true;
   const sx = 1 / (h.nx * h.cell), sz = 1 / (h.nz * h.cell);
   return {
-    uFieldA: { value: pack(['green', 'fairway', 'sand', 'water']) },
-    uFieldB: { value: pack(['tee', 'dry', 'duff', null]) },
+    uFieldA: { value: map(shapes, HalfFloatType) },
+    uFieldB: { value: map(cover, UnsignedByteType) },
     uHeight: { value: heightMap },
     uNoise: { value: noiseTexture() },
     uArea: { value: new Vector4(h.minX - h.cell / 2, h.minZ - h.cell / 2, sx, sz) },
     uPin: { value: new Vector2(course.pin.x, course.pin.z) },
   };
+}
+
+/** Soft shadows of every tree crown laid along the ground, 255 where the sun is hidden. */
+function distantShade(course: Course, sun: Vector3): Uint8Array {
+  const h = course.heights, out = new Uint8Array(h.nx * h.nz), flat = Math.hypot(sun.x, sun.z), cot = flat / sun.y, ax = -sun.x / flat, az = -sun.z / flat;
+  for (const t of course.trees) {
+    const s = TREE_SPECS[t.variant], r = s.canopyRadius * t.scale * t.spread, low = s.canopyBottom * t.scale, high = s.height * t.scale;
+    const at = ((low + high) / 2) * cot, long = Math.hypot(r, ((high - low) / 2) * cot), cx = t.x + ax * at, cz = t.z + az * at, reach = long * 1.15;
+    const x0 = Math.max(0, Math.floor((cx - reach - h.minX) / h.cell)), x1 = Math.min(h.nx - 1, Math.ceil((cx + reach - h.minX) / h.cell));
+    const z0 = Math.max(0, Math.floor((cz - reach - h.minZ) / h.cell)), z1 = Math.min(h.nz - 1, Math.ceil((cz + reach - h.minZ) / h.cell));
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      const dx = h.minX + ix * h.cell - cx, dz = h.minZ + iz * h.cell - cz, q = Math.hypot((dx * ax + dz * az) / long, (dx * az - dz * ax) / r), i = iz * h.nx + ix;
+      const dark = 225 * smoothstep(1.12, 0.62, q); if (dark > out[i]) out[i] = dark;
+    }
+  }
+  return out;
 }
 
 /** Four independent channels of tileable fractal noise. */
@@ -107,51 +126,7 @@ function noiseTexture(size = 256): DataTexture {
   return t;
 }
 
-/** Grid lines: fine around the hole being played, coarser out to the sides. */
-function axis(min: number, max: number, fineFrom: number, fineTo: number, fine: number, coarse: number): number[] {
-  const out: number[] = [];
-  let v = min;
-  while (v < max - 1e-6) { out.push(v); v += v >= fineFrom && v < fineTo ? fine : coarse; }
-  out.push(max);
-  return out;
-}
-
-export function createTerrain(course: Course, assets: Assets, uniforms: GroundUniforms, detail: number): { group: Group; material: MeshStandardMaterial } {
-  const h = course.heights;
-  const maxX = h.minX + (h.nx - 1) * h.cell, maxZ = h.minZ + (h.nz - 1) * h.cell;
-  const xs = axis(h.minX, maxX, -32, 32, detail, detail * 3), zs = axis(h.minZ, maxZ, -176, 8, detail, detail * 3);
-  const material = terrainMaterial(assets, uniforms);
-  const group = new Group();
-  const CHUNK = 64;
-  const grad = { x: 0, y: 0, z: 0 };
-  for (let z0 = 0; z0 < zs.length - 1; z0 += CHUNK) for (let x0 = 0; x0 < xs.length - 1; x0 += CHUNK) {
-    const nx = Math.min(CHUNK, xs.length - 1 - x0) + 1, nz = Math.min(CHUNK, zs.length - 1 - z0) + 1;
-    const pos = new Float32Array(nx * nz * 3), nor = new Float32Array(nx * nz * 3);
-    for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k += 3) {
-      const x = xs[x0 + i], z = zs[z0 + j];
-      course.gradient(x, z, grad);
-      const l = Math.hypot(grad.x, 1, grad.z);
-      // Tuck the outer edge under the coarser land beyond.
-      const rim = x === h.minX || x === maxX || z === h.minZ || z === maxZ;
-      pos[k] = x; pos[k + 1] = course.height(x, z) - (rim ? 4 : 0); pos[k + 2] = z;
-      nor[k] = -grad.x / l; nor[k + 1] = 1 / l; nor[k + 2] = -grad.z / l;
-    }
-    const index = new Uint16Array((nx - 1) * (nz - 1) * 6);
-    for (let j = 0, k = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) {
-      const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1;
-      index[k++] = a; index[k++] = c; index[k++] = b; index[k++] = b; index[k++] = c; index[k++] = d;
-    }
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 3));
-    g.setIndex(new BufferAttribute(index, 1));
-    const mesh = new Mesh(g, material);
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-  return { group, material };
-}
-
-function terrainMaterial(assets: Assets, uniforms: GroundUniforms): MeshStandardMaterial {
+export function terrainMaterial(assets: Assets, uniforms: GroundUniforms): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: 1 });
   const t = assets.tex;
   const own: Record<string, { value: Texture | number }> = {
@@ -215,7 +190,13 @@ gRough = mix(0.93, 1.0, turf.sand);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(gNormal, 0.0)).xyz);')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.35;')
-      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 1.0 - 0.45 * turf.duff;');
+      .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 1.0 - 0.45 * turf.duff;')
+      .replace('#include <lights_fragment_begin>', /* glsl */`#include <lights_fragment_begin>
+#if NUM_DIR_LIGHT_SHADOWS > 0
+// The shadow map covers the ground nearby. Past its edge, trees cast the shade worked out in advance.
+vec2 rim = abs(vDirectionalShadowCoord[0].xy - 0.5);
+reflectedLight.directDiffuse *= 1.0 - texture2D(uFieldB, fieldUv(p)).a * smoothstep(0.45, 0.5, max(rim.x, rim.y));
+#endif`);
   };
   return m;
 }

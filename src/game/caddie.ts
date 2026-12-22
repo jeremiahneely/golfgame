@@ -73,6 +73,15 @@ export class Caddie {
     return { ...runToRest(sim), mode: sim.mode };
   }
 
+  /** 0 for a clean strike that finds trees, water or the fence, 1 for one that lands in play, more on the fairway. */
+  private safety(d: Decision, from: Spot, lie: Lie): number {
+    const sim = new BallSim(this.course, this.still); let hit = false;
+    sim.place(from.x, from.z); sim.onEvent = (e) => { hit ||= e.kind === 'tree'; };
+    this.strike(sim, d, from, lie, PERFECT);
+    while (sim.moving && !hit && !sim.firstLanding) sim.advance(1 / 30);
+    return hit || sim.mode === 'water' || sim.mode === 'ob' ? 0 : this.course.surface(sim.pos.x, sim.pos.z) === 'fairway' ? 1.6 : 1;
+  }
+
   strike(sim: BallSim, d: Decision, from: Spot, lie: Lie, ex: Execution): void {
     if (d.club === PUTTER) {
       const speed = puttSpeed(d.pace, stimpDeceleration(this.cond.stimp)) * (1 + ex.power) * ex.strike;
@@ -112,9 +121,31 @@ export class Caddie {
 
   allowedTypes(club: Club, lie: Lie): ShotType[] { return SHOT_TYPES.filter((t) => t.allowed(club, lie.surface)); }
 
-  /** A sensible starting point. It reads the yardage and nothing else. */
+  /** The longest club worth trying from a lie. */
+  private longest(lie: Lie): Club {
+    const id = lie.surface === 'tee' ? 'dr' : lie.surface === 'sand' ? '8i' : lie.speed > 0.97 ? '3w' : lie.speed > 0.9 ? 'hy' : '7i';
+    return CLUBS.find((c) => c.id === id)!;
+  }
+  /** True when the green is within reach of the longest club worth trying. */
+  reaches(from: Spot, lie: Lie): boolean {
+    const pin = this.course.pin;
+    return lie.surface === 'green' || Math.hypot(pin.x - from.x, pin.z - from.z) < this.stockCarry(this.longest(lie), SHOT_TYPES[0], 1, lie) + 12;
+  }
+
+  /** A sensible starting point. It reads the yardage and the line of the hole, and nothing else. */
   firstGuess(from: Spot, lie: Lie): Decision {
     const pin = this.course.pin, dist = Math.hypot(pin.x - from.x, pin.z - from.z), aim = this.headingTo(from, pin);
+    if (!this.reaches(from, lie)) {
+      const club = this.longest(lie), run = club.loft < 25 ? 18 : 8, line = this.headingTo(from, this.course.hole.toward(from, this.stockCarry(club, SHOT_TYPES[0], 1, lie) + run));
+      const plan = (aim: number): Decision => ({ club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim });
+      // Stay near the line, but lean away from trees and water that a slight miss would find, and toward the fairway.
+      let best = line, most = -1;
+      for (const off of [0, 1.5, -1.5, 3, -3, 4.5, -4.5, 6, -6, 8, -8]) {
+        const worth = [-2.5, 0, 2.5].reduce((n, miss) => n + this.safety(plan(line + off + miss), from, lie), 0) - Math.abs(off) * 0.08;
+        if (worth > most) { most = worth; best = line + off; }
+      }
+      return plan(best);
+    }
     const base = { aim, shape: 0, power: 1, pace: Math.max(1, dist * 1.08) };
     if (lie.surface === 'green' || (lie.surface === 'fringe' && dist < 14)) return { ...base, club: PUTTER, type: SHOT_TYPES[0] };
     const by = (id: string) => CLUBS.find((c) => c.id === id)!, type = (id: string) => SHOT_TYPES.find((t) => t.id === id)!;
@@ -135,21 +166,39 @@ export class Caddie {
     return { ...base, club: pick, type: SHOT_TYPES[0] };
   }
 
-  /** What a rangefinder and a yardage book would tell you. */
-  numbers(from: Spot): { label: string; value: string }[] {
-    const c = this.course, pin = c.pin, dist = Math.hypot(pin.x - from.x, pin.z - from.z);
-    const fx = (pin.x - from.x) / dist, fz = (pin.z - from.z) / dist, yd = (m: number) => `${Math.round(m / YARD)}`;
+  /** What a rangefinder and a yardage book would tell you about the shot being planned. */
+  numbers(from: Spot, d: Decision, lie: Lie): { label: string; value: string }[] {
+    const c = this.course, pin = c.pin, dist = Math.hypot(pin.x - from.x, pin.z - from.z), yd = (m: number) => `${Math.round(m / YARD)}`;
+    const rise = (c.height(pin.x, pin.z) - c.height(from.x, from.z)) / 0.3048, height = { label: 'Green', value: Math.abs(rise) < 0.5 ? 'level' : `${Math.abs(rise).toFixed(0)} ft ${rise > 0 ? 'up' : 'down'}` };
+    if (!this.reaches(from, lie)) return this.positional(from, d, lie, yd);
+    const fx = (pin.x - from.x) / dist, fz = (pin.z - from.z) / dist;
     let front = 0, back = 0, wetEnd = 0;
     for (let s = 0.5; s < dist + 45; s += 0.5) {
       const x = from.x + fx * s, z = from.z + fz * s;
       if (c.fields.green.bilinear(x, z) > 0 && Math.hypot(x - c.greenCentre.x, z - c.greenCentre.z) < 25) { if (!front) front = s; back = s; }
       if (s < dist && c.fields.water.bilinear(x, z) > 0) wetEnd = s;
     }
-    const rise = (c.height(pin.x, pin.z) - c.height(from.x, from.z)) / 0.3048;
     const out = [{ label: 'Pin', value: yd(dist) }];
     if (front) out.push({ label: 'Front', value: yd(front) }, { label: 'Back', value: yd(back) });
     if (wetEnd) out.push({ label: 'Clear water', value: yd(wetEnd) });
-    out.push({ label: 'Height', value: Math.abs(rise) < 0.5 ? 'level' : `${Math.abs(rise).toFixed(0)} ft ${rise > 0 ? 'up' : 'down'}` });
+    out.push(height);
+    return out;
+  }
+
+  /** For a shot that cannot reach the green: what lies along the line it is aimed on, and what it would leave. */
+  private positional(from: Spot, d: Decision, lie: Lie, yd: (m: number) => string): { label: string; value: string }[] {
+    const c = this.course, a = (d.aim * Math.PI) / 180, fx = Math.sin(a), fz = -Math.cos(a), carry = this.stockCarry(d.club, d.type, d.power, lie), limit = Math.max(carry + 45, 200);
+    let fairwayEnd = 0; const water = [0, 0], sand = [0, 0];
+    for (let s = 10; s < limit; s++) {
+      const x = from.x + fx * s, z = from.z + fz * s;
+      if (c.fields.fairway.bilinear(x, z) > 0) fairwayEnd = s;
+      for (const [f, span] of [[c.fields.water, water], [c.fields.sand, sand]] as const) if (f.bilinear(x, z) > 0) { if (!span[0]) span[0] = s; if (s - span[1] < 25 || !span[1]) span[1] = s; }
+    }
+    const rest = { x: from.x + fx * (carry + 10), z: from.z + fz * (carry + 10) };
+    const out = [{ label: 'Pin', value: yd(c.hole.left(from)) }, { label: 'Leaves', value: yd(Math.hypot(c.pin.x - rest.x, c.pin.z - rest.z)) }];
+    if (water[0]) out.push({ label: 'Water', value: `${yd(water[0])} to ${yd(water[1])}` });
+    if (sand[0]) out.push({ label: 'Bunker', value: `${yd(sand[0])} to ${yd(sand[1])}` });
+    if (fairwayEnd && fairwayEnd < limit - 2) out.push({ label: 'Fairway ends', value: yd(fairwayEnd) });
     return out;
   }
 
@@ -158,6 +207,11 @@ export class Caddie {
     const pin = this.course.pin, dist = Math.hypot(pin.x - from.x, pin.z - from.z);
     const o = this.simulate({ ...d, aim: this.headingTo(from, pin), shape: 0 }, from, lie, PERFECT, this.cond);
     return dist + this.stockCarry(d.club, d.type, d.power, lie) - Math.hypot(o.carry.x - from.x, o.carry.z - from.z);
+  }
+  /** How far the planned shot carries in today's wind over this ground. */
+  carryToday(d: Decision, from: Spot, lie: Lie): number {
+    const o = this.simulate(d, from, lie, PERFECT, this.cond);
+    return Math.hypot(o.carry.x - from.x, o.carry.z - from.z);
   }
 }
 export { judgeLie };

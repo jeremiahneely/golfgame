@@ -24,9 +24,9 @@ const paint = () => new Promise((r) => setTimeout(r, 30));
 async function start(): Promise<void> {
   const quality = pickQuality();
   const bar = loading.querySelector('i')!;
-  const assets = await loadAssets('dam9-6', quality !== 'low', (f) => { bar.style.width = `${f * 80}%`; });
+  const assets = await loadAssets('dam9', quality !== 'low', (f) => { bar.style.width = `${f * 80}%`; });
   await paint();
-  const course = new Course(assets.hole);
+  const course = new Course(assets.course);
   bar.style.width = '88%'; await paint();
   const view = new WorldView(canvas, course, assets, quality);
   bar.style.width = '96%'; await paint();
@@ -56,5 +56,5 @@ start().catch((e: unknown) => {
   console.error(e);
   loading.textContent = e instanceof Error && /WebGL/i.test(e.message)
     ? 'This browser could not start 3D graphics. Try Chrome, Edge or Safari with hardware acceleration on.'
-    : 'The hole did not load. Check your connection and reload the page.';
+    : 'The course did not load. Check your connection and reload the page.';
 });

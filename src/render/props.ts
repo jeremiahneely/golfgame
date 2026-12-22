@@ -36,7 +36,7 @@ transformed.x *= mix(0.45, 1.0, uWind);`);
     lip.position.y = -0.012;
     this.group.add(stick, this.cloth, cup, base, lip);
   }
-  place(course: Course): void { const p = course.pin; this.group.position.set(p.x, course.height(p.x, p.z), p.z); }
+  place(course: Course, p: { x: number; z: number }): void { this.group.position.set(p.x, course.height(p.x, p.z), p.z); }
   /** `pixel` is the size of a screen pixel at one metre, used to keep the flag visible from the tee. */
   update(time: number, windX: number, windZ: number, eye: Vector3, pixel: number): void {
     const d = eye.distanceTo(this.group.position);
@@ -109,14 +109,15 @@ function dimples(): Texture {
   return t;
 }
 
-export function teeMarkers(course: Course): Group {
-  const g = new Group(), colours: Record<string, number> = { back: 0x1f4fa8, middle: 0xf0efe8, front: 0xb3261e };
-  for (const t of course.tees) for (const s of [-1, 1]) {
-    const m = new Mesh(new SphereGeometry(0.05, 28, 20), new MeshStandardMaterial({ color: colours[t.id], roughness: 0.4 }));
-    const x = t.x + s * 1.9, z = t.z - 0.7;
-    m.position.set(x, course.height(x, z) + 0.042, z); m.castShadow = true; g.add(m);
-  }
-  return g;
+export function teeMarkers(course: Course): InstancedMesh {
+  const colours: Record<string, number> = { back: 0x1f4fa8, middle: 0xf0efe8, front: 0xb3261e }, spots = course.holes.flatMap((h) => h.tees.map((t) => ({ ...t, aim: h.heading(t) })));
+  const mesh = new InstancedMesh(new SphereGeometry(0.05, 28, 20), new MeshStandardMaterial({ roughness: 0.4 }), spots.length * 2), at = new Matrix4(), tint = new Color();
+  spots.forEach((t, i) => [-1, 1].forEach((s, k) => {
+    const x = t.x + Math.cos(t.aim) * s * 1.9 + Math.sin(t.aim) * 0.7, z = t.z + Math.sin(t.aim) * s * 1.9 - Math.cos(t.aim) * 0.7;
+    mesh.setMatrixAt(i * 2 + k, at.makeTranslation(x, course.height(x, z) + 0.042, z)); mesh.setColorAt(i * 2 + k, tint.set(colours[t.id]));
+  }));
+  mesh.castShadow = true; mesh.frustumCulled = false;
+  return mesh;
 }
 
 /** Fading ribbon behind a shot in the air. */
@@ -226,23 +227,29 @@ function strip(n: number): BufferGeometry {
   return g;
 }
 
+const MOST = 900;
 /** Beads that run downhill across the green, quicker where it is steeper. */
 export class SlopeBeads {
   readonly mesh: InstancedMesh;
-  private readonly seeds: { x: number; z: number; gx: number; gz: number; s: number; phase: number }[] = [];
+  private seeds: { x: number; z: number; gx: number; gz: number; s: number; phase: number }[] = [];
   constructor(private readonly course: Course) {
-    const c = course.greenCentre, g = { x: 0, y: 0, z: 0 };
-    for (let x = c.x - 16; x <= c.x + 16; x++) for (let z = c.z - 16; z <= c.z + 16; z++) {
-      if (course.fields.green.bilinear(x, z) < 0.3) continue;
+    const dot = new CircleGeometry(0.028, 10); dot.rotateX(-Math.PI / 2);
+    this.mesh = new InstancedMesh(dot, new MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false }), MOST);
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.layers.set(1);
+    this.place();
+  }
+  /** Covers the green being played to. */
+  place(): void {
+    const course = this.course, c = course.greenCentre, g = { x: 0, y: 0, z: 0 }; this.seeds = [];
+    for (let x = c.x - 20; x <= c.x + 20; x++) for (let z = c.z - 20; z <= c.z + 20; z++) {
+      if (this.seeds.length >= MOST || course.fields.green.bilinear(x, z) < 0.3) continue;
       course.gradient(x, z, g);
       const s = Math.hypot(g.x, g.z);
       this.seeds.push({ x, z, gx: -g.x / (s + 1e-6), gz: -g.z / (s + 1e-6), s, phase: ((x * 7 + z * 13) % 10) / 10 });
     }
-    const dot = new CircleGeometry(0.028, 10); dot.rotateX(-Math.PI / 2);
-    this.mesh = new InstancedMesh(dot, new MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false }), this.seeds.length);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.layers.set(1);
-    const col = new Color();
+    const col = new Color(); this.mesh.count = this.seeds.length;
     this.seeds.forEach((s, i) => this.mesh.setColorAt(i, col.setHSL(0.58 - 0.58 * Math.min(1, s.s / 0.06), 0.85, 0.62)));
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
   update(time: number): void {
     const m = new Matrix4();

@@ -67,7 +67,9 @@ transformed.xz += (sin(uTime * 1.3 + ph + position.y * 0.6) * 0.5 + sin(uTime * 
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo;')
         // Coverage shrinks in small mips, which would thin the crown with distance.
         .replace('#include <alphatest_fragment>', `diffuseColor.a *= 1.0 + 0.13 * max(0.0, 0.5 * log2(max(dot(dFdx(vMapUv * 1024.0), dFdx(vMapUv * 1024.0)), 1.0)));
-diffuseColor.rgb *= mix(0.42, 0.92, vAo);\n#include <alphatest_fragment>`)
+diffuseColor.rgb *= mix(0.42, 0.92, vAo);\n#include <alphatest_fragment>
+// Leaves right in front of the lens thin out, so a branch never fills the screen.
+if (smoothstep(1.4, 4.0, length(vViewPosition)) < fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(0.0671, 0.00584))))) discard;`)
         // Shade both sides of a card alike: the normal already describes the crown.
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
         .replace('#include <aomap_fragment>', /* glsl */`
@@ -177,8 +179,8 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.1, 0.5) * directi
     return m;
   }
 
-  /** Every near tree in full, for the one-off shadow render. */
-  showAll(): void { this.sort(new Vector3(0, 0, -75), 1e9); this.last.set(1e9, 0, 0); }
+  /** Every tree within `range` in full, for drawing the shadow map. */
+  showAll(at: Vector3, range: number): void { this.sort(at, range); this.last.set(1e9, 0, 0); }
 
   update(eye: Vector3, time: number): void {
     this.time.value = time;
@@ -218,14 +220,15 @@ const TINT = new Color();
 function townTrees(course: Course, assets: Assets): PlacedTree[] {
   const random = rng(4242), out: PlacedTree[] = [];
   const h = course.heights, maxX = h.minX + (h.nx - 1) * h.cell, maxZ = h.minZ + (h.nz - 1) * h.cell;
-  const houses = assets.hole.data.town;
+  const houses = assets.course.data.town;
   for (let i = 0; i < 2600; i++) {
     const near = random() < 0.35;
     let x: number, z: number, y: number;
     if (near) {
-      // The rest of the course, just outside the surveyed window.
-      const a = random() * Math.PI * 2, r = 190 + 260 * random();
-      x = Math.sin(a) * r; z = -110 - Math.cos(a) * r; y = NaN;
+      // The rest of the course, just outside the surveyed ground.
+      const out = 180 * random(), along = random(), side = (random() * 4) | 0;
+      x = side < 2 ? h.minX + (maxX - h.minX) * along : side === 2 ? h.minX - out : maxX + out;
+      z = side > 1 ? h.minZ + (maxZ - h.minZ) * along : side ? maxZ + out : h.minZ - out; y = NaN;
     } else {
       const b = houses[(random() * houses.length) | 0];
       x = b[0] + (random() - 0.5) * 34; z = b[1] + (random() - 0.5) * 34; y = b[2];
@@ -239,8 +242,8 @@ function townTrees(course: Course, assets: Assets): PlacedTree[] {
 }
 
 export function horizonHeight(assets: Assets, x: number, z: number): number {
-  const { rings, spokes, r0, r1, z: cz, scale } = assets.hole.data.horizon, d = assets.hole.horizon;
-  const dx = x, dz = z - cz, r = Math.hypot(dx, dz);
+  const { rings, spokes, r0, r1, x: cx, z: cz, scale } = assets.course.data.horizon, d = assets.course.horizon;
+  const dx = x - cx, dz = z - cz, r = Math.hypot(dx, dz);
   const f = Math.max(0, Math.min(rings - 1.001, (Math.log(r / r0) / Math.log(r1 / r0)) * (rings - 1)));
   let a = (Math.atan2(dx, -dz) / (2 * Math.PI)) * spokes; if (a < 0) a += spokes;
   const i = f | 0, j = (a | 0) % spokes, k = (j + 1) % spokes, u = f - i, v = a - (a | 0);

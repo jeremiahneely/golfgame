@@ -18,15 +18,11 @@ export class Water {
   private readonly time = { value: 0 };
   /** Splash rings: x, z, start time, strength. */
   private readonly ring = { value: new Vector4(0, 0, -100, 0) };
-  private readonly level: number;
+  private level = 0;
 
   constructor(course: Course, ground: GroundUniforms, normals: Texture, sun: Vector3, size: number) {
     this.target = new WebGLRenderTarget(size, size, { type: HalfFloatType, samples: 0 });
     const ponds = course.data.water;
-    // One mirror plane serves every pond: use the level of those beside this hole.
-    const c = course.greenCentre;
-    const near = [...ponds].sort((a, b) => nearest(a.outline, c) - nearest(b.outline, c))[0];
-    this.level = near.level;
     const material = new ShaderMaterial({
       transparent: true, fog: true, lights: false,
       uniforms: UniformsUtils.merge([UniformsLib.fog, { uSun: { value: sun }, uSunColor: { value: new Color().copy(SUN_COLOR) }, uDeep: { value: new Color(0.018, 0.030, 0.020) }, uMud: { value: new Color(0.085, 0.075, 0.042) } }]),
@@ -100,9 +96,15 @@ export class Water {
   /** Renders the mirrored scene. Objects on layer 1 are left out. */
   update(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, time: number, keep = false): void {
     this.time.value = time; if (keep) return;
-    if (camera.position.y < this.level + 0.05) return;
     this.frustum.setFromProjectionMatrix(this.scratch.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    if (!this.meshes.some((w) => this.frustum.intersectsObject(w))) return;
+    // One mirror serves every pond, so it takes the level of the closest one in view.
+    let near = Infinity;
+    for (const w of this.meshes) {
+      if (!this.frustum.intersectsObject(w)) continue;
+      const s = w.geometry.boundingSphere!, d = Math.hypot(s.center.x - camera.position.x, s.center.z - camera.position.z) - s.radius;
+      if (d < near) { near = d; this.level = w.position.y; }
+    }
+    if (near === Infinity || camera.position.y < this.level + 0.05) return;
     const m = this.mirror;
     const pos = new Vector3().setFromMatrixPosition(camera.matrixWorld);
     const look = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(pos);
@@ -130,8 +132,4 @@ export class Water {
     renderer.setRenderTarget(prev); renderer.shadowMap.needsUpdate = shadows;
     for (const w of this.meshes) w.visible = true;
   }
-}
-
-function nearest(points: readonly (readonly [number, number])[], c: { x: number; z: number }): number {
-  return Math.min(...points.map(([x, z]) => Math.hypot(x - c.x, z - c.z)));
 }

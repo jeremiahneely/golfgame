@@ -93,7 +93,7 @@ export class Sound {
     if (surface === 'sand') { this.play('blast', { gain: 0.95 * k, at }); this.play('wedge', { gain: 0.25 * k, at }); return; }
     const kind = id === 'dr' ? 'driver' : id === '3w' || id === '5w' || id === 'hy' ? 'wood' : ['pw', 'gw', 'sw', 'lw'].includes(id) ? 'wedge' : 'iron';
     this.play(kind, { gain: 1.15 * k * (0.75 + 0.25 * flush), rate: 0.93 + 0.07 * flush, at });
-    if (surface === 'rough' || surface === 'straw') this.play('step-rough', { gain: 0.7 * k, rate: 0.9, at });
+    if (surface === 'rough' || surface === 'straw' || surface === 'native') this.play('step-rough', { gain: 0.7 * k, rate: 0.9, at });
   }
   whoosh(back: number): void { this.play('whoosh', { gain: 0.1 + 0.8 * back ** 2.2, rate: 0.72 + 0.28 * back }); }
   putt(speed: number, at: { x: number; z: number }): void { this.play('putt', { gain: 0.22 + Math.min(0.6, speed * 0.1), at }); }
@@ -109,7 +109,7 @@ export class Sound {
   cup(at: { x: number; z: number }): void { this.play('cup', { gain: 1.1, at }); }
   private foot = 1;
   step(surface: SurfaceId, run: boolean): void {
-    const name = surface === 'sand' ? 'step-sand' : surface === 'rough' || surface === 'straw' ? 'step-rough' : 'step-turf';
+    const name = surface === 'sand' ? 'step-sand' : surface === 'rough' || surface === 'straw' || surface === 'native' ? 'step-rough' : 'step-turf';
     // Left and right feet sit a little apart, and no two steps land equally hard.
     this.foot = -this.foot;
     this.play(name, { gain: (name === 'step-turf' ? 0.13 : 0.17) * (run ? 1.6 : 1) * (0.75 + Math.random() * 0.5), rate: (run ? 1.12 : 1) * (0.92 + Math.random() * 0.16), pan: this.foot * 0.07 });

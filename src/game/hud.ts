@@ -31,6 +31,7 @@ export class Hud {
         </div>
       </div>
       <div id="flagtag" class="num" data-id="tag" hidden></div>
+      <div id="marktag" class="num" data-id="mark" hidden></div>
       <div class="toast panel" data-id="toast" role="status" hidden><b></b><span></span></div>
       <section class="plan panel" data-id="plan" aria-label="Plan your shot" hidden>
         <div class="clubrow"><button data-id="less" aria-label="Longer club">&lsaquo;</button><div><b data-id="club"></b><span class="num" data-id="carry"></span></div><button data-id="more" aria-label="Shorter club">&rsaquo;</button></div>
@@ -83,7 +84,7 @@ export class Hud {
   }
 
   show(...ids: ('plan' | 'swing' | 'walk')[]): void { for (const id of ['plan', 'swing', 'walk'] as const) this.$[id].hidden = !ids.includes(id); if (!ids.includes('walk')) { this.stick.x = this.stick.y = 0; } }
-  chrome(on: boolean): void { for (const id of ['card', 'windbox', 'bookbtn', 'menubtn']) this.$[id].hidden = !on; if (!on) this.$.tag.hidden = true; }
+  chrome(on: boolean): void { for (const id of ['card', 'windbox', 'bookbtn', 'menubtn']) this.$[id].hidden = !on; if (!on) this.$.tag.hidden = this.$.mark.hidden = true; }
   panelWidth(): number { return this.$.plan.hidden ? 0 : this.$.plan.offsetWidth; }
   /** Height of whichever panel covers the bottom of the screen. */
   panelHeight(): number { return Math.max(this.$.plan.hidden ? 0 : this.$.plan.offsetHeight, this.$.swing.hidden ? 0 : this.$.swing.offsetHeight); }
@@ -102,6 +103,14 @@ export class Hud {
   tag(x: number, y: number, text: string | null): void {
     const t = this.$.tag; t.hidden = text === null; if (text === null) return;
     t.textContent = text; t.style.left = `${x}px`; t.style.top = `${y}px`;
+  }
+
+  /** Points the way to wherever the golfer is headed, sliding along the edge of the screen when it is out of view. */
+  mark(x: number, y: number, text: string | null): void {
+    const t = this.$.mark; t.hidden = text === null; if (text === null) return;
+    const edge = 70; t.textContent = x < edge ? `‹ ${text}` : x > innerWidth - edge ? `${text} ›` : text;
+    const half = t.offsetWidth / 2 + 8, left = Math.max(half, Math.min(innerWidth - half, x));
+    t.style.left = `${left}px`; t.style.top = `${Math.max(120, Math.min(innerHeight * 0.6, y))}px`;
   }
 
   plan(d: Decision, lie: Lie, types: ShotType[], carry: number, facts: { label: string; value: string }[], paceRange: [number, number]): void {

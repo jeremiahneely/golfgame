@@ -6,17 +6,20 @@ const UP = new Vector3(0, 1, 0);
 
 /** Tall grass in broken drifts along the pond banks. It is only for looks: balls and feet pass through it. */
 export function createReeds(course: Course, density: number, time: { value: number }): InstancedMesh {
-  const random = rng(4117), water = course.fields.water, spots: Matrix4[] = [], tints: Color[] = [], h = course.heights;
-  const step = 0.55 / Math.sqrt(density), x1 = h.minX + (h.nx - 1) * h.cell - 2, z1 = h.minZ + (h.nz - 1) * h.cell - 2;
+  const random = rng(4117), water = course.fields.water, spots: Matrix4[] = [], tints: Color[] = [], h = course.heights, tees = course.holes.flatMap((k) => k.tees);
+  const step = 0.55 / Math.sqrt(density), maxX = h.minX + (h.nx - 1) * h.cell - 2, maxZ = h.minZ + (h.nz - 1) * h.cell - 2;
   // Drifts come from a slow wave along the bank, so stretches stay open to the water.
   const drift = (x: number, z: number) => Math.sin(x * 0.13 + 1.7) * Math.sin(z * 0.11 + 0.4) + 0.45 * Math.sin(x * 0.37 - z * 0.29);
-  for (let x = h.minX + 2; x < x1; x += step) for (let z = h.minZ + 2; z < z1; z += step) {
-    const px = x + (random() - 0.5) * step, pz = z + (random() - 0.5) * step, edge = water.bilinear(px, pz);
-    if (edge < -1.1 || edge > 0.35 || drift(px, pz) < 0.34 + random() * 0.3 || course.surface(px, pz) === 'fairway') continue;
-    const tee = course.tees.some((t) => Math.hypot(px - t.x, pz - t.z) < 9), s = (0.6 + random() * 0.75) * (edge < -0.6 ? 0.7 : 1);
-    if (tee) continue;
-    spots.push(new Matrix4().compose(new Vector3(px, course.height(px, pz) - 0.05, pz), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(s, s * (0.85 + random() * 0.4), s)));
-    tints.push(new Color(0.62 + random() * 0.3, 0.64 + random() * 0.22, 0.36 + random() * 0.14));
+  for (const pond of course.data.water) {
+    const xs = pond.outline.map((p) => p[0]), zs = pond.outline.map((p) => p[1]);
+    for (let x = Math.max(h.minX, Math.min(...xs) - 2); x < Math.min(maxX, Math.max(...xs) + 2); x += step) for (let z = Math.max(h.minZ, Math.min(...zs) - 2); z < Math.min(maxZ, Math.max(...zs) + 2); z += step) {
+      const px = x + (random() - 0.5) * step, pz = z + (random() - 0.5) * step, edge = water.bilinear(px, pz);
+      if (edge < -1.1 || edge > 0.35 || drift(px, pz) < 0.34 + random() * 0.3 || course.surface(px, pz) === 'fairway') continue;
+      const tee = tees.some((t) => Math.hypot(px - t.x, pz - t.z) < 9), s = (0.6 + random() * 0.75) * (edge < -0.6 ? 0.7 : 1);
+      if (tee) continue;
+      spots.push(new Matrix4().compose(new Vector3(px, course.height(px, pz) - 0.05, pz), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(s, s * (0.85 + random() * 0.4), s)));
+      tints.push(new Color(0.62 + random() * 0.3, 0.64 + random() * 0.22, 0.36 + random() * 0.14));
+    }
   }
   const m = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.85 });
   m.onBeforeCompile = (s) => {

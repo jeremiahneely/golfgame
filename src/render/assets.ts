@@ -3,7 +3,7 @@ import {
 } from 'three';
 import type { GolferAssets, GolferData } from '../actors/body';
 import type { SoundFile } from '../game/audio';
-import { parseHole, type HoleAsset } from '../course/data';
+import { parseCourse, type CourseAsset } from '../course/data';
 
 interface Slice { offset: number; length: number }
 interface PartMeta { count: number; position: Slice; normal: Slice; uv: Slice; ao: Slice; index: Slice; wide: boolean }
@@ -12,7 +12,7 @@ interface TreeMeta { id: string; kind: TreeKind; height: number; bark: PartMeta;
 export interface TreeModel { id: string; kind: TreeKind; height: number; bark: BufferGeometry; leaves: BufferGeometry }
 
 export interface Assets {
-  hole: HoleAsset; trees: TreeModel[]; golfer: GolferAssets;
+  course: CourseAsset; trees: TreeModel[]; golfer: GolferAssets;
   tex: Record<'sky' | 'mown' | 'mownNormal' | 'rough' | 'roughNormal' | 'sand' | 'sandNormal' | 'duff' | 'dry' | 'leafPine' | 'leafOak' | 'leafLocust' | 'barkPine' | 'barkPineNormal' | 'barkOak' | 'barkOakNormal', Texture>;
 }
 
@@ -63,7 +63,7 @@ export async function loadSounds(): Promise<SoundFile> {
 
 const GOLFER_TEXTURES = [['skin', 'skin', true], ['shoes', 'shoes', true], ['hair', 'hair', true], ['eyes', 'eyes', true], ['brows', 'brows', true], ['lashes', 'lashes', true], ['cloth', 'cloth', true], ['clothNormal', 'cloth-normal', false], ['knit', 'knit', false]] as const;
 
-export async function loadAssets(hole: string, sharpSky: boolean, progress: (f: number) => void): Promise<Assets> {
+export async function loadAssets(course: string, sharpSky: boolean, progress: (f: number) => void): Promise<Assets> {
   let done = 0, total = 0;
   const track = <T>(p: Promise<T>): Promise<T> => { total++; return p.then((v) => { progress(++done / total); return v; }); };
   const loader = new TextureLoader(new LoadingManager());
@@ -74,7 +74,7 @@ export async function loadAssets(hole: string, sharpSky: boolean, progress: (f: 
     return t;
   }));
   const [json, bin, treeJson, treeBin, golferData, golferBin, golferTex, ...textures] = await Promise.all([
-    track(get(`${hole}.json`).then((r) => r.json())), track(binary(hole)),
+    track(get(`${course}.json`).then((r) => r.json())), track(binary(course)),
     track(get('trees.json').then((r) => r.json() as Promise<TreeMeta[]>)), track(binary('trees')),
     track(get('golfer.json').then((r) => r.json() as Promise<GolferData>)), track(binary('golfer')), Promise.all(GOLFER_TEXTURES.map(([, file, srgb]) => texture(`golfer-${file}.webp`, srgb))),
     texture(sharpSky ? 'sky-hd.webp' : 'sky.webp', false, false), texture('mown.webp', false), texture('mown-normal.webp', false), texture('rough.webp', false), texture('rough-normal.webp', false), texture('sand.webp', false),
@@ -95,7 +95,7 @@ export async function loadAssets(hole: string, sharpSky: boolean, progress: (f: 
     return g;
   };
   return {
-    hole: parseHole(json, bin),
+    course: parseCourse(json, bin),
     trees: treeJson.map((t) => ({ id: t.id, kind: t.kind, height: t.height, bark: part(t.bark), leaves: foliage(treeBin, t) })),
     golfer: { data: golferData, bin: golferBin, tex: Object.fromEntries(GOLFER_TEXTURES.map(([name], i) => [name, golferTex[i]])) as GolferAssets['tex'] },
     tex: { sky, mown, mownNormal, rough, roughNormal, sand, sandNormal, duff, dry, leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal },
