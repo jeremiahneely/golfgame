@@ -162,7 +162,7 @@ def grow(name, height, radius, stems, clumps, count, size, taper):
     rec['c'], rec['u'], rec['s'] = np.round(c * 1000), np.round(up * 127), np.round(side * 127)
     rec['size'], rec['cell'], rec['ao'] = np.round(s * 100), rng.integers(4, size=count), np.round(ao * 255)
     at = len(blob); blob.extend(rec.tobytes())
-    meta.append(dict(id=name, kind='juniper', height=height, bark=bark, sprays=dict(offset=at, length=count),
+    meta.append(dict(id=name, kind='pine', leaf='leaf-juniper.webp', height=height, bark=bark, sprays=dict(offset=at, length=count),
                      crown=[round(float(v), 2) for v in (mid[1], r90, (high - low) / 2)]))
     print(name, 'tris', len(I) // 3 + count * 2, 'canopy from', round(float(low), 2), 'radius', round(float(r90), 2))
 
