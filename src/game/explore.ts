@@ -6,9 +6,9 @@ import type { SurfaceId } from '../physics/types';
 import type { CameraRig } from './camera';
 
 export interface Steering { ahead: number; right: number; sprint: boolean; lookX: number; lookY: number }
-type Spot = { x: number; z: number };
+type Spot = { x: number; z: number; y?: number };
 
-const TOP_SPEED = 13, REVERSE = 2.6, WHEELBASE = AXLE_FRONT - AXLE_REAR;
+const TOP_SPEED = 22, REVERSE = 4, WHEELBASE = AXLE_FRONT - AXLE_REAR;
 /** Turns by the shorter way round. */
 const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
@@ -18,7 +18,8 @@ const ease = (rate: number, dt: number): number => 1 - Math.exp(-rate * dt);
  * a cart with weight and grip, and an orbiting camera that settles in behind whichever is moving.
  */
 export class Explorer {
-  readonly at: Spot = { x: 0, z: 0 };
+  /** `y` is the height of whatever is underfoot, so a bridge and the path below it are told apart. */
+  readonly at = { x: 0, y: 0, z: 0 };
   mode: 'foot' | 'cart' = 'foot';
   /** Metres per second: of the golfer on foot, or of the cart. */
   speed = 0;
@@ -31,7 +32,8 @@ export class Explorer {
 
   private yaw = 0; private lean = 0; private bank = 0;
   private orbit = 0; private tilt = 0.14; private idleLook = 9; private reach = 4;
-  private readonly car = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, steer: 0, roll: 0, lift: 0, liftV: 0, sway: 0, swayV: 0, dive: 0, diveV: 0, bumped: 0, warned: false };
+  private readonly wall = { x: 0, z: 0, depth: 0 };
+  private readonly car = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, steer: 0, roll: 0, lift: 0, liftV: 0, sway: 0, swayV: 0, dive: 0, diveV: 0, bumped: 0, warned: false };
   private readonly frame = new Matrix4();
   private settled = false;
 
@@ -45,12 +47,17 @@ export class Explorer {
   get nearCart(): boolean { return this.mode === 'foot' && Math.hypot(this.car.x - this.at.x, this.car.z - this.at.z) < 2.5; }
 
   /** Takes over a golfer who is standing at `x, z` facing `yaw`, with the camera looking along `view`. */
-  start(x: number, z: number, yaw: number, view: number): void {
-    this.at.x = x; this.at.z = z; this.yaw = yaw; this.speed = 0; this.mode = 'foot'; this.orbit = view; this.tilt = 0.14; this.idleLook = 9; this.reach = 4;
+  start(x: number, y: number, z: number, yaw: number, view: number): void {
+    this.at.x = x; this.at.z = z; this.at.y = this.course.stand(x, z, y); this.yaw = yaw; this.speed = 0; this.mode = 'foot'; this.orbit = view; this.tilt = 0.14; this.idleLook = 9; this.reach = 4;
   }
 
   // -------------------------------------------------------------------- cart
 
+  /** Moves a body out of any wall it is touching. */
+  private clear(p: { x: number; y: number; z: number }, r: number): { x: number; z: number } | null {
+    const b = this.course.structures, w = this.wall; if (!b.near(p.x, p.z) || !b.push(p.x, p.z, p.y + 0.9, r, w)) return null;
+    p.x += w.x * w.depth; p.z += w.z * w.depth; return w;
+  }
   private dry(x: number, z: number, margin: number): boolean { return this.course.fields.water.bilinear(x, z) < -margin && !this.course.outOfBounds(x, z); }
 
   /** Parks the cart on good ground beside `spot`, clear of the line toward `aim` (radians) and of the view behind it. */
@@ -58,10 +65,10 @@ export class Explorer {
     const c = this.course, fx = Math.sin(aim), fz = -Math.cos(aim);
     for (let r = near; r < 60; r += 1.5) for (const side of [1, -1]) for (const back of [0.5, 2, -1.5, 4]) {
       const x = spot.x - fz * side * r - fx * back, z = spot.z + fx * side * r - fz * back, s = c.surface(x, z);
-      if (s === 'green' || s === 'sand' || s === 'tee' || s === 'fringe' || !this.dry(x, z, 2.5)) continue;
+      if (s === 'green' || s === 'sand' || s === 'tee' || s === 'fringe' || !this.dry(x, z, 2.5) || c.structures.near(x, z)) continue;
       if (Math.hypot(x - c.pin.x, z - c.pin.z) < 9 || c.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.trunkRadius + 2)) continue;
       if (Math.abs(c.height(x + 1, z) - c.height(x - 1, z)) > 0.5 || Math.abs(c.height(x, z + 1) - c.height(x, z - 1)) > 0.5) continue;
-      Object.assign(this.car, { x, z, yaw: Math.PI - aim + side * 0.35, vx: 0, vz: 0, steer: 0.25 * side, sway: 0, dive: 0, lift: 0 });
+      Object.assign(this.car, { x, y: c.height(x, z), z, yaw: Math.PI - aim + side * 0.35, vx: 0, vz: 0, steer: 0.25 * side, sway: 0, dive: 0, lift: 0 });
       this.settled = false; this.idleCart(0.001); return;
     }
   }
@@ -85,7 +92,7 @@ export class Explorer {
     for (const side of [1, -1]) {
       const x = c.x + Math.cos(c.yaw) * side * 1.25, z = c.z - Math.sin(c.yaw) * side * 1.25;
       if (!this.dry(x, z, 0.4) || this.course.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.trunkRadius + 0.4)) continue;
-      this.at.x = x; this.at.z = z; this.yaw = c.yaw; this.speed = 0; this.mode = 'foot'; c.vx = c.vz = 0; return true;
+      this.at.x = x; this.at.z = z; this.at.y = this.course.stand(x, z, c.y); this.yaw = c.yaw; this.speed = 0; this.mode = 'foot'; c.vx = c.vz = 0; return true;
     }
     return false;
   }
@@ -96,15 +103,15 @@ export class Explorer {
     let across = c.vx * cos - c.vz * sin;
     const s = g.surface(c.x, c.z), soft = s === 'sand' ? 0.3 : s === 'green' || s === 'fringe' ? 0.32 : s === 'rough' || s === 'straw' || s === 'native' ? 0.86 : 1;
     if (s === 'green' || s === 'sand') { if (!c.warned) { c.warned = true; this.onKeepOff?.(s); } } else if (s === 'fairway' || s === 'rough') c.warned = false;
-    const slope = (g.height(c.x + sin * 0.8, c.z + cos * 0.8) - g.height(c.x - sin * 0.8, c.z - cos * 0.8)) / 1.6, was = along;
-    if (Math.abs(ahead) < 0.06) along -= Math.sign(along) * Math.min(Math.abs(along), 1.5 * dt);
-    else if (ahead > 0) along += (along < 0 ? 6.5 : 4.6 * Math.max(0, 1 - along / (TOP_SPEED * soft))) * ahead * dt;
-    else along += (along > 0.1 ? 6.8 : 2.2 * Math.max(0, 1 + along / REVERSE)) * ahead * dt;
-    if (along > TOP_SPEED * soft) along -= Math.min(along - TOP_SPEED * soft, 6 * dt);
+    const slope = (g.stand(c.x + sin * 0.8, c.z + cos * 0.8, c.y) - g.stand(c.x - sin * 0.8, c.z - cos * 0.8, c.y)) / 1.6, was = along;
+    if (Math.abs(ahead) < 0.06) along -= Math.sign(along) * Math.min(Math.abs(along), 2.4 * dt);
+    else if (ahead > 0) along += (along < 0 ? 11 : 8.5 * Math.max(0, 1 - along / (TOP_SPEED * soft))) * ahead * dt;
+    else along += (along > 0.1 ? 12 : 4 * Math.max(0, 1 + along / REVERSE)) * ahead * dt;
+    if (along > TOP_SPEED * soft) along -= Math.min(along - TOP_SPEED * soft, 9 * dt);
     if (Math.abs(along) > 0.3) along -= slope * 3.2 * dt;
     // Tyres pull the sideways slide back into line, a little late on grass.
     across *= Math.exp(-dt * (s === 'green' || s === 'sand' ? 4 : 6.5));
-    const limit = MathUtils.lerp(0.58, 0.15, Math.min(1, Math.abs(along) / TOP_SPEED)), turn = -right * limit;
+    const limit = MathUtils.lerp(0.58, 0.085, Math.min(1, Math.abs(along) / TOP_SPEED)), turn = -right * limit;
     c.steer += Math.max(-2.6 * dt, Math.min(2.6 * dt, turn - c.steer));
     const spin = (along / WHEELBASE) * Math.tan(c.steer);
     c.vx = along * sin + across * cos; c.vz = along * cos - across * sin; c.yaw += spin * dt;
@@ -116,12 +123,13 @@ export class Explorer {
         const ox = px - t.x, oz = pz - t.z, d = Math.hypot(ox, oz) || 1, r = t.trunkRadius + 0.62;
         if (d < r) { nx += (ox / d) * (r - d); nz += (oz / d) * (r - d); this.hitSomething(ox / d, oz / d); }
       }
+      const body = { x: px, y: c.y, z: pz }, wall = this.clear(body, 0.62); if (wall) { nx += body.x - px; nz += body.z - pz; this.hitSomething(wall.x, wall.z); }
       if (!this.dry(px, pz, 0.75)) {
         const e = 0.6, f = g.fields.water, wx = f.bilinear(px + e, pz) - f.bilinear(px - e, pz), wz = f.bilinear(px, pz + e) - f.bilinear(px, pz - e), l = Math.hypot(wx, wz) || 1;
         nx = c.x; nz = c.z; this.hitSomething(-wx / l, -wz / l, 0.15);
       }
     }
-    c.x = nx; c.z = nz; c.roll += (along * dt) / WHEEL; c.bumped -= dt;
+    c.x = nx; c.z = nz; c.y = g.stand(nx, nz, c.y); c.roll += (along * dt) / WHEEL; c.bumped -= dt;
     this.speed = Math.abs(along);
     // Springs: the body leans out of turns, dips under braking and bobs over bumps.
     const push = Math.max(-3, Math.min(3, along * spin)), pull = Math.max(-6, Math.min(6, (along - was) / Math.max(dt, 0.001)));
@@ -138,7 +146,7 @@ export class Explorer {
   /** Rests the four wheels on the ground. */
   private idleCart(dt: number): void {
     if (this.settled) return;
-    const c = this.car, g = this.course, sin = Math.sin(c.yaw), cos = Math.cos(c.yaw), h = (side: number, end: number) => g.height(c.x + cos * side + sin * end, c.z - sin * side + cos * end);
+    const c = this.car, g = this.course, sin = Math.sin(c.yaw), cos = Math.cos(c.yaw), h = (side: number, end: number) => g.stand(c.x + cos * side + sin * end, c.z - sin * side + cos * end, c.y);
     const fl = h(TRACK, AXLE_FRONT), fr = h(-TRACK, AXLE_FRONT), rl = h(TRACK, AXLE_REAR), rr = h(-TRACK, AXLE_REAR), y = (fl + fr + rl + rr) / 4;
     const pitch = Math.atan2((rl + rr - fl - fr) / 2, WHEELBASE), roll = Math.atan2((fl + rl - fr - rr) / 2, TRACK * 2);
     this.cart.group.position.set(c.x, y, c.z); this.cart.group.quaternion.setFromEuler(new Euler(pitch, c.yaw, roll, 'YXZ'));
@@ -182,6 +190,7 @@ export class Explorer {
       let s = side, e = end; if (W - Math.abs(side) < L - Math.abs(end)) s = Math.sign(side) * W; else e = Math.sign(end) * L;
       this.at.x = q.x + s * cos + e * sin; this.at.z = q.z - s * sin + e * cos;
     }
+    this.clear(this.at, 0.3); this.at.y = c.stand(this.at.x, this.at.z, this.at.y);
   }
   private keepOut(x: number, z: number, r: number): void {
     const ox = this.at.x - x, oz = this.at.z - z, d = Math.hypot(ox, oz);
@@ -197,7 +206,7 @@ export class Explorer {
     const locked = this.golfer.busy && this.mode === 'cart';
     if (this.mode === 'cart') {
       this.rollCart(dt, locked ? 0 : i.ahead, locked ? 0 : i.right); this.idleCart(dt);
-      this.at.x = this.car.x; this.at.z = this.car.z; this.yaw = this.car.yaw;
+      this.at.x = this.car.x; this.at.y = this.car.y; this.at.z = this.car.z; this.yaw = this.car.yaw;
       this.golfer.drive(dt, this.frame.copy(this.cart.bodywork.matrixWorld), this.car.steer, this.car.sway * 0.8, this.speed);
     } else {
       this.idleCart(dt); this.walk(dt, i);
@@ -214,14 +223,15 @@ export class Explorer {
       const off = turnTo(this.orbit, cart && this.car.vx * Math.sin(this.car.yaw) + this.car.vz * Math.cos(this.car.yaw) < -0.4 ? view + Math.PI : view), k = cart ? 1 : Math.max(0, Math.cos(off / 2)) ** 2;
       this.orbit += off * k * ease((cart ? 2.6 : 1.1) * Math.min(1, this.speed / 3), dt); this.tilt += ((cart ? 0.2 : 0.14) - this.tilt) * ease(0.8, dt);
     }
-    const fast = Math.min(1, this.speed / (cart ? TOP_SPEED : 4.2)), fx = Math.sin(this.orbit), fz = -Math.cos(this.orbit), base = this.course.height(this.at.x, this.at.z);
+    const fast = Math.min(1, this.speed / (cart ? TOP_SPEED : 4.2)), fx = Math.sin(this.orbit), fz = -Math.cos(this.orbit), base = this.at.y, built = this.course.structures;
     const long = cart ? 5.6 + fast * 0.9 : 3.5 + fast * 0.7, high = cart ? 1.55 : 1.42, shoulder = cart ? 0 : 0.42, up = Math.sin(this.tilt), flat = Math.cos(this.tilt);
     // The point looked at sits by the golfer's shoulder, so the way ahead stays open.
     const px = this.at.x - fz * shoulder, pz = this.at.z + fx * shoulder, py = base + high;
     let clear = long;
     for (let d = 0.6; d <= long; d += 0.3) {
       const x = px - fx * flat * d, z = pz - fz * flat * d, y = py + up * d;
-      if (y < this.course.height(x, z) + 0.28 || this.course.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.trunkRadius + 0.2)) { clear = Math.max(0.8, d - 0.3); break; }
+      const solid = built.near(x, z) && (y > built.ceiling(x, z, base) - 0.25 || built.push(x, z, y, 0.2, this.wall));
+      if (solid || y < this.course.stand(x, z, base) + 0.28 || this.course.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.trunkRadius + 0.2)) { clear = Math.max(0.8, d - 0.3); break; }
     }
     this.reach += (clear - this.reach) * (clear < this.reach ? ease(18, dt) : ease(3, dt));
     const x = px - fx * flat * this.reach, z = pz - fz * flat * this.reach, y = py + up * this.reach;

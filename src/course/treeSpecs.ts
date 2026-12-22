@@ -2,7 +2,11 @@
  * Size of each baked tree at scale 1, in metres. tools/bake-trees.mjs builds
  * the models to these heights and prints the canopy it measured.
  */
-export interface TreeSpec { id: string; evergreen: boolean; height: number; trunkRadius: number; canopyBottom: number; canopyRadius: number }
+export interface TreeSpec { id: string; evergreen: boolean; height: number; trunkRadius: number; canopyBottom: number; canopyRadius: number;
+  /** Low and soft all the way down: no trunk to hit, and no needles underneath. */
+  shrub?: boolean;
+  /** File in public/assets that holds the model, `trees` unless it says otherwise. */
+  set?: string }
 
 export const TREE_SPECS: readonly TreeSpec[] = [
   { id: 'pine-a', evergreen: true, height: 14, trunkRadius: 0.2, canopyBottom: 2, canopyRadius: 3 },

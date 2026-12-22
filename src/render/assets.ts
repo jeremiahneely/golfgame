@@ -3,7 +3,8 @@ import {
 } from 'three';
 import type { GolferAssets, GolferData } from '../actors/body';
 import type { SoundFile } from '../game/audio';
-import { parseCourse, type CourseAsset } from '../course/data';
+import { parseCourse, type CourseAsset, type CourseData } from '../course/data';
+import { TREE_SPECS } from '../course/treeSpecs';
 
 interface Slice { offset: number; length: number }
 interface PartMeta { count: number; position: Slice; normal: Slice; uv: Slice; ao: Slice; index: Slice; wide: boolean }
@@ -11,10 +12,13 @@ export type TreeKind = 'pine' | 'oak' | 'locust';
 interface TreeMeta { id: string; kind: TreeKind; height: number; bark: PartMeta; sprays: Slice; crown: [middle: number, radius: number, half: number] }
 export interface TreeModel { id: string; kind: TreeKind; height: number; bark: BufferGeometry; leaves: BufferGeometry }
 
-export interface Assets {
-  course: CourseAsset; trees: TreeModel[]; golfer: GolferAssets;
-  tex: Record<'sky' | 'mown' | 'mownNormal' | 'rough' | 'roughNormal' | 'sand' | 'sandNormal' | 'duff' | 'dry' | 'leafPine' | 'leafOak' | 'leafLocust' | 'barkPine' | 'barkPineNormal' | 'barkOak' | 'barkOakNormal', Texture>;
+/** Everything the game needs whichever course is played. */
+export interface Shared {
+  golfer: GolferAssets;
+  tex: Record<'sky' | 'mown' | 'mownNormal' | 'rough' | 'roughNormal' | 'sand' | 'sandNormal' | 'earth' | 'leafPine' | 'leafOak' | 'leafLocust' | 'barkPine' | 'barkPineNormal' | 'barkOak' | 'barkOakNormal', Texture>;
 }
+/** `trees` lines up with TREE_SPECS; species this course does not use are left out. */
+export interface Assets extends Shared { course: CourseAsset; trees: (TreeModel | undefined)[] }
 
 const url = (name: string) => `./assets/${name}`;
 
@@ -63,41 +67,76 @@ export async function loadSounds(): Promise<SoundFile> {
 
 const GOLFER_TEXTURES = [['skin', 'skin', true], ['shoes', 'shoes', true], ['hair', 'hair', true], ['eyes', 'eyes', true], ['brows', 'brows', true], ['lashes', 'lashes', true], ['cloth', 'cloth', true], ['clothNormal', 'cloth-normal', false], ['knit', 'knit', false]] as const;
 
-export async function loadAssets(course: string, sharpSky: boolean, progress: (f: number) => void): Promise<Assets> {
+type Progress = (f: number) => void;
+function tracker(progress: Progress): <T>(p: Promise<T>) => Promise<T> {
   let done = 0, total = 0;
-  const track = <T>(p: Promise<T>): Promise<T> => { total++; return p.then((v) => { progress(++done / total); return v; }); };
+  return (p) => { total++; return p.then((v) => { progress(++done / total); return v; }); };
+}
+type Load = (name: string, srgb: boolean, repeat?: boolean) => Promise<Texture>;
+function textures(track: <T>(p: Promise<T>) => Promise<T>): Load {
   const loader = new TextureLoader(new LoadingManager());
-  const texture = (name: string, srgb: boolean, repeat = true) => track(loader.loadAsync(url(name)).then((t) => {
+  return (name, srgb, repeat = true) => track(loader.loadAsync(url(name)).then((t) => {
     t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
     if (repeat) t.wrapS = t.wrapT = RepeatWrapping;
     t.anisotropy = 8;
     return t;
   }));
-  const [json, bin, treeJson, treeBin, golferData, golferBin, golferTex, ...textures] = await Promise.all([
-    track(get(`${course}.json`).then((r) => r.json())), track(binary(course)),
-    track(get('trees.json').then((r) => r.json() as Promise<TreeMeta[]>)), track(binary('trees')),
+}
+
+/** Three grey detail pictures in one texture, because a shader can only read sixteen. */
+function pack(parts: Texture[], size = 1024): Texture {
+  const out = document.createElement('canvas'); out.width = out.height = size;
+  const g = out.getContext('2d', { willReadFrequently: true })!, all = new ImageData(size, size);
+  parts.forEach((p, c) => {
+    g.drawImage(p.image as CanvasImageSource, 0, 0, size, size); const d = g.getImageData(0, 0, size, size).data;
+    for (let i = 0; i < d.length; i += 4) all.data[i + c] = (d[i] + d[i + 1] + d[i + 2]) / 3;
+    p.dispose();
+  });
+  for (let i = 3; i < all.data.length; i += 4) all.data[i] = 255;
+  g.putImageData(all, 0, 0);
+  const t = new Texture(out); t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 8; t.colorSpace = NoColorSpace; t.needsUpdate = true;
+  return t;
+}
+
+export async function loadShared(sharpSky: boolean, progress: Progress): Promise<Shared> {
+  const track = tracker(progress), texture = textures(track);
+  const [golferData, golferBin, golferTex, ...list] = await Promise.all([
     track(get('golfer.json').then((r) => r.json() as Promise<GolferData>)), track(binary('golfer')), Promise.all(GOLFER_TEXTURES.map(([, file, srgb]) => texture(`golfer-${file}.webp`, srgb))),
     texture(sharpSky ? 'sky-hd.webp' : 'sky.webp', false, false), texture('mown.webp', false), texture('mown-normal.webp', false), texture('rough.webp', false), texture('rough-normal.webp', false), texture('sand.webp', false),
-    texture('sand-normal.webp', false), texture('duff.webp', false), texture('dry.webp', false),
+    texture('sand-normal.webp', false), texture('duff.webp', false), texture('dry.webp', false), texture('gravel.webp', false),
     texture('leaf-pine.webp', true, false), texture('leaf-oak.webp', true, false), texture('leaf-locust.webp', true, false), texture('bark-pine-color.webp', true),
     texture('bark-pine-normal.webp', false), texture('bark-oak-color.webp', true), texture('bark-oak-normal.webp', false),
   ]);
-  const [sky, mown, mownNormal, rough, roughNormal, sand, sandNormal, duff, dry, leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal] = textures;
-  const part = (m: PartMeta): BufferGeometry => {
-    const g = new BufferGeometry();
-    const p = new Int16Array(treeBin, m.position.offset, m.position.length), metres = new Float32Array(p.length);
-    for (let i = 0; i < p.length; i++) metres[i] = p[i] / 1000;
-    g.setAttribute('position', new BufferAttribute(metres, 3));
-    g.setAttribute('normal', new BufferAttribute(new Int8Array(treeBin, m.normal.offset, m.normal.length), 3, true));
-    g.setAttribute('uv', new BufferAttribute(new Float32Array(treeBin, m.uv.offset, m.uv.length), 2));
-    g.setAttribute('ao', new BufferAttribute(new Uint8Array(treeBin, m.ao.offset, m.ao.length), 1, true));
-    g.setIndex(new BufferAttribute(m.wide ? new Uint32Array(treeBin, m.index.offset, m.index.length) : new Uint16Array(treeBin, m.index.offset, m.index.length), 1));
-    return g;
-  };
+  const [sky, mown, mownNormal, rough, roughNormal, sand, sandNormal, duff, dry, gravel, leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal] = list;
   return {
-    course: parseCourse(json, bin),
-    trees: treeJson.map((t) => ({ id: t.id, kind: t.kind, height: t.height, bark: part(t.bark), leaves: foliage(treeBin, t) })),
     golfer: { data: golferData, bin: golferBin, tex: Object.fromEntries(GOLFER_TEXTURES.map(([name], i) => [name, golferTex[i]])) as GolferAssets['tex'] },
-    tex: { sky, mown, mownNormal, rough, roughNormal, sand, sandNormal, duff, dry, leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal },
+    tex: { sky, mown, mownNormal, rough, roughNormal, sand, sandNormal, earth: pack([duff, dry, gravel]), leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal },
   };
+}
+
+function part(bin: ArrayBuffer, m: PartMeta): BufferGeometry {
+  const g = new BufferGeometry();
+  const p = new Int16Array(bin, m.position.offset, m.position.length), metres = new Float32Array(p.length);
+  for (let i = 0; i < p.length; i++) metres[i] = p[i] / 1000;
+  g.setAttribute('position', new BufferAttribute(metres, 3));
+  g.setAttribute('normal', new BufferAttribute(new Int8Array(bin, m.normal.offset, m.normal.length), 3, true));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(bin, m.uv.offset, m.uv.length), 2));
+  g.setAttribute('ao', new BufferAttribute(new Uint8Array(bin, m.ao.offset, m.ao.length), 1, true));
+  g.setIndex(new BufferAttribute(m.wide ? new Uint32Array(bin, m.index.offset, m.index.length) : new Uint16Array(bin, m.index.offset, m.index.length), 1));
+  return g;
+}
+
+/** One course and the trees that grow on it. */
+export async function loadCourse(id: string, progress: Progress): Promise<Pick<Assets, 'course' | 'trees'>> {
+  const track = tracker(progress);
+  const [data, bin] = await Promise.all([track(get(`${id}.json`).then((r) => r.json() as Promise<CourseData>)), track(binary(id))]);
+  const trees: (TreeModel | undefined)[] = TREE_SPECS.map(() => undefined);
+  await Promise.all((data.treeSets ?? ['trees']).map(async (set) => {
+    const [list, models] = await Promise.all([track(get(`${set}.json`).then((r) => r.json() as Promise<TreeMeta[]>)), track(binary(set))]);
+    for (const t of list) {
+      const i = TREE_SPECS.findIndex((s) => s.id === t.id); if (i < 0) throw new Error(`No tree called ${t.id} in treeSpecs.ts`);
+      trees[i] = { id: t.id, kind: t.kind, height: t.height, bark: part(models, t.bark), leaves: foliage(models, t) };
+    }
+  }));
+  return { course: parseCourse(data, bin), trees };
 }
