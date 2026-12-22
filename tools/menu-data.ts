@@ -75,7 +75,6 @@ function describe(course: Course): CourseInfo {
     })),
     carries: Object.fromEntries(PLAYERS.map((p) => { caddie.player = p; return [p.id, [CLUBS[0], iron].map((c) => yards(caddie.stockCarry(c, SHOT_TYPES[0], 1, tee)))]; })),
     practice: { areas, map: outlines(beside) },
-    ...(d.mini ? { mini: { concrete: d.mini.concrete.map(fine), holes: d.mini.holes.map((h) => ({ par: h.par, carpet: fine(h.outline), tee: fine([h.tee]), cup: fine([h.cup]) })) } } : {}),
     map: outlines(near),
   };
 }
