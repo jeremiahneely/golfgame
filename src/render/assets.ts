@@ -85,7 +85,7 @@ function textures(track: <T>(p: Promise<T>) => Promise<T>): Load {
   return (name, srgb, repeat = true) => track(loader.loadAsync(url(name)).then((t) => {
     t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
     if (repeat) t.wrapS = t.wrapT = RepeatWrapping;
-    t.anisotropy = 8;
+    t.anisotropy = matchMedia('(pointer: coarse)').matches ? 2 : 8;
     return t;
   }));
 }

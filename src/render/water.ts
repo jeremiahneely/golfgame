@@ -19,8 +19,12 @@ export class Water {
   /** Splash rings: x, z, start time, strength. */
   private readonly ring = { value: new Vector4(0, 0, -100, 0) };
   private level = 0;
+  /** Tells the ground to leave out fine detail while the mirror is drawn. */
+  private readonly plain: { value: number };
+  private readonly seen = new Matrix4(); private age = 0;
 
   constructor(course: Course, ground: GroundUniforms, normals: Texture, sun: Vector3, size: number) {
+    this.plain = ground.uPlain;
     this.target = new WebGLRenderTarget(size, size, { type: HalfFloatType, samples: 0 });
     const ponds = course.data.water;
     const material = new ShaderMaterial({
@@ -91,12 +95,15 @@ export class Water {
     }
   }
 
-  resize(size: number): void { this.target.setSize(size, size); }
+  resize(size: number): void { this.target.setSize(size, size); this.age = 99; }
   splash(x: number, z: number, time: number): void { this.ring.value.set(x, z, time, 1); }
 
   /** Renders the mirrored scene. Objects on layer 1 are left out. */
   update(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, time: number, keep = false): void {
     this.time.value = time; if (keep) return;
+    // While the view holds still so does the reflection, bar a moving golfer or cloud.
+    const still = this.seen.equals(camera.matrixWorld); if (still && ++this.age < 6) return;
+    this.age = 0; this.seen.copy(camera.matrixWorld);
     this.frustum.setFromProjectionMatrix(this.scratch.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     // One mirror serves every pond, so it takes the level of the closest one in view.
     let near = Infinity;
@@ -129,7 +136,7 @@ export class Water {
     const prev = renderer.getRenderTarget(), shadows = renderer.shadowMap.needsUpdate;
     for (const w of this.meshes) w.visible = false;
     renderer.shadowMap.needsUpdate = false;
-    renderer.setRenderTarget(this.target); renderer.clear(); renderer.render(scene, m);
+    renderer.setRenderTarget(this.target); renderer.clear(); this.plain.value = 1; renderer.render(scene, m); this.plain.value = 0;
     renderer.setRenderTarget(prev); renderer.shadowMap.needsUpdate = shadows;
     for (const w of this.meshes) w.visible = true;
   }
