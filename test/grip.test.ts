@@ -80,7 +80,8 @@ it('wraps the skinned glove and bare fingers around the rubber, except the overl
         if (!bone.startsWith('finger') || !bone.endsWith(side)) continue;
         const digit = Number(bone[6]) - 1;
         local(mesh.getVertexPosition(i, p));
-        contact[digit] = Math.min(contact[digit], clearance(p, s.putt));
+        // The knuckle of the overlapping finger may rest on the grip, but the finger itself lies over the other hand.
+        if (`${digit + 1}.${side}` !== overlap || bone[8] !== '1') contact[digit] = Math.min(contact[digit], clearance(p, s.putt));
         if (`${digit + 1}.${side}` === overlap) upper.push(p.clone());
         if (s.putt ? side === 'R' && digit === 3 : side === 'L' && digit === 1) lower.push(p.clone());
       }
@@ -96,4 +97,28 @@ it('wraps the skinned glove and bare fingers around the rubber, except the overl
     for (const a of upper) for (const b of lower) nearest = Math.min(nearest, a.distanceToSquared(b));
     expect(Math.sqrt(nearest)).toBeLessThan(0.003);
   }
+});
+
+it('bends the hands at the knuckles without writing to the loaded data, which the next course uses again', () => {
+  const assets = golferAssets(), before = new Uint8Array(assets.bin.slice(0));
+  const first = new Body(assets), second = new Body(assets);
+  expect(new Uint8Array(assets.bin)).toEqual(before);
+  for (const name of ['glove', 'skin']) {
+    const weights = (b: Body) => b.meshes.find(m => m.name === name)!.geometry.attributes.skinWeight.array;
+    expect(weights(second)).toEqual(weights(first));
+  }
+  for (const side of ['L', 'R']) {
+    const at = (bone: string) => first.rest[`${bone}.${side}`].head;
+    // The first finger bone is the longest, as in a real hand.
+    for (const f of [2, 3, 4, 5]) {
+      expect(at(`finger${f}-1`).distanceTo(at(`finger${f}-2`))).toBeGreaterThan(1.3 * at(`finger${f}-2`).distanceTo(at(`finger${f}-3`)));
+    }
+  }
+});
+
+it('leaves no bare shoulder under the shirt to show through beside the collar', () => {
+  const { index, attributes: { position } } = body.meshes.find(m => m.name === 'skin')!.geometry;
+  const corners = Array.from(index!.array).filter(i => position.getY(i) > 1.46 && position.getY(i) < 1.6).map(i => Math.abs(position.getX(i)));
+  // One row of vertices reaches past the edge, still under the collar.
+  expect(Math.max(...corners)).toBeLessThan(0.13);
 });

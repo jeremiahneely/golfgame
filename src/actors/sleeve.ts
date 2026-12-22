@@ -29,7 +29,7 @@ class Arm {
   }
 }
 
-/** Leaves out the part of each arm that a sleeve always hides, so skin never shows through the cloth. */
+/** Leaves out the arms inside the sleeves and the slope of the shoulders outside the collar, so skin never shows through the cloth. */
 export function tuck(g: BufferGeometry, rest: Joints): void {
   const pos = g.attributes.position, p = new Vector3(), hidden = new Uint8Array(pos.count);
   for (const side of SIDES) {
@@ -39,6 +39,8 @@ export function tuck(g: BufferGeometry, rest: Joints): void {
       if (off < 0.1 && s > -0.05 && (s < end || side === '.L')) hidden[i] = 1;
     }
   }
+  // The shirt slides over the shoulder in the strike, and bare skin there would show beside the collar.
+  for (let i = 0; i < pos.count; i++) if (Math.abs(pos.getX(i)) > 0.09 && pos.getY(i) > 1.45 && pos.getY(i) < 1.6) hidden[i] = 1;
   const all = g.index!.array, kept: number[] = [];
   for (let i = 0; i < all.length; i += 3) if (!(hidden[all[i]] && hidden[all[i + 1]] && hidden[all[i + 2]])) kept.push(all[i], all[i + 1], all[i + 2]);
   g.setIndex(kept);

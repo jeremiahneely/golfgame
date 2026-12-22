@@ -5,6 +5,7 @@ import { lengthen, tuck } from './sleeve';
 import { STITCH, PANELS, leather, tailor } from './kit';
 import { portraitMaterials, shapePortrait } from './portrait';
 import { smooth } from './smooth';
+import { bendPalm, knuckles } from './knuckles';
 
 type Slice = [offset: number, length: number];
 interface PartData { name: string; position: Slice; normal: Slice; uv: Slice; bone: Slice; weight: Slice; index: Slice }
@@ -30,7 +31,7 @@ export class Body {
   readonly headParts: SkinnedMesh[] = [];
 
   constructor(assets: GolferAssets) {
-    const { data, bin } = assets, list: Bone[] = [];
+    const { bin } = assets, data = { ...assets.data, bones: knuckles(assets.data.bones) }, list: Bone[] = [];
     data.bones.forEach(([name, parent, hx, hy, hz, tx, ty, tz], i) => {
       const b = new Bone(); b.name = name;
       this.rest[name] = { head: new Vector3(hx, hy, hz), tail: new Vector3(tx, ty, tz) };
@@ -51,6 +52,8 @@ export class Body {
       g.setAttribute('skinIndex', new BufferAttribute(new Uint8Array(bin, p.bone[0], p.bone[1]), 4));
       g.setAttribute('skinWeight', new BufferAttribute(new Uint8Array(bin, p.weight[0], p.weight[1]), 4, true));
       g.setIndex(new BufferAttribute(new Uint16Array(bin, p.index[0], p.index[1]), 1));
+      if (p.name === 'glove') bendPalm(g, data.bones, '.L');
+      if (p.name === 'skin') bendPalm(g, data.bones, '.R');
       // Skin comes first in the data: the sleeves take their shape from it.
       if (p.name === 'skin') { flesh = g.clone(); tuck(g, this.rest); }
       if (p.name === 'shirt' && flesh) lengthen(g, flesh, this.rest, data.bones.map((b) => b[0]));
