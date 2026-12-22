@@ -4,12 +4,19 @@
  */
 export interface V3 { x: number; y: number; z: number }
 
-export type SurfaceId = 'tee' | 'green' | 'fringe' | 'fairway' | 'rough' | 'sand' | 'straw' | 'native' | 'water';
+export type SurfaceId = 'tee' | 'green' | 'fringe' | 'fairway' | 'rough' | 'sand' | 'straw' | 'native' | 'waste' | 'path' | 'roof' | 'water';
 
 export interface TreeCollider {
   x: number; z: number; base: number;
   trunkRadius: number;
   canopyBottom: number; canopyTop: number; canopyRadius: number;
+}
+
+export interface Built {
+  near(x: number, z: number): boolean;
+  floor(x: number, z: number, y: number): { y: number; kind: 'roof' | 'path' | 'rough' } | null;
+  ceiling(x: number, z: number, y: number): number;
+  push(x: number, z: number, y: number, r: number, out: { x: number; z: number; depth: number }): boolean;
 }
 
 /** What the ball simulation needs to know about the world. */
@@ -22,6 +29,8 @@ export interface World {
   pin: { x: number; z: number };
   treesNear(x: number, z: number): readonly TreeCollider[];
   outOfBounds(x: number, z: number): boolean;
+  /** Buildings, bridges and tunnels, where the course has any. */
+  structures?: Built;
 }
 
 export interface Conditions {

@@ -30,7 +30,7 @@ export class SwingPad {
   private cooldown = 0;
   onSwing: ((r: SwingResult) => void) | null = null;
 
-  constructor(public style: SwingStyle) {
+  constructor(public style: SwingStyle, signal: AbortSignal) {
     this.element = document.createElement('div');
     this.element.className = 'pad'; this.element.tabIndex = 0;
     this.element.setAttribute('role', 'button'); this.element.setAttribute('aria-label', 'Swing pad');
@@ -39,7 +39,7 @@ export class SwingPad {
     this.element.addEventListener('pointermove', (e) => this.move(e));
     this.element.addEventListener('pointerup', (e) => this.up(e));
     this.element.addEventListener('pointercancel', (e) => this.up(e));
-    addEventListener('keydown', (e) => { if (this.active && e.code === 'Space' && !e.repeat) { e.preventDefault(); this.press(); } });
+    addEventListener('keydown', (e) => { if (this.active && e.code === 'Space' && !e.repeat) { e.preventDefault(); this.press(); } }, { signal });
   }
 
   start(target: number): void { this.target = target; this.active = true; this.reset(); this.cooldown = performance.now() + 250; }
