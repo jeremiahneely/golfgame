@@ -9,7 +9,7 @@ import math
 COURSE = dict(
     name='UNM North', place='University of New Mexico, Albuquerque',
     blurb='Nine holes from 1942: green corridors through bare desert, lined with old trees.',
-    order=2, opening=9, epsg=26913,                            # UTM zone 13N, metres
+    order=2, opening=3, epsg=26913,                            # UTM zone 13N, metres
     origin=(352300.0, 3885000.0), toward=(352300.0, 3885100.0),  # north up, so x is east and z is south
     extent=(-330, 280, -565, 560),
     dem=['1m/Projects/NM_MRCOG_2018_C20/TIFF/USGS_1M_13_x35y389_NM_MRCOG_2018_C20'],
