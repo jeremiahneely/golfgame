@@ -292,7 +292,7 @@ export class BallSim {
     const surface = this.under(p.x, p.z);
     if (surface === 'water' && p.y - R < this.world.waterLevel(p.x, p.z)) { this.enterWater(); return; }
     set(this.lastDry, p.x, p.y, p.z);
-    this.slope(p.x, p.z, g);
+    this.slope(p.x, p.z, g); this.world.wear?.tilt(p.x, p.z, g);
     const slope = 1 / (1 + g.x * g.x + g.z * g.z);
     const gx = -G * g.x * slope, gz = -G * g.z * slope;
     const resist = this.rollDeceleration(surface);

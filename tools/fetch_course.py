@@ -378,6 +378,7 @@ for p, h, was_mapped in found:
         size = measure(p); eaves, ridge, even = size or (min(h, 3.2) if h < 6 else h - 1.5, h + .6, p.area > 500); tint = roof_colour(p)
         on = extent.contains(c); foot = np.array(p.exterior.coords); base_ = float(ground(*to_utm(*foot.T)).min()) - base if on else float(terrain(np.array([e]), np.array([n]), 14)[0]) - base
         if size and ridge < 2.2: continue
+        ridge = min(ridge, eaves + .55 * shapely.maximum_inscribed_circle(p).length)  # a tree over the roof can read as a tall ridge
         flat = even or ridge - eaves < .9
         buildings.append(dict(outline=outline(p), base=round(base_, 2), eaves=round(ridge if flat else eaves, 2), roof='flat' if flat else 'hip', ridge=round(ridge, 2), kind='house' if was_mapped else 'shed', **({'roofColour': tint} if tint else {})))
     elif box.area >= 40:

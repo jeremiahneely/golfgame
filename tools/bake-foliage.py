@@ -1,6 +1,6 @@
 """Composes leaf sprays from Poly Haven leaf scans (CC0) and hangs them on the skeletons from bake-trees.mjs.
 
-    python tools/bake-foliage.py <folder written by bake-trees.mjs> [download cache dir]
+    python tools/bake-foliage.py <folder written by bake-trees.mjs> [download cache dir] [--trees-only]
 
 Writes leaf-*.webp, and trees.json + trees.b64.txt where each spray is 16 bytes: centre, two axes, size, picture and shade.
 """
@@ -8,11 +8,12 @@ import base64, json, sys, urllib.request
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
-RAW = Path(sys.argv[1])
-CACHE = Path(sys.argv[2] if len(sys.argv) > 2 else '/tmp/polyhaven')
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
+RAW = Path(ARGS[0])
+CACHE = Path(ARGS[1] if len(ARGS) > 1 else '/tmp/polyhaven')
 OUT = Path(__file__).resolve().parent.parent / 'public/assets'
 SITE = 'https://dl.polyhaven.org/file/ph-assets/Models/png/1k/'
 rng = np.random.default_rng(12)
@@ -48,33 +49,64 @@ def cut(im, box, turn=0):
     return c.crop(c.getbbox())
 
 
-CELL = 512
+CELL, PAD = 1024, 200
 
 
-def stamp(canvas, piece, x, y, length, angle, shade=1.0, hue=(1, 1, 1)):
-    """Places a piece with its stem at x, y, pointing `angle` radians clockwise from up."""
+def stamp(canvas, piece, x, y, length, angle, shade=1.0, hue=(1, 1, 1), squash=1.0):
+    """Places a piece with its stem at x, y, pointing `angle` radians clockwise from up. `squash` turns it away from the viewer."""
     k = length / piece.height
-    p = piece.resize((max(2, int(piece.width * k)), max(2, int(length))), Image.LANCZOS)
-    pad = Image.new('RGBA', (int(length * 2 + 8),) * 2)
-    m = pad.width // 2
+    p = piece.resize((max(2, int(piece.width * k * squash)), max(2, int(length))), Image.LANCZOS)
+    m = int(length) + 4
+    pad = Image.new('RGBA', (m * 2, m * 2))
     pad.paste(p, (m - p.width // 2, m - p.height))
-    pad = pad.rotate(-np.degrees(angle), resample=Image.BICUBIC)
-    d = np.asarray(pad).astype(float)
-    d[..., :3] = np.clip(d[..., :3] * shade * np.array(hue), 0, 255)
-    layer = Image.new('RGBA', canvas.size)
-    layer.paste(Image.fromarray(np.uint8(d)), (int(x - m), int(y - m)))
-    canvas.alpha_composite(layer)
+    d = np.asarray(pad.rotate(-np.degrees(angle), resample=Image.BICUBIC)).astype(np.float32)
+    d[..., :3] = np.clip(d[..., :3] * shade * np.array(hue, np.float32), 0, 255)
+    x, y = int(x - m), int(y - m)
+    if x > 0 and y > 0 and x + 2 * m < canvas.width and y + 2 * m < canvas.height:
+        canvas.alpha_composite(Image.fromarray(np.uint8(d)), (x, y))
 
 
-def finish(cells, name, size=1024):
+def board():
+    return Image.new('RGBA', (CELL + 2 * PAD,) * 2)
+
+
+def deepen(back, front, reach=9, dark=.55):
+    """Lays one layer of leaves over another, which it shades."""
+    a = nd.gaussian_filter(np.roll(np.asarray(front)[..., 3].astype(np.float32), (reach, reach // 2), (0, 1)), reach) / 255
+    d = np.asarray(back).astype(np.float32)
+    d[..., :3] *= 1 - dark * np.clip(a * 1.3, 0, 1)[..., None]
+    out = Image.fromarray(np.uint8(d))
+    out.alpha_composite(front)
+    return out
+
+
+def twig(canvas, points, width, colour):
+    d = ImageDraw.Draw(canvas)
+    for i in range(len(points) - 1):
+        d.line([points[i], points[i + 1]], fill=(*colour, 255), width=max(2, int(width * (1 - .7 * i / len(points)))))
+
+
+def grow(x, y, angle, length, bend, step=14):
+    """A gently curving stem as a list of points, with the direction at each."""
+    pts = [(x, y, angle)]
+    for _ in range(int(length / step)):
+        angle += bend + rng.normal(0, .035)
+        x += np.sin(angle) * step
+        y -= np.cos(angle) * step
+        pts.append((x, y, angle))
+    return pts
+
+
+def finish(cells, name, size=1536):
     im = Image.new('RGBA', (CELL * 2, CELL * 2))
     for i, c in enumerate(cells):
-        im.paste(c, (i % 2 * CELL, i // 2 * CELL))
-    d = np.asarray(im).astype(float)
+        im.paste(c.crop((PAD, PAD, PAD + CELL, PAD + CELL)), (i % 2 * CELL, i // 2 * CELL))
+    im = im.resize((size, size), Image.LANCZOS)
+    d = np.asarray(im).astype(np.float32)
     a = d[..., 3:] / 255
     # Spread leaf colour into the empty area so small mips do not pick up black.
     rgb, fill = d[..., :3] * a, np.zeros_like(d[..., :3])
-    done = np.zeros(a.shape)
+    done = np.zeros(a.shape, np.float32)
     for s in (2, 6, 18, 60):
         w = nd.gaussian_filter(a[..., 0], s)[..., None]
         v = np.stack([nd.gaussian_filter(rgb[..., k], s) for k in range(3)], -1) / np.maximum(w, 1e-4)
@@ -83,30 +115,37 @@ def finish(cells, name, size=1024):
         done += t
     fill += (1 - done) * (rgb.sum((0, 1)) / a.sum())
     d[..., :3] = d[..., :3] * a + fill * (1 - a)
-    Image.fromarray(np.uint8(np.clip(d, 0, 255))).resize((size, size), Image.LANCZOS).save(OUT / name, quality=84, method=6, exact=True)
+    Image.fromarray(np.uint8(np.clip(d, 0, 255))).save(OUT / name, quality=80, method=6, exact=True)
     print(name, (OUT / name).stat().st_size, 'coverage', a.mean().round(2))
 
 
-def sprays_broad():
+def sprays_broad(name='leaf-oak.webp', hue=(.86, 1.0, .82), leaf=(46, 74), side=(5, 8)):
+    """The leafy end of a branch: twigs off a stem, leaves off the twigs, in three layers that shade each other."""
     s = scan('island_tree_02', 'leaves')
     leaves = [cut(s, b, t) for b, t in (((.0, .0, .17, .42), 0), ((.16, .0, .35, .4), 0), ((.51, .0, .66, .38), 0), ((.0, .6, .2, 1), 0), ((.2, .55, .38, 1), 0), ((.4, .58, .58, 1), 0))]
     out = []
     for i in range(4):
-        c = Image.new('RGBA', (CELL, CELL))
-        todo = []
-        for _ in range(3):                              # a few twigs from one stem
-            a0, x, y, bend = rng.normal(0, .5), CELL / 2, CELL - 4., rng.normal(0, .05)
-            for k in range(11):
-                x += np.sin(a0) * 40; y -= np.cos(a0) * 40; a0 += bend
-                if not (30 < x < CELL - 30 and y > 40):
-                    break
-                for side in (-1, 1):
-                    todo.append((x, y, a0 + side * rng.uniform(.5, 1.25)))
-        rng.shuffle(todo)
-        for n, (x, y, a) in enumerate(todo):
-            stamp(c, leaves[rng.integers(len(leaves))], x, y, rng.uniform(62, 92), a, .62 + .5 * n / len(todo) + rng.normal(0, .05), (.92, 1.02, .8))
+        c = board()
+        for layer in range(3):
+            top, wood = board(), board()
+            stem = grow(PAD + CELL / 2 + rng.normal(0, 30), PAD + CELL - 6, rng.normal((layer - 1) * .3, .12), rng.uniform(560, 760), rng.normal(0, .012))
+            twig(wood, [q[:2] for q in stem], 9, (74, 62, 48))
+            todo = []
+            for k in range(3, len(stem), max(1, len(stem) // rng.integers(*side))):
+                for way in (-1, 1):
+                    x, y, a = stem[k]
+                    branch = grow(x, y, a + way * rng.uniform(.45, 1.15), rng.uniform(150, 330) * (1.15 - .5 * k / len(stem)), way * rng.uniform(-.03, .015))
+                    twig(wood, [q[:2] for q in branch], 5, (84, 74, 52))
+                    todo += [(*q, w) for q in branch[1:] for w in (-1, 1) if rng.random() < .8] + [(*branch[-1], 0)]
+            rng.shuffle(todo)
+            for n, (x, y, a, w) in enumerate(todo):
+                tone = .56 + .16 * layer + .34 * n / len(todo) + rng.normal(0, .07)
+                warm = rng.normal(0, .06)
+                stamp(top, leaves[rng.integers(len(leaves))], x, y, rng.uniform(*leaf), a + w * rng.uniform(.5, 1.3), tone, (hue[0] + warm, hue[1], hue[2] - warm), rng.uniform(.45, 1))
+            wood.alpha_composite(top)
+            c = deepen(c, wood)
         out.append(c)
-    finish(out, 'leaf-oak.webp')
+    finish(out, name)
 
 
 def sprays_locust():
@@ -114,35 +153,56 @@ def sprays_locust():
     fronds = [cut(s, (.15, .0, 1, .48), 90), cut(s, (.0, .3, .43, .72), 90), cut(s, (.22, .56, 1, 1), -90)]
     out = []
     for i in range(4):
-        c = Image.new('RGBA', (CELL, CELL))
-        for n, a in enumerate(rng.permutation(np.linspace(-1.15, 1.15, 7)) + rng.normal(0, .1, 7)):
-            stamp(c, fronds[rng.integers(3)], CELL / 2 + rng.normal(0, 8), CELL - rng.uniform(6, 120), rng.uniform(240, 330), a, .7 + .07 * n)
+        c = board()
+        for layer in range(3):
+            top = board()
+            stem = grow(PAD + CELL / 2, PAD + CELL - 6, rng.normal((layer - 1) * .35, .1), rng.uniform(430, 620), rng.normal(0, .012))
+            twig(top, [q[:2] for q in stem], 8, (78, 70, 50))
+            for n, k in enumerate(range(2, len(stem), 3)):
+                x, y, a = stem[k]
+                for way in (-1, 1):
+                    stamp(top, fronds[rng.integers(3)], x, y, rng.uniform(210, 330), a + way * rng.uniform(.5, 1.2), .6 + .14 * layer + rng.uniform(0, .25), (.95 + rng.normal(0, .05), 1, .85), rng.uniform(.55, 1))
+            stamp(top, fronds[rng.integers(3)], *stem[-1][:2], 260, stem[-1][2], .95)
+            c = deepen(c, top)
         out.append(c)
     finish(out, 'leaf-locust.webp')
 
 
 def sprays_pine():
+    """Long-needled tufts along a branch that forks, denser at the tips."""
     p, f = scan('pine_tree_01', 'twig'), scan('fir_tree_01', 'twig')
-    twigs = [cut(p, (.02, .03, .23, .45), 0), cut(p, (.64, .33, .95, .53), 80), cut(f, (.3, .39, .65, .79), 0), cut(f, (.62, .44, .96, .85), 0)]
+    twigs = [cut(p, (.02, .03, .23, .45), 0), cut(p, (.64, .33, .95, .53), 80), cut(p, (.02, .03, .23, .45), 0), cut(f, (.3, .39, .65, .79), 0)]
     out = []
     for i in range(4):
-        c = Image.new('RGBA', (CELL, CELL))
-        for n in range(17):
-            along = rng.uniform(0, 1)
-            a = rng.normal(0, 1.0 - .45 * along)
-            stamp(c, twigs[rng.integers(4)], CELL / 2 + rng.normal(0, 22), CELL - 4 - along * 250, rng.uniform(150, 235), a, .85 + .03 * n, (.92, 1.08, .9))
+        c = board()
+        for layer in range(3):
+            top = board()
+            stem = grow(PAD + CELL / 2, PAD + CELL - 6, rng.normal((layer - 1) * .28, .1), rng.uniform(520, 720), rng.normal(0, .01))
+            twig(top, [q[:2] for q in stem], 11, (70, 52, 38))
+            tufts = [(*q, .8) for q in stem[8::4]]
+            for k in range(6, len(stem), 7):
+                for way in (-1, 1):
+                    x, y, a = stem[k]
+                    b = grow(x, y, a + way * rng.uniform(.5, .95), rng.uniform(140, 300) * (1.2 - .6 * k / len(stem)), -way * .02)
+                    twig(top, [q[:2] for q in b], 6, (74, 56, 40))
+                    tufts += [(*q, 1) for q in b[2::3]] + [(*b[-1], 1.1)]
+            rng.shuffle(tufts)
+            for n, (x, y, a, big) in enumerate(tufts):
+                stamp(top, twigs[rng.integers(4)], x, y, rng.uniform(120, 185) * big, a + rng.normal(0, .5), .62 + .15 * layer + .25 * n / len(tufts), (.84, 1.02, .9), rng.uniform(.7, 1))
+            c = deepen(c, top, 11, .6)
         out.append(c)
     finish(out, 'leaf-pine.webp')
 
 
-sprays_broad()
-sprays_locust()
-sprays_pine()
+if '--trees-only' not in sys.argv:
+    sprays_broad()
+    sprays_locust()
+    sprays_pine()
 
 # --------------------------------------------------------------------- trees
 raw, src = (RAW / 'trees.bin').read_bytes(), json.loads((RAW / 'trees.json').read_text())
 #            sprays, size in metres, how far apart from the skeleton's own leaf cards
-PLAN = {'pine-a': (4600, .9, .5), 'pine-b': (3900, .85, .5), 'elm-a': (3600, 1.1, .5), 'elm-b': (3000, 1.15, .5), 'cottonwood': (4000, 1.2, .5)}
+PLAN = {'pine-a': (6200, .8, .4), 'pine-b': (5200, .72, .4), 'elm-a': (6400, .82, .7), 'elm-b': (4800, .85, .65), 'cottonwood': (7400, .86, .75)}
 KIND = {'elm-b': 'locust'}
 blob, meta = bytearray(), []
 
@@ -177,11 +237,11 @@ for t in src:
     rel = (c - mid) / [r90, (high - low) / 2, r90]
     away = c * [1, 0, 1]
     away /= np.maximum(.2, np.linalg.norm(away, axis=1, keepdims=True))
-    up = away * (1.0 if pine else .7) + rng.normal(0, .5, (count, 3)) + [0, .25 if pine else .15, 0]       # the way the spray grows
+    up = away * (1.0 if pine else .55) + rng.normal(0, .5 if pine else .75, (count, 3)) + [0, .25 if pine else .15, 0]       # the way the spray grows
     up /= np.linalg.norm(up, axis=1, keepdims=True)
     side = np.cross(up, rng.normal(0, .8, (count, 3)) + [0, 1.2, 0])
     side /= np.linalg.norm(side, axis=1, keepdims=True)
-    s = size * rng.uniform(.7, 1.25, count)
+    s = size * rng.uniform(.55, 1.3, count)
     # Shade: dark in the heart of the crown and underneath, bright on the skin.
     depth = np.clip(np.linalg.norm(rel, axis=1), 0, 1)
     ao = np.clip(.3 + .6 * depth ** 1.6 + .14 * rel[:, 1], .2, 1)

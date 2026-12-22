@@ -251,7 +251,7 @@ else if (kind == 8) {
 }
 diffuseColor.rgb = paint;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bRough;')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor * 0.5, vec3(0.09), bGlass);');
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor * 0.5, vec3(0.09), bGlass); material.specularF90 = mix(0.12, 1.0, bGlass);');
   };
   return m;
 }

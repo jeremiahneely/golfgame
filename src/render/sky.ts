@@ -28,10 +28,11 @@ export function createSky(texture: Texture, heading: number): Mesh {
         float el = asin(clamp(d.y, 0.0, 1.0)) / 1.5707963;
         // The bake gives the horizon more rows, so undo that here.
         vec3 s = textureLod(uSky, vec2(az, clamp(sqrt(el), 0.002, 0.998)), 0.0).rgb;
-        s = s * s; vec3 c = min(s / max(1.0 - s, 0.004), 40.0);
+        s = s * s; vec3 c = min(s / max(1.0 - s, 0.004), 40.0) * vec3(0.93, 1.02, 1.07);
         float m = dot(d, uSun);
         c += vec3(1.0, 0.93, 0.8) * (smoothstep(0.99994, 0.99997, m) * 60.0 + pow(max(m, 0.0), 900.0) * 2.5);
-        c = mix(c, vec3(0.16, 0.17, 0.10), smoothstep(0.0, -0.06, d.y));
+        // Below the horizon is sunlit turf, which is what bounces light up under trees and chins.
+        c = mix(c, vec3(0.17, 0.20, 0.10), smoothstep(0.0, -0.06, d.y));
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
