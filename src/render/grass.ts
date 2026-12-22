@@ -3,6 +3,7 @@ import {
 } from 'three';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
+import { MARKS_GLSL } from './marks';
 import { GROUND_GLSL, type GroundUniforms } from './ground';
 
 const PATCH = 2;
@@ -65,7 +66,8 @@ export class Grass {
 attribute vec4 aBlade; attribute vec2 aPatch;
 uniform sampler2D uHeight; uniform float uTime; uniform vec3 uEye;
 varying vec3 vTint; varying float vUp;
-${GROUND_GLSL}`)
+${GROUND_GLSL}
+${MARKS_GLSL}`)
         .replace('#include <beginnormal_vertex>', /* glsl */`
 vec2 root = aPatch + position.xz;
 float eyeDist = distance(root, uEye.xz);
@@ -78,6 +80,8 @@ tall += 0.05 * smoothstep(-0.6, -0.05, edge.b) * (1.0 - turf.sand) * (1.0 - turf
 float keep = (1.0 - smoothstep(0.1, 0.5, turf.sand)) * (1.0 - smoothstep(0.2, 0.7, turf.path)) * (1.0 - turf.waste * step(0.06, clump.a * clump.a)) * (1.0 - turf.green) * (1.0 - turf.tee) * (1.0 - turf.duff * 0.85) * step(edge.a, -0.35);
 keep *= smoothstep(${to.toFixed(1)}, ${(to * 0.62).toFixed(1)}, eyeDist) * step(${(from - 0.5).toFixed(1)}, eyeDist);
 keep *= mix(1.0, step(eyeDist, 7.0), turf.short_);
+// Nothing stands in a divot, and wheels lay the blades flat.
+vec4 mk = marksAt(root); keep *= 1.0 - smoothstep(0.12, 0.5, mk.g + mk.a); tall *= 1.0 - 0.72 * clamp(mk.b, 0.0, 1.0);
 float len = tall * aBlade.w * keep;
 float phase = root.x * 0.7 + root.y * 0.5;
 float sway = (sin(uTime * 1.9 + phase) + 0.5 * sin(uTime * 4.3 + phase * 2.1)) * 0.10;
@@ -98,7 +102,7 @@ vec3 transformed = vec3(root.x + across.x * aBlade.x * w + lean.x, ground - 0.00
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint; varying float vUp;')
         .replace('#include <map_fragment>', 'diffuseColor.rgb = vTint * mix(0.5, 1.28, vUp);')
         .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.6;')
+        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.6; material.specularF90 = 0.4;')
         .replace('#include <aomap_fragment>', /* glsl */`
 #if NUM_DIR_LIGHTS > 0
 // Low sun shining through the blades toward the camera.
