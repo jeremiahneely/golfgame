@@ -97,7 +97,7 @@ export function shapes(assets: GolferAssets, data: GolferData, rest: Body['rest'
     if (p.name === 'glove') bendPalm(g, data.bones, '.L');
     if (p.name === 'skin') bendPalm(g, data.bones, '.R');
     // Skin comes first in the data: the sleeves take their shape from it.
-    if (p.name === 'skin') { flesh = g.clone(); tuck(g, rest); }
+    if (p.name === 'skin') { flesh = g.clone(); tuck(g, rest); covered(g); }
     if (p.name === 'shirt' && flesh) lengthen(g, flesh, rest, data.bones.map((b) => b[0]));
     if (['shirt', 'trousers', 'collar', 'cap', 'glove'].includes(p.name)) smooth(g);
     if (p.name === 'glove') cuff(g, rest['wrist.L'].head, axis, index('wrist.L'), ['lowerarm01.L', 'lowerarm02.L'].map(index));
@@ -106,6 +106,12 @@ export function shapes(assets: GolferAssets, data: GolferData, rest: Body['rest'
     out.push({ name: p.name, geometry: g });
   }
   MADE.set(assets, out); return out;
+}
+
+/** Leaves out the legs inside the trousers, which came through the cloth at the shin in some strides. */
+function covered(g: BufferGeometry): void {
+  const p = g.attributes.position, inside = (i: number) => p.getY(i) > 0.13 && p.getY(i) < 0.78 && Math.abs(p.getX(i)) < 0.32, from = g.index!.array, index: number[] = [];
+  for (let i = 0; i < from.length; i += 3) if (!(inside(from[i]) && inside(from[i + 1]) && inside(from[i + 2]))) index.push(from[i], from[i + 1], from[i + 2]); g.setIndex(index);
 }
 
 /** Finishes the glove with a rounded band round the wrist. The band follows the glove's own outline and covers its ragged edge.

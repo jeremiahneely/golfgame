@@ -17,7 +17,7 @@ const LEVELS: Record<Quality, { most: number; near: number }> = { low: { most: 1
 /** Closer than this a person is worth a full golfer. Further than `FAR` they are not drawn. */
 const CLOSE = 24, FAR = 420;
 
-interface Actor { golfer: Golfer; who: Person | null; look: number; used: number; act: Act; t: number; body: Ragdoll | null }
+interface Actor { golfer: Golfer; who: Person | null; look: number; used: number; act: Act; t: number; body: Ragdoll | null; fresh: boolean }
 
 /** The other golfers as they are seen: plain figures in the distance, real golfers beside you. */
 export class Others {
@@ -70,10 +70,10 @@ export class Others {
         if (!a) {
           if (made) continue; made = true;
           if (this.actors.length > this.level.near + 3) { const old = this.actors.filter((q) => !q.who).sort((x, y) => x.used - y.used)[0]; if (old) { this.group.remove(old.golfer.group); old.golfer.dispose(); this.actors.splice(this.actors.indexOf(old), 1); } }
-          const golfer: Golfer = new Golfer(this.assets, { height: (x, z) => this.course.stand(x, z, a!.who?.y ?? 0) }, this.like, p.look); golfer.group.scale.setScalar(p.look.tall); a = { golfer, who: p, look: p.who, used: 0, act: 'stand', t: 0, body: null }; this.actors.push(a); this.group.add(golfer.group); this.dress(golfer); for (const s of Object.values(STROKES)) golfer.setup(s.id, s.loft);
+          const golfer: Golfer = new Golfer(this.assets, { height: (x, z) => this.course.stand(x, z, a!.who?.y ?? 0) }, this.like, p.look); golfer.group.scale.setScalar(p.look.tall); a = { golfer, who: p, look: p.who, used: 0, act: 'stand', t: 0, body: null, fresh: true }; this.actors.push(a); this.group.add(golfer.group); this.dress(golfer); for (const s of Object.values(STROKES)) golfer.setup(s.id, s.loft);
           golfer.gesture = (pose, rig) => gesture(pose, rig, a!.act, a!.t);
         }
-        a.who = p; a.body = null; a.golfer.group.visible = true; a.golfer.cut(); a.golfer.gait.phase = this.poses.phase(p.act, p.t);
+        a.who = p; a.body = null; a.fresh = true; a.golfer.group.visible = true; a.golfer.cut(); a.golfer.gait.phase = this.poses.phase(p.act, p.t);
       }
       a.used = this.clock; a.golfer.far(p !== this.star && Math.hypot(p.x - this.eye.x, p.z - this.eye.z) > 15); this.pose(a, p, dt);
     }
@@ -83,10 +83,10 @@ export class Others {
   private pose(a: Actor, p: Person, dt: number): void {
     const g = a.golfer; a.act = p.act; a.t = p.t;
     if (p.act === 'fall') {
-      if (!a.body) { if (p.t > 0.4) g.move(0.01, p.x, p.z, p.yaw, STILL, null); const s = Math.sin(p.yaw), c = Math.cos(p.yaw); a.body = g.fling(this.round, new Vector3(0.2 * c - 1.5 * s, 2, -0.2 * s - 1.5 * c), new Vector3(-1.4 * c, 0.5, 1.4 * s)); if (p.t > 0.4) for (let i = 0; i < p.t * 60; i++) a.body.step(1 / 60); }
-      a.body.step(dt); g.flop(dt, a.body); return;
+      if (!a.body) { if (a.fresh) g.move(0.01, p.x, p.z, p.yaw, STILL, null); const s = Math.sin(p.yaw), c = Math.cos(p.yaw); a.body = g.fling(this.round, new Vector3(0.2 * c - 1.5 * s, 2, -0.2 * s - 1.5 * c), new Vector3(-1.4 * c, 0.5, 1.4 * s)); if (p.t > 0.4) for (let i = 0; i < p.t * 60; i++) a.body.step(1 / 60); }
+      a.fresh = false; a.body.step(dt); g.flop(dt, a.body); return;
     }
-    a.body = null;
+    a.body = null; a.fresh = false;
     if (p.act === 'rise') g.rise(dt, p.x, p.y, p.z, p.yaw);
     else if (isStroke(p.act) && p.stroke) { const s = STROKES[p.act]; g.play(dt, s.id, s.loft, p.stroke.ball, (p.stroke.heading * 180) / Math.PI, s.length, p.t, 0, s.short); }
     else { g.move(dt, p.x, p.z, p.yaw, { speed: p.speed, lean: 0, bank: 0 }, p.act === 'rant' || p.act === 'wave' || p.act === 'duck' ? null : '7i'); if (p.act === 'walk' || p.act === 'jog') p.t = this.poses.time(p.act, g.gait.phase); }

@@ -6,6 +6,8 @@ import { walkable, way } from '../src/people/way';
 import { Golfer } from '../src/actors/golfer';
 import { loadCourse } from './helpers';
 import { golferAssets } from './golferFixture';
+import { PLAYERS } from '../src/physics/player';
+import { WORST_BALL, add, hurt, severity } from '../src/physics/injury';
 
 const course = loadCourse('dam9'), golfer = new Golfer(golferAssets(), { height: () => 0 });
 const make = (seed: number) => {
@@ -50,5 +52,12 @@ describe('other golfers', () => {
   });
   it('step out of the way of a cart that gives them the time', () => {
     const { f } = make(2); f.populate(null, 6); const p = f.people[0]; p.stroke = null; const c = { x: p.x - 14, z: p.z, vx: 8, vz: 0 }; run(f, 4, () => { c.x += c.vx * 0.05; return { ...nobody, x: c.x, z: c.z, cart: c }; }); expect(f.ran).toBeNull();
+  });
+});
+
+describe('being hit by a ball', () => {
+  it('hurts more the faster it comes, shortens every shot for a while and is never fatal', () => {
+    expect(severity('ball', 60)).toBeGreaterThan(severity('ball', 25)); const pro = PLAYERS[0]; let hurts = add([], 'ball', severity('ball', 25)); expect(hurt(pro, hurts).speed).toBeLessThan(pro.speed);
+    for (let i = 0; i < 12; i++) hurts = add(hurts, 'ball', Math.min(WORST_BALL, severity('ball', 90))); expect(WORST_BALL).toBeLessThan(1); expect(hurts.every((h) => h.bad < 1)).toBe(true); expect(hurt(pro, hurts).speed).toBeGreaterThan(pro.speed * 0.3);
   });
 });

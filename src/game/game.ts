@@ -262,7 +262,7 @@ export class Game {
     this.outside = { start: this.start, back: practice ? 'Back to practice' : round ? 'Back to your round' : 'Back to the hole', leave: () => {
       Object.assign(this, kept); this.caddie.cond = this.cond; c.practise(hole, pin); this.view.movePin();
       this.mini = this.outside = null; this.swung = null; this.again = null; this.hud.mini(false); this.hud.close(); this.hud.hideToast();
-      this.explorer.leave = false; this.explorer.restore(place); this.feel(); this.hud.find(null); this.state = 'walk'; this.hud.show('walk'); this.refreshHeader(); this.lookX = this.lookY = 0; this.golfer.cut(); this.rig.cut();
+      this.explorer.leave = false; this.explorer.restore(place); this.feel(); if (!this.others.field.groups.some((g) => g.phase !== 'practice')) this.gather(); this.hud.find(null); this.state = 'walk'; this.hud.show('walk'); this.refreshHeader(); this.lookX = this.lookY = 0; this.golfer.cut(); this.rig.cut();
     } };
     this.hud.ahead(null); this.rush = null; this.practice = this.waiting = null; this.startMini(loadMini(c.data.id, c.mini!.holes.length)?.mini ?? []);
   }
@@ -680,7 +680,9 @@ export class Game {
     if (!hit) return; const v = Math.hypot(b.vel.x, b.vel.z) || 1, n = { x: -b.vel.x / v, y: 0.15, z: -b.vel.z / v }, { who } = hit, s = (hit.hard ? words.HIT : words.BONK)(who.look.name);
     b.pos.x = hit.x + n.x * 0.05; b.pos.y = hit.y; b.pos.z = hit.z + n.z * 0.05; b.ricochet(n, 0.02, 0.12); this.sound.smack(hit.speed, { x: hit.x, z: hit.z });
     if (this.floored) return; this.hud.toast(s.title, s.body, true); if (!hit.hard) return;
-    const from = this.shotStart, a = Math.atan2(from.x - who.x, from.z - who.z) + (Math.random() < 0.5 ? 0.55 : -0.55); this.others.star = who; this.floored = { who, at: this.now, until: this.now + 6.4, eye: { x: Math.sin(a), z: Math.cos(a) } }; this.view.tracer.reset(); this.rig.cut();
+    // From the player's side, with nobody else in the way.
+    const from = this.shotStart, to = Math.atan2(from.x - who.x, from.z - who.z), clear = (t: number) => Math.min(3, ...this.others.field.people.filter((p) => p !== who).map((p) => { const dx = p.x - who.x, dz = p.z - who.z, on = dx * Math.sin(t) + dz * Math.cos(t); return on < 0.3 || on > 7 ? 3 : Math.abs(dx * Math.cos(t) - dz * Math.sin(t)); }));
+    const a = [0.55, -0.55, 1.1, -1.1, 1.7, -1.7, 2.4, -2.4, Math.PI].map((t) => to + t).reduce((best, t) => (clear(t) > clear(best) + 0.4 ? t : best)); this.others.star = who; this.floored = { who, at: this.now, until: this.now + 6.4, eye: { x: Math.sin(a), z: Math.cos(a) } }; this.view.tracer.reset(); this.rig.cut();
   }
   /** Stays with whoever is on the ground until they have said their piece. */
   private gloat(dt: number): boolean {
@@ -1145,7 +1147,7 @@ export class Game {
     v.beads.mesh.visible = read; v.grid = read ? 1 : 0;
     const step = dt > 0 ? 1 / dt : 0;
     v.ball.update(b.pos, { x: (b.pos.x - before.x) * step, z: (b.pos.z - before.z) * step }, dt, cam.position, cam.fov, innerHeight);
-    this.collectors.seenFrom(cam.position);
+    this.collectors.seenFrom(cam);
     if (this.state === 'flight' && !this.putting && !this.smack && !this.floored) v.tracer.add(b.pos);
     if ((this.state === 'flight' || this.state === 'rest') && !this.putting) { v.tracer.opacity = this.state === 'rest' ? Math.max(0, (this.restAt - this.now) / 2.6) : 1; v.tracer.update(cam.position, 0.0011); }
     else v.tracer.reset();

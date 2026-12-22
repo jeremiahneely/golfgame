@@ -85,7 +85,7 @@ export class Field {
     this.clear(); this.groups.push(...stay); const n = this.course.holes.length, free = CAST.map((_, i) => i).filter((i) => !known.has(i)).sort(() => this.random() - 0.5); let left = Math.min(most, CAST.length);
     if (!stay.length) this.practise(free, Math.min(left, hole === null ? 6 : most < 10 ? 2 : 4)); left -= this.people.length; if (hole === null) return;
     const here = this.course.holes.findIndex((h) => h.number === hole), taken = new Set<number>();
-    for (const [step, how] of [[0, 0.5 + 0.35 * this.random()], [-1, 0.2 + 0.5 * this.random()], [1, 0.7 * this.random()], [-2, 0.6], [2, 0.6 * this.random()], [4, 0.4], [-4, 0.5], [6, 0.3], [-6, 0.6]] as const) {
+    for (const [step, how] of [[0, 0.5 + 0.35 * this.random()], [-1, 0.72 + 0.24 * this.random()], [1, 0.7 * this.random()], [-2, 0.6], [2, 0.6 * this.random()], [4, 0.4], [-4, 0.5], [6, 0.3], [-6, 0.6]] as const) {
       if (left < 2) break; const at = (((here + step) % n) + n) % n; if (taken.has(at) || (step === 0 && this.random() < 0.2)) continue; taken.add(at);
       const size = Math.min(left, 2 + Math.floor(this.random() * 2.6)); this.seat(at, size, how, free); left -= size;
     }
@@ -94,7 +94,7 @@ export class Field {
   private enlist(g: Group, free: number[]): Person { let i = free.findIndex((w) => !g.people.some((p) => p.look.shirt === CAST[w].shirt || p.look.name === CAST[w].name)); if (i < 0) i = 0; const p = new Person(free.splice(i, 1)[0], g); g.people.push(p); return p; }
   /** Puts a group part of the way along a hole. */
   private seat(at: number, size: number, how: number, free: number[]): void {
-    const g = new Group(this.course, at), h = g.hole, tee = h.tee('middle'), long = h.left(tee); g.patience = 60 + 60 * this.random(); g.mood = 0.55 + 0.45 * this.random(); this.groups.push(g);
+    const g = new Group(this.course, at), h = g.hole, tee = h.tee('middle'), long = h.left(tee); g.patience = 110 + 80 * this.random(); g.mood = 0.55 + 0.45 * this.random(); this.groups.push(g);
     for (let i = 0; i < size; i++) {
       const p = this.enlist(g, free);
       if (how < 0.15) { const w = this.waiting(h, i); this.put(p, w); continue; }
