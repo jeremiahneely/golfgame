@@ -44,9 +44,11 @@ Heights are metres above the ground at `toward`.
 | `shrubs` | Desert brush, each `(x, z, radius)`, drawn by `src/render/scrub.ts`. Only for looks |
 | `clear` | `{hole: metres}`: keeps tree crowns that far off the opening drive |
 | `min_tree` | Shortest tree planted, 2.5 m unless given |
+| `lone_echoes` | Metres within which an echo above 2 m needs five others to count, for surveys full of strays. Off unless given |
+| `max_tree` | Tallest tree believed, 32 m unless given. Higher returns are birds and noise |
 | `teeNames` | Names of the tee sets, longest first. Any number; every hole needs that many tees |
 | `species`, `treeSets` | Which trees grow here, below |
-| `look` | `region` (`desert`, `woods`, `prairie` or `links`), `revetted` (true for bunkers walled in stacked turf), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground) |
+| `look` | `region` (`desert`, `woods`, `prairie` or `links`), `revetted` (true for bunkers walled in stacked turf), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `flags` (three colours, for a front, middle and back pin), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground), `forest` (oak woods to the horizon, with leaves and bare ground in the names of lies) |
 | `mini` | A mini golf course, below |
 | `stimp` | Green speed on an ordinary day, 10 unless given |
 | `credits` | Replaces the credit line when the sources differ |

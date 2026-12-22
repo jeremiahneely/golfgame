@@ -215,7 +215,9 @@ export class Caddie {
     }
     const straight: Decision = { ...base, club: pick, type: SHOT_TYPES[0] };
     if (pick.id === 'lw') return this.settle(fit(pick, SHOT_TYPES[0], Math.min(dist, this.stockCarry(pick, SHOT_TYPES[0], 1, lie))), from, lie);
-    const d = this.safety(straight, from, lie) ? straight : this.wayOut(from, lie, aim) ?? straight;
+    // Straight over the woods inside a corner, a perfect strike clears what one real one in three hits.
+    const bend = this.course.hole.left(from) > dist + 8 && this.clips(straight, from, lie, 2) ? this.round(from, lie) : null;
+    const d = bend ?? (this.safety(straight, from, lie) ? straight : this.wayOut(from, lie, aim) ?? straight);
     return this.prudent(d, from, lie);
   }
 
@@ -244,7 +246,7 @@ export class Caddie {
   }
 
   /** True when half of a player's ordinary swings would catch a tree on the way out, though a perfect one slips past. */
-  private clips(d: Decision, from: Spot, lie: Lie): boolean {
+  private clips(d: Decision, from: Spot, lie: Lie, often = 3): boolean {
     let hits = 0;
     for (let seed = 1; seed <= 6; seed++) {
       const sim = new BallSim(this.course, this.still, seed); let hit = false;
@@ -253,13 +255,24 @@ export class Caddie {
       while (sim.moving && !hit && !sim.firstLanding && Math.hypot(sim.pos.x - from.x, sim.pos.z - from.z) < 130) sim.advance(1 / 30);
       if (hit) hits++;
     }
-    return hits >= 3;
+    return hits >= often;
   }
 
   /** The shot itself, or a shorter one when it finds water at least as often as not. */
   private prudent(d: Decision, from: Spot, lie: Lie): Decision {
     const wet = [1, 2, 3, 4, 5, 6].filter((seed) => !this.dry(this.sample(d, from, lie, false, seed))).length;
     return wet >= 3 ? this.layUp(from, lie, d.club) ?? d : d;
+  }
+
+  /** The full shot that comes to rest nearest the next corner, for a player who won't go over the trees inside it. */
+  private round(from: Spot, lie: Lie): Decision | null {
+    const at = this.course.hole.corner(from), far = Math.hypot(at.x - from.x, at.z - from.z); let best: Decision | null = null, least = 25;
+    for (const club of CLUBS) {
+      if (club === PUTTER || club.loft < this.longest(lie).loft) continue;
+      const d: Decision = { club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim: this.headingTo(from, at) }, off = Math.abs(this.stockCarry(club, SHOT_TYPES[0], 1, lie) + (club.loft < 25 ? 18 : 8) - far);
+      if (off < least && [-2.5, 0, 2.5].every((miss) => this.safety({ ...d, aim: d.aim + miss }, from, lie) > 0)) { least = off; best = d; }
+    }
+    return best;
   }
 
   /** The longest shot down the line of the hole that stays dry and in play on a slight miss either way. */

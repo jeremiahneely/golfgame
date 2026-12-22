@@ -62,6 +62,8 @@ export class Hole {
     let i = 1; while (i < end && this.along[i] <= s + 1) i++;
     return gap(p, this.line[i]) + this.along[end] - this.along[i];
   }
+  /** The next corner of the hole ahead of `p`, or the green after the last one. */
+  corner(p: Spot): Spot { const s = this.progress(p), end = this.along.length - 1; let i = 1; while (i < end && this.along[i] <= s + 1) i++; return this.line[i]; }
   /** The furthest spot on the line within `reach` of `p`. */
   toward(p: Spot, reach: number): Spot {
     const end = this.along[this.along.length - 1];

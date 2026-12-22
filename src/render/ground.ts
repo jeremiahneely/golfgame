@@ -19,6 +19,8 @@ uniform highp sampler2DArray uFieldB;
 uniform vec4 uArea;
 // 1 on a links: paler sand, and fescue in place of prairie.
 uniform float uLinks;
+// 1 among oak woods, where bare ground is brown clay and sandstone.
+uniform float uForest;
 vec2 fieldUv(vec2 p) { return (p - uArea.xy) * uArea.zw; }
 struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie; };
 vec3 lin(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
@@ -76,6 +78,7 @@ Turf turfAt(vec2 p) {
   c = mix(c, green, t.green);
   t.duff *= 1.0 - max(t.short_, t.green);
   vec3 dirt = mix(lin(176., 150., 118.), lin(203., 178., 144.), clamp(0.5 + macro * 1.3, 0.0, 1.0));
+  dirt = mix(dirt, mix(lin(112., 90., 66.), lin(160., 134., 102.), clamp(0.5 + macro * 1.5, 0.0, 1.0)), uForest);
   c = mix(c, mix(dirt, mix(lin(206., 190., 154.), lin(222., 208., 176.), n2.r), uLinks), t.waste);
   c = mix(c, mix(lin(168., 158., 142.) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
   t.duff *= 1.0 - max(t.path, t.waste * 0.6);
@@ -122,7 +125,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uNoise: { value: noiseTexture() },
     uArea: { value: new Vector4(h.minX - h.cell / 2, h.minZ - h.cell / 2, sx, sz) },
     uPin: { value: new Vector2(course.pin.x, course.pin.z) },
-    uPlain: { value: 0 }, uLinks: { value: course.data.look?.region === 'links' ? 1 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 },
+    uPlain: { value: 0 }, uLinks: { value: course.data.look?.region === 'links' ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
   };
 }
