@@ -15,6 +15,7 @@ import { Explorer } from './explore';
 import type { Display } from './graphicsMenu';
 import { Hud } from './hud';
 import { YardageMap } from './map';
+import { MiniGame, miniRecord, saveMini, type MiniRound } from './minigolf';
 import { DRILLS, record, saveOptions, type Options } from './options';
 import { Practice } from './practice';
 import { holesOf, overPar, saveRound, scorecard, type Round } from './round';
@@ -32,11 +33,11 @@ export interface Shell { signal: AbortSignal; options: Options; display: Display
   leave(to: 'home' | 'setup'): void;
   /** Loads the course afresh and carries on, after the device took the graphics away. */
   restart(course: string, start: Start): void }
-/** What to play: a new round, one left unfinished, a single hole, or practice. Tees, golfer and conditions come from the options. */
-export type Start = 'round' | 'hole' | 'practice' | Round;
+/** What to play: a new round, one left unfinished, a single hole, practice, or mini golf from the start or part way through. Tees, golfer and conditions come from the options. */
+export type Start = 'round' | 'hole' | 'practice' | 'mini' | MiniRound | Round;
 interface ShotRecord { club: string; from: string; result: string; gained: number }
 
-const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', prairie: 'prairie grass', waste: 'desert', path: 'cart path', roof: 'roof', water: 'water' };
+const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', prairie: 'prairie grass', waste: 'desert', path: 'cart path', carpet: 'carpet', roof: 'roof', water: 'water' };
 const SAMPLES = 34;
 /** Keys that work a short shot's setup, and how far one press moves it. */
 const LEVERS: Record<string, [keyof Setup | 'power', number]> = { KeyQ: ['face', -3], KeyE: ['face', 3], KeyA: ['ball', -0.5], KeyD: ['ball', 0.5], KeyZ: ['hands', -0.5], KeyC: ['hands', 0.5], KeyS: ['power', -0.02], KeyW: ['power', 0.02] };
@@ -58,6 +59,7 @@ export class Game {
   private round: Round | null = null;
   /** The practice session, and the round waiting for it to finish. */
   private practice: Practice | null = null; private waiting: Round | null = null;
+  private mini: MiniGame | null = null;
 
   private ball: BallSim;
   private lie: Lie;
@@ -110,7 +112,7 @@ export class Game {
       power: (v) => this.decide({ power: v }),
       pace: (v) => { const [lo, hi] = this.paceRange(); this.decide({ pace: (Math.sqrt(lo) + (v / 1000) * (Math.sqrt(hi) - Math.sqrt(lo))) ** 2 }); },
       nudge: (s) => this.decide({ aim: this.decision.aim + s * (this.putting ? 0.12 : 0.35) }),
-      ready: () => this.stepUp(), scout: () => { if (this.practice) this.nextTarget(); else this.startWalk(); }, back: () => this.startPlan(),
+      ready: () => this.stepUp(), scout: () => { if (this.mini) this.shiftTee(); else if (this.practice) this.nextTarget(); else this.startWalk(); }, back: () => this.startPlan(),
       book: () => this.toggleBook(), menu: () => this.showMenu(), skip: () => this.skipWalk(), cart: () => this.useCart(),
     }, this.pad);
     this.pad.onSwing = (r) => this.swing(r);
@@ -126,14 +128,14 @@ export class Game {
   /** True while the menus are up and the keys belong to them. */
   private away = true;
   /** What would bring play back to the tee of this hole. */
-  get start(): Start { if (this.practice) { this.options.area = this.practice.kind; return this.waiting ?? 'practice'; } return this.round ? (this.round.scores.length < this.round.pins.length ? this.round : 'round') : 'hole'; }
+  get start(): Start { if (this.mini) return this.mini.scores.length && !this.mini.finished ? { mini: this.mini.scores } : 'mini'; if (this.practice) { this.options.area = this.practice.kind; return this.waiting ?? 'practice'; } return this.round ? (this.round.scores.length < this.round.pins.length ? this.round : 'round') : 'hole'; }
   /** Starts play from the menus. */
   begin(start: Start): void {
     this.away = false;
     const o = this.options; if (o.hole > this.course.holes.length) o.hole = 1; o.tee = this.course.holes[0].tee(o.tee).id;
     if (this.course.holes.length <= 9) o.part = 'all';
-    this.pad.style = o.swing; this.swung = null; this.pending = null; this.explorer.mode = 'foot'; this.practice = this.waiting = null; this.view.practice.clear();
-    if (start === 'practice') this.startPractice(); else if (start === 'round') this.startRound(); else if (start === 'hole') this.startSingle(); else this.resume(start);
+    this.pad.style = o.swing; this.swung = null; this.pending = null; this.explorer.mode = 'foot'; this.practice = this.waiting = this.mini = null; this.hud.mini(false); this.view.practice.clear();
+    if (start === 'mini') this.startMini([]); else if (typeof start === 'object' && 'mini' in start) this.startMini(start.mini); else if (start === 'practice') this.startPractice(); else if (start === 'round') this.startRound(); else if (start === 'hole') this.startSingle(); else this.resume(start);
   }
 
   private startSingle(): void {
@@ -152,6 +154,54 @@ export class Game {
     this.round = r; this.setWind(r, this.stimp(DAYS[r.day].stimp), DAYS[r.day].firmness); this.caddie.player = playerBy(r.player);
     this.startHole(this.holeAt(r).number, r.pins[r.scores.length]);
   }
+  // --------------------------------------------------------------- mini golf
+
+  private startMini(scores: readonly number[]): void {
+    this.round = null; this.setWind({ mph: 0, windX: 0, windZ: 0 }, this.stimp(10), 0.5); this.caddie.player = playerBy(this.options.player);
+    this.mini = new MiniGame(this.course.mini!, scores); if (!scores.length) saveMini(this.course.data.id, null);
+    this.sound.unlock(); this.hud.close(); this.hud.hideToast(); this.hud.mini(true); this.hud.chrome(true);
+    this.nextCarpet(); this.startPlan(true); this.introduce(); this.rig.cut(); this.golfer.cut(); this.explorer.park(this.ball.pos, this.aim);
+  }
+  /** Puts the ball on the tee of the next carpet. */
+  private nextCarpet(): void {
+    const m = this.mini!; m.next(); this.course.practise(m.hole, m.hole.pins[0]); this.view.movePin();
+    this.strokes = 0; this.records = []; this.planned = -1; this.dropBall(m.spot());
+  }
+  private shiftTee(): void { if (this.strokes) { this.startWalk(); return; } this.mini!.shift(); this.dropBall(this.mini!.spot()); this.startPlan(true); }
+  private afterPutt(): void {
+    const m = this.mini!, b = this.ball, was = m.settle({ x: b.pos.x, z: b.pos.z, holed: b.mode === 'holed' }, this.strokes), left = this.distance; this.strokes = was.strokes;
+    if (was.done) { m.finish(was.strokes); saveMini(this.course.data.id, m.finished ? null : m.scores); }
+    else this.again = was.off ? this.shotStart : was.to;
+    this.hud.toast(was.title || `${(left / FOOT).toFixed(left < 3 ? 1 : 0)} feet left`, was.body || (was.done ? '' : this.comment)); this.restAt = this.now + (was.title ? 2.4 : 1.5);
+  }
+  /** Where a ball that left the carpet or stopped in a tunnel is put back, once that has been seen. */
+  private again: Spot | null = null;
+  /** After the last putt on a carpet: straight on to the next, or the card at the turn and the end. */
+  private afterCarpet(): void {
+    const m = this.mini!, n = m.scores.length; if (!m.finished && n !== 9) { this.toNextCarpet(); return; }
+    this.state = 'done'; this.hud.show(); this.view.beads.mesh.visible = false; this.view.grid = 0;
+    if (!m.finished) { this.hud.dialog([el('h1', 'Halfway'), m.card(), buttons([{ label: 'Save and quit', act: () => this.quit() }, { label: 'On to the 10th', go: true, act: () => { this.hud.close(); this.toNextCarpet(); } }])]); return; }
+    const k = miniRecord(this.course.data.id), old = this.options.bests[k], total = m.over, best = old === undefined || total < old;
+    if (best) { this.options.bests = { ...this.options.bests, [k]: total }; saveOptions(this.options); }
+    this.hud.dialog([el('h1', `${m.scores.reduce((a, b) => a + b)} strokes`), el('p', `${total === 0 ? 'Level par' : total > 0 ? `${total} over par` : `${-total} under par`} for the mini golf. ${best ? (old === undefined ? '' : 'Your best yet.') : `Your best is ${toPar(old)}.`}`), m.card(),
+      buttons([{ label: 'Done', act: () => this.quit() }, { label: 'Play again', go: true, act: () => this.startMini([]) }])]);
+  }
+  private toNextCarpet(): void {
+    const c = this.decision.club, from = this.golfer.stance(c.id, c.loft, this.shotStart, this.decision.aim); this.nextCarpet();
+    if (this.options.between === 'walk') { this.decision = this.guess(); this.setOff(from, true); } else { this.golfer.cut(); this.arrive(true); this.rig.cut(); }
+  }
+  /** Where planning starts from. On the mini golf that is a putt at the cup, or at the next corner. */
+  private guess(): Decision {
+    const d = this.caddie.firstGuess(this.ball.pos, this.lie); if (!this.mini) return d;
+    return { ...d, club: PUTTER, aim: this.caddie.headingTo(this.ball.pos, this.mini.target(this.ball.pos)), pace: Math.max(0.6, this.distance * 1.15) };
+  }
+  private showMiniMenu(): void {
+    const m = this.mini!, h = m.hole;
+    this.hud.dialog([box('heading', el('p', `${this.course.data.name} mini golf`), el('h2', h.name ? `${nth(h.number)}, ${h.name}` : `${nth(h.number)} hole, par ${h.par}`)), m.card(), buttons([
+      { label: 'Resume', go: true, act: () => this.unpause() }, { label: 'Start again', act: () => this.startMini([]) }, { label: 'Settings', act: () => this.showSettings() },
+      { label: 'Leave mini golf', hint: m.scores.length ? 'Your finished holes are saved.' : undefined, act: () => this.quit() }], 'stack')]).classList.add('pause');
+  }
+
   // ---------------------------------------------------------------- practice
 
   private startPractice(): void {
@@ -212,6 +262,7 @@ export class Game {
       buttons([
         { label: 'Resume', go: true, act: () => this.unpause() }, ...this.areaButtons((k) => this.moveTo(k)),
         { label: this.waiting ? `Go to the ${nth(this.holeAt(this.waiting).number)} tee` : 'Play a round', hint: this.waiting ? 'Your round is waiting.' : `From here to the ${nth(holesOf(this.course.holes, o.part)[0].number)} tee, with the tees you last chose.`, act: () => this.moveTo(this.waiting ?? this.newRound()) },
+        ...(this.course.mini && !this.waiting ? [{ label: 'Mini golf', hint: 'Eighteen holes with a putter.', act: () => { this.practice = null; this.explorer.mode = 'foot'; this.startMini([]); } }] : []),
         { label: 'Settings', act: () => this.showSettings() }, { label: 'Leave practice', act: () => this.quit() },
       ], 'stack'),
     ]).classList.add('pause');
@@ -242,6 +293,7 @@ export class Game {
     this.placeOnTee(this.round?.tee ?? this.options.tee);
   }
   private introduce(): void {
+    if (this.mini) { const h = this.mini.hole; this.hud.toast(h.name ? `${nth(h.number)}, ${h.name}` : `${nth(h.number)} hole`, `Par ${h.par}. ${(this.distance / FOOT).toFixed(0)} feet to the cup.`); this.restAt = this.now + 3; return; }
     if (this.practice) { this.hud.toast(this.practice.area.name, this.practice.hello); this.restAt = this.now + 4; return; }
     const h = this.course.hole, p = this.course.pin;
     this.hud.toast(h.name ? `${nth(h.number)}, ${h.name}` : `${nth(h.number)} hole, par ${h.par}`, `${Math.round(h.left(this.ball.pos) / YARD)} yards, ${p.name.toLowerCase()} pin. ${p.note}`); this.restAt = this.now + 5;
@@ -268,8 +320,8 @@ export class Game {
   /** `fresh` starts from a new lie; otherwise the last choices are kept. */
   private startPlan(fresh = false): void {
     this.state = 'plan'; this.planned = this.strokes; this.swung = null; this.pending = null; this.pad.stop(); this.rig.pitch = 0;
-    if (fresh) this.decision = this.caddie.firstGuess(this.ball.pos, this.lie);
-    this.hud.aside(!this.practice ? 'Walk' : this.practice.kind === 'range' ? 'Next flag' : 'New spot'); this.hud.show('plan');
+    if (fresh) this.decision = this.guess();
+    this.hud.aside(this.mini && !this.strokes ? 'Move tee' : !this.practice ? 'Walk' : this.practice.kind === 'range' ? 'Next flag' : 'New spot'); this.hud.show('plan');
     this.view.tracer.reset();
     this.decide({});
   }
@@ -277,6 +329,7 @@ export class Game {
   private paceRange(): [number, number] { return [0.6, Math.max(6, this.distance * 2.2)]; }
 
   private changeClub(step: number): void {
+    if (this.mini) return;
     let i = CLUBS.indexOf(this.decision.club) + step;
     while (CLUBS[i] && CLUBS[i] !== PUTTER && !this.caddie.allowedTypes(CLUBS[i], this.lie).length) i += step;
     const club = CLUBS[Math.max(0, Math.min(CLUBS.length - 1, i))];
@@ -334,6 +387,7 @@ export class Game {
   }
 
   private refreshHeader(): void {
+    if (this.mini) { this.hud.header(this.mini.title, this.mini.sub(this.strokes)); return; }
     if (this.practice) { this.hud.header(this.practice.title, this.practice.sub); return; }
     const h = this.course.hole, r = this.round;
     this.hud.header(`${nth(h.number)}, par ${h.par}`, `Stroke ${this.strokes + 1}${r?.scores.length ? `, ${toPar(overPar(this.course.holes, r))}` : ''}`);
@@ -352,6 +406,7 @@ export class Game {
   }
 
   private toggleBook(): void {
+    if (this.mini) return;
     if (this.bookOpen) { this.closeBook(); return; }
     if (this.hud.modalOpen || this.state === 'flight') return;
     this.bookOpen = true;
@@ -445,7 +500,7 @@ export class Game {
     switch (e.kind) {
       case 'bounce': this.sound.bounce(e.speed, e.surface, at); this.scars.bounce(this.ball.pos, this.ball.vel, e.speed, e.surface); break;
       case 'tree': if (e.part === 'trunk') this.sound.trunk(at); else this.sound.leaves(at); break;
-      case 'wall': this.sound.trunk(at); break;
+      case 'wall': if (this.mini) this.sound.kerb(e.speed, at); else this.sound.trunk(at); break;
       case 'grass': this.sound.brush(e.speed, at); break;
       case 'pin': this.sound.pin(at); break;
       case 'lip': if (e.speed > 0.3) this.sound.pin(at); break;
@@ -457,6 +512,7 @@ export class Game {
   private finishShot(): void {
     const b = this.ball, s = this.shotStart, from = SURFACE_NAMES[s.surface], club = this.decision.club.name;
     this.state = 'rest'; this.restAt = this.now + 2.6;
+    if (this.mini) { this.afterPutt(); return; }
     if (this.practice) { this.practised(); return; }
     const log = (result: string, after: number, penalty = 0) => { const gained = s.expected - after - 1 - penalty; this.records.push({ club, from, result, gained }); return gained; };
     if (b.mode === 'holed') {
@@ -488,6 +544,7 @@ export class Game {
   private moveOn(): void {
     if (this.practice) { this.nextBall(); return; }
     this.hud.hideToast();
+    if (this.mini) { if (this.mini.scores.length > this.mini.at) this.afterCarpet(); else { this.dropBall(this.again ?? this.ball.pos); this.again = null; this.goToBall(); } return; }
     const mode = this.ball.mode;
     if (mode === 'holed') { this.showScore(); return; }
     if (mode === 'water' || mode === 'ob') { this.showPenalty(mode); return; }
@@ -582,7 +639,7 @@ export class Game {
     else if (e.nearCart) { e.enter(); this.sound.seat(); }
   }
   /** What the golfer is on the way to, before a first shot. */
-  private get place(): string { return this.practice?.area.name ?? `${nth(this.course.hole.number)} tee`; }
+  private get place(): string { return this.mini ? `${nth(this.mini.at + 1)} tee` :  this.practice?.area.name ?? `${nth(this.course.hole.number)} tee`; }
   private skipWalk(): void { if (this.state !== 'walk') return; this.explorer.mode = 'foot'; this.golfer.cut(); this.arrive(this.freshLie()); this.rig.cut(); }
   /** True when the ball has moved since the last plan, so the plan must start over. */
   private freshLie(): boolean { return this.planned !== this.strokes; }
@@ -648,6 +705,7 @@ export class Game {
   }
   private unpause(): void { this.hud.close(); if (this.state === 'swing') this.startPlan(); }
   private showPause(): void {
+    if (this.mini) { this.showMiniMenu(); return; }
     if (this.practice) { this.showPracticeMenu(); return; }
     const h = this.course.hole, r = this.round;
     this.hud.dialog([
@@ -817,7 +875,7 @@ export class Game {
     v.guide.group.visible = planning;
     // A putt gets a shallow lens once the eye is down on the green.
     v.focus(onGreen ? this.distance + 9 : null, 0.005);
-    const read = (onGreen || (this.state === 'walk' && this.lie.surface === 'green')) && this.options.help !== 'off';
+    const read = (onGreen || (this.state === 'walk' && (this.lie.surface === 'green' || this.lie.surface === 'carpet'))) && this.options.help !== 'off';
     v.beads.mesh.visible = read; v.grid = read ? 1 : 0;
     const step = dt > 0 ? 1 / dt : 0;
     v.ball.update(b.pos, { x: (b.pos.x - before.x) * step, z: (b.pos.z - before.z) * step }, dt, cam.position, cam.fov, innerHeight);
@@ -838,7 +896,7 @@ export class Game {
     const toward = Math.atan2(this.cond.windX, -this.cond.windZ);
     this.hud.wind(this.windMph, ((toward - heading) * 180) / Math.PI);
     const pin = this.course.pin;
-    this.ndc.set(pin.x, this.course.height(pin.x, pin.z) + 2.75, pin.z).project(cam);
+    this.ndc.set(pin.x, this.course.height(pin.x, pin.z) + (this.course.pin.bare ? 0.3 : 2.75), pin.z).project(cam);
     const visible = this.ndc.z < 1 && this.ndc.z > 0 && Math.abs(this.ndc.x) < 0.95 && this.ndc.y < 0.95 && this.ndc.y > -0.9;
     const tagged = planning || (this.state === 'walk' && this.strokes > 0);
     const from = this.state === 'walk' ? this.explorer.at : b.pos, d = Math.hypot(pin.x - from.x, pin.z - from.z);

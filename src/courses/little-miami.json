@@ -1,0 +1,10 @@
+{
+  "id": "little-miami",
+  "name": "Little Miami",
+  "place": "Newtown, Ohio",
+  "blurb": "Nine par 3s by the river outside Cincinnati, and eighteen holes of mini golf by the clubhouse.",
+  "holes": 9,
+  "par": 27,
+  "yards": 1030,
+  "order": 7
+}

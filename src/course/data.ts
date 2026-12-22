@@ -32,6 +32,21 @@ export interface DeckData {
   passage?: { line: [Point, Point]; width: number };
   hidden?: boolean;
 }
+/** One mini golf hole. Heights are in the frame, distances run from the tee straight toward the cup. */
+export interface MiniHoleData {
+  par: number; name?: string;
+  /** Edge of the carpet, with square corners kept square. */
+  outline: Point[]; tee: Point; cup: Point; line: Point[];
+  /** Height of the carpet at the tee and at the cup, and what a mound or ramp adds: (metres along, metres up). */
+  level: [number, number]; rise: [number, number][];
+  /** `turn` is in degrees counter-clockwise from above. */
+  rocks: { at: Point; size: [number, number]; turn: number; height: number }[];
+  /** Something to putt through: `gap` is the width of the way through it. */
+  house?: { at: Point; size: [number, number]; turn: number; gap: number; eaves: number; ridge: number; kind: 'house' | 'arch' };
+  post?: Point;
+}
+/** `concrete` is one outline with the holes in it, told apart by counting edges. */
+export interface MiniData { concrete: Point[][]; holes: MiniHoleData[] }
 /** Where a round is warmed up for. Every course has at least a putting green. */
 export interface PracticeData {
   /** Balls are hit from `tee`, the middle of a line `width` metres long, toward `toward`. `green` counts into `CourseData.greens` where a flag has one. */
@@ -79,6 +94,7 @@ export interface CourseData {
   prairie?: { x: number; z: number; nx: number; nz: number; cell: number; scale: number };
   greens: Outline[]; fairways: Outline[]; bunkers: Outline[]; tees: Outline[];
   practice: PracticeData;
+  mini?: MiniData;
   water: { outline: Point[]; level: number }[];
   /** The arroyo: sand and brush, with water only after a storm. */
   washes: Point[][];
@@ -112,5 +128,7 @@ export function parseCourse(data: CourseData, bin: ArrayBuffer): CourseAsset {
   return { data, heights: new Int16Array(bin, 0, n), horizon: new Int16Array(bin, n * 2, m), cover: new Uint8Array(bin, at, k), prairie: p && new Uint8Array(bin, at + k, p.nx * p.nz) };
 }
 
-export interface Pin { id: string; name: string; x: number; z: number; note: string }
+export interface Pin { id: string; name: string; x: number; z: number; note: string;
+  /** A cup with no flagstick in it. */
+  bare?: boolean }
 export interface Tee { id: string; name: string; x: number; z: number }

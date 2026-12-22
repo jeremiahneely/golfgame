@@ -23,7 +23,7 @@ function lookup(table: [number, number][], d: number): number {
 }
 
 export function expectedStrokes(surface: SurfaceId, metres: number): number {
-  if (surface === 'green') return lookup(PUTTS, metres / FOOT);
+  if (surface === 'green' || surface === 'carpet') return lookup(PUTTS, metres / FOOT);
   const yards = metres / YARD;
   if (surface === 'tee') return lookup(TABLES.tee, yards);
   if (surface === 'sand') return lookup(TABLES.sand, yards);

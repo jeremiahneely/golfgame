@@ -103,6 +103,9 @@ export class Hud {
   /** Height of whichever panel covers the bottom of the screen. */
   panelHeight(): number { return Math.max(this.$.plan.hidden ? 0 : this.$.plan.offsetHeight, this.$.swing.hidden ? 0 : this.$.swing.offsetHeight); }
 
+  /** On the mini golf there is one club, no wind and no yardage book. */
+  mini(on: boolean): void { this.root.classList.toggle('minigolf', on); }
+
   header(title: string, sub: string): void { this.$.title.textContent = title; this.$.sub.textContent = sub; }
 
   wind(mph: number, relative: number): void {

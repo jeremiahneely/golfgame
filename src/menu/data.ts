@@ -21,9 +21,12 @@ export interface CourseInfo {
   carries: Record<string, number[]>;
   /** The practice ground, with the outlines round it. */
   practice: { areas: AreaInfo[]; map: CourseInfo['map'] };
+  mini?: MiniInfo;
   /** Outlines as x, y pairs in metres with north up. */
   map: Record<'fairway' | 'green' | 'sand' | 'water', number[][]>;
 }
+/** The mini golf from above: each carpet, and its tee and cup, as x, y pairs in metres with north up. */
+export interface MiniInfo { concrete: number[][]; holes: { par: number; carpet: number[]; tee: number[]; cup: number[] }[] }
 /** One part of the practice ground, placed like `HoleInfo.line`; a range also has where its far end lies. */
 export interface AreaInfo { kind: AreaKind; name: string; hint: string; at: number[]; to?: number[] }
 /** Yards carried at sea level. */

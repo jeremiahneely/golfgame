@@ -1,7 +1,9 @@
 import { rng, type SurfaceId, type TreeCollider, type V3, type World } from '../physics/types';
 import type { CourseAsset, CourseData, PathData, Pin, Tee } from './data';
+import { Grid, weights } from './grid';
 import { Hole } from './hole';
-import { closedCurve, openCurve, fbm, mix, smoothstep, type Point } from './shapes';
+import { MiniGolf } from './minigolf';
+import { closedCurve, openCurve, fbm, smoothstep, type Point } from './shapes';
 import { practiceAreas, type Area } from './practice';
 import { Wear } from './wear';
 import { Structures } from './structures';
@@ -20,46 +22,7 @@ const DEFAULT_SPECIES = [['elm-a', 'elm-b', 'cottonwood'], ['pine-a', 'pine-b']]
 /** Distances are stored in steps of half a millimetre. */
 const FINE = 1 / 2048;
 
-/** A regular grid read with smooth (cubic B-spline) interpolation. */
-export class Grid {
-  readonly data: Float32Array | Int16Array;
-  /** `scale` keeps values as whole steps of that size in half the memory. */
-  constructor(readonly minX: number, readonly minZ: number, readonly cell: number, readonly nx: number, readonly nz: number, readonly scale = 1) {
-    this.data = scale === 1 ? new Float32Array(nx * nz) : new Int16Array(nx * nz);
-  }
-  get(i: number): number { return this.data[i] * this.scale; }
-  bilinear(x: number, z: number): number {
-    const gx = Math.max(0, Math.min(this.nx - 1.001, (x - this.minX) / this.cell));
-    const gz = Math.max(0, Math.min(this.nz - 1.001, (z - this.minZ) / this.cell));
-    const ix = gx | 0, iz = gz | 0, fx = gx - ix, fz = gz - iz, i = iz * this.nx + ix, d = this.data;
-    return mix(mix(d[i], d[i + 1], fx), mix(d[i + this.nx], d[i + this.nx + 1], fx), fz) * this.scale;
-  }
-  /** mode 0 is the value, 1 is d/dx, 2 is d/dz. */
-  spline(x: number, z: number, mode: 0 | 1 | 2): number {
-    const gx = Math.max(1, Math.min(this.nx - 2.001, (x - this.minX) / this.cell));
-    const gz = Math.max(1, Math.min(this.nz - 2.001, (z - this.minZ) / this.cell));
-    const ix = gx | 0, iz = gz | 0;
-    weights(gx - ix, mode === 1, wx); weights(gz - iz, mode === 2, wz);
-    let sum = 0;
-    for (let j = 0; j < 4; j++) {
-      const row = (iz + j - 1) * this.nx + ix - 1, d = this.data;
-      sum += wz[j] * (wx[0] * d[row] + wx[1] * d[row + 1] + wx[2] * d[row + 2] + wx[3] * d[row + 3]);
-    }
-    return (mode === 0 ? sum : sum / this.cell) * this.scale;
-  }
-}
-const wx = new Float64Array(4), wz = new Float64Array(4);
-function weights(t: number, derivative: boolean, w: Float64Array): void {
-  const t2 = t * t;
-  if (derivative) {
-    w[0] = -0.5 * (1 - t) * (1 - t); w[1] = 1.5 * t2 - 2 * t; w[2] = -1.5 * t2 + t + 0.5; w[3] = 0.5 * t2;
-  } else {
-    const t3 = t2 * t;
-    w[0] = (1 - 3 * t + 3 * t2 - t3) / 6; w[1] = (4 - 6 * t2 + 3 * t3) / 6;
-    w[2] = (1 + 3 * t + 3 * t2 - 3 * t3) / 6; w[3] = t3 / 6;
-  }
-}
-
+export { Grid };
 export type FieldName = 'green' | 'fairway' | 'sand' | 'water' | 'tee' | 'dry' | 'duff' | 'waste' | 'path' | 'tarmac';
 
 export class Course implements World {
@@ -75,6 +38,8 @@ export class Course implements World {
   /** Everything that has been done to the ground. */
   readonly wear = new Wear(this);
   readonly holes: Hole[];
+  /** The mini golf, on the one course that has any. */
+  readonly mini: MiniGolf | null = null;
   /** The driving range and practice greens. */
   readonly areas: Area[];
   /** The hole being played, and where its pin is today. */
@@ -100,7 +65,8 @@ export class Course implements World {
     this.bakeFields();
     this.bakeHeights(survey, asset.cover);
     if (asset.prairie) this.bakePrairie(asset.prairie);
-    this.structures = new Structures(d.buildings, d.decks);
+    if (d.mini) { const h = this.heights; this.mini = new MiniGolf(this, d.mini, (x, z) => h.spline(x, z, 0)); this.sink(this.mini); }
+    this.structures = new Structures(d.buildings, d.decks, this.mini);
     this.plant();
     this.holes = d.holes.map((h) => new Hole(this, h, d.greens[h.green].outline));
     this.areas = practiceAreas(this);
@@ -240,10 +206,23 @@ export class Course implements World {
   /** How deep the prairie grass is at a spot, in metres. */
   tall(x: number, z: number): number { return this.prairie ? this.prairie.bilinear(x, z) : 0; }
 
-  height(x: number, z: number): number { return this.heights.spline(x, z, 0); }
+  /** Lays the mini golf's concrete in the path map, and drops the ground beneath it out of sight. */
+  private sink(m: MiniGolf): void {
+    const h = this.heights, path = this.fields.path;
+    for (let iz = Math.max(0, Math.floor((m.minZ - h.minZ) / h.cell)); iz < h.nz && h.minZ + iz * h.cell < m.maxZ; iz++) for (let ix = Math.max(0, Math.floor((m.minX - h.minX) / h.cell)); ix < h.nx && h.minX + ix * h.cell < m.maxX; ix++) {
+      const x = h.minX + ix * h.cell, z = h.minZ + iz * h.cell, d = m.slab.bilinear(x, z), i = iz * h.nx + ix;
+      if (d > -2.5) path.data[i] = Math.max(path.data[i], d / FINE);
+      if (d > -1.5) h.data[i] = Math.min(h.data[i], m.pad(x, z) - 0.06);
+    }
+  }
+
+  height(x: number, z: number): number { return (this.mini?.near(x, z) ? this.mini.height(x, z) : null) ?? this.ground(x, z); }
+  /** The earth alone, which mini golf concrete covers. */
+  ground(x: number, z: number): number { return this.heights.spline(x, z, 0); }
   /** The ground, deck or roof under something at height `y`. */
   stand(x: number, z: number, y: number): number { return (this.structures.near(x, z) ? this.structures.floor(x, z, y)?.y : undefined) ?? this.height(x, z); }
-  gradient(x: number, z: number, out: V3): void {
+  gradient(x: number, z: number, out: V3): void { if (!this.mini?.near(x, z) || !this.mini.gradient(x, z, out)) this.groundGradient(x, z, out); }
+  groundGradient(x: number, z: number, out: V3): void {
     out.x = this.heights.spline(x, z, 1); out.z = this.heights.spline(x, z, 2);
   }
 
@@ -255,7 +234,7 @@ export class Course implements World {
   }
 
   surface(x: number, z: number): SurfaceId {
-    const f = this.fields;
+    const f = this.fields, laid = this.mini?.near(x, z) ? this.mini.surface(x, z) : null; if (laid) return laid;
     if (f.sand.bilinear(x, z) > 0) return 'sand';
     if (f.water.bilinear(x, z) > 0) return 'water';
     const green = f.green.bilinear(x, z);

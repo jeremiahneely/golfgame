@@ -11,6 +11,7 @@ import type { Settings } from './graphics';
 import { groundUniforms, terrainMaterial, type GroundUniforms } from './ground';
 import { AimGuide, BallView, Flag, SlopeBeads, Tracer, teeMarkers } from './props';
 import { PracticeGround } from './practice';
+import { MiniGolfView } from './minigolf';
 import { Post } from './post';
 import { Debris } from './debris';
 import { Marks } from './marks';
@@ -46,6 +47,7 @@ export class WorldView {
   private readonly trees: Trees;
   private readonly marks: Marks;
   readonly practice: PracticeGround;
+  private readonly mini: MiniGolfView | null;
   private readonly scrub: Scrub;
   /** Sand, soil and dust thrown up by clubs, balls and wheels. */
   readonly debris: Debris;
@@ -105,6 +107,7 @@ export class WorldView {
     this.scene.add(this.trees.group, this.grass.group, this.prairie.group, ...this.water.meshes, this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
     this.scrub = new Scrub(course, q.treeRange);
     this.scene.add(this.practice.group, this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
+    this.mini = course.mini && new MiniGolfView(course.mini); if (this.mini) this.scene.add(this.mini.group);
     this.camera.layers.enable(1);
     this.actorShadows = new ActorShadows(this.sun, q.actor);
     this.guide.group.visible = false; this.beads.mesh.visible = false;
@@ -206,7 +209,7 @@ export class WorldView {
     for (const f of this.others) f.update(this.time, wind.windX, wind.windZ, cam.position, pixel);
     this.terrain.update(cam, cam.position.distanceToSquared(this.last) > 400); this.last.copy(cam.position);
     const ahead = cam.getWorldDirection(AHEAD), flat = Math.hypot(ahead.x, ahead.z) || 1; this.marks.update(this.renderer, cam.position.x, cam.position.z, ahead.x / flat, ahead.z / flat);
-    this.debris.update(dt, cam); this.scrub.update(cam.position);
+    this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position);
     this.bakeShadows();
     this.trees.update(cam.position, this.time);
     this.actorShadows.cloud.x = this.time * 3.1; this.actorShadows.cloud.y = this.time * 1.4;
