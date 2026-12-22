@@ -39,7 +39,7 @@ export class Others {
   ready(): void { this.model.group.visible = false; }
   set quality(q: Quality) { this.level = LEVELS[q]; }
   populate(hole: number | null, keep = false): void { this.field.populate(hole, this.level.most, keep); this.star = null; for (const a of this.actors) a.who = null; }
-  clear(): void { this.field.clear(); this.star = null; }
+  clear(): void { this.field.clear(); this.star = null; this.group.visible = false; }
   get out(): boolean { return this.field.groups.length > 0; }
 
   /** Moves everyone, and works out who is drawn and how. `dt` is 0 when they have already been moved. */

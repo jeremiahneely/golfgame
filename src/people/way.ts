@@ -22,7 +22,7 @@ function open(c: Course, a: Spot, b: Spot): boolean {
 export function way(c: Course, a: Spot, b: Spot): Spot[] {
   const far = Math.hypot(b.x - a.x, b.z - a.z); if (far < 2.5 || open(c, a, b)) return [b];
   const side = 60, x0 = Math.min(a.x, b.x) - side, z0 = Math.min(a.z, b.z) - side, w = Math.abs(a.x - b.x) + side * 2, d = Math.abs(a.z - b.z) + side * 2, cell = Math.max(3, Math.sqrt((w * d) / 6000)), nx = Math.ceil(w / cell) + 1, nz = Math.ceil(d / cell) + 1;
-  const cost = new Float32Array(nx * nz).fill(-1), best = new Float32Array(nx * nz).fill(Infinity), from = new Int32Array(nx * nz).fill(-1), at = (p: Spot) => Math.round((p.x - x0) / cell) * nz + Math.round((p.z - z0) / cell), spot = (i: number): Spot => ({ x: x0 + Math.floor(i / nz) * cell, z: z0 + (i % nz) * cell });
+  const cost = new Float32Array(nx * nz).fill(-1), best = new Float64Array(nx * nz).fill(Infinity), from = new Int32Array(nx * nz).fill(-1), at = (p: Spot) => Math.round((p.x - x0) / cell) * nz + Math.round((p.z - z0) / cell), spot = (i: number): Spot => ({ x: x0 + Math.floor(i / nz) * cell, z: z0 + (i % nz) * cell });
   const start = at(a), goal = at(b), end = spot(goal), heap: [number, number][] = [[0, start]]; best[start] = 0;
   const push = (e: [number, number]) => { let i = heap.length; heap.push(e); while (i) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
   const pop = (): [number, number] => { const top = heap[0], last = heap.pop()!; if (heap.length) { heap[0] = last; let i = 0; for (;;) { let m = i; for (const k of [2 * i + 1, 2 * i + 2]) if (k < heap.length && heap[k][0] < heap[m][0]) m = k; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
