@@ -42,8 +42,9 @@ vec3 rock = mix(lin(142., 118., 100.), lin(172., 150., 132.), n2.b * 0.6 + n1.b 
 vec3 wood = mix(lin(52., 64., 44.), lin(86., 92., 64.), n2.r);
 vec3 c = mix(turf, town, max(uBare, smoothstep(60.0, 260.0, r + (n2.a - 0.5) * 240.0)));
 // Desert hills are dotted with junipers.
-c = mix(c, lin(58., 64., 46.), uBare * smoothstep(0.6, 0.68, n4.b * 0.7 + n1.a * 0.3) * 0.85);
-c = mix(c, mesa, smoothstep(2500.0, 6500.0, r));
+float dots = mix(smoothstep(0.58, 0.64, n4.b * 0.7 + n1.a * 0.3) * 0.9, 0.22 + 0.3 * n1.g, smoothstep(200.0, 900.0, distance(vLand, cameraPosition)));
+c = mix(c, mix(lin(162., 136., 106.), lin(58., 64., 46.), dots), uBare * (1.0 - smoothstep(6000.0, 14000.0, r)));
+c = mix(c, mesa, (1.0 - uBare * 0.6) * smoothstep(2500.0, 6500.0, r));
 float up = vLand.y;
 float steep = 1.0 - smoothstep(0.62, 0.86, normalize(vNormal * mat3(viewMatrix)).y + (n2.g - 0.5) * 0.2);
 c = mix(c, mix(rock, wood, smoothstep(0.35, 0.7, n2.r + (n1.a - 0.5) * 0.7)), smoothstep(260.0, 520.0, up));
