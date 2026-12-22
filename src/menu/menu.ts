@@ -1,20 +1,19 @@
 import { CARDS, type Card } from '../course/catalogue';
 import type { Start } from '../game/game';
 import type { Display } from '../game/graphicsMenu';
-import { loadMini, miniCard, miniOver, miniRecord, type MiniRound } from '../game/minigolf';
 import { DRILLS, record, saveOptions, type Options } from '../game/options';
 import { holesOf, loadRound, overPar, scorecard, type Part, type Round } from '../game/round';
 import { DAYS, nth, toPar, type DayId, type WindPreset } from '../game/rules';
 import { settingsPages } from '../game/settings';
 import { PLAYERS, playerBy } from '../physics/player';
-import { courseMap, miniMap, practiceMap } from './courseMap';
+import { courseMap, practiceMap } from './courseMap';
 import type { AreaInfo, CourseInfo, MenuData } from './data';
 import json from './menu-data.json';
 import { arrows, box, buttons, el, segment, wordmark, type Choice } from './parts';
 import { Backdrop, thumb } from './pictures';
 
 const DATA = json as unknown as MenuData;
-type Screen = 'home' | 'courses' | 'mini' | 'setup' | 'golfer' | 'records' | 'settings';
+type Screen = 'home' | 'courses' | 'setup' | 'golfer' | 'records' | 'settings';
 /** Loads a course and starts play, reporting how far it has got from 0 to 1. */
 export type Launch = (course: string, start: Start, progress: (f: number) => void) => Promise<void>;
 
@@ -50,8 +49,8 @@ export class Menu {
   open(screen: Screen, course?: string): void {
     this.root.hidden = false; this.screen = screen; if (course) this.card = CARDS.find((c) => c.id === course) ?? this.card;
     this.root.dataset.screen = screen;
-    if (screen === 'home') this.backdrop.tour(this.card.id); else this.backdrop.show(this.card.id, screen === 'courses' || screen === 'setup' || screen === 'mini' ? 'view' : 'golfer');
-    this.body.replaceChildren(...{ home: () => this.home(), courses: () => this.courses(), mini: () => this.mini(), setup: () => this.setup(), golfer: () => this.golfer(), records: () => this.records(), settings: () => this.settings() }[screen]());
+    if (screen === 'home') this.backdrop.tour(this.card.id); else this.backdrop.show(this.card.id, screen === 'courses' || screen === 'setup' ? 'view' : 'golfer');
+    this.body.replaceChildren(...{ home: () => this.home(), courses: () => this.courses(), setup: () => this.setup(), golfer: () => this.golfer(), records: () => this.records(), settings: () => this.settings() }[screen]());
     this.body.scrollTop = 0;
     this.body.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true });
   }
@@ -59,10 +58,10 @@ export class Menu {
 
   async play(course: string, start: Start): Promise<void> {
     this.card = CARDS.find((c) => c.id === course)!;
-    const bar = el('i'), info = this.info, putter = start === 'mini' || (typeof start === 'object' && 'mini' in start), hole = start === 'practice' || start === 'mini' || (typeof start === 'object' && 'mini' in start) ? null : start === 'hole' ? info.holes[this.shell.options.hole - 1] : start === 'round' ? holesOf(info.holes, this.shell.options.part)[0] : holesOf(info.holes, start.part)[start.scores.length];
+    const bar = el('i'), info = this.info, hole = start === 'practice' ? null : start === 'hole' ? info.holes[this.shell.options.hole - 1] : start === 'round' ? holesOf(info.holes, this.shell.options.part)[0] : holesOf(info.holes, start.part)[start.scores.length];
     this.screen = 'loading'; this.root.hidden = false; this.root.dataset.screen = 'loading'; this.backdrop.show(course, 'view');
     const track = box('progress', bar); track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', 'Loading the course');
-    this.body.replaceChildren(wordmark(), box('lower', el('h2', this.card.name), el('p', hole ? `On the way to the ${nth(hole.number)}${hole.name ? `, ${hole.name}` : ''}. Par ${hole.par}.` : putter ? 'On the way to the mini golf.' : `On the way to the ${this.area.name.toLowerCase()}.`), track, el('p', TIPS[this.tip++ % TIPS.length], 'tip')));
+    this.body.replaceChildren(wordmark(), box('lower', el('h2', this.card.name), el('p', hole ? `On the way to the ${nth(hole.number)}${hole.name ? `, ${hole.name}` : ''}. Par ${hole.par}.` : `On the way to the ${this.area.name.toLowerCase()}.`), track, el('p', TIPS[this.tip++ % TIPS.length], 'tip')));
     try {
       await this.launch(course, start, (f) => { bar.style.transform = `scaleX(${f})`; track.setAttribute('aria-valuenow', String(Math.round(f * 100))); });
       this.root.hidden = true; this.backdrop.rest(); this.body.replaceChildren();
@@ -97,24 +96,9 @@ export class Menu {
     item('Play a round', `${CARDS.length} real courses`, () => { this.mode = 'round'; this.open('courses'); });
     item('Play one hole', 'Any hole, any pin', () => { this.mode = 'hole'; this.open('courses'); });
     item('Practice', 'Range, putting and chipping', () => { this.mode = 'practice'; this.open('courses'); });
-    const putt = this.miniCard, half = putt && this.savedMini(putt);
-    if (putt) item('Mini golf', half ? `On the ${nth(half.mini.length + 1)} at ${putt.name}` : `18 holes at ${putt.name}`, () => { this.card = putt; this.open('mini'); });
     item('Golfer', who.label, () => this.open('golfer'));
     item('Records', '', () => this.open('records')); item('Settings', '', () => this.open('settings'));
     return [wordmark('h1'), nav];
-  }
-
-  /** The course that has mini golf beside it. */
-  private get miniCard(): Card | undefined { return CARDS.find((c) => DATA.courses[c.id].mini); }
-  private savedMini(c: Card): MiniRound | null { return loadMini(c.id, DATA.courses[c.id].mini!.holes.length); }
-  private mini(): Node[] {
-    const c = this.card, m = this.info.mini!, pars = m.holes.map((h) => h.par), saved = this.savedMini(c), best = this.shell.options.bests[miniRecord(c.id)], about = box('about'), sheet = box('sheet');
-    about.append(el('h2', 'Eighteen holes, one club'), el('p', 'The carpets beside the clubhouse, measured from a laser survey. Bank it off the kerbs, thread the house and mind the boulders.'), el('p', 'Six strokes is the most a hole can cost. Leaving the carpet costs one.'),
-      stats([['Holes', String(pars.length)], ['Par', String(pars.reduce((a, b) => a + b))], ['Your best', best === undefined ? 'None yet' : toPar(best)]]));
-    sheet.append(miniMap(m), miniCard(pars, saved?.mini ?? null));
-    const start: Choice = { label: saved ? 'Start again' : 'Play', go: !saved, act: () => { void this.play(c.id, 'mini'); } }, over = saved && miniOver(pars, saved.mini);
-    const foot = buttons([...(saved ? [{ label: 'Continue', hint: `${nth(saved.mini.length + 1)} hole, ${over ? toPar(over) : 'level par'}`, go: true, act: () => { void this.play(c.id, saved); } }] : []), start]); foot.querySelector('button')!.dataset.first = '';
-    return [this.header('Mini golf'), box('split', about, sheet), box('foot', foot)];
   }
 
   private courses(): Node[] {
@@ -203,13 +187,12 @@ export class Menu {
     const { bests } = this.shell.options, list = box('records');
     for (const c of CARDS) {
       const d = DATA.courses[c.id], r = this.saved(c), rows = Object.entries(bests).map(([k, over]) => ({ k: k.split('|'), over })).filter((x) => x.k[0] === c.id && x.k.length > 2).sort((a, b) => a.over - b.over);
-      const putts = bests[miniRecord(c.id)]; if (!rows.length && !r && putts === undefined) continue;
+      if (!rows.length && !r) continue;
       const table = el('table', '', 'num');
       for (const { k: [, part, tee, player], over } of rows) {
         const tr = el('tr'); tr.append(el('td', `${{ all: d.holes.length > 9 ? '18 holes' : '9 holes', front: 'Front nine', back: 'Back nine' }[part as Part] ?? ''}, ${(d.tees.find((t) => t.id === tee)?.name ?? tee).toLowerCase()} tees`), el('td', playerBy(player).label), el('td', toPar(over), over < 0 ? 'under' : '')); table.append(tr);
       }
-      if (putts !== undefined) { const tr = el('tr'); tr.append(el('td', 'Mini golf'), el('td', ''), el('td', toPar(putts), putts < 0 ? 'under' : '')); table.append(tr); }
-      const side = box('entry', el('h2', c.name)); if (rows.length || putts !== undefined) side.append(table);
+      const side = box('entry', el('h2', c.name)); if (rows.length) side.append(table);
       if (r) side.append(buttons([{ label: 'Continue your round', hint: this.where(c, r), act: () => { void this.play(c.id, r); } }], 'stack'));
       list.append(box('course-record', thumb(c.id), side));
     }

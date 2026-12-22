@@ -68,7 +68,7 @@ def species(x, z, height, radius, solid):
 
 COURSE = dict(
     name='Little Miami', place='Newtown, Ohio',
-    blurb='Nine par 3s by the river outside Cincinnati, and eighteen holes of mini golf by the clubhouse.',
+    blurb='Nine short par 3s among tall trees by the river, just outside Cincinnati.',
     order=8, opening=2, epsg=26916, origin=(X0, Y0), toward=(X0, Y0 + 1),
     extent=(-250, 235, -425, 415), cell=1,
     dem=['1m/Projects/OH_Statewide_Phase3_2021_B21/TIFF/USGS_1M_16_x72y434_OH_Statewide_Phase3_2021_B21'],

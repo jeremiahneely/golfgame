@@ -5,7 +5,9 @@ import type { Spot } from '../src/game/caddie';
 import { BallSim, stimpDeceleration } from '../src/physics/ball';
 import { puttLaunch, puttSpeed, runToRest } from '../src/physics/shot';
 import { airDensity, type Conditions } from '../src/physics/types';
-import { COURSES, loadCourse } from './helpers';
+import { CARDS } from '../src/course/catalogue';
+import menu from '../src/menu/menu-data.json';
+import { COURSES, loadCourse, onFoot } from './helpers';
 
 describe.runIf(COURSES.includes('little-miami'))('mini golf at Little Miami', () => {
   const course = loadCourse('little-miami'), mini = course.mini!;
@@ -18,6 +20,9 @@ describe.runIf(COURSES.includes('little-miami'))('mini golf at Little Miami', ()
   const each = mini.lanes.map((_, i) => i + 1);
 
   it('has eighteen holes', () => { expect(mini.holes.length).toBe(18); });
+
+  it('can be walked to from the course', () => { const reached = onFoot(course); for (const l of mini.lanes) expect(reached({ x: l.data.tee[0], z: l.data.tee[1] })).toBe(true); });
+  it('is a secret: nothing the menus show mentions it', () => { expect(JSON.stringify([CARDS, menu])).not.toMatch(/mini.?golf|"mini"/i); });
 
   it.each(each)('hole %i can be holed in one', (n) => {
     choose(n - 1);
