@@ -1,13 +1,13 @@
 import { CARDS, type Card } from '../course/catalogue';
 import type { Start } from '../game/game';
 import type { Display } from '../game/graphicsMenu';
-import { record, saveOptions, type Options } from '../game/options';
+import { DRILLS, record, saveOptions, type Options } from '../game/options';
 import { holesOf, loadRound, overPar, scorecard, type Part, type Round } from '../game/round';
 import { DAYS, nth, toPar, type DayId, type WindPreset } from '../game/rules';
 import { settingsPages } from '../game/settings';
 import { PLAYERS, playerBy } from '../physics/player';
-import { courseMap } from './courseMap';
-import type { CourseInfo, MenuData } from './data';
+import { courseMap, practiceMap } from './courseMap';
+import type { AreaInfo, CourseInfo, MenuData } from './data';
 import json from './menu-data.json';
 import { arrows, box, buttons, el, segment, wordmark, type Choice } from './parts';
 import { Backdrop, thumb } from './pictures';
@@ -31,8 +31,8 @@ export class Menu {
   private readonly backdrop = new Backdrop();
   private screen: Screen | 'loading' = 'home';
   private card: Card;
-  /** One hole instead of a round. */
-  private single = false;
+  /** What a course is being chosen for. */
+  private mode: 'round' | 'hole' | 'practice' = 'round';
   private tip = Math.floor(Math.random() * TIPS.length);
 
   constructor(private readonly shell: { options: Options; display: Display }, private readonly launch: Launch, private readonly mute: (muted: boolean) => void) {
@@ -58,10 +58,10 @@ export class Menu {
 
   async play(course: string, start: Start): Promise<void> {
     this.card = CARDS.find((c) => c.id === course)!;
-    const bar = el('i'), info = this.info, hole = start === 'hole' ? info.holes[this.shell.options.hole - 1] : start === 'round' ? holesOf(info.holes, this.shell.options.part)[0] : holesOf(info.holes, start.part)[start.scores.length];
+    const bar = el('i'), info = this.info, hole = start === 'practice' ? null : start === 'hole' ? info.holes[this.shell.options.hole - 1] : start === 'round' ? holesOf(info.holes, this.shell.options.part)[0] : holesOf(info.holes, start.part)[start.scores.length];
     this.screen = 'loading'; this.root.hidden = false; this.root.dataset.screen = 'loading'; this.backdrop.show(course, 'view');
     const track = box('progress', bar); track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', 'Loading the course');
-    this.body.replaceChildren(wordmark(), box('lower', el('h2', this.card.name), el('p', `On the way to the ${nth(hole.number)}${hole.name ? `, ${hole.name}` : ''}. Par ${hole.par}.`), track, el('p', TIPS[this.tip++ % TIPS.length], 'tip')));
+    this.body.replaceChildren(wordmark(), box('lower', el('h2', this.card.name), el('p', hole ? `On the way to the ${nth(hole.number)}${hole.name ? `, ${hole.name}` : ''}. Par ${hole.par}.` : `On the way to the ${this.area.name.toLowerCase()}.`), track, el('p', TIPS[this.tip++ % TIPS.length], 'tip')));
     try {
       await this.launch(course, start, (f) => { bar.style.transform = `scaleX(${f})`; track.setAttribute('aria-valuenow', String(Math.round(f * 100))); });
       this.root.hidden = true; this.backdrop.rest(); this.body.replaceChildren();
@@ -73,6 +73,8 @@ export class Menu {
     }
   }
 
+  /** The part of the practice ground last chosen, or the first this course has. */
+  private get area(): AreaInfo { const { areas } = this.info.practice; return areas.find((a) => a.kind === this.shell.options.area) ?? areas[0]; }
   private get info(): CourseInfo { return DATA.courses[this.card.id]; }
   private saved(card: Card): Round | null { return loadRound(card.id, DATA.courses[card.id].holes); }
   /** The unfinished round played most recently, on any course. */
@@ -91,8 +93,9 @@ export class Menu {
     const now = this.latest(), who = playerBy(this.shell.options.player);
     const nav = el('nav'), item = (label: string, hint: string, act: () => void) => { const b = el('button', label); if (hint) b.append(el('small', hint)); b.onclick = act; b.onpointerenter = (e) => { if (e.pointerType === 'mouse') b.focus({ preventScroll: true }); }; if (!nav.childElementCount) b.dataset.first = ''; nav.append(b); };
     if (now) item('Continue', `${now.card.name}, ${this.where(now.card, now.round)}`, () => { void this.play(now.card.id, now.round); });
-    item('Play a round', `${CARDS.length} real courses`, () => { this.single = false; this.open('courses'); });
-    item('Play one hole', 'Any hole, any pin', () => { this.single = true; this.open('courses'); });
+    item('Play a round', `${CARDS.length} real courses`, () => { this.mode = 'round'; this.open('courses'); });
+    item('Play one hole', 'Any hole, any pin', () => { this.mode = 'hole'; this.open('courses'); });
+    item('Practice', 'Range, putting and chipping', () => { this.mode = 'practice'; this.open('courses'); });
     item('Golfer', who.label, () => this.open('golfer'));
     item('Records', '', () => this.open('records')); item('Settings', '', () => this.open('settings'));
     return [wordmark('h1'), nav];
@@ -103,9 +106,9 @@ export class Menu {
     const pick = (c: Card) => {
       this.card = c; const d = this.info, r = this.saved(c); this.backdrop.show(c.id, 'view');
       strip.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === c.id)));
-      about.replaceChildren(el('h2', c.name), el('p', c.place, 'place'), el('p', c.blurb), stats([['Holes', String(c.holes)], ['Par', String(c.par)], ['Yards', c.yards.toLocaleString('en-US')], ['Elevation', `${d.elevation.toLocaleString('en-US')} ft`]]));
-      const next: Choice = { label: this.single ? 'Choose a hole' : r ? 'New round' : 'Set up round', go: this.single || !r, act: () => { if (this.single) this.shell.options.hole = d.signature; this.open('setup'); } };
-      act.replaceChildren(buttons([...(r && !this.single ? [{ label: 'Continue', hint: this.where(c, r), go: true, act: () => { void this.play(c.id, r); } }] : []), next]));
+      about.replaceChildren(el('h2', c.name), el('p', c.place, 'place'), el('p', c.blurb), this.mode === 'practice' ? ground(d) : stats([['Holes', String(c.holes)], ['Par', String(c.par)], ['Yards', c.yards.toLocaleString('en-US')], ['Elevation', `${d.elevation.toLocaleString('en-US')} ft`]]));
+      const next: Choice = { label: this.mode === 'practice' ? 'Set up practice' : this.mode === 'hole' ? 'Choose a hole' : r ? 'New round' : 'Set up round', go: this.mode !== 'round' || !r, act: () => { if (this.mode === 'hole') this.shell.options.hole = d.signature; this.open('setup'); } };
+      act.replaceChildren(buttons([...(r && this.mode === 'round' ? [{ label: 'Continue', hint: this.where(c, r), go: true, act: () => { void this.play(c.id, r); } }] : []), next]));
     };
     for (const c of CARDS) {
       const b = el('button', '', 'tile'); b.dataset.id = c.id; b.append(thumb(c.id), el('span', c.name)); b.onclick = () => pick(c); if (c === this.card) b.dataset.first = ''; strip.append(b);
@@ -116,11 +119,14 @@ export class Menu {
   }
 
   private setup(): Node[] {
+    const practice = this.mode === 'practice', single = this.mode === 'hole';
     const o = this.options(), d = this.info, long = d.holes.length > 9, form = box('form'), sheet = box('sheet');
     const tell = () => {
       saveOptions(o);
       const tee = d.tees.findIndex((t) => t.id === o.tee), card = d.holes.map((h) => ({ number: h.number, par: h.par, yards: h.yards[tee] }));
-      if (this.single) {
+      if (practice) {
+        const a = this.area; sheet.replaceChildren(practiceMap(d, a.kind, (k) => { o.area = k; draw(); }), el('h2', a.name), el('p', a.hint));
+      } else if (single) {
         const h = d.holes[o.hole - 1];
         sheet.replaceChildren(courseMap(d, [h.number], (n) => { o.hole = n; draw(); }), el('h2', h.name ? `${nth(h.number)}, ${h.name}` : `${nth(h.number)} hole`), stats([['Par', String(h.par)], ['Yards', String(h.yards[tee])], ['Difficulty', `${h.index} of ${d.holes.length}`]]));
       } else {
@@ -132,19 +138,24 @@ export class Menu {
       const p = el('p', hint?.() ?? ''), row = segment(label, choices, String(o[k]), (v) => { (o as unknown as Record<string, unknown>)[k] = k === 'hole' ? Number(v) : v; p.textContent = hint?.() ?? ''; tell(); });
       return hint ? [row, p] : [row];
     };
+    const wind = () => pick('wind', 'Wind', [['calm', 'Calm'], ['breezy', 'Breezy'], ['windy', 'Windy']] satisfies [WindPreset, string][]);
     const draw = () => {
       const holes = pick('hole', 'Hole', d.holes.map((h) => [String(h.number), String(h.number)] as const)); holes[0].classList.add('holes');
       const golfers = pick('player', 'Golfer', PLAYERS.map((p) => [p.id, p.name] as const), () => { const [drive, iron] = d.carries[o.player]; return `${playerBy(o.player).label}. Here a clean drive carries ${drive} yards and a 7 iron ${iron}.`; }); golfers[0].classList.add('six');
+      if (practice) {
+        const areas = segment('Where', d.practice.areas.map((a) => [a.kind, a.name] as const), this.area.kind, (v) => { o.area = v; draw(); }), kind = this.area.kind;
+        form.replaceChildren(...(d.practice.areas.length > 1 ? [areas] : []), ...(kind === 'range' ? [] : pick('drill', kind === 'putting' ? 'Putts' : 'Chips', DRILLS)), ...golfers, ...wind()); tell(); return;
+      }
       form.replaceChildren(
-        ...(this.single ? holes : long ? pick('part', 'Holes', [['all', 'All 18'], ['front', 'Front nine'], ['back', 'Back nine']] satisfies [Part, string][]) : []),
+        ...(single ? holes : long ? pick('part', 'Holes', [['all', 'All 18'], ['front', 'Front nine'], ['back', 'Back nine']] satisfies [Part, string][]) : []),
         ...pick('tee', 'Tees', d.tees.map((t) => [t.id, t.name] as const)).map((r) => { if (d.tees.length > 3) r.classList.add('many'); return r; }), ...golfers,
-        ...(this.single
-          ? [...pick('pin', 'Pin', d.pins.map((p) => [p.id, p.name] as const)), ...pick('wind', 'Wind', [['calm', 'Calm'], ['breezy', 'Breezy'], ['windy', 'Windy']] satisfies [WindPreset, string][])]
+        ...(single
+          ? [...pick('pin', 'Pin', d.pins.map((p) => [p.id, p.name] as const)), ...wind()]
           : pick('day', 'Conditions', Object.entries(DAYS).map(([id, day]) => [id, day.name] as const), () => DAYS[o.day as DayId].hint)));
       tell();
     };
     draw();
-    const go = buttons([{ label: 'Tee off', go: true, act: () => { void this.play(d.id, this.single ? 'hole' : 'round'); } }]); go.querySelector('button')!.dataset.first = '';
+    const go = buttons([{ label: practice ? 'Start practice' : 'Tee off', go: true, act: () => { if (practice) o.area = this.area.kind; saveOptions(o); void this.play(d.id, practice ? 'practice' : single ? 'hole' : 'round'); } }]); go.querySelector('button')!.dataset.first = '';
     return [this.header(this.card.name), box('split', form, sheet), box('foot', go)];
   }
   /** The options, with anything this course does not have put right. */
@@ -185,7 +196,7 @@ export class Menu {
       if (r) side.append(buttons([{ label: 'Continue your round', hint: this.where(c, r), act: () => { void this.play(c.id, r); } }], 'stack'));
       list.append(box('course-record', thumb(c.id), side));
     }
-    if (!list.childElementCount) list.append(box('empty', el('h2', 'No rounds yet'), el('p', 'Finish a round and your best score for that course, golfer and set of tees is kept here.'), buttons([{ label: 'Play a round', go: true, act: () => { this.single = false; this.open('courses'); } }])));
+    if (!list.childElementCount) list.append(box('empty', el('h2', 'No rounds yet'), el('p', 'Finish a round and your best score for that course, golfer and set of tees is kept here.'), buttons([{ label: 'Play a round', go: true, act: () => { this.mode = 'round'; this.open('courses'); } }])));
     return [this.header('Records'), list];
   }
 
@@ -196,3 +207,5 @@ export class Menu {
 }
 
 function stats(list: [string, string][]): HTMLElement { return box('stats num', ...list.map(([k, v]) => box('', el('b', v), el('span', k)))); }
+/** What a course has to practise on. */
+function ground(d: CourseInfo): HTMLElement { return box('ground', ...d.practice.areas.map((a) => el('span', a.name))); }

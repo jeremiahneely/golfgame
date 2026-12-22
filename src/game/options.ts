@@ -1,11 +1,15 @@
+import type { AreaKind } from '../course/practice';
 import type { Part } from './round';
 import type { DayId, WindPreset } from './rules';
 import type { SwingStyle } from './swing';
 
+/** How far from the hole practice putts and chips are played. */
+export type Drill = 'short' | 'medium' | 'long' | 'mixed';
+export const DRILLS: readonly (readonly [Drill, string])[] = [['short', 'Short'], ['medium', 'Medium'], ['long', 'Long'], ['mixed', 'Mixed']];
 export type Help = 'full' | 'numbers' | 'off';
 /** Everything the player has chosen, remembered between visits. */
-export interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; player: string; part: Part; tee: string; day: DayId; hole: number; pin: string; wind: WindPreset; bests: Record<string, number> }
-const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', player: 'scratch', part: 'all', tee: 'middle', day: 'fair', hole: 1, pin: 'middle', wind: 'breezy', bests: {} };
+export interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; player: string; part: Part; tee: string; day: DayId; hole: number; pin: string; wind: WindPreset; area: AreaKind; drill: Drill; bests: Record<string, number> }
+const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', player: 'scratch', part: 'all', tee: 'middle', day: 'fair', hole: 1, pin: 'middle', wind: 'breezy', area: 'range', drill: 'mixed', bests: {} };
 
 export function loadOptions(): Options {
   try {

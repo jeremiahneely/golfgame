@@ -50,6 +50,19 @@ function describe(course: Course): CourseInfo {
     const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)));
     return Math.hypot(a.x + dx * t - x, a.z + dz * t - z) < 45;
   }));
+  const areas = course.areas.map((a) => {
+    const range = d.practice.range, n = a.holes.length, wide = (h: (typeof a.holes)[number]) => { const x = h.outline.map((p) => p[0]), z = h.outline.map((p) => p[1]); return Math.max(Math.max(...x) - Math.min(...x), Math.max(...z) - Math.min(...z)); };
+    if (a.kind === 'range') {
+      const r = range!, far = yards(Math.hypot(r.toward[0] - r.tee[0], r.toward[1] - r.tee[1]));
+      return { kind: a.kind, name: a.name, hint: `${Math.round(far / 5) * 5} yards, with ${n} ${r.targets.some((t) => t.green !== undefined) ? 'greens' : 'flags'} to aim at.`, at: turn(...(r.tee as P)), to: turn(...(r.toward as P)) };
+    }
+    const size = `${n > 1 ? `${n} greens, the larger` : 'A green'} ${Math.max(...a.holes.map((h) => yards(wide(h))))} yards long`;
+    return { kind: a.kind, name: a.name, hint: `${size}, with ${n > 1 ? 'four holes each' : 'four holes'}.`, at: turn(a.holes[0].centre.x, a.holes[0].centre.z) };
+  });
+  const spots = course.areas.flatMap((a) => a.holes.flatMap((h) => [h.centre, h.tees[0]])), beside = (o: readonly (readonly [number, number])[]) => o.some(([x, z]) => spots.some((p) => Math.hypot(p.x - x, p.z - z) < 50));
+  const outlines = (keep: typeof near): CourseInfo['map'] => ({
+    fairway: d.fairways.filter((o) => keep(o.outline)).map((o) => shape(o.outline)), green: d.greens.filter((o) => keep(o.outline)).map((o) => shape(o.outline, 0.6)), sand: d.bunkers.filter((o) => keep(o.outline)).map((o) => shape(o.outline, 0.6)), water: d.water.filter((w) => keep(w.outline)).map((w) => shape(w.outline)),
+  });
   const caddie = new Caddie(course, still(d.elevation));
   return {
     id, signature: d.opening ?? 1, elevation: Math.round(d.elevation / 0.3048), credits: d.credits,
@@ -60,9 +73,8 @@ function describe(course: Course): CourseInfo {
       line: [h.tees[0], ...d.holes[h.number - 1].line.map(([x, z]) => ({ x, z })), h.centre].flatMap((p) => turn(p.x, p.z)),
     })),
     carries: Object.fromEntries(PLAYERS.map((p) => { caddie.player = p; return [p.id, [CLUBS[0], iron].map((c) => yards(caddie.stockCarry(c, SHOT_TYPES[0], 1, tee)))]; })),
-    map: {
-      fairway: d.fairways.filter((o) => near(o.outline)).map((o) => shape(o.outline)), green: d.greens.filter((o) => near(o.outline)).map((o) => shape(o.outline, 0.6)), sand: d.bunkers.filter((o) => near(o.outline)).map((o) => shape(o.outline, 0.6)), water: d.water.filter((w) => near(w.outline)).map((w) => shape(w.outline)),
-    },
+    practice: { areas, map: outlines(beside) },
+    map: outlines(near),
   };
 }
 

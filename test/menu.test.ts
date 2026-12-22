@@ -16,6 +16,10 @@ describe.each(COURSES)('menus on %s', (id) => {
     expect(info.pins.map((p) => p.id)).toEqual(course.holes[0].pins.map((p) => p.id));
     expect(info.holes.map((h) => [h.number, h.par, h.index, h.name, h.yards])).toEqual(course.holes.map((h) => [h.number, h.par, h.index, h.name, course.holes[0].tees.map((t) => Math.round(h.length(t.id) / YARD))]));
   });
+  it('shows the practice ground', () => {
+    expect(info.practice.areas.map((a) => [a.kind, a.name])).toEqual(course.areas.map((a) => [a.kind, a.name]));
+    const range = course.data.practice.range; if (range) expect(info.practice.areas[0].hint).toContain(`with ${range.targets.length} `);
+  });
   it('tells the truth about distances', () => {
     const c = new Caddie(course, { windX: 0, windZ: 0, stimp: 10, firmness: 0.5, airDensity: airDensity(course.data.elevation, 22) }), lie = judgeLie('tee', 0, () => 0.5);
     for (const p of PLAYERS) { c.player = p; expect(info.carries[p.id][0], p.id).toBe(Math.round(c.stockCarry(CLUBS[0], SHOT_TYPES[0], 1, lie) / YARD)); }

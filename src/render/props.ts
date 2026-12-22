@@ -36,9 +36,10 @@ transformed.x *= mix(0.45, 1.0, uWind);`);
     lip.position.y = -0.012;
     this.group.add(stick, this.cloth, cup, base, lip);
   }
-  place(course: Course, p: { x: number; z: number }): void {
+  /** `colour` replaces the course's own flag. */
+  place(course: Course, p: { x: number; z: number }, colour?: string): void {
     const { flag = '#c92f25', stick = '#f2efe2' } = course.data.look ?? {};
-    (this.cloth.material as MeshStandardMaterial).color.set(flag); (this.stick.material as MeshStandardMaterial).color.set(stick);
+    (this.cloth.material as MeshStandardMaterial).color.set(colour ?? flag); (this.stick.material as MeshStandardMaterial).color.set(stick);
     this.group.position.set(p.x, course.height(p.x, p.z), p.z);
   }
   /** `pixel` is the size of a screen pixel at one metre, used to keep the flag visible from the tee. */

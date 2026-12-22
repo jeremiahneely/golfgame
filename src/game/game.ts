@@ -15,10 +15,12 @@ import { Explorer } from './explore';
 import type { Display } from './graphicsMenu';
 import { Hud } from './hud';
 import { YardageMap } from './map';
-import { record, saveOptions, type Options } from './options';
+import { DRILLS, record, saveOptions, type Options } from './options';
+import { Practice } from './practice';
 import { holesOf, overPar, saveRound, scorecard, type Round } from './round';
 import { settingsPages } from './settings';
-import { box, buttons, el, type Choice } from '../menu/parts';
+import { box, buttons, el, segment, type Choice } from '../menu/parts';
+import type { AreaKind } from '../course/practice';
 import { DAYS, expectedStrokes, nth, rollWind, scoreName, toPar } from './rules';
 import { Scars } from './scars';
 import { SwingPad, type SwingResult } from './swing';
@@ -30,8 +32,8 @@ export interface Shell { signal: AbortSignal; options: Options; display: Display
   leave(to: 'home' | 'setup'): void;
   /** Loads the course afresh and carries on, after the device took the graphics away. */
   restart(course: string, start: Start): void }
-/** What to play: a new round, one left unfinished, or a single hole. Tees, golfer and conditions come from the options. */
-export type Start = 'round' | 'hole' | Round;
+/** What to play: a new round, one left unfinished, a single hole, or practice. Tees, golfer and conditions come from the options. */
+export type Start = 'round' | 'hole' | 'practice' | Round;
 interface ShotRecord { club: string; from: string; result: string; gained: number }
 
 const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', waste: 'desert', path: 'cart path', roof: 'roof', water: 'water' };
@@ -52,6 +54,8 @@ export class Game {
   private records: ShotRecord[] = [];
   /** The round being played, or null for a single hole. */
   private round: Round | null = null;
+  /** The practice session, and the round waiting for it to finish. */
+  private practice: Practice | null = null; private waiting: Round | null = null;
 
   private ball: BallSim;
   private lie: Lie;
@@ -103,7 +107,7 @@ export class Game {
       power: (v) => this.decide({ power: v }),
       pace: (v) => { const [lo, hi] = this.paceRange(); this.decide({ pace: (Math.sqrt(lo) + (v / 1000) * (Math.sqrt(hi) - Math.sqrt(lo))) ** 2 }); },
       nudge: (s) => this.decide({ aim: this.decision.aim + s * (this.putting ? 0.12 : 0.35) }),
-      ready: () => this.stepUp(), scout: () => this.startWalk(), back: () => this.startPlan(),
+      ready: () => this.stepUp(), scout: () => { if (this.practice) this.nextTarget(); else this.startWalk(); }, back: () => this.startPlan(),
       book: () => this.toggleBook(), menu: () => this.showMenu(), skip: () => this.skipWalk(), cart: () => this.useCart(),
     }, this.pad);
     this.pad.onSwing = (r) => this.swing(r);
@@ -119,14 +123,14 @@ export class Game {
   /** True while the menus are up and the keys belong to them. */
   private away = true;
   /** What would bring play back to the tee of this hole. */
-  get start(): Start { return this.round ? (this.round.scores.length < this.round.pins.length ? this.round : 'round') : 'hole'; }
+  get start(): Start { if (this.practice) { this.options.area = this.practice.kind; return this.waiting ?? 'practice'; } return this.round ? (this.round.scores.length < this.round.pins.length ? this.round : 'round') : 'hole'; }
   /** Starts play from the menus. */
   begin(start: Start): void {
     this.away = false;
     const o = this.options; if (o.hole > this.course.holes.length) o.hole = 1; o.tee = this.course.holes[0].tee(o.tee).id;
     if (this.course.holes.length <= 9) o.part = 'all';
-    this.pad.style = o.swing; this.swung = null; this.pending = null; this.explorer.mode = 'foot';
-    if (start === 'round') this.startRound(); else if (start === 'hole') this.startSingle(); else this.resume(start);
+    this.pad.style = o.swing; this.swung = null; this.pending = null; this.explorer.mode = 'foot'; this.practice = this.waiting = null; this.view.practice.clear();
+    if (start === 'practice') this.startPractice(); else if (start === 'round') this.startRound(); else if (start === 'hole') this.startSingle(); else this.resume(start);
   }
 
   private startSingle(): void {
@@ -134,16 +138,82 @@ export class Game {
     this.round = null; this.setWind(rollWind(o.wind, this.course.data.heading, this.random), this.stimp(10), 0.5); this.caddie.player = playerBy(o.player);
     this.startHole(o.hole, o.pin);
   }
-  private startRound(): void {
+  private startRound(): void { this.resume(this.newRound()); }
+  private newRound(): Round {
     const o = this.options, day = DAYS[o.day], turn = (this.random() * day.pins.length) | 0;
     this.scars.clear();
-    this.round = { player: o.player, part: o.part, tee: o.tee, day: o.day, pins: holesOf(this.course.holes, o.part).map((_, i) => day.pins[(i + turn) % day.pins.length]), scores: [], ...rollWind(day.wind, this.course.data.heading, this.random) };
-    saveRound(this.course.data.id, null); this.resume(this.round);
+    saveRound(this.course.data.id, null);
+    return { player: o.player, part: o.part, tee: o.tee, day: o.day, pins: holesOf(this.course.holes, o.part).map((_, i) => day.pins[(i + turn) % day.pins.length]), scores: [], ...rollWind(day.wind, this.course.data.heading, this.random) };
   }
   private resume(r: Round): void {
     this.round = r; this.setWind(r, this.stimp(DAYS[r.day].stimp), DAYS[r.day].firmness); this.caddie.player = playerBy(r.player);
     this.startHole(this.holeAt(r).number, r.pins[r.scores.length]);
   }
+  // ---------------------------------------------------------------- practice
+
+  private startPractice(): void {
+    const o = this.options;
+    this.round = null; this.setWind(rollWind(o.wind, this.course.data.heading, this.random), this.stimp(10), 0.5); this.caddie.player = playerBy(o.player);
+    this.practise(o.area);
+    this.hud.close(); this.hud.hideToast(); this.hud.chrome(true);
+    this.startPlan(true); this.introduce(); this.rig.cut(); this.golfer.cut(); this.explorer.park(this.ball.pos, this.aim);
+  }
+  /** Puts the next ball down in a part of the practice ground. */
+  private practise(kind: AreaKind): void {
+    if (this.practice) this.practice.go(kind); else this.practice = new Practice(this.course, kind, () => this.options.drill, () => this.random());
+    this.view.movePin(); this.strokes = 0; this.records = []; this.dropBall(this.practice.spot());
+  }
+  private dropBall(at: Spot): void {
+    const surface = this.course.surface(at.x, at.z);
+    this.ball = new BallSim(this.course, this.cond); this.ball.place(at.x, at.z); this.lie = judgeLie(surface, 0, () => 0.6);
+  }
+  /** Another flag on the range, or another spot by a green. */
+  private nextTarget(): void {
+    const p = this.practice!; p.change(); this.view.movePin();
+    if (p.kind !== 'range') { this.dropBall(p.spot()); this.golfer.cut(); }
+    this.startPlan(true); this.introduce(); this.rig.cut();
+  }
+  /** Another ball: from the same spot with the same plan, unless the last one earned a new one. */
+  private nextBall(): void {
+    const p = this.practice!, s = this.shotStart;
+    this.strokes = 0; this.hud.hideToast(); if (this.fresh) this.view.movePin();
+    this.dropBall(p.kind === 'range' || this.fresh ? p.spot() : { x: s.x, z: s.z });
+    if (this.fresh) this.golfer.cut();
+    this.startPlan(this.fresh); this.explorer.tidy(this.ball.pos, this.aim, 60); this.rig.cut();
+  }
+  private fresh = false;
+  /** Leaves for another part of the practice ground, or for the course, on foot or by cart unless the player skips that. */
+  private moveTo(place: AreaKind | Round): void {
+    const going = this.state === 'walk';
+    const c = this.decision.club, p = this.ball.pos, from = this.golfer.stance(c.id, c.loft, { ...p, y: p.y - BALL_RADIUS }, this.decision.aim);
+    this.shotStart = { ...this.shotStart, x: p.x, y: p.y - BALL_RADIUS, z: p.z }; this.hud.close(); this.hud.hideToast();
+    if (typeof place === 'string') this.practise(place);
+    else {
+      this.practice = this.waiting = null; this.round = place; this.setWind(place, this.stimp(DAYS[place.day].stimp), DAYS[place.day].firmness); this.caddie.player = playerBy(place.player);
+      this.teeUp(this.holeAt(place).number, place.pins[place.scores.length]);
+    }
+    this.planned = -1; this.decision = this.caddie.firstGuess(this.ball.pos, this.lie);
+    if (going) { this.armed = true; this.refreshHeader(); } else if (this.options.between === 'walk') this.setOff(from, true); else { this.golfer.cut(); this.arrive(true); this.rig.cut(); }
+  }
+  /** Warms up before the first shot of a round, which waits. */
+  private warmUp(kind: AreaKind): void { this.waiting = this.round; this.round = null; this.moveTo(kind); }
+  private areaButtons(go: (kind: AreaKind) => void): Choice[] {
+    const HINTS: Record<AreaKind, string> = { range: 'Any club, as many balls as you like.', putting: 'Hole one to get the next.', chipping: 'Get up close from round the green.' };
+    return this.course.areas.filter((a) => a.kind !== this.practice?.kind).map((a) => ({ label: a.name, hint: HINTS[a.kind], act: () => go(a.kind) }));
+  }
+  private showPracticeMenu(): void {
+    const p = this.practice!, o = this.options;
+    this.hud.dialog([
+      box('heading', el('p', this.course.data.name), el('h2', p.area.name)), ...p.summary(),
+      ...(p.kind === 'range' ? [] : [segment(p.kind === 'putting' ? 'Putts' : 'Chips', DRILLS, o.drill, (v) => { o.drill = v; saveOptions(o); this.hud.close(); this.nextTarget(); })]),
+      buttons([
+        { label: 'Resume', go: true, act: () => this.unpause() }, ...this.areaButtons((k) => this.moveTo(k)),
+        { label: this.waiting ? `Go to the ${nth(this.holeAt(this.waiting).number)} tee` : 'Play a round', hint: this.waiting ? 'Your round is waiting.' : `From here to the ${nth(holesOf(this.course.holes, o.part)[0].number)} tee, with the tees you last chose.`, act: () => this.moveTo(this.waiting ?? this.newRound()) },
+        { label: 'Settings', act: () => this.showSettings() }, { label: 'Leave practice', act: () => this.quit() },
+      ], 'stack'),
+    ]).classList.add('pause');
+  }
+
   /** The hole a round has reached. */
   private holeAt(r: Round): Hole { return holesOf(this.course.holes, r.part)[r.scores.length]; }
   /** The scorecard of the round so far. */
@@ -169,6 +239,7 @@ export class Game {
     this.placeOnTee(this.round?.tee ?? this.options.tee);
   }
   private introduce(): void {
+    if (this.practice) { this.hud.toast(this.practice.area.name, this.practice.hello); this.restAt = this.now + 4; return; }
     const h = this.course.hole, p = this.course.pin;
     this.hud.toast(h.name ? `${nth(h.number)}, ${h.name}` : `${nth(h.number)} hole, par ${h.par}`, `${Math.round(h.left(this.ball.pos) / YARD)} yards, ${p.name.toLowerCase()} pin. ${p.note}`); this.restAt = this.now + 5;
   }
@@ -195,7 +266,7 @@ export class Game {
   private startPlan(fresh = false): void {
     this.state = 'plan'; this.planned = this.strokes; this.swung = null; this.pending = null; this.pad.stop(); this.rig.pitch = 0;
     if (fresh) this.decision = this.caddie.firstGuess(this.ball.pos, this.lie);
-    this.hud.show('plan');
+    this.hud.aside(!this.practice ? 'Walk' : this.practice.kind === 'range' ? 'Next flag' : 'New spot'); this.hud.show('plan');
     this.view.tracer.reset();
     this.decide({});
   }
@@ -244,6 +315,7 @@ export class Game {
   }
 
   private refreshHeader(): void {
+    if (this.practice) { this.hud.header(this.practice.title, this.practice.sub); return; }
     const h = this.course.hole, r = this.round;
     this.hud.header(`${nth(h.number)}, par ${h.par}`, `Stroke ${this.strokes + 1}${r?.scores.length ? `, ${toPar(overPar(this.course.holes, r))}` : ''}`);
   }
@@ -364,6 +436,7 @@ export class Game {
   private finishShot(): void {
     const b = this.ball, s = this.shotStart, from = SURFACE_NAMES[s.surface], club = this.decision.club.name;
     this.state = 'rest'; this.restAt = this.now + 2.6;
+    if (this.practice) { this.practised(); return; }
     const log = (result: string, after: number, penalty = 0) => { const gained = s.expected - after - 1 - penalty; this.records.push({ club, from, result, gained }); return gained; };
     if (b.mode === 'holed') {
       log('holed', 0); this.hud.toast(scoreName(this.strokes, this.course.hole.par), this.comment); return;
@@ -383,8 +456,16 @@ export class Game {
     this.hud.toast(title, `${this.comment} ${gained >= 0 ? 'Gained' : 'Lost'} ${Math.abs(gained).toFixed(2)} strokes on a tour player.`);
   }
 
+  private practised(): void {
+    const p = this.practice!, b = this.ball, lost = b.mode === 'water' || b.mode === 'ob';
+    const said = p.finish({ club: this.decision.club.name, from: this.shotStart, carry: this.landing, end: b.pos, aim: this.decision.aim, holed: b.mode === 'holed', lost });
+    if (!lost && b.mode !== 'holed' && p.kind === 'range') this.view.practice.leave(b.pos);
+    this.fresh = said.fresh; this.hud.toast(said.title, `${said.body} ${b.mode === 'holed' ? '' : this.comment}`.trim());
+  }
+
   /** After the pause at the end of a shot. */
   private moveOn(): void {
+    if (this.practice) { this.nextBall(); return; }
     this.hud.hideToast();
     const mode = this.ball.mode;
     if (mode === 'holed') { this.showScore(); return; }
@@ -455,6 +536,8 @@ export class Game {
     if (e.driving) { if (e.exit()) { this.sound.seat(); e.club = this.freshLie() ? this.caddie.firstGuess(this.ball.pos, this.lie).club.id : this.decision.club.id; } }
     else if (e.nearCart) { e.enter(); this.sound.seat(); }
   }
+  /** What the golfer is on the way to, before a first shot. */
+  private get place(): string { return this.practice?.area.name ?? `${nth(this.course.hole.number)} tee`; }
   private skipWalk(): void { if (this.state !== 'walk') return; this.explorer.mode = 'foot'; this.golfer.cut(); this.arrive(this.freshLie()); this.rig.cut(); }
   /** True when the ball has moved since the last plan, so the plan must start over. */
   private freshLie(): boolean { return this.planned !== this.strokes; }
@@ -479,8 +562,8 @@ export class Game {
     if (this.armed && !e.driving && d < 1.7) { this.arrive(this.freshLie()); return; }
     const pin = Math.hypot(c.pin.x - e.at.x, c.pin.z - e.at.z), touch = matchMedia('(pointer: coarse)').matches;
     const hint = this.now > this.hintUntil ? '' : touch ? 'The stick moves you, and pushing it all the way sprints. Drag anywhere else to look.' : e.driving ? 'W and S drive, A and D steer. Drag to look around.' : 'WASD to move, Shift to jog. Drag to look around.';
-    const teeing = !this.strokes, name = teeing ? `${nth(c.hole.number)} tee` : 'Ball';
-    const arriving = e.driving && d < 14 ? (teeing ? 'The tee is close. Get out and walk to your ball.' : 'Your ball is close. Get out and walk to it.') : hint;
+    const teeing = !this.strokes, name = teeing ? this.place : 'Ball';
+    const arriving = e.driving && d < 14 ? (teeing ? `The ${this.practice ? this.place.toLowerCase() : 'tee'} is close. Get out and walk to your ball.` : 'Your ball is close. Get out and walk to it.') : hint;
     this.hud.walkInfo(d <= 12 ? `Ball ${(d / FOOT).toFixed(0)} ft away` : teeing ? `${name} ${Math.round(d / YARD)} yd` : `Ball ${Math.round(d / YARD)} yd, pin ${Math.round(pin / YARD)} yd`, this.freshLie() ? 'Skip' : 'Go back', e.driving ? 'Get out' : e.nearCart ? 'Drive' : null, arriving);
   }
 
@@ -520,17 +603,20 @@ export class Game {
   }
   private unpause(): void { this.hud.close(); if (this.state === 'swing') this.startPlan(); }
   private showPause(): void {
+    if (this.practice) { this.showPracticeMenu(); return; }
     const h = this.course.hole, r = this.round;
     this.hud.dialog([
       box('heading', el('p', this.course.data.name), el('h2', h.name ? `${nth(h.number)}, ${h.name}` : `${nth(h.number)} hole, par ${h.par}`)),
       ...(r ? [this.card(r)] : []),
       buttons([
         { label: 'Resume', go: true, act: () => this.unpause() },
+        ...(r && !r.scores.length && !this.strokes && this.state !== 'walk' ? [{ label: 'Warm up first', hint: 'The practice ground, then back to the tee.', act: () => this.showWarmUp() }] : []),
         { label: 'Settings', act: () => this.showSettings() },
         { label: r ? 'Leave round' : 'Quit hole', hint: r ? (r.scores.length ? 'Your finished holes are saved.' : 'Nothing is saved until you finish a hole.') : undefined, act: () => this.quit() },
       ], 'stack'),
     ]).classList.add('pause');
   }
+  private showWarmUp(): void { this.hud.dialog([el('h2', 'Warm up'), buttons([...this.areaButtons((k) => this.warmUp(k)), { label: 'Back', act: () => this.showPause() }], 'stack')]); }
   private showSettings(): void {
     this.hud.dialog([el('h2', 'Settings'), settingsPages(this.shell, this.course.data.credits, (k) => {
       if (k === 'swing') this.pad.style = this.options.swing;
@@ -651,6 +737,10 @@ export class Game {
       this.rig.update(dt, 2.4, 6);
       return;
     }
+    if (this.practice?.kind === 'range') {
+      // On the range the eye stays on the tee and zooms in after the ball.
+      this.rig.want(s.x - dir.x * 5 - dir.z * 0.6, 1.9, s.z - dir.z * 5 + dir.x * 0.6, p, Math.max(16, 46 - gone * 0.16)); this.rig.update(dt, 2, this.flightTime < 0.5 ? 5 : 10); return;
+    }
     if (!this.reverse && gone > total * 0.52) {
       // Cut to a camera past the landing spot, looking back up the hole.
       this.reverse = true;
@@ -717,7 +807,7 @@ export class Game {
     if (this.state !== 'walk' || d < 9 || this.hud.modalOpen) { this.hud.mark(0, 0, null); return; }
     const q = this.ndc.set(b.x, b.y + 1.2, b.z).applyMatrix4(this.view.camera.matrixWorldInverse), behind = q.z > 0; q.applyMatrix4(this.view.camera.projectionMatrix);
     const x = behind ? (q.x > 0 ? -9 : 9) : q.x;
-    this.hud.mark(((x + 1) / 2) * innerWidth, ((1 - (behind ? 0 : q.y)) / 2) * innerHeight, `${this.strokes ? 'Ball' : `${nth(this.course.hole.number)} tee`} ${Math.round(d / YARD)} yd`);
+    this.hud.mark(((x + 1) / 2) * innerWidth, ((1 - (behind ? 0 : q.y)) / 2) * innerHeight, `${this.strokes ? 'Ball' : this.place} ${Math.round(d / YARD)} yd`);
   }
 
   /** For automated play-throughs. */

@@ -21,7 +21,9 @@ export class Hole {
   private readonly along: number[] = [0];
   private cut: Pin[] | null = null;
 
-  constructor(private readonly course: Course, data: HoleData, outline: readonly Point[]) {
+  /** `pins` fixes where the flag stands, where nobody cuts a new hole for it. */
+  constructor(private readonly course: Course, data: HoleData, outline: readonly Point[], pins?: Pin[]) {
+    if (pins) this.cut = pins;
     this.number = data.number; this.par = data.par; this.index = data.index; this.name = data.name; this.outline = outline; this.centre = centroid(outline);
     const names = course.data.teeNames ?? TEES;
     this.tees = data.tees.map(([x, z], i) => ({ id: names[i].toLowerCase(), name: names[i], x, z }));

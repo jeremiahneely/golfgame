@@ -1,9 +1,10 @@
 # Adding a course
 
-1. Write `tools/courses/<id>.py` with a `COURSE` dictionary and a `HOLES` list. `dam9.py` is the smallest complete example.
+1. Write `tools/courses/<id>.py` with a `COURSE` dictionary, including its practice ground, and a `HOLES` list. `dam9.py` is the smallest complete example.
 2. Run `python tools/fetch_course.py <id>`. Downloads are kept in `/tmp/course-cache/<id>`; delete a file there to fetch it again.
 3. It writes `public/assets/<id>.json`, `public/assets/<id>.b64.txt` and `src/courses/<id>.json`. The picker finds the last one by itself.
-4. Play it at `?course=<id>`, and run `COURSE=<id> npm test`.
+4. Run `npm run assets:menu` and take the menu pictures (see Menus in the main README).
+5. Play it at `?course=<id>`, try every part of its practice ground, and run `COURSE=<id> npm test`.
 
 Only the chosen course is downloaded by a player. A course should stay under about 6 MB in all; use a larger `cell` or a tighter `extent` if it does not.
 
@@ -29,6 +30,7 @@ Heights are metres above the ground at `toward`.
 | `aerial` | USGS US Topo map name, such as `NM_Alameda_20230714`: its photograph sharpens the turf edge. Leave out both on a course that is green everywhere |
 | `lonlat` | True when points are in degrees |
 | `add`, `drop` | Corrections to the map, by kind: `green`, `fairway`, `bunker`, `tee`, `water`, `wash`, `straw`, `waste`, `turf`. `add` takes outlines; `drop` takes a point inside the feature, and also knows `building` and `path` |
+| `practice` | Required: the driving range, putting green and chipping area, below |
 | `water_classes` | Mapped water to fill besides golf hazards, such as `('river', 'lake')`. A creek works best as a chain of up to about 60 short ponds, each level |
 | `bounds` | Out-of-bounds edge, when the mapped property is wrong |
 | `paths_in` | True to widen the bounds round cart paths that leave the property, such as at a road crossing. Carts can't cross the edge |
@@ -42,6 +44,17 @@ Heights are metres above the ground at `toward`.
 | `look` | `region` (`desert` or `woods`), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground) |
 | `stimp` | Green speed on an ordinary day, 10 unless given |
 | `credits` | Replaces the credit line when the sources differ |
+
+### The practice ground
+
+Every course has one, modelled on the real one. Look for it near the clubhouse on the map and the aerial photograph, make `extent` reach the far end of the range, and trace into `add` whatever the map leaves out: the range tee (`tee`), its mown landing area (`fairway`), and the putting and chipping greens (`green`). Then name the parts:
+
+`practice=dict(range=dict(tee=(x, z), toward=(x, z), width=66, flags=[(75, -16), (150, 12)]), putting=[(x, z)], chipping=[(x, z)])`
+
+- `tee` is where balls are hit from, inside a `tee` outline. `toward` is the far end of the range, and `width` is how many metres of tee the row of baskets and bag stands covers.
+- `flags` are (yards from the tee, metres right of the middle line). They must lie inside the property and clear of trees. Give `greens=[(x, z), ...]`, a point in each, where the range has real target greens.
+- `putting` and `chipping` each list a point inside every green used for it. One green can be in both.
+- Leave out only what the real course does not have, and add the course to `PUTTING_ONLY` in `test/practice.test.ts` if all it has is a putting green.
 
 ### Turf, desert, straw
 

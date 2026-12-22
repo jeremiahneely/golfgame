@@ -2,6 +2,7 @@ import { rng, type SurfaceId, type TreeCollider, type V3, type World } from '../
 import type { CourseAsset, CourseData, PathData, Pin, Tee } from './data';
 import { Hole } from './hole';
 import { closedCurve, openCurve, fbm, mix, smoothstep, type Point } from './shapes';
+import { practiceAreas, type Area } from './practice';
 import { Wear } from './wear';
 import { Structures } from './structures';
 import { TREE_SPECS } from './treeSpecs';
@@ -72,6 +73,8 @@ export class Course implements World {
   /** Everything that has been done to the ground. */
   readonly wear = new Wear(this);
   readonly holes: Hole[];
+  /** The driving range and practice greens. */
+  readonly areas: Area[];
   /** The hole being played, and where its pin is today. */
   hole: Hole; pin: Pin;
   /** Distance inside the edge of the golf course. */
@@ -97,6 +100,7 @@ export class Course implements World {
     this.structures = new Structures(d.buildings, d.decks);
     this.plant();
     this.holes = d.holes.map((h) => new Hole(this, h, d.greens[h.green].outline));
+    this.areas = practiceAreas(this);
     this.hole = this.holes[0]; this.pin = this.hole.pins[0];
   }
 
@@ -105,6 +109,8 @@ export class Course implements World {
     this.hole = this.holes.find((h) => h.number === number) ?? this.holes[0];
     this.pin = this.hole.pins.find((p) => p.id === pin) ?? this.hole.pins[1];
   }
+  /** Aims play at a flag of the practice ground instead of a hole. */
+  practise(target: Hole, pin: Pin): void { this.hole = target; this.pin = pin; }
   get greenCentre(): { x: number; z: number } { return this.hole.centre; }
   get tees(): Tee[] { return this.hole.tees; }
   get pins(): Pin[] { return this.hole.pins; }

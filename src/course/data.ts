@@ -32,6 +32,13 @@ export interface DeckData {
   passage?: { line: [Point, Point]; width: number };
   hidden?: boolean;
 }
+/** Where a round is warmed up for. Every course has at least a putting green. */
+export interface PracticeData {
+  /** Balls are hit from `tee`, the middle of a line `width` metres long, toward `toward`. `green` counts into `CourseData.greens` where a flag has one. */
+  range?: { tee: Point; toward: Point; width: number; targets: { x: number; z: number; green?: number }[] };
+  /** Greens to putt on and to chip to, counted into `CourseData.greens`. One green can be both. */
+  putting?: number[]; chipping?: number[];
+}
 export interface PathData { line: Point[]; width: number; kind: 'cart' | 'dirt' | 'road' }
 /** What a region looks like. Everything left out is New Mexico. */
 export interface Look {
@@ -69,6 +76,7 @@ export interface CourseData {
   /** Coarse map of how green the ground is, 0 bare to 255 watered turf. */
   cover: { x: number; z: number; nx: number; nz: number; cell: number };
   greens: Outline[]; fairways: Outline[]; bunkers: Outline[]; tees: Outline[];
+  practice: PracticeData;
   water: { outline: Point[]; level: number }[];
   /** The arroyo: sand and brush, with water only after a storm. */
   washes: Point[][];
