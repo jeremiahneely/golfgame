@@ -136,7 +136,7 @@ function cottage(kit: Kit, { w, d, eave, ridge, portico, dormers = 0 }: Cabin): 
 /** Mapped bridges. Hogan and Nelson cross Rae's Creek, Sarazen the pond on 15, and two small ones the tributary at the 13th green. */
 export const BRIDGES = [
   { name: 'Hogan', x: 2.5, n: -692.5, length: 24.7, width: 3.4, dir: -82.7, rise: 0.85, arches: 3, kerb: 0.16, path: 0x4f7a35 },
-  { name: 'Nelson', x: -98.2, n: -707.8, length: 18.3, width: 2.8, dir: -66.2, rise: 0.75, arches: 2, kerb: 0.5, path: 0x4f7a35 },
+  { name: 'Nelson', x: -98.5, n: -707.1, length: 20, width: 2.8, dir: -66.2, rise: 0.75, arches: 2, kerb: 0.5, path: 0x4f7a35 },
   { name: 'Sarazen', x: -259, n: -269.4, length: 15.3, width: 2.4, dir: 144.4, rise: 0.28, arches: 3, kerb: 0.1, path: 0x9a948a },
   { name: 'Thirteenth, near', x: -238.5, n: -461.3, length: 7, width: 2.6, dir: 35.8, rise: 0.35, arches: 1, kerb: 0.18, path: 0x4f7a35 },
   { name: 'Thirteenth, far', x: -274.8, n: -404.4, length: 7.4, width: 2.6, dir: 57.9, rise: 0.35, arches: 1, kerb: 0.18, path: 0x4f7a35 },

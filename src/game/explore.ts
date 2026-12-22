@@ -65,7 +65,11 @@ export class Explorer {
     const b = this.course.structures, w = this.wall; if (!b.near(p.x, p.z) || !b.push(p.x, p.z, p.y + 0.9, r, w)) return null;
     p.x += w.x * w.depth; p.z += w.z * w.depth; return w;
   }
-  private dry(x: number, z: number, margin: number): boolean { return this.course.fields.water.bilinear(x, z) < -margin && !this.course.outOfBounds(x, z); }
+  /** Ground, or a bridge that something at height `y` is on, that is clear of water and inside the course. */
+  private dry(x: number, z: number, margin: number, y = -Infinity): boolean {
+    const c = this.course; if (c.outOfBounds(x, z)) return false;
+    return c.fields.water.bilinear(x, z) < -margin || (c.structures.near(x, z) && c.structures.floor(x, z, y) !== null);
+  }
 
   /** Parks the cart on good ground beside `spot`, clear of the line toward `aim` (radians) and of the view behind it. */
   park(spot: Spot, aim: number, near = 6.5): void {
@@ -131,7 +135,7 @@ export class Explorer {
         if (d < r) { nx += (ox / d) * (r - d); nz += (oz / d) * (r - d); this.hitSomething(ox / d, oz / d); }
       }
       const body = { x: px, y: c.y, z: pz }, wall = this.clear(body, 0.62); if (wall) { nx += body.x - px; nz += body.z - pz; this.hitSomething(wall.x, wall.z); }
-      if (!this.dry(px, pz, 0.75)) {
+      if (!this.dry(px, pz, 0.75, c.y)) {
         const e = 0.6, f = g.fields.water, wx = f.bilinear(px + e, pz) - f.bilinear(px - e, pz), wz = f.bilinear(px, pz + e) - f.bilinear(px, pz - e), l = Math.hypot(wx, wz) || 1;
         nx = c.x; nz = c.z; this.hitSomething(-wx / l, -wz / l, 0.15);
       }
@@ -195,7 +199,7 @@ export class Explorer {
     let dx = Math.sin(this.yaw) * this.speed * dt, dz = Math.cos(this.yaw) * this.speed * dt;
     // Water stops the golfer, unless they are already in it and heading out.
     const depth = (x: number, z: number) => c.fields.water.bilinear(x, z), now = depth(this.at.x, this.at.z);
-    const wet = (x: number, z: number) => !this.dry(x, z, 0.35) && !(now > -0.35 && depth(x, z) < now);
+    const wet = (x: number, z: number) => !this.dry(x, z, 0.35, this.at.y) && !(now > -0.35 && depth(x, z) < now);
     if (wet(this.at.x + dx, this.at.z)) dx = 0; if (wet(this.at.x + dx, this.at.z + dz)) dz = 0;
     this.at.x += dx; this.at.z += dz;
     for (const t of c.treesNear(this.at.x, this.at.z)) this.keepOut(t.x, t.z, t.trunkRadius + 0.32);

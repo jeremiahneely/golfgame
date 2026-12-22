@@ -10,7 +10,7 @@ from pathlib import Path
 # src/courses/augusta.ts draws them from the same numbers.
 BRIDGES = [
     dict(name='Hogan', x=2.5, n=-692.5, length=24.7, width=3.4, dir=-82.7, rise=.85, kerb=.16),
-    dict(name='Nelson', x=-98.2, n=-707.8, length=18.3, width=2.8, dir=-66.2, rise=.75, kerb=.5),
+    dict(name='Nelson', x=-98.5, n=-707.1, length=20, width=2.8, dir=-66.2, rise=.75, kerb=.5),
     dict(name='Sarazen', x=-259, n=-269.4, length=15.3, width=2.4, dir=144.4, rise=.28, kerb=.1),
     dict(name='13th, near', x=-238.5, n=-461.3, length=7, width=2.6, dir=35.8, rise=.35, kerb=.18),
     dict(name='13th, far', x=-274.8, n=-404.4, length=7.4, width=2.6, dir=57.9, rise=.35, kerb=.18),
