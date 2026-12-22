@@ -73,6 +73,8 @@ export interface Look {
   stillWater?: boolean;
   /** True where the land just past the surveyed ground is dry too, not more golf course. */
   bareEdge?: boolean;
+  /** True where oak woods cover the hills: forest to the horizon, and fallen leaves and bare rock in the names of lies. */
+  forest?: boolean;
   /** Species ids for trees beyond the surveyed ground. */
   farTrees?: string[];
   /** True where bunkers have upright faces of stacked turf. */

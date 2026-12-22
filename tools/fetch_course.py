@@ -283,7 +283,7 @@ if hasattr(config, 'cloud'):  # a course may bring its own survey, told which sp
 else: P = np.concatenate([cached(f'cloud{i or ""}-{W:.0f}-{S:.0f}-{E:.0f}-{N:.0f}', lambda: cloud(u)) for i, u in enumerate(COURSE['ept'])])
 above = P[:, 2] - ground(P[:, 0], P[:, 1])
 px_, pz_ = to_hole(P[:, 0], P[:, 1])
-ok = (P[:, 3] != 7) & (above < 32) & (px_ > EXTENT[0]) & (px_ < EXTENT[1]) & (pz_ > EXTENT[2]) & (pz_ < EXTENT[3])
+ok = ~np.isin(P[:, 3], (7, 18)) & (above < COURSE.get('max_tree', 32)) & (px_ > EXTENT[0]) & (px_ < EXTENT[1]) & (pz_ > EXTENT[2]) & (pz_ < EXTENT[3])
 px_, pz_, above = px_[ok], pz_[ok], above[ok]
 CELL = .5
 shape = (int((EXTENT[3] - EXTENT[2]) / CELL) + 1, int((EXTENT[1] - EXTENT[0]) / CELL) + 1)
@@ -300,7 +300,7 @@ shapely.prepare(roofs)
 def clear_of_drives(x, z, r):
     """Moves a crown that leans over an opening drive back from it, and trims what is left."""
     for number, room in COURSE.get('clear', {}).items():
-        h = holes[number - 1]; to = np.array(h['line'][0])
+        h = holes[number - 1]; to = np.array(h['line'][0] if h['line'] else shapes['green'][h['green']]['poly'].centroid.coords[0])
         for t in h['tees']:
             a = np.array(t); l = np.linalg.norm(to - a); f = (to - a) / l; d = np.array([x, z]) - a
             on, off = d @ f, d @ np.array([-f[1], f[0]])
