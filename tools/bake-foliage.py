@@ -1,6 +1,6 @@
 """Composes leaf sprays from Poly Haven leaf scans (CC0) and hangs them on the skeletons from bake-trees.mjs.
 
-    python tools/bake-foliage.py <folder written by bake-trees.mjs> [download cache dir] [--trees-only]
+    python tools/bake-foliage.py <folder written by bake-trees.mjs> [download cache dir] [set] [--trees-only]
 
 Writes leaf-*.webp, and trees.json + trees.b64.txt where each spray is 16 bytes: centre, two axes, size, picture and shade.
 """
@@ -14,6 +14,7 @@ from scipy import ndimage as nd
 ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
 RAW = Path(ARGS[0])
 CACHE = Path(ARGS[1] if len(ARGS) > 1 else '/tmp/polyhaven')
+SET = ARGS[2] if len(ARGS) > 2 else 'high-desert'
 OUT = Path(__file__).resolve().parent.parent / 'public/assets'
 SITE = 'https://dl.polyhaven.org/file/ph-assets/Models/png/1k/'
 rng = np.random.default_rng(12)
@@ -27,9 +28,10 @@ def fetch(path):
     return Image.open(f)
 
 
-def scan(model, part):
-    rgb = np.asarray(fetch(f'{model}/{model}_{part}_diff_1k.png').convert('RGB'))
-    a = np.asarray(fetch(f'{model}/{model}_{part}_alpha_1k.png'))
+def scan(model, part=None):
+    name = f'{model}/{model}_{part}' if part else f'{model}/{model}'
+    rgb = np.asarray(fetch(f'{name}_diff_1k.png').convert('RGB'))
+    a = np.asarray(fetch(f'{name}_alpha_1k.png'))
     a = (a if a.ndim == 2 else a[..., 0]).astype(float)
     a /= 65535 if a.max() > 255 else 255
     return Image.fromarray(np.dstack([rgb, np.uint8(a * 255)]))
@@ -194,7 +196,85 @@ def sprays_pine():
     finish(out, 'leaf-pine.webp')
 
 
-if '--trees-only' not in sys.argv:
+def sprays_loblolly():
+    """Needles a hand long, in tufts at the ends of the twigs. Drawn, as no scan of this pine is free to use."""
+    out, big = [], CELL * 3
+    for i in range(4):
+        im = Image.new('RGBA', (big, big))
+        d = ImageDraw.Draw(im)
+        tufts = [(rng.uniform(.14, .86), rng.uniform(.14, .72)) for _ in range(6)]
+        for tx, ty in tufts:                                # twigs first, needles over them
+            d.line([(big * .5, big * .99), (big * (.5 + tx) / 2 + rng.normal(0, 20), big * (.9 + ty) / 2), (big * tx, big * ty)], fill=(92, 72, 50, 255), width=11)
+        for k, (tx, ty) in enumerate(sorted(tufts, key=lambda t: -t[1])):
+            out_dir = np.arctan2(tx - .5, .95 - ty)
+            for _ in range(95):
+                back = rng.uniform(0, .13)
+                x, y = big * (tx - np.sin(out_dir) * back), big * (ty + np.cos(out_dir) * back)
+                a, length = out_dir + rng.normal(0, .95), big * rng.uniform(.12, .2)
+                bend, lit = rng.normal(0, .22), rng.uniform(.55, 1.12) * (.78 + .035 * k)
+                pts = [(x + np.sin(a + bend * t) * length * t, y - np.cos(a + bend * t) * length * t) for t in (0, .35, .7, 1)]
+                hue = np.array([86, 122, 56]) * lit + rng.normal(0, 7, 3)
+                d.line(pts, fill=tuple(int(v) for v in np.clip(hue, 0, 255)) + (255,), width=int(rng.integers(5, 8)), joint='curve')
+        out.append(im.resize((CELL, CELL), Image.LANCZOS))
+    finish(out, 'leaf-loblolly.webp')
+
+
+def sprays_magnolia():
+    s = scan('pachira_aquatica_01', 'leaves')
+    whorls = [cut(s, b, t) for b, t in (((.0, .0, .5, .5), 0), ((.48, .0, .92, .45), 0), ((.0, .45, .5, 1), 0), ((.48, .45, .92, .9), 0))]
+    out = []
+    for i in range(4):
+        c = Image.new('RGBA', (CELL, CELL))
+        for n in range(11):
+            stamp(c, whorls[rng.integers(4)], rng.uniform(.25, .75) * CELL, rng.uniform(.5, 1) * CELL, rng.uniform(170, 235), rng.uniform(-1.6, 1.6), .5 + .05 * n, (.95, .95, .9))
+        out.append(c)
+    finish(out, 'leaf-magnolia.webp')
+
+
+def blossom(colour, size=96):
+    """One open flower of five ruffled petals, with a blotch and stamens."""
+    n = size * 3
+    y, x = np.mgrid[0:n, 0:n] / (n / 2) - 1
+    r, a = np.hypot(x, y), np.arctan2(y, x) + rng.uniform(0, 6.28)
+    petal = np.abs(((a / (2 * np.pi / 5)) % 1) - .5) * 2                    # 0 down the middle of a petal, 1 between two
+    edge = .93 - .34 * petal ** 3 + .025 * np.sin(a * 23)
+    light = .72 + .34 * np.clip(r, 0, 1) - .2 * petal ** 4 + .05 * np.sin(petal * 9)
+    rgb = np.array(colour)[None, None] * light[..., None]
+    throat = np.clip(1 - r / .3, 0, 1)[..., None]
+    rgb = rgb * (1 - .45 * throat) + np.array([150, 40, 70]) * .45 * throat
+    for _ in range(7):
+        t, q = rng.uniform(0, 6.28), rng.uniform(.2, .42)
+        rgb[np.hypot(x - np.cos(t) * q, y - np.sin(t) * q) < .035] = (240, 225, 190)
+    d = np.dstack([np.clip(rgb, 0, 255), 255 * np.clip((edge - r) * 40, 0, 1)])
+    return Image.fromarray(np.uint8(d)).resize((size, size), Image.LANCZOS)
+
+
+def sprays_azalea():
+    """Pictures 0 to 2 are pink, magenta and white flowers over leaves; 3 is leaves alone."""
+    leaf = [cut(scan('shrub_04'), b, t) for b, t in (((.24, .62, .34, .92), 0), ((.38, .7, .5, .95), 0), ((.53, .67, .65, .9), 0))]
+    out = []
+    for i, colour in enumerate(((246, 128, 168), (214, 40, 122), (250, 246, 240), None)):
+        c = Image.new('RGBA', (CELL, CELL))
+        for n in range(120 if colour is None else 60):
+            stamp(c, leaf[rng.integers(3)], rng.uniform(.1, .9) * CELL, rng.uniform(.2, .98) * CELL, rng.uniform(70, 110), rng.normal(0, .9), .55 + .5 * n / 120, (.72, 1.0, .5))
+        if colour is not None:
+            for n in range(72):
+                a, q = rng.uniform(0, 6.28), .4 * np.sqrt(rng.uniform())
+                size = int(rng.uniform(66, 98))
+                f = blossom(np.array(colour) * rng.uniform(.8, 1.04), size).resize((size, int(size * rng.uniform(.65, 1))))
+                f = f.rotate(rng.uniform(0, 360), expand=True, resample=Image.BICUBIC)
+                c.alpha_composite(f, (int(np.clip(CELL * (.5 + q * np.cos(a)) - f.width / 2, 0, CELL - f.width)), int(np.clip(CELL * (.47 + q * np.sin(a)) - f.height / 2, 0, CELL - f.height))))
+        out.append(c)
+    finish(out, 'leaf-azalea.webp')
+
+
+if '--trees-only' in sys.argv:
+    pass
+elif SET == 'georgia':
+    sprays_loblolly()
+    sprays_magnolia()
+    sprays_azalea()
+else:
     sprays_broad()
     sprays_locust()
     sprays_pine()
@@ -202,7 +282,14 @@ if '--trees-only' not in sys.argv:
 # --------------------------------------------------------------------- trees
 raw, src = (RAW / 'trees.bin').read_bytes(), json.loads((RAW / 'trees.json').read_text())
 #            sprays, size in metres, how far apart from the skeleton's own leaf cards
-PLAN = {'pine-a': (6200, .8, .4), 'pine-b': (5200, .72, .4), 'elm-a': (6400, .82, .7), 'elm-b': (4800, .85, .65), 'cottonwood': (7400, .86, .75)}
+PLAN = {'pine-a': (6200, .8, .4), 'pine-b': (5200, .72, .4), 'elm-a': (6400, .82, .7), 'elm-b': (4800, .85, .65), 'cottonwood': (7400, .86, .75),
+        'loblolly-a': (4300, .74, .45), 'loblolly-b': (4600, .74, .45), 'loblolly-c': (4200, .66, .4), 'magnolia': (3800, .95, .4),
+        'hardwood-a': (7600, 1.0, .75), 'hardwood-b': (6400, .95, .7), 'live-oak': (9500, 1.1, .75), 'dogwood': (1100, .6, .35),
+        'azalea-pink': (420, .48, .1), 'azalea-magenta': (420, .48, .1), 'azalea-white': (420, .48, .1)}
+# Leaf picture and colour for kinds the engine has no texture of its own for.
+LOOK = {'loblolly': dict(leaf='leaf-loblolly', trunk='pine', tint=[1.0, 1.04, .86]), 'magnolia': dict(leaf='leaf-magnolia', trunk='oak', tint=[.5, .66, .42]),
+        'azalea': dict(leaf='leaf-azalea', trunk='oak', tint=[.95, .92, .92])}
+FLOWER = {'dogwood': 2, 'azalea-pink': 0, 'azalea-magenta': 1, 'azalea-white': 2}
 KIND = {'elm-b': 'locust'}
 blob, meta = bytearray(), []
 
@@ -221,7 +308,7 @@ def part(m, k, dtype, n):
 
 for t in src:
     b, count, size, loose = t['bark'], *PLAN[t['id']]
-    pine = t['kind'] == 'pine'
+    pine = t['kind'] in ('pine', 'loblolly')
     bark = dict(count=b['count'], wide=False, position=store(part(b, 'position', '<i2', 3)), normal=store(part(b, 'normal', 'i1', 3)),
                 uv=store(part(b, 'uv', '<f4', 2)), ao=store(part(b, 'ao', 'u1', 1)), index=store(part(b, 'index', '<u2', 1)))
     old = part(t['leaves'], 'position', '<i2', 3).reshape(-1, 4, 3) / 1000
@@ -230,6 +317,11 @@ for t in src:
     pick = rng.choice(full, count)
     mix = rng.dirichlet([1, 1, 1, 1], count)
     c = (old[pick] * mix[..., None]).sum(1) + rng.normal(0, loose * .35, (count, 3))
+    if t['id'].startswith('azalea'):                     # a clipped mound, leafy to the ground
+        d = rng.normal(0, 1, (count, 3)); d[:, 1] = np.abs(d[:, 1]) - .25
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        lump = 1 + .13 * np.sin(d[:, 0] * 5 + 1) * np.sin(d[:, 2] * 6)
+        c = d * rng.uniform(.72, 1, (count, 1)) * lump[:, None] * [1.35, t['height'] * .8, 1.35] + [0, t['height'] * .16, 0]
     low, high = np.percentile(c[:, 1], 2), t['height']
     c[:, 1] = np.clip(c[:, 1], low * .8, high - size * .3)
     mid = np.array([0, (low + high) / 2, 0])
@@ -240,6 +332,10 @@ for t in src:
     up = away * (1.0 if pine else .55) + rng.normal(0, .5 if pine else .75, (count, 3)) + [0, .25 if pine else .15, 0]       # the way the spray grows
     up /= np.linalg.norm(up, axis=1, keepdims=True)
     side = np.cross(up, rng.normal(0, .8, (count, 3)) + [0, 1.2 if pine else .15, 0])
+    if t['id'].startswith('azalea'):                     # flowers face outward
+        up = np.cross(d + rng.normal(0, .35, d.shape), rng.normal(0, 1, d.shape))
+        up /= np.linalg.norm(up, axis=1, keepdims=True)
+        side = np.cross(up, d)
     side /= np.linalg.norm(side, axis=1, keepdims=True)
     s = size * rng.uniform(.55, 1.3, count)
     # Shade: dark in the heart of the crown and underneath, bright on the skin.
@@ -247,11 +343,15 @@ for t in src:
     ao = np.clip(.36 + .6 * depth ** 1.5 + .14 * rel[:, 1] + rng.normal(0, .1, count), .24, 1)
     rec = np.zeros(count, dtype=[('c', '<i2', 3), ('u', 'i1', 3), ('s', 'i1', 3), ('size', 'u1'), ('cell', 'u1'), ('ao', 'u1'), ('pad', 'u1')])
     rec['c'], rec['u'], rec['s'] = np.round(c * 1000), np.round(up * 127), np.round(side * 127)
-    rec['size'], rec['cell'], rec['ao'] = np.round(s * 100), rng.integers(4, size=count), np.round(ao * 255)
+    cell = rng.integers(4, size=count)
+    if t['id'] in FLOWER:
+        cell = np.where(rng.uniform(size=count) < .8, FLOWER[t['id']], 3)
+    rec['size'], rec['cell'], rec['ao'] = np.round(s * 100), cell, np.round(ao * 255)
     at = len(blob)
     blob.extend(rec.tobytes())
     meta.append(dict(id=t['id'], kind=KIND.get(t['id'], t['kind']), height=t['height'], bark=bark, sprays=dict(offset=at, length=count),
-                     crown=[round(float(v), 2) for v in (mid[1], r90, (high - low) / 2)]))
-(OUT / 'trees.json').write_text(json.dumps(meta, separators=(',', ':')))
-(OUT / 'trees.b64.txt').write_text(base64.b64encode(blob).decode())
+                     **LOOK.get(t['kind'], {}), crown=[round(float(v), 2) for v in (mid[1], r90, (high - low) / 2)]))
+NAME = 'trees' if SET == 'high-desert' else f'trees-{SET}'
+(OUT / f'{NAME}.json').write_text(json.dumps(meta, separators=(',', ':')))
+(OUT / f'{NAME}.b64.txt').write_text(base64.b64encode(blob).decode())
 print('trees', len(blob))
