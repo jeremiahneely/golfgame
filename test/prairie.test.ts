@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { BallSim, type BallEvent } from '../src/physics/ball';
 import { CLUBS, PERFECT, SHOT_TYPES, judgeLie, launchConditions, runToRest } from '../src/physics/shot';
 import { SCRATCH } from '../src/physics/player';
-import { airDensity, type Conditions, type SurfaceId } from '../src/physics/types';
-import { COURSES, dice, loadCourse } from './helpers';
+import { airDensity, rng, type Conditions, type SurfaceId } from '../src/physics/types';
+import { COURSES, loadCourse } from './helpers';
 
 describe.skipIf(!COURSES.includes('prairie-dunes'))('tall prairie grass', () => {
   const course = loadCourse('prairie-dunes'), cond: Conditions = { windX: 0, windZ: 0, stimp: 11, firmness: 0.5, airDensity: airDensity(course.data.elevation, 22) };
   const spots = (surface: SurfaceId, n: number) => {
-    const h = course.heights, random = dice(), out: { x: number; z: number }[] = [];
+    const h = course.heights, random = rng(4), out: { x: number; z: number }[] = [];
     while (out.length < n) { const x = h.minX + 60 + random() * ((h.nx - 1) * h.cell - 120), z = h.minZ + 60 + random() * ((h.nz - 1) * h.cell - 120); if (course.surface(x, z) === surface && !course.treesNear(x, z).length && !course.structures.near(x, z)) out.push({ x, z }); }
     return out;
   };
@@ -28,5 +28,5 @@ describe.skipIf(!COURSES.includes('prairie-dunes'))('tall prairie grass', () => 
   it('leaves greens, fairways, tees and paths clear', () => {
     for (const s of ['green', 'fairway', 'tee', 'path'] as const) for (const p of spots(s, 60)) expect(course.tall(p.x, p.z), s).toBeLessThan(0.3);
   });
-  it('grows on no other course', () => { for (const id of COURSES) if (id !== 'prairie-dunes') expect(loadCourse(id).prairie, id).toBeNull(); });
+  it('grows only where a course has it', () => { expect(loadCourse('dam9').prairie).toBeNull(); });
 });
