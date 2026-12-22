@@ -72,9 +72,15 @@ export class Explorer {
     if (blocking || Math.hypot(dx, dz) > limit || ['green', 'fringe', 'sand'].includes(this.course.surface(this.car.x, this.car.z))) this.park(spot, aim, this.course.surface(spot.x, spot.z) === 'green' ? 12 : 6.5);
   }
 
-  enter(): void { if (!this.nearCart || this.golfer.busy) return; this.mode = 'cart'; this.idleLook = 9; this.car.vx = this.car.vz = 0; }
+  enter(): void { if (!this.nearCart || this.golfer.busy) return; this.mode = 'cart'; this.stopping = false; this.idleLook = 9; this.car.vx = this.car.vz = 0; }
+  private stopping = false;
+  /** True once a cart asked to stop has slowed enough to step out of. */
+  get stopped(): boolean { return this.stopping && this.mode === 'cart' && this.cartSpeed <= 1.5; }
   exit(): boolean {
-    if (this.mode !== 'cart' || this.golfer.busy || this.cartSpeed > 1.5) return false;
+    if (this.mode !== 'cart' || this.golfer.busy) return false;
+    // Asked for at speed, the cart brakes to a stop first.
+    if (this.cartSpeed > 1.5) { this.stopping = true; return false; }
+    this.stopping = false;
     const c = this.car;
     for (const side of [1, -1]) {
       const x = c.x + Math.cos(c.yaw) * side * 1.25, z = c.z - Math.sin(c.yaw) * side * 1.25;
@@ -86,7 +92,8 @@ export class Explorer {
 
   private rollCart(dt: number, ahead: number, right: number): void {
     const c = this.car, g = this.course, sin = Math.sin(c.yaw), cos = Math.cos(c.yaw);
-    let along = c.vx * sin + c.vz * cos, across = c.vx * cos - c.vz * sin;
+    let along = c.vx * sin + c.vz * cos; if (this.stopping) ahead = -Math.sign(along);
+    let across = c.vx * cos - c.vz * sin;
     const s = g.surface(c.x, c.z), soft = s === 'sand' ? 0.3 : s === 'green' || s === 'fringe' ? 0.32 : s === 'rough' || s === 'straw' ? 0.86 : 1;
     if (s === 'green' || s === 'sand') { if (!c.warned) { c.warned = true; this.onKeepOff?.(s); } } else if (s === 'fairway' || s === 'rough') c.warned = false;
     const slope = (g.height(c.x + sin * 0.8, c.z + cos * 0.8) - g.height(c.x - sin * 0.8, c.z - cos * 0.8)) / 1.6, was = along;

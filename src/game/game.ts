@@ -429,7 +429,7 @@ export class Game {
     if (k.has('KeyD') || k.has('ArrowRight')) right += 1; if (k.has('KeyA') || k.has('ArrowLeft')) right -= 1;
     const sprint = k.has('ShiftLeft') || k.has('ShiftRight') || Math.hypot(stick.x, stick.y) > 0.94;
     e.update(dt, idle ? { ahead: 0, right: 0, sprint: false, lookX: 0, lookY: 0 } : { ahead: Math.max(-1, Math.min(1, ahead)), right: Math.max(-1, Math.min(1, right)), sprint, lookX: this.lookX, lookY: this.lookY });
-    this.lookX = this.lookY = 0;
+    this.lookX = this.lookY = 0; if (e.stopped) this.useCart();
     this.sound.engine(e.driving ? e.speed : null, Math.max(0, ahead), c.surface(e.at.x, e.at.z));
     if (this.toastUntil && this.now > this.toastUntil) { this.toastUntil = 0; this.hud.hideToast(); }
     const b = this.ball.pos, d = Math.hypot(b.x - e.at.x, b.z - e.at.z);
