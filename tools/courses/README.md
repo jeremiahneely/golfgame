@@ -31,7 +31,10 @@ Heights are metres above the ground at `toward`.
 | `add`, `drop` | Corrections to the map, by kind: `green`, `fairway`, `bunker`, `tee`, `water`, `wash`, `straw`, `waste`, `turf`. `add` takes outlines; `drop` takes a point inside the feature, and also knows `building` and `path` |
 | `water_classes` | Mapped water to fill besides golf hazards, such as `('river', 'lake')`. A creek works best as a chain of up to about 60 short ponds, each level |
 | `bounds` | Out-of-bounds edge, when the mapped property is wrong |
+| `paths_in` | True to widen the bounds round cart paths that leave the property, such as at a road crossing. Carts can't cross the edge |
 | `paths`, `buildings`, `decks`, `trees` | More of each, in the shapes below |
+| `lots` | True to lay asphalt on mapped car parks |
+| `shrubs` | Desert brush, each `(x, z, radius)`, drawn by `src/render/shrubs.ts`. Only for looks |
 | `clear` | `{hole: metres}`: keeps tree crowns that far off the opening drive |
 | `min_tree` | Shortest tree planted, 2.5 m unless given |
 | `teeNames` | Names of the tee sets, longest first. Any number; every hole needs that many tees |

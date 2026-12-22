@@ -1,0 +1,10 @@
+{
+  "id": "sandia",
+  "name": "Sandia Golf Club",
+  "place": "Pueblo of Sandia, New Mexico",
+  "blurb": "Eighteen holes of desert round the Sandia Resort, with waterfalls at the last and cart tunnels under the roads.",
+  "holes": 18,
+  "par": 72,
+  "yards": 7710,
+  "order": 3
+}

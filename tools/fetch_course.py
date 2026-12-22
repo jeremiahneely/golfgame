@@ -176,7 +176,30 @@ for r in ways:
             if q.geom_type != 'LineString' or q.length < 3 or not keep('path', q.buffer(3)): continue
             cart = r['class'] in ('path', 'footway', 'cycleway', 'track', 'service') and q.intersection(property_).length > .5 * q.length
             paths.append(dict(line=[[round(a, 2), round(b, 2)] for a, b in q.simplify(.15).coords], width=2.4 if cart else WIDTH[r['class']], kind='cart' if cart else 'road'))
+if COURSE.get('lots'):  # mapped car parks, laid as side-by-side strips of asphalt
+    for r in some(table('lots', 'base', 'infrastructure', ['class', 'geometry', 'source_tags'], REACH + 100)):
+        if r['class'] != 'parking' or dict(r['source_tags'] or []).get('parking') == 'multi-storey': continue
+        for p in rings(r):
+            lot = p.intersection(extent).buffer(-4.5); x0, z0, x1, z1 = lot.bounds if not lot.is_empty else (0, 0, 0, 0)
+            for z in np.arange(z0 + .5, z1, 7.5):
+                row = shapely.LineString([(x0 - 1, z), (x1 + 1, z)]).intersection(lot)
+                for q in getattr(row, 'geoms', [row]):
+                    if q.geom_type == 'LineString' and q.length > 2: paths.append(dict(line=[[round(a, 1), round(b, 1)] for a, b in q.coords], width=10, kind='road'))
+# A road that a deck carries is not painted on the ground underneath.
+carried = shapely.union_all([shapely.LineString(place(d['line'])).buffer(d['width'] / 2, cap_style='flat') for d in COURSE.get('decks', []) if d['kind'] == 'road'])
+if not carried.is_empty:
+    cut = [(p, shapely.LineString(p['line']).difference(carried)) if p['kind'] == 'road' else (p, shapely.LineString(p['line'])) for p in paths]
+    paths = [{**p, 'line': [[round(a, 2), round(b, 2)] for a, b in q.coords]} for p, g in cut for q in getattr(g, 'geoms', [g]) if q.geom_type == 'LineString' and q.length > 1]
 for p in COURSE.get('paths', []): paths.append(dict(line=[[round(a, 2), round(b, 2)] for a, b in place(p['line'])], width=p.get('width', 2.4), kind=p.get('kind', 'cart')))
+if COURSE.get('paths_in'):  # a cart stops at the out-of-bounds edge, so the edge steps round any cart path that leaves the property
+    verge = shapely.union_all([shapely.LineString(p['line']).buffer(10) for p in paths if p['kind'] == 'cart'])
+    joined = property_.union(verge).intersection(extent); joined = max(getattr(joined, 'geoms', [joined]), key=lambda p: p.area).simplify(.5)
+    edge = list(joined.exterior.coords)[:-1]
+    for ring in joined.interiors:  # land the paths ring stays out: the one outline runs in to it along a slit of no width, round it and back
+        if shapely.Polygon(ring).area < 2000: continue
+        hole = list(ring.coords)[:-1]; i, j = min(((i, j) for i in range(len(edge)) for j in range(len(hole))), key=lambda k: math.dist(edge[k[0]], hole[k[1]]))
+        edge = edge[:i + 1] + hole[j:] + hole[:j + 1] + edge[i:]
+    property_ = shapely.Polygon(edge)
 
 # ---------------------------------------------------------------- holes
 def mapped(kind, at):
@@ -256,7 +279,15 @@ for (z, x), h, radius in zip(spots, tall, sizes):
     x, z, r = clear_of_drives(x, z, min(radius, 7))
     kind = config.species(x, z, h, r, solid) if hasattr(config, 'species') else int(solid > .62)
     if kind is not None: trees.append([round(x, 1), round(z, 1), round(h, 1), round(r, 1), kind])
-trees += [list(t) for t in COURSE.get('trees', [])]
+# Trees a course lists itself may come from a photograph, so keep them off the grass, the paths and the roofs.
+taken = shapely.union_all([s_['poly'].buffer(1) for k in ('green', 'tee', 'bunker') for s_ in shapes[k]] + [shapely.Polygon(p['outline']) for p in ponds] + [shapely.LineString(p['line']).buffer(p['width'] / 2 + .6) for p in paths if p['width'] != 10]
+                          + [shapely.LineString(place(d['line'])).buffer(d['width'] / 2 + 1, cap_style='flat') for d in COURSE.get('decks', [])] + [shapely.Polygon(place(b['outline'])).buffer(1.5) for b in COURSE.get('buildings', [])] + [roofs])
+shapely.prepare(taken)
+for x, z, h, r, kind in COURSE.get('trees', []):
+    if not window.contains(shapely.Point(x, z)) or shapely.contains_xy(taken, x, z): continue
+    x, z, r = clear_of_drives(x, z, r); trees.append([round(x, 1), round(z, 1), h, round(r, 1), kind])
+
+shrubs = [list(t) for t in COURSE.get('shrubs', []) if window.contains(shapely.Point(t[:2])) and not shapely.contains_xy(taken, *t[:2])]
 
 # ---------------------------------------------------------------- horizon
 RINGS, SPOKES, R0, R1 = 96, 360, round(min(EXTENT[1] - EXTENT[0], EXTENT[3] - EXTENT[2]) * .4), 45000
@@ -404,7 +435,7 @@ data = dict(
     horizon=dict(rings=RINGS, spokes=SPOKES, r0=R0, r1=R1, x=cx, z=cz, scale=.1),
     cover=dict(x=EXTENT[0], z=EXTENT[2], nx=kx.shape[1], nz=kx.shape[0], cell=COVER),
     greens=out_shapes('green'), fairways=out_shapes('fairway'), bunkers=out_shapes('bunker'), tees=out_shapes('tee'),
-    water=ponds, washes=washes, straw=loops('straw'), waste=loops('waste'), paths=paths, buildings=buildings, decks=decks, trees=trees, town=town,
+    water=ponds, washes=washes, straw=loops('straw'), waste=loops('waste'), paths=paths, buildings=buildings, decks=decks, trees=trees, town=town, **({'shrubs': shrubs} if shrubs else {}),
     **{k: COURSE[k] for k in ('teeNames', 'species', 'treeSets', 'look', 'stimp', 'opening') if k in COURSE},
     credits=COURSE.get('credits', 'Elevation and trees: USGS 3DEP. Course outlines, paths and buildings: © OpenStreetMap contributors, Overture Maps Foundation. Turf: contains modified Copernicus Sentinel data 2025-2026. Horizon: Terrain Tiles, AWS.'),
 )

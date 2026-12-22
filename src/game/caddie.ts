@@ -164,7 +164,8 @@ export class Caddie {
         const worth = [-2.5, 0, 2.5].reduce((n, miss) => n + this.safety(plan(line + off + miss), from, lie), 0) - Math.abs(off) * 0.08;
         if (worth > most) { most = worth; best = line + off; }
       }
-      return most > 1.2 ? this.prudent(plan(best), from, lie) : this.wayOut(from, lie, line) ?? this.prudent(plan(best), from, lie);
+      const usual = plan(best);
+      return this.prudent(most > 1.2 && !this.clips(usual, from, lie) ? usual : this.wayOut(from, lie, line) ?? usual, from, lie);
     }
     const base = { aim, shape: 0, power: 1, pace: Math.max(1, dist * 1.08) };
     if (lie.surface === 'green' || (lie.surface === 'fringe' && dist < 14)) return { ...base, club: PUTTER, type: SHOT_TYPES[0] };
@@ -180,13 +181,26 @@ export class Caddie {
     let pick = CLUBS[0], gap = Infinity;
     for (const c of CLUBS) {
       if (c === PUTTER) continue;
-      const g = Math.abs(this.stockCarry(c, SHOT_TYPES[0], 1, lie) - dist);
+      const g = Math.abs(this.stockCarry(c, SHOT_TYPES[0], 1, lie) + (c.loft < 25 ? 15 : 0) - dist);  // the long clubs run on
       if (g < gap) { gap = g; pick = c; }
     }
     const straight: Decision = { ...base, club: pick, type: SHOT_TYPES[0] };
-    if (!this.safety(straight, from, lie)) { const out = this.wayOut(from, lie, aim); if (out) return out; }
     if (pick.id === 'lw') return fit(pick, SHOT_TYPES[0], Math.min(dist, this.stockCarry(pick, SHOT_TYPES[0], 1, lie)));
-    return dist > 200 ? this.prudent(straight, from, lie) : straight;
+    const d = this.safety(straight, from, lie) ? straight : this.wayOut(from, lie, aim) ?? straight;
+    return dist > 200 ? this.prudent(d, from, lie) : d;
+  }
+
+  /** True when half of a player's ordinary swings would catch a tree on the way out, though a perfect one slips past. */
+  private clips(d: Decision, from: Spot, lie: Lie): boolean {
+    let hits = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const sim = new BallSim(this.course, this.still, seed); let hit = false;
+      sim.place(from.x, from.z, from.y); sim.onEvent = (e) => { hit ||= e.kind === 'tree'; };
+      this.strike(sim, d, from, lie, this.naturalError(d, from, lie, rng(seed * 977 + 3), 1));
+      while (sim.moving && !hit && !sim.firstLanding && Math.hypot(sim.pos.x - from.x, sim.pos.z - from.z) < 130) sim.advance(1 / 30);
+      if (hit) hits++;
+    }
+    return hits >= 3;
   }
 
   /** The shot itself, or a shorter one when it finds water at least as often as not. */
