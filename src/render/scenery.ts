@@ -1,7 +1,8 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, Vector4,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, Vector4,
 } from 'three';
 import type { Course } from '../course/course';
+import type { CourseData } from '../course/data';
 import { rng } from '../physics/types';
 import type { Assets } from './assets';
 import { GROUND_GLSL, type GroundUniforms } from './ground';
@@ -23,13 +24,17 @@ export function createHorizon(assets: Assets, uniforms: GroundUniforms, course: 
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(pos, 3)); g.setIndex(index); g.computeVertexNormals();
+  // Beside the sea the land differs from spot to spot: beach, wood, farmland and town, and otherwise links.
+  const kinds = course.data.lie, lie = new Uint8Array(rings * (spokes + 1) * 4);
+  if (kinds) for (let i = 0, k = 0; i < rings; i++) for (let j = 0; j <= spokes; j++, k += 4) { const v = +kinds[i * spokes + (j % spokes)]; if (v) lie[k + v - 1] = 255; }
+  g.setAttribute('aLie', new BufferAttribute(lie, 4, true));
   const m = new MeshStandardMaterial({ roughness: 1, side: DoubleSide });
   const h = course.heights;
   const window4 = new Vector4(h.minX + 0.6, h.minZ + 0.6, h.minX + (h.nx - 1) * h.cell - 0.6, h.minZ + (h.nz - 1) * h.cell - 0.6);
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, uHeading: { value: course.data.heading / 360 }, uBare: { value: course.data.look?.bareEdge ? 1 : 0 }, uGrassland: { value: course.data.look?.region === 'prairie' ? 1 : 0 } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; uniform vec4 uWindow; uniform sampler2D uSky; uniform float uHeading, uBare, uGrassland;\n${GROUND_GLSL}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLie; varying vec4 vLie; varying vec3 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position; vLie = aLie;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; varying vec4 vLie; uniform vec4 uWindow; uniform sampler2D uSky; uniform float uHeading, uBare, uGrassland;\n${GROUND_GLSL}`)
       .replace('#include <map_fragment>', /* glsl */`
 vec2 p = vLand.xz;
 if (all(greaterThan(p, uWindow.xy)) && all(lessThan(p, uWindow.zw))) discard;
@@ -52,9 +57,18 @@ if (uGrassland > 0.5) {
   crop = mix(crop, lin(62., 72., 42.), smoothstep(0.478, 0.488, max(f.x, f.y)) * 0.8 * smoothstep(0.3, 0.6, n2.g));
   c = mix(prairieColor(0.8, n1, n2, n4), crop, smoothstep(700.0, 1300.0, r));
 }
+if (uLinks > 0.5) {
+  // Fife: small fields of barley, stubble and grass between hedges, dark woods, and slate roofs in the town.
+  vec2 field = mat2(0.88, 0.47, -0.47, 0.88) * p / vec2(310.0, 230.0) + (n3.rg - 0.5) * 0.5, f = abs(fract(field) - 0.5), id = floor(field); float pick = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
+  vec3 crop = pick < 0.3 ? lin(190., 170., 108.) : pick < 0.62 ? lin(98., 122., 58.) : pick < 0.82 ? lin(120., 134., 72.) : lin(140., 118., 88.);
+  crop = mix(crop, lin(54., 66., 40.), smoothstep(0.465, 0.485, max(f.x, f.y)) * 0.85);
+  vec3 grass = mix(turf, lin(168., 156., 104.), smoothstep(0.35, 0.7, n2.b * 0.6 + n1.g * 0.4) * 0.6);
+  c = mix(grass, mix(lin(206., 190., 154.), lin(222., 208., 176.), n1.r), smoothstep(0.35, 0.65, vLie.x));
+  c = mix(c, wood * 0.75, smoothstep(0.35, 0.65, vLie.y)); c = mix(c, crop, smoothstep(0.35, 0.65, vLie.z)); c = mix(c, mix(lin(96., 104., 72.), lin(122., 118., 110.), n4.g), smoothstep(0.35, 0.65, vLie.w));
+}
 float up = vLand.y;
 float steep = 1.0 - smoothstep(0.62, 0.86, normalize(vNormal * mat3(viewMatrix)).y + (n2.g - 0.5) * 0.2);
-c = mix(c, mix(rock, wood, smoothstep(0.35, 0.7, n2.r + (n1.a - 0.5) * 0.7)), smoothstep(260.0, 520.0, up));
+if (uLinks < 0.5) c = mix(c, mix(rock, wood, smoothstep(0.35, 0.7, n2.r + (n1.a - 0.5) * 0.7)), smoothstep(260.0, 520.0, up));
 c = mix(c, wood, smoothstep(850.0, 1250.0, up + (n2.b - 0.5) * 500.0) * 0.85);
 c = mix(c, rock, steep * smoothstep(330.0, 600.0, up));
 diffuseColor.rgb = c * (0.82 + 0.36 * n4.r);`)
@@ -73,35 +87,58 @@ gl_FragColor.rgb = mix(gl_FragColor.rgb, air * 0.92, haze);`);
 
 /** Painted boards, brick and stone. */
 const BOARDS = [0xe6e2d8, 0xd2cdbf, 0xa8745a, 0xb9b8ac, 0xc9bda2, 0x94625a];
+const SANDSTONE = [0xb5a98f, 0xa89c85, 0xc2b699, 0x9b9180, 0xd6cfbd, 0xe2ddd0];
 const STUCCO = [0xcbb391, 0xc2a27c, 0xd6c6a8, 0xb8946f, 0xd9cdb8, 0xc7ab8c];
 
 /** The neighbourhood, from mapped building footprints. */
-export function createTown(assets: Assets, course: Course): InstancedMesh {
-  const town = assets.course.data.town;
-  const box = new BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
-  const material = new MeshStandardMaterial({ roughness: 0.95 });
+export function createTown(assets: Assets, course: Course): Group {
+  const links = course.data.look?.region === 'links', group = new Group();
+  const box = links ? cottage() : new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const material = new MeshStandardMaterial({ roughness: 0.95 }); if (links) material.defines = { ...material.defines, PITCHED: '' };
   material.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBox; varying vec3 vSize; varying vec3 vFace;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvBox = position; vFace = normal; vSize = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBox; varying vec3 vSize; varying vec3 vFace;')
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+#ifdef PITCHED
+if (vFace.y > 0.3) diffuseColor.rgb = fract(vSize.x * 7.13 + vSize.z * 3.7) < 0.16 ? vec3(0.30, 0.10, 0.045) : vec3(0.095, 0.105, 0.125) * (0.8 + 0.6 * fract(vSize.y * 9.1)); else
+#endif
 if (vFace.y > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.38, 0.33), 0.7);
 else {
   // Windows and a shadow line under the parapet.
   float along = abs(vFace.x) > 0.5 ? vBox.z * vSize.z : vBox.x * vSize.x;
   vec2 cell = vec2(fract(along / 3.4 + 0.5), fract(vBox.y * vSize.y / 3.1));
-  float w = step(0.3, cell.x) * step(cell.x, 0.68) * step(0.32, cell.y) * step(cell.y, 0.72) * step(vBox.y * vSize.y, vSize.y - 0.8);
+  float w = step(0.3, cell.x) * step(cell.x, 0.68) * step(0.32, cell.y) * step(cell.y, 0.72) * step(vBox.y * vSize.y, vSize.y * ${links ? EAVES.toFixed(2) : '1.0'} - 0.8);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.085, 0.1), w * 0.85);
 }`);
   };
-  const mesh = new InstancedMesh(box, material, town.length);
   const h = course.heights, inside = (x: number, z: number) => x > h.minX && z > h.minZ && x < h.minX + (h.nx - 1) * h.cell && z < h.minZ + (h.nz - 1) * h.cell;
-  const random = rng(5), walls = course.data.look?.region === 'prairie' ? BOARDS : STUCCO, q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
+  const random = rng(5), walls = links ? SANDSTONE : course.data.look?.region === 'prairie' ? BOARDS : STUCCO, q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
+  // A large town is kept in blocks, so that streets out of view cost nothing.
+  const blocks = new Map<string, CourseData['town']>(), size = links ? 420 : Infinity;
+  for (const b of course.data.town) { const k = `${Math.floor(b[0] / size)},${Math.floor(b[1] / size)}`, l = blocks.get(k); if (l) l.push(b); else blocks.set(k, [b]); }
+  for (const town of blocks.values()) {
+  const mesh = new InstancedMesh(box, material, town.length); group.add(mesh);
   town.forEach(([x, z, y, length, width, angle, height], i) => {
-    m.compose(new Vector3(x, (inside(x, z) ? course.height(x, z) : y) - 1.5, z), q.setFromAxisAngle(up, -angle), new Vector3(length, height + 1.5, width));
+    m.compose(new Vector3(x, (inside(x, z) ? course.height(x, z) : y) - 1.5, z), q.setFromAxisAngle(up, -(links && width > length ? angle + Math.PI / 2 : angle)), links && width > length ? new Vector3(width, height + 1.5, length) : new Vector3(length, height + 1.5, width));
     mesh.setMatrixAt(i, m);
     mesh.setColorAt(i, c.set(walls[(random() * walls.length) | 0]).multiplyScalar(0.8 + 0.3 * random()));
   });
-  mesh.frustumCulled = false;
-  return mesh;
+  if (links) mesh.computeBoundingSphere(); else mesh.frustumCulled = false;
+  }
+  return group;
+}
+
+/** Where the walls of a town house end and its roof begins, as a share of its height. */
+const EAVES = 0.7;
+/** A house a metre each way with a pitched roof, its ridge along x. */
+function cottage(): BufferGeometry {
+  const pos: number[] = [], nor: number[] = [], h = 0.5, slope = Math.hypot(h, 1 - EAVES), ny = h / slope, nz = (1 - EAVES) / slope;
+  const face = (n: number[], ...p: number[][]) => { for (let i = 1; i + 1 < p.length; i++) for (const q of [p[0], p[i], p[i + 1]]) { pos.push(...q); nor.push(...n); } };
+  for (const s of [1, -1]) {
+    face([0, 0, s], [-h * s, 0, h * s], [h * s, 0, h * s], [h * s, EAVES, h * s], [-h * s, EAVES, h * s]);
+    face([s, 0, 0], [h * s, 0, h * s], [h * s, 0, -h * s], [h * s, EAVES, -h * s], [h * s, 1, 0], [h * s, EAVES, h * s]);
+    face([0, ny, nz * s], [-h * s, EAVES, h * s], [h * s, EAVES, h * s], [h * s, 1, 0], [-h * s, 1, 0]);
+  }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); return g;
 }

@@ -17,6 +17,8 @@ uniform sampler2D uFieldA, uNoise;
 // Layer 0: tee, dry grass, needles, tree shade. Layer 1: desert, path, tarmac, height of prairie grass.
 uniform highp sampler2DArray uFieldB;
 uniform vec4 uArea;
+// 1 on a links: paler sand, and fescue in place of prairie.
+uniform float uLinks;
 vec2 fieldUv(vec2 p) { return (p - uArea.xy) * uArea.zw; }
 struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie; };
 vec3 lin(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
@@ -27,6 +29,7 @@ vec3 prairieColor(float deep, vec4 n1, vec4 n2, vec4 n3) {
   vec3 c = mix(lin(104., 116., 56.), lin(164., 146., 88.), smoothstep(0.34, 0.66, n1.r * 0.45 + n2.b * 0.55));
   c = mix(c, lin(146., 98., 66.), smoothstep(0.5, 0.74, n2.r * 0.6 + n1.a * 0.4) * 0.6);
   c = mix(c, lin(88., 106., 52.), smoothstep(0.75, 1.15, deep + (n2.g - 0.5) * 0.3) * 0.65);
+  c = mix(c, mix(lin(126., 128., 70.), lin(186., 170., 116.), smoothstep(0.3, 0.7, n1.r * 0.4 + n2.b * 0.6)), uLinks * 0.8);
   return c * (0.82 + 0.36 * n3.r);
 }
 Turf turfAt(vec2 p) {
@@ -61,7 +64,7 @@ Turf turfAt(vec2 p) {
   vec3 teeC = mix(lin(72., 95., 45.), lin(90., 113., 57.), 0.4 + 0.12 * cutA + macro * 0.6);
 
   t.short_ = max(max(fair, fringe), t.tee);
-  t.path *= 1.0 - max(max(t.short_, t.green), t.sand); t.waste *= 1.0 - max(max(t.short_, t.green), t.path);
+  t.path *= 1.0 - max(max(t.short_ * (1.0 - t.tarmac * uLinks), t.green), t.sand); t.waste *= 1.0 - max(max(t.short_, t.green), t.path);
   t.dry *= (1.0 - max(t.short_, t.green)) * (1.0 - t.waste) * (1.0 - t.path);
   vec3 c = mix(rough, lin(176., 158., 112.) * (0.85 + 0.4 * n2.b), t.dry);
   c = mix(c, fairway, fair);
@@ -70,7 +73,7 @@ Turf turfAt(vec2 p) {
   c = mix(c, green, t.green);
   t.duff *= 1.0 - max(t.short_, t.green);
   vec3 dirt = mix(lin(176., 150., 118.), lin(203., 178., 144.), clamp(0.5 + macro * 1.3, 0.0, 1.0));
-  c = mix(c, dirt, t.waste);
+  c = mix(c, mix(dirt, mix(lin(206., 190., 154.), lin(222., 208., 176.), n2.r), uLinks), t.waste);
   c = mix(c, mix(lin(168., 158., 142.) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
   t.duff *= 1.0 - max(t.path, t.waste * 0.6);
   t.nap = vec2(0.0, 1.0) * (stripe * 2.0 - 1.0) * 0.8 + vec2(0.574, -0.819) * smoothstep(-0.15, 0.15, weave) * 0.45;
@@ -115,7 +118,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uNoise: { value: noiseTexture() },
     uArea: { value: new Vector4(h.minX - h.cell / 2, h.minZ - h.cell / 2, sx, sz) },
     uPin: { value: new Vector2(course.pin.x, course.pin.z) },
-    uPlain: { value: 0 },
+    uPlain: { value: 0 }, uLinks: { value: course.data.look?.region === 'links' ? 1 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
   };
 }
@@ -180,7 +183,7 @@ export function terrainMaterial(assets: Assets, uniforms: GroundUniforms, lean =
 varying vec3 vGround;
 uniform sampler2D uMown, uMownN, uRough, uRoughN, uSand, uSandN, uEarth;
 uniform vec3 uSandColor;
-uniform vec2 uPin; uniform float uGrid, uPlain;
+uniform vec2 uPin; uniform float uGrid, uPlain, uRevet;
 vec2 gX, gY; float gMip;
 #ifdef LEAN
 // On a phone each spot reads only the textures it shows, once each. The mip level leans toward the sharp side of the
@@ -203,6 +206,9 @@ float dist = length(vViewPosition);
 float mid = smoothstep(6.0, 30.0, dist), far = smoothstep(30.0, 110.0, dist);
 gX = dFdx(p); gY = dFdy(p); float wideAt = max(max(length(gX), length(gY)), 1e-6), thinAt = max(abs(gX.x * gY.y - gX.y * gY.x) / wideAt, wideAt / 8.0); gMip = mix(log2(wideAt), log2(thinAt), 0.4);
 vec4 fa = texture2D(uFieldA, fieldUv(p)); vec2 fall = vec2(dFdx(fa.b), dFdy(fa.b));
+// The upright face of a revetted bunker is stacked turf, not sand.
+float wall = uRevet * smoothstep(-0.3, -0.05, fa.b) * smoothstep(1.35, 0.95, fa.b) * smoothstep(0.9, 0.74, (normalize(vNormal) * mat3(viewMatrix)).y);
+turf.sand *= 1.0 - wall;
 mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
 float trim = max(turf.short_, turf.green), bare = max(turf.waste, turf.path), loose = max(turf.sand, turf.waste);
 // The reflection in a pond is small and rippled, so it goes without the fine detail.
@@ -248,6 +254,12 @@ furrow = fa.b * 118.0 + read(uNoise, p, 5.0).r * 14.0; raked = turf.sand * smoot
 sandC *= 1.0 + 0.045 * sin(furrow) * (1.0 - mid) * raked;
 sandC *= 0.92 + 0.16 * read(uNoise, p, 3.1).a;
 c = mix(c, sandC, turf.sand);
+}
+if (WHEN(wall > 0.0)) {
+  // Sods as thick as a hand, each fringed with grass over a dark joint.
+  float row = vGround.y / 0.085 + (t2.r - 0.5) * 0.7, at = fract(row), id = fract(sin(floor(row) * 12.9898) * 43758.5453), plain = smoothstep(0.02, 0.09, fwidth(row) * 0.12);
+  vec3 sod = mix(lin(84., 82., 48.), lin(116., 122., 62.), 0.35 * id + 0.65 * t1.r) * mix(mix(0.42, 1.18, smoothstep(0.05, 0.5, at)), 0.88, plain);
+  c = mix(c, sod, wall);
 }
 // Divots, craters, footprints and ruts: earth laid bare, turf pressed flat, old scars, and shade in the hollows.
 if (marked) {

@@ -10,6 +10,10 @@ export interface HoleData {
   green: number; tees: Point[]; name?: string;
   /** The way the hole is meant to be played, between the tees and the green. */
   line: Point[];
+  /** This hole's own part of a green it shares with another. */
+  at?: Point;
+  /** Colour of the cloth on this hole, as #rrggbb. */
+  flag?: string;
 }
 
 /** `eaves` and `ridge` are heights above `base`. A flat roof stops at the eaves and has a parapet. */
@@ -42,7 +46,7 @@ export interface PracticeData {
 export interface PathData { line: Point[]; width: number; kind: 'cart' | 'dirt' | 'road' }
 /** What a region looks like. Everything left out is New Mexico. */
 export interface Look {
-  region?: 'desert' | 'woods' | 'prairie';
+  region?: 'desert' | 'woods' | 'prairie' | 'links';
   /** Sand in the bunkers, as #rrggbb. */
   sand?: string;
   /** False where the banks and far corners stay green. */
@@ -56,6 +60,8 @@ export interface Look {
   bareEdge?: boolean;
   /** Species ids for trees beyond the surveyed ground. */
   farTrees?: string[];
+  /** True where bunkers have upright faces of stacked turf. */
+  revetted?: boolean;
 }
 
 /** A course as written by tools/fetch_course.py, in metres in one frame that every hole shares. */
@@ -73,6 +79,10 @@ export interface CourseData {
   latitude: number; longitude: number;
   grid: { x: number; z: number; nx: number; nz: number; cell: number; scale: number };
   horizon: { rings: number; spokes: number; r0: number; r1: number; x: number; z: number; scale: number };
+  /** Height of high water, on a course beside the sea. */
+  sea?: number;
+  /** What each spot of the horizon is, ring by ring: 0 grass, 1 beach, 2 wood, 3 farmland, 4 town. */
+  lie?: string;
   /** Coarse map of how green the ground is, 0 bare to 255 watered turf. */
   cover: { x: number; z: number; nx: number; nz: number; cell: number };
   /** Height of tall prairie grass, in steps of `scale` metres; only where a course has any. */

@@ -212,7 +212,11 @@ for number, h in enumerate(HOLES, 1):
     at = [mapped('tee', t) for t in place(h['tees'])]
     tees = [shapes['tee'][i]['poly'].centroid if at.count(i) == 1 else shapely.Point(t) for i, t in zip(at, place(h['tees']))]
     assert all(property_.contains(t) for t in tees)
-    holes.append(dict(number=number, par=h['par'], index=h['index'], green=mapped('green', place([h['green']])[0]), tees=[[round(t.x, 2), round(t.y, 2)] for t in tees], line=[[round(a, 1), round(b, 1)] for a, b in place(h['line'])] if h['line'] else [], **({'name': h['name']} if 'name' in h else {})))
+    own = mapped('green', place([h['green']])[0])
+    holes.append(dict(number=number, par=h['par'], index=h['index'], green=own, tees=[[round(t.x, 2), round(t.y, 2)] for t in tees], line=[[round(a, 1), round(b, 1)] for a, b in place(h['line'])] if h['line'] else [], **{k: h[k] for k in ('name', 'flag') if k in h}))
+# Two holes on one green each keep to their own part of it.
+for h, given in zip(holes, HOLES):
+    if sum(o['green'] == h['green'] for o in holes) > 1 and COURSE.get('lonlat') is None and any(o is not given and o['green'] != given['green'] for o, p in zip(HOLES, holes) if p['green'] == h['green']): h['at'] = [round(v, 1) for v in given['green']]
 
 # ---------------------------------------------------------------- practice
 def practice(plan):
@@ -270,7 +274,10 @@ def cloud(EPT):
     with ThreadPoolExecutor(16) as ex: P = np.concatenate(list(ex.map(read, keys)))
     P[:, 0], P[:, 1] = MERC.transform(P[:, 0], P[:, 1], direction='INVERSE')
     return P
-P = np.concatenate([cached(f'cloud{i or ""}-{W:.0f}-{S:.0f}-{E:.0f}-{N:.0f}', lambda: cloud(u)) for i, u in enumerate(COURSE['ept'])])
+if hasattr(config, 'cloud'):  # a course may bring its own survey, told which spots are under a mapped roof
+    under = shapely.union_all([p for r in houses for p in rings(r) if p.intersects(extent.buffer(60))]); shapely.prepare(under)
+    P = config.cloud(W, S, E, N, lambda e, n: shapely.contains_xy(under, *to_hole(e, n)))
+else: P = np.concatenate([cached(f'cloud{i or ""}-{W:.0f}-{S:.0f}-{E:.0f}-{N:.0f}', lambda: cloud(u)) for i, u in enumerate(COURSE['ept'])])
 above = P[:, 2] - ground(P[:, 0], P[:, 1])
 px_, pz_ = to_hole(P[:, 0], P[:, 1])
 ok = (P[:, 3] != 7) & (above < 32) & (px_ > EXTENT[0]) & (px_ < EXTENT[1]) & (pz_ > EXTENT[2]) & (pz_ < EXTENT[3])
@@ -324,7 +331,7 @@ for x, z, h, r, kind in COURSE.get('trees', []):
 shrubs = [list(t) for t in [*COURSE.get('shrubs', []), *thickets] if window.contains(shapely.Point(t[:2])) and not shapely.contains_xy(taken, *t[:2])]
 
 # ---------------------------------------------------------------- horizon
-RINGS, SPOKES, R0, R1 = 96, 360, round(min(EXTENT[1] - EXTENT[0], EXTENT[3] - EXTENT[2]) * .4), 45000
+RINGS, SPOKES, R0, R1 = COURSE.get('rings', 96), 360, round(min(EXTENT[1] - EXTENT[0], EXTENT[3] - EXTENT[2]) * .4), 45000
 def tile(z, x, y):
     def load(): return np.array(Image.open(io.BytesIO(fetch(TILES % (z, x, y)))).convert('RGB')).astype(np.float32)
     a = cached(f't{z}-{x}-{y}', load)
@@ -345,6 +352,19 @@ far = np.zeros_like(hx)
 for lo_, hi_, zoom in ((0, 2500, 14), (2500, 12000, 12), (12000, 1e9, 10)):
     m = (rad >= lo_) & (rad < hi_)
     far[m] = terrain(he[m], hn[m], zoom)
+if hasattr(config, 'around'): near_ = config.around(he, hn); far = np.where(np.isnan(near_), far, near_)
+lie = ''
+if 'sea' in COURSE:
+    # What each spot of the horizon is: 0 grass, 1 beach, 2 wood, 3 farmland, 4 town. The sea is drawn over whatever lies below it.
+    from rasterio.features import rasterize
+    cover_ = some(table('cover', 'base', 'land', ['class', 'geometry', 'source_tags'], 3000)); at_ = from_origin(CX - 3000, CZ - 3000, 10, -10)
+    def spread(polys): return rasterize([p for p in polys if not p.is_empty] or [shapely.Point(1e7, 1e7).buffer(1)], (600, 600), transform=at_, all_touched=True).astype(bool)
+    built_ = nd.gaussian_filter(spread([p for r in houses for p in rings(r)]).astype(np.float32), 3) > .16
+    kinds = np.full((600, 600), 3); kinds[spread([p.buffer(30) for r in land if r['class'] == 'golf_course' for p in rings(r)])] = 0; kinds[built_] = 4
+    kinds[spread([p for r in cover_ if r['class'] in ('wood', 'forest') for p in rings(r)])] = 2; kinds[spread([p for r in cover_ if r['class'] == 'beach' for p in rings(r)])] = 1
+    i, j = ((hz - CZ) / 10 + 300).astype(int), ((hx - CX) / 10 + 300).astype(int); known_ = (i >= 0) & (i < 600) & (j >= 0) & (j < 600)
+    spot = np.full(hx.shape, 3); spot[known_] = kinds[i[known_], j[known_]]; spot[(far < COURSE['sea'] + 1.6) & (spot != 1) & (rad[:, None] < 5000)] = 1
+    lie = ''.join(map(str, spot.ravel())); far = np.where(far < COURSE['sea'] + .15, COURSE['sea'] - 4, far)
 far -= base + rad[:, None] ** 2 / (2 * 6371000 * 1.16)  # curvature less refraction
 
 # ---------------------------------------------------------------- turf
@@ -446,13 +466,16 @@ for p, h, was_mapped in found:
     if near:
         size = measure(p); eaves, ridge, even = size or (min(h, 3.2) if h < 6 else h - 1.5, h + .6, p.area > 500); tint = roof_colour(p)
         on = extent.contains(c); foot = np.array(p.exterior.coords); base_ = float(ground(*to_utm(*foot.T)).min()) - base if on else float(terrain(np.array([e]), np.array([n]), 14)[0]) - base
-        if size and ridge < 2.2: continue
+        if (size or COURSE.get('strict')) and (not size or ridge < 2.2): continue  # not there when the survey was flown
         ridge = min(ridge, eaves + .55 * shapely.maximum_inscribed_circle(p).length)  # a tree over the roof can read as a tall ridge
         flat = even or ridge - eaves < .9
         buildings.append(dict(outline=outline(p), base=round(base_, 2), eaves=round(ridge if flat else eaves, 2), roof='flat' if flat else 'hip', ridge=round(ridge, 2), kind='house' if was_mapped else 'shed', **({'roofColour': tint} if tint else {})))
     elif box.area >= 40:
         y = terrain(np.array([e]), np.array([n]), 14)[0] - base
         town.append([round(float(c.x), 1), round(float(c.y), 1), round(float(y), 1), round(float(la), 1), round(float(lb), 1), round(math.atan2(a[1], a[0]), 3), round(float(h), 1)])
+for spot_, coat in COURSE.get('paint', {}).items():
+    near_, hit = min((shapely.Polygon(b['outline']).distance(shapely.Point(spot_)), i) for i, b in enumerate(buildings)); assert near_ < 15, ('no building at', spot_)
+    buildings[hit].update(coat)
 for b in COURSE.get('buildings', []): buildings.append({**b, 'outline': [[round(x, 2), round(z, 2)] for x, z in place(b['outline'])]})
 def line(points): return [[round(x, 2), round(z, 2)] for x, z in place(points)]
 decks = [{**d, 'line': line(d['line']), **({'passage': {**d['passage'], 'line': line(d['passage']['line'])}} if 'passage' in d else {})} for d in COURSE.get('decks', [])]
@@ -472,6 +495,7 @@ data = dict(
     practice=practice(COURSE['practice']), water=ponds, washes=washes, straw=loops('straw'), waste=loops('waste'), paths=paths, buildings=buildings, decks=decks, trees=trees, town=town, **({'shrubs': shrubs} if shrubs else {}),
     **({'prairie': dict(x=EXTENT[0], z=EXTENT[2], nx=prairie.shape[1], nz=prairie.shape[0], cell=TALL_CELL, scale=round(TALL / 255, 5))} if prairie is not None else {}),
     **{k: COURSE[k] for k in ('teeNames', 'species', 'treeSets', 'look', 'stimp', 'opening', 'windFrom') if k in COURSE},
+    **({'lie': lie, 'sea': round(COURSE['sea'] - base, 2)} if lie else {}),
     credits=COURSE.get('credits', 'Elevation and trees: USGS 3DEP. Course outlines, paths and buildings: © OpenStreetMap contributors, Overture Maps Foundation. Turf: contains modified Copernicus Sentinel data 2025-2026. Horizon: Terrain Tiles, AWS.'),
 )
 OUT.mkdir(parents=True, exist_ok=True)

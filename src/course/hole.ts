@@ -12,7 +12,9 @@ export class Hole {
   /** Its own name, on courses that give their holes one. */
   readonly name?: string;
   readonly outline: readonly Point[];
-  /** Middle of the green. */
+  /** Colour of its flag, where the course does not use one for all. */
+  readonly flag?: string;
+  /** Middle of the green, or of the hole's own part of a shared one. */
   readonly centre: Spot;
   readonly tees: Tee[];
   /** From the back tee to the middle of the green. */
@@ -20,11 +22,14 @@ export class Hole {
   /** Distance along the line at each of its points. */
   private readonly along: number[] = [0];
   private cut: Pin[] | null = null;
+  /** The other hole's part of the green. */
+  private readonly rivals: readonly Point[];
 
   /** `pins` fixes where the flag stands, where nobody cuts a new hole for it. */
   constructor(private readonly course: Course, data: HoleData, outline: readonly Point[], pins?: Pin[]) {
     if (pins) this.cut = pins;
-    this.number = data.number; this.par = data.par; this.index = data.index; this.name = data.name; this.outline = outline; this.centre = centroid(outline);
+    this.number = data.number; this.par = data.par; this.index = data.index; this.name = data.name; this.outline = outline; this.flag = data.flag; this.centre = data.at ? { x: data.at[0], z: data.at[1] } : centroid(outline);
+    this.rivals = data.at ? course.data.holes.filter((h) => h.green === data.green && h.number !== data.number && h.at).map((h) => h.at!) : [];
     const names = course.data.teeNames ?? TEES;
     this.tees = data.tees.map(([x, z], i) => ({ id: names[i].toLowerCase(), name: names[i], x, z }));
     this.line = [this.tees[0], ...data.line.map(([x, z]) => ({ x, z })), this.centre];
@@ -76,7 +81,7 @@ export class Hole {
     const fx = (c.x - from.x) / d, fz = (c.z - from.z) / d;
     const spots: { x: number; z: number; right: number; on: number; slope: number }[] = [];
     for (let x = c.x - 18; x <= c.x + 18; x += 0.5) for (let z = c.z - 18; z <= c.z + 18; z += 0.5) {
-      if (signedDistance(edge, x, z) < 3.1) continue;
+      if (signedDistance(edge, x, z) < 3.1 || this.rivals.some(([rx, rz]) => Math.hypot(x - rx, z - rz) < Math.hypot(x - c.x, z - c.z) + 5)) continue;
       let worst = 0;
       for (const [ox, oz] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) {
         this.course.gradient(x + ox, z + oz, g);

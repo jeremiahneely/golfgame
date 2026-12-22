@@ -82,6 +82,8 @@ export class Course implements World {
   /** Distance inside the edge of the golf course. */
   private readonly inside: Grid;
   private readonly pond: Int8Array;
+  /** Which bunker each cell is in or beside, while the ground is being shaped. */
+  private pit: Int16Array | undefined;
   private readonly buckets = new Map<number, TreeCollider[]>();
 
   constructor(asset: CourseAsset) {
@@ -94,11 +96,11 @@ export class Course implements World {
     const grid = () => new Grid(g.x, g.z, this.cell, nx, nz, FINE);
     this.heights = new Grid(g.x, g.z, this.cell, nx, nz);
     this.fields = { green: grid(), fairway: grid(), sand: grid(), water: grid(), tee: grid(), dry: grid(), duff: grid(), waste: grid(), path: grid(), tarmac: grid() };
-    this.pond = new Int8Array(nx * nz).fill(-1);
+    this.pond = new Int8Array(nx * nz).fill(-1); if (d.look?.revetted) this.pit = new Int16Array(nx * nz).fill(-1);
 
     this.inside = new Grid(g.x, g.z, 2, Math.floor(((g.nx - 1) * g.cell) / 2) + 1, Math.floor(((g.nz - 1) * g.cell) / 2) + 1);
     this.bakeFields();
-    this.bakeHeights(survey, asset.cover);
+    this.bakeHeights(survey, asset.cover); this.pit = undefined;
     if (asset.prairie) this.bakePrairie(asset.prairie);
     this.structures = new Structures(d.buildings, d.decks);
     this.plant();
@@ -122,7 +124,7 @@ export class Course implements World {
     const d = this.data, f = this.fields;
     this.rasterise(f.green, d.greens.map((o) => o.outline));
     this.rasterise(f.fairway, d.fairways.map((o) => o.outline));
-    this.rasterise(f.sand, d.bunkers.map((o) => o.outline));
+    this.rasterise(f.sand, d.bunkers.map((o) => o.outline), this.pit);
     this.rasterise(f.tee, d.tees.map((o) => o.outline));
     this.rasterise(f.water, d.water.map((o) => o.outline), this.pond);
     this.rasterise(this.inside, [d.bounds]);
@@ -148,7 +150,7 @@ export class Course implements World {
   }
 
   /** Writes the signed distance to the nearest outline into every cell close to one. */
-  private rasterise(grid: Grid, outlines: readonly (readonly Point[])[], owner?: Int8Array): void {
+  private rasterise(grid: Grid, outlines: readonly (readonly Point[])[], owner?: Int8Array | Int16Array): void {
     const { cell, nx, nz, minX, minZ } = grid;
     const unit = 1 / grid.scale; grid.data.fill(-FAR * unit);
     outlines.forEach((outline, index) => {
@@ -190,7 +192,8 @@ export class Course implements World {
     // How green the ground is comes from photographs taken above it. Outlined desert overrides that.
     const cover = new Grid(d.cover.x, d.cover.z, d.cover.cell, d.cover.nx, d.cover.nz); cover.data.set(green8);
     const bareGround = new Grid(survey.minX, survey.minZ, 2, Math.ceil(((nx - 1) * h.cell) / 2) + 1, Math.ceil(((nz - 1) * h.cell) / 2) + 1); this.rasterise(bareGround, [...d.washes, ...d.waste]);
-    const wildBanks = d.look?.native !== false, { data: waste } = f.waste, path = f.path;
+    // Public roads cross the fairways of a links.
+    const links = d.look?.region === 'links', wildBanks = d.look?.native !== false, { data: waste } = f.waste, path = f.path;
     // Broad patches change slowly, so a coarse grid carries them.
     const patches = (at: (x: number, z: number) => number): Grid => {
       const g = new Grid(h.minX, h.minZ, 3, Math.ceil(((nx - 1) * h.cell) / 3) + 2, Math.ceil(((nz - 1) * h.cell) / 3) + 2);
@@ -203,7 +206,7 @@ export class Course implements World {
     for (let iz = 0, i = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++, i++) {
       const mown = Math.max(near[0][i], near[1][i], near[2][i], near[3][i], near[4][i]) * FINE;
       // Paths stop where the mown ground begins.
-      if (mown > -0.3) path.data[i] = Math.min(path.data[i], (-mown - 0.6) / FINE);
+      if (mown > -0.3 && !(links && f.tarmac.data[i])) path.data[i] = Math.min(path.data[i], (-mown - 0.6) / FINE);
       if (mown > -0.2) continue;
       const x = h.minX + ix * h.cell, z = h.minZ + iz * h.cell;
       const bare = bareGround.bilinear(x, z), lawn = cover.bilinear(x, z) / 255 + 0.22 * small.bilinear(x, z), patch = large.bilinear(x, z);
@@ -216,16 +219,28 @@ export class Course implements World {
       const wild = wildBanks ? smoothstep(0.17, 0.3, steep + 0.12 * small.bilinear(x, z)) * smoothstep(5, 11, -mown) : 0, edge = smoothstep(0.95, 0.6, lawn);
       dry[i] = Math.max(wild, edge, wildBanks ? 0.4 * smoothstep(0.12, 0.42, patch) * smoothstep(4, 12, -mown) : 0) / FINE;
     }
+    const floors = this.pit && this.floors(this.pit);
     for (let i = 0; i < h.data.length; i++) {
       const sand = near[3][i] * FINE, water = pondField[i] * FINE;
       // The survey softens small, sharp features, so give bunkers back their lip.
-      if (sand > -2.5) h.data[i] += 0.1 * Math.exp(-((sand + 0.45) ** 2) / 0.6) - 0.42 * smoothstep(-0.1, 1.6, sand);
+      if (floors && sand > -2.5) {
+        // A wall of stacked turf stands straight up from flat sand. The survey, taken from the air, shows it as a slope.
+        const floor = floors[this.pit![i]] - 0.12, up = h.data[i] + 0.12 * Math.exp(-((sand + 0.5) ** 2) / 0.6);
+        h.data[i] = mix(up, Math.min(up, floor + 0.12 * Math.max(0, h.data[i] - floor)), smoothstep(-0.05, 0.95, sand));
+      } else if (sand > -2.5) h.data[i] += 0.1 * Math.exp(-((sand + 0.45) ** 2) / 0.6) - 0.42 * smoothstep(-0.1, 1.6, sand);
       // It also stops at the water surface: shape a bed, and keep banks above it.
       if (water > -3 && this.pond[i] >= 0) {
         const level = ponds[this.pond[i]].level;
         h.data[i] = water > 0 ? level - 0.08 - 1.5 * smoothstep(0, 5, water) : Math.max(h.data[i], level - 0.08 + 0.3 * smoothstep(0, 1.2, -water));
       }
     }
+  }
+
+  /** Level of the sand in each bunker: a low point of the survey inside it. */
+  private floors(pit: Int16Array): Float32Array {
+    const inside: number[][] = this.data.bunkers.map(() => []), sand = this.fields.sand.data, h = this.heights.data;
+    for (let i = 0; i < pit.length; i++) if (pit[i] >= 0 && sand[i] > 0) inside[pit[i]].push(h[i]);
+    return Float32Array.from(inside, (l) => l.sort((a, b) => a - b)[Math.floor(l.length * 0.12)] ?? 0);
   }
 
   /** Keeps the prairie off everything mown, raked, built or wet, and lets it hang over the edges of bunkers. */
@@ -262,6 +277,7 @@ export class Course implements World {
     if (green > 0) return 'green';
     if (green > -FRINGE) return 'fringe';
     if (f.tee.bilinear(x, z) > 0) return 'tee';
+    if (f.tarmac.bilinear(x, z) > 0.5 && f.path.bilinear(x, z) > 0) return 'path';
     if (f.fairway.bilinear(x, z) > 0) return 'fairway';
     if (f.path.bilinear(x, z) > 0) return 'path';
     if (this.tall(x, z) > 0.28) return 'prairie';

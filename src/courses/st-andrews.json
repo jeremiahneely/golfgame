@@ -1,0 +1,10 @@
+{
+  "id": "st-andrews",
+  "name": "Old Course",
+  "place": "St Andrews, Scotland",
+  "blurb": "Where golf began. Double greens, hidden pot bunkers and the Road Hole, with the old grey town at both ends of the round.",
+  "holes": 18,
+  "par": 72,
+  "yards": 7320,
+  "order": 7
+}
