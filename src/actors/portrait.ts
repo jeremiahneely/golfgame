@@ -1,5 +1,6 @@
 import { BufferAttribute, Color, DoubleSide, MathUtils, MeshPhysicalMaterial, MeshStandardMaterial, Vector2, Vector3, type BufferGeometry } from 'three';
 import type { Body, GolferAssets } from './body';
+import type { Look } from '../people/look';
 import { smooth } from './smooth';
 
 const { smoothstep, clamp } = MathUtils;
@@ -104,9 +105,10 @@ export function aimEyes(body: Body, seconds: number, target: { x: number; y: num
   }
 }
 
-export function portraitMaterials(tex: GolferAssets['tex']) {
+/** Other golfers than the player have a `look`: their own skin, hair and perhaps a beard, on the same pictures. */
+export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
   const hair = new MeshPhysicalMaterial({
-    map: tex.hair, alphaTest: .28, alphaToCoverage: true, roughness: .8, specularIntensity: .14, side: DoubleSide, color: 0xb39b81,
+    map: tex.hair, alphaTest: .28, alphaToCoverage: true, roughness: .8, specularIntensity: .14, side: DoubleSide, color: look?.hair ?? 0xb39b81,
   });
   hair.onBeforeCompile = s => {
     // Both sides of each hair card share an outward normal.
@@ -116,8 +118,25 @@ export function portraitMaterials(tex: GolferAssets['tex']) {
     map: tex.skin, bumpMap: tex.skin, bumpScale: .27, color: 0xf4e7df, roughness: .59,
     specularIntensity: .5, sheen: .11, sheenRoughness: .6, sheenColor: new Color(.9, .35, .22),
   });
+  if (look) skin.color.multiply(new Color(look.skin));
   // Warm wrap at the light terminator. Keep the actor shadow over the face.
+  const beard = { value: look?.beard ?? 0 }, stubble = { value: new Color(look?.hair ?? 0).multiplyScalar(.55) };
+  if (look) skin.customProgramCacheKey = () => 'skin-other';
   skin.onBeforeCompile = (s) => {
+    if (look) {
+      Object.assign(s.uniforms, { uBeard: beard, uStubble: stubble, uUnder: { value: look.hat === 'cap' ? 0 : 0.2 } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uUnder;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvFace = position;\n{ float under = smoothstep(1.758, 1.785, position.y); transformed.xz = mix(transformed.xz, vec2(0.0, 0.05), uUnder * under); }`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uBeard; uniform vec3 uStubble;').replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+        {
+          // Millimetres. Jaw, chin and upper lip, clear of the mouth.
+          vec3 f = vFace * 1000.0; float a = abs(f.x), top = 1664.0 + 0.62 * max(0.0, a - 22.0);
+          float jaw = smoothstep(top + 9.0, top - 5.0, f.y) * smoothstep(1600.0, 1624.0, f.y) * smoothstep(40.0, 70.0, f.z);
+          float lip = smoothstep(30.0, 22.0, a) * smoothstep(1676.0, 1680.0, f.y) * smoothstep(1691.0, 1685.0, f.y) * step(110.0, f.z);
+          float mouth = smoothstep(27.0, 20.0, a) * smoothstep(1660.0, 1664.0, f.y) * smoothstep(1680.0, 1675.0, f.y);
+          float grain = 0.72 + 0.28 * fract(sin(dot(floor(f.xyz.xy * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uStubble, clamp(max(jaw, lip) * (1.0 - mouth), 0.0, 1.0) * uBeard * grain);
+        }`);
+    }
     s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', /* glsl */`#include <aomap_fragment>
 #if NUM_DIR_LIGHTS > 0
 float turned = dot(normal, directionalLights[0].direction);
@@ -141,7 +160,7 @@ reflectedLight.indirectDiffuse *= vec3(1.12, .98, 1.02);`);
   return {
     skin,
     eyes: new Eyes(tex),
-    brows: new MeshStandardMaterial({ map: tex.brows, color: 0x705341, transparent: true, depthWrite: false, roughness: .9 }),
+    brows: new MeshStandardMaterial({ map: tex.brows, color: look ? new Color(look.hair).multiplyScalar(.7) : 0x705341, transparent: true, depthWrite: false, roughness: .9 }),
     lashes: new MeshStandardMaterial({ map: tex.lashes, color: 0x594232, transparent: true, opacity: .46, depthWrite: false, roughness: .9, side: DoubleSide }),
     hair,
   };

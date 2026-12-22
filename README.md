@@ -67,6 +67,15 @@ A course file lists its holes: par, stroke index, where to find each tee and gre
 - **Injuries.** `src/physics/injury.ts` turns a crash into an injury by its kind and speed. An injury is a slower `Player`, so the caddie, the clubs and the shot patterns all follow from it. Light ones heal after a few holes. They are kept with a saved round.
 - **Dying.** A flat-out crash into something solid can kill. That ends the round, drops the saved one and leaves the records alone. The words for all of this are in `src/game/crashes.ts`.
 
+## Other golfers
+Two to four at a time, other people play the course ahead of you and behind you, and some practise on the range and the putting green. They are in `src/people`, and `Other golfers` in the settings turns them off.
+
+- **In the way.** When a group is within reach of your shot, a card offers `Ask to play through` and `Wait`, or you can just hit. A group in a good mood usually steps aside; hitting into them, or near them, spoils the mood. `Wait` runs time quickly until they are clear.
+- **Hit into them.** A hard shot knocks somebody down. An annoyed group may send one back.
+- **Holding them up.** The group behind waits, for two or three minutes at first. After that somebody shouts and hits. A ball that finds you on foot is an injury of kind `ball` in `src/physics/injury.ts`: it shortens your shots for some holes and is never fatal. In the cart it only bounces off the roof.
+- **How it works.** `field.ts` decides who is where and draws nothing, so that real players could take the place of some of them. `others.ts` draws them: up to four close to the eye are full golfers, and the rest are one plain figure drawn many times (`crowd.ts`, `figure.ts`) in poses taken from the real golfer's own movements (`poses.ts`). Low settings bring fewer people.
+- **Guesses.** How patient people are, how often they agree and how badly a ball hurts are chosen, not measured.
+
 ## The short game
 
 Chip, pitch, flop and splash (`src/physics/shot.ts`) are shots with a setup: how far the face is open, where the ball sits in the stance and how far the hands lean ahead. Each shot starts from its usual setup and the player can change any of it. `deliver` turns the setup into loft on the ball, angle of descent and how the sole meets the ground; `touch` turns those into launch and spin for the lie. An open face adds loft and takes off distance, a ball further back comes out lower and cleaner from grass, and a sole that digs or skids on that ground makes a miss more likely. Published numbers for a 30-yard pitch and a chip anchor it; sand is an estimate. The caddie's distances are for level ground in still air.

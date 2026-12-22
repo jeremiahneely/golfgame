@@ -173,6 +173,22 @@ export class Sound {
   honk(at: { x: number; z: number }): void { this.play('horn', { gain: 1.1, delay: 0.55, at }); }
   /** Someone who has had enough, from 0 to 2. */
   shout(cross: number, at: { x: number; z: number }, voice: number): void { this.play(cross ? 'rant' : 'hey', { gain: 1.4 + cross * 0.4, rate: voice * (0.98 + Math.random() * 0.05), delay: cross ? 0.9 : 0.4, at }); }
+  /** Something shouted without a recording: a buzz shaped by the two loudest pitches of each vowel. `path` is seconds, pitch, first and second formant. */
+  private call(path: readonly (readonly [number, number, number, number])[], gain: number, at: { x: number; z: number }, breath: number, voice: number): void {
+    const c = this.ctx; if (!c || c.state !== 'running') return; const d = Math.hypot(at.x - this.ear.x, at.z - this.ear.z), t = c.currentTime + d / 343, end = path[path.length - 1][0], g = c.createGain(), o = c.createOscillator(), side = c.createStereoPanner(); o.type = 'sawtooth'; side.pan.value = d > 1 ? (((at.x - this.ear.x) * this.ear.rightX + (at.z - this.ear.z) * this.ear.rightZ) / d) * 0.7 : 0;
+    const loud = gain / (1 + (d / 26) ** 1.2); g.gain.setValueAtTime(0, t); g.gain.setValueAtTime(0, t + path[0][0]); g.gain.linearRampToValueAtTime(loud, t + path[0][0] + 0.05); g.gain.setValueAtTime(loud, t + end * 0.7); g.gain.linearRampToValueAtTime(0, t + end);
+    for (const n of [2, 3] as const) { const f = c.createBiquadFilter(), k = c.createGain(); f.type = 'bandpass'; f.Q.value = n === 2 ? 5 : 8; k.gain.value = n === 2 ? 1 : 0.6; path.forEach((p, i) => { if (i) f.frequency.linearRampToValueAtTime(p[n] * (0.8 + 0.2 * voice), t + p[0]); else f.frequency.setValueAtTime(p[n] * (0.8 + 0.2 * voice), t); }); o.connect(f).connect(k).connect(g); }
+    path.forEach((p, i) => { if (i) o.frequency.linearRampToValueAtTime(p[1] * voice, t + p[0]); else o.frequency.setValueAtTime(p[1] * voice, t); }); g.connect(side).connect(this.master); o.start(t); o.stop(t + end + 0.02); if (breath) this.hiss(breath * loud, 1800, 1100, path[0][0] + 0.06, 0.7, d / 343);
+  }
+  /** The warning. `voice` is 1 for a man and higher for a woman. It carries further than anything else. */
+  fore(at: { x: number; z: number }, voice: number): void {
+    const near = 1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 26) ** 1.2, far = 1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 9) ** 1.25; if (this.takes.has('fore')) { this.play('fore', { gain: (2.2 * far) / near, rate: voice, at }); return; }
+    this.call([[0.09, 190, 480, 820], [0.25, 255, 520, 860], [0.6, 245, 500, 900], [0.85, 190, 460, 1250]], 1.5, at, 0.35, voice);
+  }
+  ow(at: { x: number; z: number }, voice: number): void { if (this.takes.has('ow')) this.play('ow', { gain: 1.8, rate: voice, at }); else this.call([[0.01, 260, 780, 1250], [0.12, 300, 740, 1150], [0.34, 170, 440, 900]], 1.1, at, 0, voice); }
+  thanks(at: { x: number; z: number }, voice: number): void { this.play('thanks', { gain: 1.5, rate: voice, at }); }
+  /** A ball meeting somebody. */
+  smack(speed: number, at: { x: number; z: number }): void { this.play('thump', { gain: 0.8 + Math.min(1, speed / 40), rate: 1.6, at }); this.play('turf', { gain: 1.2, rate: 1.3, at }); }
   /** A cart going into a pond. */
   plunge(speed: number, at: { x: number; z: number }): void { const k = 0.4 + Math.min(1, speed / 14) * 0.6; this.play('splash', { gain: 2.4 * k, rate: 0.55, at }); this.hiss(0.6 * k, 900, 260, 1.1, 0.7, 0.03, at); this.hiss(0.25 * k, 2600, 900, 1.6, 0.6, 0.15, at); }
   bubble(at: { x: number; z: number }): void { const d = Math.hypot(at.x - this.ear.x, at.z - this.ear.z), p = 170 + Math.random() * 260; this.ring(0.05 / (1 + d / 9), p, 0.09, 0, 'sine', p * 2.2); }

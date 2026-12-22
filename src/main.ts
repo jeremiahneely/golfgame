@@ -4,9 +4,10 @@ import { Course } from './course/course';
 import type { Sound } from './game/audio';
 import { Collectors } from './game/collectors';
 import { Game, type Shell, type Start } from './game/game';
+import { Others } from './people/others';
 import { CLUBS } from './physics/shot';
 import { loadCourse, loadShared, type Shared } from './render/assets';
-import { QUALITIES, resolve, saveGraphics } from './render/graphics';
+import { QUALITIES, levels, resolve, saveGraphics } from './render/graphics';
 import { WorldView } from './render/world';
 import { Sharpness } from './render/sharpness';
 
@@ -51,16 +52,17 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const golfer: Golfer = new Golfer(assets.golfer, { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), cart = new Cart();
   for (const c of CLUBS) golfer.setup(c.id, c.loft);
   const collectors = new Collectors(course, assets.golfer, golfer, view.debris); view.scene.add(collectors.group);
-  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); view.actorsReady(); view.parked = (o) => o === cart.group;
+  const others = new Others(course, assets.golfer, golfer); others.quality = levels(graphics, display.auto).effects; others.dress = (g) => view.join(g.group); view.before = (r) => others.draw(r); view.scene.add(others.group);
+  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); view.actorsReady(); others.ready(); view.parked = (o) => o === cart.group;
 
   const over = new AbortController(), { signal } = over;
-  const game = new Game(course, view, canvas, golfer, cart, collectors, sound, { ...shell, signal });
+  const game = new Game(course, view, canvas, golfer, cart, collectors, others, sound, { ...shell, signal });
   const resize = () => view.resize(innerWidth, innerHeight);
   addEventListener('resize', resize, { signal }); resize();
 
   const steady = () => new Sharpness((k) => { view.scaleResolution(k); resize(); });
   let sharpness = steady();
-  display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, display.auto)); view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter || !running; };
+  display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, display.auto)); others.quality = levels(graphics, display.auto).effects; view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter || !running; };
   let shown = 0, last = 0, slow = 0, running = false, next = 0;
   // Phones take the graphics memory back when they run short, or while the game is in the background. Start again, lighter.
   let lost = false;
@@ -86,7 +88,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
     }
     next = requestAnimationFrame(loop);
   };
-  const close = () => { running = false; cancelAnimationFrame(next); over.abort(); sound.engine(null); view.dispose(); display.apply = () => saveGraphics(graphics); display.fps = 0; };
+  const close = () => { running = false; cancelAnimationFrame(next); over.abort(); sound.engine(null); others.dispose(); view.dispose(); display.apply = () => saveGraphics(graphics); display.fps = 0; };
   const manual = query.has('manual'); if (manual) Object.assign(window, { golf: { game, view, course, tick } });
   return {
     id,

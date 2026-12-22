@@ -1,4 +1,4 @@
-import { Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { Frustum, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, type PerspectiveCamera, Quaternion, Sphere, Vector3 } from 'three';
 import type { GolferAssets } from '../actors/body';
 import { BODY, CollectorModel, GATHER } from '../actors/collector';
 import { Golfer } from '../actors/golfer';
@@ -186,6 +186,7 @@ export class Collector {
 }
 
 const SPILL = 64;
+const VIEW = new Frustum(), LENS = new Matrix4(), ROOM = new Sphere(new Vector3(), 1.6);
 /** The ball collectors of one course's range. */
 export class Collectors {
   readonly group = new Group();
@@ -216,8 +217,11 @@ export class Collectors {
     }
     this.scatter(dt);
   }
-  /** Called with where the eye is, so that distant drivers are drawn cheaply. */
-  seenFrom(eye: Vector3): void { for (const c of this.list) c.driver.far(eye.distanceTo(c.driver.group.position) > 26); }
+  /** Called with the eye, so that distant drivers are drawn cheaply and those out of view not at all. */
+  seenFrom(cam: PerspectiveCamera): void {
+    if (!this.group.visible) return; cam.updateMatrixWorld(); VIEW.setFromProjectionMatrix(LENS.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    for (const c of this.list) { const at = c.driver.group.position; c.driver.far(cam.position.distanceTo(at) > 26); ROOM.center.set(at.x, at.y + 0.9, at.z); c.driver.group.visible = VIEW.intersectsSphere(ROOM); }
+  }
   /** What stands in the way of a golfer or a cart. */
   get solids(): { x: number; z: number; r: number }[] {
     if (!this.group.visible) return [];
