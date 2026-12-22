@@ -39,6 +39,10 @@ const EFFECTS: Record<Quality, Pick<Settings, 'occlusion' | 'lens'>> = {
   low: { occlusion: 0, lens: false }, medium: { occlusion: 7, lens: false }, high: { occlusion: 9, lens: true }, ultra: { occlusion: 14, lens: true },
 };
 
+const PHONE: Record<Quality, Pick<Settings, 'shadow' | 'actor'>> = {
+  low: { shadow: 1536, actor: 512 }, medium: { shadow: 2048, actor: 768 }, high: { shadow: 3072, actor: 1024 }, ultra: { shadow: 4096, actor: 1024 },
+};
+
 const touch = () => matchMedia('(pointer: coarse)').matches;
 
 /** A first guess from what the browser tells about the device. */
@@ -56,9 +60,12 @@ const every = (q: Quality): Record<Part, Quality> => ({ shadows: q, grass: q, tr
 export function levels(g: Graphics, auto: Quality): Record<Part, Quality> { return g.preset === 'custom' ? g.parts : every(g.preset === 'auto' ? auto : g.preset); }
 
 export function resolve(g: Graphics, auto: Quality): Settings {
-  const p = levels(g, auto), dense = touch() ? 3 : 2, low = g.preset === 'low';
-  const ratio = { auto: low ? 1.5 : 2, soft: 1.25, normal: low ? 1.5 : 2, sharp: dense }[g.sharp];
-  return { canvas: dense, pixelRatio: ratio, ...SHADOWS[p.shadows], ...GRASS[p.grass], ...TREES[p.trees], ...WATER[p.water], ...EFFECTS[p.effects] };
+  const p = levels(g, auto), phone = touch(), low = g.preset === 'low' || (g.preset === 'auto' && auto === 'low');
+  // Phones have three or more pixels to a point. Filling them all costs a lot and shows little.
+  const ratio = { auto: low ? 1.35 : phone && p.effects === 'medium' ? 1.7 : 2, soft: 1.25, normal: low ? 1.5 : 2, sharp: phone ? 3 : 2 }[g.sharp];
+  const s: Settings = { canvas: Math.max(phone && low ? 1.5 : 2, ratio), pixelRatio: ratio, ...SHADOWS[p.shadows], ...GRASS[p.grass], ...TREES[p.trees], ...WATER[p.water], ...EFFECTS[p.effects] };
+  // A phone browser closes a page that holds about a gigabyte, so the biggest pictures are smaller there, and its small screen hides it.
+  return phone ? { ...s, ...PHONE[p.shadows], card: Math.min(s.card, p.trees === 'low' ? 256 : 352), mirror: s.mirror * 0.66 | 0, grass: s.grass * 0.75 } : s;
 }
 
 const KEY = 'veeter-graphics';

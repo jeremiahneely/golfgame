@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { send } from './trees';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 
@@ -23,7 +24,7 @@ export class Scrub {
     const random = rng(90), most = 2600;
     const leafy = leafMaterial(), stone = new MeshStandardMaterial({ roughness: 1, flatShading: true });
     const shapes = [bush(random, ['#565a41', '#858a68', '#a5a684'], 1), bush(random, ['#59683a', '#8a9a4c', '#c9ab3d'], 1.15), tuft(random), rock(random)];
-    shapes.forEach((g, i) => { const m = new InstancedMesh(g, i === 3 ? stone : leafy, most); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, new Color()); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; this.meshes.push(m); this.group.add(m); });
+    shapes.forEach((g, i) => { const m = new InstancedMesh(g, i === 3 ? stone : leafy, most); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, new Color()); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m); });
     this.map(course, leafy);
   }
 
@@ -36,7 +37,7 @@ export class Scrub {
     }
     if (!this.mapped.length) return;
     [bush(random, SAGE, 1, 1100, 0.62), bush(random, SAGE, 1, 260, 1.35), bush(random, SAGE, 1, 36, 4.2)].forEach((g, i) => {
-      const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; this.brush.push(m); this.group.add(m);
+      const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
     });
   }
 
@@ -73,14 +74,14 @@ export class Scrub {
         const m = this.meshes[p.kind], i = counts[p.kind]++; m.setMatrixAt(i, p.matrix); m.setColorAt(i, p.tint);
       }
     }
-    this.meshes.forEach((m, i) => { m.count = counts[i]; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; });
+    this.meshes.forEach((m, i) => { m.count = counts[i]; send(m.instanceMatrix, counts[i]); send(m.instanceColor!, counts[i]); });
     if (!this.brush.length) return;
     const shown = [0, 0, 0];
     for (const p of this.mapped) {
       const d = Math.hypot(p.x - eye.x, p.z - eye.z), k = d < r * 0.4 ? 0 : d < r * 1.3 ? 1 : 2; if (d > p.far) continue;
       const m = this.brush[k], i = shown[k]++; m.setMatrixAt(i, p.matrix); m.setColorAt(i, p.tint);
     }
-    this.brush.forEach((m, i) => { m.count = shown[i]; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; });
+    this.brush.forEach((m, i) => { m.count = shown[i]; send(m.instanceMatrix, shown[i]); send(m.instanceColor!, shown[i]); });
   }
 }
 const STONE = new Color('#a8927a'), WHITE = new Color('#ffffff');

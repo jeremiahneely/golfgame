@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardMaterial, Sphere, Vector3, type Camera,
+  BufferAttribute, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardMaterial, Sphere, Vector3, type PerspectiveCamera,
 } from 'three';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
@@ -11,7 +11,7 @@ const PATCH = 2;
 /** Real blades near the camera, in patches that follow it around. */
 export class Grass {
   readonly group = new Group();
-  private readonly rings: { mesh: Mesh; offsets: InstancedBufferAttribute; from: number; to: number; max: number }[] = [];
+  private readonly rings: { mesh: Mesh; offsets: InstancedBufferAttribute; spots: number[]; from: number; to: number; max: number }[] = [];
   private readonly time = { value: 0 };
   private readonly eye = { value: new Vector3() };
   private lastX = 1e9;
@@ -56,7 +56,7 @@ export class Grass {
     const mesh = new Mesh(g, this.material(uniforms, width, from, to));
     mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.layers.set(1);
     this.group.add(mesh);
-    this.rings.push({ mesh, offsets, from, to, max });
+    this.rings.push({ mesh, offsets, spots: [], from, to, max });
   }
 
   private material(uniforms: GroundUniforms, width: number, from: number, to: number): MeshStandardMaterial {
@@ -119,27 +119,47 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.1, 1.15, 0.4) * direct
 
   dispose(): void { for (const r of this.rings) { r.mesh.geometry.dispose(); (r.mesh.material as MeshStandardMaterial).dispose(); } }
 
-  update(camera: Camera, eye: Vector3, time: number, enabled: boolean): void {
+  update(camera: PerspectiveCamera, eye: Vector3, time: number, enabled: boolean): void {
     this.group.visible = enabled && eye.y - this.course.height(eye.x, eye.z) < 22;
     if (!this.group.visible) return;
     this.time.value = time; this.eye.value.copy(eye);
-    void camera;
-    if (Math.hypot(eye.x - this.lastX, eye.z - this.lastZ) < 0.5) return;
+    if (Math.hypot(eye.x - this.lastX, eye.z - this.lastZ) >= 0.5) { this.lay(eye); this.ahead.set(0, 0, 0); }
+    // Only what is in view is drawn, so the pick changes when the view turns. A few degrees to spare save doing it every frame.
+    const look = camera.getWorldDirection(LOOK), wide = Math.atan(Math.hypot(1, camera.aspect) * Math.tan((camera.fov * Math.PI) / 360));
+    if (look.dot(this.ahead) > 0.9986 && Math.abs(wide - this.wide) < 0.02) return;
+    this.ahead.copy(look); this.wide = wide;
+    // Seen from above, the cone of view covers ground on every side of the eye.
+    const flat = Math.hypot(look.x, look.z), lx = look.x / (flat || 1), lz = look.z / (flat || 1), all = flat < 0.5 || wide > 1.2, open = Math.cos(Math.min(1.5, wide / Math.max(0.5, flat) + 0.07));
+    for (const r of this.rings) {
+      let n = 0; const o = r.offsets.array as Float32Array;
+      for (let i = 0; i < r.spots.length; i += 2) {
+        const dx = r.spots[i] + 1 - eye.x, dz = r.spots[i + 1] + 1 - eye.z, d = Math.hypot(dx, dz);
+        if (!all && d > 4.5 && dx * lx + dz * lz < d * open - 1.6) continue;
+        o[n * 2] = r.spots[i]; o[n * 2 + 1] = r.spots[i + 1]; n++;
+      }
+      (r.mesh.geometry as InstancedBufferGeometry).instanceCount = n; r.mesh.visible = n > 0;
+      r.offsets.clearUpdateRanges(); if (n) { r.offsets.addUpdateRange(0, n * 2); r.offsets.needsUpdate = true; }
+    }
+  }
+  private readonly ahead = new Vector3();
+  private wide = 0;
+
+  /** Lists the patches round the eye that have grass on them. */
+  private lay(eye: Vector3): void {
     this.lastX = eye.x; this.lastZ = eye.z;
     const f = this.course.fields, b = this.course.heights;
     const maxX = b.minX + (b.nx - 1) * b.cell, maxZ = b.minZ + (b.nz - 1) * b.cell;
     for (const r of this.rings) {
-      let n = 0;
+      let n = 0; r.spots.length = 0;
       const x0 = Math.floor((eye.x - r.to) / PATCH) * PATCH, z0 = Math.floor((eye.z - r.to) / PATCH) * PATCH;
       for (let x = x0; x < eye.x + r.to; x += PATCH) for (let z = z0; z < eye.z + r.to; z += PATCH) {
         const cx = x + 1, cz = z + 1, d = Math.hypot(cx - eye.x, cz - eye.z);
         if (d > r.to + 1.5 || d < r.from - 1.5 || x < b.minX || z < b.minZ || x > maxX - 2 || z > maxZ - 2) continue;
         if (f.water.bilinear(cx, cz) > 1.5 || f.green.bilinear(cx, cz) > 1.5 || f.sand.bilinear(cx, cz) > 1.8 || f.tee.bilinear(cx, cz) > 1.5) continue;
         if (r.from > 0 && f.fairway.bilinear(cx, cz) > 1.6) continue;
-        if (n < r.max) { r.offsets.setXY(n, x, z); n++; }
+        if (n < r.max) { r.spots.push(x, z); n++; }
       }
-      r.offsets.clearUpdateRanges(); r.offsets.addUpdateRange(0, n * 2); r.offsets.needsUpdate = true;
-      (r.mesh.geometry as InstancedBufferGeometry).instanceCount = n;
     }
   }
 }
+const LOOK = new Vector3();

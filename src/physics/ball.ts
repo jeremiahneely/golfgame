@@ -158,7 +158,8 @@ export class BallSim {
     else this.cup(dt);
     if (!this.moving) return;
     this.hitPin(); this.hitWalls();
-    if (this.world.outOfBounds(this.pos.x, this.pos.z)) this.mode = 'ob';
+    // Only where the ball ends up counts: one that curls back in over the fence, or bounces back, is still in play.
+    if (this.mode === 'ground' && this.world.outOfBounds(this.pos.x, this.pos.z)) this.mode = 'ob';
   }
 
   private fly(dt: number): void {
