@@ -1,6 +1,6 @@
 /**
- * Old plains cottonwoods, close to thirty metres tall: heavy dark stems that fork, lean and arch, bare to well above a
- * drive, under a high and open crown. EZ-Tree grows one straight trunk, so these skeletons are drawn here.
+ * Old plains cottonwoods: heavy dark stems that fork, lean and arch. Where they crowd they stand close to thirty metres tall,
+ * bare to well above a drive, and in the open they spread as wide as they are high. EZ-Tree grows one straight trunk, so these skeletons are drawn here.
  * Each leans toward +x. `grow` returns what bake-trees.mjs reads from an EZ-Tree.
  */
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
@@ -43,7 +43,8 @@ export function grow({ seed, stems }) {
     }
     leaf(path[path.length - 1], 0.6);
   }
-  function stem({ at = [0, 0, 0], tilt, turn, length, radius, bare = 0.45, rise = 0.02, sides = 10, flare = 0, forks }) {
+  /** `bare` is the part of a stem without limbs, and `hang` lets the lowest limbs droop by so many degrees. */
+  function stem({ at = [0, 0, 0], tilt, turn, length, radius, bare = 0.45, rise = 0.02, sides = 10, flare = 0, hang = 0, forks }) {
     const path = walk(new Vector3(...at), toward(tilt, turn), length, 1.15, rise, 0.095), end = forks ? radius * 0.8 : 0.07;
     const tip = path[path.length - 1], last = tip.clone().sub(path[path.length - 2]).normalize();
     // A stem that forks is closed with a blunt end, hidden among the forks.
@@ -56,7 +57,7 @@ export function grow({ seed, stems }) {
     let turnBy = some(0, 360);
     for (let i = Math.ceil(bare * (path.length - 1)); i < path.length; i++) {
       const f = i / (path.length - 1), out = Math.max(1.8, 6.6 * (1 - 0.62 * ((f - bare) / (1 - bare)))), along = path[i].clone().sub(path[i - 1]).normalize(); turnBy += some(110, 165);
-      const d = toward(some(48, 72), turnBy); limb(path[i], along.multiplyScalar(0.45).add(d).normalize(), out * some(0.5, 1.2), Math.max(0.035, (radius + (0.07 - radius) * f) * 0.46));
+      const d = toward(some(48, 72) + hang * (1 - f), turnBy); limb(path[i], along.multiplyScalar(0.45).add(d).normalize(), out * some(0.5, 1.2), Math.max(0.035, (radius + (0.07 - radius) * f) * 0.46));
     }
   }
   for (const s of stems) stem({ flare: s.radius * 0.45, ...s });
@@ -83,4 +84,16 @@ export const COTTONWOODS = [
   { id: 'cottonwood-lean', height: 27, grow: { seed: 8, stems: [
     { tilt: 27, turn: 0, length: 9.5, radius: 0.56, rise: 0.022, forks: [
       { tilt: 8, turn: 150, length: 18, bare: 0.34 }, { tilt: 34, turn: 12, length: 17, bare: 0.38, rise: 0.03 }] }] } },
+  // Two trunks grown together at the foot that part and open into one broad, domed crown, as beside the 12th fairway there.
+  { id: 'cottonwood-broad', height: 22, grow: { seed: 12, stems: [
+    { tilt: 4, turn: 20, length: 5.2, radius: 0.66, rise: 0, forks: [
+      { tilt: 6, turn: 75, length: 16.5, bare: 0.26, hang: 20 }, { tilt: 27, turn: 40, length: 15, bare: 0.24, rise: 0.015, hang: 30, radius: 0.36 },
+      { tilt: 47, turn: 345, length: 13, bare: 0.28, rise: 0.02, hang: 36 }, { tilt: 30, turn: 285, length: 14.5, bare: 0.24, rise: 0.015, hang: 30, radius: 0.36 }] },
+    { at: [-0.9, 0, 0.35], tilt: 13, turn: 170, length: 4.8, radius: 0.52, rise: 0.01, forks: [
+      { tilt: 22, turn: 200, length: 15, bare: 0.24, hang: 26 }, { tilt: 48, turn: 235, length: 12.5, bare: 0.28, rise: 0.02, hang: 36, radius: 0.3 }, { tilt: 44, turn: 130, length: 13, bare: 0.28, rise: 0.02, hang: 36 }] }] } },
+  // One trunk that opens into a vase of long limbs.
+  { id: 'cottonwood-vase', height: 22, grow: { seed: 33, stems: [
+    { tilt: 4, turn: 0, length: 6, radius: 0.6, rise: 0, forks: [
+      { tilt: 5, turn: 120, length: 15.8, bare: 0.24, hang: 20 }, { tilt: 27, turn: 20, length: 14.5, bare: 0.24, rise: 0.015, hang: 28 }, { tilt: 30, turn: 250, length: 14, bare: 0.24, rise: 0.015, hang: 28 },
+      { tilt: 46, turn: 140, length: 12.5, bare: 0.3, rise: 0.02, hang: 34, radius: 0.32 }, { tilt: 48, turn: 315, length: 12, bare: 0.3, rise: 0.02, hang: 34, radius: 0.32 }] }] } },
 ];

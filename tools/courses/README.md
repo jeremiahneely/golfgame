@@ -103,8 +103,13 @@ What passes over it is a deck:
 `species` is a list of lists of ids from `src/course/treeSpecs.ts`. Each surveyed tree names a list by number (0 broadleaf, 1 evergreen, unless `species(x, z, h, r, solid)` in the config picks one) and one of its species is planted.
 The usual lists are `[['elm-a', 'elm-b', 'cottonwood'], ['pine-a', 'pine-b']]`.
 A course that adds its own list of `trees`, as Augusta does, can define `species` to return None, and the lidar search plants none.
-A tree in `trees` may end with the direction it leans in, in radians from +x toward -z. Such a trunk is taken as surveyed and stays where it is, even beside a path. `prairie-dunes.py` plants the 15th's cottonwoods so.
+A tree in `trees` may end with the direction it leans in, in radians from +x toward -z. Such a trunk is taken as surveyed and stays where it is, even beside a path. `prairie-dunes.py` plants the cottonwoods of the 12th and 15th so.
 New species: bake them into their own `public/assets/<set>.json` and `.b64.txt`, add their sizes to `treeSpecs.ts` with `set: '<set>'`, and list the sets the course needs in `treeSets`, such as `['trees', 'pines']`.
+
+## A map that sits off the ground
+
+Outlines traced from a poorly placed photograph can miss the survey by several metres, and a tee then lies on the slope beside its pad. Check with the slope under each tee. A config may define `settle(e, n)`, which moves eastings and northings from the map onto the ground: outlines of turf and sand, paths and every point the config gives are passed through it, and buildings, roads and trees are not. `prairie_dunes_survey.py` shows how to measure the shift.
+`level_tees=True` slides each tee up to 4 m onto the flattest ground and levels it.
 
 ## Tall grass
 

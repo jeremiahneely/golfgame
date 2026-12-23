@@ -32,6 +32,8 @@ export const TREE_SPECS: readonly TreeSpec[] = [
   { id: 'cottonwood-fork', evergreen: false, height: 28, trunkRadius: 0.8, canopyBottom: 13.5, canopyRadius: 8.6, lean: 3.1, bole: 3, near: 1.8, set: 'trees-cottonwood' },
   { id: 'cottonwood-tall', evergreen: false, height: 30, trunkRadius: 0.64, canopyBottom: 17.5, canopyRadius: 6.3, lean: 3.5, bole: 9, near: 1.8, set: 'trees-cottonwood' },
   { id: 'cottonwood-lean', evergreen: false, height: 27, trunkRadius: 0.56, canopyBottom: 15.5, canopyRadius: 6.1, lean: 4.8, bole: 4, near: 1.8, set: 'trees-cottonwood' },
+  { id: 'cottonwood-broad', evergreen: false, height: 22, trunkRadius: 0.95, canopyBottom: 8.1, canopyRadius: 9.1, lean: 0.5, bole: 2.5, near: 1.8, set: 'trees-cottonwood' },
+  { id: 'cottonwood-vase', evergreen: false, height: 22, trunkRadius: 0.58, canopyBottom: 8.6, canopyRadius: 7.2, lean: 0.9, bole: 4, near: 1.8, set: 'trees-cottonwood' },
   { id: 'juniper-a', evergreen: true, height: 3, trunkRadius: 0.1, canopyBottom: 0.2, canopyRadius: 1.8, shrub: true, set: 'trees-juniper' },
   { id: 'juniper-b', evergreen: true, height: 4.2, trunkRadius: 0.12, canopyBottom: 0.2, canopyRadius: 1.7, shrub: true, set: 'trees-juniper' },
   { id: 'juniper-c', evergreen: true, height: 2.2, trunkRadius: 0.08, canopyBottom: 0.2, canopyRadius: 1.6, shrub: true, set: 'trees-juniper' },
