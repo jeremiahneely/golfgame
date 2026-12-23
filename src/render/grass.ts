@@ -78,7 +78,7 @@ vec4 clump = texture2D(uNoise, root / 1.7), wide = texture2D(uNoise, root / 7.0)
 float tall = mix(0.034 + 0.075 * clump.r * wide.g * 2.0, 0.017, turf.short_);
 tall = mix(tall, 0.10 + 0.13 * clump.g, turf.dry * 0.75);
 tall += 0.05 * smoothstep(-0.6, -0.05, edge.b) * (1.0 - turf.sand) * (1.0 - turf.short_);
-float keep = (1.0 - smoothstep(0.1, 0.5, turf.sand)) * (1.0 - smoothstep(0.2, 0.7, turf.path)) * (1.0 - turf.waste * step(0.06, clump.a * clump.a)) * (1.0 - turf.green) * (1.0 - turf.rock * turf.waste) * (1.0 - turf.tee) * (1.0 - turf.duff * 0.85) * (1.0 - turf.prairie) * step(edge.a, -0.35);
+float keep = (1.0 - smoothstep(0.1, 0.5, turf.sand)) * (1.0 - smoothstep(0.2, 0.7, turf.path)) * (1.0 - turf.waste * max(uLinks * uFescue, step(0.06, clump.a * clump.a))) * (1.0 - turf.green) * (1.0 - turf.rock * turf.waste) * (1.0 - turf.tee) * (1.0 - turf.duff * 0.85) * (1.0 - turf.prairie) * step(edge.a, -0.35);
 keep *= smoothstep(${to.toFixed(1)}, ${(to * 0.62).toFixed(1)}, eyeDist) * step(${(from - 0.5).toFixed(1)}, eyeDist);
 keep *= mix(1.0, smoothstep(12.0, 6.0, eyeDist), turf.short_);
 // Nothing stands in a divot, and wheels lay the blades flat.

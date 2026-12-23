@@ -495,7 +495,7 @@ def level(x, z, up):
     return steps.size > 8 and float(np.median(steps)) < .16  # under about 6 degrees from one 1.5 m square to the next
 def roof_colour(p):
     """The roof as the aerial photograph shows it, past the shade and trees at its edges."""
-    if 'aerial' not in COURSE or not extent.contains(p): return None
+    if 'aerial' not in COURSE or not COURSE.get('roof_tint', True) or not extent.contains(p): return None
     x0, z0, x1, z1 = p.bounds; x, z = np.meshgrid(np.arange(x0, x1, .7), np.arange(z0, z1, .7)); q = shapely.contains_xy(p.buffer(-1), x, z)
     if q.sum() < 12: return None
     e, n = to_utm(x[q], z[q]); c = np.array([nd.map_coordinates(PHOTO[..., k], [(N - n) * 2 - .5, (e - W) * 2 - .5], order=1, mode='nearest') for k in range(3)], float)

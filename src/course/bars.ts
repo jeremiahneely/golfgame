@@ -71,6 +71,10 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Golf shop grill', at: [150, 255], toward: [150, 225], menu: { burger: 18, club: 16, bratwurst: 9, crisps: 3, water: 3, sports: 4, coffee: 4, beer: 8, wine: 12, whisky: 14, transfusion: 13 } },
     { kind: 'window', name: 'The shelter window', at: [232, 270], toward: [232, 235], menu: { ...TURN, transfusion: 12 } },
   ] },
+  'bandon-dunes': { currency: '$', decor: { wall: '#dcd3bf', panel: '#a98a64', wood: '#5c4029', floor: '#7a5636', seat: '#2f4a45', awning: '#2f4a45', beams: true }, bars: [
+    { kind: 'room', name: 'The Lodge', at: [437, 186], toward: [400, 202], menu: { soup: 11, club: 18, burger: 20, crisps: 4, water: 3, coffee: 4, beer: 8, wine: 13, whisky: 16, transfusion: 14 } },
+    { kind: 'window', name: 'The turn', at: [-9, -390], toward: [0, -275], menu: { ...TURN, soup: 9, bratwurst: 9, transfusion: 13 } },
+  ] },
   'pebble-beach': { currency: '$', decor: { wall: '#ece5d5', panel: '#8a6a47', wood: '#5a3a24', floor: '#6b4a30', seat: '#23445a', awning: '#23445a', beams: true }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-155, -702], toward: [-66, -734], menu: { club: 22, burger: 24, soup: 12, crisps: 4, water: 4, coffee: 6, beer: 11, wine: 16, whisky: 18, transfusion: 17 } },
     { kind: 'window', name: 'The turn', at: [260, 1081], toward: [216, 990], menu: { ...TURN, soup: 10 } },

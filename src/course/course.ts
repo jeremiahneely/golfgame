@@ -32,6 +32,8 @@ export class Course implements World {
   readonly links: boolean;
   /** Set on a rocky ocean coast. */
   readonly shore: boolean;
+  /** True among coastal dunes: the look of a links, the roll of an ordinary fairway. */
+  readonly dunes: boolean;
   readonly heights: Grid;
   /** Signed distances in metres, positive inside. `dry`, `duff`, `waste` and `tarmac` are 0 to 1. */
   readonly fields: Record<FieldName, Grid>;
@@ -63,7 +65,7 @@ export class Course implements World {
   private readonly buckets = new Map<number, TreeCollider[]>();
 
   constructor(asset: CourseAsset) {
-    const d = this.data = asset.data, g = d.grid; this.links = d.look?.region === 'links'; this.shore = !!d.look?.shore;
+    const d = this.data = asset.data, g = d.grid; this.links = d.look?.region === 'links'; this.dunes = d.look?.region === 'dunes'; this.shore = !!d.look?.shore;
     const survey = new Grid(g.x, g.z, g.cell, g.nx, g.nz);
     for (let i = 0; i < asset.heights.length; i++) survey.data[i] = asset.heights[i] * g.scale;
 
@@ -192,8 +194,8 @@ export class Course implements World {
       if (mown > -0.2) continue;
       const x = h.minX + ix * h.cell, z = h.minZ + iz * h.cell;
       const bare = bareGround.bilinear(x, z), lawn = cover.bilinear(x, z) / 255 + 0.22 * small.bilinear(x, z), patch = large.bilinear(x, z);
-      // By the sea only the outlined shore is bare: gardens and yards further in are not beach.
-      const desert = Math.max(this.shore ? 0 : smoothstep(0.62, 0.4, lawn), smoothstep(-1.5, 0.5, bare + small.bilinear(x, z))) * smoothstep(0.2, 1.1, -mown);
+      // By the sea only outlined sand and shore is bare: gardens and yards further in are not beach.
+      const desert = Math.max(this.shore || this.dunes ? 0 : smoothstep(0.62, 0.4, lawn), smoothstep(-1.5, 0.5, bare + small.bilinear(x, z))) * smoothstep(0.2, 1.1, -mown);
       waste[i] = desert / FINE;
       if (mown > -4) continue;
       const l = ix ? 1 : 0, r = ix < nx - 1 ? 1 : 0, u = iz ? nx : 0, b = iz < nz - 1 ? nx : 0;
@@ -275,7 +277,7 @@ export class Course implements World {
     const ix = Math.round((x - h.minX) / h.cell), iz = Math.round((z - h.minZ) / h.cell);
     const p = ix >= 0 && iz >= 0 && ix < h.nx && iz < h.nz ? this.pond[iz * h.nx + ix] : -1;
     // The open sea goes on past the edge of the survey.
-    if (this.shore && this.data.sea !== undefined && this.fields.water.bilinear(x, z) > 0) return this.data.sea;
+    if ((this.shore || (this.dunes && p < 0)) && this.data.sea !== undefined && this.fields.water.bilinear(x, z) > 0) return this.data.sea;
     return p < 0 ? -1e3 : this.data.water[p].level;
   }
 

@@ -291,7 +291,7 @@ export class Caddie {
   }
   private dry(o: Outcome): boolean { return o.mode !== 'water' && o.mode !== 'ob' && !this.onShore(o.end); }
   /** Down on the beach or the rocks of a sea coast, which is as good as lost. */
-  private onShore(p: Spot): boolean { return this.course.shore && ['rock', 'waste'].includes(this.course.surface(p.x, p.z)); }
+  private onShore(p: Spot): boolean { return (this.course.shore || this.course.dunes) && ['rock', 'waste'].includes(this.course.surface(p.x, p.z)); }
 
   /** What a rangefinder and a yardage book would tell you about the shot being planned. */
   numbers(from: Spot, d: Decision, lie: Lie): { label: string; value: string }[] {

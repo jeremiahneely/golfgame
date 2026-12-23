@@ -64,7 +64,10 @@ export interface PathData { line: Point[]; width: number; kind: 'cart' | 'dirt' 
 export interface Look {
   /** Which desert plants grow in the sand: the high desert's when left out. */
   plants?: 'sonoran';
-  region?: 'desert' | 'woods' | 'prairie' | 'links';
+  /** `dunes` looks like a links, in fescue, marram, gorse and pale sand, but takes a ball as any other fairway does. */
+  region?: 'desert' | 'woods' | 'prairie' | 'links' | 'dunes';
+  /** Where the water's edge runs on an open beach, as x and z of two points with the sea on the left going from one to the other: rows of breakers roll in to it. */
+  surf?: [number, number, number, number];
   /** Sand in the bunkers, as #rrggbb. */
   sand?: string;
   /** False where the banks and far corners stay green. */

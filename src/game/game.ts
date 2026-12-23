@@ -70,11 +70,11 @@ interface ShotRecord { club: string; from: string; result: string; gained: numbe
 const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', prairie: 'prairie grass', waste: 'desert', rock: 'rocks', path: 'cart path', carpet: 'carpet', roof: 'roof', water: 'water' };
 /** What the long grass is called on this course. */
 const grassNames = (c: Course): void => {
-  const links = c.data.look?.region === 'links' || c.data.look?.shore, forest = c.data.look?.forest;
-  SURFACE_NAMES.prairie = c.data.look?.fescue ? 'fescue' : links || forest ? 'long grass' : 'prairie grass'; SURFACE_NAMES.waste = links ? 'beach' : forest ? 'bare ground' : 'desert'; SURFACE_NAMES.straw = forest === true ? 'fallen leaves' : c.data.look?.shore ? 'needles' : 'pine straw';
+  const links = c.links || c.shore, forest = c.data.look?.forest;
+  SURFACE_NAMES.prairie = c.data.look?.fescue ? 'fescue' : links || forest ? 'long grass' : 'prairie grass'; SURFACE_NAMES.waste = c.dunes ? 'open sand' : links ? 'beach' : forest ? 'bare ground' : 'desert'; SURFACE_NAMES.straw = forest === true ? 'fallen leaves' : c.data.look?.shore ? 'needles' : 'pine straw';
 };
-/** On a links the deep stuff is gorse or fescue. In oak woods the ground is leaves, or rock and dirt. */
-const local = (c: Course, lie: Lie, at: Spot): Lie => c.data.look?.forest ? { ...lie, label: lie.label.replace('Pine straw', c.data.look.forest === 'pine' ? 'Pine straw' : 'Fallen leaves').replace('Desert gravel', 'Bare ground') } : c.data.look?.shore ? { ...lie, label: lie.label.replace('Pine straw', 'Cypress needles').replace('Desert gravel', 'Beach sand') } : lie.surface === 'prairie' && c.data.look?.region === 'links' ? { ...lie, label: lie.label.replace(/prairie grass/i, (w) => { const s = c.tall(at.x, at.z) > 0.8 ? 'gorse' : 'fescue'; return w[0] === 'P' ? s[0].toUpperCase() + s.slice(1) : s; }) } : lie;
+/** On a links or among dunes the deep stuff is gorse or fescue. In oak woods the ground is leaves, or rock and dirt. */
+const local = (c: Course, lie: Lie, at: Spot): Lie => c.data.look?.forest ? { ...lie, label: lie.label.replace('Pine straw', c.data.look.forest === 'pine' ? 'Pine straw' : 'Fallen leaves').replace('Desert gravel', 'Bare ground') } : c.data.look?.shore ? { ...lie, label: lie.label.replace('Pine straw', 'Cypress needles').replace('Desert gravel', 'Beach sand') } : c.dunes && lie.surface === 'waste' ? { ...lie, label: lie.label.replace('Desert gravel', 'Open sand') } : lie.surface === 'prairie' && (c.links || c.dunes) ? { ...lie, label: lie.label.replace(/prairie grass/i, (w) => { const s = c.tall(at.x, at.z) > 0.8 ? 'gorse' : 'fescue'; return w[0] === 'P' ? s[0].toUpperCase() + s.slice(1) : s; }) } : lie;
 const SAMPLES = 34;
 /** Keys that work a short shot's setup, and how far one press moves it. */
 const LEVERS: Record<string, [keyof Setup | 'power', number]> = { KeyQ: ['face', -3], KeyE: ['face', 3], KeyA: ['ball', -0.5], KeyD: ['ball', 0.5], KeyZ: ['hands', -0.5], KeyC: ['hands', 0.5], KeyS: ['power', -0.02], KeyW: ['power', 0.02] };
@@ -1267,8 +1267,9 @@ export class Game {
   private dropSpot(): Spot {
     const c = this.course, dry = this.ball.lastDry, pin = c.pin, limit = Math.hypot(dry.x - pin.x, dry.z - pin.z);
     // On a sea cliff the nearest dry ground can be the face of it, so the search goes on up to turf.
-    const shore = c.shore, slope = { x: 0, y: 0, z: 0 }, turf = (x: number, z: number) => { c.groundGradient(x, z, slope); return Math.hypot(slope.x, slope.z) < 0.45 && !['rock', 'waste', 'green'].includes(c.surface(x, z)) && !c.outOfBounds(x, z) && !c.structures.near(x, z); };
-    for (let r = 0.5; r < (shore ? 80 : 30); r += 0.5) for (let a = 0; a < 24; a++) {
+    const shore = c.shore || c.dunes, slope = { x: 0, y: 0, z: 0 }, turf = (x: number, z: number) => { c.groundGradient(x, z, slope); return Math.hypot(slope.x, slope.z) < 0.45 && !['rock', 'waste', 'green', c.dunes ? 'prairie' : ''].includes(c.surface(x, z)) && !c.outOfBounds(x, z) && !c.structures.near(x, z); };
+    // Below the bluff at Bandon Dunes there is a broad beach to come back over as well.
+    for (let r = 0.5; r < (c.dunes ? 240 : shore ? 80 : 30); r += 0.5) for (let a = 0; a < 24; a++) {
       const x = dry.x + Math.cos((a / 24) * 2 * Math.PI) * r, z = dry.z + Math.sin((a / 24) * 2 * Math.PI) * r;
       if (c.fields.water.bilinear(x, z) < -1.8 && Math.hypot(x - pin.x, z - pin.z) >= limit - 0.2 && c.surface(x, z) !== 'sand' && (!shore || turf(x, z))) return { x, z };
     }

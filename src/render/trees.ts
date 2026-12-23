@@ -305,7 +305,7 @@ function townTrees(course: Course, assets: Assets): PlacedTree[] {
   const h = course.heights, maxX = h.minX + (h.nx - 1) * h.cell, maxZ = h.minZ + (h.nz - 1) * h.cell;
   const houses = assets.course.data.town;
   // A links has no trees beside it, only in the gardens of the town.
-  const links = course.data.look?.region === 'links';
+  const links = course.links, surf = course.data.look?.surf;
   for (let i = 0; i < (links ? 700 : 2600); i++) {
     const near = !links && (random() < 0.35 || !houses.length);
     let x: number, z: number, y: number;
@@ -320,8 +320,10 @@ function townTrees(course: Course, assets: Assets): PlacedTree[] {
     }
     if (x > h.minX - 4 && x < maxX + 4 && z > h.minZ - 4 && z < maxZ + 4) continue;
     if (Number.isNaN(y)) y = horizonHeight(assets, x, z);
-    // Nothing grows in the bay.
-    if (course.shore && y < course.data.sea! + 1) continue;
+    // Nothing grows in the sea.
+    if (course.data.sea !== undefined && y < course.data.sea + 1) continue;
+    // Nor on open dunes: the pines stand well back from the beach.
+    if (surf && near && (x - surf[0]) * (surf[3] - surf[1]) - (z - surf[1]) * (surf[2] - surf[0]) > -480 * Math.hypot(surf[2] - surf[0], surf[3] - surf[1])) continue;
     const variant = far?.length ? far[(random() * far.length) | 0] : random() < 0.35 ? (random() * 2) | 0 : 2 + ((random() * 3) | 0);
     out.push({ x, y: y - 0.3, z, variant, scale: 0.45 + 0.5 * random(), spread: 1 + 0.25 * random(), rotation: random() * Math.PI * 2 });
   }
