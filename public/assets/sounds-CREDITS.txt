@@ -1,0 +1,200 @@
+VEETER GOLF+ AUDIO RECORDING SOURCES AND LICENSES
+
+All newly selected sounds are actual recordings or recorded Foley, edited for gameplay. The selected Freesound public HQ previews are lossy MP3 copies, not original downloads; the other sources are existing licensed excerpts. Cropping, trimming, fades, normalization, mono conversion, sample-rate conversion, re-encoding and crossfading were applied where necessary. Where exact object was unavailable, the recorded Foley substitute is named. No newly generated acoustic waveforms, speech, or music are used.
+
+New recordings:
+Putt: putt.wav by 170129 — 170129
+Source: https://freesound.org/people/170129/sounds/408260/
+License: Creative Commons 0 (http://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Freesound public HQ preview https://cdn.freesound.org/previews/408/408260_7906405-hq.mp3
+
+Cup: Golf ball in hole.wav by Scottrex05 — Scottrex05
+Source: https://freesound.org/people/Scottrex05/sounds/593482/
+License: Creative Commons 0 (http://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Freesound public HQ preview https://cdn.freesound.org/previews/593/593482_12595642-hq.mp3
+
+Swing whoosh: Golf Swing Swoosh.wav by aidansamuel — aidansamuel
+Source: https://freesound.org/people/aidansamuel/sounds/540142/
+License: Creative Commons 0 (http://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Freesound public HQ preview https://cdn.freesound.org/previews/540/540142_10965608-hq.mp3
+
+Driver additional take: Driver hitting golf ball.wav by Scottrex05 — Scottrex05
+Source: https://freesound.org/people/Scottrex05/sounds/593483/
+License: Creative Commons 0 (http://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Freesound public HQ preview https://cdn.freesound.org/previews/593/593483_12595642-hq.mp3
+
+Wood/wedge real club strike Foley (club type not identified): golf club hit series.wav by Mikes-MultiMedia — Mikes-MultiMedia
+Source: https://freesound.org/people/Mikes-MultiMedia/sounds/402994/
+License: Creative Commons 0 (http://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Freesound public HQ preview https://cdn.freesound.org/previews/402/402994_5632532-hq.mp3
+
+Sand wedge: HSN golf sand wedge.wav by Bluesy1905 — Bluesy1905
+Source: https://freesound.org/people/Bluesy1905/sounds/349323/
+License: Attribution 3.0 (http://creativecommons.org/licenses/by/3.0/)
+Acquired from: Freesound public HQ preview https://cdn.freesound.org/previews/349/349323_6004478-hq.mp3
+
+Flagstick, clank and latch Foley: metal pole: Hitting metal pole by colorsCrimsonTears — colorsCrimsonTears
+Source: https://freesound.org/people/colorsCrimsonTears/sounds/531378/
+License: Creative Commons 0 (http://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Freesound public HQ preview https://cdn.freesound.org/previews/531/531378_11785387-hq.mp3
+
+Green/turf bounce Foley: bouncy ball on grass: Bouncy Ball Bouncing on Dry Grass by NathanaelBray — NathanaelBray
+Source: https://freesound.org/people/NathanaelBray/sounds/650976/
+License: Creative Commons 0 (http://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Freesound public HQ preview https://cdn.freesound.org/previews/650/650976_13791619-hq.mp3
+
+Sand impact Foley: shovel in wet sand: Digging in wet course sand (1) by f3bbbo — f3bbbo
+Source: https://freesound.org/people/f3bbbo/sounds/651292/
+License: Creative Commons 0 (http://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Freesound public HQ preview https://cdn.freesound.org/previews/651/651292_13486200-hq.mp3
+
+Trunk/kerb contact Foley: wood: hit - wooden - tree 02.wav by Anthousai — Anthousai
+Source: https://freesound.org/people/Anthousai/sounds/406281/
+License: Creative Commons 0 (http://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Freesound public HQ preview https://cdn.freesound.org/previews/406/406281_5923045-hq.mp3
+
+Wind layer: 111224_04 wind.WAV — toiletrolltube
+Source: http://www.freesound.org/people/toiletrolltube/sounds/179496/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/5-179496-A-16.wav
+
+Wind layer: winter wind 01a.aiff — klangfabrik
+Source: http://www.freesound.org/people/klangfabrik/sounds/117504/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/3-117504-A-16.wav
+
+Surf layer (Dorset, UK; not Bandon): CFX-20130331-UK-DorsetSeaBeach02.wav — Carlvus
+Source: http://www.freesound.org/people/Carlvus/sounds/182613/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/4-182613-A-11.wav
+
+Surf layer (Dorset, UK; not Bandon): CFX-20130331-UK-DorsetSeaBeach02.wav — Carlvus
+Source: http://www.freesound.org/people/Carlvus/sounds/182613/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/4-182613-B-11.wav
+
+Rough footsteps: footsteps woodland.wav — soundmary
+Source: http://www.freesound.org/people/soundmary/sounds/117630/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/4-117630-A-25.wav
+
+Rough footsteps and bite Foley: Fotsteg i p\xe5 v\xe5ta l\xf6v.wav — Ryding
+Source: http://www.freesound.org/people/Ryding/sounds/94342/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/3-94342-A-25.wav
+
+Sand footsteps and rolling-ground Foley: gravel: Fotsteg p\xe5 grus.wav — Ryding
+Source: http://www.freesound.org/people/Ryding/sounds/94344/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/3-94344-A-25.wav
+
+Polite crowd applause: Clapping, Small audience, far away.wav — issalcake
+Source: http://www.freesound.org/people/issalcake/sounds/115921/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/1-115921-A-22.wav
+
+Crowd cheers: cheering and clapping crowd 1 — AlaskaRobotics
+Source: http://www.freesound.org/people/AlaskaRobotics/sounds/221568/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/5-221568-A-22.wav
+
+Crowd disappointment (groan and boo cues): Crowd Sigh In Disappointment — ShangusBurger
+Source: https://freesound.org/s/763880/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Open Clutch XI edited HQ preview; upstream https://github.com/chrisguindon/open-clutch-xi/blob/main/docs/governance/third-party-assets.md https://raw.githubusercontent.com/chrisguindon/open-clutch-xi/main/public/assets/audio/groan.mp3
+
+Sip and hiccup Foley (short gulp, not literal hiccup): Fast food soda with ice, sip slurp straw.wav — MentalSanityOff
+Source: http://www.freesound.org/people/MentalSanityOff/sounds/188191/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/4-188191-A-29.wav
+
+Can opening: Soda Can Open.aif — timgormly
+Source: http://www.freesound.org/people/timgormly/sounds/144031/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/2-144031-A-34.wav
+
+Ball splash: stone into bath: 120115_05 stones drop bath.WAV — toiletrolltube
+Source: http://www.freesound.org/people/toiletrolltube/sounds/174797/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/4-174797-A-15.wav
+
+Cart splash: Splashing Water.wav — rafael45
+Source: http://www.freesound.org/people/rafael45/sounds/241846/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/5-241846-A-15.wav
+
+Bubbles Foley: water drops in glass: drops in a glass.WAV — Millavsb
+Source: http://www.freesound.org/people/Millavsb/sounds/197871/
+License: CC0 (https://creativecommons.org/publicdomain/zero/1.0/)
+Acquired from: Individual CC0 recording from ESC-50, 5s original-recording excerpt; https://github.com/karolpiczak/ESC-50/blob/master/LICENSE https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/4-197871-A-15.wav
+
+Closely cut turf footsteps: TDC FOOTSTEPS, "MCU_Footsteps, On Grass" (CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/).
+Two excerpts cut by Standard-of-Iron: https://github.com/djeada/Standard-of-Iron/blob/main/AUDIO_LICENSES.md ; files footstep_grass_01.ogg and footstep_grass_02.ogg in assets/audio/sfx/movement. Trimmed, mono/resampled and normalized.
+
+Cart motor: kentspublicdomain, "Electric motor engine start stop" — actual electric motor, not specifically a golf cart. https://freesound.org/people/kentspublicdomain/sounds/476943/ ; CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/.
+Acquired from Minetest power_generators: https://github.com/sfence/power_generators/blob/master/sounds/power_generators_electric_engine_running.ogg (edited existing loop; converted to mono and recrossfaded).
+
+Cash register: Dan_AudioFile, "Cash Register,Sale Sound, old shop.stereo.wav"; edited by GeneralCamo and then trimmed/normalized by Veeter Golf+. https://github.com/OpenRCT2/OpenSoundEffects/blob/master/openrct2.sound/samples/cash1.flac ; license CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ; credits https://github.com/OpenRCT2/OpenSoundEffects/blob/master/Credits.txt .
+
+Crowd ambience: Ted John (IntelOrca), crowd recorded for OpenRCT2; CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ; https://github.com/OpenRCT2/OpenSoundEffects/blob/master/openrct2.sound/samples/crowd.flac ; credits https://github.com/OpenRCT2/OpenSoundEffects/blob/master/Credits.txt . Trimmed, crossfaded and leveled.
+
+Wasted cue: pdsounds.org "Gong or bell vibrant (short)" — https://commons.wikimedia.org/wiki/File:Gong_or_bell_vibrant_(short).ogg ; CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/ . Acquired via https://github.com/broening/maskcue/blob/main/src-tauri/sounds/gong.ogg and trimmed/normalized.
+
+Retained user and third-party recording sources:
+Driver and iron: owner’s own swings filmed at the range, tools/recordings/driver.wav and iron.wav. Trimmed, leveled; synthetic layers removed.
+Birdsong: National Park Service, "Yellowstone sound library - American Robin - 001.mp3" and US Fish and Wildlife Service, "Red-winged Blackbird (Agelaius phoeniceus).ogg". US government public-domain recordings via Wikimedia Commons. Previous edits retained; the synthesized mourning dove is replaced by the identified real birds.
+https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_American_Robin_-_001.mp3
+https://commons.wikimedia.org/wiki/File:Red-winged_Blackbird_(Agelaius_phoeniceus).ogg
+
+Retained cart crash, skid, collector and NPC sounds have these original sources; existing processing retained except the plastic impact re-cut without synthetic reverb, replaced clank and latch using metal pole recording and golf bag seat Foley, and grass rustle for leaves/bag. The new rolling-ground cue is a crossfaded mix of actual gravel footstep recordings (Ryding #94344) and actual grass movement (Wigglesworth #767220), low-pass filtered as continuous rolling Foley; it is not a literal tire recording. The unchanged grass skid is layered dirt/grass rustle, not a literal tire-on-grass recording.
+All CC0 1.0 unless stated (https://creativecommons.org/publicdomain/zero/1.0/). Freesound:
+385940 Pól — impact-plastic; https://freesound.org/s/385940/
+151624 qubodup — previous clank removed from the playable bank because the author describes added white noise. The raw prior file remains in the original collection. https://freesound.org/s/151624/
+332058 qubodup — collision (processed real drone recording, CC0 per creator); https://freesound.org/s/332058/
+536768 egomassive — thud-wood; https://freesound.org/s/536768/
+536769 egomassive — skid-pavement; https://freesound.org/s/536769/
+711443 F3ather — thud-grass; https://freesound.org/s/711443/
+221528 unfa — glass shatter; https://freesound.org/s/221528/
+774264 loganzsound — skid-concrete; https://freesound.org/s/774264/
+675277 craigsmith — skid-dirt, CC0 declaration on archival recording described as Hollywood sound effects transferred by USC Cinema; inherited from original game library; https://freesound.org/s/675277/
+767220 Wigglesworth — grass rustle; https://freesound.org/s/767220/
+488901 Rvgerxini — metal-on-concrete scrape; https://freesound.org/s/488901/
+244595 Aaron Port (Cornwallis89) — golf clubs and golf bag recording; https://freesound.org/s/244595/
+Glass-03 through -06 and fall-1 through -3: rubberduck’s CC0 OpenGameArt sound packs (retained existing assets).
+
+Collector and golfer voice sources are reproduced from the original source manifests below.
+# Ball collector sounds
+
+Gathered by Frank from Freesound on 2026-12-22. Frank checked that every page showed [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+WAV files are stored here as FLAC, which loses nothing. The two long recordings that the cage hits and the debris were cut from are not kept here.
+
+| File | Sound and author | Licence | Notes |
+| --- | --- | --- | --- |
+| `cage-hit-01.flac`, `cage-hit-02.flac`, `cage-hit-03.flac` | [Hammer On Metal Fence, 474005](https://freesound.org/s/474005/) by Gammelsmurfen778 | CC0 | Three 1.20 s excerpts at 4.40, 15.02, 18.42 s; mono 48 kHz, peak normalized, short fades |
+| `explosion.flac` | [Explosion](https://freesound.org/people/qubodup/sounds/182429/) — qubodup | CC0 | 3 s original |
+| `debris.flac` | [Metallic Clatter, 592588](https://freesound.org/s/592588/) by pickanothername | CC0 | 2.80 s excerpt from 16.18 s, mono 48 kHz, peak normalized with brief fades; separated debris layer rather than another explosion |
+| `fire.flac` | [fire crackling loop.wav](https://freesound.org/people/soundofsong/sounds/650574/) — soundofsong | CC0 | 5.03 s original, outdoor fire pre-looped by creator |
+| `horn.mp3` | [Honk Honk High Pitched Car Horn](https://freesound.org/people/FartMuffin/sounds/721413/) — FartMuffin | CC0 | 0.80 s high-pitched delivery truck horn |
+| `shout-hey.flac` | [Greetings - Hey](https://freesound.org/people/Sadiquecat/sounds/818146/) — Sadiquecat | CC0 | Original adult male voice |
+| `shout-ay.flac` | [Ayy (Hey)](https://freesound.org/people/Sadiquecat/sounds/802501/) — Sadiquecat | CC0 | Original short exclamation |
+| `shout-come-on.flac` | [Annoyed - Ah common](https://freesound.org/people/Sadiquecat/sounds/800989/) — Sadiquecat | CC0 | Original annoyed male voice |
+| `shout-ugh.flac` | [Annoyed - Ugh common](https://freesound.org/people/Sadiquecat/sounds/801010/) — Sadiquecat | CC0 | Original annoyed male voice |
+| `shout-pfft.flac` | [Annoyed - Pfft 3](https://freesound.org/people/Sadiquecat/sounds/801003/) — Sadiquecat | CC0 | Original wordless reaction |
+
+# Other golfer voices
+
+All recordings downloaded from their original Freesound download controls and checked for the
+[CC0 1.0 license](https://creativecommons.org/publicdomain/zero/1.0/) on 2026-12-22.
+The short original files retain their downloaded bytes. No paid assets.
+
+| File | Source and author | License | Notes |
+| --- | --- | --- | --- |
+| `ow-01.wav` | [Short Ouch](https://freesound.org/people/qubodup/sounds/743350/) — qubodup | CC0 | 0.700 s quick male ow |
+| `ow-02.wav` | [Ow.wav](https://freesound.org/people/balloonhead/sounds/362335/) — balloonhead | CC0 | 0.637 s male voice |
+| `ow-03.wav` | [Man getting hit](https://freesound.org/people/Under7dude/sounds/163441/) — Under7dude | CC0 | 0.279 s male ow |
+| `ow-04.mp3` | [Ouch !](https://freesound.org/people/Legnalegna55/sounds/547344/) — Legnalegna55 | CC0 | 0.499 s female ouch (0.549 s MP3 including padding) |
+| `thanks-01.wav` | [Thank you (NPC, British Male)](https://freesound.org/people/theuncertainman/sounds/429036/) — theuncertainman | CC0 | 1.161 s friendly male |
+| `thanks-02.mp3` | [THANK YOU](https://freesound.org/people/Legnalegna55/sounds/547348/) — Legnalegna55 | CC0 | 0.777 s female (0.810 s MP3 including padding) |
+
+A verified exact shouted "Fore!" was not obtainable. The new recorded warning reuses the existing CC0 Sadiquecat "Hey" or "Ayy (Hey)" recording. It is a substitute, not the spoken word "fore".
+
