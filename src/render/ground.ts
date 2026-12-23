@@ -30,6 +30,15 @@ struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, w
 vec3 lin(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
 // Prairie: metres at full scale, how far gusts have travelled with where the tufts end, and the wind's direction and strength.
 const float PRAIRIE_TALL = ${TALL.toFixed(2)}; uniform vec4 uGust, uWind;
+// Three staggered, non-aligned octaves. The broad noise bends the middle
+// octave, which bends the fine one. The texture is still small and tileable,
+// but its visible features no longer come back on a 61/11/2 m square grid.
+void turfNoise(vec2 p, out vec4 n1, out vec4 n2, out vec4 n3) {
+  n1 = texture2D(uNoise, mat2(0.91, 0.41, -0.41, 0.91) * p / 143.7 + vec2(0.17, 0.63));
+  vec2 drift = (n1.rg - 0.5) * 34.0;
+  n2 = texture2D(uNoise, mat2(0.62, -0.78, 0.78, 0.62) * (p + drift) / 13.1 + vec2(0.37, 0.82));
+  n3 = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * (p + drift * 0.55 + (n2.ba - 0.5) * 3.2) / 1.97 + vec2(0.71, 0.23));
+}
 /** Drifts of straw, rust and olive, greener where the grass is lush. n1, n2 and n3 are the noise of turfAt. */
 vec3 prairieColor(float deep, vec4 n1, vec4 n2, vec4 n3) {
   vec3 c = mix(lin(104., 116., 56.), lin(164., 146., 88.), smoothstep(0.34, 0.66, n1.r * 0.45 + n2.b * 0.55));
@@ -49,7 +58,7 @@ vec3 prairieColor(float deep, vec4 n1, vec4 n2, vec4 n3) {
 Turf turfAt(vec2 p) {
   vec2 uv = fieldUv(p);
   vec4 a = texture2D(uFieldA, uv), b = texture(uFieldB, vec3(uv, 0.0)), g = texture(uFieldB, vec3(uv, 1.0));
-  vec4 n1 = texture2D(uNoise, p / 61.0), n2 = texture2D(uNoise, p / 11.3 + 0.37), n3 = texture2D(uNoise, p / 1.9);
+  vec4 n1, n2, n3; turfNoise(p, n1, n2, n3);
   float wob = (n3.r - 0.5) * 0.35;
   Turf t;
   t.green = smoothstep(-0.05, 0.05, a.r + wob * 0.25);
@@ -61,23 +70,27 @@ Turf turfAt(vec2 p) {
   t.dry = clamp(b.g * 1.25 + (n2.b - 0.5) * 0.5 * step(0.05, b.g), 0.0, 1.0);
   // Desert breaks into the turf in ragged tongues, and paths have crumbling edges.
   t.waste = smoothstep(0.38, 0.62, g.r + (n2.r - 0.5) * 0.5 + (n3.g - 0.5) * 0.35);
+  t.rock = g.a * uShore;
   t.path = smoothstep(-0.03, 0.05, (g.g - 0.5) * 6.0 + wob * 0.35); t.tarmac = g.b;
   float macro = (n1.r - 0.5) * 0.8 + (n2.r - 0.5) * 0.6 + (n3.b - 0.5) * 0.35;
 
   vec3 rough = mix(lin(58., 79., 36.), lin(98., 110., 54.), clamp(0.40 + macro * 1.1, 0.0, 1.0));
   rough *= 0.78 + 0.44 * n3.r;
   rough = mix(rough, lin(142., 130., 78.), smoothstep(0.56, 0.85, n2.a * 0.6 + n1.g * 0.45) * 0.5);
+  // Links and native fescue fairways have no artificial mowing bands. Keep
+  // the traditional alternating nap only on ordinary maintained parkland.
+  float striped = (1.0 - uLinks) * (1.0 - uFescue);
   float stripe = smoothstep(-0.12, 0.12, sin(p.x * 3.14159 / 2.6 + (n1.b - 0.5) * 1.2));
   // Mowers lay the grass over, one way then the other, so a stripe is mostly a difference in how it catches the light.
   float weave = sin(dot(p, vec2(0.819, 0.574)) * 3.14159 / 2.6 + (n1.a - 0.5) * 1.2);
-  vec3 fairway = mix(lin(68., 90., 42.), lin(88., 109., 53.), 0.12 * stripe + 0.4 + macro * 0.75);
+  vec3 fairway = mix(lin(68., 90., 42.), lin(88., 109., 53.), 0.12 * mix(0.5, stripe, striped) + 0.4 + macro * 0.75);
   // Fescue on sand is thinner, drier and mown any way that suits, so stripes hardly show.
   fairway = mix(fairway, mix(lin(92., 103., 52.), lin(133., 130., 76.), smoothstep(0.35, 0.7, n1.r * 0.4 + n2.b * 0.35 + n3.g * 0.25)), uLinks * 0.62);
   float cutA = smoothstep(-0.2, 0.2, sin((p.x * 0.8 + p.y * 0.6) * 3.14159 / 0.62));
   float cutB = smoothstep(-0.2, 0.2, sin((p.x * 0.6 - p.y * 0.8) * 3.14159 / 0.62));
-  vec3 green = mix(lin(82., 107., 56.), lin(99., 123., 68.), 0.35 + 0.12 * cutA + 0.12 * cutB + macro * 0.6);
+  vec3 green = mix(lin(82., 107., 56.), lin(99., 123., 68.), 0.47 + (0.12 * (cutA - 0.5) + 0.12 * (cutB - 0.5)) * mix(0.20, 1.0, striped) + macro * 0.6);
   vec3 collar = lin(69., 91., 43.) * (1.0 + macro * 0.25);
-  vec3 teeC = mix(lin(72., 95., 45.), lin(90., 113., 57.), 0.4 + 0.12 * cutA + macro * 0.6);
+  vec3 teeC = mix(lin(72., 95., 45.), lin(90., 113., 57.), 0.46 + 0.12 * (cutA - 0.5) * mix(0.25, 1.0, striped) + macro * 0.6);
 
   // On the Oregon dunes tees, fairways and greens are all one dry fescue, olive going to gold, and the rough about them is tawny.
   float dune = uLinks * uFescue, parch = smoothstep(0.32, 0.72, n1.r * 0.35 + n2.b * 0.4 + n3.g * 0.25);
@@ -109,10 +122,9 @@ Turf turfAt(vec2 p) {
   c = mix(c, mix(mix(lin(168., 158., 142.), lin(178., 156., 116.), uFescue) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
   t.duff *= 1.0 - max(t.path, t.waste * 0.6);
   t.nap = vec2(0.0, 1.0) * (stripe * 2.0 - 1.0) * 0.8 + vec2(0.574, -0.819) * smoothstep(-0.15, 0.15, weave) * 0.45;
-  t.nap = mix(t.nap * fair, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
+  t.nap = mix(t.nap * fair * striped, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
   t.nap = mix(t.nap, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.45 + vec2(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.45, t.green) * (1.0 - t.sand);
   t.nap *= 1.0 - 0.6 * uLinks - 0.25 * dune;
-  t.rock = g.a * uShore;
   float deep = g.a * PRAIRIE_TALL * (1.0 - uShore); t.prairie = smoothstep(0.1, 0.32, deep + wob * 0.22) * step(0.004, deep);
   if (t.prairie > 0.0) c = mix(c, prairieColor(deep, n1, n2, n3), t.prairie);
   t.color = c;
@@ -120,6 +132,41 @@ Turf turfAt(vec2 p) {
 }
 /** Brightness of mown grass seen along toEye: pale where the blades lean away from the viewer and show their backs, dark where they point at them. */
 float napLight(vec2 nap, vec3 toEye) { float low = 1.0 - toEye.y; return 1.0 - dot(nap, normalize(toEye.xz + 1e-4)) * (0.10 + 0.20 * low * low); }`;
+
+/** Common colour of exposed marine sand, shared by fine terrain and the
+ * distant horizon. The low, damp bands follow height over the actual tide,
+ * with meandering alongshore patches of wet sand and darker sediment.
+ * This changes only the drawn material, never the course's lies. */
+export const BEACH_GLSL = /* glsl */`
+uniform float uOcean, uSeaTime;
+uniform vec2 uCoastAxis;
+vec2 beachCoords(vec2 p) { return vec2(dot(p, uCoastAxis), dot(p, vec2(-uCoastAxis.y, uCoastAxis.x))); }
+float beachWet(vec2 p, float y) {
+  vec2 q = beachCoords(p);
+  vec4 damp = texture2D(uNoise, mat2(0.985, 0.172, -0.172, 0.985) * q / vec2(16.3, 103.7) + vec2(0.13, 0.49));
+  float bank = y + (damp.r - 0.5) * 1.25 + (damp.a - 0.5) * 0.48;
+  return 1.0 - smoothstep(0.3, 2.85, bank);
+}
+vec3 beachColor(vec2 p, float y) {
+  vec2 q = beachCoords(p);
+  vec4 stain = texture2D(uNoise, mat2(0.98, 0.20, -0.20, 0.98) * q / vec2(43.7, 193.1) + vec2(0.31, 0.72));
+  vec4 runnel = texture2D(uNoise, (q + (stain.gr - 0.5) * vec2(28.0, 74.0)) / vec2(7.37, 37.3));
+  float tone = smoothstep(0.20, 0.81, stain.r * 0.56 + runnel.g * 0.44);
+  // Wind-dried sand is pale stone and warm quartz, waterlogged sand is
+  // darker slate-brown. Runnels leave dispersed silty deposits, not stripes.
+  vec3 dry = mix(lin(166., 155., 136.), lin(201., 189., 164.), tone);
+  vec3 damp = mix(lin(94., 100., 97.), lin(145., 137., 120.), tone);
+  float wet = beachWet(p, y);
+  float silt = smoothstep(0.61, 0.77, runnel.b * 0.67 + stain.b * 0.33) * wet;
+  vec3 c = mix(dry, damp, wet);
+  c *= (0.86 + 0.30 * runnel.r) * (1.0 - silt * 0.30);
+  return c;
+}
+vec3 coastalColor(vec2 p, float y, vec3 ordinary) {
+  if (uOcean < 0.5) return ordinary;
+  return beachColor(p, y);
+}
+`;
 
 export interface GroundUniforms { [name: string]: IUniform }
 
@@ -146,6 +193,8 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
   const heightMap = new DataTexture(half, h.nx, h.nz, RedFormat, HalfFloatType);
   heightMap.minFilter = heightMap.magFilter = LinearFilter; heightMap.needsUpdate = true;
   const sx = 1 / (h.nx * h.cell), sz = 1 / (h.nz * h.cell);
+  const coast = course.data.look?.surf, coastAxis = coast ? new Vector2(coast[3] - coast[1], coast[0] - coast[2]).normalize() : new Vector2(1, 0);
+  if (coastAxis.lengthSq() < 0.5) coastAxis.set(1, 0);
   return {
     uFieldA: { value: map(shapes, HalfFloatType) },
     uFieldB: { value: layers },
@@ -154,6 +203,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uArea: { value: new Vector4(h.minX - h.cell / 2, h.minZ - h.cell / 2, sx, sz) },
     uPin: { value: new Vector2(course.pin.x, course.pin.z) },
     uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
+    uOcean: { value: course.data.sea === undefined ? 0 : 1 }, uCoastAxis: { value: coastAxis }, uSeaTime: { value: 0 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
   };
 }
@@ -231,6 +281,7 @@ vec4 read(sampler2D map, vec2 p, float size) { return texture2D(map, p / size); 
 #endif
 vec4 readTurned(sampler2D map, vec2 p, float size) { return read(map, mat2(0.8, 0.6, -0.6, 0.8) * p, size); }
 ${GROUND_GLSL}
+${BEACH_GLSL}
 ${MARKS_GLSL}
 vec3 gNormal; float gRough;`)
       .replace('#include <map_fragment>', /* glsl */`
@@ -249,17 +300,21 @@ float trim = max(turf.short_, turf.green), bare = max(turf.waste, turf.path), lo
 // The reflection in a pond is small and rippled, so it goes without the fine detail.
 bool fine = uPlain < 0.5;
 vec4 mk = fine ? marksAt(p) : vec4(0.0); bool marked = WHEN(dot(abs(mk), vec4(1.0)) > 0.0);
-// Repeat each texture at two unrelated scales and angles so the tiling never lines up.
+// The medium detail noise moves both sets of material coordinates in
+// different directions. Mixing the rotated second octave with irregular
+// weights hides photographic texture repeats without another sampler.
+vec4 t2 = texture2D(uNoise, mat2(0.39, 0.92, -0.92, 0.39) * p / 6.43 + vec2(0.19, 0.57));
+vec2 texP = p + (t2.rg - 0.5) * 2.8, texP2 = p + (t2.ba - 0.5) * 5.4;
+vec4 t1 = texture2D(uNoise, turn * texP / 1.31 + vec2(0.48, 0.17)), t3 = vec4(0.5);
 vec3 grain = vec3(1.0);
 if (fine && WHEN(turf.sand < 1.0)) {
   vec3 long_ = vec3(0.0), mown = vec3(0.0);
-  if (WHEN(trim < 1.0)) long_ = mix(read(uRough, p, 1.6).rgb, readTurned(uRough, p, 4.3).rgb, 0.25 + 0.35 * mid);
-  if (WHEN(trim > 0.0)) mown = mix(read(uMown, p, 0.8).rgb, readTurned(uMown, p, 2.3).rgb, 0.3 + 0.4 * mid);
+  if (WHEN(trim < 1.0)) long_ = mix(read(uRough, texP, 1.6).rgb, readTurned(uRough, texP2, 4.73).rgb, 0.19 + 0.26 * mid + 0.20 * t2.a);
+  if (WHEN(trim > 0.0)) mown = mix(read(uMown, texP, 0.8).rgb, readTurned(uMown, texP2, 2.43).rgb, 0.24 + 0.30 * mid + 0.20 * t2.b);
   grain = mix(long_, mown, trim) * 2.0;
 }
 // Past the distance where single blades can be seen, what is left is tufts and thin patches.
-vec4 t1 = texture2D(uNoise, p / 1.15), t2 = texture2D(uNoise, turn * p / 3.4), t3 = vec4(0.5);
-if (fine && WHEN(far < 1.0)) t3 = readTurned(uNoise, p, 0.43);
+if (fine && WHEN(far < 1.0)) t3 = readTurned(uNoise, texP2, 0.43);
 float tuft = (t3.r - 0.5) * 0.5 * (1.0 - far) + (t1.g - 0.5) * 0.8 + (t2.b - 0.5) * 0.7;
 grain *= 1.0 + tuft * mix(0.62, 0.17, trim);
 grain = mix(grain, vec3(1.0), bare);
@@ -267,6 +322,20 @@ grain = mix(grain, vec3(1.0), bare);
 grain = mix(grain, pow(max(grain, 0.0), vec3(1.7)), trim * (1.0 - mid) * 0.85);
 vec3 c = turf.color * mix(vec3(1.0), grain, mix(1.0, 0.75, far));
 c *= napLight(turf.nap, normalize(cameraPosition - vGround));
+// A leaf canopy isn't a painted green plane. Overlapping narrow patches of
+// blades respond differently from denser, shaded tufts. The elongated
+// component is subtle where turf is mown and noisier in ordinary rough.
+float leaves = (1.0 - max(bare, turf.sand)) * (1.0 - turf.duff);
+float grassShade = 0.5;
+if (fine && WHEN(leaves > 0.02)) {
+  vec2 alongMow = turn * p;
+  vec4 canopy = texture2D(uNoise, alongMow / vec2(5.8, 17.5) + (t2.rg - 0.5) * 0.15);
+  float overlap = smoothstep(0.25, 0.75, canopy.r * 0.52 + t2.b * 0.28 + t1.g * 0.20);
+  float tips = smoothstep(0.3, 0.7, t3.g * 0.58 + t1.r * 0.42);
+  grassShade = mix(overlap, tips, (1.0 - mid) * 0.33);
+  vec3 canopyTone = mix(vec3(0.88, 0.92, 0.89), vec3(1.12, 1.09, 1.02), grassShade);
+  c *= mix(vec3(1.0), canopyTone, leaves * mix(0.85, 0.60, trim));
+}
 c = mix(c, c * vec3(1.28, 1.06, 0.82), smoothstep(0.1, 0.5, (t2.r - 0.5) + (t1.a - 0.5) * 0.6) * mix(0.55, 0.16, trim) * (1.0 - bare));
 if (WHEN(turf.prairie > 0.0)) {
   // Thatch in the shade between the tufts close by. Where tufts are no longer drawn, the canopy itself, rippling with the gusts.
@@ -274,11 +343,11 @@ if (WHEN(turf.prairie > 0.0)) {
   c *= mix(1.0, mix(0.4, 1.0 + (t2.g - 0.5) * 0.9 + (t1.r - 0.5) * 0.5 + (gust - 0.5) * 0.9 * uWind.z, open), turf.prairie);
 }
 vec4 earth = vec4(0.5);
-if (WHEN(bare + turf.duff + mk.g > 0.0)) earth = read(uEarth, p, 1.7);
+if (WHEN(bare + turf.duff + mk.g > 0.0)) earth = read(uEarth, texP, 1.7);
 // Desert floor: gravel over sand, with darker crust in the hollows.
-if (WHEN(turf.waste > 0.0)) c = mix(c, c * mix(earth.b, readTurned(uEarth, p, 6.1).b, 0.45) * 2.0 * (0.86 + 0.28 * t2.g), turf.waste);
+if (WHEN(turf.waste > 0.0)) c = mix(c, c * mix(earth.b, readTurned(uEarth, texP2, 6.37).b, 0.20 + t2.a * 0.50) * 2.0 * (0.86 + 0.28 * t2.g), turf.waste);
 c = mix(c, c * (0.9 + 0.2 * mix(earth.b, 0.5, far)), turf.path);
-if (WHEN(turf.dry > 0.0)) c = mix(c, c * read(uEarth, p, 3.1).g * 2.0, turf.dry * 0.8);
+if (WHEN(turf.dry > 0.0)) c = mix(c, c * read(uEarth, texP2, 3.13).g * 2.0, turf.dry * 0.8);
 vec3 duffC = lin(134., 100., 66.) * earth.r * 2.0;
 c = mix(c, duffC, turf.duff * 0.8);
 if (WHEN(turf.rock * turf.waste > 0.02)) {
@@ -288,18 +357,58 @@ if (WHEN(turf.rock * turf.waste > 0.02)) {
   vec3 cliff = mix(lin(50., 42., 34.), lin(126., 110., 88.), smoothstep(0.25, 0.75, face.g)) * (0.86 + 0.14 * bed) * mix(0.55, 1.1, smoothstep(0.3, 0.5, face.b));
   c = mix(c, cliff, upright * turf.rock * turf.waste);
 }
+// Marine sand is distinct from a bunker and from high dune blowouts.
+// Its wet edge follows the surveyed tide height; no gameplay field changes.
+float relativeSea = vGround.y - uTide;
+float marineSand = uOcean * turf.waste * (1.0 - turf.sand) * (1.0 - turf.rock);
+float coastSand = marineSand * (1.0 - smoothstep(4.5, 9.5, relativeSea));
+float coastWet = 0.0, coastalRipple = 0.0, coastalBump = 0.0;
+if (marineSand > 0.02) {
+  vec2 q = beachCoords(p);
+  vec4 eddy = texture2D(uNoise, q / vec2(3.2, 16.0) + vec2(0.21, 0.73));
+  float wet = beachWet(p, relativeSea);
+  float pulse = 0.5 + 0.5 * sin(uSeaTime * 0.85 + eddy.g * 6.2831853);
+  // The wave's thin fan ends in an irregular lacy edge on wet sand; it does
+  // not move the collidable tide plane or paint inland ponds.
+  float toe = relativeSea - (0.09 + 0.41 * pulse + (eddy.r - 0.5) * 0.23);
+  float sheet = (1.0 - smoothstep(-0.08, 0.30, toe)) * smoothstep(-0.30, 0.0, relativeSea);
+  float foam = (1.0 - smoothstep(0.012, 0.075, abs(toe))) * sheet * smoothstep(0.35, 0.77, eddy.b);
+  foam += sheet * smoothstep(0.64, 0.79, eddy.a * 0.67 + t1.g * 0.33) * 0.38;
+  vec3 beach = beachColor(p, relativeSea);
+  // Displaced little sand ripples are readable near the player and naturally
+  // average away at distance. Dry quartz is gritty, wet sand is compact.
+  float phase = q.x / 0.48 + q.y / 8.5 + eddy.r * 1.2 + t1.g * 0.33;
+  float resolve = 1.0 - smoothstep(0.11, 0.8, fwidth(phase));
+  coastalRipple = sin(phase * 6.2831853);
+  coastalBump = resolve * (0.07 + 0.10 * wet) * marineSand;
+  float sediment = 1.0 + coastalRipple * resolve * (0.06 + 0.08 * wet);
+  float granules = 0.78 + 0.44 * readTurned(uSand, texP2, 1.7).r;
+  beach *= sediment * mix(granules, 1.0, smoothstep(12.0, 65.0, dist)) * (1.0 - 0.2 * sheet);
+  beach = mix(beach, lin(218., 230., 225.), clamp(foam * 0.68, 0.0, 0.68));
+  c = mix(c, beach, marineSand);
+  coastWet = marineSand * max(wet, sheet);
+}
 // The tide leaves the foot of the shore dark and wet, with weed on the rocks.
-if (WHEN(vGround.y < uTide + 1.6 && turf.waste > 0.02)) {
-  float wet = smoothstep(1.4, 0.2, vGround.y - uTide + (t1.g - 0.5) * 0.7) * turf.waste;
+if (WHEN(vGround.y < uTide + 1.6 && turf.waste > 0.02) && coastSand < 0.98) {
+  float wet = smoothstep(1.4, 0.2, vGround.y - uTide + (t1.g - 0.5) * 0.7) * turf.waste * (1.0 - coastSand);
   c = mix(c, c * mix(vec3(0.55, 0.52, 0.46), vec3(0.24, 0.23, 0.15), turf.rock * smoothstep(0.4, 0.7, t2.g)), wet);
 }
-float furrow = 0.0, raked = 0.0;
+float furrow = 0.0, raked = 0.0, rakeResolve = 0.0;
 if (WHEN(turf.sand > 0.0)) {
-vec3 sandC = uSandColor * mix(read(uSand, p, 0.9).rgb, read(uSand, p, 3.7).rgb, 0.4) * 2.0;
+vec3 sandC = uSandColor * mix(read(uSand, texP, 0.9).rgb, readTurned(uSand, texP2, 3.83).rgb, 0.24 + 0.38 * t2.g) * 2.0;
 // Rake lines follow the bunker's edge.
 furrow = fa.b * 118.0 + read(uNoise, p, 5.0).r * 14.0; raked = turf.sand * smoothstep(0.12, 0.5, fa.b) * smoothstep(0.35, 0.6, read(uNoise, p, 7.3).b + 0.25);
-sandC *= 1.0 + 0.045 * sin(furrow) * (1.0 - mid) * raked;
-sandC *= 0.92 + 0.16 * read(uNoise, p, 3.1).a;
+rakeResolve = 1.0 - smoothstep(0.45, 2.7, fwidth(furrow));
+sandC *= 1.0 + 0.058 * sin(furrow) * (1.0 - mid) * raked * rakeResolve;
+// Sand gathers in the hollows and along the heeled rake passes. Coarser
+// grains, slightly compacted floor, and dry lip stay legible from across a
+// fairway instead of disappearing with the microscopic grain's mip level.
+vec4 streaks = texture2D(uNoise, turn * p / vec2(5.5, 13.0) + (t2.gr - 0.5) * 0.16);
+float sandTone = smoothstep(0.18, 0.82, streaks.r * 0.50 + t2.g * 0.30 + t1.a * 0.20);
+float packed = smoothstep(0.35, 2.3, fa.b) * smoothstep(0.31, 0.69, streaks.b * 0.6 + t2.r * 0.4);
+float skim = smoothstep(0.48, 0.73, streaks.g * 0.54 + t1.b * 0.46);
+sandC *= mix(vec3(0.80, 0.83, 0.83), vec3(1.12, 1.08, 1.01), sandTone) * (1.0 - 0.13 * packed);
+sandC *= 0.89 + 0.16 * read(uNoise, texP, 3.1).a + 0.08 * skim;
 c = mix(c, sandC, turf.sand);
 }
 if (WHEN(wall > 0.0)) {
@@ -320,7 +429,7 @@ c *= 1.0 - 0.5 * smoothstep(0.32, 0.02, abs(fa.b + 0.04)) * (1.0 - turf.sand * 0
 // Damp, bare bank at the waterline.
 if (WHEN(fa.a > -1.2 && uShore < 0.5)) {
   float bank = smoothstep(-0.75, -0.1, fa.a + (read(uNoise, p, 2.3).g - 0.5) * 0.9);
-  c = mix(c, lin(96., 84., 60.) * (0.7 + readTurned(uRough, p, 4.3).rgb * 0.6), bank * 0.85);
+  c = mix(c, lin(96., 84., 60.) * (0.7 + readTurned(uRough, texP2, 4.73).rgb * 0.6), bank * 0.85);
 }
 if (uGrid > 0.0 && fa.r > -1.4) {
   vec2 w = fwidth(p);
@@ -329,18 +438,22 @@ if (uGrid > 0.0 && fa.r > -1.4) {
   c = mix(c, vec3(0.85, 0.95, 0.9), line * 0.17 * uGrid * smoothstep(40.0, 20.0, dist));
 }
 diffuseColor.rgb = c;
-gNormal = vec3(0.0); gRough = mix(0.93, 1.0, turf.sand);
+gNormal = vec3(0.0);
+// Healthy mown leaves have a soft grazing sheen. Dry rough and raked sand
+// remain matte; only submerged or damp marine sand is appreciably glossy.
+float leafRough = clamp(mix(0.94, 0.84, trim) + 0.045 * turf.dry + (grassShade - 0.5) * 0.045, 0.78, 0.99);
+gRough = mix(mix(leafRough, 0.98, max(turf.sand, turf.waste)), 0.44, coastWet);
 if (fine) {
 float crumbs = max(loose, turf.duff); vec3 nt = vec3(0.5);
 if (WHEN(crumbs < 1.0)) {
   vec3 a = vec3(0.0), b = vec3(0.0);
-  if (WHEN(trim < 1.0)) a = read(uRoughN, p, 1.6).xyz;
-  if (WHEN(trim > 0.0)) b = read(uMownN, p, 0.8).xyz;
+  if (WHEN(trim < 1.0)) a = read(uRoughN, texP, 1.6).xyz;
+  if (WHEN(trim > 0.0)) b = read(uMownN, texP, 0.8).xyz;
   nt = mix(a, b, trim);
 }
-if (WHEN(crumbs > 0.0)) { vec3 s = read(uSandN, p, 1.6).xyz; if (WHEN(turf.sand > 0.0)) s = mix(s, read(uSandN, p, 0.55).xyz * 0.55 + 0.225, turf.sand); nt = mix(nt, s, crumbs); }
+if (WHEN(crumbs > 0.0)) { vec3 s = read(uSandN, texP, 1.6).xyz; if (WHEN(turf.sand > 0.0)) s = mix(s, read(uSandN, texP2, 0.55).xyz * 0.55 + 0.225, turf.sand); nt = mix(nt, s, crumbs); }
 nt = nt * 2.0 - 1.0;
-float bump = mix(0.6, 0.38, trim) * (1.0 - mid * 0.75);
+float bump = mix(0.66, 0.44, trim) * (1.0 - mid * 0.75);
 bump = mix(bump, 0.75 * (1.0 - far), loose) * (1.0 - turf.path * 0.8);
 bump = mix(bump, 0.9 * (1.0 - far * 0.6), turf.rock * turf.waste);
 if (turf.rock * turf.waste > 0.02) nt.xy += (read(uNoise, p, 2.6).rg - 0.5) * 0.9 * turf.rock;
@@ -350,15 +463,17 @@ gNormal = vec3(nt.x, 0.0, nt.y) * bump - vec3(cut.x, 0.0, cut.y);
 if (raked > 0.0) {
 float area = gX.x * gY.y - gX.y * gY.x;
 vec2 away = abs(area) > 1e-9 ? vec2(fall.x * gY.y - fall.y * gX.y, fall.y * gX.x - fall.x * gY.x) / area : vec2(0.0);
-gNormal.xz -= away / max(length(away), 1.0) * cos(furrow) * 0.24 * raked * (1.0 - clamp(mk.g * 1.4 + mk.b, 0.0, 1.0)) * (1.0 - smoothstep(3.0, 22.0, dist));
+gNormal.xz -= away / max(length(away), 1.0) * cos(furrow) * 0.27 * raked * rakeResolve * (1.0 - clamp(mk.g * 1.4 + mk.b, 0.0, 1.0)) * (1.0 - smoothstep(3.0, 22.0, dist));
 }
 // Long grass and mown turf roll in small hummocks that break up the light far beyond single blades.
-vec4 h1 = read(uNoise, p, 4.7), h2 = readTurned(uNoise, p, 1.9);
-gNormal.xz += ((h1.rg - 0.5) * 0.34 + (h2.gb - 0.5) * 0.22) * mix(0.85, 0.16, trim) * (1.0 - max(turf.sand, turf.path));
+vec4 h1 = read(uNoise, texP2, 4.97), h2 = readTurned(uNoise, texP, 1.9);
+gNormal.xz += ((h1.rg - 0.5) * 0.34 + (h2.gb - 0.5) * 0.22) * mix(0.85, 0.16, trim) * (1.0 - max(turf.sand, turf.path)) * (1.0 - marineSand * 0.85);
+gNormal.xz += uCoastAxis * coastalRipple * coastalBump;
+gNormal.xz += ((t1.rg - 0.5) * 0.095 + (t2.gb - 0.5) * 0.13) * turf.sand * (1.0 - smoothstep(30.0, 120.0, dist));
 }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(gNormal, 0.0)).xyz);')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.35; material.specularF90 = 0.3;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= mix(mix(0.35, 0.46, trim * leaves * (1.0 - turf.dry)), 0.78, coastWet); material.specularF90 = mix(0.3, 0.62, coastWet);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= 1.0 - 0.45 * turf.duff;')
       .replace('#include <lights_fragment_begin>', /* glsl */`#include <lights_fragment_begin>
 #if NUM_DIR_LIGHT_SHADOWS > 0

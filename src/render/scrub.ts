@@ -45,7 +45,7 @@ export class Scrub {
     const random = rng(9173), links = course.links;
     for (const [x, z, r] of course.data.shrubs ?? []) {
       if (course.fields.water.bilinear(x, z) > -r) continue;
-      const wide = r * (links ? 3.1 : 2.2), tall = r * (1.28 + random() * 0.76), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.85 + random() * 0.3), tall, wide));
+      const wide = r * (links ? 3.1 : 2.2), tall = r * (1.28 + random() * 0.76), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.74 + random() * 0.48), tall, wide * (0.8 + random() * 0.36)));
       this.mapped.push({ x, z, far: r * 330, matrix, tint: new Color(SHADES[(random() * SHADES.length) | 0]).multiplyScalar(0.75 + random() * 0.4) });
     }
     for (const { x, y, z } of more) {
@@ -69,12 +69,16 @@ export class Scrub {
     if (f.waste.bilinear(x0, z0) + f.waste.bilinear(x0 + CELL, z0) + f.waste.bilinear(x0, z0 + CELL) + f.waste.bilinear(x0 + CELL, z0 + CELL) + f.waste.bilinear(x0 + CELL / 2, z0 + CELL / 2) < 0.4) return out;
     const random = rng((Math.imul(cx, 40503) ^ Math.imul(cz, 82492671)) >>> 0);
     // Thickets and open sand, in patches some twenty metres across.
-    const wave = Math.sin(x0 * 0.061 + 2.1 * Math.sin(z0 * 0.043)) * Math.sin(z0 * 0.071 + 1.3 * Math.sin(x0 * 0.037)), n = Math.round((3.5 + 17 * Math.max(0, wave + 0.25)) * (0.5 + random()));
+    // Non-periodic seed field, warped on two scales. A repeating sine
+    // budget produces obvious checker-like islands of dense vegetation.
+    const u = x0 + 11 * (noise(x0 / 53, 81, z0 / 47) - 0.5), v = z0 + 11 * (noise(x0 / 47, 17, z0 / 59) - 0.5);
+    const thicket = 0.64 * noise(u / 28, 7, v / 22) + 0.36 * noise(u / 10, 13, v / 12);
+    const n = Math.round((3.5 + 14 * smoothstep(0.29, 0.80, thicket)) * (0.5 + random()));
     for (let i = 0; i < n; i++) {
       const x = x0 + random() * CELL, z = z0 + random() * CELL, r = random(), s = random(), a = random() * 6.283, t = 0.8 + 0.4 * random();
       if (f.waste.bilinear(x, z) < 0.55 || f.path.bilinear(x, z) > -0.9 || f.water.bilinear(x, z) > -1 || f.sand.bilinear(x, z) > -1 || c.structures.near(x, z)) continue;
       const kind = r < 0.3 ? 0 : r < 0.42 ? 1 : r < 0.8 ? 2 : 3, size = kind === 3 ? 0.05 + 0.22 * s ** 5 : kind === 2 ? 0.55 + 0.5 * s : 0.45 + 0.75 * s;
-      out.push({ kind, x, z, tint: new Color(t, t * (0.96 + 0.06 * s), t * 0.96).multiply(kind === 3 ? STONE : WHITE), matrix: new Matrix4().compose(new Vector3(x, c.height(x, z) - (kind === 3 ? size * 0.35 : 0.02), z), new Quaternion().setFromAxisAngle(UP, a), new Vector3(size, size * (kind === 3 ? 0.62 : 0.8 + 0.35 * r), size)) });
+      out.push({ kind, x, z, tint: new Color(t, t * (0.96 + 0.06 * s), t * 0.96).multiply(kind === 3 ? STONE : WHITE), matrix: new Matrix4().compose(new Vector3(x, c.height(x, z) - (kind === 3 ? size * 0.35 : 0.02), z), new Quaternion().setFromAxisAngle(UP, a), new Vector3(size * (0.78 + 0.44 * s), size * (kind === 3 ? 0.62 : 0.8 + 0.35 * r), size * (1.20 - 0.33 * s))) });
     }
     return out;
   }

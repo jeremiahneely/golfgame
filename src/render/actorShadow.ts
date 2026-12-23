@@ -35,10 +35,16 @@ float actorShadow(vec3 world) {
   for (int i = 0; i < ${SLOTS}; i++) {
     vec3 q = (uActorMatrix[i] * vec4(world, 1.0)).xyz;
     if (uActorInfo[i].x < 0.5 || q.x < 0.02 || q.x > 0.98 || q.y < 0.02 || q.y > 0.98 || q.z > 1.0) continue;
-    // Shadows soften with the distance between the caster and the ground.
-    float texel = uActorInfo[i].y, d = q.z - uActorInfo[i].z, sum = 0.0, spin = fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5) * 6.283;
+    // Stable local penumbra: use the caster's depth to estimate separation
+    // from the receiver, and lock the Vogel pattern to the shadow texel grid.
+    // The extra tap is made only inside an actor's small shadow footprint.
+    float texel = uActorInfo[i].y, d = q.z - uActorInfo[i].z, sum = 0.0;
+    float blocker = texture2D(uActorMap, vec2((q.x + float(i)) / ${SLOTS}.0, q.y)).r;
+    float separation = clamp((d - blocker) * ${DEPTH}.0, 0.0, 4.0);
+    float radius = clamp((0.008 + 0.008 * separation) / max(uActorInfo[i].w, 0.5), texel * 1.2, texel * 3.8);
+    float spin = cloudHash(floor(q.xy / texel) + float(i) * 13.0) * 6.283;
     for (int k = 0; k < 8; k++) {
-      float a = spin + float(k) * 2.4, r = sqrt((float(k) + 0.5) / 8.0) * 2.2 * texel;
+      float a = spin + float(k) * 2.4, r = sqrt((float(k) + 0.5) / 8.0) * radius;
       vec2 uv = q.xy + vec2(cos(a), sin(a)) * r;
       sum += actorTap(vec2((uv.x + float(i)) / ${SLOTS}.0, uv.y), d);
     }
@@ -117,7 +123,7 @@ export class ActorShadows {
     this.slots.forEach((s, i) => {
       // From this far off the shadow is a pixel or two.
       const seen = s.object.visible && s.object.position.distanceToSquared(eye) < 140 ** 2;
-      (this.uniforms.uActorInfo.value[i] as Vector4).set(seen ? 1 : 0, 1 / this.resolution, 0.03 / DEPTH, 0);
+      (this.uniforms.uActorInfo.value[i] as Vector4).set(seen ? 1 : 0, 1 / this.resolution, 0.03 / DEPTH, s.size);
       if (!seen) return;
       s.object.updateWorldMatrix(true, false);
       if (parked(s.object) && s.drawn.equals(s.object.matrixWorld)) return;

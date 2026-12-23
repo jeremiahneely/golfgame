@@ -1,7 +1,8 @@
 import type { SurfaceId } from '../physics/types';
 
 type Clip = [offset: number, length: number, rate: number];
-interface Index { clips: Record<string, Clip[]>; loops: Record<string, [offset: number, bytes: number, seconds: number]> }
+type Loop = [offset: number, bytes: number, seconds: number, start?: number];
+interface Index { clips: Record<string, Clip[]>; loops: Record<string, Loop> }
 export interface SoundFile { index: Index; data: ArrayBuffer }
 interface Play { gain?: number; rate?: number; delay?: number; pan?: number; at?: { x: number; z: number } }
 
@@ -14,7 +15,9 @@ export class Sound {
   private readonly takes = new Map<string, AudioBuffer[]>();
   private readonly last = new Map<string, number>();
   private wind: GainNode | null = null;
-  private motor: { hum: OscillatorNode; whine: OscillatorNode; whineGain: GainNode; tone: BiquadFilterNode; gain: GainNode; tyres: AudioBufferSourceNode | null; road: GainNode } | null = null;
+  private surf: GainNode | null = null;
+  private room: GainNode | null = null;
+  private motor: { hum: AudioBufferSourceNode; tone: BiquadFilterNode; gain: GainNode; tyres: AudioBufferSourceNode | null; road: GainNode } | null = null;
   private nextBird = 0; private nextDove = 0;
   private ear = { x: 0, z: 0, rightX: 1, rightZ: 0 };
   muted = false;
@@ -47,21 +50,21 @@ export class Sound {
     }
     for (const name of ['skid-road', 'skid-dirt', 'skid-grass', 'rustle', 'scrape']) { const l = index.loops[name]; if (l) packed.push(c.decodeAudioData(data.slice(l[0], l[0] + l[1])).then((sound) => { this.slides.set(name, { sound, seconds: l[2] }); })); }
     await Promise.all(packed);
-    const decode = ([offset, bytes]: [number, number, number]) => c.decodeAudioData(data.slice(offset, offset + bytes));
-    const [wind, tyres] = await Promise.all([decode(index.loops.wind), decode(index.loops.tyres)]);
-    this.wind = c.createGain(); this.wind.gain.value = 0; this.wind.connect(this.master); this.loop(wind, this.wind);
-    this.buildMotor(c, tyres);
+    const decode = ([offset, bytes]: Loop) => c.decodeAudioData(data.slice(offset, offset + bytes));
+    const start = async (name: string, g: AudioNode) => {
+      const spec = index.loops[name]; if (!spec) return null;
+      return this.loop(await decode(spec), g, spec);
+    };
+    const layer = () => { const g = c.createGain(); g.gain.value = 0; g.connect(this.master); return g; };
+    this.wind = layer(); this.surf = layer(); this.room = layer();
+    await Promise.all([start('wind', this.wind), start('surf', this.surf), start('crowd', this.room)]);
+    const gain = layer(), road = layer(), tone = c.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 500; tone.connect(gain);
+    const [hum, tyres] = await Promise.all([start('motor', tone), start('tyres', road)]);
+    if (hum) this.motor = { hum, tone, gain, tyres, road };
   }
-  private loop(b: AudioBuffer, to: AudioNode): AudioBufferSourceNode {
-    // Skip the short silence MP3 adds at each end.
-    const s = this.ctx!.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = 0.06; s.loopEnd = b.duration - 0.06; s.connect(to); s.start(0, 0.06); return s;
-  }
-  private buildMotor(c: AudioContext, tyres: AudioBuffer): void {
-    const gain = c.createGain(), tone = c.createBiquadFilter(), whineGain = c.createGain(), road = c.createGain();
-    gain.gain.value = road.gain.value = 0; whineGain.gain.value = 0.16; tone.type = 'lowpass'; tone.frequency.value = 500;
-    const hum = c.createOscillator(), whine = c.createOscillator(); hum.type = 'sawtooth'; whine.type = 'triangle';
-    hum.connect(tone).connect(gain); whine.connect(whineGain).connect(gain); gain.connect(this.master); road.connect(this.master); hum.start(); whine.start();
-    this.motor = { hum, whine, whineGain, tone, gain, tyres: this.loop(tyres, road), road };
+  private loop(b: AudioBuffer, to: AudioNode, spec: Loop): AudioBufferSourceNode {
+    // The recorded layers are crossfaded before encoding with real audio on either side of the loop.
+    const s = this.ctx!.createBufferSource(); s.buffer = b; s.loop = true; s.loopStart = spec[3] ?? 0.06; s.loopEnd = Math.min(b.duration, spec[3] === undefined ? b.duration - 0.06 : spec[3] + spec[2]); s.connect(to); s.start(0, s.loopStart); return s;
   }
 
   /** Where the camera is and which way is its right. */
@@ -82,14 +85,15 @@ export class Sound {
     s.connect(g); out.connect(side).connect(this.master); s.start(c.currentTime + delay);
   }
 
-  ambience(mph: number, time: number, dt: number): void {
+  ambience(mph: number, time: number, dt: number, shore = 0): void {
     const c = this.ctx; if (!c || !this.wind) return;
     const gust = 0.75 + 0.25 * Math.sin(time * 0.37) * Math.sin(time * 0.19 + 1);
     this.wind.gain.setTargetAtTime((0.05 + Math.min(20, mph) * 0.017) * gust, c.currentTime, 0.5);
+    this.surf?.gain.setTargetAtTime(0.30 * shore, c.currentTime, 1.2);
     // Birds keep their heads down in the wind.
     this.nextBird -= dt; this.nextDove -= dt;
     if (this.nextBird < 0) { this.nextBird = 4 + Math.random() * 11 + mph * 0.3; this.play('bird', { gain: 0.05 + Math.random() * 0.13, rate: 0.96 + Math.random() * 0.08, pan: Math.random() * 1.6 - 0.8 }); }
-    if (this.nextDove < 0) { this.nextDove = 22 + Math.random() * 40; this.play('dove', { gain: 0.07 + Math.random() * 0.07, pan: Math.random() * 1.4 - 0.7 }); }
+    if (this.nextDove < 0) { this.nextDove = 22 + Math.random() * 40; this.play('bird', { gain: 0.07 + Math.random() * 0.07, pan: Math.random() * 1.4 - 0.7 }); }
   }
 
   /** `flush` is how cleanly the ball was struck, 0 to 1. */
@@ -128,21 +132,6 @@ export class Sound {
   seat(): void { this.play('seat', { gain: 0.5, delay: 0.35 }); this.play('latch', { gain: 0.4, delay: 0.75 }); }
   bump(speed: number): void { this.play('shell', { gain: Math.min(0.8, 0.15 + speed * 0.1), rate: 1.1 }); this.play('latch', { gain: 0.4, rate: 0.7 }); this.rattle(Math.min(0.5, speed / 12)); }
 
-  private noise: AudioBuffer | null = null;
-  /** Hiss shaped by a filter that slides from one pitch to another: torn metal, tyres, water. */
-  private hiss(gain: number, from: number, to: number, seconds: number, q: number, delay = 0, at?: { x: number; z: number }): void {
-    const c = this.ctx; if (!c || c.state !== 'running') return;
-    if (!this.noise) { const b = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-    const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + delay, k = at ? 1 / (1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 9) ** 1.25) : 1;
-    s.buffer = this.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + seconds);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain * k, t + 0.004); g.gain.exponentialRampToValueAtTime(1e-4, t + seconds); s.connect(f).connect(g).connect(this.master); s.start(t, Math.random()); s.stop(t + seconds + 0.02);
-  }
-  /** A bell-like partial that dies away: panels, posts and glass. */
-  private ring(gain: number, pitch: number, seconds: number, delay = 0, type: OscillatorType = 'triangle', to = pitch): void {
-    const c = this.ctx; if (!c || c.state !== 'running') return;
-    const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + delay; o.type = type; o.frequency.setValueAtTime(pitch, t); if (to !== pitch) o.frequency.exponentialRampToValueAtTime(to, t + seconds);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.003); g.gain.exponentialRampToValueAtTime(1e-4, t + seconds); o.connect(g).connect(this.master); o.start(t); o.stop(t + seconds + 0.02);
-  }
   /** The clubs knocking about in the bag after a jolt from 0 to 1. A cart that tumbles does not rattle twice at once. */
   private rattle(k: number, at?: { x: number; z: number }): void {
     const now = this.ctx?.currentTime ?? 0; if (now < this.rattleDue) return; this.rattleDue = now + 0.45;
@@ -175,34 +164,27 @@ export class Sound {
   honk(at: { x: number; z: number }): void { this.play('horn', { gain: 1.1, delay: 0.55, at }); }
   /** Someone who has had enough, from 0 to 2. */
   shout(cross: number, at: { x: number; z: number }, voice: number): void { this.play(cross ? 'rant' : 'hey', { gain: 1.4 + cross * 0.4, rate: voice * (0.98 + Math.random() * 0.05), delay: cross ? 0.9 : 0.4, at }); }
-  /** Something shouted without a recording: a buzz shaped by the two loudest pitches of each vowel. `path` is seconds, pitch, first and second formant. */
-  private call(path: readonly (readonly [number, number, number, number])[], gain: number, at: { x: number; z: number }, breath: number, voice: number): void {
-    const c = this.ctx; if (!c || c.state !== 'running') return; const d = Math.hypot(at.x - this.ear.x, at.z - this.ear.z), t = c.currentTime + d / 343, end = path[path.length - 1][0], g = c.createGain(), o = c.createOscillator(), side = c.createStereoPanner(); o.type = 'sawtooth'; side.pan.value = d > 1 ? (((at.x - this.ear.x) * this.ear.rightX + (at.z - this.ear.z) * this.ear.rightZ) / d) * 0.7 : 0;
-    const loud = gain / (1 + (d / 26) ** 1.2); g.gain.setValueAtTime(0, t); g.gain.setValueAtTime(0, t + path[0][0]); g.gain.linearRampToValueAtTime(loud, t + path[0][0] + 0.05); g.gain.setValueAtTime(loud, t + end * 0.7); g.gain.linearRampToValueAtTime(0, t + end);
-    for (const n of [2, 3] as const) { const f = c.createBiquadFilter(), k = c.createGain(); f.type = 'bandpass'; f.Q.value = n === 2 ? 5 : 8; k.gain.value = n === 2 ? 1 : 0.6; path.forEach((p, i) => { if (i) f.frequency.linearRampToValueAtTime(p[n] * (0.8 + 0.2 * voice), t + p[0]); else f.frequency.setValueAtTime(p[n] * (0.8 + 0.2 * voice), t); }); o.connect(f).connect(k).connect(g); }
-    path.forEach((p, i) => { if (i) o.frequency.linearRampToValueAtTime(p[1] * voice, t + p[0]); else o.frequency.setValueAtTime(p[1] * voice, t); }); g.connect(side).connect(this.master); o.start(t); o.stop(t + end + 0.02); if (breath) this.hiss(breath * loud, 1800, 1100, path[0][0] + 0.06, 0.7, d / 343);
-  }
-  /** The warning. `voice` is 1 for a man and higher for a woman. It carries further than anything else. */
+  /** The recorded warning carries farther than other sounds. */
   fore(at: { x: number; z: number }, voice: number): void {
-    const near = 1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 26) ** 1.2, far = 1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 9) ** 1.25; if (this.takes.has('fore')) { this.play('fore', { gain: (2.2 * far) / near, rate: voice, at }); return; }
-    this.call([[0.09, 190, 480, 820], [0.25, 255, 520, 860], [0.6, 245, 500, 900], [0.85, 190, 460, 1250]], 1.5, at, 0.35, voice);
+    const near = 1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 26) ** 1.2, far = 1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 9) ** 1.25;
+    this.play('fore', { gain: (2.2 * far) / near, rate: voice, at });
   }
   /** `voice` as for the warning. Women have recordings of their own, so theirs are not raised as far. */
   ow(at: { x: number; z: number }, voice: number): void { const woman = voice > 1.15; this.play(woman ? 'ow-woman' : 'ow', { gain: 1.8, rate: (woman ? voice / 1.3 : voice) * (0.95 + 0.1 * Math.random()), at }); }
   thanks(at: { x: number; z: number }, woman: boolean): void { this.play(woman ? 'thanks-woman' : 'thanks', { gain: 1.5, at }); }
-  /** A till, a can or a bite: made here, since nothing was recorded for them. */
-  till(): void { this.ring(0.05, 1860, 0.5, 0.05); this.ring(0.045, 2490, 0.7, 0.13); this.play('latch', { gain: 0.35, rate: 1.3 }); }
+  /** A recorded till, can, sip and bites, timed to the animation. */
+  till(): void { this.play('till', { gain: 0.6, delay: 0.05 }); }
   sip(kind: string): void {
-    if (kind === 'wrap' || kind === 'bag') { for (const [i, t] of [0.9, 1.35, 1.85].entries()) this.play('step-rough', { gain: 0.3 - i * 0.05, rate: 1.7 + i * 0.1, delay: t }); if (kind === 'bag') this.hiss(0.09, 5200, 3000, 0.35, 0.8, 0.2); return; }
-    if (kind === 'can') { this.play('latch', { gain: 0.3, rate: 1.9, delay: 0.25 }); this.hiss(0.16, 5200, 7600, 0.4, 0.8, 0.28); } else if (kind !== 'cup') this.ring(0.03, 2900, 0.25, 0.3);
-    for (const t of [1.05, 1.42, 1.8]) this.ring(0.09, 175, 0.12, t, 'sine', 330);
+    if (kind === 'wrap' || kind === 'bag') { this.play('bag', { gain: 0.45, delay: 0.2 }); for (const [i, t] of [0.9, 1.35, 1.85].entries()) this.play('bite', { gain: 0.3 - i * 0.05, rate: 1 + i * 0.08, delay: t }); return; }
+    if (kind === 'can') this.play('can', { gain: 0.55, delay: 0.25 });
+    this.play('sip', { gain: 0.4, delay: 1.05 });
   }
-  hiccup(at: { x: number; z: number }): void { this.call([[0.01, 230, 520, 1300], [0.05, 420, 560, 1500], [0.1, 300, 420, 1100]], 0.55, at, 0, 1); }
+  hiccup(at: { x: number; z: number }): void { this.play('hiccup', { gain: 0.65, at }); }
   /** A ball meeting somebody. */
   smack(speed: number, at: { x: number; z: number }): void { this.play('thump', { gain: 0.8 + Math.min(1, speed / 40), rate: 1.6, at }); this.play('turf', { gain: 1.2, rate: 1.3, at }); }
   /** A cart going into a pond. */
-  plunge(speed: number, at: { x: number; z: number }): void { const k = 0.4 + Math.min(1, speed / 14) * 0.6; this.play('splash', { gain: 2.4 * k, rate: 0.55, at }); this.hiss(0.6 * k, 900, 260, 1.1, 0.7, 0.03, at); this.hiss(0.25 * k, 2600, 900, 1.6, 0.6, 0.15, at); }
-  bubble(at: { x: number; z: number }): void { const d = Math.hypot(at.x - this.ear.x, at.z - this.ear.z), p = 170 + Math.random() * 260; this.ring(0.05 / (1 + d / 9), p, 0.09, 0, 'sine', p * 2.2); }
+  plunge(speed: number, at: { x: number; z: number }): void { const k = 0.4 + Math.min(1, speed / 14) * 0.6; this.play('plunge', { gain: 2.4 * k, at }); }
+  bubble(at: { x: number; z: number }): void { this.play('bubble', { gain: 0.2, rate: 0.9 + Math.random() * 0.25, at }); }
   /** Keeps a loop going at this loudness. It dies away by itself once the calls stop, however the slide ended. */
   private drag(name: string, gain: number, rate: number, at: { x: number; z: number }): void {
     const c = this.ctx, loop = this.slides.get(name); if (!c || !loop || c.state !== 'running' || gain < 0.02) return;
@@ -230,51 +212,27 @@ export class Sound {
   }
   // --------------------------------------------------------------- spectators
 
-  private readonly hands = new Map<number, AudioBuffer>(); private room: { g: GainNode; tone: BiquadFilterNode } | null = null;
-  /** A few seconds of so many people clapping, each at their own pace. Nothing suitable was recorded, so every clap is a short burst of filtered noise. */
-  private clapping(people: number): AudioBuffer {
-    const c = this.ctx!, had = this.hands.get(people); if (had) return had; const rate = c.sampleRate, seconds = 4, n = rate * seconds, out = c.createBuffer(2, n, rate), left = out.getChannelData(0), right = out.getChannelData(1);
-    for (let i = 0; i < people; i++) {
-      const every = 0.21 + Math.random() * 0.1, pan = Math.random(), loud = 0.35 + Math.random() * 0.65, w = (2 * Math.PI * (900 + Math.random() * 1500)) / rate, r = 0.955 + Math.random() * 0.02, a = 2 * r * Math.cos(w);
-      for (let t = Math.random() * every; t < seconds; t += every * (0.9 + Math.random() * 0.2)) {
-        let y1 = 0, y2 = 0; const from = Math.floor(t * rate), len = Math.floor(rate * 0.02);
-        for (let k = 0; k < len; k++) { const y = (Math.random() * 2 - 1) * Math.exp(-k / (rate * 0.0026)) + a * y1 - r * r * y2; y2 = y1; y1 = y; const v = y * loud * 0.09, q = (from + k) % n; left[q] += v * (1 - pan); right[q] += v * pan; }
-      }
-    }
-    const most = Math.max(...[left, right].map((d) => d.reduce((m, v) => Math.max(m, Math.abs(v)), 0)), 1e-6); for (const d of [left, right]) for (let i = 0; i < n; i++) d[i] *= 0.9 / most; this.hands.set(people, out); return out;
-  }
-  /** Many voices on one vowel: noise through the loudest pitches of the throat, which slide from one shape to the other. */
-  private voices(gain: number, from: readonly number[], to: readonly number[], rise: number, seconds: number, delay = 0): void {
-    const c = this.ctx; if (!c || c.state !== 'running' || gain < 0.002) return; this.hiss(0.0001, 500, 500, 0.02, 1); if (!this.noise) return; const t = c.currentTime + delay, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.noise; s.loop = true;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + rise); g.gain.setTargetAtTime(0, t + rise + seconds * 0.3, seconds * 0.28);
-    from.forEach((f0, i) => { const f = c.createBiquadFilter(), k = c.createGain(); f.type = 'bandpass'; f.Q.value = 3.2; f.frequency.setValueAtTime(f0, t); f.frequency.linearRampToValueAtTime(to[i], t + rise + seconds * 0.6); k.gain.value = [1, 0.7, 0.3][i]; s.connect(f).connect(k).connect(g); }); g.connect(this.master); s.start(t, Math.random()); s.stop(t + rise + seconds * 1.6);
-  }
-  /** Clapping from a crowd of a size from 0 to 1, for a shot as good as `fine` from 0 to 1. The best ones bring a roar. */
-  applause(size: number, fine: number): void {
-    const c = this.ctx; if (!c || c.state !== 'running') return; const s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + 0.25, last = 2 + fine * 2.8; s.buffer = this.clapping(size > 0.35 ? 90 : size > 0.08 ? 26 : 7); s.loop = true;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime((0.12 + 0.3 * size) * (0.45 + 0.55 * fine), t + 0.5); g.gain.setTargetAtTime(0, t + last * 0.55, last * 0.22); s.connect(g).connect(this.master); s.start(t, Math.random() * 3); s.stop(t + last * 2);
-    if (fine > 0.6) { this.voices(0.75 * size * fine, [520, 1000, 2300], [760, 1250, 2500], 0.35, 1.6 + fine * 1.3, 0.1); if (size < 0.2) this.call([[0.02, 330, 350, 900], [0.18, 520, 420, 1000], [0.5, 400, 380, 800]], 0.35, { x: this.ear.x + 14, z: this.ear.z }, 0, 1); }
-  }
+  /** Actual applause, with a larger and louder reaction for the finest shots. */
+  applause(size: number, fine: number): void { this.play(fine > 0.6 ? 'cheer' : 'applause', { gain: (0.15 + 0.47 * size) * (0.45 + 0.55 * fine), delay: 0.25 }); }
   /** The sound of everybody wishing it had gone in. */
-  groan(size: number, k: number): void { this.voices(0.55 * size * (0.5 + 0.5 * k), [640, 980, 2300], [330, 760, 2100], 0.18, 1.1, 0.15); }
-  /** A crowd letting somebody hear about it, in good part. `k` is from 0 to 1. */
-  boo(k: number): void { this.voices(0.9 * (0.4 + 0.6 * k), [330, 800, 2300], [280, 660, 2200], 0.35, 1.2 + k, 0.2); this.voices(0.4 * k, [380, 900, 2500], [300, 700, 2300], 0.5, 1.4, 0.45); }
-  /** The hum of a waiting crowd, from 0 for none to 1. Call it every frame. */
+  groan(size: number, k: number): void { this.play('groan', { gain: 0.55 * size * (0.5 + 0.5 * k), delay: 0.15 }); }
+  /** A crowd letting somebody hear about it, in good part. */
+  boo(k: number): void { this.play('boo', { gain: 0.7 * (0.4 + 0.6 * k), delay: 0.2 }); }
+  /** Distant recorded crowd murmur. */
   crowd(k: number, time: number): void {
-    const c = this.ctx; if (!c || c.state !== 'running') return; if (!this.room) { if (k < 0.02) return; this.hiss(0.0001, 500, 500, 0.02, 1); if (!this.noise) return; const s = c.createBufferSource(), tone = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; tone.type = 'bandpass'; tone.Q.value = 1.4; g.gain.value = 0; s.connect(tone).connect(g).connect(this.master); s.start(); this.room = { g, tone }; }
-    const talk = 0.7 + 0.18 * Math.sin(time * 2.1) * Math.sin(time * 0.83) + 0.12 * Math.sin(time * 5.3 + Math.sin(time)); this.room.g.gain.setTargetAtTime(k * 0.055 * talk, c.currentTime, 0.12); this.room.tone.frequency.setTargetAtTime(430 + 90 * Math.sin(time * 1.3), c.currentTime, 0.2);
+    const c = this.ctx; if (!c || !this.room) return;
+    const talk = 0.85 + 0.15 * Math.sin(time * 0.83); this.room.gain.setTargetAtTime(k * 0.12 * talk, c.currentTime, 0.12);
   }
-
-  /** One low toll and a sagging chord, for a golfer who will not be finishing. */
-  wasted(): void { this.ring(0.5, 55, 3.2, 0, 'sine', 41); this.hiss(0.35, 240, 60, 1.4, 0.7); for (const [i, p] of [220, 261.6, 311.1].entries()) this.ring(0.06, p, 3.4, 0.08 + i * 0.05, 'triangle', p * 0.84); }
+  /** A recorded low bell toll for a golfer who will not be finishing. */
+  wasted(): void { this.play('wasted', { gain: 0.6 }); }
 
   /** The electric cart: null when nobody is driving. `pull` is how hard the pedal is pressed. */
   engine(speed: number | null, pull = 0, surface: SurfaceId = 'fairway'): void {
     const c = this.ctx, m = this.motor; if (!c || !m) return;
     const now = c.currentTime, v = (speed ?? 0) * 0.66, on = speed !== null && v > 0.05;
-    m.hum.frequency.setTargetAtTime(38 + v * 21, now, 0.06); m.whine.frequency.setTargetAtTime(150 + v * 118, now, 0.06); m.tone.frequency.setTargetAtTime(240 + v * 60 + pull * 260, now, 0.1);
-    m.gain.gain.setTargetAtTime(on ? 0.035 + 0.05 * pull + v * 0.004 : 0, now, 0.09);
+    m.hum.playbackRate.setTargetAtTime(0.55 + v * 0.12 + pull * 0.06, now, 0.09); m.tone.frequency.setTargetAtTime(400 + v * 280 + pull * 480, now, 0.1);
+    m.gain.gain.setTargetAtTime(on ? 0.07 + 0.09 * pull + v * 0.007 : 0, now, 0.09);
     m.road.gain.setTargetAtTime(on ? Math.min(0.4, v * 0.042) * (surface === 'rough' ? 1.25 : surface === 'sand' ? 1.5 : 0.9) : 0, now, 0.1);
-    if (m.tyres) m.tyres.playbackRate.setTargetAtTime(0.6 + v * 0.07, now, 0.1);
+    if (m.tyres) m.tyres.playbackRate.setTargetAtTime(0.55 + v * 0.09, now, 0.1);
   }
 }
