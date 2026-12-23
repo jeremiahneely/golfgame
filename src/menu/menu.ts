@@ -111,13 +111,13 @@ export class Menu {
 
   // ------------------------------------------------------------------ screens
 
-  /** The title: carry on, play, or play with friends. Kinds of play are chosen with the course, so new ones do not belong here. */
+  /** The title: carry on, play now, or play with others. Kinds of play are chosen with the course, so new ones do not belong here. */
   private home(): Node[] {
     const now = this.latest(), cup = this.latestTour(), last = cup && (!now || (cup.tour.at ?? 0) > (now.round.at ?? 0)) ? () => this.play(cup.card.id, cup.tour) : now && (() => this.play(now.card.id, now.round));
     const list = (tag: 'nav' | 'div', ...items: [string, () => void][]) => { const e = el(tag); for (const [label, act] of items) { const b = el('button', label); b.onclick = act; b.onpointerenter = (p) => { if (p.pointerType === 'mouse') b.focus({ preventScroll: true }); }; e.append(b); } return e; };
     const play = list('nav', ...(last ? [['Continue', () => { void last(); }] as [string, () => void]] : []),
-      ['Play', () => { this.mode = 'round'; this.open('courses'); }],
-      ['Friends', () => { this.trouble = ''; const again = !this.link && lastRoom(); this.open('friends'); if (again) void this.enter(again); }]);
+      ['Play now', () => { this.mode = 'round'; this.open('courses'); }],
+      ['Multiplayer', () => { this.trouble = ''; const again = !this.link && lastRoom(); this.open('friends'); if (again) void this.enter(again); }]);
     play.querySelector('button')!.dataset.first = '';
     const more = list('div', ['Golfer', () => this.open('golfer')], ['Records', () => this.open('records')], ['Settings', () => this.open('settings')]); more.className = 'more';
     return [wordmark('h1'), play, more];
@@ -155,7 +155,7 @@ export class Menu {
       code.oninput = () => { code.value = tidyCode(code.value); this.code = code.value; able(); }; code.onkeydown = (e) => { if (e.key === 'Enter') join(); }; able(); name.oninput = () => { name.classList.remove('need'); o.name = tidyName(name.value); };
       const start = buttons([{ label: this.busy ? 'One moment' : 'Open a room', go: this.code.length !== CODE, act: () => { if (need()) void this.enter(null); } }]).querySelector('button')!; start.disabled = this.busy; if (o.name && !this.code) start.dataset.first = '';
       const field = (label: string, ...inside: Node[]) => box('row', el('span', label), ...inside);
-      return [this.header('Play with friends'), box('split friends', box('form', el('p', 'Up to four of you on the same course at the same time, each on your own phone or computer. You all play at once, and go on to the next hole together.'), field('Your name', name), ...trouble),
+      return [this.header('Multiplayer'), box('split friends', box('form', el('p', 'Up to four of you on the same course at the same time, each on your own phone or computer. You all play at once, and go on to the next hole together.'), field('Your name', name), ...trouble),
         box('form', box('way', el('h2', 'Start a group'), el('p', 'You choose the course and get a code to send to your friends.'), start), box('way', el('h2', 'Join one'), box('joining', code, go))))];
     }
     // Back from a course, where the voices were spread out and the game was listening.
