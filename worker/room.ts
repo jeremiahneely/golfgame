@@ -18,7 +18,7 @@ export function setupFrom(v: unknown): Setup | null {
   if (!Array.isArray(s.pars) || !s.pars.length || s.pars.length > 18 || !s.pars.every((p) => whole(p, 2, 7))) return null;
   return { course: s.course, part: s.part, tee: s.tee, day: s.day, seed: s.seed, pars: [...s.pars] };
 }
-const placeFrom = (p: Place | null): Place | null => p && whole(p.hole, 0, 17) && whole(p.strokes, 0, 99) && real(p.x) && real(p.z) && real(p.left) ? { hole: p.hole, strokes: p.strokes, x: p.x, z: p.z, left: p.left } : null;
+const placeFrom = (p: Place | null): Place | null => p && whole(p.hole, 0, 17) && whole(p.strokes, 0, 99) && real(p.x) && real(p.z) && real(p.left) && whole(p.fines ?? 0, 0, p.strokes) ? { hole: p.hole, strokes: p.strokes, x: p.x, z: p.z, left: p.left, fines: p.fines ?? 0 } : null;
 
 const talkerFrom = (t: unknown): Talker | null => { const v = t as Talker | null; return v && typeof v === 'object' && word(v.id) ? { id: v.id, mic: v.mic === true } : null; };
 
@@ -52,13 +52,17 @@ export class Room {
       case 'setup': { const setup = setupFrom(m.setup); if (seat !== d.host || d.phase === 'play' || !setup) return false; d.setup = setup; return true; }
       case 'start':
         if (seat !== d.host || d.phase === 'play' || !d.setup) return false;
-        d.seats = d.seats.filter((q) => q.here); for (const q of d.seats) { q.scores = []; q.picked = []; q.place = null; } d.hole = 0; d.round++; d.phase = 'play'; return true;
-      case 'place': { const p = placeFrom(m.place); if (d.phase !== 'play' || !p || p.hole !== d.hole || s.scores.length > d.hole) return false; s.place = p; return true; }
+        d.seats = d.seats.filter((q) => q.here); for (const q of d.seats) { q.scores = []; q.picked = []; q.place = null; q.deaths = 0; } d.hole = 0; d.round++; d.phase = 'play'; return true;
+      case 'place': { const p = placeFrom(m.place); if (d.phase !== 'play' || !p || p.hole !== d.hole || s.scores.length > d.hole) return false; if (p.fines! > (s.place?.fines ?? 0)) s.deaths = (s.deaths ?? 0) + 1; s.place = p; return true; }
       case 'score': if (d.phase !== 'play' || m.hole !== d.hole || s.scores.length !== d.hole || !whole(m.strokes, 1, 99)) return false; this.score(s, m.strokes, m.picked === true); this.advance(now); return true;
+      case 'died': {
+        // Said again until it is heard, so only a higher score counts.
+        const was = whole(m.hole, 0, 17) ? s.scores[m.hole] : null; if (d.phase === 'lobby' || typeof was !== 'number' || !whole(m.strokes, was + 1, 99)) return false; s.scores[m.hole] = m.strokes; s.deaths = (s.deaths ?? 0) + 1; return true;
+      }
       case 'without': {
         // Only for whoever is waiting themselves.
         const q = d.seats.find((x) => x.seat === m.seat); if (d.phase !== 'play' || m.hole !== d.hole || !q || q === s || s.scores.length <= d.hole || q.scores.length > d.hole) return false;
-        this.score(q, pickedUp(d.setup!.pars[d.hole]), true); this.advance(now); return true;
+        this.giveUp(q); this.advance(now); return true;
       }
       case 'voice': { const v = talkerFrom(m.voice); if (JSON.stringify(v) === JSON.stringify(s.voice ?? null)) return false; s.voice = v; return true; }
       case 'leave': return this.leave(seat, now);
@@ -66,6 +70,9 @@ export class Room {
     }
   }
   private score(s: Seat, strokes: number, picked: boolean): void { if (picked) s.picked.push(s.scores.length); s.scores.push(strokes); s.place = null; }
+
+  /** Twice par for the hole they are on, and whatever dying has cost them there. */
+  private giveUp(s: Seat): void { const n = s.scores.length; this.score(s, pickedUp(this.data.setup!.pars[n]) + (s.place?.hole === n ? s.place.fines ?? 0 : 0), true); }
 
   /** The connection is gone. They are waited for a little longer. */
   drop(seat: number, now: number): boolean { const s = this.data.seats.find((q) => q.seat === seat); if (!s?.here) return false; s.here = false; s.lost = now; this.lead(now); return true; }
@@ -80,7 +87,7 @@ export class Room {
   private advance(now: number): boolean {
     const d = this.data; if (d.phase !== 'play') return false; const out = d.seats.filter((s) => this.counts(s, now));
     if (!out.length || !out.every((s) => s.scores.length > d.hole)) return false;
-    for (const s of d.seats) while (s.scores.length <= d.hole) this.score(s, pickedUp(d.setup!.pars[s.scores.length]), true);
+    for (const s of d.seats) while (s.scores.length <= d.hole) this.giveUp(s);
     d.hole++; if (d.hole >= d.setup!.pars.length) { d.phase = 'done'; d.hole = d.setup!.pars.length - 1; } return true;
   }
   /** Time has passed. True when it changed something. */
@@ -90,6 +97,6 @@ export class Room {
 
   view(now: number): View {
     const { code, phase, host, setup, hole, round, seats } = this.data;
-    return { code, phase, host, setup, hole, round, members: seats.map((s) => ({ seat: s.seat, name: s.name, golfer: s.golfer, here: s.here, counts: this.counts(s, now), scores: s.scores, picked: s.picked, place: s.place, voice: s.voice ?? null })) };
+    return { code, phase, host, setup, hole, round, members: seats.map((s) => ({ seat: s.seat, name: s.name, golfer: s.golfer, here: s.here, counts: this.counts(s, now), scores: s.scores, picked: s.picked, place: s.place, deaths: s.deaths ?? 0, voice: s.voice ?? null })) };
   }
 }

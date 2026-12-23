@@ -4,7 +4,7 @@ import { dealRound } from '../src/game/rules';
 import { BEHIND, Track } from '../src/net/friend';
 import type { Move } from '../src/net/protocol';
 import { Field } from '../src/people/field';
-import { severity } from '../src/physics/injury';
+import { add, piled, severity, type Injury } from '../src/physics/injury';
 import { rng } from '../src/physics/types';
 import { loadCourse } from './helpers';
 
@@ -47,9 +47,10 @@ describe('a round with friends', () => {
       for (let i = 0; i < 4; i++) { expect(course.outOfBounds(s[i].x, s[i].z), `${h.number} ${tee}`).toBe(false); for (let j = 0; j < i; j++) expect(Math.hypot(s[i].x - s[j].x, s[i].z - s[j].z)).toBeGreaterThan(2.3); }
     }
   });
-  it('lets friends hurt one another but never kill', () => {
-    for (const v of [2, 6, 12, 22, 40]) for (const kind of ['run', 'club', 'ball'] as const) { const bad = severity(kind, v); expect(bad).toBeLessThan(0.9); }
-    expect(severity('run', 20)).toBeGreaterThan(severity('run', 5));
+  it('lets friends kill one another, with some effort', () => {
+    expect(severity('run', 22)).toBeGreaterThan(1); expect(severity('run', 15)).toBeLessThan(0.85); expect(severity('run', 20)).toBeGreaterThan(severity('run', 5)); expect(severity('ball', 75)).toBeLessThan(0.7);
+    const blows = (kind: 'club' | 'ball', bad: number) => { let all: readonly Injury[] = [], n = 0; for (;;) { const sum = piled(all, kind, bad); n++; if (sum >= 1 || n > 20) return n; all = add(all.filter((i) => i.kind !== kind), kind, sum); } };
+    expect(blows('club', severity('club', 10))).toBe(5); expect(blows('ball', severity('ball', 70))).toBe(2);
   });
 });
 
