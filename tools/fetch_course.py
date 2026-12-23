@@ -165,9 +165,12 @@ for p in wet:
         inside = shapely.contains_xy(q.buffer(-2), gx, gz)
         if not inside.any(): inside = shapely.contains_xy(q.buffer(.7), gx, gz)
         ponds.append(dict(outline=points(q), level=round(float(np.percentile(heights[inside], 30)) if inside.any() else 0, 2)))
+# The open sea is a penalty area too. It is drawn by a sheet of its own, and the course file gives the ground beneath it.
+for p in added.get('sea', []):
+    for q in getattr(p.intersection(extent), 'geoms', [p.intersection(extent)]): ponds.append(dict(outline=points(q), level=round(COURSE['sea'] - base, 2), sea=True))
 # Arroyos and storm channels are dry sand for most of the year.
 washes = [points(p) for r in water if r['class'] in ('river', 'drain') and 'river' not in WET for p in rings(r) if p.intersects(window) and p.area < 2e5] + [points(p) for p in added.get('wash', [])]
-if 'bounds' in COURSE: property_ = shapely.Polygon(place(COURSE['bounds']))
+if 'bounds' in COURSE: property_ = shapely.Polygon(place(COURSE['bounds'])).difference(shapely.union_all([shapely.Polygon(place(o)) for o in COURSE.get('outside', [])]))
 else: property_ = shapely.union_all([p for r in land if r['class'] == 'golf_course' for p in rings(r)]).buffer(3).buffer(-1)
 if 'grounds' in COURSE:  # land that belongs to the course though the map leaves it out, such as round a clubhouse
     property_ = shapely.union_all([property_, *[shapely.Polygon(place(o)) for o in COURSE['grounds']]])
@@ -184,7 +187,9 @@ for r in ways:
         for q in getattr(l, 'geoms', [l]):
             if q.geom_type != 'LineString' or q.length < 3 or not keep('path', q.buffer(3)): continue
             cart = r['class'] in ('path', 'footway', 'cycleway', 'track', 'service') and q.intersection(property_).length > .5 * q.length
-            paths.append(dict(line=[[round(a, 2), round(b, 2)] for a, b in q.simplify(.15).coords], width=2.4 if cart else WIDTH[r['class']], kind='cart' if cart else 'road'))
+            # Some clubs have walking paths of sand and earth, not concrete.
+            kind = COURSE.get('path_kind', 'cart') if cart else 'road'
+            paths.append(dict(line=[[round(a, 2), round(b, 2)] for a, b in q.simplify(.15).coords], width=2.4 if kind == 'cart' else 1.8 if cart else WIDTH[r['class']], kind=kind))
 if COURSE.get('lots'):  # mapped car parks, laid as side-by-side strips of asphalt
     for r in some(table('lots', 'base', 'infrastructure', ['class', 'geometry', 'source_tags'], REACH + 100)):
         if r['class'] != 'parking' or dict(r['source_tags'] or []).get('parking') == 'multi-storey': continue
@@ -544,7 +549,7 @@ data = dict(
     cover=dict(x=EXTENT[0], z=EXTENT[2], nx=kx.shape[1], nz=kx.shape[0], cell=COVER),
     greens=out_shapes('green'), fairways=out_shapes('fairway'), bunkers=out_shapes('bunker'), tees=out_shapes('tee'),
     practice=practice(COURSE['practice']), water=ponds, washes=washes, straw=loops('straw'), waste=loops('waste'), paths=paths, buildings=buildings, decks=decks, trees=trees, town=town, **({'shrubs': shrubs} if shrubs else {}),
-    **({'mini': mini(COURSE['mini'])} if 'mini' in COURSE else {}),
+    **({'mini': mini(COURSE['mini'])} if 'mini' in COURSE else {}), **({'beach': loops('beach')} if 'beach' in added else {}),
     **({'prairie': dict(x=EXTENT[0], z=EXTENT[2], nx=prairie.shape[1], nz=prairie.shape[0], cell=TALL_CELL, scale=round(TALL / 255, 5))} if prairie is not None else {}),
     **{k: COURSE[k] for k in ('teeNames', 'species', 'treeSets', 'look', 'stimp', 'opening', 'windFrom', 'stadium') if k in COURSE},
     **({'lie': lie, 'sea': round(COURSE['sea'] - base, 2)} if lie else {}),

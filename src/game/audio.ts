@@ -5,7 +5,7 @@ interface Index { clips: Record<string, Clip[]>; loops: Record<string, [offset: 
 export interface SoundFile { index: Index; data: ArrayBuffer }
 interface Play { gain?: number; rate?: number; delay?: number; pan?: number; at?: { x: number; z: number } }
 
-const HARD: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['path', 'roof', 'carpet']), LOOSE: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['sand', 'waste', 'native', 'straw']);
+const HARD: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['path', 'roof', 'carpet', 'rock']), LOOSE: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['sand', 'waste', 'native', 'straw']);
 
 /** Plays the sounds built by tools/build-sounds.py, placed in the world and heard from the camera. */
 export class Sound {
@@ -104,6 +104,7 @@ export class Sound {
   putt(speed: number, at: { x: number; z: number }): void { this.play('putt', { gain: 0.22 + Math.min(0.6, speed * 0.1), at }); }
   bounce(speed: number, surface: SurfaceId, at: { x: number; z: number }): void {
     const k = Math.min(1, speed / 13) ** 1.3; if (k < 0.02) return;
+    if (surface === 'rock') { this.play('trunk', { gain: 1.4 * k, rate: 1.55 + Math.random() * 0.25, at }); return; }
     const name = surface === 'sand' ? 'sand' : surface === 'green' || surface === 'fringe' ? 'green' : 'turf';
     this.play(name, { gain: 1.5 * k, rate: 1.12 - 0.15 * k, at });
   }

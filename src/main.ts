@@ -39,7 +39,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const { display } = shell, { graphics } = display;
   const parts = [0, 0], show = (i: number) => (f: number) => { parts[i] = Math.max(parts[i], f); progress((parts[0] * 0.6 + parts[1] * 0.4) * 0.8); };
   heard = show(0); if (shared) void shared.then(() => heard(1), () => {});
-  const [base, own] = await Promise.all([prepare(), loadCourse(id, show(1))]), assets = { ...base, ...own };
+  const [base, own] = await Promise.all([prepare(), loadCourse(id, show(1))]), assets = { ...base, ...own, tex: { ...base.tex, sky: own.sky ?? base.tex.sky } };
   await paint();
   const course = new Course(assets.course);
   progress(0.88); await paint();

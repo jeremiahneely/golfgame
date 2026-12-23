@@ -3,7 +3,7 @@ import type { Course } from '../course/course';
 import type { Assets } from './assets';
 import type { GroundUniforms } from './ground';
 import { rippleNormals } from './sky';
-import { SUN_COLOR } from './sun';
+import { SUN_COLOR, skyTurn } from './sun';
 
 const RINGS = 44, SPOKES = 96, REACH = 45000;
 
@@ -28,12 +28,12 @@ export class Sea {
     const ripple = rippleNormals(); ripple.wrapS = ripple.wrapT = RepeatWrapping;
     const h = course.heights, material = new ShaderMaterial({
       uniforms: {
-        uTime: this.time, uSky: { value: assets.tex.sky }, uHeading: { value: course.data.heading / 360 }, uSun: { value: sun }, uSunColor: { value: SUN_COLOR }, uRipple: { value: ripple },
-        uNoise: ground.uNoise, uHeight: ground.uHeight, uArea: ground.uArea, uLevel: { value: course.data.sea! }, uEdge: { value: [h.minX + 2, h.minZ + 2, h.minX + (h.nx - 1) * h.cell - 2, h.minZ + (h.nz - 1) * h.cell - 2] },
+        uTime: this.time, uSky: { value: assets.tex.sky }, uHeading: { value: skyTurn(course.data) }, uSun: { value: sun }, uSunColor: { value: SUN_COLOR }, uRipple: { value: ripple },
+        uNoise: ground.uNoise, uShore: ground.uShore, uHeight: ground.uHeight, uArea: ground.uArea, uLevel: { value: course.data.sea! }, uEdge: { value: [h.minX + 2, h.minZ + 2, h.minX + (h.nx - 1) * h.cell - 2, h.minZ + (h.nz - 1) * h.cell - 2] },
       },
       vertexShader: 'varying vec3 vWorld; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */`
-        uniform sampler2D uSky, uRipple, uNoise, uHeight; uniform vec4 uArea, uEdge; uniform float uTime, uHeading, uLevel; uniform vec3 uSun, uSunColor; varying vec3 vWorld;
+        uniform sampler2D uSky, uRipple, uNoise, uHeight; uniform vec4 uArea, uEdge; uniform float uTime, uHeading, uLevel, uShore; uniform vec3 uSun, uSunColor; varying vec3 vWorld;
         vec3 air(float bearing, float up) { vec3 s = textureLod(uSky, vec2(bearing, up), 0.0).rgb; s *= s; return min(s / max(1.0 - s, 0.004), 12.0); }
         void main() {
           vec2 p = vWorld.xz; vec3 ray = vWorld - cameraPosition; float dist = length(ray); vec3 v = -ray / dist;
@@ -52,6 +52,13 @@ export class Sea {
           float swell = sin(depth * 9.0 + uTime * 0.7 + broad.g * 9.0), lace = texture2D(uNoise, p / 3.1 + uTime * 0.01).r;
           float foam = near_ ? smoothstep(0.5, 0.95, swell) * smoothstep(0.95, 0.25, depth) * smoothstep(0.35, 0.6, lace) + smoothstep(0.1, 0.02, depth) * 0.7 : 0.0;
           foam += smoothstep(0.72, 0.8, texture2D(uNoise, p / 23.0 + uTime * vec2(0.012, 0.004)).b * 0.6 + broad.b * 0.4) * 0.25;
+          if (uShore > 0.5) {
+            // Clear green water over the ledges, weed offshore, and swell breaking white on the rocks.
+            if (near_) c = mix(c, mix(vec3(0.050, 0.135, 0.120), sky, mirror), smoothstep(3.6, 0.6, depth) * 0.75);
+            c *= 1.0 - 0.35 * smoothstep(0.6, 0.75, texture2D(uNoise, p / 61.0).g) * smoothstep(1.2, 2.5, depth) * smoothstep(6.0, 4.0, depth);
+            float surge = 0.5 + 0.5 * sin(uTime * 0.8 + depth * 2.4 + broad.r * 21.0), churn = texture2D(uNoise, p / 6.7 + uTime * vec2(0.02, -0.015)).g * 0.6 + lace * 0.4;
+            if (near_) foam += smoothstep(1.0 + 1.6 * surge, 0.1, depth) * smoothstep(0.38, 0.62, churn) * 0.95;
+          }
           c = mix(c, vec3(0.82, 0.86, 0.86), clamp(foam, 0.0, 0.9));
           vec3 far_ = vec3(0.0); float look = atan(ray.x, -ray.z) / 6.2831853 + uHeading; for (int i = -2; i <= 2; i++) far_ += air(look + float(i) * 0.02, 0.14) / 5.0;
           gl_FragColor = vec4(mix(c, far_ * 0.92, 1.0 - exp(-dist / 6500.0)), 1.0);

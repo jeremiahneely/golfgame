@@ -45,4 +45,9 @@ export const TREE_SPECS: readonly TreeSpec[] = [
   { id: 'saguaro-b', evergreen: false, height: 4.5, trunkRadius: 0.23, canopyBottom: 4.5, canopyRadius: 0.3, set: 'trees-sonoran' },
   { id: 'saguaro-c', evergreen: false, height: 7.5, trunkRadius: 0.3, canopyBottom: 7.5, canopyRadius: 1.2, set: 'trees-sonoran' },
   { id: 'ocotillo', evergreen: false, height: 3.4, trunkRadius: 0.05, canopyBottom: 0, canopyRadius: 1.4, shrub: true, set: 'trees-sonoran' },
+  { id: 'cypress-a', evergreen: true, height: 12, trunkRadius: 0.48, canopyBottom: 6.2, canopyRadius: 5.6, lean: 2.4, bole: 5, near: 1.4, set: 'trees-cypress' },
+  { id: 'cypress-b', evergreen: true, height: 18, trunkRadius: 0.75, canopyBottom: 4.9, canopyRadius: 6.7, lean: 0.6, bole: 5, near: 1.4, set: 'trees-cypress' },
+  { id: 'cypress-c', evergreen: true, height: 7, trunkRadius: 0.3, canopyBottom: 1, canopyRadius: 3.35, lean: 0.4, bole: 2.2, set: 'trees-cypress' },
+  { id: 'monterey-a', evergreen: true, height: 25, trunkRadius: 0.4, canopyBottom: 11.6, canopyRadius: 4.2, lean: 0.4, bole: 16, set: 'trees-cypress' },
+  { id: 'monterey-b', evergreen: true, height: 18, trunkRadius: 0.32, canopyBottom: 6, canopyRadius: 4.15, lean: 0.4, bole: 12, set: 'trees-cypress' },
 ];

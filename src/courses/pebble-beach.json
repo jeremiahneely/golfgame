@@ -1,0 +1,10 @@
+{
+  "id": "pebble-beach",
+  "name": "Pebble Beach",
+  "place": "Pebble Beach, California",
+  "blurb": "Golf on the cliffs above Carmel Bay. The tiny 7th on its rocky point, the 8th over a chasm, and the 18th along the sea wall.",
+  "holes": 18,
+  "par": 72,
+  "yards": 6800,
+  "order": 9
+}

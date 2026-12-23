@@ -80,10 +80,20 @@ export interface Look {
   bareEdge?: boolean;
   /** True where oak woods cover the hills: forest to the horizon, and fallen leaves and bare rock in the names of lies. */
   forest?: boolean;
+  /** Autumn is early October: cottonwoods and other broadleaf trees turning gold, flowering chamisa, and gold along the Rio Grande. */
+  season?: 'autumn';
+  /** True during the Albuquerque International Balloon Fiesta, early in October: a clear mid-morning sky, and hot air balloons where they fly from Balloon Fiesta Park. */
+  balloons?: boolean;
+  /** True on the high side of the desert: brown soil, juniper and pinon thick on the hills, and dark forest up the mountains. */
+  pinon?: boolean;
   /** Species ids for trees beyond the surveyed ground. */
   farTrees?: string[];
+  /** True where the long grass is golden fescue, with woods, shore and town out to the horizon. */
+  fescue?: boolean;
   /** True where bunkers have upright faces of stacked turf. */
   revetted?: boolean;
+  /** True on a rocky ocean coast: bare ground is beach where `beach` says so and rock elsewhere, and surf breaks along it. */
+  shore?: boolean;
 }
 
 /** A course as written by tools/fetch_course.py, in metres in one frame that every hole shares. */
@@ -114,11 +124,14 @@ export interface CourseData {
   mini?: MiniData;
   /** Stands round a hole that are there all year. */
   stadium?: StadiumData;
-  water: { outline: Point[]; level: number }[];
+  /** Ponds, and on a coast the open sea, which has no mesh or bed of its own here. */
+  water: { outline: Point[]; level: number; sea?: boolean }[];
   /** The arroyo: sand and brush, with water only after a storm. */
   washes: Point[][];
   /** Pine needles, and extra bare ground, as outlines. */
   straw: Point[][]; waste: Point[][];
+  /** On a rocky coast, the parts of the bare ground that are sand. */
+  beach?: Point[][];
   paths: PathData[]; buildings: BuildingData[]; decks: DeckData[];
   /** Names of the sets of tees, longest first. */
   teeNames?: string[];

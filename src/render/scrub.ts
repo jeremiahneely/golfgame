@@ -31,7 +31,7 @@ export class Scrub {
     // The low desert of Arizona has brittlebush in yellow flower and prickly pear where the high desert has sage and chamisa.
     const sonoran = course.data.look?.plants === 'sonoran';
     const shapes = sonoran ? [bush(random, ['#59654a', '#93a27c', '#bdc7a2'], 0.9, 330, 1, 0.16), pricklyPear(random), tuft(random), rock(random)]
-      : [bush(random, ['#565a41', '#858a68', '#a5a684'], 1), bush(random, ['#59683a', '#8a9a4c', '#c9ab3d'], 1.15), tuft(random), rock(random)];
+      : [bush(random, ['#565a41', '#858a68', '#a5a684'], 1), bush(random, ['#59683a', '#8a9a4c', '#c9ab3d'], 1.15, 330, 1, course.data.look?.season === 'autumn' ? 0.6 : 0), tuft(random), rock(random)];
     shapes.forEach((g, i) => { const m = new InstancedMesh(g, i === 3 ? stone : leafy, most); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, new Color()); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m); });
     this.map(course, leafy);
   }
@@ -44,7 +44,7 @@ export class Scrub {
       this.mapped.push({ x, z, far: r * 330, matrix, tint: new Color(SHADES[(random() * SHADES.length) | 0]).multiplyScalar(0.75 + random() * 0.4) });
     }
     if (!this.mapped.length) return;
-    const leaves = links ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = links ? 0.2 : 0;
+    const leaves = links ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = links ? 0.2 : course.data.look?.season === 'autumn' ? 0.16 : 0;
     [bush(random, leaves, 1, 1100, 0.62, bloom), bush(random, leaves, 1, 260, 1.35, bloom), bush(random, leaves, 1, 36, 4.2, bloom * 0.5)].forEach((g, i) => {
       const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
     });
