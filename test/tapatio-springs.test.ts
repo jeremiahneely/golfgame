@@ -92,6 +92,12 @@ describe('Tapatio tee survey audit', () => {
         `Hole ${h.number} ${t.name} trunk`).toBe(false);
     }
   },30000);
+  it('does not mow straight through surveyed tree trunks',()=>{
+    const fairways=c.data.fairways.map(f=>closedCurve(f.outline));
+    for(const [x,z] of c.data.trees) {
+      expect(fairways.some(f=>signedDistance(f,x,z)>1),`Tree at ${x}, ${z}`).toBe(false);
+    }
+  });
   it('keeps the 13th creek trees outside the false continuous fairway',()=>{
     expect(c.fields.fairway.bilinear(535,1010)).toBeLessThan(0);
     expect(c.fields.fairway.bilinear(577,1015)).toBeGreaterThan(0);
