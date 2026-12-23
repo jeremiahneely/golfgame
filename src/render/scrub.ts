@@ -31,7 +31,7 @@ export class Scrub {
     this.range = trees;
     if (course.data.look?.region === 'woods' && !course.shore) return;
     const leafy = leafMaterial(); if (course.shore) { this.map(course, leafy, brow(course)); return; }
-    if (course.links || course.dunes) { this.map(course, leafy); return; }
+    if (course.links) { this.map(course, leafy); return; }
     const random = rng(90), most = 2600, stone = new MeshStandardMaterial({ roughness: 1, flatShading: true });
     // The low desert of Arizona has brittlebush in yellow flower and prickly pear where the high desert has sage and chamisa.
     const sonoran = course.data.look?.plants === 'sonoran';
@@ -42,7 +42,7 @@ export class Scrub {
   }
 
   private map(course: Course, leafy: MeshStandardMaterial, more: readonly V[] = []): void {
-    const random = rng(9173), links = course.links || course.dunes;
+    const random = rng(9173), links = course.links;
     for (const [x, z, r] of course.data.shrubs ?? []) {
       if (course.fields.water.bilinear(x, z) > -r) continue;
       const wide = r * (links ? 3.1 : 2.2), tall = r * (1.28 + random() * 0.76), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.85 + random() * 0.3), tall, wide));

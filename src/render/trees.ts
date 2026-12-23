@@ -305,7 +305,7 @@ function townTrees(course: Course, assets: Assets): PlacedTree[] {
   const h = course.heights, maxX = h.minX + (h.nx - 1) * h.cell, maxZ = h.minZ + (h.nz - 1) * h.cell;
   const houses = assets.course.data.town;
   // A links has no trees beside it, only in the gardens of the town.
-  const links = course.links, surf = course.data.look?.surf;
+  const links = course.links && !course.dunes, surf = course.data.look?.surf;
   for (let i = 0; i < (links ? 700 : 2600); i++) {
     const near = !links && (random() < 0.35 || !houses.length);
     let x: number, z: number, y: number;

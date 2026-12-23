@@ -11,8 +11,8 @@ describe.runIf(COURSES.includes('bandon-dunes'))('Bandon Dunes', () => {
     expect(course.holes.map((h) => h.index).sort((a, b) => a - b)).toEqual(card.map((_, i) => i + 1));
   });
 
-  it('looks like a links but rolls like any other course', () => {
-    expect(course.dunes).toBe(true); expect(course.links).toBe(false);
+  it('looks and rolls like a links', () => {
+    expect(course.dunes).toBe(true); expect(course.links).toBe(true);
     const found = new Set<string>();
     for (let x = -700; x <= 500; x += 5) for (let z = -760; z <= 640; z += 5) found.add(course.surface(x, z));
     for (const s of ['waste', 'water', 'fairway', 'green', 'prairie', 'sand']) expect(found, s).toContain(s);
