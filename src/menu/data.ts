@@ -15,6 +15,8 @@ export interface CourseInfo {
   /** Feet above the sea. */
   elevation: number;
   credits: string;
+  /** Latitude and longitude, for the globe. */
+  at: [number, number];
   tees: { id: string; name: string }[]; pins: { id: string; name: string }[];
   holes: HoleInfo[];
   /** Yards each golfer carries a clean drive and a 7 iron here. */
