@@ -4,6 +4,7 @@ import type { Golfer } from '../actors/golfer';
 import type { Ragdoll } from '../actors/ragdoll';
 import type { Course } from '../course/course';
 import { CLOUT, SWIPE } from '../people/acts';
+import { walkingOnly } from '../course/walking';
 import { severity, type CrashKind } from '../physics/injury';
 import type { SurfaceId } from '../physics/types';
 import type { CameraRig } from './camera';
@@ -101,9 +102,14 @@ export class Explorer {
   readonly thrown = new Vector3();
   private readonly frame = new Matrix4();
   private settled = false;
+  /** A course where everybody walks. The cart is never brought out. */
+  readonly walkingOnly: boolean;
+  /** Where the caddie is there, who carries what a cart would. */
+  readonly porter = { x: 0, z: 0 };
 
   constructor(private readonly course: Course, private readonly golfer: Golfer, private readonly cart: Cart, private readonly rig: CameraRig) {
     this.round = new Surroundings(course);
+    this.walkingOnly = walkingOnly(course.data.id); if (this.walkingOnly) cart.group.visible = false;
     golfer.gait.onStep = () => { this.foot = -this.foot; this.onStep?.(this.under(this.at), this.speed > 2.6, this.foot); };
   }
 
@@ -117,8 +123,9 @@ export class Explorer {
   get beneath(): SurfaceId { return this.under(this.car); }
   get driving(): boolean { return this.mode === 'cart'; }
   get cartSpeed(): number { return Math.hypot(this.car.vx, this.car.vz); }
-  get cartAt(): Spot { return this.car; }
-  get nearCart(): boolean { return this.mode === 'foot' && Math.hypot(this.car.x - this.at.x, this.car.z - this.at.z) < 2.5; }
+  /** Where the food and drink are: on the cart, or with the caddie. */
+  get cartAt(): Spot { return this.walkingOnly ? this.porter : this.car; }
+  get nearCart(): boolean { return !this.walkingOnly && this.mode === 'foot' && Math.hypot(this.car.x - this.at.x, this.car.z - this.at.z) < 2.5; }
   get crashing(): boolean { return this.mode === 'crash'; }
   /** 1 is new and 0 is scrap. */
   get health(): number { return this.car.health; }
@@ -280,7 +287,7 @@ export class Explorer {
 
   /** Parks the cart on good ground beside `spot`, clear of the line toward `aim` (radians) and of the view behind it. */
   park(spot: Spot, aim: number, near = 6.5): void {
-    if (this.leave) return;
+    if (this.leave || this.walkingOnly) return;
     const c = this.course, fx = Math.sin(aim), fz = -Math.cos(aim);
     for (let r = near + this.slot * 3.2; r < 60; r += 1.5) for (const side of [1, -1]) for (const back of [0.5, 2, -1.5, 4]) {
       const x = spot.x - fz * side * r - fx * back, z = spot.z + fx * side * r - fz * back, s = c.surface(x, z);
@@ -426,6 +433,7 @@ export class Explorer {
 
   /** Rests the four wheels on the ground. */
   private idleCart(dt: number): void {
+    if (this.walkingOnly) return;
     if (this.wreck) { this.tumble(dt); return; }
     if (this.settled) return;
     const c = this.car, g = this.course, sin = Math.sin(c.yaw), cos = Math.cos(c.yaw), h = (side: number, end: number) => g.stand(c.x + cos * side + sin * end, c.z - sin * side + cos * end, c.y);
@@ -470,7 +478,7 @@ export class Explorer {
     this.keepOut(c.pin.x, c.pin.z, 0.25); for (const o of this.others()) this.keepOut(o.x, o.z, o.r + 0.3); for (const p of this.folk()) this.keepOut(p.x, p.z, 0.55);
     // Around the cart, which is a box.
     const q = this.car, sin = Math.sin(q.yaw), cos = Math.cos(q.yaw), rx = this.at.x - q.x, rz = this.at.z - q.z, side = rx * cos - rz * sin, end = rx * sin + rz * cos, W = 0.95, L = 1.6;
-    if (Math.abs(side) < W && Math.abs(end) < L) {
+    if (!this.walkingOnly && Math.abs(side) < W && Math.abs(end) < L) {
       let s = side, e = end; if (W - Math.abs(side) < L - Math.abs(end)) s = Math.sign(side) * W; else e = Math.sign(end) * L;
       this.at.x = q.x + s * cos + e * sin; this.at.z = q.z - s * sin + e * cos;
     }

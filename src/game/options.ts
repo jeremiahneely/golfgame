@@ -13,8 +13,8 @@ export type Coverage = 'full' | 'shots' | 'off';
 export interface Cup { played: number; wins: number; best: number }
 export type Help = 'full' | 'numbers' | 'off';
 /** Everything the player has chosen, remembered between visits. */
-export interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; others: 'on' | 'off'; /** Which friends are heard on the course. */ voices: 'near' | 'all'; name: string; player: string; part: Part; tee: string; day: DayId; hole: number; pin: string; wind: WindPreset; area: AreaKind; drill: Drill; bests: Record<string, number>; tv: Coverage; format: Format; rivals: Rivals; /** Tournaments finished, by course. */ cups: Record<string, Cup> }
-const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', others: 'on', voices: 'near', name: '', player: 'scratch', part: 'all', tee: 'middle', day: 'fair', hole: 1, pin: 'middle', wind: 'breezy', area: 'range', drill: 'mixed', bests: {}, tv: 'full', format: 'final', rivals: 'level', cups: {} };
+export interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; others: 'on' | 'off'; /** The reminder to pack food and drink on courses without carts. */ stockUp: 'on' | 'off'; /** Which friends are heard on the course. */ voices: 'near' | 'all'; name: string; player: string; part: Part; tee: string; day: DayId; hole: number; pin: string; wind: WindPreset; area: AreaKind; drill: Drill; bests: Record<string, number>; tv: Coverage; format: Format; rivals: Rivals; /** Tournaments finished, by course. */ cups: Record<string, Cup> }
+const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', others: 'on', stockUp: 'on', voices: 'near', name: '', player: 'scratch', part: 'all', tee: 'middle', day: 'fair', hole: 1, pin: 'middle', wind: 'breezy', area: 'range', drill: 'mixed', bests: {}, tv: 'full', format: 'final', rivals: 'level', cups: {} };
 
 export function loadOptions(): Options {
   try {

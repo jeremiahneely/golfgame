@@ -196,7 +196,7 @@ function crease(g: BufferGeometry, limit = 0.72): BufferGeometry {
   return g;
 }
 
-function golfBag(): Group {
+export function golfBag(): Group {
   const g = new Group(), fabric = new MeshStandardMaterial({ color: 0x23313f, roughness: 0.85 }), trim = new MeshStandardMaterial({ color: 0xd9d3c4, roughness: 0.7 }), dark = new MeshStandardMaterial({ color: 0x101113, roughness: 0.9 });
   const tube = new CylinderGeometry(0.125, 0.115, 0.84, 28, 8, true), p = tube.getAttribute('position');
   for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) * (1 + 0.05 * Math.sin(p.getY(i) * 9)));

@@ -1,4 +1,5 @@
 import { houseOf, type Bar } from '../course/bars';
+import { walkingOnly } from '../course/walking';
 import { arrows, box, el } from '../menu/parts';
 import { COOLER, ITEMS, consume, fresh, hunger, luck, refused, stage, strength, sway, type Condition, type Item, type ItemKind } from '../physics/refreshment';
 
@@ -30,9 +31,11 @@ export interface FareEvents {
 export class Fare {
   state: Condition = fresh();
   readonly root = box('fare panel'); readonly button = el('button', '', 'icon cooler');
-  private bar: Bar | null = null; private open: 'bar' | 'cooler' | null = null; private cart = true; private near = false; private van: Coming = null;
+  private bar: Bar | null = null; private open: 'bar' | 'cooler' | null = null; private cart = true; private near = false;
+  /** No carts on this course: the caddie carries everything, and no drinks cart comes. */
+  private readonly walking: boolean; private van: Coming = null;
   constructor(private readonly course: string, private readonly on: FareEvents) {
-    this.root.hidden = this.button.hidden = true; this.root.setAttribute('role', 'region'); this.button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v11H4zM3 6h18v3H3zM8 6V3.5h8V6M10 13h4"/></svg><b></b>'; this.button.onclick = () => this.toggle();
+    this.walking = walkingOnly(course); this.root.hidden = this.button.hidden = true; this.root.setAttribute('role', 'region'); this.button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v11H4zM3 6h18v3H3zM8 6V3.5h8V6M10 13h4"/></svg><b></b>'; this.button.onclick = () => this.toggle();
     this.root.addEventListener('keydown', (e) => { if (e.code.startsWith('Arrow') && arrows(this.root, e)) e.stopPropagation(); if (e.code === 'Enter' || e.code === 'Space') e.stopPropagation(); });
   }
   /** 0 when steady, 1 when plastered. */
@@ -63,16 +66,16 @@ export class Fare {
 
   private draw(first = false): void {
     const c = this.state, bar = this.open === 'bar', b = this.bar, focus = document.activeElement instanceof HTMLElement && this.root.contains(document.activeElement) ? document.activeElement.dataset.k : undefined, scroll = this.root.querySelector('.list')?.scrollTop ?? 0;
-    const head = box('head', box('', el('h2', bar ? b!.name : 'Food and drink'), el('p', bar ? `Tab ${this.price(c.tab)}. Cart ${this.cart ? `${c.cooler.length} of ${COOLER}` : 'gone'}.` : !this.cart ? 'Your cooler went with the cart.' : !c.cooler.length ? 'The cooler on your cart is empty.' : this.near ? `Cooler ${c.cooler.length} of ${COOLER}.` : 'Your cooler is on the cart. Go back to it to get at this.'))), shut = el('button', bar ? 'Done' : 'Close'); shut.onclick = () => this.close(); shut.dataset.k = 'shut'; head.append(shut);
+    const head = box('head', box('', el('h2', bar ? b!.name : 'Food and drink'), el('p', bar ? `Tab ${this.price(c.tab)}. ${this.walking ? 'Bag' : 'Cart'} ${this.cart ? `${c.cooler.length} of ${COOLER}` : 'gone'}.` : !this.cart ? 'Your cooler went with the cart.' : !c.cooler.length ? (this.walking ? 'The bag your caddie carries is empty.' : 'The cooler on your cart is empty.') : this.near ? `${this.walking ? 'In the bag' : 'Cooler'} ${c.cooler.length} of ${COOLER}.` : this.walking ? 'Your caddie has these. Wait for them to catch up.' : 'Your cooler is on the cart. Go back to it to get at this.'))), shut = el('button', bar ? 'Done' : 'Close'); shut.onclick = () => this.close(); shut.dataset.k = 'shut'; head.append(shut);
     const meter = (name: string, v: number, text: string, bad = false) => { const m = box(`meter${bad ? ' low' : ''}`, el('span', name), el('b', text)), t = box('gauge'), f = el('i'); f.style.width = `${Math.round(v * 100)}%`; t.append(f); m.append(t); return m; };
     const food = 1 - hunger(c), off = strength(c), l = luck(c), s = stage(c);
     const how = box('how', meter('Luck', l / 0.8, s >= 4 ? 'Spent' : l > 0.6 ? 'High' : l > 0.25 ? 'Up' : s >= 3 ? 'Fading' : l > 0 ? 'A little' : 'Usual', s >= 3), meter('Strength', (off - 0.6) / 0.4, `${Math.round(off * 100)}%`, off < 0.93), meter('Stomach', Math.max(0.03, food * Math.max(0.35, 1 - c.empty / 14)), food < 0.34 ? 'Starving' : food < 0.7 ? 'Hungry' : c.empty > 5 ? 'Peckish' : 'Fine', food < 0.7), meter('Balance', 1 - sway(c), ['Steady', 'Steady', 'Loose', 'Going', 'Gone'][s], s >= 2));
     const list = box('list'), row = (i: Item, right: string, ...go: HTMLButtonElement[]) => { const no = bar ? refused(c, i) : ''; list.append(box('item', icon(i.kind), box('what', el('b', i.name), el('small', no || i.note)), el('span', right, 'num'), box('go2', ...go))); }, act = (k: string, label: string, name: string, f: () => void, can = true, main = false) => { const x = el('button', label, main ? 'go' : ''); x.disabled = !can; x.dataset.k = k; x.setAttribute('aria-label', `${label}: ${name}`); x.onclick = f; return x; };
     if (bar) for (const [title, eats] of [['Food', true], ['Drinks', false]] as const) {
       const all = Object.entries(b!.menu).map(([id, price]) => [ITEMS.get(id)!, price] as const).filter(([i]) => (i.food ?? 0) > 2 === eats); if (all.length) list.append(el('h3', title));
-      for (const [i, price] of all) { const no = !!refused(c, i); row(i, this.price(price), act(`${i.id}-now`, verb(i), i.name, () => this.buy(i, price, 'hand'), !no, true), act(`${i.id}-cart`, 'To cart', i.name, () => this.buy(i, price, 'cart'), !no && this.cart && c.cooler.length < COOLER)); }
+      for (const [i, price] of all) { const no = !!refused(c, i); row(i, this.price(price), act(`${i.id}-now`, verb(i), i.name, () => this.buy(i, price, 'hand'), !no, true), act(`${i.id}-cart`, this.walking ? 'To bag' : 'To cart', i.name, () => this.buy(i, price, 'cart'), !no && this.cart && c.cooler.length < COOLER)); }
     } else for (const id of [...new Set(c.cooler)]) { const i = ITEMS.get(id)!, n = c.cooler.filter((x) => x === id).length; row(i, n > 1 ? `×${n}` : '', act(id, verb(i), i.name, () => this.take(i), this.near, true)); }
-    if (!bar) { const said = { coming: ['On its way', 'It will find you.'], here: ['It is right here', 'Order from it.'], cross: ['Not taking orders', 'You know why.'], off: ['Drinks cart', 'Brings food and cold drinks to you, wherever you are.'] }[this.van ?? 'off'], x = act('call', 'Call it over', 'Drinks cart', () => this.on.call(), !this.van, true); list.prepend(box('item', icon('cup'), box('what', el('b', said[0]), el('small', said[1])), el('span', '', 'num'), box('go2', x))); }
+    if (!bar && !this.walking) { const said = { coming: ['On its way', 'It will find you.'], here: ['It is right here', 'Order from it.'], cross: ['Not taking orders', 'You know why.'], off: ['Drinks cart', 'Brings food and cold drinks to you, wherever you are.'] }[this.van ?? 'off'], x = act('call', 'Call it over', 'Drinks cart', () => this.on.call(), !this.van, true); list.prepend(box('item', icon('cup'), box('what', el('b', said[0]), el('small', said[1])), el('span', '', 'num'), box('go2', x))); }
     this.root.replaceChildren(head, how, list); this.root.hidden = false; list.scrollTop = scroll; this.root.setAttribute('aria-label', bar ? 'Menu' : 'Cooler');
     const at = (k?: string) => (k ? this.root.querySelector<HTMLButtonElement>(`[data-k="${k}"]`) : null), next = first ? this.root.querySelector<HTMLButtonElement>('.go') : at(focus); if (next && !next.disabled) next.focus({ preventScroll: true }); else if (first || focus) at('shut')?.focus({ preventScroll: true });
   }
