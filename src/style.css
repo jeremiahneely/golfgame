@@ -339,3 +339,4 @@ input:not([type=range]) { font: inherit; font-size: 20px; font-weight: 650; colo
 :is(.crew, .seats) u { text-decoration: none; display: inline-grid; opacity: .8; } :is(.crew, .seats) u svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; } :is(.crew, .seats) u.muted { color: var(--bad); } :is(.crew, .seats) u.talking { color: var(--good); opacity: 1; } :is(.crew, .seats) u.talking svg { fill: currentColor; } .seats u { align-self: center; } .seats u svg { width: 18px; height: 18px; }
 .voice { display: grid; gap: 10px; } .voice p { margin: 0; font-size: 14px; color: var(--dim); }
 @media (max-width: 640px) { .right { position: relative; } .mic { position: absolute; right: 0; top: calc(100% + 8px); height: 44px; } }
+.relay { margin-top: 18px; display: grid; gap: 8px; justify-items: start; } .relay p { margin: 0; }

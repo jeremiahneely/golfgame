@@ -28,9 +28,20 @@ export function settingsPages(shell: { options: Options; display: Display }, cou
       ...pick('sound', 'Sound', [['on', 'On'], ['off', 'Off']]),
     ] : p === 'graphics' ? [graphicsMenu(shell.display)] : [
       el('p', courseCredits), el('p', 'Golfer: MakeHuman. Swing: MultiSenseGolf motion capture.'), el('p', 'Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree.'), el('p', 'Birdsong: National Park Service, U.S. Fish and Wildlife Service.'),
-      el('p', 'Courses are drawn from public surveys and maps. Veeter Golf+ is not connected with the clubs shown.'),
+      el('p', 'Courses are drawn from public surveys and maps. Veeter Golf+ is not connected with the clubs shown.'), relayCheck(),
     ]));
   };
   const tabs = segment('Settings', PAGES, last, show); tabs.classList.add('tabs'); root.append(tabs, page); show(last);
+  return root;
+}
+
+/** Whether voices can be relayed when two phones cannot reach each other. Kept down here because hardly anybody needs it. */
+function relayCheck(): HTMLElement {
+  const b = el('button', 'Check voice relay'), said = el('p'), root = box('relay', b, said); said.setAttribute('role', 'status');
+  b.onclick = async () => {
+    b.disabled = true; said.textContent = 'Checking.';
+    try { const r = await fetch(new URL('/api/voice', location.href)), text = await r.text(); if (!r.ok || !text.startsWith('Voice relay')) throw new Error(); said.textContent = text; } catch { said.textContent = 'The game’s server could not be reached.'; }
+    b.disabled = false;
+  };
   return root;
 }

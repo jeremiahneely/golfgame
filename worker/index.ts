@@ -17,10 +17,24 @@ const STUN: Ice = { urls: 'stun:stun.cloudflare.com:3478' };
 const STALE = 24 * 3600_000;
 const letters = (): string => Array.from(crypto.getRandomValues(new Uint8Array(CODE)), (b) => LETTERS[b % LETTERS.length]).join('');
 
+/** Gets a pass for Cloudflare's relay. Fails with a reason that is safe to show. */
+async function mint(id: string, key: string, seconds = PASS): Promise<Ice[]> {
+  const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(id)}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: seconds }), signal: AbortSignal.timeout(3000) });
+  if (!r.ok) throw new Error(`Cloudflare answered ${r.status}`); const { iceServers } = await r.json() as { iceServers?: Ice[] };
+  if (!Array.isArray(iceServers) || !iceServers.some((s) => [s.urls].flat().some((u) => u.startsWith('turn')))) throw new Error('Cloudflare sent no relay'); return iceServers;
+}
+/** Whether the voice relay is ready, in one line. It never shows the key or a pass, and asks Cloudflare at most once a minute. */
+let known: { at: number; said: string } | null = null;
+async function relayStatus({ TURN_KEY_ID: id, TURN_KEY_API_TOKEN: key }: Env): Promise<string> {
+  if (!id || !key) return 'Voice relay: off. This site has no relay key.'; if (known && Date.now() - known.at < 60_000) return known.said;
+  const said = await mint(id, key, 60).then(() => 'Voice relay: ready. Cloudflare accepts the key.', (e: unknown) => `Voice relay: not working. ${e instanceof Error && e.message.startsWith('Cloudflare') ? e.message : 'Cloudflare could not be reached'}.`); known = { at: Date.now(), said }; return said;
+}
+
 /** Only /api comes here. Everything else is a file, which costs no request. */
 export default {
   async fetch(request, env): Promise<Response> {
-    const url = new URL(request.url), path = /^\/api\/rooms(?:\/([A-Z]{5}))?$/.exec(url.pathname); if (!path) return new Response('Not found', { status: 404 });
+    const url = new URL(request.url); if (url.pathname === '/api/voice' && request.method === 'GET') return new Response(await relayStatus(env), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+    const path = /^\/api\/rooms(?:\/([A-Z]{5}))?$/.exec(url.pathname); if (!path) return new Response('Not found', { status: 404 });
     // Other sites have no business opening rooms here.
     const from = request.headers.get('Origin'); if (from && new URL(from).host !== url.host) return new Response('Forbidden', { status: 403 });
     if (!path[1]) {
@@ -87,13 +101,7 @@ export class GameRoom extends DurableObject<Env> {
   /** Servers that help two devices reach each other, with a pass for Cloudflare's relay when this site has a key for it. */
   private relay(): Promise<Ice[]> {
     const { TURN_KEY_ID: id, TURN_KEY_API_TOKEN: key } = this.env, now = Date.now(); if (!id || !key) return Promise.resolve([STUN]); if (this.pass && now - this.pass.at < FRESH) return this.pass.servers;
-    const servers = (async () => {
-      try {
-        const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${id}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: PASS }), signal: AbortSignal.timeout(3000) });
-        if (!r.ok) throw new Error(`The relay answered ${r.status}`); const { iceServers } = await r.json() as { iceServers: Ice[] }; if (!Array.isArray(iceServers)) throw new Error('The relay sent no servers');
-        return iceServers;
-      } catch (e) { console.error('Voice relay', e); this.pass = null; return [STUN]; }
-    })();
+    const servers = mint(id, key).catch((e: unknown) => { console.error('Voice relay', e); this.pass = null; return [STUN]; });
     this.pass = { at: now, servers }; return servers;
   }
 
