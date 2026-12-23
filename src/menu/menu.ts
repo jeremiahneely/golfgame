@@ -104,26 +104,23 @@ export class Menu {
     const e = eventOf(card.id), n = t.round?.scores.length ?? 0, me = new Field(e, this.tourHoles(card, t.tee), t).board(t.round?.scores ?? []).find((r) => r.you)!, total = me.total ? toPar(me.total) : 'level par';
     return t.extra ? 'In a playoff' : `${placed(me)}, ${total}, ${e.rounds > 1 ? (t.day === e.rounds - 1 ? 'final round, ' : `round ${t.day + 1}, `) : ''}${nth(DATA.courses[card.id].holes[Math.min(n, DATA.courses[card.id].holes.length - 1)].number)} hole`;
   }
-  private header(title: string): HTMLElement {
+  private header(title: string, ...tabs: Node[]): HTMLElement {
     const back = el('button', '', 'back'); back.setAttribute('aria-label', 'Back'); back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>'; back.onclick = () => this.back();
-    const h = el('header'); h.append(back, el('h1', title), wordmark()); return h;
+    const h = el('header'); h.append(back, ...(tabs.length ? tabs : [el('h1', title)]), wordmark()); return h;
   }
 
   // ------------------------------------------------------------------ screens
 
+  /** The title: carry on, play, or play with friends. Kinds of play are chosen with the course, so new ones do not belong here. */
   private home(): Node[] {
-    const now = this.latest(), cup = this.latestTour(), who = playerBy(this.shell.options.player);
-    const nav = el('nav'), item = (label: string, hint: string, act: () => void) => { const b = el('button', label); if (hint) b.append(el('small', hint)); b.onclick = act; b.onpointerenter = (e) => { if (e.pointerType === 'mouse') b.focus({ preventScroll: true }); }; if (!nav.childElementCount) b.dataset.first = ''; nav.append(b); };
-    if (cup && (!now || (cup.tour.at ?? 0) > (now.round.at ?? 0))) item('Continue', `${eventOf(cup.card.id).name}, ${this.standing(cup.card, cup.tour)}`, () => { void this.play(cup.card.id, cup.tour); });
-    else if (now) item('Continue', `${now.card.name}, ${this.where(now.card, now.round)}`, () => { void this.play(now.card.id, now.round); });
-    item('Play a round', `${CARDS.length} real courses`, () => { this.mode = 'round'; this.open('courses'); });
-    item('Tournament', 'Rivals, a crowd and a trophy', () => { this.mode = 'tour'; this.open('courses'); });
-    item('Play with friends', this.link || lastRoom() ? 'Back to your room' : 'Up to four, online', () => { this.trouble = ''; const again = !this.link && lastRoom(); this.open('friends'); if (again) void this.enter(again); });
-    item('Play one hole', 'Any hole, any pin', () => { this.mode = 'hole'; this.open('courses'); });
-    item('Practice', 'Range, putting and chipping', () => { this.mode = 'practice'; this.open('courses'); });
-    item('Golfer', who.label, () => this.open('golfer'));
-    item('Records', '', () => this.open('records')); item('Settings', '', () => this.open('settings'));
-    return [wordmark('h1'), nav];
+    const now = this.latest(), cup = this.latestTour(), last = cup && (!now || (cup.tour.at ?? 0) > (now.round.at ?? 0)) ? () => this.play(cup.card.id, cup.tour) : now && (() => this.play(now.card.id, now.round));
+    const list = (tag: 'nav' | 'div', ...items: [string, () => void][]) => { const e = el(tag); for (const [label, act] of items) { const b = el('button', label); b.onclick = act; b.onpointerenter = (p) => { if (p.pointerType === 'mouse') b.focus({ preventScroll: true }); }; e.append(b); } return e; };
+    const play = list('nav', ...(last ? [['Continue', () => { void last(); }] as [string, () => void]] : []),
+      ['Play', () => { this.mode = 'round'; this.open('courses'); }],
+      ['Friends', () => { this.trouble = ''; const again = !this.link && lastRoom(); this.open('friends'); if (again) void this.enter(again); }]);
+    play.querySelector('button')!.dataset.first = '';
+    const more = list('div', ['Golfer', () => this.open('golfer')], ['Records', () => this.open('records')], ['Settings', () => this.open('settings')]); more.className = 'more';
+    return [wordmark('h1'), play, more];
   }
 
   /** Somebody has followed a link to a room. */
@@ -196,7 +193,9 @@ export class Menu {
     }
     pick(this.card);
     requestAnimationFrame(() => strip.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }));
-    return [this.header(this.mode === 'tour' ? 'Choose a tournament' : 'Choose a course'), box('course', about), strip, act];
+    if (this.mode === 'friends') return [this.header('Choose a course'), box('course', about), strip, act];
+    const modes = segment('Play', [['round', 'Round'], ['tour', 'Tournament'], ['hole', 'One hole'], ['practice', 'Practice']] as const, this.mode, (m) => { this.mode = m; pick(this.card); }); modes.classList.add('tabs');
+    return [this.header('Play', modes), box('course', about), strip, act];
   }
 
   /** How the player has done here before. */

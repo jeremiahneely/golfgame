@@ -28,6 +28,8 @@ The build is a plain static site, so any static host works for everything but pl
 
 ## Menus
 
+The title screen stays short: Continue when there is something to continue, Play, Friends, and a quiet row for Golfer, Records and Settings, none with a line of explanation. A new kind of play goes in the tabs above the courses (Round, Tournament, One hole, Practice), not on the title.
+
 `src/start.ts` opens the menus at once and fetches the 3D game (`src/main.ts`) behind them. A course is only fetched when a round on it starts, and stays in memory behind the menus so the next round there starts at once. The menus know each course from `src/menu/menu-data.json` (scorecard, map outlines, how far each golfer hits it there), written by `npm run assets:menu`. Run that after changing a course, a golfer or the ball flight; a test fails when it is out of date. The pictures in `public/menu` are taken in the game by `tools/menu-pictures.mjs` and graded by `tools/menu-pictures.py`; a new course needs a line in the first. `src/style.css` holds one set of colours and parts for the menus and the controls during play.
 
 ## Courses
@@ -36,7 +38,7 @@ Each course is a small Python file in `tools/courses`, described in `tools/cours
 
 ## Practice
 
-Every course includes its real driving range, putting green and chipping area, or the parts of them it really has: UNM North has only a putting green. A course file must say where they are under `practice`, and the fetch script and `test/practice.test.ts` fail without it. Players get there from Practice on the title screen, from Warm up first in the pause menu before the first shot of a round, or on foot.
+Every course includes its real driving range, putting green and chipping area, or the parts of them it really has: UNM North has only a putting green. A course file must say where they are under `practice`, and the fetch script and `test/practice.test.ts` fail without it. Players get there from Play, Practice on the menus, from Warm up first in the pause menu before the first shot of a round, or on foot.
 
 `src/course/practice.ts` turns the data into areas. Each range flag and practice green is a `Hole`, so the caddie, the map and the planning screen work there unchanged. `src/game/practice.ts` runs a session: where the next ball lies, when to move on, and the averages. `src/render/practice.ts` draws the range balls, baskets, bag stands, yardage boards and practice pins in a few instanced draws.
 
