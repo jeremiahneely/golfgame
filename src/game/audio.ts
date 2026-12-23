@@ -186,8 +186,9 @@ export class Sound {
     const near = 1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 26) ** 1.2, far = 1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 9) ** 1.25; if (this.takes.has('fore')) { this.play('fore', { gain: (2.2 * far) / near, rate: voice, at }); return; }
     this.call([[0.09, 190, 480, 820], [0.25, 255, 520, 860], [0.6, 245, 500, 900], [0.85, 190, 460, 1250]], 1.5, at, 0.35, voice);
   }
-  ow(at: { x: number; z: number }, voice: number): void { if (this.takes.has('ow')) this.play('ow', { gain: 1.8, rate: voice, at }); else this.call([[0.01, 260, 780, 1250], [0.12, 300, 740, 1150], [0.34, 170, 440, 900]], 1.1, at, 0, voice); }
-  thanks(at: { x: number; z: number }, voice: number): void { this.play('thanks', { gain: 1.5, rate: voice, at }); }
+  /** `voice` as for the warning. Women have recordings of their own, so theirs are not raised as far. */
+  ow(at: { x: number; z: number }, voice: number): void { const woman = voice > 1.15; this.play(woman ? 'ow-woman' : 'ow', { gain: 1.8, rate: (woman ? voice / 1.3 : voice) * (0.95 + 0.1 * Math.random()), at }); }
+  thanks(at: { x: number; z: number }, woman: boolean): void { this.play(woman ? 'thanks-woman' : 'thanks', { gain: 1.5, at }); }
   /** A till, a can or a bite: made here, since nothing was recorded for them. */
   till(): void { this.ring(0.05, 1860, 0.5, 0.05); this.ring(0.045, 2490, 0.7, 0.13); this.play('latch', { gain: 0.35, rate: 1.3 }); }
   sip(kind: string): void {

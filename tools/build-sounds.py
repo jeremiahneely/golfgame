@@ -15,6 +15,7 @@ craigsmith; grass-rustle-layer 767220 Wigglesworth; scrape-metal-concrete 488901
 244595 Aaron Port, uploaded as Cornwallis89. skid-grass-layered mixes 675277 and 767220. glass-03 to glass-06 and fall-1 to
 fall-3 are from rubberduck's packs on OpenGameArt.
 The ball collector's layers are CC0 recordings from Freesound in tools/recordings/collector, listed in its SOURCES.md.
+The other golfers' voices are CC0 too, in tools/recordings/golfers with a SOURCES.md.
 
     python3 tools/build-sounds.py <unpacked @fastmotion/sfx package> <folder of birds>        needs numpy, scipy and ffmpeg
 """
@@ -228,6 +229,11 @@ keep('horn', fade(tight(gather['horn']), 0.002, 0.03), 0.8, 32000)
 # Voices are evened out, so that a mutter is heard as well as a shout.
 for name, takes in (('hey', ('hey', 'ay')), ('rant', ('come-on', 'ugh', 'pfft'))):
     for n in takes: x = band(tight(gather[f'shout-{n}']), 90, None); keep(name, fade(round_off(x, 2), 0.004, 0.05), 0.85, 32000)
+
+# ------------------------------------------------------------------ other golfers
+voices = {f.stem: recording(f) for f in sorted((Path(__file__).resolve().parent / 'recordings/golfers').iterdir()) if f.suffix != '.md'}
+for name, takes in (('ow', ('ow-01', 'ow-02', 'ow-03')), ('ow-woman', ('ow-04',)), ('thanks', ('thanks-01',)), ('thanks-woman', ('thanks-02',))):
+    for n in takes: x = band(tight(voices[n]), 90, None); keep(name, fade(round_off(x, 2), 0.004, 0.05), 0.85, 32000)
 
 def mp3(x, kbps):
     ch = 1 if x.ndim == 1 else 2
