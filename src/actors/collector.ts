@@ -12,12 +12,12 @@ export const GATHER = { wide: 1.8, ahead: 2 };
 
 const YELLOW = 0xe2ab1c, STEEL = 0x3a3d40, DISC = 0x1f5a34, BASKET = 0x8d9296;
 /** Plain painted geometry, ready to merge. */
-function painted(g: BufferGeometry, colour: number | Color): BufferGeometry {
+export function painted(g: BufferGeometry, colour: number | Color): BufferGeometry {
   const q = g.index ? g.toNonIndexed() : g, c = new Color(colour), n = q.getAttribute('position').count, rgb = new Float32Array(n * 3); for (let i = 0; i < n; i++) rgb.set([c.r, c.g, c.b], i * 3);
   for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k);
   q.setAttribute('color', new BufferAttribute(rgb, 3)); return q;
 }
-const bar = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r: number, colour = STEEL, sides = 4): BufferGeometry => {
+export const bar = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r: number, colour = STEEL, sides = 4): BufferGeometry => {
   const a = new Vector3(x0, y0, z0), d = new Vector3(x1, y1, z1).sub(a), g = new CylinderGeometry(r, r, d.length(), sides, 1), m = new Mesh(g);
   m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), d.clone().normalize()); m.position.copy(a).addScaledVector(d, 0.5); m.updateMatrix(); return painted(g.applyMatrix4(m.matrix), colour);
 };
@@ -78,7 +78,7 @@ function charred(g: BufferGeometry): BufferGeometry {
 }
 
 /** A soft dark patch, for things too far off or too brief to be worth a shadow map. */
-function shadow(): Mesh {
+export function shadow(): Mesh {
   const n = 32, px = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const d = Math.hypot((i % n) + 0.5 - n / 2, Math.floor(i / n) + 0.5 - n / 2) / (n / 2), k = Math.max(0, 1 - d); px[i * 4 + 3] = 255 * Math.min(0.62, k * (0.95 - 0.25 * k)); }
   const map = new DataTexture(px, n, n); map.magFilter = map.minFilter = LinearFilter; map.needsUpdate = true;
   const p = new PlaneGeometry(1, 1); p.rotateX(-Math.PI / 2); return new Mesh(p, new MeshBasicMaterial({ map, color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));

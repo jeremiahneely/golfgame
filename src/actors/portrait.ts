@@ -124,9 +124,14 @@ export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
   if (look) skin.customProgramCacheKey = () => 'skin-other';
   skin.onBeforeCompile = (s) => {
     if (look) {
-      Object.assign(s.uniforms, { uBeard: beard, uStubble: stubble, uUnder: { value: look.hat === 'cap' ? 0 : 0.2 } });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uUnder;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvFace = position;\n{ float under = smoothstep(1.758, 1.785, position.y); transformed.xz = mix(transformed.xz, vec2(0.0, 0.05), uUnder * under); }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uBeard; uniform vec3 uStubble;').replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+      Object.assign(s.uniforms, { uBeard: beard, uStubble: stubble, uUnder: { value: look.hat === 'cap' ? 0 : 0.2 }, uWoman: { value: look.woman ? 1 : 0 } });
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uUnder, uWoman;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvFace = position;
+{ // A narrower jaw, a smaller chin and nose, and fuller lips.
+  vec3 f = position * 1000.0; float a = abs(f.x), on = uWoman * smoothstep(60.0, 95.0, f.z), low = smoothstep(1702.0, 1648.0, f.y) * smoothstep(1604.0, 1622.0, f.y);
+  transformed.x *= 1.0 - on * low * 0.23; transformed.x *= 1.0 - uWoman * 0.1 * smoothstep(1520.0, 1560.0, f.y) * smoothstep(1650.0, 1615.0, f.y); transformed.y += on * 0.009 * smoothstep(1660.0, 1630.0, f.y) * smoothstep(1600.0, 1622.0, f.y) * smoothstep(55.0, 20.0, a);
+  float nose = exp(-pow((f.y - 1702.0) / 15.0, 2.0) - pow(a / 15.0, 2.0)) * smoothstep(135.0, 160.0, f.z); transformed.z -= on * nose * 0.008; transformed.x *= 1.0 - on * nose * 0.26;
+  float lips = exp(-pow((f.y - 1669.0) / 7.0, 2.0) - pow(a / 17.0, 2.0)); transformed.z += on * lips * 0.0024; }\n{ float under = smoothstep(1.758, 1.785, position.y); transformed.xz = mix(transformed.xz, vec2(0.0, 0.05), uUnder * under); }`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uBeard, uWoman; uniform vec3 uStubble;').replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
         {
           // Millimetres. Jaw, chin and upper lip, clear of the mouth.
           vec3 f = vFace * 1000.0; float a = abs(f.x), top = 1664.0 + 0.62 * max(0.0, a - 22.0);
@@ -135,6 +140,11 @@ export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
           float mouth = smoothstep(27.0, 20.0, a) * smoothstep(1660.0, 1664.0, f.y) * smoothstep(1680.0, 1675.0, f.y);
           float grain = 0.72 + 0.28 * fract(sin(dot(floor(f.xyz.xy * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
           diffuseColor.rgb = mix(diffuseColor.rgb, uStubble, clamp(max(jaw, lip) * (1.0 - mouth), 0.0, 1.0) * uBeard * grain);
+          // Clear skin where the picture has a shadow of a beard, and a little colour on the lips and cheeks.
+          vec3 clear = diffuse * vec3(0.6, 0.32, 0.215);
+          diffuseColor.rgb = mix(diffuseColor.rgb, clear, uWoman * max(jaw, lip) * (1.0 - mouth) * 0.85);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.5, 0.115, 0.115), uWoman * mouth * 0.7 * step(120.0, f.z));
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(1.1, 0.93, 0.93), uWoman * exp(-pow((a - 42.0) / 15.0, 2.0) - pow((f.y - 1700.0) / 13.0, 2.0)));
         }`);
     }
     s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', /* glsl */`#include <aomap_fragment>
@@ -160,8 +170,8 @@ reflectedLight.indirectDiffuse *= vec3(1.12, .98, 1.02);`);
   return {
     skin,
     eyes: new Eyes(tex),
-    brows: new MeshStandardMaterial({ map: tex.brows, color: look ? new Color(look.hair).multiplyScalar(.7) : 0x705341, transparent: true, depthWrite: false, roughness: .9 }),
-    lashes: new MeshStandardMaterial({ map: tex.lashes, color: 0x594232, transparent: true, opacity: .46, depthWrite: false, roughness: .9, side: DoubleSide }),
+    brows: new MeshStandardMaterial({ map: tex.brows, color: look ? new Color(look.hair).multiplyScalar(.7) : 0x705341, transparent: true, opacity: look?.woman ? .62 : 1, depthWrite: false, roughness: .9 }),
+    lashes: new MeshStandardMaterial({ map: tex.lashes, color: look?.woman ? 0x1c1410 : 0x594232, transparent: true, opacity: look?.woman ? .95 : .46, depthWrite: false, roughness: .9, side: DoubleSide }),
     hair,
   };
 }

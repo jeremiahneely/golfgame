@@ -4,7 +4,7 @@ import type { Short } from '../actors/finesse';
 import { Golfer } from '../actors/golfer';
 import type { Course } from '../course/course';
 import type { Hole } from '../course/hole';
-import { Track, type Shown } from '../net/friend';
+import { Track, type Shown, type Van } from '../net/friend';
 import type { Link } from '../net/link';
 import { carry } from '../net/voice';
 import { standing, type Blow, type Member, type Move, type View } from '../net/protocol';
@@ -21,7 +21,7 @@ import type { Spot } from './caddie';
 import { toPar } from './rules';
 
 /** What the player is doing, for the friends to see. The party adds the time, and leaves out whatever has not changed. */
-export type Doing = Omit<Move, 't' | 'c' | 'b' | 'd'> & { d: NonNullable<Move['d']>; c: NonNullable<Move['c']>; b: Move['b'] };
+export type Doing = Omit<Move, 't' | 'c' | 'b' | 'd' | 'v'> & { v: NonNullable<Move['v']> | null; d: NonNullable<Move['d']>; c: NonNullable<Move['c']>; b: Move['b'] };
 /** What the player's own cart is up to, for working out who it runs over. */
 export interface Driving { x: number; z: number; vx: number; vz: number }
 /** A friend's name and how they are getting on, for the corner of the screen. */
@@ -31,7 +31,7 @@ export interface Row { name: string; colour: string; note: string; score: string
 /** A name to show over a friend's head. */
 export interface Label { name: string; colour: string; x: number; y: number; z: number; far: number }
 
-interface Mate { seat: number; name: string; person: Person; track: Track; shown: Shown | null; cart: Twin; shade: Mesh; struck: string; rammed: number; ran: number; ball: boolean; deaths: number }
+interface Mate { seat: number; name: string; person: Person; track: Track; shown: Shown | null; cart: Twin; shade: Mesh; struck: string; rammed: number; ran: number; ball: boolean; deaths: number; spite: number }
 
 /** Milliseconds between messages while something moves. */
 const EVERY = 125;
@@ -48,8 +48,14 @@ export class Party {
 
   constructor(readonly link: Link, private readonly course: Course, private readonly view: WorldView, private readonly others: Others, private readonly sound: Sound) {
     this.round = link.view!.round; this.group = others.befriend(); others.balls = () => this.balls();
-    link.onMove = (seat, m) => this.mates.get(seat)?.track.push(m, performance.now()); this.sync(link.view!);
+    link.onMove = (seat, m) => { const mate = this.mates.get(seat); if (!mate) return; mate.track.push(m, performance.now()); if (Array.isArray(m.h) && m.h[0] === link.you && m.h[1] !== mate.spite) { mate.spite = m.h[1]; this.onSpite(seat); } }; this.sync(link.view!);
   }
+  /** A friend has hit the drinks cart that this game is in charge of. */
+  onSpite: (seat: number) => void = () => {};
+  /** The drinks carts that friends' games are in charge of. */
+  get vans(): Map<number, Van> { const out = new Map<number, Van>(); for (const m of this.mates.values()) if (m.shown?.van) out.set(m.seat, m.shown.van); return out; }
+  /** Whether this player is the one whose drinks cart comes round by itself. */
+  get host(): boolean { return this.link.view!.members.every((m) => m.seat >= this.link.you || !m.here); }
   get me(): Member { return this.link.mine!; }
 
   /** Makes sure everybody in the room is on the course, and nobody else. */
@@ -59,7 +65,7 @@ export class Party {
       if (mate && mate.name !== m.name) { this.drop(mate); mate = undefined; }
       if (!mate) {
         const cart = this.barn.twin(CREW_COLOURS[m.seat]), dark = new Mesh(SHEET, this.shadow); dark.renderOrder = -1; dark.layers.set(1); dark.visible = cart.group.visible = false; this.view.join(cart.group); this.view.scene.add(cart.group, dark);
-        this.mates.set(m.seat, { seat: m.seat, name: m.name, person: new Person(REGULARS + m.seat, this.group, m.name), track: new Track(), shown: null, cart, shade: dark, struck: '', rammed: 0, ran: 0, ball: false, deaths: m.deaths ?? 0 });
+        this.mates.set(m.seat, { seat: m.seat, name: m.name, person: new Person(REGULARS + m.seat, this.group, m.name), track: new Track(), shown: null, cart, shade: dark, struck: '', rammed: 0, ran: 0, ball: false, deaths: m.deaths ?? 0, spite: 0 });
       } else { if ((m.deaths ?? 0) > mate.deaths) this.onDeath(m.name); mate.deaths = m.deaths ?? 0; }
       // Whoever has just arrived has seen nothing yet.
       if (m.here && !this.here.has(m.seat)) this.force = true;
@@ -144,9 +150,9 @@ export class Party {
   /** Tells the others what the player is up to: at once when they do something new, and otherwise only while they move. */
   tell(d: Doing, key: string): void {
     const now = performance.now(), l = this.last, fresh = !l || this.force || l.key !== key; if (!this.link.on || (!fresh && now - l!.at < EVERY)) return;
-    const near = (a: readonly number[], b: readonly number[], by: number) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < by), cart = fresh || !near(l!.c, d.c, 0.012), ball = fresh || (l!.b === null) !== (d.b === null) || (!!l!.b && !!d.b && !near(l!.b, d.b, 0.01)), over = fresh || JSON.stringify(l!.s) !== JSON.stringify(d.s), fed = fresh || Math.abs(l!.d[0] - d.d[0]) > 0.02 || l!.d[1] !== d.d[1] || l!.d[2] !== d.d[2];
-    if (!cart && !ball && !over && !fed && near(l!.p, d.p, 0.012)) return;
-    const { c, b, s, d: had, ...rest } = d; this.link.move({ ...rest, t: Math.round(now), ...(over && s ? { s } : {}), ...(fed ? { d: had } : {}), ...(cart ? { c } : {}), ...(ball ? { b: b && (b.map((v) => round(v)) as NonNullable<Move['b']>) } : {}) }); this.last = { ...d, d: fed ? had : l!.d, key, at: now }; this.force = false;
+    const near = (a: readonly number[], b: readonly number[], by: number) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < by), cart = fresh || !near(l!.c, d.c, 0.012), ball = fresh || (l!.b === null) !== (d.b === null) || (!!l!.b && !!d.b && !near(l!.b, d.b, 0.01)), over = fresh || JSON.stringify(l!.s) !== JSON.stringify(d.s), fed = fresh || Math.abs(l!.d[0] - d.d[0]) > 0.02 || l!.d[1] !== d.d[1] || l!.d[2] !== d.d[2], van = fresh || (l!.v === null) !== (d.v === null) || (!!l!.v && !!d.v && !near(l!.v, d.v, 0.012)), spite = !!d.h && l?.h?.[1] !== d.h[1];
+    if (!cart && !ball && !over && !fed && !van && !spite && near(l!.p, d.p, 0.012)) return;
+    const { c, b, s, d: had, v, h, ...rest } = d; this.link.move({ ...rest, t: Math.round(now), ...(over && s ? { s } : {}), ...(fed ? { d: had } : {}), ...(van ? { v } : {}), ...(spite ? { h } : {}), ...(cart ? { c } : {}), ...(ball ? { b: b && (b.map((v) => round(v)) as NonNullable<Move['b']>) } : {}) }); this.last = { ...d, d: fed ? had : l!.d, v: van ? v : l!.v, key, at: now }; this.force = false;
   }
   /** Where the player's ball lies, so that a lost connection costs them nothing. */
   lies(hole: number, strokes: number, fines: number, b: Spot, left: number): void { const key = `${hole} ${strokes} ${fines} ${b.x.toFixed(1)} ${b.z.toFixed(1)}`; if (key === this.told || !this.link.on) return; this.told = key; this.link.send({ k: 'place', place: { hole, strokes, fines, x: b.x, z: b.z, left: round(left) } }); }

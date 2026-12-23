@@ -86,10 +86,22 @@ Every clubhouse has a door you can walk through, and the courses with a halfway 
 - **Birdie juice.** Luck gives a shot several fates and keeps the best one. It peaks at two or three drinks. Every drink also takes away strength, and past about four the shots get worse instead. The bar stops serving alcohol to somebody who is drunk enough.
 - **Too much.** `src/game/stagger.ts` makes the golfer weave, trip and see double, and pulls the cart's wheel about. A drunk golfer can miss the ball altogether.
 - **Hunger** begins after five holes without food. It costs strength, and putting suffers most.
-- **The cooler** in the cart holds eight things, opened with the button by the panel or `B`. It is lost with a sunk or wrecked cart.
+- **The cooler** in the cart holds eight things, opened with the food button at the top of the screen or `B`. It is lost with a sunk or wrecked cart.
 - **Sharing.** `src/game/fare.ts` keeps all of it: `state` is plain data and is saved with the round, `tipsy` is how drunk somebody looks from 0 to 1, and `Sip.id` is what they have in hand. The clock never stops for a menu.
 
 Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
+
+### The drinks cart
+
+A cart with a bar on the back comes round about every third hole, and sooner for somebody who is hungry. The food button (`B`) and the pause menu call it at any time, so there is always something to eat. It stops beside the ball, or beside the golfer when they are on foot, and sells the best of what the course's own bars do at the same prices. Turning other golfers off stops it calling by itself, but it still comes when asked. Women and men take turns at the wheel.
+
+- **Hit a woman, or her cart,** with a ball, a club or your own cart, and she gets back in and drives at you until she has run you over, or for about a minute. It injures, by the rules for being run over, and does not kill in a round alone. Dodging works, because a cart turns badly at speed. A new driver comes next time. **Hit a man** and he does nothing at all.
+- **Where it goes.** `src/people/trolley.ts` is the cart's day: finding a place to stop, driving there, waiting, leaving and chasing. It draws nothing. `src/people/way.ts` finds the route: `politeToll` keeps off greens, tees, sand and steep ground and likes the path; `wildToll` only cares about what would stop a cart.
+- **What it looks like** is in `src/actors/drinksCart.ts`, and `src/game/drinks.ts` puts it on the course with its driver.
+- **With friends** each player's game runs its own cart and sends it to the rest (`v` in `Move`). Anybody can order from any of them. Only the first player's comes round uninvited. A hit on somebody else's cart is reported in `h`, and whoever is run over works out their own injury.
+
+No course was found that says what its drinks cart sells, or whether it has one, so every cart here is invented, those at Augusta National and St Andrews above all.
+
 ## Playing with friends
 Up to four people play the same course at the same time from `Play with friends`. One opens a room and sends the link or the five-letter code. Everybody plays their own ball at once, and nobody goes on to the next hole until all are in.
 

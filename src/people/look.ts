@@ -6,6 +6,10 @@ export interface Look {
   /** First name, for messages. */
   name: string;
   woman: boolean;
+  /** Wears her hair down, not in a ponytail. */
+  mane?: boolean;
+  /** Has no use for a golf glove. */
+  bare?: boolean;
   /** Against the player's own height. */
   tall: number;
   /** 0 is trim and 1 has enjoyed the clubhouse. */

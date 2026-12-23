@@ -5,7 +5,7 @@ import { lengthen, tuck } from './sleeve';
 import { STITCH, PANELS, leather, tailor } from './kit';
 import { portraitMaterials, shapePortrait } from './portrait';
 import type { Look } from '../people/look';
-import { BUILD, OTHERS, headwear } from './wardrobe';
+import { BUILD, OTHERS, flesh, headwear } from './wardrobe';
 import { smooth } from './smooth';
 import { bendPalm, knuckles } from './knuckles';
 
@@ -207,10 +207,10 @@ normal = normalize(abs(area) * normal - slope);`}`)
 
 function materials({ tex }: GolferAssets, look?: Look, own?: Wear): Record<string, MeshStandardMaterial> {
   const wear = own ?? { shirt: 0xffffff, cap: 0xf3f1e9, trousers: 0x535e69, collar: 0x133449 };
-  const shoes = leather(tex.shoes); if (look) shoes.color.set(look.shoes);
+  const shoes = leather(tex.shoes); if (look) shoes.color.set(look.shoes); const glove = leather(); if (look?.bare) glove.color.copy(flesh(look));
   return {
     ...portraitMaterials(tex, look),
-    glove: leather(), shoes,
+    glove, shoes,
     shirt: cloth(tex, wear.shirt, 95, 0.025, true, 'shirt', own ? 'work' : 'shirt', look),
     collar: cloth(tex, look ? look.trim : wear.collar, 24, 0.035, false, 'plain', 'plain', look),
     trousers: cloth(tex, look ? look.trousers : wear.trousers, 130, 0.045, true, 'trousers', 'trousers', look),
