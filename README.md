@@ -270,6 +270,9 @@ The resort's first course, by David McLay Kidd (1999): eighteen holes, the resor
 - **Landmarks** (`src/courses/bandon-dunes.ts`): the lodge behind the 18th green, drawn from a photograph on its surveyed footprint, the driftwood bench at the 17th tee, and the sea stacks off the town.
 - **Guessed:** the sea bed, how high the gorse has grown since 2008, tree species, the back of the lodge, the size of the sea stacks, seven or so tees the map lacks, the two short-game greens and range flags, lines of play, pins, bunker depth, green speed (10), the menus, how hard its tournament's field finds it, and the tournament's name.
 
+
+The six additional courses at Bandon share a newer Oregon DOGAMI bare-earth and surface mosaic, mapped routing and official scorecard references. See [Bandon resort course notes](tools/courses/bandon-resort.md) for the sources and the limitations of the recreation.
+
 ### Pebble Beach Golf Links
 All 18 holes and the range, from USGS 1 m elevation (California), 2017 to 2020 lidar for the trees, 2021 NAIP aerial photos and OpenStreetMap. It is the first course on an ocean.
 
