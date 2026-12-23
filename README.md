@@ -1,6 +1,6 @@
 # Veeter Golf+
 
-A realistic 3D golf game for the browser. It plays nine real courses. Each is one continuous course built from public elevation, lidar and map data.
+A realistic 3D golf game for the browser. It plays real courses, each one a continuous course built from public elevation, lidar and map data.
 
 ```sh
 npm install
@@ -111,7 +111,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes | Ropes, stands at the last hole | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge | A few dozen people, one small stand | A local sports channel |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, Paako Ridge | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, Little Miami | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
