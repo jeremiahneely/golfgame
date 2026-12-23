@@ -1,10 +1,12 @@
 /** How big an occasion a tournament is. Everything about its crowd, its broadcast and its field follows from this. */
 export type Tier = 'major' | 'tour' | 'regional' | 'local';
-/** A tournament. All of them are made up, and so is everybody who plays in them. */
+/** A tournament. All but the Masters are made up, and so is everybody who plays in them. */
 export interface TourEvent {
   name: string; tier: Tier;
   /** Who shows it, and in what colours: the panels, the writing on them and what stands out. */
   channel: string; main: string; ink: string; mark: string;
+  /** Lettering of its own, in place of the game's: an old-style serif, with the event's name in italics. */
+  classic?: true;
   /** Rounds when it is played in full, and how many golfers enter besides the player. */
   rounds: 1 | 2 | 4; field: number;
   /** Strokes a hole this course costs over what its yardage says, measured with the game's own golfers. */
@@ -18,7 +20,7 @@ const STATES = ['Kansas', 'Texas', 'Oklahoma', 'Missouri', 'Arizona', 'Californi
 const TOWNS = ['Albuquerque', 'Rio Rancho', 'Santa Fe', 'Corrales', 'Los Lunas', 'Belen', 'Taos', 'Las Cruces', 'Socorro', 'Placitas', 'Bernalillo', 'Farmington'];
 
 export const EVENTS: Record<string, TourEvent> = {
-  augusta: { name: 'The Georgia Spring Invitational', tier: 'major', channel: 'Veeter Sports', main: '#0d4a2f', ink: '#f7f4e6', mark: '#f2c94c', rounds: 4, field: 39, hard: 0.22, from: WORLD },
+  augusta: { name: 'The Masters', classic: true, tier: 'major', channel: 'Veeter Sports', main: '#0d4a2f', ink: '#f7f4e6', mark: '#f2c94c', rounds: 4, field: 39, hard: 0.22, from: WORLD },
   'st-andrews': { name: 'The Auld Links Championship', tier: 'major', channel: 'Veeter Sports', main: '#14284b', ink: '#f6f3ea', mark: '#ffd34d', rounds: 4, field: 39, hard: 0.1, from: WORLD },
   'prairie-dunes': { name: 'The Prairie Wind Classic', tier: 'tour', channel: 'Veeter Sports', main: '#5a2f16', ink: '#fbf3e2', mark: '#ffb84d', rounds: 4, field: 35, hard: 0.2, from: STATES },
   sandia: { name: 'The Watermelon Mountain Open', tier: 'regional', channel: 'Mesa Sports Net', main: '#7a2036', ink: '#fff4ee', mark: '#8fe0a8', rounds: 2, field: 27, hard: -0.12, from: ['Albuquerque', 'Santa Fe', 'El Paso', 'Phoenix', 'Tucson', 'Denver', 'Amarillo', 'Lubbock', 'Durango', 'Las Cruces', 'Flagstaff', 'Scottsdale'] },
@@ -28,6 +30,8 @@ export const EVENTS: Record<string, TourEvent> = {
   'unm-north': { name: 'The North Nine Open', tier: 'local', channel: 'North Nine Live', main: '#141414', ink: '#ffffff', mark: '#ff5a5f', rounds: 1, field: 9, hard: -0.12, from: TOWNS },
   'little-miami': { name: 'The Riverside Par 3 Showdown', tier: 'local', channel: 'Par 3 Live', main: '#141414', ink: '#ffffff', mark: '#ff5a5f', rounds: 1, field: 9, hard: 0.02, from: ['Cincinnati', 'Milford', 'Loveland', 'Mason', 'Newtown', 'Batavia', 'Anderson', 'Covington', 'Dayton', 'Lebanon'] },
 };
+/** The serif, for signs that are painted on a canvas. */
+export const CLASSIC = "'Libre Baskerville Variable', Baskerville, Georgia, serif";
 export const eventOf = (course: string): TourEvent => EVENTS[course];
 /** What sort of day out it is, in a few words. */
 export const TIERS: Record<Tier, string> = { major: 'Championship', tour: 'Tour event', regional: 'Regional open', local: 'Local event' };

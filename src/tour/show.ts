@@ -13,7 +13,7 @@ import { CLUBS, PUTTER } from '../physics/shot';
 import { BALL_RADIUS, FOOT, YARD, rng, type V3 } from '../physics/types';
 import type { WorldView } from '../render/world';
 import { Broadcast, leaderboard, score, type Lower } from './broadcast';
-import { eventOf, type TourEvent } from './events';
+import { CLASSIC, eventOf, type TourEvent } from './events';
 import { layOut, type Fan, type Ground } from './gallery';
 import { Field, conditions, newTour, placed, roundsOf, type Row, type Tour, type TourHole } from './tournament';
 
@@ -42,6 +42,8 @@ export class Show {
 
   constructor(readonly tour: Tour, private readonly course: Course, private readonly view: WorldView, private readonly others: Others, private readonly sound: Sound, private readonly rig: CameraRig, private readonly caddie: () => Caddie, private readonly options: Options, open: () => void) {
     this.event = eventOf(tour.course); this.holes = tourHoles(course.holes, tour.tee); this.field = new Field(this.event, this.holes, tour); this.air = new Broadcast(this.event, this.me, this.holes.length, open); view.tracer.colour = this.options.tv === 'off' ? null : this.event.mark;
+    // A canvas does not wait for its lettering, so the boards are written again once it is here.
+    if (this.event.classic) void Promise.all(['700', 'italic 700'].map((f) => document.fonts.load(`${f} 40px ${CLASSIC}`))).then(() => { if (this.ground) this.post(); }, () => undefined);
   }
   get me(): string { return this.options.name || 'You'; }
   /** Today's round, drawn the first time it is asked for. */

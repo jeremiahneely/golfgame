@@ -189,7 +189,7 @@ export class Game {
   get start(): Start { if (this.party) return this.party.link; if (this.show && this.state !== 'dead') return this.show.tour; if (this.state === 'dead') return this.after; if (this.outside) return this.outside.start; if (this.practice) { this.options.area = this.practice.kind; return this.waiting ?? 'practice'; } return this.round ? (this.round.scores.length < this.round.pins.length ? this.round : 'round') : 'hole'; }
   /** Starts play from the menus. */
   begin(start: Start): void {
-    this.away = false; this.show?.close(); this.show = null; this.party?.close(); this.party = null; this.explorer.slot = 0; this.hud.crew([]); this.hud.labels([]); this.owed = null; this.safe = 0; this.finished = false;
+    this.away = false; this.show?.close(); this.show = null; document.getElementById('ui')?.classList.remove('classic'); this.party?.close(); this.party = null; this.explorer.slot = 0; this.hud.crew([]); this.hud.labels([]); this.owed = null; this.safe = 0; this.finished = false;
     const o = this.options; if (o.hole > this.course.holes.length) o.hole = 1; o.tee = this.course.holes[0].tee(o.tee).id;
     if (this.course.holes.length <= 9) o.part = 'all';
     this.pad.style = o.swing; this.swung = null; this.pending = null; this.explorer.reset(); this.comeOut(); const old = typeof start === 'object' && !(start instanceof Link) ? (isTour(start) ? start.round : start) : null; this.hurts = old?.hurts ?? []; this.carts = old?.carts ?? 0; this.fare.set(old?.fare ?? fresh()); this.tumble = null; this.fate = null; this.practice = this.waiting = this.mini = this.outside = null; this.hud.mini(false); this.view.practice.clear(); this.collectors.reset(); this.smack = null; this.drinks.clear(); this.spat = null;
@@ -219,7 +219,7 @@ export class Game {
   /** The same, while it is what the player is really doing rather than warming up for it. */
   private get live(): Show | null { return this.practice || this.mini ? null : this.show; }
   private enter(t: Tour): void {
-    this.scars.clear(); const s = this.show = new Show(t, this.course, this.view, this.others, this.sound, this.rig, () => this.caddie, this.options, () => this.showLeaders()), r = this.round = s.round, { holes } = this.course; this.hud.layer(s.air.root);
+    this.scars.clear(); const s = this.show = new Show(t, this.course, this.view, this.others, this.sound, this.rig, () => this.caddie, this.options, () => this.showLeaders()), r = this.round = s.round, { holes } = this.course; this.hud.layer(s.air.root); document.getElementById('ui')?.classList.toggle('classic', !!s.event.classic);
     this.setWind(r, this.stimp(DAYS[r.day].stimp), DAYS[r.day].firmness); this.feel(); const at = Math.min(r.scores.length, holes.length - 1); this.startHole(holes[at].number, r.pins[at]);
   }
   /** Hands over from the television to the player. */

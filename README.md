@@ -103,7 +103,7 @@ A cart with a bar on the back comes round about every third hole, and sooner for
 No course was found that says what its drinks cart sells, or whether it has one, so every cart here is invented, those at Augusta National and St Andrews above all.
 
 ## Tournaments
-Every course has a tournament of its own size, from `Tournament` on the first screen. All of the events, channels, rivals and handles are made up.
+Every course has a tournament of its own size, from `Tournament` on the first screen. Augusta's is the Masters, in a serif of its own (`classic` in `src/tour/events.ts`). The other events, and every channel, rival and handle, are made up.
 
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |

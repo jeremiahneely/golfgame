@@ -28,7 +28,7 @@ export class Broadcast {
   private readonly local: boolean; private key = ''; private viewers = 9 + Math.floor(Math.random() * 14); private readonly watching = el('span', ''); private next = 0; private readonly queue: { at: number; mood: Mood }[] = []; private time = 0; private readonly recent: string[] = [];
 
   constructor(event: TourEvent, private readonly me: string, private readonly holes: number, open: () => void) {
-    this.local = event.tier === 'local'; const s = this.root.style; s.setProperty('--main', event.main); s.setProperty('--tv', event.ink); s.setProperty('--mark', event.mark); this.root.dataset.tier = event.tier;
+    this.local = event.tier === 'local'; const s = this.root.style; s.setProperty('--main', event.main); s.setProperty('--tv', event.ink); s.setProperty('--mark', event.mark); this.root.dataset.tier = event.tier; this.root.classList.toggle('classic', !!event.classic);
     this.bug.append(...(this.local ? [cell('i', 'LIVE'), this.watching, cell('b', event.channel)] : [cell('b', event.channel), cell('i', 'LIVE')]));
     this.leaders.setAttribute('aria-label', 'Leaderboard'); this.leaders.onclick = () => { this.leaders.blur(); open(); }; this.lower.hidden = this.title.hidden = this.skip.hidden = true; this.chat.setAttribute('aria-hidden', 'true');
     this.root.append(this.bug, this.leaders, this.title, this.chat, this.lower, this.skip); this.count();
@@ -51,7 +51,7 @@ export class Broadcast {
     this.lower.replaceChildren(who, right, el('p', l.line));
   }
   /** A card across the picture at the start of a hole. */
-  card(t: { over: string; title: string; facts: string[] } | null): void { this.title.hidden = !t; if (t) this.title.replaceChildren(el('p', t.over), cell('b', t.title), box('facts', ...t.facts.map((f) => cell('span', f)))); }
+  card(t: { over: string; title: string; facts: string[] } | null): void { this.title.hidden = !t; if (t) this.title.replaceChildren(el('p', t.over, 'over'), cell('b', t.title), box('facts', ...t.facts.map((f) => cell('span', f)))); }
   /** While a camera other than the player's own is on, the usual controls make way. `skip` offers the way past it. */
   filming(on: boolean, skip = false): void { this.root.classList.toggle('on', on); document.getElementById('ui')?.classList.toggle('filming', on); this.skip.hidden = !skip; if (!on) { this.strip(null); this.card(null); } }
 
