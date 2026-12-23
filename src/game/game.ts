@@ -923,7 +923,7 @@ export class Game {
   }
   private askThrough(): void {
     const g = this.inFront(); if (!g) { this.hud.ahead(null); return; } this.sound.unlock(); const said = this.others.field.ask(g), who = g.people[0].look, s = (said === 'yes' ? words.YES : said === 'no' ? words.NO : words.AGAIN)(who.name);
-    if (said === 'yes') this.sound.thanks(this.ball.pos, 1); else if (said === 'no') this.sound.shout(0, g.people[0], who.woman ? 1.25 : 1);
+    if (said === 'yes') this.sound.thanks(this.ball.pos, who.woman); else if (said === 'no') this.sound.shout(0, g.people[0], who.woman ? 1.25 : 1);
     this.hud.toast(s.title, s.body); this.restAt = this.now + 4; this.lookAhead();
   }
   private holdOn(): void { this.rush = this.rush ? null : { t: 0 }; this.lookAhead(); }
