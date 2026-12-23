@@ -35,7 +35,8 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   area: vec4f, flags: vec4f, sea: vec4f, marksWindow: vec4f, sandColor: vec3f, gust: vec4f, extra: vec4f, coast: vec2f) -> mat4x4f {
   let p = w.xz; let uv = (p - area.xy) * area.zw; let toEye = eye - w; let dist = length(toEye); let v = toEye / max(dist, 0.001);
   let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let b = textureSampleLevel(cover, coverS, uv, 0, 0.0); let g = textureSampleLevel(cover, coverS, uv, 1, 0.0);
-  let n1 = noiseAt(noise, noiseS, p, 0); let n2 = noiseAt(noise, noiseS, p, 1); let n3 = noiseAt(noise, noiseS, p, 2);
+  // The finest octave fades to its mean where a pixel covers several of its spots, or the sum of the two would draw stripes of its own.
+  let n1 = noiseAt(noise, noiseS, p, 0); let n2 = textureSampleGrad(noise, noiseS, turned(p, 0.62, -0.78) / 23.1 + vec2f(0.37, 0.82), turned(dx, 0.62, -0.78) / 23.1, turned(dy, 0.62, -0.78) / 23.1); let n3 = textureSampleGrad(noise, noiseS, turned(p, 0.80, 0.60) / 2.97 + vec2f(0.71, 0.23), turned(dx, 0.80, 0.60) / 2.97, turned(dy, 0.80, 0.60) / 2.97);
   var t = turfOf(p, a, b, g, n1, n2, n3, flags);
   let foot = max(length(dx), length(dy)); let plain = extra.x > 0.5;
   // The upright face of a revetted bunker is stacked turf, not sand.

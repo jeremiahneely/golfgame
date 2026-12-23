@@ -28,7 +28,9 @@ import { GpuGrass } from './grass';
 import { Film } from './film';
 import { groundNodes, terrainMaterial, treeShade, type GroundNodes } from './ground';
 import { GpuMarks } from './marks';
+import { GpuPonds } from './ponds';
 import { dress } from './ports';
+import { GpuSea } from './sea';
 import type { Body } from '../prairie';
 import { airFog, createSky, skyLight } from './sky';
 import { Sunlight } from './sunlight';
@@ -36,7 +38,7 @@ import { GpuTrees } from './trees';
 import { builtinAOContext, builtinShadowContext, context, positionWorld } from './tsl';
 
 /** Sunlight against skylight. The sun is a good deal stronger than in the WebGL picture, which is what makes shade look like shade. */
-const SUN = 8.6, SKY = 0.82;
+const SUN = 8.6, SKY = 0.98;
 
 /** The same course as render/world.ts, drawn with WebGPU. Built only when the player asks for it, from a file of its own. */
 export class GpuWorldView implements View {
@@ -45,7 +47,7 @@ export class GpuWorldView implements View {
   private readonly flag = new Flag(); private readonly others: Flag[];
   private readonly terrain: Terrain;
   readonly ball: BallView; readonly tracer = new Tracer(); readonly guide: AimGuide; readonly beads: SlopeBeads; readonly practice: PracticeGround; readonly debris: Debris;
-  readonly water = { splash: (_x: number, _z: number, _time: number): void => {} };
+  readonly water: GpuPonds; private readonly sea: GpuSea | null; private frame = 0;
   private readonly marks: GpuMarks; private readonly mini: MiniGolfView | null; private readonly scrub: Scrub; private readonly trees: GpuTrees; private grass: GpuGrass; private readonly balloons: Balloons | null;
   private readonly actors: Object3D[] = [];
   private readonly uniforms: GroundUniforms; private readonly ground: GroundNodes; private readonly sun: Vector3; private readonly sunlight: Sunlight; readonly post: Film;
@@ -85,6 +87,7 @@ export class GpuWorldView implements View {
     this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course, assets), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
     this.ball = new BallView(course, this.sun); this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
     this.scene.add(this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
+    this.water = new GpuPonds(course, this.uniforms, this.ground, this.sun, q.mirror); this.sea = course.data.sea === undefined ? null : new GpuSea(course, this.uniforms, this.ground, { x: 2, z: 1 }); this.scene.add(...this.water.meshes); if (this.sea) this.scene.add(this.sea.mesh);
     this.trees = new GpuTrees(r, course, assets, q.treeRange, q.card); this.grass = new GpuGrass(r, course, this.uniforms, this.ground, q.grass); this.scene.add(this.trees.group, this.grass.group);
     this.scrub = new Scrub(course, q.treeRange);
     this.balloons = course.data.look?.balloons ? new Balloons(course, assets.course.horizon, this.sun, q.compact ? 220 : 340) : null; if (this.balloons) this.scene.add(this.balloons.group);
@@ -124,6 +127,7 @@ export class GpuWorldView implements View {
     if (next.shadow !== was.shadow || next.actor !== was.actor) this.sunlight.resize(next.shadow / 2, next.actor);
     if (next.terrain !== was.terrain) this.terrain.detail(next.terrain);
     if (next.grass !== was.grass) { this.scene.remove(this.grass.group); this.grass.dispose(); this.grass = new GpuGrass(this.renderer, this.course, this.uniforms, this.ground, next.grass); this.scene.add(this.grass.group); }
+    if (next.mirror !== was.mirror) this.water.resize(next.mirror);
     this.scrub.range = this.trees.range = next.treeRange; this.last.set(1e9, 0, 0);
   }
   focus(distance: number | null, blur = 0.012): void {
@@ -134,7 +138,7 @@ export class GpuWorldView implements View {
     this.lost = () => {}; const seen = new Set<Material>();
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) seen.add(m); } }); for (const m of seen) m.dispose();
     for (const t of [...this.pictures, ...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {})]) t.dispose();
-    this.scene.environment?.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.trees.dispose(); this.post.dispose(); this.renderer.dispose();
+    this.scene.environment?.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.trees.dispose(); this.grass.dispose(); this.water.dispose(); this.sea?.dispose(); this.post.dispose(); this.renderer.dispose();
   }
   set double(k: number) { this.post.double = k; }
   set grid(v: number) { this.uniforms.uGrid.value = v; }
@@ -170,6 +174,7 @@ export class GpuWorldView implements View {
     this.part(cam.position, dt, wind); this.trees.update(cam.position, this.time, cam, this.post.size.y);
     this.sunlight.drift.value.set(this.time * 3.1, this.time * 1.4);
     this.sunlight.update(cam.position, ahead, this.course.height(cam.position.x, cam.position.z), this.parked, (map, at, half) => this.trees.cast(map, at, half, this.sun));
+    this.sea?.update(cam.position); this.water.update(r, this.scene, cam, this.time, wind, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
     this.before?.(r as unknown as Painter);
     this.post.render(this.scene, cam, this.sun, this.time);
   }

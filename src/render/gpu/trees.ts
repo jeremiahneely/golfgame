@@ -72,7 +72,9 @@ export class GpuTrees {
       const centre = attribute('centre', 'vec4'), grow = min(float(1).div(share.sqrt()), 2.1); seen = saturate(share.mul(1.1).sub(centre.w).div(share.mul(0.1)));
       p = centre.xyz.add(positionGeometry.sub(centre.xyz).mul(grow).mul(seen));
     }
-    const h = p.y.mul(form.y), crown = smoothstep(1, 9, h), ph = root.x.add(root.z), t = still ? float(0) : this.time;
+    // The trunk goes on below the ground, which may slope away from it.
+    if (!leaf) p = vec3(p.x, p.y.sub(smoothstep(0.3, 0, p.y).mul(0.7)), p.z);
+    const h = max(p.y, 0).mul(form.y), crown = smoothstep(1, 9, h), ph = root.x.add(root.z), t = still ? float(0) : this.time;
     // The whole crown leans with the gusts, boughs sway across them, and leaves tremble.
     const gust = sin(t.mul(0.85).add(ph.mul(0.045)).add(p.y.mul(0.22))), move = vec2(0.06, 0.035).mul(gust).add(vec2(sin(t.mul(3.1).add(p.x.mul(2)).add(ph)), cos(t.mul(2.4).add(p.z.mul(1.9)).add(ph))).mul(leaf ? 0.02 : 0.006)).add(vec2(sin(ph.mul(0.071)), cos(ph.mul(0.093))).mul(h).mul(0.024)).mul(crown);
     const w = turnBy(p.mul(vec3(form.x, form.y, form.x))).add(root.xyz), n = attribute('normal', 'vec3');
@@ -90,7 +92,7 @@ export class GpuTrees {
     const at = varying(uv(), 'vLeafUv'), pic = texture(map, at).bias(-0.9).toVar(), size = vec2((map.image as ImageBitmap).width, (map.image as ImageBitmap).height), shrunk = length(fwidth(at.mul(size))).toVar();
     // Crisp edges where a leaf is wider than a pixel. Smaller than that, the picture's own blur stands for the share of light that gets through.
     const cut = pic.a.sub(0.42).div(max(fwidth(pic.a), 0.02)).add(0.5), grit = interleavedGradientNoise(screenCoordinate.xy);
-    const close = smoothstep(1.2, 3.6, length(positionWorld.sub(cameraPosition)));
+    const close = smoothstep(0.8, 2.3, length(positionWorld.sub(cameraPosition)));
     const cover = saturate(mix(cut, pic.a.mul(1.45), smoothstep(3, 9, shrunk))).mul(step(grit, close.mul(1.001))).mul(step(grow, grit)).toVar();
     const sawn = this.sawn(); k.maskNode = sawn ? cover.greaterThan(0.06).and(sawn.not()) : cover.greaterThan(0.06); k.opacityNode = cover;
     // Leaves of one tree differ: new growth at the ends is paler, inner ones are older and darker, and here and there one has dried.

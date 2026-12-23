@@ -1,0 +1,73 @@
+import { Frustum, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, PerspectiveCamera, Plane, RepeatWrapping, Vector2, Vector3, Vector4, WebGPUCoordinateSystem, type Mesh, type Scene, type Texture } from 'three';
+import { NodeMaterial, RenderTarget, type WebGPURenderer } from 'three/webgpu';
+import type { Course } from '../../course/course';
+import type { GroundUniforms } from '../ground';
+import { rippleNormals } from '../sky';
+import { SUN_COLOR } from '../sun';
+import { pondSheets } from '../water';
+import type { GroundNodes } from './ground';
+import { Fn, cameraPosition, dFdx, dFdy, positionWorld, sampler, texture, uniform, vec3, vec4, wgslFn } from './tsl';
+import { TURF } from './turf';
+
+const POND = wgslFn(/* wgsl */`
+fn pondSurface(w: vec3f, eye: vec3f, sun: vec3f, sunColor: vec3f, dx: vec2f, dy: vec2f, t: f32, wind: vec2f, still: f32, ring: vec4f, seen: vec4f, area: vec4f, mirror: texture_2d<f32>, mirrorS: sampler, ripple: texture_2d<f32>, rippleS: sampler, shapes: texture_2d<f32>, shapesS: sampler, cover: texture_2d_array<f32>, coverS: sampler, height: texture_2d<f32>, heightS: sampler, noise: texture_2d<f32>, noiseS: sampler) -> vec4f {
+  let p = w.xz; let toEye = eye - w; let dist = length(toEye); let v = toEye / dist; let uv = (p - area.xy) * area.zw; let foot = max(length(dx), length(dy));
+  let shore = textureSampleLevel(shapes, shapesS, uv, 0.0).a; let depth = max(0.0, w.y - textureSampleLevel(height, heightS, uv, 0.0).r); let light = 1.0 - 0.78 * textureSampleLevel(cover, coverS, uv, 0, 0.0).a;
+  let speed = length(wind); let drift = select(vec2f(0.86, 0.51), wind / max(speed, 0.01), speed > 0.01); let weather = textureSampleLevel(noise, noiseS, turned(p - drift * t * 0.55, 0.83, 0.56) / 61.7, 0.0); let near = textureSampleLevel(noise, noiseS, turned(p - drift * t * 0.8, 0.71, -0.7) / 17.2, 0.0);
+  // Gusts darken the water in patches. Between them, and in the lee of the bank, it lies smooth.
+  let gust = smoothstep(0.34, 0.72, weather.r * 0.65 + near.g * 0.35) * clamp(0.25 + speed / 7.0, 0.25, 1.0) * mix(1.0, 0.3, still) * mix(0.35, 1.0, smoothstep(0.0, 7.0, shore));
+  let q = p + (weather.gb - 0.5) * 7.0; let calm = 0.012 + 0.11 * gust;
+  let a = textureSampleGrad(ripple, rippleS, turned(q - drift * t * 0.16, 0.94, 0.33) / 2.61, dx / 2.61, dy / 2.61).xy * 2.0 - 1.0; let b = textureSampleGrad(ripple, rippleS, turned(q - drift * t * 0.24, 0.64, -0.77) / 7.18, dx / 7.18, dy / 7.18).xy * 2.0 - 1.0; let c0 = textureSampleGrad(ripple, rippleS, turned(q - drift * t * 0.11, 0.36, 0.93) / 0.917, dx / 0.917, dy / 0.917).xy * 2.0 - 1.0;
+  var tilt = (a + b * 1.1 + c0 * 0.55) * calm; let away = p - ring.xy; let rr = length(away); let age = t - ring.z;
+  if (age > 0.0 && age < 9.0) { tilt += normalize(away + 1e-4) * sin((rr - age * 1.5) * 11.0) * exp(-abs(rr - age * 1.5) * 1.6) * exp(-age * 0.8) * ring.w * 0.4; }
+  let n = normalize(vec3f(tilt.x, 1.0, tilt.y)); let facing = clamp(dot(v, n), 0.002, 1.0); let fresnel = 0.0204 + 0.9796 * pow(1.0 - facing, 5.0);
+  // Ripples smear what is mirrored up and down much more than sideways.
+  let at = seen.xy / seen.w; let blur = clamp(log2(1.0 + (calm * 26.0 + smoothstep(20.0, 160.0, dist) * 1.5)), 0.0, 4.0); var sky = vec3f(0.0); let fall = calm * 0.10;
+  for (var i = -2; i <= 2; i++) { let k = f32(i); sky += textureSampleLevel(mirror, mirrorS, clamp(at + tilt * vec2f(0.05, 0.11) + vec2f(0.0, k * fall * 0.4), vec2f(0.002), vec2f(0.998)), blur).rgb * (0.3 - 0.05 * k * k); }
+  let ray = refract(-v, n, 1.0 / 1.333); let travel = min(15.0, depth / max(0.12, -ray.y)); let under = p + ray.xz * travel; let gone = exp(-travel * vec3f(1.15, 0.66, 0.56));
+  let mud = textureSampleLevel(noise, noiseS, under / 1.2, 0.0); let bed = lin(118., 104., 78.) * (0.6 + 0.8 * mud.r); let dance = pow(max(0.0, 0.5 + 0.25 * (sin(dot(under, vec2f(12.4, 5.9)) + a.x * 1.8 + t * 0.9) + sin(dot(under, vec2f(-5.1, 13.5)) + b.y * 2.1 - t * 0.65))), 8.0);
+  // Parkland ponds are green with algae, a little more so in some corners than others.
+  let murk = mix(vec3f(0.021, 0.040, 0.024), vec3f(0.036, 0.052, 0.026), weather.a); let day = 0.6 + 1.7 * light; let body = bed * gone * day * (1.0 + dance * 0.5 * exp(-depth * 2.0) * light) + murk * (1.0 - gone) * day;
+  let h = normalize(v + sun); let nh = max(dot(n, h), 0.0); let rough = 0.05 + 0.07 * gust + smoothstep(15.0, 150.0, dist) * 0.08; let a2 = rough * rough; let den = nh * nh * (a2 - 1.0) + 1.0;
+  let glint = min(16.0, a2 / max(3.14159 * den * den, 1e-5) * (0.0204 + 0.9796 * pow(1.0 - max(dot(v, h), 0.0), 5.0)) * 8.6 * light * 0.25);
+  // A line of scum and wet at the very edge, then clear shallows.
+  return vec4f(mix(body, sky, fresnel) + sunColor * glint, smoothstep(-0.12, 0.25, shore) * smoothstep(0.0, 0.09, depth));
+}`, [TURF]);
+
+/** Ponds: the world upside down in them, broken by ripples that gusts drive across, and a muddy bed that shows through at the edge. */
+export class GpuPonds {
+  readonly meshes: Mesh[]; private readonly target: RenderTarget; private readonly mirror = new PerspectiveCamera(); private readonly into = uniform(new Matrix4()); private readonly time = uniform(0); private readonly wind = uniform(new Vector2(2, 1)); private readonly ring = uniform(new Vector4(0, 0, -100, 0));
+  private readonly ripple: Texture; private level = 0; private readonly seen = new Matrix4(); private age = 0; private readonly frustum = new Frustum(); private readonly plain: { value: number };
+
+  constructor(course: Course, u: GroundUniforms, g: GroundNodes, sun: Vector3, private size: number) {
+    this.plain = u.uPlain as { value: number }; const t = this.target = new RenderTarget(16, 16, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }), r = this.ripple = rippleNormals(); r.wrapS = r.wrapT = RepeatWrapping;
+    const m = new NodeMaterial(), mirror = texture(t.texture), ripple = texture(r); m.transparent = true;
+    const c = Fn(() => POND({ w: positionWorld, eye: cameraPosition, sun: uniform(sun), sunColor: uniform(vec3Of(SUN_COLOR)), dx: dFdx(positionWorld.xz), dy: dFdy(positionWorld.xz), t: this.time, wind: this.wind, still: uniform(course.data.look?.stillWater ? 1 : 0), ring: this.ring, seen: this.into.mul(vec4(positionWorld, 1)), area: g.area, mirror, mirrorS: sampler(mirror), ripple, rippleS: sampler(ripple), shapes: g.shapes, shapesS: sampler(g.shapes), cover: g.cover, coverS: sampler(g.cover), height: g.height, heightS: sampler(g.height), noise: g.noise, noiseS: sampler(g.noise) }).toVar('pond'))();
+    m.colorNode = vec4(vec3(c.xyz), 1); m.opacityNode = c.w; this.meshes = pondSheets(course, m);
+  }
+  resize(size: number): void { this.size = size; this.age = 99; this.seen.elements[0] = 9; }
+  splash(x: number, z: number, time: number): void { this.ring.value.set(x, z, time, 1); }
+
+  /** Draws the mirrored scene if a pond is in view. Things on layer 1 are left out. */
+  update(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, time: number, wind: { windX: number; windZ: number }, skip: boolean): void {
+    this.time.value = time; this.wind.value.set(wind.windX, wind.windZ); if (skip || !this.meshes.length) return;
+    const still = this.seen.equals(camera.matrixWorld); if (still && ++this.age < 5) return;
+    this.frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); let near = 260;
+    for (const w of this.meshes) { if (!this.frustum.intersectsObject(w)) continue; const s = w.geometry.boundingSphere!, d = Math.hypot(s.center.x - camera.position.x, s.center.z - camera.position.z) - s.radius; if (d < near) { near = d; this.level = w.position.y; } }
+    if (near === 260 || camera.position.y < this.level + 0.05) return; this.age = 0; this.seen.copy(camera.matrixWorld);
+    const h = Math.round(this.size * 0.7), wide = Math.round(h * camera.aspect); this.target.setSize(wide, h);
+    const m = this.mirror, pos = new Vector3().setFromMatrixPosition(camera.matrixWorld), look = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(pos), up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion), two = 2 * this.level;
+    m.position.set(pos.x, two - pos.y, pos.z); m.up.set(up.x, -up.y, up.z); m.lookAt(look.x, two - look.y, look.z); m.view = camera.view; m.fov = camera.fov; m.aspect = camera.aspect; m.near = camera.near; m.far = camera.far;
+    // Told beforehand how this renderer counts depth, or three would work the matrix out again and lose the cut made below.
+    m.coordinateSystem = WebGPUCoordinateSystem; (m as unknown as { _reversedDepth: boolean })._reversedDepth = true; m.updateProjectionMatrix(); m.updateMatrixWorld();
+    this.into.value.set(0.5, 0, 0, 0.5, 0, -0.5, 0, 0.5, 0, 0, 1, 0, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
+    // The near plane is laid on the water, so that nothing under it is mirrored. Depth here runs from one at the eye to nothing far away.
+    const plane = new Plane(new Vector3(0, 1, 0), -this.level + 0.02).applyMatrix4(m.matrixWorldInverse), c = plane.normal, e = m.projectionMatrix.elements, D = m.far;
+    const a = D / ((c.x * (Math.sign(c.x) + e[8]) * D) / e[0] + (c.y * (Math.sign(c.y) + e[9]) * D) / e[5] - c.z * D + plane.constant);
+    e[2] = -a * c.x; e[6] = -a * c.y; e[10] = -1 - a * c.z; e[14] = -a * plane.constant; m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
+    const was = renderer.getRenderTarget(); for (const w of this.meshes) w.visible = false; this.plain.value = 1; renderer.setRenderTarget(this.target); renderer.render(scene, m); renderer.setRenderTarget(was); this.plain.value = 0; for (const w of this.meshes) w.visible = true;
+  }
+  dispose(): void { this.target.dispose(); this.ripple.dispose(); }
+}
+const M = new Matrix4();
+const vec3Of = (c: { r: number; g: number; b: number }) => new Vector3(c.r, c.g, c.b);

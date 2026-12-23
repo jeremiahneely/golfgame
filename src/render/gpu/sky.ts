@@ -42,7 +42,7 @@ export function airFog(sun: Vector3, ground: number): Node {
     const to = positionWorld.sub(cameraPosition).toVar(), far = to.length().toVar(), rise = to.y.div(max(far, 0.01)).toVar();
     // Density falls away with height, over about 160 metres.
     const deep = rise.mul(far).div(160).toVar(), mean = exp(max(cameraPosition.y.sub(ground), 0).div(-160)).mul(deep.abs().lessThan(0.01).select(float(1), float(1).sub(exp(deep.negate())).div(deep)));
-    return float(1).sub(exp(max(far.sub(15), 0).mul(-0.00042).mul(clamp(mean, 0, 1.6)))).mul(0.93);
+    return float(1).sub(exp(max(far.sub(15), 0).mul(-0.0003).mul(clamp(mean, 0, 1.6)))).mul(0.93);
   })();
   return fog(haze(normalize(positionWorld.sub(cameraPosition)), toSun), amount);
 }
