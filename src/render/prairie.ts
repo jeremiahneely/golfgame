@@ -111,7 +111,8 @@ vTint = mix(canopy * lin(218., 255., 176.) * 1.25, canopy, smoothstep(0.1, 0.75,
 // Leaves stay greener low down; stems and seed heads dry to straw, rust and plum.
 vec3 ripe = mix(lin(206., 178., 122.), seed < 0.5 ? lin(168., 112., 76.) : lin(196., 160., 128.), 0.55);
 if (aKind.x > 0.5) vTint = mix(vTint, ripe * (0.8 + 0.4 * n3.g), 0.35 + 0.45 * smoothstep(0.55, 0.9, aBlade.y));
-if (aKind.x > 1.5 && aBlade.y > 0.8) vTint = aKind.x > 2.5 ? lin(150., 96., 168.) : lin(232., 182., 40.);
+vTint = mix(vTint, lin(214., 186., 120.) * (0.75 + 0.5 * n3.g), uFescue * smoothstep(0.25, 0.8, aBlade.y) * 0.7);
+if (aKind.x > 1.5 && aBlade.y > 0.8 && uFescue < 0.5) vTint = aKind.x > 2.5 ? lin(150., 96., 168.) : lin(232., 182., 40.);
 }`)
         .replace('#include <begin_vertex>', /* glsl */`
 vec2 foot = spot + dir * position.y;

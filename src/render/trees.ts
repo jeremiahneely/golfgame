@@ -18,6 +18,13 @@ function frame(m: TreeModel): number {
   for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i)));
   frames.set(m, s = Math.max(m.height, 2 * r) * 1.02); return s;
 }
+/** What turning does to a green leaf: it loses its blue first and its green later. */
+const GOLD = new Color(2.05, 1.12, 0.3);
+/** How far each broadleaf tree has turned in early October, 0 to 1. Cottonwoods lead, though some are still green, and most elms wait. */
+function turned(id: string, random: () => number): number {
+  const a = random(), b = random(), s = TREE_SPECS.find((t) => t.id === id)!; if (s.evergreen || s.shrub) return 0;
+  return id.startsWith('cottonwood') ? (a < 0.3 ? 0.12 * b : 0.3 + 0.65 * b) : a < 0.3 ? 0.45 + 0.5 * b : 0.45 * b * b;
+}
 const leafTint = (m: TreeModel): Color => (m.tint ? new Color(...m.tint) : LEAF[m.kind]);
 
 /**
@@ -47,18 +54,19 @@ export class Trees {
   private readonly kinds: number[];
   private readonly near: ({ leaves: InstancedMesh; bark: InstancedMesh } | undefined)[] = [];
   private readonly cards: InstancedMesh;
-  private readonly spots: (PlacedTree & { matrix: Matrix4; tint: number; far: boolean })[];
+  private readonly spots: (PlacedTree & { matrix: Matrix4; tint: number; far: boolean; turn: number })[];
   private readonly time = { value: 0 };
   private readonly last = new Vector3(1e9, 0, 0);
   private sorted = 0;
+  private readonly autumn: boolean;
   /** The mini golf, if there is one, and the height branches start at over it. */
   private readonly yard: { box: Vector4; top: number } | null = null;
 
   constructor(renderer: WebGLRenderer, course: Course, assets: Assets, private readonly models: (TreeModel | undefined)[], public range: number, private readonly cell: number, private readonly shadowMatrix: IUniform<Matrix4>) {
     if (course.mini) { const m = course.mini; this.yard = { box: new Vector4(m.minX - 4, m.minZ - 4, m.maxX + 4, m.maxZ + 4), top: Math.max(...m.lanes.map((l) => l.height(...l.data.tee))) + 3.4 }; }
-    const random = rng(77);
+    const random = rng(77), fall = rng(1010); this.autumn = course.data.look?.season === 'autumn';
     const place = (t: PlacedTree, far: boolean) => ({
-      ...t, far, tint: random(),
+      ...t, far, tint: random(), turn: this.autumn ? turned(TREE_SPECS[t.variant].id, fall) : 0,
       matrix: new Matrix4().compose(new Vector3(t.x, t.y, t.z), new Quaternion().setFromAxisAngle(UP, t.rotation),
         new Vector3(t.scale * t.spread, t.scale, t.scale * t.spread)),
     });
@@ -189,7 +197,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
     m.onBeforeCompile = (s) => {
       s.uniforms.uSunView = this.shadowMatrix; s.uniforms.uColor = { value: atlas.color }; s.uniforms.uNorm = { value: atlas.normal };
       s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
-attribute vec4 aCard, aRoot; varying vec2 vCard; varying vec3 vSide, vTo, vFoot; varying float vTint, vSpin, vWide;`)
+attribute vec4 aCard, aRoot; varying vec2 vCard; varying vec3 vSide, vTo, vFoot; varying float vTint, vSpin, vWide, vTurn;`)
         .replace('#include <beginnormal_vertex>', /* glsl */`
 vec3 to = cameraPosition - aRoot.xyz; to.y = 0.0; to = normalize(to);
 vec3 side = vec3(to.z, 0.0, -to.x);
@@ -197,13 +205,13 @@ vec3 objectNormal = to;
 float rel = atan(to.x, to.z) - aCard.w;
 float view = mod(floor(rel / ${((Math.PI * 2) / VIEWS).toFixed(6)} + 0.5), ${VIEWS.toFixed(1)});
 vCard = vec2((view + position.x * 0.996 + 0.5) / ${VIEWS.toFixed(1)}, (aCard.z + clamp(position.y, 0.003, 0.997)) / ${rows.toFixed(1)});
-vSide = side; vTo = to; vTint = aRoot.w; vSpin = aCard.w;
+vSide = side; vTo = to; vTurn = floor(aRoot.w) / 20.0; vTint = fract(aRoot.w); vSpin = aCard.w;
 // The view was photographed square on, so the depth is measured along that direction.
 float facing = view * ${((Math.PI * 2) / VIEWS).toFixed(6)} + aCard.w; vTo = vec3(sin(facing), 0.0, cos(facing)); vWide = aCard.y;`)
         .replace('#include <begin_vertex>', 'vec3 transformed = aRoot.xyz + side * position.x * aCard.x + vec3(0.0, position.y * aCard.y, 0.0); vFoot = transformed;')
         .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.0); gl_Position = projectionMatrix * mvPosition;')
         .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(transformed + to * aCard.x * 0.3, 1.0);');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uColor, uNorm; uniform mat4 uSunView; varying vec2 vCard; varying vec3 vSide, vTo, vFoot; varying float vTint, vSpin, vWide;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uColor, uNorm; uniform mat4 uSunView; varying vec2 vCard; varying vec3 vSide, vTo, vFoot; varying float vTint, vSpin, vWide, vTurn;')
         .replace('#include <map_fragment>', /* glsl */`
 vec4 card = texture2D(uColor, vCard, -0.6);
 // Shrunken copies of the atlas run neighbouring pictures together, so the outermost pixel of a card is left out.
@@ -216,6 +224,8 @@ float hollow = clamp((shell.x / max(shell.y, 0.05) - pit.x / max(pit.y, 0.05)) *
 // Edges and mips are blended with empty black, so divide the coverage back out.
 vec3 leaf = card.rgb / max(card.a, 0.05);
 diffuseColor.rgb = leaf * leaf * mix(vec3(0.80, 0.84, 0.80), vec3(1.02, 0.98, 0.80), vTint) * 0.76 * (1.0 - 0.62 * hollow);
+${this.autumn ? `// Only the leaves turn. Bark is redder than it is green.
+diffuseColor.rgb *= mix(vec3(1.0), vec3(${GOLD.r}, ${GOLD.g}, ${GOLD.b}), vTurn * smoothstep(0.92, 1.12, leaf.g / max(leaf.r, 0.01)));` : ''}
 diffuseColor.a = card.a;`)
         .replace('#include <alphatest_fragment>', coverage('vCard * vec2(textureSize(uColor, 0))', '1.0', '1.25'))
         .replace('#include <normal_fragment_begin>', /* glsl */`
@@ -267,10 +277,11 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
         const i = counts[t.variant]++;
         near.leaves.setMatrixAt(i, t.matrix); near.bark.setMatrixAt(i, t.matrix);
         const k = 0.8 + 0.4 * t.tint;
-        near.leaves.setColorAt(i, TINT.setRGB(k * 1.04, k, k * 0.92));
+        TINT.setRGB(k * 1.04, k, k * 0.92); if (t.turn) TINT.multiply(TURN.copy(PLAIN).lerp(GOLD, t.turn));
+        near.leaves.setColorAt(i, TINT);
       } else {
         const h = frame(this.models[t.variant]!) * t.scale;
-        card.setXYZW(far, h * t.spread, h, this.kinds.indexOf(t.variant), t.rotation); root.setXYZW(far, t.x, t.y, t.z, t.tint);
+        card.setXYZW(far, h * t.spread, h, this.kinds.indexOf(t.variant), t.rotation); root.setXYZW(far, t.x, t.y, t.z, t.tint * 0.98 + Math.round(t.turn * 20));
         far++;
       }
     }
@@ -282,7 +293,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
     this.cards.count = far; send(card, far); send(root, far);
   }
 }
-const TINT = new Color();
+const TINT = new Color(), TURN = new Color(), PLAIN = new Color(1, 1, 1);
 
 /** Uploads only the entries in use. */
 export function send(a: BufferAttribute, count: number): void { a.clearUpdateRanges(); if (!count) return; a.addUpdateRange(0, count * a.itemSize); a.needsUpdate = true; }

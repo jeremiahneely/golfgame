@@ -21,6 +21,7 @@ import { Marks } from './marks';
 import { Prairie, type Body } from './prairie';
 import { createReeds } from './reeds';
 import { createBars } from './bars';
+import { Balloons } from './balloons';
 import { createBuildings } from './buildings';
 import { createHorizon, createTown } from './scenery';
 import type { Room } from './room';
@@ -56,6 +57,7 @@ export class WorldView {
   readonly practice: PracticeGround;
   private readonly mini: MiniGolfView | null;
   private readonly scrub: Scrub;
+  private readonly balloons: Balloons | null;
   /** Sand, soil and dust thrown up by clubs, balls and wheels. */
   readonly debris: Debris;
   private grass: Grass; private prairie: Prairie;
@@ -84,9 +86,8 @@ export class WorldView {
     r.setPixelRatio(Math.min(devicePixelRatio, q.canvas));
     this.post = new Post(r, 4, q.occlusion, q.compact);
 
-    const heading = course.data.heading;
-    this.sun = sunDirection(heading);
-    this.sky = createSky(assets.tex.sky, heading);
+    this.sun = sunDirection(course.data);
+    this.sky = createSky(assets.tex.sky, course.data);
     this.scene.environment = skyEnvironment(r, this.sky);
     this.scene.environmentIntensity = 0.95;
     this.scene.add(this.sky);
@@ -114,10 +115,11 @@ export class WorldView {
     this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
     this.scene.add(this.trees.group, this.grass.group, this.prairie.group, ...this.water.meshes, this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
     this.scrub = new Scrub(course, q.treeRange);
+    this.balloons = course.data.look?.balloons ? new Balloons(course, assets.course.horizon, this.sun, q.compact ? 220 : 340) : null; if (this.balloons) this.scene.add(this.balloons.group);
     this.scene.add(this.practice.group, this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
     this.mini = course.mini && new MiniGolfView(course.mini); if (this.mini) this.scene.add(this.mini.group);
     this.camera.layers.enable(1);
-    this.actorShadows = new ActorShadows(this.sun, q.actor);
+    this.actorShadows = new ActorShadows(this.sun, q.actor); if (this.balloons) this.actorShadows.cloud.z = 0;
     this.guide.group.visible = false; this.beads.mesh.visible = false;
     this.movePin();
   }
@@ -234,7 +236,7 @@ export class WorldView {
     for (const f of this.others) f.update(this.time, wind.windX, wind.windZ, cam.position, pixel);
     this.terrain.update(cam, cam.position.distanceToSquared(this.last) > 400); this.last.copy(cam.position);
     const ahead = cam.getWorldDirection(AHEAD), flat = Math.hypot(ahead.x, ahead.z) || 1; this.marks.update(this.renderer, cam.position.x, cam.position.z, ahead.x / flat, ahead.z / flat);
-    this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position);
+    this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position); this.balloons?.update(cam.position, this.time);
     this.bakeShadows();
     this.trees.update(cam.position, this.time);
     this.actorShadows.cloud.x = this.time * 3.1; this.actorShadows.cloud.y = this.time * 1.4;
