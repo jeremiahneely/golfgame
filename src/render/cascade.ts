@@ -43,8 +43,8 @@ export function createCascades(course: Course, falls: readonly Fall[], fountains
   return group;
 }
 
-function boulder(): BufferGeometry {
-  const g = new IcosahedronGeometry(1, 2), p = g.getAttribute('position') as BufferAttribute, v = new Vector3();
+export function boulder(detail = 2): BufferGeometry {
+  const g = new IcosahedronGeometry(1, detail), p = g.getAttribute('position') as BufferAttribute, v = new Vector3();
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); v.multiplyScalar(0.72 + 0.6 * fbm(v.x * 1.3 + 7 + v.z * 0.6, v.y * 1.3 + v.z, 2)); p.setXYZ(i, v.x, v.y, v.z); }
   g.computeVertexNormals(); return g;
 }

@@ -49,7 +49,7 @@ Heights are metres above the ground at `toward`.
 | `max_tree` | Tallest tree believed, 32 m unless given. Higher returns are birds and noise |
 | `teeNames` | Names of the tee sets, longest first. Any number; every hole needs that many tees |
 | `species`, `treeSets` | Which trees grow here, below |
-| `look` | `region` (`desert`, `woods`, `prairie` or `links`), `revetted` (true for bunkers walled in stacked turf), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `flags` (three colours, for a front, middle and back pin), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground), `fescue` (golden fescue rough, with woods, shore and town to the horizon), `forest` (oak woods to the horizon, with leaves and bare ground in the names of lies) |
+| `look` | `region` (`desert`, `woods`, `prairie` or `links`), `revetted` (true for bunkers walled in stacked turf), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `flags` (three colours, for a front, middle and back pin), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground), `fescue` (golden fescue rough, with woods, shore and town to the horizon), `forest` (oak woods to the horizon, with leaves and bare ground in the names of lies), `pinon` (brown soil, hills thick with juniper, forest up the mountains) |
 | `mini` | A mini golf course, below |
 | `stimp` | Green speed on an ordinary day, 10 unless given |
 | `credits` | Replaces the credit line when the sources differ |

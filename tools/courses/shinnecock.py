@@ -50,7 +50,7 @@ CLUBHOUSE = at(669.8, 157.9)
 COURSE = dict(
     name='Shinnecock Hills', place='Southampton, New York',
     blurb='Bare, rolling hills of golden fescue, white bunkers and a wind off the ocean, under the grey shingled clubhouse on the hill.',
-    order=8, opening=7, epsg=26918, origin=(X0, Y0), toward=(X0, Y0 + 1),
+    order=11, opening=7, epsg=26918, origin=(X0, Y0), toward=(X0, Y0 + 1),
     extent=(-535, 660, -665, 555), cell=1.25, sea=0.2,
     dem=['1m/Projects/NY_LongIsland_A24/TIFF/USGS_1M_18_x71y453_NY_LongIsland_A24',
          '1m/Projects/NY_LongIsland_A24/TIFF/USGS_1M_18_x71y454_NY_LongIsland_A24'],

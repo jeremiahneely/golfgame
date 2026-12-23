@@ -58,6 +58,9 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Clubhouse', at: [56, -14], toward: [30, -40], menu: { haggisroll: 6, macpie: 5, soup: 6, club: 14, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8, whisky: 9 } },
     { kind: 'window', name: 'The Halfway House', at: [143, -1853], toward: [120, -1870], menu: { haggisroll: 6, macpie: 5, soup: 5, crisps: 2, candy: 2, water: 2, tea: 3, coffee: 4, ale: 6, whisky: 8 } },
   ] },
+  'paako-ridge': { currency: '$', decor: { ...DESERT, wall: '#d9c2a0', seat: '#1f5f63', awning: '#1f5f63' }, bars: [
+    { kind: 'room', name: 'Clubhouse grill', at: [840, -300], toward: [805, -300], menu: { burrito: 11, burger: 15, club: 14, hotdog: 7, crisps: 3, water: 2, sports: 4, coffee: 3, beer: 6, seltzer: 7, wine: 9, transfusion: 11 } },
+  ] },
   'blackjack-ridge': { currency: '$', decor: { ...PRAIRIE, wall: '#d8cbb2', seat: '#7b2f26', awning: '#7b2f26' }, bars: [
     { kind: 'room', name: 'Clubhouse grill', at: [-384, -103], toward: [-377, -59], menu: { burger: 12, club: 12, bratwurst: 7, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },
   ] },
