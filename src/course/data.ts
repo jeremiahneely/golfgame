@@ -81,6 +81,8 @@ export interface Look {
   farTrees?: string[];
   /** True where bunkers have upright faces of stacked turf. */
   revetted?: boolean;
+  /** Autumn is early October: cottonwoods turning gold and other broadleaf trees beginning to. */
+  season?: 'autumn';
 }
 
 /** A course as written by tools/fetch_course.py, in metres in one frame that every hole shares. */
