@@ -28,6 +28,7 @@ export type FieldName = 'green' | 'fairway' | 'sand' | 'water' | 'tee' | 'dry' |
 
 export class Course implements World {
   readonly cell: number;
+  readonly links: boolean;
   readonly heights: Grid;
   /** Signed distances in metres, positive inside. `dry`, `duff`, `waste` and `tarmac` are 0 to 1. */
   readonly fields: Record<FieldName, Grid>;
@@ -55,7 +56,7 @@ export class Course implements World {
   private readonly buckets = new Map<number, TreeCollider[]>();
 
   constructor(asset: CourseAsset) {
-    const d = this.data = asset.data, g = d.grid;
+    const d = this.data = asset.data, g = d.grid; this.links = d.look?.region === 'links';
     const survey = new Grid(g.x, g.z, g.cell, g.nx, g.nz);
     for (let i = 0; i < asset.heights.length; i++) survey.data[i] = asset.heights[i] * g.scale;
 
@@ -163,7 +164,7 @@ export class Course implements World {
     const cover = new Grid(d.cover.x, d.cover.z, d.cover.cell, d.cover.nx, d.cover.nz); cover.data.set(green8);
     const bareGround = new Grid(survey.minX, survey.minZ, 2, Math.ceil(((nx - 1) * h.cell) / 2) + 1, Math.ceil(((nz - 1) * h.cell) / 2) + 1); this.rasterise(bareGround, [...d.washes, ...d.waste]);
     // Public roads cross the fairways of a links.
-    const links = d.look?.region === 'links', wildBanks = d.look?.native !== false, { data: waste } = f.waste, path = f.path;
+    const links = this.links, wildBanks = d.look?.native !== false, { data: waste } = f.waste, path = f.path;
     // Broad patches change slowly, so a coarse grid carries them.
     const patches = (at: (x: number, z: number) => number): Grid => {
       const g = new Grid(h.minX, h.minZ, 3, Math.ceil(((nx - 1) * h.cell) / 3) + 2, Math.ceil(((nz - 1) * h.cell) / 3) + 2);

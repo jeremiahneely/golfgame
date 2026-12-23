@@ -91,10 +91,11 @@ export class Caddie {
   /** What a good caddie would say about the setup, when something about it matters. */
   advice(d: Decision, lie: Lie): string {
     const setup = d.setup ?? d.type.setup; if (!setup) return '';
-    const { sit } = deliver(d.club, lie, setup), sand = lie.surface === 'sand';
-    if (sand && lie.quality !== 'clean') return sit > 0.5 ? 'The ball sits down. An open face will skid into it: square the face and play it further back.' : 'Digging it out. It will come out low and run.';
-    if (sit > 0.5) return sand ? 'So much bounce can skid off the sand and catch it thin.' : lie.surface === 'rough' ? 'The sole may skid here and catch it thin.' : 'Tight lie. The sole may skid and catch it thin.';
+    const { sit } = deliver(d.club, lie, setup), gravel = lie.surface === 'waste' && d.type.id === 'splash', sand = lie.surface === 'sand' || gravel;
+    if (sand && (lie.quality === 'plugged' || lie.quality === 'buried')) return sit > 0.5 ? 'The ball sits down. An open face will skid into it: square the face and play it further back.' : 'Digging it out. It will come out low and run.';
+    if (sit > 0.5) return sand ? `So much bounce can skid off the ${gravel ? 'gravel' : 'sand'} and catch it thin.` : lie.surface === 'rough' ? 'The sole may skid here and catch it thin.' : 'Tight lie. The sole may skid and catch it thin.';
     if (sit < -0.5) return sand ? 'The edge will dig here. Open the face or move the ball forward.' : 'The edge may dig here and catch it fat.';
+    if (lie.surface === 'waste' && !sand && lie.spin < 0.75) return 'Gravel will get in the way of spin. A splash shot goes in behind the ball instead.';
     if (!sand && lie.spin < 0.75) return setup.ball > -1 ? 'Grass will get in the way of spin. Further back meets it cleaner.' : 'Meeting it steeply, but expect less spin from the grass.';
     return 'The club suits this lie.';
   }
@@ -156,9 +157,11 @@ export class Caddie {
 
   /** The longest club worth trying from a lie. */
   private longest(lie: Lie): Club {
-    const id = lie.surface === 'tee' ? 'dr' : lie.surface === 'prairie' && lie.speed < 0.75 ? (lie.speed < 0.5 ? 'gw' : '9i') : lie.surface === 'sand' ? '8i' : lie.speed > 0.97 ? '3w' : lie.speed > 0.9 ? 'hy' : '7i';
+    const id = lie.surface === 'tee' ? 'dr' : lie.surface === 'prairie' && lie.speed < 0.75 ? (lie.speed < 0.5 ? 'gw' : '9i') : lie.surface === 'sand' || (lie.surface === 'waste' && lie.speed < 0.85) ? '8i' : lie.surface === 'waste' ? '6i' : lie.speed > 0.97 ? '3w' : lie.speed > 0.9 ? 'hy' : '7i';
     return CLUBS.find((c) => c.id === id)!;
   }
+  /** How far a full shot usually runs on down the hole. */
+  private run(club: Club): number { return club.loft < 25 ? (this.course.links ? 18 : 12) : this.course.links ? 8 : 5; }
   /** True when the green is within reach of the longest club worth trying. */
   reaches(from: Spot, lie: Lie): boolean {
     const pin = this.course.pin;
@@ -185,7 +188,7 @@ export class Caddie {
   firstGuess(from: Spot, lie: Lie): Decision {
     const pin = this.course.pin, dist = Math.hypot(pin.x - from.x, pin.z - from.z), aim = this.headingTo(from, pin);
     if (!this.reaches(from, lie)) {
-      const club = this.longest(lie), run = club.loft < 25 ? 18 : 8, line = this.headingTo(from, this.course.hole.toward(from, this.stockCarry(club, SHOT_TYPES[0], 1, lie) + run));
+      const club = this.longest(lie), run = this.run(club), line = this.headingTo(from, this.course.hole.toward(from, this.stockCarry(club, SHOT_TYPES[0], 1, lie) + run));
       const plan = (aim: number): Decision => ({ club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim });
       // Stay near the line, but lean away from trees and water that a slight miss would find, and toward the fairway.
       let best = line, most = -1;
@@ -204,6 +207,7 @@ export class Caddie {
       for (let p = 0.2; p <= 1.001; p += 0.05) { const e = Math.abs(this.stockCarry(club, t, p, lie, setup) - goal); if (e < err) { err = e; best = p; } }
       return { ...base, club, type: t, setup, power: Math.round(best * 20) / 20 };
     };
+    if (lie.surface === 'waste' && dist < 45) return this.settle(fit(by('sw'), typeBy('splash'), dist * 0.8, lie.quality === 'buried' ? { face: -5, ball: -2, hands: 1 } : { face: 12, ball: 1, hands: 0 }), from, lie);
     if (lie.surface === 'sand' && dist < 45) return this.settle(fit(by('sw'), typeBy('splash'), dist * 0.8, lie.quality === 'clean' ? undefined : { face: -5, ball: -2, hands: 1 }), from, lie);
     if (dist < 25) return this.settle(fit(by('gw'), typeBy('chip'), dist * 0.5), from, lie);
     if (dist < 62 && this.stockCarry(by('sw'), typeBy('pitch'), 1, lie) > dist * 0.95) return this.settle(fit(by('sw'), typeBy('pitch'), dist * 0.92), from, lie);
@@ -269,7 +273,7 @@ export class Caddie {
     const at = this.course.hole.corner(from), far = Math.hypot(at.x - from.x, at.z - from.z); let best: Decision | null = null, least = 25;
     for (const club of CLUBS) {
       if (club === PUTTER || club.loft < this.longest(lie).loft) continue;
-      const d: Decision = { club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim: this.headingTo(from, at) }, off = Math.abs(this.stockCarry(club, SHOT_TYPES[0], 1, lie) + (club.loft < 25 ? 18 : 8) - far);
+      const d: Decision = { club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim: this.headingTo(from, at) }, off = Math.abs(this.stockCarry(club, SHOT_TYPES[0], 1, lie) + this.run(club) - far);
       if (off < least && [-2.5, 0, 2.5].every((miss) => this.safety({ ...d, aim: d.aim + miss }, from, lie) > 0)) { least = off; best = d; }
     }
     return best;
@@ -279,7 +283,7 @@ export class Caddie {
   private layUp(from: Spot, lie: Lie, below: Club): Decision | null {
     for (const club of CLUBS.slice(CLUBS.indexOf(below) + 1)) {
       if (club === PUTTER || club.loft > 50) break;
-      const carry = this.stockCarry(club, SHOT_TYPES[0], 1, lie), run = club.loft < 25 ? 18 : 8;
+      const carry = this.stockCarry(club, SHOT_TYPES[0], 1, lie), run = this.run(club);
       const d: Decision = { club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim: this.headingTo(from, this.course.hole.toward(from, carry + run)) };
       if ([-2.5, 0, 2.5].every((miss) => this.safety({ ...d, aim: d.aim + miss }, from, lie) > 0 && this.dry(this.simulate({ ...d, aim: d.aim + miss }, from, lie, PERFECT, this.still)))) return d;
     }
