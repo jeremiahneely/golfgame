@@ -1,3 +1,4 @@
+import type { Mode } from '../people/trolley';
 import type { Move } from './protocol';
 
 /** Milliseconds a friend is shown behind the truth, which hides uneven delivery. */
@@ -14,7 +15,12 @@ export interface Shown {
   /** From 0 to 1. */ tipsy: number; /** The food or drink in hand, by id. */ item: string; inside: boolean;
   cart: { x: number; y: number; z: number; q: [number, number, number, number]; roll: number; steer: number; vx: number; vz: number } | null;
   ball: { x: number; y: number; z: number; v: number } | null;
+  van: Van | null;
 }
+/** A drinks cart at this moment. `foe` is the seat of whoever its driver is after. */
+export interface Van { x: number; y: number; z: number; yaw: number; speed: number; steer: number; mode: Mode; seed: number; out: boolean; foe: number | null }
+/** What a drinks cart can be doing, in the order that messages number it. */
+export const MODES: readonly Mode[] = ['away', 'coming', 'serving', 'leaving', 'cross'];
 type Full = Move & { got: number };
 
 /** Turns eight messages a second into smooth movement. */
@@ -24,10 +30,11 @@ export class Track {
   push(m: Move, now: number): void {
     if (!Array.isArray(m.p) || !m.p.every(Number.isFinite) || !Number.isFinite(m.t)) return; const last = this.list[this.list.length - 1]; if (last && m.t <= last.t) { if (m.t > last.t - 60_000) return; this.list.length = 0; this.lag = Infinity; }
     if (m.d !== undefined && !(Array.isArray(m.d) && Number.isFinite(m.d[0]) && typeof m.d[1] === 'string')) m.d = undefined;
+    if (m.v && !(Array.isArray(m.v) && m.v.length > 9 && m.v.every(Number.isFinite))) m.v = undefined;
     // The quickest delivery tells how the two clocks compare. It is let go of slowly, in case they drift.
     this.lag = Math.min(this.lag + 0.4, now - m.t);
     if (last) {
-      if (m.c === undefined) m.c = last.c; if (m.b === undefined) m.b = last.b; if (m.d === undefined) m.d = last.d; if (m.s === undefined && m.a === last.a) m.s = last.s;
+      if (m.c === undefined) m.c = last.c; if (m.b === undefined) m.b = last.b; if (m.d === undefined) m.d = last.d; if (m.v === undefined) m.v = last.v; if (m.s === undefined && m.a === last.a) m.s = last.s;
       // Nothing is sent while somebody stands still, so the last place holds until just before they move.
       if (m.t - last.t > 220) this.list.push({ ...last, ...(last.a === m.a ? { n: last.n + (m.t - 130 - last.t) / 1000 } : {}), t: m.t - 130, p: still(last), got: now });
     }
@@ -49,8 +56,12 @@ export class Track {
       // A curve that leaves and arrives at the right speeds follows a ball's arc between two messages.
       const u = Math.min(1, k), d = span / 1000, h = [2 * u ** 3 - 3 * u * u + 1, (u ** 3 - 2 * u * u + u) * d, 3 * u * u - 2 * u ** 3, (u ** 3 - u * u) * d], on = Math.min(GUESS / 1000, Math.max(0, (t - q.t) / 1000)), c = (i: number) => h[0] * m[i] + h[1] * m[i + 3] + h[2] * n[i] + h[3] * n[i + 3] + n[i + 3] * on; ball = { x: c(0), y: c(1), z: c(2), v: mix(Math.hypot(m[3], m[4], m[5]), Math.hypot(n[3], n[4], n[5]), u) };
     } else { const e = base.b; if (e) ball = { x: e[0], y: e[1], z: e[2], v: Math.hypot(e[3], e[4], e[5]) }; }
-    return { act: base.a, time: Math.max(0, base.n + (t - base.t) / 1000), x: mix(a.p[0], q.p[0], at), y: mix(a.p[1], q.p[1], Math.min(1, at)), z: mix(a.p[2], q.p[2], at), yaw: turn(a.p[3], q.p[3], Math.min(1, k)), speed: b && t > b.t + GUESS ? 0 : mix(a.p[4], q.p[4], Math.min(1, k)), over: base.s ?? null, thrown: base.f ?? null, tipsy: Math.max(0, Math.min(1, base.d?.[0] ?? 0)), item: base.d?.[1] ?? '', inside: base.d?.[2] === 1, cart, ball };
+    return { act: base.a, time: Math.max(0, base.n + (t - base.t) / 1000), x: mix(a.p[0], q.p[0], at), y: mix(a.p[1], q.p[1], Math.min(1, at)), z: mix(a.p[2], q.p[2], at), yaw: turn(a.p[3], q.p[3], Math.min(1, k)), speed: b && t > b.t + GUESS ? 0 : mix(a.p[4], q.p[4], Math.min(1, k)), over: base.s ?? null, thrown: base.f ?? null, tipsy: Math.max(0, Math.min(1, base.d?.[0] ?? 0)), item: base.d?.[1] ?? '', inside: base.d?.[2] === 1, cart, ball, van: van(a.v, q.v, base.v, kc, span) };
   }
+}
+function van(a: Move['v'], b: Move['v'], now: Move['v'], k: number, span: number): Van | null {
+  if (!now) return null; const u = a && b && Math.hypot(a[0] - b[0], a[2] - b[2]) < Math.max(4, (span / 1000) * 30) ? k : null, at = (i: number): number => (u === null ? now[i] : mix(a![i], b![i], u));
+  return { x: at(0), y: at(1), z: at(2), yaw: u === null ? now[3] : turn(a![3], b![3], Math.min(1, u)), speed: at(4), steer: at(5), mode: MODES[now[6]] ?? 'away', seed: now[7], out: now[8] === 1, foe: now[9] < 0 ? null : now[9] };
 }
 const still = (m: Move): Move['p'] => [m.p[0], m.p[1], m.p[2], m.p[3], 0];
 const going = (m: Move): boolean => m.p[4] > 0.1;

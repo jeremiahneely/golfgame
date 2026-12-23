@@ -90,4 +90,8 @@ export interface Move {
   f?: [number, number, number];
   /** How drunk they are from 0 to 1, what they are eating or drinking, by id, and 1 while they are inside a clubhouse. Left out while it stays the same. */
   d?: [number, string, number];
+  /** The drinks cart that this player's game is in charge of: x, y, z, the way it faces, speed, steering, what it is doing, who drives, 1 when they have got out, and the seat of whoever they are after, or -1. Null when it is not on the course. Left out while it stays the same. */
+  v?: [number, number, number, number, number, number, number, number, number, number] | null;
+  /** They have hit somebody else's drinks cart: the seat it belongs to, and a number that goes up each time. */
+  h?: [number, number];
 }

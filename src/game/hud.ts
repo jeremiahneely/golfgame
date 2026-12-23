@@ -215,9 +215,9 @@ export class Hud {
     this.$.findtitle.textContent = what.title; this.$.findbody.textContent = what.body; this.$.findgo.textContent = what.label;
   }
   /** The group in the way of the next shot, with a way to deal with them, or null when nobody is. */
-  ahead(what: { title: string; body: string; waiting: boolean } | null): void {
+  ahead(what: { title: string; body: string; /** The other button, and the main one. */ hold: string; ask: string } | null): void {
     this.$.ahead.hidden = !what; if (!what) return; const put = (id: string, t: string) => { if (this.$[id].textContent !== t) this.$[id].textContent = t; };
-    put('aheadtitle', what.title); put('aheadbody', what.body); put('hold', what.waiting ? 'Stop waiting' : 'Wait'); this.$.ask.hidden = what.waiting; this.$.ahead.style.setProperty('--below', `${this.$.plan.offsetHeight}px`);
+    put('aheadtitle', what.title); put('aheadbody', what.body); put('hold', what.hold); put('ask', what.ask); this.$.ask.hidden = !what.ask; this.$.hold.hidden = !what.hold; this.$.ahead.style.setProperty('--below', `${this.$.plan.offsetHeight}px`);
   }
   get finding(): boolean { return !this.$.find.hidden; }
 

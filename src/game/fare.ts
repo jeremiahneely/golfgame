@@ -10,6 +10,8 @@ const icon = (k: ItemKind): HTMLElement => { const i = el('i'); i.innerHTML = `<
 const verb = (i: Item): string => (i.kind === 'wrap' || i.kind === 'bag' || i.id === 'soup' ? 'Eat' : 'Drink');
 const pick = <T>(l: readonly T[]): T => l[(Math.random() * l.length) | 0];
 
+/** What the drinks cart is doing, as far as a hungry golfer cares. Null when it could be sent for. */
+export type Coming = 'coming' | 'here' | 'cross' | null;
 /** What the game does about eating and drinking. */
 export interface FareEvents {
   /** Something about the golfer has changed. */
@@ -17,6 +19,8 @@ export interface FareEvents {
   /** They have just had this. */
   had(i: Item, said: { title: string; body: string }): void;
   sold(i: Item, to: 'hand' | 'cart'): void; refused(): void; closed(): void;
+  /** They want the drinks cart to come. */
+  call(): void;
 }
 
 /**
@@ -26,7 +30,7 @@ export interface FareEvents {
 export class Fare {
   state: Condition = fresh();
   readonly root = box('fare panel'); readonly button = el('button', '', 'icon cooler');
-  private bar: Bar | null = null; private open: 'bar' | 'cooler' | null = null; private cart = true;
+  private bar: Bar | null = null; private open: 'bar' | 'cooler' | null = null; private cart = true; private near = false; private van: Coming = null;
   constructor(private readonly course: string, private readonly on: FareEvents) {
     this.root.hidden = this.button.hidden = true; this.root.setAttribute('role', 'region'); this.button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h16v11H4zM3 6h18v3H3zM8 6V3.5h8V6M10 13h4"/></svg><b></b>'; this.button.onclick = () => this.toggle();
     this.root.addEventListener('keydown', (e) => { if (e.code.startsWith('Arrow') && arrows(this.root, e)) e.stopPropagation(); if (e.code === 'Enter' || e.code === 'Space') e.stopPropagation(); });
@@ -37,10 +41,10 @@ export class Fare {
   /** For a new round, or one taken up again. The caller works out what follows from it. */
   set(c: Condition): void { this.state = c; this.close(); }
 
-  /** Whether the cooler is in reach, and whether there is a cart to put things in at all. */
-  reach(near: boolean, cart: boolean): void {
-    const n = this.state.cooler.length, show = near && n > 0, count = this.button.querySelector('b')!; if (this.button.hidden === show) this.button.hidden = !show; if (count.textContent !== String(n)) { count.textContent = String(n); this.button.setAttribute('aria-label', `Cooler on the cart, ${n} inside`); this.button.title = 'Cooler (B)'; }
-    if (!near && this.open === 'cooler') this.close(); if (cart !== this.cart) { this.cart = cart; if (this.open === 'bar') this.draw(); }
+  /** Whether there is any getting at food just now, whether the cooler is in reach, whether there is a cart to put things in at all, and what the drinks cart is doing. */
+  reach(show: boolean, near: boolean, cart: boolean, van: Coming): void {
+    const n = this.state.cooler.length, count = this.button.querySelector('b')!; if (count.hidden !== !n) count.hidden = !n; if (this.button.hidden === show) this.button.hidden = !show; if (count.textContent !== String(n || '')) { count.textContent = String(n || ''); this.button.setAttribute('aria-label', `Food and drink, ${n} in the cooler`); this.button.title = 'Food and drink (B)'; }
+    if (!show && this.open === 'cooler') this.close(); if (cart !== this.cart || near !== this.near || van !== this.van) { this.cart = cart; this.near = near; this.van = van; if (this.open) this.draw(); }
   }
   order(b: Bar): void { this.bar = b; this.open = 'bar'; this.draw(true); }
   toggle(): void { if (this.open === 'cooler') this.close(); else if (!this.button.hidden) { this.open = 'cooler'; this.draw(true); } }
@@ -54,12 +58,12 @@ export class Fare {
     if (refused(this.state, i)) { this.on.refused(); return; } if (to === 'cart' && (!this.cart || this.state.cooler.length >= COOLER)) return;
     this.state = { ...this.state, tab: this.state.tab + price }; this.on.sold(i, to); if (to === 'cart') { this.state = { ...this.state, cooler: [...this.state.cooler, i.id] }; this.on.changed(); } else this.have(i); this.draw();
   }
-  private take(i: Item): void { const at = this.state.cooler.indexOf(i.id); if (at < 0) return; this.state = { ...this.state, cooler: this.state.cooler.filter((_, k) => k !== at) }; this.have(i); if (this.state.cooler.length) this.draw(); else this.close(); }
+  private take(i: Item): void { const at = this.state.cooler.indexOf(i.id); if (at < 0) return; this.state = { ...this.state, cooler: this.state.cooler.filter((_, k) => k !== at) }; this.have(i); this.draw(); }
   private have(i: Item): void { const was = this.state; this.state = consume(was, i); this.on.changed(); this.on.had(i, effect(was, this.state, i)); }
 
   private draw(first = false): void {
     const c = this.state, bar = this.open === 'bar', b = this.bar, focus = document.activeElement instanceof HTMLElement && this.root.contains(document.activeElement) ? document.activeElement.dataset.k : undefined, scroll = this.root.querySelector('.list')?.scrollTop ?? 0;
-    const head = box('head', box('', el('h2', bar ? b!.name : 'Cooler'), el('p', bar ? `Tab ${this.price(c.tab)}. Cart ${this.cart ? `${c.cooler.length} of ${COOLER}` : 'gone'}.` : `${c.cooler.length} of ${COOLER} spaces used.`))), shut = el('button', bar ? 'Done' : 'Close'); shut.onclick = () => this.close(); shut.dataset.k = 'shut'; head.append(shut);
+    const head = box('head', box('', el('h2', bar ? b!.name : 'Food and drink'), el('p', bar ? `Tab ${this.price(c.tab)}. Cart ${this.cart ? `${c.cooler.length} of ${COOLER}` : 'gone'}.` : !this.cart ? 'Your cooler went with the cart.' : !c.cooler.length ? 'The cooler on your cart is empty.' : this.near ? `Cooler ${c.cooler.length} of ${COOLER}.` : 'Your cooler is on the cart. Go back to it to get at this.'))), shut = el('button', bar ? 'Done' : 'Close'); shut.onclick = () => this.close(); shut.dataset.k = 'shut'; head.append(shut);
     const meter = (name: string, v: number, text: string, bad = false) => { const m = box(`meter${bad ? ' low' : ''}`, el('span', name), el('b', text)), t = box('gauge'), f = el('i'); f.style.width = `${Math.round(v * 100)}%`; t.append(f); m.append(t); return m; };
     const food = 1 - hunger(c), off = strength(c), l = luck(c), s = stage(c);
     const how = box('how', meter('Luck', l / 0.8, s >= 4 ? 'Spent' : l > 0.6 ? 'High' : l > 0.25 ? 'Up' : s >= 3 ? 'Fading' : l > 0 ? 'A little' : 'Usual', s >= 3), meter('Strength', (off - 0.6) / 0.4, `${Math.round(off * 100)}%`, off < 0.93), meter('Stomach', Math.max(0.03, food * Math.max(0.35, 1 - c.empty / 14)), food < 0.34 ? 'Starving' : food < 0.7 ? 'Hungry' : c.empty > 5 ? 'Peckish' : 'Fine', food < 0.7), meter('Balance', 1 - sway(c), ['Steady', 'Steady', 'Loose', 'Going', 'Gone'][s], s >= 2));
@@ -67,7 +71,8 @@ export class Fare {
     if (bar) for (const [title, eats] of [['Food', true], ['Drinks', false]] as const) {
       const all = Object.entries(b!.menu).map(([id, price]) => [ITEMS.get(id)!, price] as const).filter(([i]) => (i.food ?? 0) > 2 === eats); if (all.length) list.append(el('h3', title));
       for (const [i, price] of all) { const no = !!refused(c, i); row(i, this.price(price), act(`${i.id}-now`, verb(i), i.name, () => this.buy(i, price, 'hand'), !no, true), act(`${i.id}-cart`, 'To cart', i.name, () => this.buy(i, price, 'cart'), !no && this.cart && c.cooler.length < COOLER)); }
-    } else for (const id of [...new Set(c.cooler)]) { const i = ITEMS.get(id)!, n = c.cooler.filter((x) => x === id).length; row(i, n > 1 ? `×${n}` : '', act(id, verb(i), i.name, () => this.take(i), true, true)); }
+    } else for (const id of [...new Set(c.cooler)]) { const i = ITEMS.get(id)!, n = c.cooler.filter((x) => x === id).length; row(i, n > 1 ? `×${n}` : '', act(id, verb(i), i.name, () => this.take(i), this.near, true)); }
+    if (!bar) { const said = { coming: ['On its way', 'It will find you.'], here: ['It is right here', 'Order from it.'], cross: ['Not taking orders', 'You know why.'], off: ['Drinks cart', 'Brings food and cold drinks to you, wherever you are.'] }[this.van ?? 'off'], x = act('call', 'Call it over', 'Drinks cart', () => this.on.call(), !this.van, true); list.prepend(box('item', icon('cup'), box('what', el('b', said[0]), el('small', said[1])), el('span', '', 'num'), box('go2', x))); }
     this.root.replaceChildren(head, how, list); this.root.hidden = false; list.scrollTop = scroll; this.root.setAttribute('aria-label', bar ? 'Menu' : 'Cooler');
     const at = (k?: string) => (k ? this.root.querySelector<HTMLButtonElement>(`[data-k="${k}"]`) : null), next = first ? this.root.querySelector<HTMLButtonElement>('.go') : at(focus); if (next && !next.disabled) next.focus({ preventScroll: true }); else if (first || focus) at('shut')?.focus({ preventScroll: true });
   }

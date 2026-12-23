@@ -58,6 +58,13 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Clubhouse grill', at: [-384, -103], toward: [-377, -59], menu: { burger: 12, club: 12, bratwurst: 7, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },
   ] },
 };
+/** What travels well on a cart, best sellers first. */
+const FOODS = ['hotdog', 'burrito', 'bratwurst', 'pimento', 'eggsalad', 'barbecue', 'haggisroll', 'macpie', 'club', 'crisps', 'candy'], DRINKS = ['water', 'sports', 'soda', 'tea', 'coffee', 'beer', 'ale', 'seltzer', 'transfusion', 'fireball', 'wine', 'whisky'];
+/** The drinks cart sells the best of what the course's own bars do, at the same prices. It has no place of its own. */
+export function cartBar(course: string): Bar | null {
+  const h = HOUSES[course]; if (!h) return null; const all: Record<string, number> = Object.assign({}, ...h.bars.map((b) => b.menu)), some = (ids: readonly string[], most: number) => ids.filter((i) => i in all).slice(0, most).map((i) => [i, all[i]] as const);
+  return { kind: 'window', name: 'Drinks cart', at: [0, 0], toward: [0, 1], menu: Object.fromEntries([...some(FOODS, 4), ...some(DRINKS, 7)]), x: 0, y: 0, z: 0, yaw: 0, out: [0, 1], id: -1 };
+}
 export const houseOf = (course: string): House | null => HOUSES[course] ?? null;
 
 /** How wide a door or a window is, and how far a window stands out from its wall. */

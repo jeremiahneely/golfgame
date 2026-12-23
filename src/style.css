@@ -86,7 +86,7 @@ kbd { font: inherit; font-size: 12px; opacity: .7; margin-left: 8px; } @media (h
 .ahead { position: absolute; left: 50%; top: calc(max(10px, env(safe-area-inset-top)) + 76px); transform: translateX(-50%); padding: 8px 8px 8px 14px; display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 20px); }
 .ahead p { margin: 0 6px 0 0; } .ahead b { display: block; font-weight: 800; font-stretch: 110%; line-height: 1.2; } .ahead span { color: var(--dim); font-size: 14px; } .ahead button { white-space: nowrap; padding: 0 12px; }
 /* On a phone it sits on top of the planning panel, where it hides neither the group nor the flag. */
-@media (max-width: 520px) { .ahead { top: auto; bottom: calc(var(--below, 0px) + 10px); display: grid; grid-template-columns: 1fr 1.7fr; padding: 10px; width: min(340px, calc(100% - 20px)); } .ahead p { grid-column: 1 / -1; text-align: center; } .ahead [data-id=hold]:has(+ [hidden]) { grid-column: 1 / -1; } }
+@media (max-width: 520px) { .ahead { top: auto; bottom: calc(var(--below, 0px) + 10px); display: grid; grid-template-columns: 1fr 1.7fr; padding: 10px; width: min(340px, calc(100% - 20px)); } .ahead p { grid-column: 1 / -1; text-align: center; } .ahead [data-id=hold]:has(+ [hidden]) { grid-column: 1 / -1; } .ahead [data-id=hold][hidden] + button { grid-column: 1 / -1; } }
 @media (max-height: 480px) { .ahead { top: auto; bottom: 10px; left: auto; right: 10px; transform: none; } }
 .ahead:not([hidden]) ~ .toast:not(.low) { top: calc(max(10px, env(safe-area-inset-top)) + 150px); }
 @media (max-width: 520px) { .ahead:not([hidden]) ~ .toast:not(.low) { top: 21%; } }
@@ -124,11 +124,11 @@ td:last-child, th:last-child { text-align: right; }
 .credits { font-size: 13px; }
 @media (max-width: 480px) {
   .card b { font-size: 21px; } .card span { font-size: 14px; display: block; max-width: 110px; }
-  .wind { min-width: 0; padding: 4px 10px 4px 4px; font-size: 14px; line-height: 1.2; } .icon { width: 44px; } .right { gap: 6px; }
+  .wind small { display: none; } .wind { min-width: 0; white-space: nowrap; padding: 4px 10px 4px 4px; font-size: 14px; line-height: 1.2; } .wind svg { width: 26px; height: 26px; } .wind { gap: 4px; } .icon { width: 42px; min-width: 42px; } .right { gap: 5px; flex-shrink: 0; } .card { min-width: 0; }
 }
 /* A menu at the bar, or the cooler: beside the view on a wide screen, below it on a phone. */
 .fade { position: absolute; inset: calc(-1 * max(60px, env(safe-area-inset-top))); background: #050706; opacity: 0; transition: opacity .25s; pointer-events: none; } .fade.on { opacity: 1; }
-.cooler { position: relative; } .cooler b { position: absolute; right: 3px; top: 3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--go); color: var(--go-ink); font-size: 12px; line-height: 18px; }
+.cooler { position: relative; } .cooler b[hidden] { display: none; } .cooler b { position: absolute; right: 3px; top: 3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--go); color: var(--go-ink); font-size: 12px; line-height: 18px; }
 .fare { position: absolute; right: max(14px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 66px); bottom: max(14px, env(safe-area-inset-bottom)); width: 400px; height: max-content; max-height: calc(100% - 90px); display: grid; grid-template-rows: auto auto minmax(0, 1fr); background: rgba(13, 21, 18, .86); }
 .fare:not([hidden]) { animation: rise .25s ease-out; }
 .fare .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 12px 8px 16px; } .fare h2 { margin: 0; font-size: 22px; font-weight: 800; font-stretch: 114%; line-height: 1.1; } .fare p { margin: 2px 0 0; color: var(--dim); font-size: 14px; }
@@ -140,7 +140,7 @@ td:last-child, th:last-child { text-align: right; }
 .item .go2 { grid-column: 2 / -1; display: flex; gap: 6px; margin-top: 6px; } .item .go2 button { flex: 1; min-height: 40px; font-size: 14px; } button:disabled { opacity: .38; cursor: default; }
 @media (max-width: 640px) { .fare { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-height: 58%; border-radius: 10px 10px 0 0; padding-bottom: env(safe-area-inset-bottom); } .fare .go2 { grid-column: auto; margin: 0 0 0 6px; } .fare .item { grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: 0 8px; } .fare .item .go2 button { min-height: 44px; padding: 0 10px; font-size: 13px; line-height: 1.1; max-width: 62px; } .fare .what small { display: none; } }
 @media (max-height: 480px) { .fare { top: 8px; bottom: 8px; max-height: none; height: auto; width: min(380px, 52%); } }
-.serving .toast:not(.low) { top: 12%; }
+.serving .toast:not(.low) { top: 12%; } .serving .plan { visibility: hidden; }
 @media (min-width: 641px) { .serving .toast { left: calc((100% - 420px) / 2); } }
 @media (max-width: 640px), (max-height: 480px) { .serving .walk, .serving .plan { visibility: hidden; } }
 .good { color: var(--good); } .bad { color: var(--bad); }
