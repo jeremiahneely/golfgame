@@ -79,6 +79,7 @@ export class Water {
       uFieldA: ground.uFieldA, uNoise: ground.uNoise, uArea: ground.uArea,
     });
     for (const pond of ponds) {
+      if (pond.sea) continue;
       const line = closedCurve(pond.outline, 3), shape = new Shape();
       for (let i = 0; i < line.length; i += 2) {
         const v = new Vector2(line[i], line[i + 1]);

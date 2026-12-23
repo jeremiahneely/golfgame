@@ -113,7 +113,7 @@ export class Caddie {
     sim.place(from.x, from.z, from.y); sim.onEvent = (e) => { hit ||= e.kind === 'tree'; };
     this.strike(sim, d, from, lie, PERFECT);
     while (sim.moving && !hit && !sim.firstLanding) sim.advance(1 / 30);
-    return hit || sim.mode === 'water' || sim.mode === 'ob' ? 0 : { fairway: 1.6, prairie: 0.35 }[this.course.surface(sim.pos.x, sim.pos.z) as string] ?? 1;
+    return hit || sim.mode === 'water' || sim.mode === 'ob' || this.onShore(sim.pos) ? 0 : { fairway: 1.6, prairie: 0.35 }[this.course.surface(sim.pos.x, sim.pos.z) as string] ?? 1;
   }
 
   strike(sim: BallSim, d: Decision, from: Spot, lie: Lie, ex: Execution): void {
@@ -289,7 +289,9 @@ export class Caddie {
     }
     return null;
   }
-  private dry(o: Outcome): boolean { return o.mode !== 'water' && o.mode !== 'ob'; }
+  private dry(o: Outcome): boolean { return o.mode !== 'water' && o.mode !== 'ob' && !this.onShore(o.end); }
+  /** Down on the beach or the rocks of a sea coast, which is as good as lost. */
+  private onShore(p: Spot): boolean { return this.course.shore && ['rock', 'waste'].includes(this.course.surface(p.x, p.z)); }
 
   /** What a rangefinder and a yardage book would tell you about the shot being planned. */
   numbers(from: Spot, d: Decision, lie: Lie): { label: string; value: string }[] {
