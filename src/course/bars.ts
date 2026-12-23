@@ -34,6 +34,9 @@ const HOUSES: Record<string, House> = {
   dam9: { currency: '$', decor: DESERT, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-411, -342], toward: [-400, -262], menu: { burger: 12, burrito: 8, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },
   ] },
+  'tapatio-springs': { currency: '$', decor: { wall: '#e3d6bf', panel: '#8a684c', wood: '#6d4d32', floor: '#a6805d', seat: '#31596a', awning: '#31596a', beams: true }, bars: [
+    { kind: 'room', name: 'La Cascada Table & Bar', at: [1535, 1533], toward: [1528, 1491], menu: { ...TURN, burger: 17, club: 16, barbecue: 15, margarita: 12, wine: 10, transfusion: 10 } },
+  ] },
   'unm-north': { currency: '$', decor: DESERT, apron: [[-12, 484], [42, 476], [26, 496], [1, 502], [-13, 505]], bars: [
     { kind: 'room', name: 'Clubhouse', at: [5, 503], toward: [15, 460], menu: { burrito: 7, ...TURN, seltzer: 6 } },
   ] },
