@@ -30,14 +30,12 @@ struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, w
 vec3 lin(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
 // Prairie: metres at full scale, how far gusts have travelled with where the tufts end, and the wind's direction and strength.
 const float PRAIRIE_TALL = ${TALL.toFixed(2)}; uniform vec4 uGust, uWind;
-// Three staggered, non-aligned octaves. The broad noise bends the middle
-// octave, which bends the fine one. The texture is still small and tileable,
-// but its visible features no longer come back on a 61/11/2 m square grid.
+// Independent, non-aligned octaves: different rotations, periods and phase
+// break the repeating grid without bending turf into ribbons or marbled veins.
 void turfNoise(vec2 p, out vec4 n1, out vec4 n2, out vec4 n3) {
   n1 = texture2D(uNoise, mat2(0.91, 0.41, -0.41, 0.91) * p / 143.7 + vec2(0.17, 0.63));
-  vec2 drift = (n1.rg - 0.5) * 34.0;
-  n2 = texture2D(uNoise, mat2(0.62, -0.78, 0.78, 0.62) * (p + drift) / 13.1 + vec2(0.37, 0.82));
-  n3 = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * (p + drift * 0.55 + (n2.ba - 0.5) * 3.2) / 1.97 + vec2(0.71, 0.23));
+  n2 = texture2D(uNoise, mat2(0.62, -0.78, 0.78, 0.62) * p / 13.1 + vec2(0.37, 0.82));
+  n3 = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * p / 1.97 + vec2(0.71, 0.23));
 }
 /** Drifts of straw, rust and olive, greener where the grass is lush. n1, n2 and n3 are the noise of turfAt. */
 vec3 prairieColor(float deep, vec4 n1, vec4 n2, vec4 n3) {
@@ -73,31 +71,35 @@ Turf turfAt(vec2 p) {
   t.rock = g.a * uShore;
   t.path = smoothstep(-0.03, 0.05, (g.g - 0.5) * 6.0 + wob * 0.35); t.tarmac = g.b;
   float macro = (n1.r - 0.5) * 0.8 + (n2.r - 0.5) * 0.6 + (n3.b - 0.5) * 0.35;
+  // Maintained grass changes subtly in density and water content. Greens
+  // should be particularly even, with fine leaf detail instead of patches.
+  float turfTone = (n1.r - 0.5) * 0.55 + (n2.r - 0.5) * 0.22;
+  float greenTone = (n1.r - 0.5) * 0.32 + (n2.r - 0.5) * 0.14;
 
-  vec3 rough = mix(lin(58., 79., 36.), lin(98., 110., 54.), clamp(0.40 + macro * 1.1, 0.0, 1.0));
-  rough *= 0.78 + 0.44 * n3.r;
-  rough = mix(rough, lin(142., 130., 78.), smoothstep(0.56, 0.85, n2.a * 0.6 + n1.g * 0.45) * 0.5);
+  vec3 rough = mix(lin(65., 84., 39.), lin(93., 106., 52.), clamp(0.48 + turfTone * 0.65, 0.0, 1.0));
+  rough *= 0.90 + 0.20 * n3.r;
+  rough = mix(rough, lin(125., 119., 72.), smoothstep(0.65, 0.85, n2.a * 0.6 + n1.g * 0.4) * 0.22);
   // Links and native fescue fairways have no artificial mowing bands. Keep
   // the traditional alternating nap only on ordinary maintained parkland.
   float striped = (1.0 - uLinks) * (1.0 - uFescue);
-  float stripe = smoothstep(-0.12, 0.12, sin(p.x * 3.14159 / 2.6 + (n1.b - 0.5) * 1.2));
+  float stripe = smoothstep(-0.12, 0.12, sin(p.x * 3.14159 / 2.6));
   // Mowers lay the grass over, one way then the other, so a stripe is mostly a difference in how it catches the light.
-  float weave = sin(dot(p, vec2(0.819, 0.574)) * 3.14159 / 2.6 + (n1.a - 0.5) * 1.2);
-  vec3 fairway = mix(lin(68., 90., 42.), lin(88., 109., 53.), 0.12 * mix(0.5, stripe, striped) + 0.4 + macro * 0.75);
+  float weave = sin(dot(p, vec2(0.819, 0.574)) * 3.14159 / 2.6);
+  vec3 fairway = mix(lin(68., 90., 42.), lin(88., 109., 53.), 0.12 * mix(0.5, stripe, striped) + 0.4 + turfTone * 0.65);
   // Fescue on sand is thinner, drier and mown any way that suits, so stripes hardly show.
-  fairway = mix(fairway, mix(lin(92., 103., 52.), lin(133., 130., 76.), smoothstep(0.35, 0.7, n1.r * 0.4 + n2.b * 0.35 + n3.g * 0.25)), uLinks * 0.62);
+  fairway = mix(fairway, mix(lin(92., 103., 52.), lin(133., 130., 76.), clamp(0.5 + turfTone * 0.65, 0.0, 1.0)), uLinks * 0.62);
   float cutA = smoothstep(-0.2, 0.2, sin((p.x * 0.8 + p.y * 0.6) * 3.14159 / 0.62));
   float cutB = smoothstep(-0.2, 0.2, sin((p.x * 0.6 - p.y * 0.8) * 3.14159 / 0.62));
-  vec3 green = mix(lin(82., 107., 56.), lin(99., 123., 68.), 0.47 + (0.12 * (cutA - 0.5) + 0.12 * (cutB - 0.5)) * mix(0.20, 1.0, striped) + macro * 0.6);
-  vec3 collar = lin(69., 91., 43.) * (1.0 + macro * 0.25);
-  vec3 teeC = mix(lin(72., 95., 45.), lin(90., 113., 57.), 0.46 + 0.12 * (cutA - 0.5) * mix(0.25, 1.0, striped) + macro * 0.6);
+  vec3 green = mix(lin(82., 107., 56.), lin(99., 123., 68.), 0.47 + (0.065 * (cutA - 0.5) + 0.025 * (cutB - 0.5)) * striped + greenTone);
+  vec3 collar = lin(69., 91., 43.) * (1.0 + turfTone * 0.14);
+  vec3 teeC = mix(lin(72., 95., 45.), lin(90., 113., 57.), 0.46 + 0.12 * (cutA - 0.5) * striped + turfTone * 0.40);
 
   // On the Oregon dunes tees, fairways and greens are all one dry fescue, olive going to gold, and the rough about them is tawny.
-  float dune = uLinks * uFescue, parch = smoothstep(0.32, 0.72, n1.r * 0.35 + n2.b * 0.4 + n3.g * 0.25);
+  float dune = uLinks * uFescue, parch = clamp(0.5 + turfTone * 0.85, 0.0, 1.0);
   if (dune > 0.5) {
     fairway = mix(fairway, mix(lin(104., 110., 48.), lin(150., 140., 74.), parch), 0.72);
-    green = mix(green, mix(lin(108., 119., 54.), lin(136., 136., 70.), parch), 0.68); collar = mix(collar, fairway, 0.75); teeC = mix(teeC, fairway, 0.75);
-    rough = mix(rough, mix(lin(106., 108., 52.), lin(160., 140., 86.), smoothstep(0.3, 0.7, n1.g * 0.35 + n2.r * 0.4 + n3.b * 0.25)), 0.72) * (0.88 + 0.24 * n3.r);
+    green = mix(green, mix(lin(112., 121., 57.), lin(130., 133., 67.), 0.5 + greenTone), 0.68); collar = mix(collar, fairway, 0.75); teeC = mix(teeC, fairway, 0.75);
+    rough = mix(rough, mix(lin(106., 108., 52.), lin(160., 140., 86.), clamp(0.5 + turfTone * 0.80, 0.0, 1.0)), 0.72) * (0.94 + 0.12 * n3.r);
   }
 
   t.short_ = max(max(fair, fringe), t.tee);
@@ -123,8 +125,8 @@ Turf turfAt(vec2 p) {
   t.duff *= 1.0 - max(t.path, t.waste * 0.6);
   t.nap = vec2(0.0, 1.0) * (stripe * 2.0 - 1.0) * 0.8 + vec2(0.574, -0.819) * smoothstep(-0.15, 0.15, weave) * 0.45;
   t.nap = mix(t.nap * fair * striped, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
-  t.nap = mix(t.nap, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.45 + vec2(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.45, t.green) * (1.0 - t.sand);
-  t.nap *= 1.0 - 0.6 * uLinks - 0.25 * dune;
+  t.nap = mix(t.nap, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.18 + vec2(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.07, t.green) * (1.0 - t.sand);
+  t.nap *= striped;
   float deep = g.a * PRAIRIE_TALL * (1.0 - uShore); t.prairie = smoothstep(0.1, 0.32, deep + wob * 0.22) * step(0.004, deep);
   if (t.prairie > 0.0) c = mix(c, prairieColor(deep, n1, n2, n3), t.prairie);
   t.color = c;
@@ -300,26 +302,30 @@ float trim = max(turf.short_, turf.green), bare = max(turf.waste, turf.path), lo
 // The reflection in a pond is small and rippled, so it goes without the fine detail.
 bool fine = uPlain < 0.5;
 vec4 mk = fine ? marksAt(p) : vec4(0.0); bool marked = WHEN(dot(abs(mk), vec4(1.0)) > 0.0);
-// The medium detail noise moves both sets of material coordinates in
-// different directions. Mixing the rotated second octave with irregular
-// weights hides photographic texture repeats without another sampler.
+// Bare earth and sand keep their irregular coordinates. Grass gets two
+// undistorted samples at comparable, real blade scales; their independent
+// rotations, periods and slowly changing blend conceal tiling without stretch.
 vec4 t2 = texture2D(uNoise, mat2(0.39, 0.92, -0.92, 0.39) * p / 6.43 + vec2(0.19, 0.57));
 vec2 texP = p + (t2.rg - 0.5) * 2.8, texP2 = p + (t2.ba - 0.5) * 5.4;
-vec4 t1 = texture2D(uNoise, turn * texP / 1.31 + vec2(0.48, 0.17)), t3 = vec4(0.5);
+vec4 t1 = texture2D(uNoise, turn * p / 1.31 + vec2(0.48, 0.17)), t3 = vec4(0.5);
+vec2 grassP = p + vec2(0.17, -0.29), grassQ = turn * p + vec2(3.63, 1.19);
 vec3 grain = vec3(1.0);
 if (fine && WHEN(turf.sand < 1.0)) {
   vec3 long_ = vec3(0.0), mown = vec3(0.0);
-  if (WHEN(trim < 1.0)) long_ = mix(read(uRough, texP, 1.6).rgb, readTurned(uRough, texP2, 4.73).rgb, 0.19 + 0.26 * mid + 0.20 * t2.a);
-  if (WHEN(trim > 0.0)) mown = mix(read(uMown, texP, 0.8).rgb, readTurned(uMown, texP2, 2.43).rgb, 0.24 + 0.30 * mid + 0.20 * t2.b);
-  grain = mix(long_, mown, trim) * 2.0;
+  if (WHEN(trim < 1.0)) long_ = mix(read(uRough, grassP, 1.6).rgb, read(uRough, grassQ, 1.37).rgb, 0.36 + 0.22 * t2.a);
+  if (WHEN(trim > 0.0)) mown = mix(read(uMown, grassP, 0.8).rgb, read(uMown, grassQ, 0.67).rgb, 0.36 + 0.22 * t2.b);
+  grain = mix(vec3(1.0), mix(long_, mown, trim) * 2.0, mix(0.92, 0.86, turf.green));
 }
 // Past the distance where single blades can be seen, what is left is tufts and thin patches.
-if (fine && WHEN(far < 1.0)) t3 = readTurned(uNoise, texP2, 0.43);
-float tuft = (t3.r - 0.5) * 0.5 * (1.0 - far) + (t1.g - 0.5) * 0.8 + (t2.b - 0.5) * 0.7;
-grain *= 1.0 + tuft * mix(0.62, 0.17, trim);
+if (fine && WHEN(far < 1.0)) t3 = read(uNoise, grassQ, 0.43);
+float tuft = (t3.r - 0.5) * 0.25 * (1.0 - far) + (t1.g - 0.5) * 0.22 + (t2.b - 0.5) * 0.18;
+grain *= 1.0 + tuft * mix(mix(0.60, 0.28, trim), 0.14, turf.green);
+  // Tight stipple from leaf tips is visible at putting distance, but not
+  // broad bands. It fades once the blades occupy less than a screen pixel.
+  grain *= 1.0 + (t3.g - 0.5) * mix(0.16, 0.12, turf.green) * (1.0 - far);
 grain = mix(grain, vec3(1.0), bare);
 // Close up, light catches the tips of mown grass and leaves the gaps between them dark.
-grain = mix(grain, pow(max(grain, 0.0), vec3(1.7)), trim * (1.0 - mid) * 0.85);
+grain = mix(grain, pow(max(grain, 0.0), vec3(1.7)), trim * (1.0 - mid) * mix(0.32, 0.10, turf.green));
 vec3 c = turf.color * mix(vec3(1.0), grain, mix(1.0, 0.75, far));
 c *= napLight(turf.nap, normalize(cameraPosition - vGround));
 // A leaf canopy isn't a painted green plane. Overlapping narrow patches of
@@ -329,14 +335,14 @@ float leaves = (1.0 - max(bare, turf.sand)) * (1.0 - turf.duff);
 float grassShade = 0.5;
 if (fine && WHEN(leaves > 0.02)) {
   vec2 alongMow = turn * p;
-  vec4 canopy = texture2D(uNoise, alongMow / vec2(5.8, 17.5) + (t2.rg - 0.5) * 0.15);
+  vec4 canopy = texture2D(uNoise, alongMow / vec2(5.8, 17.5));
   float overlap = smoothstep(0.25, 0.75, canopy.r * 0.52 + t2.b * 0.28 + t1.g * 0.20);
   float tips = smoothstep(0.3, 0.7, t3.g * 0.58 + t1.r * 0.42);
   grassShade = mix(overlap, tips, (1.0 - mid) * 0.33);
-  vec3 canopyTone = mix(vec3(0.88, 0.92, 0.89), vec3(1.12, 1.09, 1.02), grassShade);
-  c *= mix(vec3(1.0), canopyTone, leaves * mix(0.85, 0.60, trim));
+  vec3 canopyTone = mix(vec3(0.94, 0.96, 0.94), vec3(1.06, 1.04, 1.02), grassShade);
+  c *= mix(vec3(1.0), canopyTone, leaves * mix(mix(0.65, 0.25, trim), 0.10, turf.green));
 }
-c = mix(c, c * vec3(1.28, 1.06, 0.82), smoothstep(0.1, 0.5, (t2.r - 0.5) + (t1.a - 0.5) * 0.6) * mix(0.55, 0.16, trim) * (1.0 - bare));
+c = mix(c, c * vec3(1.28, 1.06, 0.82), smoothstep(0.1, 0.5, (t2.r - 0.5) + (t1.a - 0.5) * 0.6) * mix(0.25, 0.04, trim) * (1.0 - turf.green) * (1.0 - bare));
 if (WHEN(turf.prairie > 0.0)) {
   // Thatch in the shade between the tufts close by. Where tufts are no longer drawn, the canopy itself, rippling with the gusts.
   float open = smoothstep(8.0, uGust.w * 0.75, dist), gust = read(uNoise, p - uGust.xy, 47.0).r;
@@ -347,7 +353,7 @@ if (WHEN(bare + turf.duff + mk.g > 0.0)) earth = read(uEarth, texP, 1.7);
 // Desert floor: gravel over sand, with darker crust in the hollows.
 if (WHEN(turf.waste > 0.0)) c = mix(c, c * mix(earth.b, readTurned(uEarth, texP2, 6.37).b, 0.20 + t2.a * 0.50) * 2.0 * (0.86 + 0.28 * t2.g), turf.waste);
 c = mix(c, c * (0.9 + 0.2 * mix(earth.b, 0.5, far)), turf.path);
-if (WHEN(turf.dry > 0.0)) c = mix(c, c * read(uEarth, texP2, 3.13).g * 2.0, turf.dry * 0.8);
+if (WHEN(turf.dry > 0.0)) c = mix(c, c * read(uEarth, grassQ, 3.13).g * 2.0, turf.dry * 0.8);
 vec3 duffC = lin(134., 100., 66.) * earth.r * 2.0;
 c = mix(c, duffC, turf.duff * 0.8);
 if (WHEN(turf.rock * turf.waste > 0.02)) {
@@ -447,13 +453,13 @@ if (fine) {
 float crumbs = max(loose, turf.duff); vec3 nt = vec3(0.5);
 if (WHEN(crumbs < 1.0)) {
   vec3 a = vec3(0.0), b = vec3(0.0);
-  if (WHEN(trim < 1.0)) a = read(uRoughN, texP, 1.6).xyz;
-  if (WHEN(trim > 0.0)) b = read(uMownN, texP, 0.8).xyz;
+  if (WHEN(trim < 1.0)) a = read(uRoughN, grassP, 1.6).xyz;
+  if (WHEN(trim > 0.0)) b = read(uMownN, grassP, 0.8).xyz;
   nt = mix(a, b, trim);
 }
 if (WHEN(crumbs > 0.0)) { vec3 s = read(uSandN, texP, 1.6).xyz; if (WHEN(turf.sand > 0.0)) s = mix(s, read(uSandN, texP2, 0.55).xyz * 0.55 + 0.225, turf.sand); nt = mix(nt, s, crumbs); }
 nt = nt * 2.0 - 1.0;
-float bump = mix(0.66, 0.44, trim) * (1.0 - mid * 0.75);
+float bump = mix(mix(0.48, 0.25, trim), 0.20, turf.green) * (1.0 - mid * 0.88);
 bump = mix(bump, 0.75 * (1.0 - far), loose) * (1.0 - turf.path * 0.8);
 bump = mix(bump, 0.9 * (1.0 - far * 0.6), turf.rock * turf.waste);
 if (turf.rock * turf.waste > 0.02) nt.xy += (read(uNoise, p, 2.6).rg - 0.5) * 0.9 * turf.rock;
@@ -465,9 +471,10 @@ float area = gX.x * gY.y - gX.y * gY.x;
 vec2 away = abs(area) > 1e-9 ? vec2(fall.x * gY.y - fall.y * gX.y, fall.y * gX.x - fall.x * gY.x) / area : vec2(0.0);
 gNormal.xz -= away / max(length(away), 1.0) * cos(furrow) * 0.27 * raked * rakeResolve * (1.0 - clamp(mk.g * 1.4 + mk.b, 0.0, 1.0)) * (1.0 - smoothstep(3.0, 22.0, dist));
 }
-// Long grass and mown turf roll in small hummocks that break up the light far beyond single blades.
-vec4 h1 = read(uNoise, texP2, 4.97), h2 = readTurned(uNoise, texP, 1.9);
-gNormal.xz += ((h1.rg - 0.5) * 0.34 + (h2.gb - 0.5) * 0.22) * mix(0.85, 0.16, trim) * (1.0 - max(turf.sand, turf.path)) * (1.0 - marineSand * 0.85);
+// Only tall native grass has a coarse canopy normal. Maintained turf has
+// its actual surveyed surface normal, with small blade relief above it.
+vec4 h1 = read(uNoise, grassQ, 4.97), h2 = readTurned(uNoise, p, 1.9);
+gNormal.xz += ((h1.rg - 0.5) * 0.16 + (h2.gb - 0.5) * 0.10) * turf.prairie * (1.0 - max(turf.sand, turf.path));
 gNormal.xz += uCoastAxis * coastalRipple * coastalBump;
 gNormal.xz += ((t1.rg - 0.5) * 0.095 + (t2.gb - 0.5) * 0.13) * turf.sand * (1.0 - smoothstep(30.0, 120.0, dist));
 }`)
