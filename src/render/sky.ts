@@ -32,8 +32,16 @@ export function createSky(texture: Texture, course: CourseData): Mesh {
         s = s * s; vec3 c = min(s / max(1.0 - s, 0.004), 40.0) * vec3(0.93, 1.02, 1.07);
         float m = dot(d, uSun);
         c += vec3(1.0, 0.93, 0.8) * (smoothstep(0.99994, 0.99997, m) * 60.0 + pow(max(m, 0.0), 900.0) * 2.5);
-        // Below the horizon is sunlit turf, which is what bounces light up under trees and chins.
-        c = mix(c, vec3(0.17, 0.20, 0.10), smoothstep(0.0, -0.06, d.y));
+        // Thin aerosol layer above the horizon, warmed toward the sun. The
+        // photograph remains the dominant sky; the extra term is restrained.
+        float horizon = exp(-max(d.y, 0.0) * 35.0);
+        c += vec3(0.14, 0.13, 0.11) * horizon * (0.28 + 0.72 * pow(max(m, 0.0), 8.0)) + vec3(0.045, 0.040, 0.030) * pow(max(m, 0.0), 32.0);
+        // The lower hemisphere is reflected indirect light, not a uniformly
+        // glowing green dome. Less daylight reaches anything facing straight
+        // down; this helps the PMREM light shoes, trunks and leaves naturally.
+        float below = smoothstep(0.0, 0.075, -d.y);
+        vec3 bounce = mix(vec3(0.20, 0.23, 0.13), vec3(0.10, 0.13, 0.069), smoothstep(0.05, 0.85, -d.y));
+        c = mix(c, bounce, below);
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

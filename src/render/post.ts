@@ -39,22 +39,28 @@ export class Post {
 
     this.occlude = pass(/* glsl */`
       uniform sampler2D uDepth; uniform mat4 uUnproject; uniform vec2 uPixel; uniform float uReversed, uScale;
-      vec3 at(vec2 uv) { float d = texture2D(uDepth, uv).r; vec4 p = uUnproject * vec4(uv * 2.0 - 1.0, mix(d * 2.0 - 1.0, d, uReversed), 1.0); return p.xyz / p.w; }
+      vec3 at(vec2 uv) { float d = texture2D(uDepth, clamp(uv, 0.001, 0.999)).r; vec4 p = uUnproject * vec4(uv * 2.0 - 1.0, mix(d * 2.0 - 1.0, d, uReversed), 1.0); return p.xyz / p.w; }
       void main() {
         vec3 p = at(vUv); float dist = -p.z;
-        if (dist > 90.0) { gl_FragColor = vec4(1.0); return; }
+        if (dist <= 0.065 || dist > 90.0) { gl_FragColor = vec4(1.0); return; }
         // Use the flatter neighbour on each side so edges keep their own surface.
         vec3 r = at(vUv + vec2(uPixel.x, 0.0)) - p, l = p - at(vUv - vec2(uPixel.x, 0.0)), t = at(vUv + vec2(0.0, uPixel.y)) - p, b = p - at(vUv - vec2(0.0, uPixel.y));
-        vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(t.z) < abs(b.z) ? t : b));
-        float reach = 0.28 + dist * 0.022, radius = clamp(reach * uScale / dist, 3.0 * uPixel.y, 0.16);
+        vec3 across = abs(r.z) < abs(l.z) ? r : l, upward = abs(t.z) < abs(b.z) ? t : b;
+        vec3 crossN = cross(across, upward); vec3 n = crossN / max(length(crossN), 1e-6);
+        if (dot(n, -p) < 0.0) n = -n;
+        float reach = 0.32 + dist * 0.018, radius = clamp(reach * uScale / dist, 2.0 * uPixel.y, 0.13);
         float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853, sum = 0.0;
         for (int i = 0; i < STEPS; i++) {
           float k = (float(i) + 0.5) / float(STEPS), a = spin + float(i) * 2.39996;
           vec2 o = vec2(cos(a) * uPixel.x / uPixel.y, sin(a)) * radius * k;
           vec3 v = at(vUv + o) - p; float len2 = dot(v, v);
-          sum += max(0.0, dot(v, n) - 0.012 - dist * 0.0025) / (len2 + 0.01) * smoothstep(reach * reach, 0.0, len2) * 0.5;
+          float len = sqrt(max(len2, 1e-6));
+          // Angular occlusion, with a metre-scaled bias and a compact
+          // physical radius. Background depth discontinuities contribute zero.
+          float occult = max(0.0, (dot(v, n) - 0.018 - dist * 0.0018) / max(len, 0.025));
+          sum += occult * (1.0 - smoothstep(0.0, reach * reach, len2));
         }
-        float ao = clamp(1.0 - sum * 1.5 / float(STEPS), 0.0, 1.0);
+        float ao = clamp(1.0 - sum * 2.6 / float(STEPS), 0.36, 1.0);
         gl_FragColor = vec4(mix(ao, 1.0, smoothstep(55.0, 90.0, dist)), clamp(dist / 90.0, 0.0, 1.0), 0.0, 1.0);
       }`, { uDepth: { value: depth }, uUnproject: { value: new Matrix4() }, uPixel: { value: new Vector2() }, uReversed: { value: 0 }, uScale: { value: 1 } });
     this.steps = occlusionSteps; this.occlude.defines = { STEPS: Math.max(1, occlusionSteps) };
@@ -101,29 +107,50 @@ export class Post {
         vec3 x2 = c * c, x4 = x2 * x2;
         c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        // The print: more contrast and colour than the neutral response, with a warm top and a cool foot.
-        c = pow(max(c, 0.0), vec3(1.32)) * 1.06; float m = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = max(vec3(0.0), m + (c - m) * 1.24);
-        c *= mix(vec3(0.95, 0.995, 1.06), vec3(1.025, 1.0, 0.965), smoothstep(0.05, 0.7, l));
+        // A restrained negative-style print. Preserve detail in cypress
+        // shadows and white sand rather than clipping either to featureless
+        // dark green or overbright turf; keep hue closer to the measured light.
+        c = pow(max(c, 0.0), vec3(1.19)) * 1.015;
+        float m = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        c = max(vec3(0.0), m + (c - m) * mix(1.11, 0.98, smoothstep(0.65, 0.92, m)));
+        c *= mix(vec3(0.982, 1.003, 1.024), vec3(1.018, 1.001, 0.979), smoothstep(0.05, 0.7, l));
         return mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
       }
       void main() {
         vec3 c = clamp(texture2D(uScene, vUv).rgb, 0.0, 60.0); float dist = distanceAt(uDepth, vUv);
         // The shading pass is noisy by design; average neighbours at a similar depth.
-        vec2 mid = texture2D(uShade, vUv).rg; float ao = mid.r, w = 1.0;
-        for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
-          vec2 s = texture2D(uShade, vUv + (vec2(x, y) * 1.5 + 0.5) * uShadePixel).rg; float k = step(abs(s.g - mid.g), 0.006 + mid.g * 0.06); ao += s.r * k; w += k;
+        if (uShaded > 0.5 && dist < 90.0) {
+          // Cross-bilateral reconstruction: blend only equal-depth neighbours.
+          // True depth (not the bilinearly interpolated AO depth) controls the
+          // allowed interval, so tree silhouettes don't acquire dark halos.
+          float z = dist / 90.0;
+          float tol = (0.18 + dist * 0.025) / 90.0;
+          float ao = 0.0, w = 0.0;
+          for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+            vec2 o = vec2(x, y);
+            vec2 s = texture2D(uShade, vUv + o * uShadePixel).rg;
+            float k = (1.0 - smoothstep(tol, tol * 2.5, abs(s.g - z))) * (x == 0 ? 2.0 : 1.0) * (y == 0 ? 2.0 : 1.0);
+            ao += s.r * k; w += k;
+          }
+          ao = w > 0.001 ? ao / w : 1.0;
+          c *= mix(vec3(0.24, 0.27, 0.31), vec3(1.0), ao);
         }
-        ao = mix(1.0, ao / w, uShaded); c *= mix(vec3(0.15, 0.18, 0.2), vec3(1.0), ao);
-        // Air between here and there: blue away from the sun, bright and warm toward it.
-        vec4 far = uUnproject * vec4(vUv * 2.0 - 1.0, 0.5, 1.0); vec3 ray = normalize(mat3(uView) * (far.xyz / far.w)); float toSun = max(dot(ray, uSun), 0.0);
-        vec3 air = mix(vec3(0.34, 0.45, 0.62), vec3(1.0, 0.9, 0.74), 0.55 * pow(toSun, 4.0)) * 0.95;
-        float haze = (1.0 - exp(-max(dist - 25.0, 0.0) / 1500.0)) * smoothstep(9000.0, 2500.0, dist) * 0.8;
+        // Aerial perspective: blue skylight scattering over the low fairway,
+        // thinner air when looking upward, a restrained forward sun glow.
+        // Sky pixels are already photographed, so never veil them twice.
+        vec4 far = uUnproject * vec4(vUv * 2.0 - 1.0, 0.5, 1.0);
+        vec3 ray = normalize(mat3(uView) * (far.xyz / far.w));
+        float toSun = max(dot(ray, uSun), 0.0);
+        vec3 air = mix(vec3(0.40, 0.50, 0.63), vec3(0.91, 0.83, 0.69), 0.56 * pow(toSun, 5.0));
+        float optical = max(dist - 20.0, 0.0) * mix(1.0, 0.40, smoothstep(0.02, 0.30, ray.y));
+        float surface = step(0.0000003, mix(1.0 - texture2D(uDepth, vUv).r, texture2D(uDepth, vUv).r, uReversed));
+        float haze = (1.0 - exp(-optical * 0.00031)) * surface * 0.87;
         c = mix(c, air, haze);
         if (uSoft > 0.0) { vec4 b = texture2D(uBlur, vUv); c = mix(c, mix(b.rgb, air, haze), b.a); }
         c += texture2D(uGlow, vUv).rgb * uGlowAmount;
         // A veil of light when looking toward the sun.
-        if (uSunAt.z > 0.0) { vec2 d = (vUv - uSunAt.xy) * vec2(uAspect, 1.0); c += vec3(1.0, 0.88, 0.7) * 0.09 * uSunAt.z * exp(-dot(d, d) * 1.6); }
-        vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.42;
+        if (uSunAt.z > 0.0) { vec2 d = (vUv - uSunAt.xy) * vec2(uAspect, 1.0); c += vec3(1.0, 0.90, 0.77) * 0.058 * uSunAt.z * exp(-dot(d, d) * 2.4); }
+        vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.23;
         gl_FragColor = vec4(clamp(film(c * uExposure), 0.0, 1.0), 1.0);
       }`, { uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uGlowAmount: { value: 0.05 } });
 
@@ -138,7 +165,7 @@ export class Post {
         // After one too many there are two of everything.
         if (uDouble > 0.0) { vec2 o = vec2(0.028, 0.006 * sin(uTime * 0.02)) * uDouble; c = mix(c, (texture2D(uFrom, vUv + o).rgb + texture2D(uFrom, vUv - o * 0.6).rgb) * 0.5, min(0.62, uDouble)); }
         float grain = fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-        gl_FragColor = vec4(c + grain * 0.012, 1.0);
+        gl_FragColor = vec4(c + grain * 0.006, 1.0);
       }`, { uFrom: { value: this.graded.texture }, uPixel: { value: new Vector2() }, uTime: { value: 0 }, uDouble: { value: 0 } });
     this.quad.frustumCulled = false;
   }
@@ -175,9 +202,10 @@ export class Post {
     if (this.steps) this.draw(this.occlude, this.shade);
 
     let from: Texture = this.scene.texture, w = this.size.x, h = this.size.y;
-    this.glow.forEach((g, i) => { const u = this.down.uniforms; u.uFrom.value = from; u.uPixel.value.set((i ? 1 : 1.6) / w, (i ? 1 : 1.6) / h); u.uFirst.value = i ? 0 : 1; this.draw(this.down, g); from = g.texture; w = g.width; h = g.height; });
+    const active = this.steps ? LEVELS : 3;
+    this.glow.slice(0, active).forEach((g, i) => { const u = this.down.uniforms; u.uFrom.value = from; u.uPixel.value.set((i ? 1 : 1.6) / w, (i ? 1 : 1.6) / h); u.uFirst.value = i ? 0 : 1; this.draw(this.down, g); from = g.texture; w = g.width; h = g.height; });
     // Work back up, adding each wider glow to the one inside it. Targets are swapped so none is read while written.
-    for (let i = LEVELS - 1; i > 0; i--) {
+    for (let i = active - 1; i > 0; i--) {
       const u = this.up.uniforms, small = this.glow[i], big = this.glow[i - 1], spare = this.spare(big);
       u.uFrom.value = small.texture; u.uSame.value = big.texture; u.uPixel.value.set(1 / small.width, 1 / small.height); this.draw(this.up, spare);
       this.glow[i - 1] = spare; this.spares.set(i - 1, big);

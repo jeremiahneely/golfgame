@@ -97,7 +97,10 @@ export class WorldView {
     const light = this.light = new DirectionalLight(SUN_COLOR, SUN_INTENSITY);
     light.castShadow = true; light.shadow.mapSize.set(q.shadow, q.shadow);
     const s = light.shadow.camera; s.left = s.bottom = -SHADOW; s.right = s.top = SHADOW; s.near = 10; s.far = 420;
-    light.shadow.bias = -0.0004; light.shadow.normalBias = 0.05; light.shadow.radius = 2;
+    // A roughly 13 cm penumbra in course units at every graphics level,
+    // rather than changing the apparent sun size with the atlas resolution.
+    light.shadow.bias = -0.00028; light.shadow.normalBias = 0.045;
+    light.shadow.radius = Math.max(1.3, q.shadow * 0.13 / (SHADOW * 2));
     // Lit for every camera. A pass that saw no light would make three look up every material's program again, each frame.
     light.layers.enableAll();
     this.scene.add(light, light.target);
@@ -107,7 +110,7 @@ export class WorldView {
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag());
     this.debris = new Debris(course, 700);
     this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms, q.compact), q.terrain); this.scene.add(this.terrain.group);
-    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
+    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course, assets), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
     this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
     this.grass = new Grass(course, this.uniforms, q.grass); this.prairie = new Prairie(course, this.uniforms, q.grass);
     this.water = new Water(course, this.uniforms, rippleNormals(), this.sun, q.mirror);
@@ -168,8 +171,18 @@ export class WorldView {
     const x = cam.position.x + ahead.x * 45, z = cam.position.z + ahead.z * 45;
     if (Math.hypot(x - this.lit.x, z - this.lit.z) < 50) return;
     this.lit.set(x, this.course.height(cam.position.x, cam.position.z), z);
+    // Snap the sun's orthographic image to its world-space texel grid.
+    // Moving the shadow camera no longer re-phases a leaf edge by a fraction
+    // of a texel across the whole fairway.
+    const across = new Vector3(this.sun.z, 0, -this.sun.x).normalize();
+    const upward = new Vector3().crossVectors(this.sun, across).normalize();
+    const texel = SHADOW * 2 / this.settings.shadow;
+    for (const axis of [across, upward]) {
+      const along = this.lit.dot(axis);
+      this.lit.addScaledVector(axis, Math.round(along / texel) * texel - along);
+    }
     this.light.target.position.copy(this.lit); this.light.position.copy(this.lit).addScaledVector(this.sun, 200); this.light.updateMatrixWorld(); this.light.target.updateMatrixWorld();
-    this.trees.showAll(this.lit, this.sun, SHADOW); this.renderer.shadowMap.needsUpdate = true;
+    this.trees.showAll(this.lit, this.sun, SHADOW, cam.position); this.renderer.shadowMap.needsUpdate = true;
     // Drawing the scene is what fills the map. This camera goes blind once that is done, so the scene itself is not drawn as well.
     const target = this.renderer.getRenderTarget(), eye = this.shadowEye; eye.copy(cam, false); eye.layers.enable(SHADE); eye.updateMatrixWorld();
     this.renderer.setRenderTarget(this.spare); this.renderer.render(this.scene, eye); this.renderer.setRenderTarget(target);
@@ -180,7 +193,7 @@ export class WorldView {
     const was = this.settings, shadow = this.light.shadow; this.settings = next;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, next.canvas));
     if (next.occlusion !== was.occlusion) this.post.occlusion = next.occlusion;
-    if (next.shadow !== was.shadow) { shadow.mapSize.set(next.shadow, next.shadow); shadow.map?.dispose(); shadow.map = null; this.lit.set(1e9, 0, 0); }
+    if (next.shadow !== was.shadow) { shadow.radius = Math.max(1.3, next.shadow * 0.13 / (SHADOW * 2)); shadow.mapSize.set(next.shadow, next.shadow); shadow.map?.dispose(); shadow.map = null; this.lit.set(1e9, 0, 0); }
     if (next.actor !== was.actor) this.actorShadows.resize(next.actor);
     if (next.mirror !== was.mirror) this.water.resize(next.mirror);
     if (next.terrain !== was.terrain) this.terrain.detail(next.terrain);
@@ -199,9 +212,10 @@ export class WorldView {
 
   /** Frees everything on the graphics card. The textures every course shares are uploaded again by the next view. */
   dispose(): void {
+    this.sea?.dispose();
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) m.dispose(); } });
     for (const t of [...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {})]) t.dispose();
-    this.marks.dispose(); this.post.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss();
+    this.trees.dispose(); this.marks.dispose(); this.post.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss();
   }
 
   /** Double vision, from 0 for none to 1. */
@@ -239,7 +253,7 @@ export class WorldView {
     const ahead = cam.getWorldDirection(AHEAD), flat = Math.hypot(ahead.x, ahead.z) || 1; this.marks.update(this.renderer, cam.position.x, cam.position.z, ahead.x / flat, ahead.z / flat);
     this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position); this.balloons?.update(cam.position, this.time);
     this.bakeShadows();
-    this.trees.update(cam.position, this.time);
+    this.trees.update(cam.position, this.time, cam, this.renderer.domElement.clientHeight);
     this.actorShadows.cloud.x = this.time * 3.1; this.actorShadows.cloud.y = this.time * 1.4;
     this.actorShadows.render(this.renderer, this.scene, cam.position, this.parked);
     this.before?.(this.renderer);
@@ -247,7 +261,7 @@ export class WorldView {
     if (this.course.prairie) this.part(cam.position, dt, wind);
     this.sea?.update(this.time);
     // Phones redraw the reflection every other frame.
-    this.water.update(this.renderer, this.scene, cam, this.time, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
+    this.water.update(this.renderer, this.scene, cam, this.time, this.settings.mirror < 1000 && this.frame++ % 2 === 1, wind);
     this.post.render(this.scene, cam, this.sun, this.time);
   }
 }

@@ -23,7 +23,7 @@ export interface TreeModel { id: string; kind: TreeKind; trunk: 'pine' | 'oak';
 /** Everything the game needs whichever course is played. */
 export interface Shared {
   golfer: GolferAssets;
-  tex: Record<'sky' | 'mown' | 'mownNormal' | 'rough' | 'roughNormal' | 'sand' | 'sandNormal' | 'earth' | 'leafPine' | 'leafOak' | 'leafLocust' | 'barkPine' | 'barkPineNormal' | 'barkOak' | 'barkOakNormal', Texture>;
+  tex: Record<'sky' | 'mown' | 'mownNormal' | 'rough' | 'roughNormal' | 'sand' | 'sandNormal' | 'earth' | 'leafPine' | 'leafOak' | 'leafLocust' | 'barkPine' | 'barkPineNormal' | 'barkOak' | 'barkOakNormal' | 'plasterNormal' | 'woodGrain' | 'stoneNormal', Texture>;
 }
 /** `trees` lines up with TREE_SPECS; species this course does not use are left out. */
 export interface Assets extends Shared { course: CourseAsset; trees: (TreeModel | undefined)[];
@@ -117,11 +117,13 @@ export async function loadShared(sharpSky: boolean, progress: Progress): Promise
     texture('sand-normal.webp', false), texture('duff.webp', false), texture('dry.webp', false), texture('gravel.webp', false),
     texture('leaf-pine.webp', true, false), texture('leaf-oak.webp', true, false), texture('leaf-locust.webp', true, false), texture('bark-pine-color.webp', true),
     texture('bark-pine-normal.webp', false), texture('bark-oak-color.webp', true), texture('bark-oak-normal.webp', false),
+    // Reuse the photographed clubhouse materials outside as well as inside.
+    texture('room-plaster-normal.webp', false), texture('room-grain.webp', true), texture('stone-normal.webp', false),
   ]);
-  const [sky, mown, mownNormal, rough, roughNormal, sand, sandNormal, duff, dry, gravel, leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal] = list;
+  const [sky, mown, mownNormal, rough, roughNormal, sand, sandNormal, duff, dry, gravel, leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal, plasterNormal, woodGrain, stoneNormal] = list;
   return {
     golfer: { data: golferData, bin: golferBin, tex: Object.fromEntries(GOLFER_TEXTURES.map(([name], i) => [name, golferTex[i]])) as GolferAssets['tex'] },
-    tex: { sky, mown, mownNormal, rough, roughNormal, sand, sandNormal, earth: pack([duff, dry, gravel]), leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal },
+    tex: { sky, mown, mownNormal, rough, roughNormal, sand, sandNormal, earth: pack([duff, dry, gravel]), leafPine, leafOak, leafLocust, barkPine, barkPineNormal, barkOak, barkOakNormal, plasterNormal, woodGrain, stoneNormal },
   };
 }
 

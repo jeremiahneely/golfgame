@@ -19,12 +19,26 @@ export class Flag {
     const m = new MeshStandardMaterial({ color: 0xc92f25, side: DoubleSide, roughness: 0.8 });
     m.onBeforeCompile = (s) => {
       s.uniforms.uTime = this.time; s.uniforms.uWind = this.wind;
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime, uWind;')
-        .replace('#include <begin_vertex>', /* glsl */`vec3 transformed = position;
-float k = position.x / 0.5;
-transformed.z += sin(position.x * 13.0 - uTime * (5.0 + 7.0 * uWind)) * 0.055 * k * (0.4 + uWind);
-transformed.y -= k * k * 0.30 * (1.0 - uWind) + sin(position.x * 9.0 - uTime * 5.0) * 0.012 * k;
-transformed.x *= mix(0.45, 1.0, uWind);`);
+      s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
+uniform float uTime, uWind;
+varying vec2 vCloth;
+// A travelling fold with secondary diagonal creases; the hoist remains attached to the pole.
+vec3 clothAt(vec3 p) {
+  float k = p.x / 0.5, w = 0.4 + uWind;
+  float primaryWave = sin(p.x * 13.0 - uTime * (5.0 + 7.0 * uWind) + p.y * 2.5);
+  float wrinkle = sin(p.x * 24.0 + p.y * 12.0 - uTime * (3.0 + uWind * 2.0));
+  return vec3(p.x * mix(0.45, 1.0, uWind), p.y - k*k*0.30*(1.0-uWind) - 0.012*k*sin(p.x*9.0-uTime*5.0), p.z + k*w*(0.050*primaryWave+0.010*wrinkle));
+}`)
+        .replace('#include <beginnormal_vertex>', /* glsl */`#include <beginnormal_vertex>
+vec3 clothPoint = clothAt(position);
+objectNormal = normalize(cross(clothAt(position + vec3(0.001,0.0,0.0))-clothPoint, clothAt(position + vec3(0.0,0.001,0.0))-clothPoint));`)
+        .replace('#include <begin_vertex>', 'vec3 transformed = clothAt(position); vCloth = position.xy;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloth;')
+        .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+vec2 thread = vCloth * 1100.0;
+float weave = (sin(thread.x)*sin(thread.y))*exp(-max(fwidth(thread.x),fwidth(thread.y)));
+float hem = max(smoothstep(0.485,0.498,vCloth.x),smoothstep(0.155,0.167,abs(vCloth.y)));
+diffuseColor.rgb *= (0.96 + 0.045*weave)*(1.0-0.14*hem);`);
     };
     this.cloth = new Mesh(g, m); this.cloth.position.y = PIN_HEIGHT - 0.2; this.cloth.castShadow = true;
     const cup = new Mesh(new CylinderGeometry(HOLE_RADIUS, HOLE_RADIUS, HOLE_DEPTH, 32, 1, true), new MeshStandardMaterial({ color: 0xd9d6cc, side: DoubleSide, roughness: 0.6 }));

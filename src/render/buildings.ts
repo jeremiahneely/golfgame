@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, ShapeUtils, Vector2 } from 'three';
 import type { Course } from '../course/course';
+import type { Shared } from './assets';
 import type { BuildingData, DeckData } from '../course/data';
 import { signedDistance, type Point } from '../course/shapes';
 import { Deck } from '../course/structures';
@@ -45,7 +46,7 @@ const ROOFS = { desert: ['#8a6a55', '#7b6a5e', '#94765c', '#6f6259', '#9a6a50'],
 
 const BLOCK = 220;
 /** Everything built near the holes: houses and clubhouses from their mapped outlines, bridges, and tunnels under roads. */
-export function createBuildings(course: Course): Group {
+export function createBuildings(course: Course, { tex }: Shared): Group {
   // Kept in blocks of land, so that what is out of view costs nothing.
   const blocks = new Map<string, Faces>(), block = ([x, z]: Point): Faces => { const k = `${Math.round(x / BLOCK)},${Math.round(z / BLOCK)}`; let f = blocks.get(k); if (!f) blocks.set(k, f = new Faces()); return f; };
   const random = rng(11), region = course.data.look?.region ?? 'desert', pick = (l: string[]) => l[(random() * l.length) | 0];
@@ -54,7 +55,7 @@ export function createBuildings(course: Course): Group {
     if (!b.hidden) raise(block(b.outline[0]), course, b, wall, roof, trim, random);
   }
   for (const d of course.data.decks) if (!d.hidden) span(block(d.line[0]), course, d);
-  const group = new Group(), material = builtMaterial();
+  const group = new Group(), material = builtMaterial(tex);
   for (const f of blocks.values()) if (f.pos.length) { const mesh = new Mesh(f.geometry(), material); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); }
   return group;
 }
@@ -203,25 +204,56 @@ function span(f: Faces, course: Course, d: DeckData): void {
   }
 }
 
-function builtMaterial(): MeshStandardMaterial {
+function builtMaterial(tex: Shared['tex']): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, side: DoubleSide });
   m.onBeforeCompile = (s) => {
+    s.uniforms.bPlaster = { value: tex.plasterNormal }; s.uniforms.bWood = { value: tex.woodGrain };
+    s.uniforms.bStone = { value: tex.stoneNormal }; s.uniforms.bGround = { value: tex.earth };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aUv; attribute vec3 aInfo; varying vec2 vFace; flat varying vec3 vInfo; varying vec3 vSpot;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = aUv; vInfo = aInfo; vSpot = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
 varying vec2 vFace; flat varying vec3 vInfo; varying vec3 vSpot;
-float bRough; float bGlass;
+uniform sampler2D bPlaster, bWood, bStone, bGround;
+float bRough; float bGlass; float bRelief; vec2 bMap;
+// Derivative tangent frame: each face has metre UVs already, including the roof slopes.
+mat3 bFrame(vec3 point, vec3 n, vec2 uv) {
+  vec3 v0 = dFdx(point), v1 = dFdy(point); vec2 s0 = dFdx(uv), s1 = dFdy(uv);
+  vec3 a = cross(v1, n), b = cross(n, v0);
+  vec3 t = a * s0.x + b * s1.x, u = a * s0.y + b * s1.y;
+  float k = inversesqrt(max(1e-12, max(dot(t,t),dot(u,u))));
+  return mat3(t*k,u*k,n);
+}
 float bHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float bNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bHash(i), bHash(i + vec2(1, 0)), f.x), mix(bHash(i + vec2(0, 1)), bHash(i + vec2(1, 1)), f.x), f.y); }
 // 1 inside a box, with edges that soften as they shrink to a pixel.
 float bBox(vec2 p, vec2 a, vec2 b) { vec2 w = max(fwidth(p), 1e-4), q = smoothstep(a - w, a + w, p) * (1.0 - smoothstep(b - w, b + w, p)); return q.x * q.y; }
 float bLine(float v, float half_) { float w = fwidth(v); return (1.0 - smoothstep(half_, half_ + w, abs(v))) * clamp(half_ * 3.0 / max(w, 1e-5), 0.0, 1.0); }`)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
-bRough = 0.92; bGlass = 0.0;
+bRough = 0.92; bGlass = 0.0; bRelief = 0.0; bMap = vec2(0.0);
 int kind = int(vInfo.x + 0.5);
 vec2 q = vFace; float near_ = 1.0 - smoothstep(25.0, 90.0, length(vViewPosition));
 vec3 at = vSpot; float grit = mix(1.0, 0.9 + 0.2 * bNoise((at.xz + at.y * 1.7) * 9.0), near_), stain = 0.92 + 0.14 * bNoise((at.xz + at.y) * 0.5);
 vec3 paint = diffuseColor.rgb * grit * stain;
+float detail = 1.0 - smoothstep(22.0, 75.0, length(vViewPosition));
+// All detail is on the painted surface, not the course geometry. Natural material variation is low
+// contrast and fades before it becomes subpixel noise; the base colour of each building still wins.
+if (detail > 0.0) {
+  if (kind == 1 || kind == 7 || kind == 0) {
+    bMap = (texture2D(bPlaster, q / 0.95).xy * 2.0 - 1.0) * 0.40 * detail;
+    bRough = 0.89;
+  } else if (kind == 8) {
+    bMap = (texture2D(bStone, q / 1.5).xy * 2.0 - 1.0) * 0.35 * detail;
+  } else if (kind == 2 || kind == 3 || kind == 5) {
+    float gritPhoto = texture2D(bGround, q / 0.65).b;
+    paint *= mix(1.0, 0.82 + 0.36 * gritPhoto, detail);
+    bRelief += (gritPhoto-0.5) * 0.0025 * detail;
+  } else if (kind == 4) {
+    float wood = dot(texture2D(bWood, vec2(q.y/1.8,q.x/0.55)).rgb,vec3(0.2126,0.7152,0.0722));
+    paint *= mix(1.0,0.77+0.70*wood,detail);
+    bRelief += (wood-0.48)*0.002*detail;
+    bRough = 0.75;
+  }
+}
 if (kind == 1 || kind == 7) {
   // Splash and dust along the foot of the wall, and shade under the eaves.
   paint *= mix(0.74, 1.0, smoothstep(-0.1, 0.55, q.y)) * mix(1.0, 0.78, smoothstep(vInfo.z - 0.55, vInfo.z, q.y));
@@ -234,6 +266,7 @@ if (kind == 1 || kind == 7) {
     float frame = bBox(r, lo - 0.1, hi + 0.1), pane = bBox(r, lo, hi);
     vec3 trim = mix(vec3(0.72, 0.69, 0.62), diffuseColor.rgb * 0.6, step(0.5, bHash(vInfo.yz)));
     paint = mix(paint, trim, frame);
+    bMap *= 1.0 - frame; bRelief += detail * (0.009 * frame - 0.017 * pane);
     if (entry) paint = mix(paint, vec3(0.16, 0.10, 0.07) * (0.85 + 0.3 * bNoise(r * vec2(30.0, 2.0))) * (1.0 - 0.4 * bBox(r, vec2(-0.36, 1.2), vec2(0.36, 1.9))), pane);
     else {
       float bars = max(bLine(r.x, 0.022), bLine(r.y - (lo.y + hi.y) * 0.5, 0.018) * step(0.5, seed));
@@ -241,24 +274,35 @@ if (kind == 1 || kind == 7) {
       vec3 inside = mix(vec3(0.020, 0.024, 0.028), vec3(0.20, 0.19, 0.17), curtain * step(0.35, fract(seed * 7.0)));
       // The reveal throws a shadow along the top of the glass.
       inside *= 1.0 - 0.6 * smoothstep(hi.y - 0.22, hi.y - 0.05, r.y);
-      paint = mix(paint, mix(inside, trim, bars), pane); bGlass = pane * (1.0 - bars); bRough = mix(bRough, 0.08, bGlass);
+      paint = mix(paint, mix(inside, trim, bars), pane);
+      bGlass = pane * (1.0 - bars); bRough = mix(bRough, 0.12, bGlass); bRelief += detail * 0.012 * pane * bars;
     }
     paint *= 1.0 - 0.45 * bBox(r, vec2(lo.x - 0.1, lo.y - 0.2), vec2(hi.x + 0.1, lo.y - 0.12)) * (entry ? 0.0 : 1.0);
   }
 } else if (kind == 2) {
   float row = floor(q.y / 0.19), tab = floor(q.x / 0.31 + 0.5 * mod(row, 2.0));
+  bRelief -= 0.006 * detail * bLine(fract(q.y / 0.19) - 0.06, 0.09);
   paint *= mix(1.0, 0.8 + 0.42 * bHash(vec2(row, tab)), 0.85 * near_ + 0.1) * (1.0 - 0.4 * bLine(fract(q.y / 0.19) - 0.06, 0.07)) * (1.0 - 0.25 * bLine(fract(q.x / 0.31 + 0.5 * mod(row, 2.0)) - 0.5, 0.04));
 } else if (kind == 3) paint *= 0.85 + 0.3 * bNoise(q * 14.0) * near_;
-else if (kind == 4) { float board = floor(q.x / 0.15); paint *= (0.78 + 0.4 * bHash(vec2(board, 3.0))) * (0.9 + 0.2 * bNoise(vec2(q.x * 60.0, q.y * 3.0)) * near_) * (1.0 - 0.7 * bLine(fract(q.x / 0.15) - 0.5, 0.05)); }
+else if (kind == 4) { bRelief -= 0.003 * detail * bLine(fract(q.x / 0.15) - 0.5, 0.06); float board = floor(q.x / 0.15); paint *= (0.78 + 0.4 * bHash(vec2(board, 3.0))) * (0.9 + 0.2 * bNoise(vec2(q.x * 60.0, q.y * 3.0)) * near_) * (1.0 - 0.7 * bLine(fract(q.x / 0.15) - 0.5, 0.05)); }
 else if (kind == 5) paint *= 0.82 + 0.36 * bHash(floor(q * 60.0)) * near_ + 0.18 * (1.0 - near_);
 else if (kind == 6) paint *= 0.7 + 0.6 * bNoise(q * 23.0) * bNoise(q * 3.0 + 4.0) + 0.2;
 else if (kind == 8) {
   float row = floor(q.y / 0.28), shift = bHash(vec2(row, 1.0)) * 0.5; vec2 c = vec2(q.x / 0.55 + shift, q.y / 0.28);
+  bRelief -= 0.008*detail*max(bLine(fract(c.x)-0.03,0.04),bLine(fract(c.y)-0.05,0.06));
   paint *= (0.75 + 0.45 * bHash(floor(c))) * (1.0 - 0.5 * max(bLine(fract(c.x) - 0.03, 0.03), bLine(fract(c.y) - 0.05, 0.05)));
 }
 diffuseColor.rgb = paint;`)
+      .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
+vec3 dp0 = dFdx(-vViewPosition), dp1 = dFdy(-vViewPosition);
+vec3 r0 = cross(dp1, normal), r1 = cross(normal, dp0);
+float det = dot(dp0,r0);
+vec3 grad = sign(det) * (dFdx(bRelief)*r0 + dFdy(bRelief)*r1);
+if (abs(det) > 1e-10) normal = normalize(abs(det)*normal - grad);
+vec3 tangentNormal = normalize(vec3(bMap,1.0));
+normal = normalize(bFrame(-vViewPosition,normal,vFace)*tangentNormal);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bRough;')
-      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor * 0.5, vec3(0.09), bGlass); material.specularF90 = mix(0.12, 1.0, bGlass);');
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor * 0.5, vec3(0.055), bGlass); material.specularF90 = mix(0.12, 1.0, bGlass);');
   };
   return m;
 }

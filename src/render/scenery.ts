@@ -6,7 +6,7 @@ import type { CourseData } from '../course/data';
 import { rng } from '../physics/types';
 import type { Assets } from './assets';
 import { skyTurn } from './sun';
-import { GROUND_GLSL, type GroundUniforms } from './ground';
+import { BEACH_GLSL, GROUND_GLSL, type GroundUniforms } from './ground';
 
 /** The Rio Grande through Albuquerque, north to south, as latitude and longitude: the lowest ground across the valley. Cottonwoods line it. */
 const RIVER: readonly [number, number][] = [[35.4, -106.4754], [35.3633, -106.5149], [35.3263, -106.5561], [35.2896, -106.5784], [35.2526, -106.5828], [35.2159, -106.6391], [35.1789, -106.6611], [35.1421, -106.6728], [35.105, -106.6776], [35.0682, -106.6913], [35.0311, -106.7081], [34.9572, -106.6999]];
@@ -48,12 +48,16 @@ export function createHorizon(assets: Assets, uniforms: GroundUniforms, course: 
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, uHeading: { value: skyTurn(course.data) }, uBare: { value: course.data.look?.bareEdge ? 1 : 0 }, uGrassland: { value: course.data.look?.region === 'prairie' ? 1 : 0 }, uCoast: { value: course.data.look?.fescue ? 1 : 0 }, uPinon: { value: course.data.look?.pinon ? 1 : 0 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLie; varying vec4 vLie; varying vec3 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position; vLie = aLie;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; varying vec4 vLie; uniform vec4 uWindow; uniform sampler2D uSky; uniform float uTide, uHeading, uBare, uGrassland, uCoast, uPinon;\n${GROUND_GLSL}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; varying vec4 vLie; uniform vec4 uWindow; uniform sampler2D uSky; uniform float uTide, uHeading, uBare, uGrassland, uCoast, uPinon;\n${GROUND_GLSL}\n${BEACH_GLSL}`)
       .replace('#include <map_fragment>', /* glsl */`
 vec2 p = vLand.xz;
 if (all(greaterThan(p, uWindow.xy)) && all(lessThan(p, uWindow.zw))) discard;
 float r = length(max(max(uWindow.xy - p, p - uWindow.zw), 0.0));
-vec4 n1 = texture2D(uNoise, p / 53.0), n2 = texture2D(uNoise, p / 410.0), n3 = texture2D(uNoise, p / 3300.0), n4 = texture2D(uNoise, p / 9.0);
+vec4 n3 = texture2D(uNoise, mat2(0.93, 0.36, -0.36, 0.93) * p / 3137.0 + vec2(0.19, 0.37));
+vec2 drift = (n3.rg - 0.5) * 680.0;
+vec4 n2 = texture2D(uNoise, mat2(0.67, -0.74, 0.74, 0.67) * (p + drift) / 473.0 + vec2(0.31, 0.63));
+vec2 local = p + drift * 0.44 + (n2.gb - 0.5) * 63.0;
+vec4 n1 = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * local / 59.7), n4 = texture2D(uNoise, (local + (n1.ba - 0.5) * 13.0) / 9.71 + vec2(0.71, 0.23));
 vec3 turf = mix(lin(82., 108., 44.), lin(118., 132., 62.), n1.r);
 vec3 town = mix(lin(150., 134., 106.), lin(108., 112., 80.), smoothstep(0.35, 0.65, n1.g * 0.5 + n2.g * 0.5));
 vec3 mesa = mix(lin(164., 142., 108.), lin(132., 124., 88.), n3.r);
@@ -93,14 +97,14 @@ if (uShore > 0.5) {
   c = mix(turf, pines, smoothstep(30.0, 160.0, r));
   c = mix(c, turf * 0.95, (1.0 - min(vLie.x + vLie.y + vLie.z + vLie.w, 1.0)) * (1.0 - smoothstep(40.0, 200.0, r)));
   c = mix(c, town * 0.9, smoothstep(0.35, 0.65, vLie.w) * 0.6);
-  c = mix(c, lin(206., 190., 156.), smoothstep(0.35, 0.65, vLie.x));
+  c = mix(c, coastalColor(p, vLand.y - uTide, lin(206., 190., 156.)), smoothstep(0.35, 0.65, vLie.x));
 } else if (uCoast * uLinks > 0.5) {
   // The Oregon coast: dark forest of spruce, fir and pine to the hills, dune grass and more golf beside the course, and one long beach.
   vec3 firs = mix(lin(30., 46., 32.), lin(68., 86., 54.), smoothstep(0.3, 0.7, n4.r * 0.6 + n1.g * 0.4)) * (0.82 + 0.36 * n2.g);
   vec3 dune = mix(lin(116., 122., 70.), lin(182., 166., 112.), smoothstep(0.35, 0.65, n1.b * 0.6 + n2.b * 0.4));
   c = mix(dune, firs, smoothstep(50.0, 210.0, r + (n2.r - 0.5) * 160.0)); c = mix(c, dune, smoothstep(0.66, 0.74, n2.b * 0.55 + n3.r * 0.45) * 0.7);
   c = mix(c, firs, smoothstep(0.35, 0.65, vLie.y)); c = mix(c, mix(firs, lin(134., 128., 116.), n4.g), smoothstep(0.35, 0.65, vLie.w) * 0.7);
-  c = mix(c, mix(lin(206., 190., 154.), lin(222., 208., 176.), n1.r), max(smoothstep(0.35, 0.65, vLie.x), smoothstep(5.0, 2.5, vLand.y - uTide) * step(r, 6000.0)));
+  c = mix(c, coastalColor(p, vLand.y - uTide, mix(lin(206., 190., 154.), lin(222., 208., 176.), n1.r)), max(smoothstep(0.35, 0.65, vLie.x), smoothstep(5.0, 2.5, vLand.y - uTide) * step(r, 6000.0)));
 } else if (uCoast > 0.5) {
   // The end of Long Island: oak and pine woods with fields, houses and beach let into them.
   float crown = smoothstep(0.3, 0.7, n4.r * 0.6 + texture2D(uNoise, p / 3.7).g * 0.4);
@@ -109,7 +113,7 @@ if (uShore > 0.5) {
   c = mix(oaks, open, smoothstep(0.56, 0.64, n2.b * 0.55 + n3.r * 0.45) * 0.85);
   c = mix(c, oaks, smoothstep(0.35, 0.65, vLie.y));
   c = mix(c, mix(lin(96., 108., 70.), lin(140., 134., 122.), n4.g), smoothstep(0.35, 0.65, vLie.w));
-  c = mix(c, mix(lin(206., 190., 154.), lin(226., 212., 180.), n1.r), smoothstep(0.35, 0.65, vLie.x));
+  c = mix(c, coastalColor(p, vLand.y - uTide, mix(lin(206., 190., 154.), lin(226., 212., 180.), n1.r)), smoothstep(0.35, 0.65, vLie.x));
 }
 if (uLinks * (1.0 - uCoast) > 0.5) {
   // Fife: small fields of barley, stubble and grass between hedges, dark woods, and slate roofs in the town.
@@ -117,7 +121,7 @@ if (uLinks * (1.0 - uCoast) > 0.5) {
   vec3 crop = pick < 0.3 ? lin(190., 170., 108.) : pick < 0.62 ? lin(98., 122., 58.) : pick < 0.82 ? lin(120., 134., 72.) : lin(140., 118., 88.);
   crop = mix(crop, lin(54., 66., 40.), smoothstep(0.465, 0.485, max(f.x, f.y)) * 0.85);
   vec3 grass = mix(turf, lin(168., 156., 104.), smoothstep(0.35, 0.7, n2.b * 0.6 + n1.g * 0.4) * 0.6);
-  c = mix(grass, mix(lin(206., 190., 154.), lin(222., 208., 176.), n1.r), smoothstep(0.35, 0.65, vLie.x));
+  c = mix(grass, coastalColor(p, vLand.y - uTide, mix(lin(206., 190., 154.), lin(222., 208., 176.), n1.r)), smoothstep(0.35, 0.65, vLie.x));
   c = mix(c, wood * 0.75, smoothstep(0.35, 0.65, vLie.y)); c = mix(c, crop, smoothstep(0.35, 0.65, vLie.z)); c = mix(c, mix(lin(96., 104., 72.), lin(122., 118., 110.), n4.g), smoothstep(0.35, 0.65, vLie.w));
 }
 float up = vLand.y;

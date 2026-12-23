@@ -4,6 +4,7 @@ import {
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 import { GROUND_GLSL, type GroundUniforms } from './ground';
+import { writePatch } from './patchPattern';
 import { MARKS_GLSL } from './marks';
 
 /** One distance band: square patches of ready-made tufts, each planted on whatever prairie lies under it. */
@@ -61,33 +62,35 @@ export class Prairie {
     const g = new InstancedBufferGeometry();
     g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute('aBlade', new BufferAttribute(blade, 4)); g.setAttribute('aKind', new BufferAttribute(kinds, 2)); g.setIndex(new BufferAttribute(new Uint32Array(index), 1));
-    const side = Math.ceil(band.to / patch) * 2 + 3, offsets = new InstancedBufferAttribute(new Float32Array(side * side * 2), 2);
+    const side = Math.ceil(band.to / patch) * 2 + 3, offsets = new InstancedBufferAttribute(new Float32Array(side * side * 4), 4);
     offsets.setUsage(DynamicDrawUsage); g.setAttribute('aPatch', offsets); g.instanceCount = 0; g.boundingSphere = new Sphere(new Vector3(), 1e5);
     const mesh = new Mesh(g, this.material(uniforms, band)); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.layers.set(1);
     this.group.add(mesh); this.rings.push({ band, mesh, offsets, spots: [], lastX: 1e9, lastZ: 1e9 });
   }
 
-  private material(uniforms: GroundUniforms, { from, to, width, levels }: Band): MeshStandardMaterial {
+  private material(uniforms: GroundUniforms, { from, to, patch, width, levels }: Band): MeshStandardMaterial {
     const m = new MeshStandardMaterial({ roughness: 0.9, side: DoubleSide }), close = levels > 2, blur = Math.max(1.5, to * 0.14), f = (v: number) => v.toFixed(4);
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms, { uTime: this.time, uEye: this.eye, uFocus: this.focus, uBodies: this.bodies });
       s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
-attribute vec4 aBlade; attribute vec2 aPatch, aKind;
+attribute vec4 aBlade, aPatch; attribute vec2 aKind;
 uniform sampler2D uHeight; uniform float uTime; uniform vec3 uEye, uFocus; uniform vec4 uBodies[${BODIES}];
 varying vec3 vTint; varying float vUp;
 ${GROUND_GLSL}
 ${close ? MARKS_GLSL : ''}`)
         .replace('#include <beginnormal_vertex>', /* glsl */`
-vec2 spot = aPatch + position.xz, dir = vec2(cos(aBlade.z), sin(aBlade.z)), toEye = uEye.xz - spot;
-float eyeDist = length(toEye), seed = fract(aBlade.z * 7.31 + aBlade.w * 13.7), deep = texture(uFieldB, vec3(fieldUv(spot), 1.0)).a * PRAIRIE_TALL;
+vec2 patchCoord = aPatch.z < 0.0 ? position.zx : position.xz;
+if (aPatch.w < 0.0) patchCoord.x = ${f(patch)} - patchCoord.x;
+vec2 spot = aPatch.xy + mod(patchCoord + abs(aPatch.zw), ${f(patch)}), dir = vec2(cos(aBlade.z), sin(aBlade.z)), toEye = uEye.xz - spot;
+float eyeDist = length(toEye), seed = fract(aBlade.z * 7.31 + aBlade.w * 13.7 + abs(aPatch.z)*0.73 + abs(aPatch.w)*1.17), deep = texture(uFieldB, vec3(fieldUv(spot), 1.0)).a * PRAIRIE_TALL;
 // Bands hand over to each other a tuft at a time.
-float turnOf = fract(dot(position.xz, vec2(17.13, 31.71))) * ${f(blur)};
-float show = step(0.08, deep) * step(eyeDist, ${f(to)} - turnOf) * step(${from ? `${f(from)} - fract(dot(position.xz, vec2(17.13, 31.71))) * ${f(Math.max(1.5, from * 0.14))}` : '0.0'}, eyeDist);
+float turnOf = fract(dot(spot, vec2(17.13, 31.71))) * ${f(blur)};
+float show = step(0.08, deep) * step(eyeDist, ${f(to)} - turnOf) * step(${from ? `${f(from)} - fract(dot(spot, vec2(17.13, 31.71))) * ${f(Math.max(1.5, from * 0.14))}` : '0.0'}, eyeDist);
 ${from > 30 ? `show *= smoothstep(${f(to)}, ${f(to * 0.72)}, eyeDist + turnOf);` : ''}
 vec3 objectNormal = vec3(0.0, 1.0, 0.0); vec2 sweep = vec2(0.0), across = vec2(0.0); float len = 0.0, ground = 0.0, bend = 0.0; vTint = vec3(0.0); vUp = aBlade.y;
 if (show > 0.0) {
 ground = texture2D(uHeight, fieldUv(spot)).r;
-vec4 n1 = texture2D(uNoise, spot / 61.0), n2 = texture2D(uNoise, spot / 11.3 + 0.37), n3 = texture2D(uNoise, spot / 1.9);
+vec4 n1, n2, n3; turfNoise(spot, n1, n2, n3);
 len = deep * (0.7 + 0.6 * n3.r) * aBlade.w * show * (1.0 - 0.75 * uLinks * smoothstep(0.72, 0.95, deep));  // gorse shades out the grass under it
 // Stems part round whoever stands in them, under the eye, and where they would hide the golfer.
 vec2 push = vec2(0.0);
@@ -155,10 +158,10 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.2, 1.05, 0.62) * direc
       for (let i = 0; i < r.spots.length; i += 2) {
         const dx = r.spots[i] + half - eye.x, dz = r.spots[i + 1] + half - eye.z, d = Math.hypot(dx, dz);
         if (!all && d > reach * 2 && dx * lx + dz * lz < d * open - reach) continue;
-        o[n * 2] = r.spots[i]; o[n * 2 + 1] = r.spots[i + 1]; n++;
+        writePatch(o, n++, r.spots[i], r.spots[i + 1], r.band.patch);
       }
       (r.mesh.geometry as InstancedBufferGeometry).instanceCount = n; r.mesh.visible = n > 0;
-      r.offsets.clearUpdateRanges(); if (n) { r.offsets.addUpdateRange(0, n * 2); r.offsets.needsUpdate = true; }
+      r.offsets.clearUpdateRanges(); if (n) { r.offsets.addUpdateRange(0, n * 4); r.offsets.needsUpdate = true; }
     }
   }
   private readonly ahead = new Vector3(); private wide = 0;

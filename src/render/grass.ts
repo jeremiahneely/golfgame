@@ -3,6 +3,7 @@ import {
 } from 'three';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
+import { writePatch } from './patchPattern';
 import { MARKS_GLSL } from './marks';
 import { GROUND_GLSL, type GroundUniforms } from './ground';
 
@@ -48,7 +49,7 @@ export class Grass {
     g.setAttribute('aBlade', new BufferAttribute(blade, 4));
     g.setIndex(new BufferAttribute(new Uint32Array(index), 1));
     const side = Math.ceil(to / PATCH) * 2 + 3, max = side * side;
-    const offsets = new InstancedBufferAttribute(new Float32Array(max * 2), 2);
+    const offsets = new InstancedBufferAttribute(new Float32Array(max * 4), 4);
     offsets.setUsage(DynamicDrawUsage);
     g.setAttribute('aPatch', offsets);
     g.instanceCount = 0;
@@ -64,13 +65,15 @@ export class Grass {
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, uniforms, { uTime: this.time, uEye: this.eye });
       s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
-attribute vec4 aBlade; attribute vec2 aPatch;
+attribute vec4 aBlade; attribute vec4 aPatch;
 uniform sampler2D uHeight; uniform float uTime; uniform vec3 uEye;
 varying vec3 vTint; varying float vUp;
 ${GROUND_GLSL}
 ${MARKS_GLSL}`)
         .replace('#include <beginnormal_vertex>', /* glsl */`
-vec2 root = aPatch + position.xz;
+vec2 patchCoord = aPatch.z < 0.0 ? position.zx : position.xz;
+if (aPatch.w < 0.0) patchCoord.x = 2.0 - patchCoord.x;
+vec2 root = aPatch.xy + mod(patchCoord + abs(aPatch.zw), 2.0);
 float eyeDist = distance(root, uEye.xz);
 Turf turf = turfAt(root);
 vec4 edge = texture2D(uFieldA, fieldUv(root));
@@ -95,7 +98,7 @@ float w = ${width.toFixed(4)} * (0.7 + 0.6 * aBlade.w) * (1.0 - 0.85 * aBlade.y 
 vec3 objectNormal = normalize(vec3(lean.x * 4.0 + dir.x * 0.35, 1.0, lean.y * 4.0 + dir.y * 0.35));
 vUp = aBlade.y;
 // Every tenth blade or so has dried out.
-float seed = fract(aBlade.z * 7.31 + aBlade.w * 13.7);
+float seed = fract(aBlade.z * 7.31 + aBlade.w * 13.7 + abs(aPatch.z) * 0.73 + abs(aPatch.w) * 1.17);
 vTint = turf.color * (0.75 + 0.5 * clump.b) * (0.72 + 0.6 * seed) * mix(vec3(1.0), vec3(1.9, 1.35, 1.1), step(0.92, seed) * (1.0 - 0.92 * turf.short_));
 vTint *= mix(vec3(1.0), mix(vec3(0.86, 1.0, 0.92), vec3(1.14, 1.03, 0.8), fract(seed * 7.7)), 0.8) * napLight(turf.nap, normalize(uEye - vec3(root.x, uEye.y - 1.7, root.y)));
 vUp = mix(vUp, 0.45 + vUp * 0.55, turf.short_);`)
@@ -135,10 +138,10 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.1, 1.15, 0.4) * direct
       for (let i = 0; i < r.spots.length; i += 2) {
         const dx = r.spots[i] + 1 - eye.x, dz = r.spots[i + 1] + 1 - eye.z, d = Math.hypot(dx, dz);
         if (!all && d > 4.5 && dx * lx + dz * lz < d * open - 1.6) continue;
-        o[n * 2] = r.spots[i]; o[n * 2 + 1] = r.spots[i + 1]; n++;
+        writePatch(o, n++, r.spots[i], r.spots[i + 1], PATCH);
       }
       (r.mesh.geometry as InstancedBufferGeometry).instanceCount = n; r.mesh.visible = n > 0;
-      r.offsets.clearUpdateRanges(); if (n) { r.offsets.addUpdateRange(0, n * 2); r.offsets.needsUpdate = true; }
+      r.offsets.clearUpdateRanges(); if (n) { r.offsets.addUpdateRange(0, n * 4); r.offsets.needsUpdate = true; }
     }
   }
   private readonly ahead = new Vector3();
