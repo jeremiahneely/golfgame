@@ -67,7 +67,7 @@ export const SHOT_TYPES: readonly ShotType[] = [
   short('chip', 'Chip', 'Low, lands early and runs', 0.44, 0.75, { face: 0, ball: -1.5, hands: 1 }, (c, l) => c.loft >= 32 && l !== 'sand'),
   short('pitch', 'Pitch', 'Part swing, soft landing', 0.86, 0.85, { face: 5, ball: 0, hands: 0 }, (c, l) => wedge(c) && l !== 'sand'),
   short('flop', 'Flop', 'High and soft, easy to miss', 1, 1.2, { face: 25, ball: 1, hands: 0 }, (c, l) => c.loft >= 50 && l !== 'sand'),
-  short('splash', 'Splash', 'The sand throws the ball out', 1, 1.05, { face: 25, ball: 2, hands: 0 }, (c, l) => c.loft >= 46 && l === 'sand'),
+  short('splash', 'Splash', 'The sand throws the ball out', 1, 1.05, { face: 25, ball: 2, hands: 0 }, (c, l) => c.loft >= 46 && (l === 'sand' || l === 'waste')),
 ];
 export const typeBy = (id: ShotTypeId): ShotType => SHOT_TYPES.find((t) => t.id === id)!;
 
@@ -97,7 +97,8 @@ export function judgeLie(surface: SurfaceId, impact: number, random: () => numbe
       if (r < 0.7) return make('buried', 'Deep in prairie grass', 0.6, 0.32, 0, 2.2);
       return make('buried', 'Tangled in prairie grass', 0.42, 0.22, 0, 2.6);
     }
-    case 'waste': return random() < 0.65 ? make('normal', 'Desert sand, firm', 0.95, 0.8, 0, 1.25) : make('buried', 'Desert, loose and scrubby', 0.8, 0.5, 0, 1.7);
+    // Fine gravel, which gives like sand but lies thinner and gets between club and ball.
+    case 'waste': return random() < (impact > 15 ? 0.35 : 0.65) ? make('normal', 'Desert gravel', 0.92, 0.72, 0, 1.45) : make('buried', 'Desert gravel, sitting down', 0.78, 0.45, -1, 1.85);
     case 'path': return make('clean', 'Cart path', 0.98, 0.9, 0, 1.15);
     case 'sand':
       return impact > 15 && random() < 0.6
@@ -177,7 +178,8 @@ function sole(lie: Lie): [suits: number, slack: number] {
   switch (lie.surface) {
     case 'sand': return lie.quality === 'clean' ? [19, 15] : [3, 12];
     case 'rough': case 'native': case 'prairie': case 'straw': return lie.quality === 'buried' ? [7, 13] : [12, 15];
-    case 'waste': case 'path': return [3, 11];
+    case 'waste': return lie.quality === 'buried' ? [7, 13] : [14, 14];
+    case 'path': return [3, 11];
     default: return [8, 12];
   }
 }
@@ -219,11 +221,11 @@ function touch(plan: ShotPlan, setup: Setup, ex: Execution): { speed: number; la
   // A sole that digs hits it fat and short. One that skids catches it thin: low, hot and with little spin.
   let head = WEDGE_SPEED * plan.type.speed * Math.max(0.03, plan.power + ex.power) * plan.player.speed * d.through * (thin ? 1 + miss * 0.4 : 1 - miss * 2);
   let normal: number, along: number, launch: number;
-  if (lie.surface === 'sand') {
+  if (lie.surface === 'sand' || (lie.surface === 'waste' && plan.type.id === 'splash')) {
     // The club never touches the ball: it goes in behind, and a cushion of sand carries the ball out. More sand is softer and spins less.
-    const cushion = Math.max(0.35, 1 + 0.13 * setup.ball - 0.008 * setup.face), stuck = lie.quality === 'clean' ? 0 : Math.max(0, d.sit);
+    const dug = lie.quality === 'plugged' || lie.quality === 'buried', cushion = Math.max(0.35, 1 + 0.13 * setup.ball - 0.008 * setup.face), stuck = dug ? Math.max(0, d.sit) : 0;
     head *= (0.86 - 0.2 * cushion) * (1 - 0.35 * Math.min(1, stuck)) * (1 - 0.011 * Math.max(0, d.loft - 45));
-    launch = d.loft * 0.78 - 4 * cushion; normal = head; along = head * Math.max(0.05, 0.42 - 0.2 * cushion) * (lie.quality === 'clean' ? 1 : 0.4);
+    launch = d.loft * 0.78 - 4 * cushion; normal = head; along = head * Math.max(0.05, 0.42 - 0.2 * cushion) * (dug ? 0.4 : 1);
   } else {
     const across = (d.loft + d.descent) * RAD; normal = head * Math.cos(across) * SPRING;
     const stick = 0.364 * head * Math.sin(across), slip = d.grip * normal; along = (stick ** -4 + slip ** -4) ** -0.25;

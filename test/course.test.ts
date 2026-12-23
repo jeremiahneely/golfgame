@@ -49,7 +49,7 @@ describe('Dam 9, 6th', () => {
     }
   });
   it('has water both sides', () => {
-    expect(hit('9i', course.tees[0], -10).sim.mode).toBe('water');
-    expect(hit('gw', course.tees[0], 14).sim.mode).toBe('water');
+    expect(hit('pw', course.tees[0], -11).sim.mode).toBe('water');
+    expect(hit('pw', course.tees[0], 15).sim.mode).toBe('water');
   });
 });

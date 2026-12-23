@@ -112,6 +112,17 @@ The panel is `Hud.setup` with the stance picture in `src/game/stancePicture.ts`,
 
 `src/actors/finesse.ts` moves the golfer for these four shots; full swings stay in `strokes.ts`. The putting grip, `PUTT_GRIP` in `grip.ts`, was solved offline against the putter's flat-fronted grip.
 
+## How the ground takes a ball
+
+`SURFACES` in `src/physics/ball.ts` says how each kind of ground bounces, grabs and slows a ball.
+
+- **Fairways** are watered turf: a full drive runs about 10 yards on level ground at sea level, more in thin mountain air, and side slopes hold the ball.
+- **Rough** takes speed off at every bounce and stops a rolling ball within a couple of paces.
+- **Desert** (`waste`) is very fine gravel, hardly better than a bunker: a drive runs 2 or 3 yards. Lies in it cost about what sand does, the splash shot works from it, and strokes gained counts it as sand.
+- **Links turf** runs on and on. Only a course whose region is `links` has it, and that is the Old Course alone; new courses should leave it so.
+
+These numbers are tuned by feel and by how well fairways hold drives, not measured. `test/surfaces.test.ts` guards them.
+
 ## Marks on the course
 
 `src/course/wear.ts` keeps divots, pitch marks, craters, footprints and wheel ruts for a round. It is what the ball and the cart feel: a ball in a divot or rut has a worse lie, and a rut turns a putt. `src/render/marks.ts` draws the marks near the camera into a height and colour map that the ground and grass shaders read. `src/game/scars.ts` decides what makes a mark. Walking near a pitch mark on a green repairs it.

@@ -64,8 +64,8 @@ describe('ball flight', () => {
 
   it('runs out with a long iron and stops with a wedge', () => {
     const long = strike(137, 11, 4836), short = strike(102, 24.2, 9304);
-    expect(long.total - long.carry).toBeGreaterThan(6);
-    expect(short.total - short.carry).toBeLessThan(6);
+    expect(long.total - long.carry).toBeGreaterThan(4);
+    expect(short.total - short.carry).toBeLessThan(2);
   });
 });
 
