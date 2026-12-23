@@ -9,7 +9,7 @@ let told = (Math.random() * 60) | 0;
 const mph = (v: number): string => `${Math.round(v / MPH)} mph`;
 
 /** What the player reads when it ends. Each fits how they went, and none comes round again until the rest have. */
-const TAUNTS: Record<Exclude<CrashKind, 'ball'> | 'swam', readonly ((v: string) => string)[]> = {
+const TAUNTS: Record<Exclude<CrashKind, 'ball' | 'run' | 'club'> | 'swam', readonly ((v: string) => string)[]> = {
   hit: [
     (v) => `The tree has been there for decades. You hit it at ${v}.`,
     (v) => `${v}, zero swerve. Even your slice has better steering.`,
@@ -45,13 +45,14 @@ const TAUNTS: Record<Exclude<CrashKind, 'ball'> | 'swam', readonly ((v: string) 
     () => 'Out of the cart and into the pond. At least you were consistent.',
   ],
 };
-export function taunt(c: Crash): string { return pick(TAUNTS[c.swam && c.kind !== 'sink' ? 'swam' : c.kind === 'ball' ? 'hit' : c.kind], told++)(mph(c.speed)); }
+export function taunt(c: Crash): string { return pick(TAUNTS[c.swam && c.kind !== 'sink' ? 'swam' : c.kind === 'ball' || c.kind === 'run' || c.kind === 'club' ? 'hit' : c.kind], told++)(mph(c.speed)); }
 
 const CAUSE: Record<CrashKind, (v: string) => string> = {
   hit: (v) => `Drove a golf cart into something solid at ${v}.`, roll: (v) => `Rolled a golf cart at ${v}.`,
   fall: () => 'Launched a golf cart and forgot about the coming down.', sink: () => 'Took a golf cart for a swim.', ball: (v) => `Stopped a golf ball doing ${v}.`,
+  run: (v) => `Run over by a golf cart doing ${v}.`, club: () => 'Hit with a golf club.',
 };
-export const cause = (c: Crash): string => CAUSE[c.kind](mph(c.speed));
+export const cause = (c: Crash): string => (c.mercy && ['hit', 'roll', 'fall'].includes(c.kind) ? `Two golf carts met at ${mph(c.speed)}.` : CAUSE[c.kind](mph(c.speed)));
 
 /** What the pro shop says as it hands over the keys to cart number `n`. The first replacement is 1. */
 const SHOP = [

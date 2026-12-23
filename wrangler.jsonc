@@ -1,9 +1,12 @@
 {
-  // Static site only: no Worker script, so every request is a free static asset request.
+  // The game is a static site, and those requests are free. Only /api runs a script: the rooms where friends play together.
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "veeter-golf",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }]
 }

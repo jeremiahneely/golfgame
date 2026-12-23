@@ -1,0 +1,74 @@
+/** What the game and the room server say to each other. worker/ is the other end. */
+
+/** Raised whenever an old copy of the game could no longer play with a new one. */
+export const VERSION = 1;
+/** A foursome. */
+export const SEATS = 4;
+/** Letters and numbers that nobody mixes up when a code is read out. */
+export const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CODE = 5;
+/** Milliseconds a player can be out of touch before the others stop waiting for them. */
+export const GRACE = 60_000;
+export const NAME = 14;
+
+export const tidyCode = (s: string): string => s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE);
+export const tidyName = (s: string): string => s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME);
+
+/** What is played. Whoever opened the room chooses it. Every game works out the same wind and pins from the same `seed`. */
+export interface Setup { course: string; part: 'all' | 'front' | 'back'; tee: string; day: string; seed: number; pars: number[] }
+/** How far somebody has got with the hole in play, so that a dropped connection costs nothing. */
+export interface Place { hole: number; strokes: number; x: number; z: number; left: number }
+export interface Member {
+  seat: number; name: string;
+  /** Which of the golfer profiles they play as. */
+  golfer: string;
+  /** Connected at the moment. */
+  here: boolean;
+  /** Being waited for: connected, or only just lost. */
+  counts: boolean;
+  /** A number for each hole finished. Null for a hole played before they joined. */
+  scores: (number | null)[];
+  /** Holes that were picked up rather than finished, by their place in the round. */
+  picked: number[];
+  place: Place | null;
+}
+export interface View { code: string; phase: 'lobby' | 'play' | 'done'; host: number; setup: Setup | null; hole: number; members: Member[];
+  /** Goes up each time a round starts, so nobody mistakes a new one for the last. */
+  round: number }
+
+/** One player hurting another. `v` is metres a second and `vx, vz` the way it was going. */
+export interface Blow { to: number; what: 'ball' | 'cart' | 'club' | 'ram'; vx: number; vz: number; v: number }
+
+export type Up =
+  | { k: 'join'; version: number; token: string; name: string; golfer: string }
+  | { k: 'setup'; setup: Setup } | { k: 'start' } | { k: 'me'; name: string; golfer: string }
+  | { k: 'place'; place: Place } | { k: 'score'; hole: number; strokes: number; picked: boolean }
+  /** Stops waiting for somebody who has not finished the hole. */
+  | { k: 'without'; seat: number; hole: number }
+  | ({ k: 'blow' } & Blow) | { k: 'leave' };
+export type Refusal = 'missing' | 'full' | 'version' | 'moved' | 'bad';
+export type Down = { k: 'view'; you: number; view: View } | { k: 'no'; why: Refusal } | ({ k: 'blow'; from: number } & Blow);
+
+/** What somebody does when they pick up: twice par, the usual limit among friends. */
+export const pickedUp = (par: number): number => par * 2;
+/** Strokes over par on the holes a player has a score for. */
+export const standing = (m: Member, pars: readonly number[]): number => m.scores.reduce((n: number, s, i) => n + (s === null ? 0 : s - pars[i]), 0);
+
+/**
+ * Movement goes many times a second, so it skips the room's bookkeeping: an `s`, then this as JSON. The server only adds the sender's seat.
+ * `t` is the sender's own clock in milliseconds.
+ */
+export interface Move {
+  t: number;
+  /** What the golfer is doing, and for how many seconds. */
+  a: 'foot' | 'address' | 'swing' | 'ride' | 'fall' | 'rise' | 'swipe'; n: number;
+  /** x, y, z, the way they face, and speed. */
+  p: [number, number, number, number, number];
+  /** Over a ball: club, its ball, heading in degrees, how far back the club goes, and a short shot's setup. */
+  s?: { c: string; b: [number, number, number]; h: number; r: number; u?: [string, number, number, number] };
+  /** The cart: where it is, how it lies, how far its wheels have turned and which way they point. Left out while it stands still. */
+  c?: [number, number, number, number, number, number, number, number, number];
+  /** Their ball: place and speed. Null when it is in the cup or lost. */
+  b?: [number, number, number, number, number, number] | null;
+  /** The way they were thrown, in metres a second, when they fall. */
+  f?: [number, number, number];
+}

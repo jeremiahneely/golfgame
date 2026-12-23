@@ -3,6 +3,7 @@ import { AXLE_FRONT, AXLE_REAR, TRACK, WHEEL, type Cart } from '../actors/cart';
 import type { Golfer } from '../actors/golfer';
 import type { Ragdoll } from '../actors/ragdoll';
 import type { Course } from '../course/course';
+import { CLOUT, SWIPE } from '../people/acts';
 import { severity, type CrashKind } from '../physics/injury';
 import type { SurfaceId } from '../physics/types';
 import type { CameraRig } from './camera';
@@ -29,7 +30,11 @@ export function tipping(speed: number, pull: number, slope: number): number {
   return Math.min(1.45, (Math.abs(pull) * smooth(10 - 14 * s, 17 - 20 * s, speed)) / (21.5 * Math.max(0.12, 1 - s / 0.6)) + (speed > 2 ? smooth(0.5, 0.85, slope) * 1.3 : 0));
 }
 /** How a crash went, for whoever has to describe it. `bad` is 1 or more when nobody could have lived. */
-export interface Crash { kind: CrashKind; bad: number; speed: number; swam: boolean }
+export interface Crash { kind: CrashKind; bad: number; speed: number; swam: boolean;
+  /** Somebody else's doing, which never kills. */
+  mercy: boolean }
+/** Something solid that gets about. `met` hears how hard the cart ran into it and which way that pushes it. */
+export interface Solid { x: number; z: number; r: number; vx?: number; vz?: number; met?: (speed: number, x: number, z: number) => void }
 export type CartState = 'fine' | 'over' | 'gone';
 
 /**
@@ -73,14 +78,22 @@ export class Explorer {
   private readonly round: Surroundings;
   /** The cart while nobody is in control of it, and afterwards where it came to rest. */
   private wreck: Wreck | null = null;
-  private crash: { kind: CrashKind; bad: number; speed: number; t: number; aboard: boolean; body: Ragdoll | null; stage: 'fall' | 'rise' | 'dead'; hold: number;
+  private crash: { kind: CrashKind; bad: number; speed: number; t: number; aboard: boolean; mercy: boolean; body: Ragdoll | null; stage: 'fall' | 'rise' | 'dead'; hold: number;
     /** How far round the eye still has to go to see past the cart. */
     swing: number } | null = null;
   private fume = 0;
   /** True while a wrecked cart has to stay where it lies, because the golfer is only away for a while. */
   leave = false;
   /** Other machines about, which neither the golfer nor the cart can go through. */
-  others: () => readonly { x: number; z: number; r: number }[] = () => [];
+  others: () => readonly Solid[] = () => [];
+  /** Which of several carts this is, so that friends do not park on top of each other. */
+  slot = 0;
+  /** The club has come round in front of the golfer, who faces `yaw`. */
+  onSwipe: ((yaw: number) => void) | null = null;
+  /** Seconds since the golfer began swinging at something, or null. */
+  swiping: number | null = null;
+  /** How the golfer was last thrown, in metres a second. */
+  readonly thrown = new Vector3();
   private readonly frame = new Matrix4();
   private settled = false;
 
@@ -111,7 +124,7 @@ export class Explorer {
 
   /** Takes over a golfer who is standing at `x, z` facing `yaw`, with the camera looking along `view`. */
   start(x: number, y: number, z: number, yaw: number, view: number): void {
-    this.at.x = x; this.at.z = z; this.at.y = this.course.stand(x, z, y); this.yaw = yaw; this.speed = 0; this.mode = 'foot'; this.orbit = view; this.tilt = 0.14; this.idleLook = 9; this.reach = 4;
+    this.at.x = x; this.at.z = z; this.at.y = this.course.stand(x, z, y); this.yaw = yaw; this.speed = 0; this.mode = 'foot'; this.swiping = null; this.orbit = view; this.tilt = 0.14; this.idleLook = 9; this.reach = 4;
   }
 
   /** Where the golfer and the cart are, to come back to later. */
@@ -138,13 +151,13 @@ export class Explorer {
     w.w.addScaledVector(fore, spin[0]).addScaledVector(up, spin[1]).addScaledVector(side, spin[2]); w.onHit = (v, at, push, solid) => this.knock(v, at, push, solid);
     this.cart.bodywork.position.y = 0; this.cart.bodywork.rotation.set(0, 0, 0); c.tip = c.tipV = c.sway = c.dive = c.lift = 0; this.squeal = 0;
     if (this.mode !== 'cart') return;
-    this.mode = 'crash'; this.stopping = false; this.crash = { kind, bad: kind === 'fall' ? 0 : severity(kind, speed), speed, t: 0, aboard: true, body: null, stage: 'fall', hold: 0, swing: kind === 'sink' ? 0 : this.clearSide() };
+    this.mode = 'crash'; this.stopping = false; this.crash = { kind, bad: kind === 'fall' ? 0 : severity(kind, speed), speed, t: 0, aboard: true, mercy: this.blameless > 0, body: null, stage: 'fall', hold: 0, swing: kind === 'sink' ? 0 : this.clearSide() };
     this.onCrash?.(kind); if (kind === 'hit' || kind === 'roll') this.throwOut(kind === 'hit' ? 1 : 0.8);
   }
-  /** Somebody's ball has found the golfer, who goes down. `vx, vz` is the way it was going. */
-  struck(vx: number, vz: number, bad: number): void {
-    if (this.mode !== 'foot' || this.crash) return; const v = Math.hypot(vx, vz) || 1, dir = new Vector3(vx / v, 0, vz / v);
-    this.mode = 'crash'; this.crash = { kind: 'ball', bad, speed: v, t: 0, aboard: false, body: this.golfer.fling(this.round, dir.clone().multiplyScalar(1.7).setY(1.9), new Vector3().crossVectors(UP, dir).multiplyScalar(1.9)), stage: 'fall', hold: 0, swing: this.clearSide() }; this.onCrash?.('ball');
+  /** Somebody's ball, cart or club has found the golfer, who goes down. `vx, vz` is the way it was going. */
+  struck(vx: number, vz: number, bad: number, kind: 'ball' | 'run' | 'club' = 'ball'): void {
+    if (this.mode !== 'foot' || this.crash) return; const v = Math.hypot(vx, vz) || 1, dir = new Vector3(vx / v, 0, vz / v), far = kind === 'ball' ? 1.7 : kind === 'club' ? 2.3 : Math.max(2, Math.min(9, v * 0.6)); this.thrown.copy(dir).multiplyScalar(far).setY(kind === 'run' ? 1.9 + v * 0.1 : 1.9); this.swiping = null; this.yaw = Math.atan2(-dir.x, -dir.z);
+    this.mode = 'crash'; this.crash = { kind, bad, speed: v, t: 0, aboard: false, mercy: true, body: this.golfer.fling(this.round, this.thrown.clone(), new Vector3().crossVectors(UP, dir).multiplyScalar(kind === 'run' ? 2.6 : 1.9)), stage: 'fall', hold: 0, swing: this.clearSide() }; this.onCrash?.(kind);
   }
   /** Which way to swing the eye round for a view of a crash from the side, away from trees. */
   private clearSide(): number {
@@ -157,7 +170,7 @@ export class Explorer {
     const fast = Math.hypot(w.v.x, w.v.z), fore = new Vector3(0, 0, 1).applyQuaternion(w.turn), v = new Vector3(w.v.x * keep, Math.max(0, w.v.y) + 1.6 + fast * 0.13, w.v.z * keep);
     // Out over the bonnet, or off the side it is falling toward.
     const spin = new Vector3().crossVectors(UP, v).normalize().multiplyScalar(2 + fast * 0.22); if (k.kind === 'roll') { const roll = w.w.dot(fore), off = new Vector3().crossVectors(UP, fore).multiplyScalar(-Math.sign(roll)); v.addScaledVector(off, 1.6); spin.addScaledVector(fore, roll * 0.8); }
-    k.aboard = false; k.body = this.golfer.fling(this.round, v, spin);
+    k.aboard = false; this.thrown.copy(v); this.yaw = Math.atan2(-v.x, -v.z); k.body = this.golfer.fling(this.round, v, spin);
     // Once clear of the seat, nobody ends up inside or underneath the cart.
     const body = k.body, at = new Vector3(), box = new Matrix4(); body.clear = (q, r) => {
       if (body.time < 0.45) return; at.copy(q).applyMatrix4(box.copy(this.cart.group.matrixWorld).invert()); const x = 0.62 + r - Math.abs(at.x), y = 1 + r - at.y, z = 1.25 + r - Math.abs(at.z); if (x < 0 || z < 0 || y < 0 || at.y < -r) return;
@@ -233,8 +246,8 @@ export class Explorer {
   private settle(swim: boolean): void {
     const k = this.crash!, b = k.body, wet = swim ? !!this.wreck?.under : b!.swam;
     // The ground is one thing. A tree on the way there is another.
-    if (b) k.bad = Math.max(k.bad, k.kind === 'ball' ? 0 : severity('hit', b.struck) * 0.95); k.aboard = false;
-    if (this.onDown?.({ kind: k.kind, bad: k.bad, speed: k.speed, swam: wet })) { k.stage = 'dead'; if (!b) { k.body = this.golfer.fling(this.round, new Vector3(0, 1, 0), new Vector3()); } return; }
+    if (b) k.bad = Math.max(k.bad, k.kind === 'ball' || k.kind === 'club' ? 0 : severity('hit', b.struck) * 0.95); k.aboard = false;
+    if (this.onDown?.({ kind: k.kind, bad: k.bad, speed: k.speed, swam: wet, mercy: k.mercy })) { k.stage = 'dead'; if (!b) { k.body = this.golfer.fling(this.round, new Vector3(0, 1, 0), new Vector3()); } return; }
     const from = b ? b.hips : new Vector3(this.car.x, 0, this.car.z), to = this.dry(from.x, from.z, 0.5) && !wet && b && Math.hypot(from.x - this.car.x, from.z - this.car.z) > 1.9 ? { x: from.x, z: from.z } : this.ashore(from.x, from.z);
     const face = b ? b.p[12] : from, dx = to.x - face.x, dz = to.z - face.z; this.yaw = wet ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
     this.at.x = to.x; this.at.z = to.z; this.at.y = this.course.stand(to.x, to.z, b && !wet ? b.hips.y : this.car.y + 2); k.stage = 'rise';
@@ -258,10 +271,10 @@ export class Explorer {
   park(spot: Spot, aim: number, near = 6.5): void {
     if (this.leave) return;
     const c = this.course, fx = Math.sin(aim), fz = -Math.cos(aim);
-    for (let r = near; r < 60; r += 1.5) for (const side of [1, -1]) for (const back of [0.5, 2, -1.5, 4]) {
+    for (let r = near + this.slot * 3.2; r < 60; r += 1.5) for (const side of [1, -1]) for (const back of [0.5, 2, -1.5, 4]) {
       const x = spot.x - fz * side * r - fx * back, z = spot.z + fx * side * r - fz * back, s = c.surface(x, z);
       if (s === 'green' || s === 'sand' || s === 'tee' || s === 'fringe' || (s === 'prairie' && r < 25) || !this.dry(x, z, 2.5) || c.structures.near(x, z)) continue;
-      if (Math.hypot(x - c.pin.x, z - c.pin.z) < 9 || c.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.trunkRadius + 2)) continue;
+      if (Math.hypot(x - c.pin.x, z - c.pin.z) < 9 || c.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.trunkRadius + 2) || this.others().some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 2.4)) continue;
       if (Math.abs(c.height(x + 1, z) - c.height(x - 1, z)) > 0.5 || Math.abs(c.height(x, z + 1) - c.height(x, z - 1)) > 0.5) continue;
       if (this.car.dead) this.fresh(); this.wreck = null;
       Object.assign(this.car, { x, y: c.height(x, z), z, yaw: Math.PI - aim + side * 0.35, vx: 0, vz: 0, vy: 0, air: 0, tip: 0, tipV: 0, steer: 0.25 * side, sway: 0, dive: 0, lift: 0 });
@@ -276,7 +289,7 @@ export class Explorer {
     if (blocking || Math.hypot(dx, dz) > limit || ['green', 'fringe', 'sand'].includes(this.course.surface(this.car.x, this.car.z))) this.park(spot, aim, this.course.surface(spot.x, spot.z) === 'green' ? 12 : 6.5);
   }
 
-  enter(): void { if (!this.nearCart || this.golfer.busy || this.cartState !== 'fine') return; this.mode = 'cart'; this.stopping = false; this.idleLook = 9; this.car.vx = this.car.vz = 0; }
+  enter(): void { if (!this.nearCart || this.golfer.busy || this.swiping !== null || this.cartState !== 'fine') return; this.mode = 'cart'; this.stopping = false; this.idleLook = 9; this.car.vx = this.car.vz = 0; }
   private stopping = false;
   /** True once a cart asked to stop has slowed enough to step out of. */
   get stopped(): boolean { return this.stopping && this.mode === 'cart' && this.cartSpeed <= 1.5; }
@@ -332,7 +345,7 @@ export class Explorer {
         const ox = px - t.x, oz = pz - t.z, d = Math.hypot(ox, oz) || 1, r = t.trunkRadius + 0.62;
         if (d < r) { nx += (ox / d) * (r - d); nz += (oz / d) * (r - d); if (this.hitSomething(ox / d, oz / d, 0.35, t.trunkRadius > 0)) return; }
       }
-      for (const o of this.others()) { const ox = px - o.x, oz = pz - o.z, d = Math.hypot(ox, oz) || 1, r = o.r + 0.6; if (d < r) { nx += (ox / d) * (r - d); nz += (oz / d) * (r - d); if (this.hitSomething(ox / d, oz / d)) return; } }
+      for (const o of this.others()) { const ox = px - o.x, oz = pz - o.z, d = Math.hypot(ox, oz) || 1, r = o.r + 0.6; if (d < r) { nx += (ox / d) * (r - d); nz += (oz / d) * (r - d); if (this.hitSomething(ox / d, oz / d, 0.35, true, o)) return; } }
       const body = { x: px, y: c.y, z: pz }, wall = this.clear(body, 0.62); if (wall) { nx += body.x - px; nz += body.z - pz; if (this.hitSomething(wall.x, wall.z)) return; }
       // The edge of the property turns the cart back without hurting it.
       if (g.outOfBounds(px, pz)) { nx = c.x; nz = c.z; c.vx *= -0.2; c.vz *= -0.2; }
@@ -370,8 +383,10 @@ export class Explorer {
   }
   private wading = false;
   /** True when it was hard enough to end the drive. */
-  private hitSomething(nx: number, nz: number, bounce = 0.35, hard = true): boolean {
-    const c = this.car, into = -(c.vx * nx + c.vz * nz); if (into <= 0) return false;
+  private hitSomething(nx: number, nz: number, bounce = 0.35, hard = true, o: Solid | null = null): boolean {
+    const c = this.car, into = -((c.vx - (o?.vx ?? 0)) * nx + (c.vz - (o?.vz ?? 0)) * nz); if (into <= 0) return false;
+    // Two carts share a blow between them.
+    if (o?.met) { if (into > 0.6) o.met(into, -nx, -nz); this.blameless = 1; if (hard && into > 8) { c.vx += nx * into * 0.55; c.vz += nz * into * 0.55; } else bounce = -0.35; }
     if (hard && into > 8) { this.idleCart(0.001); this.lose('hit', into); return true; }
     if (hard && into > 3 && c.bumped < 0) {
       const at = new Vector3(-nx, 0, -nz).applyQuaternion(this.cart.group.quaternion.clone().invert()), push = at.clone().negate(); at.multiplyScalar(at.z * at.z > 0.4 ? 1.2 : 0.6).setY(0.55);
@@ -381,6 +396,22 @@ export class Explorer {
     if (into > 0.8 && c.bumped < 0) { this.onBump?.(into); c.diveV += into * 0.3; c.bumped = 0.4; }
     return false;
   }
+
+  /** Seconds in which any crash is put down to somebody else's cart. */
+  private blameless = 0;
+  /** Another cart has run into this one at `speed`, pushing it along `x, z`. A parked one is shoved, or sent rolling. */
+  rammed(speed: number, x: number, z: number): void {
+    const c = this.car; if (this.wreck || c.dead || this.crash) return; this.blameless = 1; c.vx += x * speed * 0.65; c.vz += z * speed * 0.65;
+    if (speed > 8 || (this.mode !== 'cart' && speed > 5)) { this.idleCart(0.001); this.lose('hit', speed); return; }
+    const at = new Vector3(-x, 0, -z).applyQuaternion(this.cart.group.quaternion.clone().invert()), push = at.clone().negate(); at.multiplyScalar(at.z * at.z > 0.4 ? 1.2 : 0.6).setY(0.55); this.settled = false;
+    if (speed > 3) { this.hurtCart(wear(speed)); this.cart.dent(at, push, (speed - 2) * 0.02); } this.onBump?.(speed); c.swayV += speed * 0.25;
+  }
+  /** Swings the club at whatever is in front. False when the golfer cannot just now. */
+  swipe(): boolean { if (this.mode !== 'foot' || this.crash || this.swiping !== null) return false; this.swiping = 0; return true; }
+  /** The cart and how it is posed, for friends to see. */
+  get machine(): { place: Matrix4; roll: number; steer: number } { return { place: this.cart.group.matrixWorld, roll: this.car.roll, steer: this.car.steer }; }
+  /** How long the golfer has been down, or on the way up again. Null when they are neither. */
+  get down(): { up: boolean; time: number; aboard: boolean } | null { const k = this.crash; return k && { up: k.stage === 'rise', time: k.stage === 'rise' ? k.hold : k.t, aboard: k.aboard }; }
 
   /** Rests the four wheels on the ground. */
   private idleCart(dt: number): void {
@@ -445,7 +476,7 @@ export class Explorer {
   rest(dt: number): void { this.idleCart(dt); }
 
   update(dt: number, i: Steering): void {
-    this.vapour(dt); if (this.crash) { this.suffer(dt); this.look(dt, i); return; }
+    this.vapour(dt); this.blameless -= dt; if (this.crash) { this.suffer(dt); this.look(dt, i); return; }
     const locked = this.golfer.busy && this.mode === 'cart';
     if (this.mode === 'cart') {
       this.rollCart(dt, locked ? 0 : i.ahead, locked ? 0 : i.right); if (this.crash) { this.suffer(0.001); this.look(dt, i); return; } this.idleCart(dt);
@@ -453,7 +484,11 @@ export class Explorer {
       this.golfer.drive(dt, this.frame.copy(this.cart.bodywork.matrixWorld), this.car.steer, this.car.sway * 0.8, this.speed);
     } else {
       this.idleCart(dt); this.walk(dt, i);
-      this.golfer.move(dt, this.at.x, this.at.z, this.yaw, { speed: this.speed, lean: this.lean, bank: this.bank }, this.club);
+      const s = { speed: this.speed, lean: this.lean, bank: this.bank }, was = this.swiping;
+      if (was === null) this.golfer.move(dt, this.at.x, this.at.z, this.yaw, s, this.club);
+      else {
+        const t = this.swiping = was + dt; this.golfer.swipe(dt, this.at.x, this.at.z, this.yaw, s, this.club ?? '7i', t); if (was < CLOUT && t >= CLOUT) this.onSwipe?.(this.yaw); if (t > SWIPE) this.swiping = null;
+      }
     }
     this.look(dt, i);
   }

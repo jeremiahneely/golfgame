@@ -43,4 +43,11 @@ export function lookFor(seed: number): Look {
   };
 }
 /** Sixteen tee sheets' worth of regulars. Far golfers read their colours from a table with a row for each. */
-export const CAST: readonly Look[] = Array.from({ length: 40 }, (_, i) => lookFor(i + 1));
+export const REGULARS = 40;
+/** Friends who play online, one look for each seat. Their shirts tell them apart from across a fairway, and `CREW_COLOURS` marks them everywhere else. */
+export const CREW_COLOURS = [0xff5a33, 0x3f9ae0, 0xf2c230, 0x9a6be0] as const;
+const CREW: readonly Look[] = ([['cap', 0xf3f1e9, 0x2a3140, 1, 0x6a4a33], ['bucket', 0xf3f1e9, 0xe9e5da, 3, 0x3b2a20], ['straw', 0xdcc48c, 0x1f2024, 0, 0xe6cf9e], ['cap', 0x26262a, 0xc9b58e, 4, 0x2a2320]] as const).map(([hat, hatColour, trousers, pattern, hair], i) => ({
+  name: `Player ${i + 1}`, woman: false, tall: 1, belly: 0, skin: SKIN[[1, 3, 0, 5][i]], hair, beard: i === 2 ? 0.7 : 0, hat, hatColour, glasses: i === 1 || i === 3, shirt: CREW_COLOURS[i], trim: 0xf6f4ee, pattern, sleeve: null, trousers, plaid: false, shoes: 0xffffff,
+}));
+/** The regulars, then the crew from `REGULARS` on. */
+export const CAST: readonly Look[] = [...Array.from({ length: REGULARS }, (_, i) => lookFor(i + 1)), ...CREW];

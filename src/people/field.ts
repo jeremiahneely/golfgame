@@ -3,7 +3,8 @@ import type { Hole } from '../course/hole';
 import { rangeLine } from '../course/practice';
 import { BALL_RADIUS } from '../physics/types';
 import { FALL, JOG, RISE, WALK, isStroke, type Act, type Stroke } from './acts';
-import { CAST, type Look } from './look';
+import { CAST, REGULARS, type Look } from './look';
+import type { Short } from '../actors/finesse';
 import { walkable, way, type Spot } from './way';
 
 /** Where and how the player is, as far as the others care. */
@@ -40,6 +41,10 @@ export class Person {
   path: Spot[] = []; pace = WALK; face: number | null = null; wait = 0; stuck = 0;
   /** The stroke being played. `to` is where the ball will come down and `rest` where it will stop. */
   stroke: { kind: Stroke; ball: { x: number; y: number; z: number }; heading: number; hit: number; end: number; shot: Omit<Shot, 'x' | 'y' | 'z' | 't' | 'by'> } | null = null;
+  /** How hard a friend was thrown when they fell. */
+  thrown: [number, number, number] | null = null;
+  /** Which club a friend is really using, for `stroke`. */
+  exact: { id: string; loft: number; length: number; short?: Short } | null = null;
   /** Something that has got in the way of the game. */
   over: { what: 'fall' | 'lie' | 'rise' | 'rant' | 'duck' | 'wave' | 'dodge'; t: number; until: number; dx: number; dz: number } | null = null;
   /** The bay or green they are practising at. */
@@ -47,12 +52,13 @@ export class Person {
   /** Seconds before a ball is sent back at whoever hit into them. */
   revenge = -1;
   readonly look: Look;
-  constructor(readonly who: number, readonly group: Group) { this.look = CAST[who]; }
+  constructor(readonly who: number, readonly group: Group, name?: string) { this.look = name ? { ...CAST[who], name } : CAST[who]; }
   get power(): number { return (this.look.woman ? 0.78 : 0.96) - 0.12 * this.look.belly; }
 }
 export class Group {
   readonly people: Person[] = [];
-  phase: 'walk' | 'tee' | 'play' | 'practice' = 'walk';
+  /** `friends` are real people, whose own games decide what they do. */
+  phase: 'walk' | 'tee' | 'play' | 'practice' | 'friends' = 'walk';
   turn = 0; putting: Person | null = null; wait = 0;
   /** From 0, furious, to 1. */
   mood = 1;
@@ -76,13 +82,15 @@ export class Field {
 
   get people(): Person[] { return this.groups.flatMap((g) => g.people); }
   clear(): void { this.groups = []; this.shots.length = 0; }
+  /** Has the course to itself but for the friends in the group that comes back, which starts empty. */
+  befriend(): Group { this.clear(); const g = new Group(this.course, 0); g.phase = 'friends'; this.groups.push(g); return g; }
 
   // --------------------------------------------------------------- who is out
 
   /** Fills the course around the hole the player starts on, or only the practice ground. `most` is how many people the device can take. */
   populate(hole: number | null, most: number, keep = false): void {
     const stay = keep ? this.groups.filter((g) => g.phase === 'practice') : [], known = new Set(stay.flatMap((g) => g.people.map((p) => p.who)));
-    this.clear(); this.groups.push(...stay); const n = this.course.holes.length, free = CAST.map((_, i) => i).filter((i) => !known.has(i)).sort(() => this.random() - 0.5); let left = Math.min(most, CAST.length);
+    this.clear(); this.groups.push(...stay); const n = this.course.holes.length, free = Array.from({ length: REGULARS }, (_, i) => i).filter((i) => !known.has(i)).sort(() => this.random() - 0.5); let left = Math.min(most, REGULARS);
     if (!stay.length) this.practise(free, Math.min(left, hole === null ? 6 : most < 10 ? 2 : 4)); left -= this.people.length; if (hole === null) return;
     const here = this.course.holes.findIndex((h) => h.number === hole), taken = new Set<number>();
     for (const [step, how] of [[0, 0.5 + 0.35 * this.random()], [-1, 0.72 + 0.24 * this.random()], [1, 0.7 * this.random()], [-2, 0.6], [2, 0.6 * this.random()], [4, 0.4], [-4, 0.5], [6, 0.3], [-6, 0.6]] as const) {
@@ -144,7 +152,7 @@ export class Field {
   update(dt: number, you: You): void {
     this.now += dt; this.asked = 1;
     for (const g of this.groups) {
-      let near = Infinity; for (const p of g.people) near = Math.min(near, gap(p, you));
+      if (g.phase === 'friends') continue; let near = Infinity; for (const p of g.people) near = Math.min(near, gap(p, you));
       const quick = g.phase === 'practice' ? 1 : near > 260 ? 3 : near > 190 ? 2 : 1;
       for (let k = 0; k < quick; k++) {
         if (g.aside !== null) this.standAside(g, dt, you); else if (g.phase === 'practice') g.people.forEach((p) => this.rehearse(p, dt)); else if (g.phase === 'play') this.playHole(g, dt, you); else this.teeOff(g, dt, you);
@@ -268,7 +276,7 @@ export class Field {
   /** The group ahead of a ball that the player could reach from here, if there is one. */
   ahead(you: Spot, hole: number, heading: number, reach: number): Group | null {
     let best: Group | null = null, near = Infinity;
-    for (const g of this.groups) if (g.phase !== 'practice' && g.aside === null && g.hole.number === hole && !(g.phase === 'walk')) for (const p of g.people) { const [on, off] = along(you, heading, p); if (on > 4 && on < reach + 22 && Math.abs(off) < 16 + on * 0.12 && on < near) { near = on; best = g; } }
+    for (const g of this.groups) if (g.phase !== 'practice' && g.phase !== 'friends' && g.aside === null && g.hole.number === hole && !(g.phase === 'walk')) for (const p of g.people) { const [on, off] = along(you, heading, p); if (on > 4 && on < reach + 22 && Math.abs(off) < 16 + on * 0.12 && on < near) { near = on; best = g; } }
     return best;
   }
   /** Asks to be let through. */
@@ -297,6 +305,11 @@ export class Field {
   meet(a: { x: number; y: number; z: number }, b: { x: number; y: number; z: number }, v: { x: number; y: number; z: number }): { who: Person; x: number; y: number; z: number; speed: number; hard: boolean } | null {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = dx * dx + dz * dz, speed = Math.hypot(v.x, v.y, v.z); if (speed < 2.5) return null;
     for (const p of this.people) {
+      if (p.group.phase === 'friends') {
+        // A cart roof keeps the ball off whoever is under it. Their own game says what a hit does to them.
+        if (p.act === 'fall') continue; const roof = p.act === 'ride', k = l > 1e-9 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l)) : 0, x = a.x + dx * k, y = a.y + dy * k, z = a.z + dz * k, up = y - p.y;
+        if (Math.hypot(x - p.x, z - p.z) < (roof ? 1 : 0.3) && up > -0.1 && up < (roof ? 2.1 : 1.84)) { if (!roof) this.onNews({ kind: 'ow', by: p }); return { who: p, x, y, z, speed, hard: speed > 11 && !roof }; } continue;
+      }
       if (p.over && p.over.what !== 'rant' && p.over.what !== 'wave' && p.over.what !== 'duck') continue;
       const k = l > 1e-9 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / l)) : 0, x = a.x + dx * k, y = a.y + dy * k, z = a.z + dz * k, d = Math.hypot(x - p.x, z - p.z), up = y - p.y;
       if (d < 0.3 && up > -0.1 && up < 1.84 * p.look.tall) {
@@ -315,6 +328,12 @@ export class Field {
 
   /** Knocks somebody off their feet, the way `vx, vz` was going. */
   knock(p: Person, vx: number, vz: number): void { p.stroke = null; p.path = []; p.revenge = -1; p.yaw = Math.atan2(-vx, -vz); p.over = { what: 'fall', t: 0, until: FALL, dx: vx, dz: vz }; }
+  /** Whoever is nearest in front of a club swung from `at`, facing `yaw`. */
+  within(at: Spot, yaw: number, reach = 2, wide = 1.15): Person | null {
+    let best: Person | null = null, near = reach; for (const p of this.people) { const d = gap(at, p); if (d < near && p.act !== 'fall' && p.act !== 'ride' && Math.abs(turnTo(yaw, Math.atan2(p.x - at.x, p.z - at.z))) < wide) { near = d; best = p; } } return best;
+  }
+  /** One of the regulars has been hit with a club. They will not forget it. */
+  clout(p: Person, vx: number, vz: number): void { p.group.mood = 0; this.knock(p, vx, vz); this.onNews({ kind: 'ow', by: p }); for (const q of p.group.people) if (q !== p && gap(p, q) < 14 && !q.over) this.act(q, 'rant', 2.6 + this.random()); }
   private act(p: Person, what: 'rant' | 'duck' | 'wave', until: number): void { if (p.stroke) return; p.over = { what, t: 0, until, dx: 0, dz: 0 }; }
   /** How far a fall carries somebody backward, from the poses. */
   tumble = 1.2;
