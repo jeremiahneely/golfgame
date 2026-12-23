@@ -127,7 +127,8 @@ export interface CourseData {
   /** Green speed on an ordinary day, in feet on the stimpmeter. */
   stimp?: number;
   /** x, z, height, crown radius, which list in `species`. */
-  trees: [number, number, number, number, number][];
+  /** x, z, height, crown radius, species list, and for a tree that leans the direction it leans in, in radians from +x toward -z. */
+  trees: [number, number, number, number, number, number?][];
   /** Desert shrubs seen from the air: x, z, radius. */
   shrubs?: [number, number, number][];
   /** x, z, base, length, width, angle, height. */

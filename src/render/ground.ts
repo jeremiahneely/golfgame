@@ -135,7 +135,7 @@ function distantShade(course: Course, sun: Vector3): Uint8Array {
   const h = course.heights, out = new Uint8Array(h.nx * h.nz), flat = Math.hypot(sun.x, sun.z), cot = flat / sun.y, ax = -sun.x / flat, az = -sun.z / flat;
   for (const t of course.trees) {
     const s = TREE_SPECS[t.variant], r = s.canopyRadius * t.scale * t.spread, low = s.canopyBottom * t.scale, high = s.height * t.scale;
-    const at = ((low + high) / 2) * cot, long = Math.hypot(r, ((high - low) / 2) * cot), cx = t.x + ax * at, cz = t.z + az * at, reach = long * 1.15;
+    const at = ((low + high) / 2) * cot, long = Math.hypot(r, ((high - low) / 2) * cot), off = (s.lean ?? 0) * t.scale * t.spread, cx = t.x + Math.cos(t.rotation) * off + ax * at, cz = t.z - Math.sin(t.rotation) * off + az * at, reach = long * 1.15;
     const x0 = Math.max(0, Math.floor((cx - reach - h.minX) / h.cell)), x1 = Math.min(h.nx - 1, Math.ceil((cx + reach - h.minX) / h.cell));
     const z0 = Math.max(0, Math.floor((cz - reach - h.minZ) / h.cell)), z1 = Math.min(h.nz - 1, Math.ceil((cz + reach - h.minZ) / h.cell));
     for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {

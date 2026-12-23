@@ -1,7 +1,7 @@
 /**
  * Grows tree skeletons with EZ-Tree (MIT, Daniel Greenheck) for tools/bake-foliage.py,
  * which hangs photographed leaves on them. Run: npm run assets:trees
- * A third argument names the set to grow: high-desert (the default) or georgia.
+ * A third argument names the set to grow: high-desert (the default), georgia or cottonwood.
  */
 import { build } from 'esbuild';
 import { mkdtemp, writeFile, copyFile } from 'node:fs/promises';
@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
+import { COTTONWOODS, grow } from './cottonwoods.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const src = join(root, 'node_modules/@dgreenheck/ez-tree/src/lib');
@@ -75,7 +76,7 @@ const SETS = { 'high-desert': [
   } },
   { ...shrub('dogwood', 77, 6), base: 'Ash Medium', kind: 'azalea', tweak(t) { t.leaves.count = 9; t.branch.start[1] = 0.25; } },
   shrub('azalea-pink', 5, 2), shrub('azalea-magenta', 6, 2), shrub('azalea-white', 9, 2),
-] };
+], cottonwood: COTTONWOODS.map((v) => ({ ...v, kind: 'cottonwood' })) };
 const VARIANTS = SETS[set];
 
 const chunks = []; let offset = 0; const meta = [];
@@ -88,11 +89,15 @@ function push(typed) {
 }
 
 for (const v of VARIANTS) {
-  const tree = new Tree();
-  tree.options.copy(TreePreset[v.base]);
-  tree.options.seed = v.seed;
-  v.tweak(tree.options);
-  tree.generate();
+  let tree;
+  if (v.grow) tree = grow(v.grow);
+  else {
+    tree = new Tree();
+    tree.options.copy(TreePreset[v.base]);
+    tree.options.seed = v.seed;
+    v.tweak(tree.options);
+    tree.generate();
+  }
   const parts = {};
   tree.leavesMesh.geometry.computeBoundingBox(); tree.branchesMesh.geometry.computeBoundingBox();
   const scale = v.height / tree.leavesMesh.geometry.boundingBox.max.y;
