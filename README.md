@@ -91,7 +91,7 @@ Every clubhouse has a door you can walk through, and the courses with a halfway 
 - **The cooler** in the cart holds eight things, opened with the food button at the top of the screen or `B`. It is lost with a sunk or wrecked cart.
 - **Sharing.** `src/game/fare.ts` keeps all of it: `state` is plain data and is saved with the round, `tipsy` is how drunk somebody looks from 0 to 1, and `Sip.id` is what they have in hand. The clock never stops for a menu.
 
-Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
+Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge, and the university names the Lobo Grill at UNM Championship. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
 
 ### The drinks cart
 
@@ -111,7 +111,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes | Ropes, stands at the last hole | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, Paako Ridge | A few dozen people, one small stand | A local sports channel |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, Little Miami | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
