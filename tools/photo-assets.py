@@ -14,6 +14,7 @@ CACHE = Path(sys.argv[1] if len(sys.argv) > 1 else '/tmp/polyhaven')
 OUT = Path(__file__).resolve().parent.parent / 'public/assets'
 SITE = 'https://dl.polyhaven.org/file/ph-assets/'
 SKY = 'kloofendal_48d_partly_cloudy_puresky'
+CLEAR_SKY = 'kloofendal_43d_clear_puresky'       # for courses with look.balloons
 SUN_AZIMUTH, SUN_ELEVATION = 214, 38           # must match src/render/sun.ts
 
 
@@ -48,8 +49,8 @@ def read_hdr(path):
     return out[..., :3] * np.exp2(out[..., 3:].astype(np.float32) - 136)
 
 
-def sky():
-    a = read_hdr(fetch(f'HDRIs/hdr/8k/{SKY}_8k.hdr'))
+def sky(slug=SKY, size='8k', sizes=((8192, 'sky-hd.webp'), (6144, 'sky.webp')), grade=0):
+    a = read_hdr(fetch(f'HDRIs/hdr/{size}/{slug}_{size}.hdr'))
     h, w = a.shape[:2]
     y, x = np.unravel_index(nd.gaussian_filter(a.sum(2), 6).argmax(), (h, w))
     photographed = 1 - y / h
@@ -58,9 +59,11 @@ def sky():
     print('sun elevation', 90 * photographed, 'drawn at', SUN_ELEVATION)
     a = np.roll(a, int(w * SUN_AZIMUTH / 360) - x, 1)
     a *= .4 / np.median(a[h // 4:])
+    if grade:  # the deep blue of dry air a mile up, where the photograph was taken low and hazy
+        light = a.mean(-1, keepdims=True); grade = grade * np.clip(.3 + 2.4 * (1 - np.arange(h) / h), 0, 1)[:, None, None]; a = np.maximum(light + (a - light) * (1 + grade), light * .12) * np.concatenate([1 - .4 * grade, 1 - .05 * grade, 1 + .2 * grade], -1)
     # The game draws its own sun, so soften the one in the photograph.
     a = np.minimum(a, 14)
-    for width, name in ((8192, 'sky-hd.webp'), (6144, 'sky.webp')):
+    for width, name in sizes:
         rows = width // 4
         v = 1 - (np.arange(rows) + .5) / rows                 # texture rows spend more on the horizon
         at = np.clip((1 - v ** (2 * squeeze)) * h - .5, 0, h - 1)
@@ -87,6 +90,7 @@ def detail(slug, name, sigma, contrast, saturation):
 
 
 sky()
+sky(CLEAR_SKY, '4k', ((4096, 'sky-clear.webp'),), grade=.75)
 detail('gravelly_sand', 'sand.webp', 60, .8, .3)
 Image.fromarray(np.uint8(texture('park_sand', 'nor_gl') * 255)).save(OUT / 'sand-normal.webp', quality=88)
 detail('withered_grass', 'dry.webp', 140, .8, .5)

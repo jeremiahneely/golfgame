@@ -100,7 +100,7 @@ export class Drinks {
   private readonly stalls = new Map<number | null, Stall>(); private readonly crew: Crew; private readonly colour: number; private readonly sun: Vector3; private holes = 1; private due = -1;
 
   constructor(private readonly course: Course, make: (l: Look) => Golfer) {
-    const house = houseOf(course.data.id); this.colour = parseInt((house?.decor.awning ?? '#355441').slice(1), 16); this.bar = cartBar(course.data.id); this.sun = sunDirection(course.data.heading); this.crew = new Crew(make, this.group);
+    const house = houseOf(course.data.id); this.colour = parseInt((house?.decor.awning ?? '#355441').slice(1), 16); this.bar = cartBar(course.data.id); this.sun = sunDirection(course.data); this.crew = new Crew(make, this.group);
     this.own = new Trolley(course, (Math.random() * 16) | 0, Math.random); this.own.onTell = (t) => this.onTell(t);
   }
   /** Whoever drives the player's own cart. */
