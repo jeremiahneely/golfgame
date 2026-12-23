@@ -5,7 +5,7 @@ import type { Cart } from '../actors/cart';
 import type { Course } from '../course/course';
 import type { Hole } from '../course/hole';
 import { BallSim, type BallEvent } from '../physics/ball';
-import { CLUBS, PUTTER, SETUP_RANGE, deliver, judgeLie, riskOf, typeBy, type Execution, type Lie, type Setup } from '../physics/shot';
+import { CLUBS, PUTTER, SETUP_RANGE, judgeLie, riskOf, typeBy, type Execution, type Lie, type Setup } from '../physics/shot';
 import { WORST_BALL, WORST_FRIEND, add, healed, hurt, left, level, nameOf, piled, severity, worsened, type Injury } from '../physics/injury';
 import { playerBy } from '../physics/player';
 import { BALL_RADIUS, FOOT, YARD, airDensity, rng, type Conditions, type SurfaceId } from '../physics/types';
@@ -848,12 +848,7 @@ export class Game {
     const ex: Execution = putt
       ? { power: natural.power + (long / planned) * 0.8, face: natural.face + side * 2.2, path: 0, strike: 1 - Math.min(0.12, Math.abs(hurry) * 0.05) }
       : { power: natural.power + long * 0.75, face: natural.face + side * 5.5 * care, path: natural.path + side * 2.5, strike: natural.strike - Math.min(0.16, Math.abs(hurry) * 0.06 * care + Math.max(0, r.length - 1.02) * 0.4) };
-    const notes: string[] = [];
-    if (long > 0.03) notes.push('longer than planned'); else if (long < -0.03) notes.push('shorter than planned');
-    if (Math.abs(side) > 0.12) notes.push(putt ? (side > 0 ? 'pushed' : 'pulled') : side > 0 ? 'face open' : 'face shut');
-    if (short && ex.strike < 0.95) notes.push(deliver(this.decision.club, this.lie, short).sit > 0 ? 'caught a little thin' : 'a little fat');
-    if (hurry < -0.2) notes.push('rushed'); else if (hurry > 0.2) notes.push('decelerated');
-    this.comment = notes.length ? `Swing: ${notes.join(', ')}.` : 'Good swing.';
+    this.comment = '';
     this.pending = this.birdieJuice(ex, natural); this.whiff = !putt && this.random() < airshot(this.fare.state); this.swung = 0; this.reach = putt ? Math.min(1, r.length) * this.puttSwing() : short ? Math.min(1, r.length) : fullness(r.length); this.state = 'strike'; this.hud.show(); this.hud.hideToast();
     this.view.guide.group.visible = false;
   }
@@ -891,7 +886,7 @@ export class Game {
     const p = this.ball.pos, worth = (e: Execution, seed: number): number => { const o = this.caddie.simulate(this.decision, p, this.lie, e, this.cond, seed); return o.mode === 'holed' ? 0 : o.mode === 'water' || o.mode === 'ob' ? expectedStrokes('rough', this.playing(p)) + 1 : expectedStrokes(this.course.surface(o.end.x, o.end.z), this.playing(o.end)); };
     let best = ex, seed = (this.random() * 1e9) | 0; const plain = worth(ex, seed); let least = plain;
     for (let k = 0; k < 4; k++) { const own = 0.25 + 0.75 * this.random(), n = this.caddie.naturalError(this.decision, p, this.lie, this.random, 0.55), e: Execution = { power: (ex.power - natural.power) * own + n.power, face: (ex.face - natural.face) * own + n.face, path: (ex.path - natural.path) * own + n.path, strike: (ex.strike - natural.strike) * own + n.strike }, s = (this.random() * 1e9) | 0, v = worth(e, s); if (v < least) { least = v; best = e; seed = s; } }
-    this.fate = seed; if (plain - least > 0.22) this.comment += ' Birdie juice did the rest.'; return best;
+    this.fate = seed; if (plain - least > 0.22) this.comment = 'Birdie juice did the rest.'; return best;
   }
   /** All that swing, and nothing in the way of it. */
   private missed(): void {
