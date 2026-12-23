@@ -1,3 +1,4 @@
+import { clearSpot } from './drops';
 import { Vector3 } from 'three';
 import { Golfer, type Short } from '../actors/golfer';
 import type { Cart } from '../actors/cart';
@@ -1245,7 +1246,7 @@ export class Game {
     const mode = this.ball.mode;
     if (mode === 'holed') { this.showScore(); return; }
     if (mode === 'water' || mode === 'ob') { this.showPenalty(mode); return; }
-    if (this.lie.surface === 'prairie' && this.lie.quality === 'buried') { this.showUnplayable(); return; }
+    if ((this.lie.surface === 'prairie' && this.lie.quality === 'buried') || (this.lie.surface === 'rock' && this.course.shore)) { this.showUnplayable(); return; }
     this.goToBall();
   }
   private goToBall(): void {
@@ -1275,18 +1276,9 @@ export class Game {
     return this.shotStart;
   }
 
-  /** The first mown ground going straight back from the hole, or beside the ball within two club lengths, which is allowed to be no nearer. */
-  private clearSpot(): { by: Spot | null; back: Spot | null } {
-    const c = this.course, b = this.ball.pos, pin = c.pin, d = Math.hypot(b.x - pin.x, b.z - pin.z) || 1, ux = (b.x - pin.x) / d, uz = (b.z - pin.z) / d;
-    const good = (x: number, z: number) => ['rough', 'fairway', 'native', 'tee'].includes(c.surface(x, z)) && !c.outOfBounds(x, z) && c.fields.water.bilinear(x, z) < -1 && !c.structures.near(x, z) && !c.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.trunkRadius + 0.6);
-    let by: Spot | null = null, back: Spot | null = null;
-    for (let r = 0.4; r <= 2.3 && !by; r += 0.3) for (let a = 0; a < 24; a++) { const x = b.x + Math.cos((a / 24) * 2 * Math.PI) * r, z = b.z + Math.sin((a / 24) * 2 * Math.PI) * r; if (good(x, z) && Math.hypot(x - pin.x, z - pin.z) >= d) { by = { x, z }; break; } }
-    for (let r = 1; r < 160 && !back; r += 0.5) if (good(b.x + ux * r, b.z + uz * r)) back = { x: b.x + ux * r, z: b.z + uz * r };
-    return { by, back };
-  }
-  /** Deep in tall grass: hack it out, or pay a stroke for a better place. */
+  /** Deep in tall grass, or down on the rocks: hack it out, or pay a stroke for a better place. */
   private showUnplayable(): void {
-    const s = this.shotStart, pin = this.course.pin, yd = (p: Spot) => Math.round(Math.hypot(pin.x - p.x, pin.z - p.z) / YARD), { by, back } = this.clearSpot(), cost = `playing stroke ${this.taken + 2}`;
+    const s = this.shotStart, pin = this.course.pin, yd = (p: Spot) => Math.round(Math.hypot(pin.x - p.x, pin.z - p.z) / YARD), { by, back } = clearSpot(this.course, this.ball.pos), cost = `playing stroke ${this.taken + 2}`;
     const drop = (p: Spot, surface: SurfaceId) => {
       this.hud.close(); this.strokes++; this.penalised(p, surface);
       this.ball = new BallSim(this.course, this.cond); this.ball.place(p.x, p.z, p.y); this.lie = { ...judgeLie(surface, 0, () => 0.6), ...(surface === 'tee' ? {} : { label: `Dropped in the ${SURFACE_NAMES[surface]}` }) }; this.goToBall();

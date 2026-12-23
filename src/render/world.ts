@@ -20,7 +20,7 @@ import { Debris } from './debris';
 import { Marks } from './marks';
 import { Prairie, type Body } from './prairie';
 import { createReeds } from './reeds';
-import { createRocks } from './rocks';
+import { createCliffs } from './cliffs';
 import { createBars } from './bars';
 import { Balloons } from './balloons';
 import { createBuildings } from './buildings';
@@ -107,7 +107,7 @@ export class WorldView {
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag());
     this.debris = new Debris(course, 700);
     this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms, q.compact), q.terrain); this.scene.add(this.terrain.group);
-    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course), createBars(course), createRocks(course));
+    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
     this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
     this.grass = new Grass(course, this.uniforms, q.grass); this.prairie = new Prairie(course, this.uniforms, q.grass);
     this.water = new Water(course, this.uniforms, rippleNormals(), this.sun, q.mirror);
@@ -200,7 +200,7 @@ export class WorldView {
   /** Frees everything on the graphics card. The textures every course shares are uploaded again by the next view. */
   dispose(): void {
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) m.dispose(); } });
-    for (const t of [...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex)]) t.dispose();
+    for (const t of [...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {})]) t.dispose();
     this.marks.dispose(); this.post.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss();
   }
 

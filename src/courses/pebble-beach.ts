@@ -2,7 +2,7 @@ import { Group } from 'three';
 import type { Course } from '../course/course';
 import { Kit } from './kit';
 
-const STONE = [0x776e5f, 0x6b6355, 0x80766a, 0x62594c], CAP = 0x958d7c, TIMBER = 0x6e5f4c, PILE = 0x3f372d, RAIL = 0xd8d4c8;
+const STONE = [0x494238, 0x423c33, 0x51493f, 0x3a352d, 0x575044], CAP = 0x665f52, JOINT = 0x24211c, TIMBER = 0x6e5f4c, PILE = 0x3f372d, RAIL = 0xd8d4c8;
 
 /**
  * What only Pebble Beach has: the stone sea wall that holds up the left side of the 18th, and the pier below the Beach and Tennis Club.
@@ -33,12 +33,16 @@ function seaWall(kit: Kit, course: Course): void {
   for (let pass = 0; pass < 3; pass++) for (let i = 1; i < edge.length - 1; i++) for (const k of ['x', 'z', 'top'] as const) edge[i][k] = (edge[i - 1][k] + 2 * edge[i][k] + edge[i + 1][k]) / 4;
   for (let i = 1; i < edge.length; i++) {
     const a = edge[i - 1], b = edge[i]; if (Math.hypot(b.x - a.x, b.z - a.z) > 30) continue;
-    const courses = 9, foot = tide - 0.8;
-    for (let row = 0; row < courses; row++) {
-      const u = row / courses, v = (row + 1) / courses, lean = (k: number) => 0.7 * (1 - k);
-      const P = (p: typeof a, k: number) => [p.x + p.nx * lean(k), foot + (p.top - foot) * k, p.z + p.nz * lean(k)];
-      kit.faces([[P(a, u), P(b, u), P(b, v), P(a, v)]], STONE[Math.floor(Math.abs(Math.sin(i * 12.9 + row * 78.2)) * 977) % STONE.length]);
-      kit.faces([[P(b, u), P(a, u), P(a, v), P(b, v)]], STONE[Math.floor(Math.abs(Math.sin(i * 12.9 + row * 78.2)) * 977) % STONE.length]);
+    const courses = 10, long = 4, foot = tide - 0.8;
+    // Squared stones a metre long, each course set half a stone over from the last, some standing proud of their neighbours.
+    const shade = (n: number) => Math.abs(Math.sin(n * 12.9898) * 43758.5) % 1, k = (n: number) => Math.max(0, Math.min(1, n));
+    const back = (p: typeof a, up: number) => [p.x + p.nx * (0.7 * (1 - up) - 0.06), foot + (p.top - foot) * up, p.z + p.nz * (0.7 * (1 - up) - 0.06)];
+    kit.faces([[back(a, 0), back(b, 0), back(b, 1), back(a, 1)], [back(b, 0), back(a, 0), back(a, 1), back(b, 1)]], JOINT);
+    for (let row = 0; row < courses; row++) for (let q = 0; q <= long; q++) {
+      const u = row / courses, v = (row + 1) / courses, from = k((q - (row & 1 ? 0.5 : 0)) / long), to = k((q + 1 - (row & 1 ? 0.5 : 0)) / long); if (to - from < 1e-6) continue;
+      const pick = shade(i * 41 + row * 7 + q), out = 0.13 * shade(pick * 91);
+      const P = (t: number, up: number) => { const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, ox = a.nx + (b.nx - a.nx) * t, oz = a.nz + (b.nz - a.nz) * t, top = a.top + (b.top - a.top) * t, lean = 0.7 * (1 - up) + out; return [x + ox * lean, foot + (top - foot) * up, z + oz * lean]; };
+      kit.faces([[P(from, u), P(to, u), P(to, v), P(from, v)], [P(to, u), P(from, u), P(from, v), P(to, v)]], STONE[Math.floor(pick * STONE.length)]);
     }
     const lip = (p: typeof a, out: number, up: number) => [p.x + p.nx * out, p.top + up, p.z + p.nz * out];
     kit.faces([[lip(a, 0.25, 0.14), lip(b, 0.25, 0.14), lip(b, -0.45, 0.14), lip(a, -0.45, 0.14)], [lip(a, -0.45, 0.14), lip(b, -0.45, 0.14), lip(b, 0.25, 0.14), lip(a, 0.25, 0.14)]], CAP);

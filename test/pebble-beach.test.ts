@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import menu from '../src/menu/menu-data.json';
+import { clearSpot } from '../src/game/drops';
 import { COURSES, loadCourse } from './helpers';
 
 describe.runIf(COURSES.includes('pebble-beach'))('Pebble Beach', () => {
@@ -25,5 +26,18 @@ describe.runIf(COURSES.includes('pebble-beach'))('Pebble Beach', () => {
     course.play(8);
     const line = Array.from({ length: 400 }, (_, i) => course.hole.toward(course.hole.tee('middle'), i));
     expect(line.some((p) => course.surface(p.x, p.z) === 'water' || course.surface(p.x, p.z) === 'waste')).toBe(true);
+  });
+
+  it('has rocks standing out of the sea that a ball can come to rest on, and a way back up from them', () => {
+    course.play(8); const reefs: { x: number; z: number }[] = [];
+    for (let x = -330; x <= 180; x += 3) for (let z = 330; z <= 840; z += 3) if (course.fields.water.bilinear(x, z) > 0 && course.surface(x, z) === 'rock') reefs.push({ x, z });
+    expect(reefs.length).toBeGreaterThan(100);
+    for (const r of reefs) expect(course.height(r.x, r.z)).toBeGreaterThan(course.data.sea!);
+    const drop = clearSpot(course, { x: 31, z: 548 }).back!;
+    expect(course.crag(drop.x, drop.z)).toBe(0); expect(Math.hypot(drop.x - course.pin.x, drop.z - course.pin.z)).toBeGreaterThan(138);
+  });
+
+  it('leaves every tee, fairway and green as surveyed, clear of the rock', () => {
+    for (const h of course.holes) for (const p of [...h.tees, h.centre]) expect(course.crag(p.x, p.z), `hole ${h.number}`).toBe(0);
   });
 });

@@ -259,8 +259,10 @@ The 2026 championship course on Long Island: eighteen holes, the range, a puttin
 All 18 holes and the range, from USGS 1 m elevation (California), 2017 to 2020 lidar for the trees, 2021 NAIP aerial photos and OpenStreetMap. It is the first course on an ocean.
 
 - `tools/courses/pebble_beach_survey.py` keeps the surveyed land and invents the seabed, because lidar does not see under water. `tools/courses/pebble-beach-shore.json` outlines the beaches.
-- The sea is a penalty area. Cliffs and boulders play as `rock`, with a random bounce. The beaches play as desert sand.
-- The sea wall along the 18th and the pier are built in `src/courses/pebble-beach.ts`, the boulders in `src/render/rocks.ts`, and the cypresses and pines by `tools/bake-cypress.py`.
+- The sea is a penalty area. Cliffs, ledges and reefs play as `rock`, with a random bounce, and a ball on them can be dropped back on grass for a stroke. The beaches play as desert sand.
+- The sea wall along the 18th and the pier are built in `src/courses/pebble-beach.ts`, and the cypresses and pines by `tools/bake-cypress.py`.
+- The survey smooths rock away, so `src/course/coast.ts` carves broken beds, reefs and stacks into the ground when the course loads: the ball, the surf and the picture all meet the same shape. `src/render/cliffs.ts` draws the rock finely over it, pushed out into buttresses, and lets the ordinary ground down out of sight behind. The brush on the cliffs is in `src/render/scrub.ts`.
+- The rock was matched to photographs of the 6th to 9th and the 18th: dark ribbed shale at the foot, ochre soil above, scrub over the brow. Where each reef lies is invented.
 - The fairways roll like any other course, not like St Andrews.
 - Inferred: the depth of the sea, the height and stone of the wall, the boulders, the buildings' look, the pins and the green speed (10.5). The name of the tournament is made up.
 

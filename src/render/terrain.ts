@@ -1,5 +1,7 @@
 import { BufferAttribute, BufferGeometry, Frustum, Group, Matrix4, Mesh, Sphere, Vector3, type MeshStandardMaterial, type PerspectiveCamera } from 'three';
 import type { Course } from '../course/course';
+import { smoothstep } from '../course/shapes';
+import { LET_DOWN } from './cliffs';
 
 /** Smallest tile, in metres. A big course has larger ones, so that it takes no more draw calls. */
 const TILE = 48, MOST = 420;
@@ -44,7 +46,7 @@ export class Terrain {
       const x = tile.x + (u * w) / (cols - 3), z = tile.z + (v * d) / (rows - 3);
       c.groundGradient(x, z, g);
       const l = 127 / Math.hypot(g.x, 1, g.z);
-      pos[k] = x; pos[k + 1] = c.ground(x, z) - (skirt ? SKIRT : 0); pos[k + 2] = z;
+      pos[k] = x; pos[k + 1] = c.ground(x, z) - (skirt ? SKIRT : 0) - (c.shore ? LET_DOWN * Math.hypot(g.x, 1, g.z) * smoothstep(0.45, 0.95, c.crag(x, z)) : 0); pos[k + 2] = z;
       nor[n] = -g.x * l; nor[n + 1] = l; nor[n + 2] = -g.z * l;
     }
     const index = new (total > 65535 ? Uint32Array : Uint16Array)(((cols - 1) * (rows - 1) - bent.length + bent.length * SPLIT * SPLIT) * 6); let k = 0;
