@@ -106,7 +106,7 @@ describe('Tapatio tee survey audit', () => {
   it('opens an ordinary full shot from all four tees on 4, 7, 9 and the other corrected holes',()=>{
     const conditions={windX:0,windZ:0,stimp:10,firmness:.5,airDensity:airDensity(c.data.elevation,22)};
     const cad=new Caddie(c,conditions,SCRATCH),lie=judgeLie('tee',0,()=>.5);
-    for(const n of [4,7,9,12,13,17]) {
+    for(const n of [4,7,9,12,13,17,18]) {
       c.play(n);
       for(const t of c.hole.tees){
         const sim=new BallSim(c,conditions);sim.place(t.x,t.z);
