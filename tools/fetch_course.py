@@ -540,6 +540,7 @@ data = dict(
     grid=dict(x=EXTENT[0], z=EXTENT[2], nx=len(xs), nz=len(zs), cell=CELL_, scale=HEIGHT),
     horizon=dict(rings=RINGS, spokes=SPOKES, r0=R0, r1=R1, x=cx, z=cz, scale=.1),
     cover=dict(x=EXTENT[0], z=EXTENT[2], nx=kx.shape[1], nz=kx.shape[0], cell=COVER),
+     **({'dryRough': loops('dryRough')} if 'dryRough' in added else {}),
     greens=out_shapes('green'), fairways=out_shapes('fairway'), bunkers=out_shapes('bunker'), tees=out_shapes('tee'),
     practice=practice(COURSE['practice']), water=ponds, washes=washes, straw=loops('straw'), waste=loops('waste'), paths=paths, buildings=buildings, decks=decks, trees=trees, town=town, **({'shrubs': shrubs} if shrubs else {}),
     **({'mini': mini(COURSE['mini'])} if 'mini' in COURSE else {}),
