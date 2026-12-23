@@ -23,6 +23,8 @@ export class CameraRig {
   want(x: number, up: number, z: number, look: { x: number; y: number; z: number }, fov: number): void {
     this.wantAt.set(x, this.floor(x, z) + up, z); this.wantLook.set(look.x, look.y, look.z); this.wantFov = fov;
   }
+  /** Puts the eye exactly here, whatever the ground does below, for a camera on a wire or a tower. */
+  put(x: number, y: number, z: number, look: { x: number; y: number; z: number }, fov: number): void { this.wantAt.set(x, y, z); this.wantLook.set(look.x, look.y, look.z); this.wantFov = fov; }
   /** Jump straight to the next wanted view instead of easing to it. */
   cut(): void { this.jump = true; }
   private jump = true;

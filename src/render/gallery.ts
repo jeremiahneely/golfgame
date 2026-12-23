@@ -15,7 +15,7 @@ import type { TourEvent } from '../tour/events';
 import type { Quality } from './graphics';
 
 /** How many spectators are drawn at once at each picture level, and how many of them, the closest, with a finer figure. */
-const LEVELS: Record<Quality, { most: number; near: number }> = { low: { most: 220, near: 8 }, medium: { most: 520, near: 14 }, high: { most: 900, near: 30 }, ultra: { most: 1500, near: 50 } };
+const LEVELS: Record<Quality, { most: number; near: number }> = { low: { most: 200, near: 8 }, medium: { most: 420, near: 14 }, high: { most: 900, near: 30 }, ultra: { most: 1500, near: 50 } };
 /** Layer for things that only cast shadows. */
 export const SHADE = 9;
 /** Seconds somebody who has been hit stays down. */
@@ -85,6 +85,8 @@ export class Gallery {
     this.paper = document.createElement('canvas'); this.paper.width = 768; this.paper.height = 448; this.face = new CanvasTexture(this.paper); this.face.colorSpace = SRGBColorSpace; this.face.anisotropy = 8; this.sign = new MeshStandardMaterial({ map: this.face, roughness: 0.8 });
     this.group.visible = false;
   }
+  /** Set while a camera is right in front of the crowd, when more of it needs the finer figure. */
+  close = false;
   set quality(q: Quality) { this.level = LEVELS[q]; this.due = 0; }
   get triangles(): { far: number; near: number } { return { far: this.far.geometry.index!.count / 3, near: this.near.geometry.index!.count / 3 }; }
   get shown(): number { return this.far.geometry.instanceCount + this.near.geometry.instanceCount; }
@@ -101,8 +103,19 @@ export class Gallery {
   private here(f: Fan): boolean { return f.first <= this.keen && !this.gone.has(f); }
   /** Everybody who is here now. */
   get crowd(): Fan[] { return this.fans.filter((f) => this.here(f)); }
-  /** Clears people away from a spot, such as where a cart is parked. */
-  part(x: number, z: number, r: number): void { for (const f of this.fans) if (Math.hypot(f.x - x, f.z - z) < r) this.gone.add(f); this.due = 0; this.shadows(); }
+  /** Makes room round a ball for a swing, a view from behind and a way through ahead: people step to the edges, and empty chairs are left behind. True when anybody moved. */
+  part(x: number, z: number, aim: number, height: (x: number, z: number) => number): boolean {
+    const fx = Math.sin(aim), fz = -Math.cos(aim); let moved = false;
+    for (const f of this.fans) {
+      if (f.how === 'seat' || this.gone.has(f)) continue; const dx = f.x - x, dz = f.z - z, on = dx * fx + dz * fz, off = dz * fx - dx * fz, wide = on < -8 || on > 75 ? 0 : on < 0 ? 2.6 : 2.6 + on * 0.1; if (Math.abs(off) >= wide) continue; moved = true;
+      if (f.how === 'chair') { this.gone.add(f); continue; } const to = Math.sign(off || 1) * (wide + 0.3 + ((f.first * 31) % 1) * 1.6); f.x = x + fx * on - fz * to; f.z = z + fz * on + fx * to; f.y = height(f.x, f.z);
+    }
+    if (moved) { this.due = 0; this.shadows(); } return moved;
+  }
+  /** Sends away anybody standing where something is about to be, such as a parked cart. */
+  empty(x: number, z: number, r: number): boolean { let any = false; for (const f of this.fans) if (f.how !== 'seat' && !this.gone.has(f) && Math.hypot(f.x - x, f.z - z) < r) { this.gone.add(f); any = true; } if (any) { this.due = 0; this.shadows(); } return any; }
+  /** Everybody within `r` of a spot who is on their feet or could be bumped into. */
+  about(x: number, z: number, r: number): Fan[] { return this.group.visible ? this.fans.filter((f) => Math.abs(f.x - x) < r && Math.abs(f.z - z) < r && this.here(f) && !this.down(f)) : []; }
 
   /** They clap, and the keenest throw their arms up, for `seconds`. Both are shares of the crowd. */
   applaud(clap: number, cheer: number, seconds: number): void { this.mood.set(this.time + 0.15, clap, cheer, seconds); }
@@ -129,7 +142,7 @@ export class Gallery {
     // A wide wedge in front of the eye, so that a turning camera never finds a gap.
     const half = Math.min(1.5, Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.max(1, camera.aspect)) + 0.24), fx = Math.sin(yaw), fz = Math.cos(yaw), lens = camera.fov / 50, seen: { f: Fan; d: number }[] = [], level = Math.abs(m[9]) > 0.75;
     for (const f of this.fans) { if (!this.here(f)) continue; const dx = f.x - e.x, dz = f.z - e.z, d = Math.hypot(dx, dz); if (d * lens > 420) continue; if (!level && d > 7 && Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / d))) > half + 2 / d) continue; seen.push({ f, d }); }
-    const { most, near } = this.level; seen.sort((a, b) => a.d - b.d); if (seen.length > most) { const rest = seen.splice(most >> 1).sort((a, b) => a.f.first - b.f.first); seen.push(...rest.slice(0, most - seen.length)); } let n = 0, q = 0;
+    const { most } = this.level, near = this.close ? LEVELS.ultra.near : this.level.near; seen.sort((a, b) => a.d - b.d); if (seen.length > most) { const rest = seen.splice(most >> 1).sort((a, b) => a.f.first - b.f.first); seen.push(...rest.slice(0, most - seen.length)); } let n = 0, q = 0;
     for (const { f, d } of seen) if (n < near && d * lens < 30) this.write(this.near, n++, f); else this.write(this.far, q++, f);
     for (const [b, c] of [[this.near, n], [this.far, q]] as const) { b.geometry.instanceCount = c; b.mesh.visible = c > 0; b.at.needsUpdate = b.who.needsUpdate = b.hit.needsUpdate = true; }
   }
@@ -165,9 +178,9 @@ function furnish(g: Ground, c: Course, e: TourEvent, sign: MeshStandardMaterial)
   for (const s of g.stands) {
     const W = s.wide / 2, rise = 0.42, tread = 0.82; kit.at(s.x, s.y, s.z, s.yaw);
     for (let r = 0; r < s.rows; r++) { const y = 0.7 + r * rise, z = -r * tread; kit.box(-W, W, y - 0.06, y, z - tread, z, 0x9b9fa2).box(-W, W, y - rise, y - 0.06, z - 0.03, z, e.tier === 'regional' ? steel : main); kit.box(-W + 0.1, W - 0.1, y + 0.38, y + 0.43, z - 0.58, z - 0.26, e.tier === 'regional' ? 0xc9cdd0 : 0xe9e7df); }
-    const top = 0.7 + (s.rows - 1) * rise, back = -s.rows * tread; kit.box(-W, W, 0.72, 1.55, 0.02, 0.05, main);
+    const top = 0.7 + (s.rows - 1) * rise, back = -s.rows * tread; kit.box(-W, W, 0.3, 1.32, 0.33, 0.36, main).box(-W, W, 0.64, 0.7, 0, 0.36, 0x9b9fa2); // Room for the feet of the front row.
     // The skirt down to whatever ground there is, and rails round the top.
-    kit.box(-W, W, -3.2, top, back - 0.05, back, main); for (const x of [-W, W]) for (let r = 0; r < s.rows; r++) kit.box(x - 0.03, x + 0.03, -3.2, 0.7 + r * rise, -(r + 1) * tread, -r * tread, main); kit.box(-W, W, -3.2, 0.66, -0.02, 0.03, main);
+    kit.box(-W, W, -3.2, top, back - 0.05, back, main); for (const x of [-W, W]) for (let r = 0; r < s.rows; r++) kit.box(x - 0.03, x + 0.03, -3.2, 0.7 + r * rise, -(r + 1) * tread, -r * tread, main); kit.box(-W, W, -3.2, 0.64, 0.28, 0.33, main); for (const x of [-W, W]) kit.box(x - 0.03, x + 0.03, -3.2, 1.32, 0, 0.36, main);
     kit.box(-W, W, top + 0.95, top + 1, back - 0.05, back, steel).box(-W, W, top + 0.5, top + 0.53, back - 0.05, back, steel); for (let x = -W; x <= W + 0.01; x += s.wide / Math.round(s.wide / 2)) kit.box(x - 0.025, x + 0.025, top, top + 1, back - 0.06, back - 0.01, steel);
     for (const x of [-W, W]) for (let r = 0; r < s.rows; r += 2) kit.box(x - 0.025, x + 0.025, 0.7 + r * rise, 1.65 + r * rise, -r * tread - 0.05, -r * tread, steel);
     if (e.tier === 'major') for (let i = 0; i < 5; i++) { const x = -W + (i + 0.5) * (s.wide / 5); kit.pole(x, back, top, top + 3.2, 0.03, 0xe9e7df, 6).box(x, x + 1.1, top + 2.5, top + 3.15, back - 0.01, back + 0.01, i % 2 ? mark : main); }

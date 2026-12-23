@@ -39,6 +39,8 @@ export interface Row { id: number; name: string; short: string; from: string; wh
 export const YOU = -1;
 
 const SURNAMES = ['Tillery', 'Okonjo', 'Brannick', 'Lindqvist', 'Marchetti', 'Vandermeer', 'Achterberg', 'Castellane', 'Dunmore', 'Eastwick', 'Fairbourne', 'Granthorpe', 'Haverlock', 'Ibarrola', 'Jessopp', 'Kowalik', 'Larkspur', 'Montano', 'Nakahara', 'Ostrander', 'Pemberley', 'Quintero', 'Rasmus', 'Sandovar', 'Thackeray', 'Underhill', 'Villareal', 'Whitlow', 'Yarborough', 'Zelinka', 'Abernath', 'Blackmoor', 'Corrigan', 'Delacroix', 'Espinel', 'Fenwick', 'Galloway', 'Hathorne', 'Ingersoll', 'Jaramillo'];
+const MEN = ['Anders', 'Beck', 'Caleb', 'Dario', 'Emmett', 'Felix', 'Grant', 'Hideo', 'Ivan', 'Jonah', 'Kofi', 'Lars', 'Marcus', 'Nico', 'Owen', 'Pablo', 'Quinn', 'Rafael', 'Seth', 'Tomas', 'Umar', 'Victor', 'Wesley', 'Xavi', 'Yusuf', 'Zane', 'Alec', 'Bruno', 'Callum', 'Desmond', 'Elias', 'Finn', 'Gideon', 'Hugo', 'Isaac', 'Joaquin', 'Kenji', 'Liam', 'Malik', 'Niall'];
+const WOMEN = ['Annika', 'Bea', 'Camila', 'Dana', 'Elena', 'Freya', 'Grace', 'Hana', 'Ines', 'Jade', 'Keiko', 'Lucia', 'Maya', 'Nadia', 'Olive', 'Paula', 'Rosa', 'Sofia', 'Tess', 'Uma', 'Vera', 'Willa', 'Yara', 'Zoe', 'Astrid', 'Bianca', 'Carmen', 'Daphne', 'Esme', 'Fiona', 'Greta', 'Holly', 'Imani', 'Joy', 'Kira', 'Lena', 'Mina', 'Nora', 'Paige', 'Renee'];
 /** Strokes a hole over a tour player's average, and how much one hole differs from the next, for each golfer. Measured by letting the caddie play the courses. */
 const LEVEL: Record<string, [extra: number, spread: number]> = { tour: [0.15, 0.66], scratch: [0.38, 0.7], five: [0.5, 0.74], ten: [0.62, 0.78], eighteen: [0.95, 0.92], high: [1.45, 1.05] };
 const HARDER: Record<DayId, number> = { easy: -0.06, fair: 0, tough: 0.09 };
@@ -68,9 +70,9 @@ export class Field {
   private readonly n: number; private readonly par: number;
   constructor(readonly event: TourEvent, private readonly holes: readonly TourHole[], private readonly tour: Tour) {
     this.n = holes.length; this.par = parOf(holes); const r = rng(tour.seed), deal = <T>(l: readonly T[]): T[] => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    const whos = deal(Array.from({ length: REGULARS }, (_, i) => i)), last = deal(SURNAMES), [, spread] = LEVEL[tour.player] ?? LEVEL.scratch, all: Rival[] = [];
+    const whos = deal(Array.from({ length: REGULARS }, (_, i) => i)), last = deal(SURNAMES), men = deal(MEN), women = deal(WOMEN), [, spread] = LEVEL[tour.player] ?? LEVEL.scratch, all: Rival[] = [];
     for (let id = 0; id < event.field; id++) {
-      const first = lookFor(whos[id] + 1).name, skill = 0.062 * bell(r) + EASE[tour.rivals], own = rng((tour.seed ^ Math.imul(id + 1, 0x9e3779b1)) >>> 0);
+      const first = (lookFor(whos[id] + 1).woman ? women : men)[id], skill = 0.062 * bell(r) + EASE[tour.rivals], own = rng((tour.seed ^ Math.imul(id + 1, 0x9e3779b1)) >>> 0);
       const cards = Array.from({ length: event.rounds }, (_, d) => { const form = 0.05 * bell(own); return holes.map((h) => score(typical(event, h, tour.player, conditions(event, d)) + skill + form, spread * (h.par === 3 ? 0.88 : 1), h.par, own)); });
       all.push({ id, name: `${first} ${last[id]}`, short: last[id], who: whos[id], from: event.from[(r() * event.from.length) | 0], ahead: 0, cards });
     }

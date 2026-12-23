@@ -227,6 +227,41 @@ export class Sound {
     const k = Math.min(1, Math.max(0, speed - 0.8) / 9), hard = HARD.has(on), rate = 0.85 + 0.25 * k;
     if (hard) this.drag('scrape', 0.9 * k, rate, at); else if (LOOSE.has(on)) this.drag('skid-dirt', 0.9 * k, rate, at); else { this.drag('rustle', 0.7 * k, rate, at); this.drag('skid-grass', 0.5 * k, rate * 0.9, at); }
   }
+  // --------------------------------------------------------------- spectators
+
+  private readonly hands = new Map<number, AudioBuffer>(); private room: { g: GainNode; tone: BiquadFilterNode } | null = null;
+  /** A few seconds of so many people clapping, each at their own pace. Nothing suitable was recorded, so every clap is a short burst of filtered noise. */
+  private clapping(people: number): AudioBuffer {
+    const c = this.ctx!, had = this.hands.get(people); if (had) return had; const rate = c.sampleRate, seconds = 4, n = rate * seconds, out = c.createBuffer(2, n, rate), left = out.getChannelData(0), right = out.getChannelData(1);
+    for (let i = 0; i < people; i++) {
+      const every = 0.21 + Math.random() * 0.1, pan = Math.random(), loud = 0.35 + Math.random() * 0.65, w = (2 * Math.PI * (900 + Math.random() * 1500)) / rate, r = 0.955 + Math.random() * 0.02, a = 2 * r * Math.cos(w);
+      for (let t = Math.random() * every; t < seconds; t += every * (0.9 + Math.random() * 0.2)) {
+        let y1 = 0, y2 = 0; const from = Math.floor(t * rate), len = Math.floor(rate * 0.02);
+        for (let k = 0; k < len; k++) { const y = (Math.random() * 2 - 1) * Math.exp(-k / (rate * 0.0026)) + a * y1 - r * r * y2; y2 = y1; y1 = y; const v = y * loud * 0.09, q = (from + k) % n; left[q] += v * (1 - pan); right[q] += v * pan; }
+      }
+    }
+    const most = Math.max(...[left, right].map((d) => d.reduce((m, v) => Math.max(m, Math.abs(v)), 0)), 1e-6); for (const d of [left, right]) for (let i = 0; i < n; i++) d[i] *= 0.9 / most; this.hands.set(people, out); return out;
+  }
+  /** Many voices on one vowel: noise through the loudest pitches of the throat, which slide from one shape to the other. */
+  private voices(gain: number, from: readonly number[], to: readonly number[], rise: number, seconds: number, delay = 0): void {
+    const c = this.ctx; if (!c || c.state !== 'running' || gain < 0.002) return; this.hiss(0.0001, 500, 500, 0.02, 1); if (!this.noise) return; const t = c.currentTime + delay, s = c.createBufferSource(), g = c.createGain(); s.buffer = this.noise; s.loop = true;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + rise); g.gain.setTargetAtTime(0, t + rise + seconds * 0.3, seconds * 0.28);
+    from.forEach((f0, i) => { const f = c.createBiquadFilter(), k = c.createGain(); f.type = 'bandpass'; f.Q.value = 3.2; f.frequency.setValueAtTime(f0, t); f.frequency.linearRampToValueAtTime(to[i], t + rise + seconds * 0.6); k.gain.value = [1, 0.7, 0.3][i]; s.connect(f).connect(k).connect(g); }); g.connect(this.master); s.start(t, Math.random()); s.stop(t + rise + seconds * 1.6);
+  }
+  /** Clapping from a crowd of a size from 0 to 1, for a shot as good as `fine` from 0 to 1. The best ones bring a roar. */
+  applause(size: number, fine: number): void {
+    const c = this.ctx; if (!c || c.state !== 'running') return; const s = c.createBufferSource(), g = c.createGain(), t = c.currentTime + 0.25, last = 2 + fine * 2.8; s.buffer = this.clapping(size > 0.35 ? 90 : size > 0.08 ? 26 : 7); s.loop = true;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime((0.12 + 0.3 * size) * (0.45 + 0.55 * fine), t + 0.5); g.gain.setTargetAtTime(0, t + last * 0.55, last * 0.22); s.connect(g).connect(this.master); s.start(t, Math.random() * 3); s.stop(t + last * 2);
+    if (fine > 0.6) { this.voices(0.75 * size * fine, [520, 1000, 2300], [760, 1250, 2500], 0.35, 1.6 + fine * 1.3, 0.1); if (size < 0.2) this.call([[0.02, 330, 350, 900], [0.18, 520, 420, 1000], [0.5, 400, 380, 800]], 0.35, { x: this.ear.x + 14, z: this.ear.z }, 0, 1); }
+  }
+  /** The sound of everybody wishing it had gone in. */
+  groan(size: number, k: number): void { this.voices(0.55 * size * (0.5 + 0.5 * k), [640, 980, 2300], [330, 760, 2100], 0.18, 1.1, 0.15); }
+  /** The hum of a waiting crowd, from 0 for none to 1. Call it every frame. */
+  crowd(k: number, time: number): void {
+    const c = this.ctx; if (!c || c.state !== 'running') return; if (!this.room) { if (k < 0.02) return; this.hiss(0.0001, 500, 500, 0.02, 1); if (!this.noise) return; const s = c.createBufferSource(), tone = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; tone.type = 'bandpass'; tone.Q.value = 1.4; g.gain.value = 0; s.connect(tone).connect(g).connect(this.master); s.start(); this.room = { g, tone }; }
+    const talk = 0.7 + 0.18 * Math.sin(time * 2.1) * Math.sin(time * 0.83) + 0.12 * Math.sin(time * 5.3 + Math.sin(time)); this.room.g.gain.setTargetAtTime(k * 0.055 * talk, c.currentTime, 0.12); this.room.tone.frequency.setTargetAtTime(430 + 90 * Math.sin(time * 1.3), c.currentTime, 0.2);
+  }
+
   /** One low toll and a sagging chord, for a golfer who will not be finishing. */
   wasted(): void { this.ring(0.5, 55, 3.2, 0, 'sine', 41); this.hiss(0.35, 240, 60, 1.4, 0.7); for (const [i, p] of [220, 261.6, 311.1].entries()) this.ring(0.06, p, 3.4, 0.08 + i * 0.05, 'triangle', p * 0.84); }
 

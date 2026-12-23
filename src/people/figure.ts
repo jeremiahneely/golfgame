@@ -24,7 +24,8 @@ export function lowFigure(assets: GolferAssets, body: Body, rough = 1): BufferGe
     const sums: { p: Vector3; n: Vector3; k: number; w: Map<number, number> }[] = [];
     const merge = (i: number): number => {
       if (at[i] >= 0) return at[i];
-      const v = D.fromBufferAttribute(p, i), key = cell ? `${Math.round(v.x / cell)},${Math.round(v.y / cell)},${Math.round(v.z / cell)},${piece === 'trousers' && v.y < 0.86 ? Math.sign(v.x) : 0}` : i;
+      // A coarse figure still needs a head that looks like one.
+      const v = D.fromBufferAttribute(p, i), size = rough > 1 && v.y > 1.52 ? Math.min(cell, 0.085) : cell, key = cell ? `${Math.round(v.x / size)},${Math.round(v.y / size)},${Math.round(v.z / size)},${piece === 'trousers' && v.y < 0.86 ? Math.sign(v.x) : 0}` : i;
       let j = into.get(key); if (j === undefined) { j = sums.length; into.set(key, j); sums.push({ p: new Vector3(), n: new Vector3(), k: 0, w: new Map() }); }
       const s = sums[j]; s.p.add(v); s.k++; at[i] = j;
       if (bone === null) for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w) { const b = keep[si.getComponent(i, c)]; s.w.set(b, (s.w.get(b) ?? 0) + w); } }
