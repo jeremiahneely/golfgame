@@ -5,7 +5,21 @@ import type { Course } from '../course/course';
 import type { CourseData } from '../course/data';
 import { rng } from '../physics/types';
 import type { Assets } from './assets';
+import { skyTurn } from './sun';
 import { GROUND_GLSL, type GroundUniforms } from './ground';
+
+/** The Rio Grande through Albuquerque, north to south, as latitude and longitude: the lowest ground across the valley. Cottonwoods line it. */
+const RIVER: readonly [number, number][] = [[35.4, -106.4754], [35.3633, -106.5149], [35.3263, -106.5561], [35.2896, -106.5784], [35.2526, -106.5828], [35.2159, -106.6391], [35.1789, -106.6611], [35.1421, -106.6728], [35.105, -106.6776], [35.0682, -106.6913], [35.0311, -106.7081], [34.9572, -106.6999]];
+/** Early in October the wood along the river is part green and part gold. */
+const bosque = (c: CourseData): string => {
+  const turn = (c.heading * Math.PI) / 180, at = RIVER.map(([la, lo]) => { const e = (lo - c.longitude) * 111320 * Math.cos((c.latitude * Math.PI) / 180), n = (la - c.latitude) * 110950; return `vec2(${(e * Math.cos(turn) - n * Math.sin(turn)).toFixed(1)}, ${(-e * Math.sin(turn) - n * Math.cos(turn)).toFixed(1)})`; });
+  return `{
+  vec2 river[${at.length}] = vec2[${at.length}](${at.join(', ')}); float bank = 1e9;
+  for (int i = 1; i < ${at.length}; i++) { vec2 a = p - river[i - 1], b = river[i] - river[i - 1]; bank = min(bank, length(a - b * clamp(dot(a, b) / dot(b, b), 0.0, 1.0))); }
+  vec3 leaves = mix(lin(96., 108., 46.), lin(204., 158., 42.), smoothstep(0.35, 0.65, n2.g * 0.6 + n1.r * 0.4)) * (0.7 + 0.6 * n4.g);
+  c = mix(c, leaves, 0.9 * (1.0 - smoothstep(260.0, 520.0, bank + (n2.r - 0.5) * 420.0)));
+}`;
+};
 
 /** Surveyed land out to the Sandias and the West Mesa, as rings around the course. */
 export function createHorizon(assets: Assets, uniforms: GroundUniforms, course: Course): Mesh {
@@ -32,7 +46,7 @@ export function createHorizon(assets: Assets, uniforms: GroundUniforms, course: 
   const h = course.heights;
   const window4 = new Vector4(h.minX + 0.6, h.minZ + 0.6, h.minX + (h.nx - 1) * h.cell - 0.6, h.minZ + (h.nz - 1) * h.cell - 0.6);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, uHeading: { value: course.data.heading / 360 }, uBare: { value: course.data.look?.bareEdge ? 1 : 0 }, uGrassland: { value: course.data.look?.region === 'prairie' ? 1 : 0 } });
+    Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, uHeading: { value: skyTurn(course.data) }, uBare: { value: course.data.look?.bareEdge ? 1 : 0 }, uGrassland: { value: course.data.look?.region === 'prairie' ? 1 : 0 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLie; varying vec4 vLie; varying vec3 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position; vLie = aLie;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; varying vec4 vLie; uniform vec4 uWindow; uniform sampler2D uSky; uniform float uHeading, uBare, uGrassland;\n${GROUND_GLSL}`)
       .replace('#include <map_fragment>', /* glsl */`
@@ -57,6 +71,7 @@ if (uGrassland > 0.5) {
   crop = mix(crop, lin(62., 72., 42.), smoothstep(0.478, 0.488, max(f.x, f.y)) * 0.8 * smoothstep(0.3, 0.6, n2.g));
   c = mix(prairieColor(0.8, n1, n2, n4), crop, smoothstep(700.0, 1300.0, r));
 }
+${course.data.look?.season === 'autumn' && Math.abs(course.data.latitude - 35.15) < 0.4 && Math.abs(course.data.longitude + 106.6) < 0.4 ? bosque(course.data) : ''}
 if (uForest > 0.5) {
   // Oak woods over the hills, crown by crown close by, with pasture and streets let into them further out.
   float crown = smoothstep(0.3, 0.7, n4.r * 0.6 + texture2D(uNoise, p / 3.7).g * 0.4);

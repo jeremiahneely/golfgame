@@ -2,7 +2,8 @@ import {
   BackSide, CanvasTexture, ClampToEdgeWrapping, LinearFilter, Mesh, PMREMGenerator, RepeatWrapping, Scene, ShaderChunk, ShaderMaterial,
   SphereGeometry, type Texture, type WebGLRenderer,
 } from 'three';
-import { sunDirection } from './sun';
+import type { CourseData } from '../course/data';
+import { skyTurn, sunDirection } from './sun';
 
 // Straight exponential haze; three's own fog is either linear or squared.
 ShaderChunk.fog_fragment = /* glsl */`
@@ -11,12 +12,12 @@ ShaderChunk.fog_fragment = /* glsl */`
   gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, hazeAmount );
 #endif`;
 
-export function createSky(texture: Texture, heading: number): Mesh {
+export function createSky(texture: Texture, course: CourseData): Mesh {
   texture.minFilter = LinearFilter; texture.generateMipmaps = false;
   texture.wrapS = RepeatWrapping; texture.wrapT = ClampToEdgeWrapping;
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false, depthTest: false, toneMapped: true,
-    uniforms: { uSky: { value: texture }, uHeading: { value: heading / 360 }, uSun: { value: sunDirection(heading) } },
+    uniforms: { uSky: { value: texture }, uHeading: { value: skyTurn(course) }, uSun: { value: sunDirection(course) } },
     vertexShader: /* glsl */`
       varying vec3 vDir;
       void main() { vDir = (modelMatrix * vec4(position, 0.0)).xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * vDir, 1.0); gl_Position.z = gl_Position.w; }`,

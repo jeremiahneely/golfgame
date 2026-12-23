@@ -198,7 +198,7 @@ export class Collectors {
   private readonly tee: Spot;
 
   constructor(private readonly course: Course, assets: GolferAssets, like: Golfer, debris: Debris | null) {
-    const l = rangeLine(course), round = new Surroundings(course), sun = sunDirection(course.data.heading); this.tee = l ?? { x: 0, z: 0 };
+    const l = rangeLine(course), round = new Surroundings(course), sun = sunDirection(course.data); this.tee = l ?? { x: 0, z: 0 };
     this.list = laps(course).map((lap, i) => new Collector(course, lap, lap.length * (0.1 + i * 0.45), this.tee, assets, like, i, round, debris, sun, (n, c) => { if (n === 'boom') this.burst(c); this.onNoise?.(n, c.at, c); }));
     for (const c of this.list) { this.group.add(c.model.group, c.model.shade, ...c.model.bits, c.driver.group); }
     if (!this.list.length) return;
