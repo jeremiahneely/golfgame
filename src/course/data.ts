@@ -132,6 +132,8 @@ export interface CourseData {
   straw: Point[][]; waste: Point[][];
   /** On a rocky coast, the parts of the bare ground that are sand. */
   beach?: Point[][];
+  /** Dry, grassed hazards (not sand); only named outlines, never the greens. */
+  dryRough?: Point[][];
   paths: PathData[]; buildings: BuildingData[]; decks: DeckData[];
   /** Names of the sets of tees, longest first. */
   teeNames?: string[];
