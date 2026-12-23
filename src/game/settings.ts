@@ -28,7 +28,7 @@ export function settingsPages(shell: { options: Options; display: Display }, cou
       ...pick('tv', 'Tournaments on television', [['full', 'Full'], ['shots', 'Shots only'], ['off', 'Off']], { full: 'A look at each hole, rivals holing out, and television cameras on your shots.', shots: 'Television cameras on your shots, and nothing in between.', off: 'The usual cameras, with the crowd and the leaderboard.' }),
       ...pick('sound', 'Sound', [['on', 'On'], ['off', 'Off']]),
     ] : p === 'graphics' ? [graphicsMenu(shell.display)] : [
-      el('p', courseCredits), el('p', 'Golfer: MakeHuman. Swing: MultiSenseGolf motion capture.'), el('p', 'Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree.'), el('p', 'Birdsong: National Park Service, U.S. Fish and Wildlife Service.'),
+      el('p', courseCredits), el('p', 'Golfer: MakeHuman. Swing: MultiSenseGolf motion capture.'), el('p', 'Sky, leaves, sand, rock and dry grass: Poly Haven. Tree shapes: EZ-Tree.'), el('p', 'Birdsong: National Park Service, U.S. Fish and Wildlife Service.'),
       el('p', 'Courses are drawn from public surveys and maps. Veeter Golf+ is not connected with the clubs shown.'), relayCheck(),
     ]));
   };

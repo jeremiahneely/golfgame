@@ -89,9 +89,18 @@ def detail(slug, name, sigma, contrast, saturation):
     Image.fromarray(np.uint8(np.clip(.5 * (1 + (g - 1 + (d - g) * saturation) * contrast), 0, 1) * 255)).save(OUT / name, quality=86)
 
 
+def rock(slug, name, sigma):
+    """Two channels of slope and one of light and shade, for src/render/cliffs.ts, which colours the rock itself."""
+    n, a = texture(slug, 'nor_gl'), texture(slug, 'diff').mean(-1) * (.35 + .65 * texture(slug, 'ao').mean(-1))
+    d = np.clip(.5 * a / np.maximum(nd.gaussian_filter(a, sigma, mode='wrap'), .02), 0, 1)
+    Image.fromarray(np.uint8(np.dstack([n[..., 0], n[..., 1], d]) * 255)).save(OUT / name, quality=88)
+
+
 sky()
 sky(CLEAR_SKY, '4k', ((4096, 'sky-clear.webp'),), grade=.75)
 detail('gravelly_sand', 'sand.webp', 60, .8, .3)
 Image.fromarray(np.uint8(texture('park_sand', 'nor_gl') * 255)).save(OUT / 'sand-normal.webp', quality=88)
 detail('withered_grass', 'dry.webp', 140, .8, .5)
 detail('dry_ground_rocks', 'gravel.webp', 70, .75, .3)
+rock('aerial_rocks_02', 'rock-broad.webp', 90)
+rock('rock_face_03', 'rock-close.webp', 120)

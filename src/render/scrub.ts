@@ -1,7 +1,10 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { send } from './trees';
 import type { Course } from '../course/course';
+import { noise } from '../course/coast';
+import { smoothstep } from '../course/shapes';
 import { rng } from '../physics/types';
+import { face } from './cliffs';
 
 /** Sandhill plum and sumac: green below, reddening leaves at the top. */
 const THICKET = ['#46532c', '#71803f', '#a0764a'];
@@ -9,6 +12,8 @@ const THICKET = ['#46532c', '#71803f', '#a0764a'];
 const GORSE = ['#2b3a1c', '#4b5f2b', '#728342'], BLOOM = new Color('#f0bf1c');
 /** Sage, saltbush and chamisa differ in shade. */
 const SHADES = ['#ffffff', '#e8ecd8', '#d6d8bc', '#f2e6c0', '#cfd6c4'], SAGE = ['#565a41', '#858a68', '#a5a684'];
+/** Coyote brush, sagebrush and lizard tail on sea cliffs: grey-green, dry at the tips. */
+const COASTAL = ['#363e29', '#667049', '#929069'];
 const CELL = 8, UP = new Vector3(0, 1, 0);
 interface Plant { kind: number; x: number; z: number; matrix: Matrix4; tint: Color }
 
@@ -24,8 +29,8 @@ export class Scrub {
 
   constructor(private readonly course: Course, trees: number) {
     this.range = trees;
-    if (course.data.look?.region === 'woods') return;
-    const leafy = leafMaterial();
+    if (course.data.look?.region === 'woods' && !course.shore) return;
+    const leafy = leafMaterial(); if (course.shore) { this.map(course, leafy, brow(course)); return; }
     if (course.data.look?.region === 'links') { this.map(course, leafy); return; }
     const random = rng(90), most = 2600, stone = new MeshStandardMaterial({ roughness: 1, flatShading: true });
     // The low desert of Arizona has brittlebush in yellow flower and prickly pear where the high desert has sage and chamisa.
@@ -36,16 +41,20 @@ export class Scrub {
     this.map(course, leafy);
   }
 
-  private map(course: Course, leafy: MeshStandardMaterial): void {
+  private map(course: Course, leafy: MeshStandardMaterial, more: readonly V[] = []): void {
     const random = rng(9173), links = course.data.look?.region === 'links';
     for (const [x, z, r] of course.data.shrubs ?? []) {
       if (course.fields.water.bilinear(x, z) > -r) continue;
       const wide = r * (links ? 3.1 : 2.2), tall = r * (1.28 + random() * 0.76), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.85 + random() * 0.3), tall, wide));
       this.mapped.push({ x, z, far: r * 330, matrix, tint: new Color(SHADES[(random() * SHADES.length) | 0]).multiplyScalar(0.75 + random() * 0.4) });
     }
+    for (const { x, y, z } of more) {
+      const s = random(), r = 0.45 + 0.7 * s * s, matrix = new Matrix4().compose(new Vector3(x, y - 0.12, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(r * 2.4 * (0.8 + random() * 0.5), r * (1 + random() * 0.6), r * 2.4));
+      this.mapped.push({ x, z, far: 260 + r * 330, matrix, tint: new Color(BROWS[(random() * BROWS.length) | 0]).multiplyScalar(0.75 + random() * 0.45) });
+    }
     if (!this.mapped.length) return;
-    const leaves = links ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = links ? 0.2 : course.data.look?.season === 'autumn' ? 0.16 : 0;
-    [bush(random, leaves, 1, 1100, 0.62, bloom), bush(random, leaves, 1, 260, 1.35, bloom), bush(random, leaves, 1, 36, 4.2, bloom * 0.5)].forEach((g, i) => {
+    const leaves = course.shore ? COASTAL : links ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = links ? 0.2 : course.data.look?.season === 'autumn' ? 0.16 : 0;
+    [bush(random, leaves, 1, 1100, 0.62, bloom), bush(random, leaves, 1, 260, 1.35, bloom), course.shore ? bush(random, leaves, 1, 64, 5.2) : bush(random, leaves, 1, 36, 4.2, bloom * 0.5)].forEach((g, i) => {
       const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
     });
   }
@@ -93,7 +102,22 @@ export class Scrub {
     this.brush.forEach((m, i) => { m.count = shown[i]; send(m.instanceMatrix, shown[i]); send(m.instanceColor!, shown[i]); });
   }
 }
-const STONE = new Color('#a8927a'), WHITE = new Color('#ffffff');
+const BROWS = ['#ffffff', '#dfe6c4', '#f4dcae', '#c9d0b4', '#ffe6b8'], STONE = new Color('#a8927a'), WHITE = new Color('#ffffff');
+
+interface V { x: number; y: number; z: number }
+/** The brush of a sea cliff: thick along the brow, thinning down the face, in drifts. */
+function brow(course: Course): V[] {
+  const h = course.heights, random = rng(4471), out: V[] = [], g = { x: 0, y: 0, z: 0 }, sea = course.data.sea!, STEP = 1.7;
+  for (let z0 = h.minZ + 8; z0 < h.minZ + (h.nz - 1) * h.cell - 8; z0 += STEP) for (let x0 = h.minX + 8; x0 < h.minX + (h.nx - 1) * h.cell - 8; x0 += STEP) {
+    const x = x0 + random() * STEP, z = z0 + random() * STEP, chance = random(); if (course.stony(x, z) < 0.5 || course.crag(x, z) < 0.5 || course.fields.water.bilinear(x, z) > -2) continue;
+    course.groundGradient(x, z, g); const slope = Math.hypot(g.x, g.z), up = course.ground(x, z) - sea; if (up < 3.5 || slope > 2.2) continue;
+    // How far below the top this is.
+    const l = slope || 1, over = course.ground(x + (g.x / l) * 5, z + (g.z / l) * 5) - sea - up, drift = smoothstep(0.32, 0.55, noise(x / 11, 31, z / 11));
+    if (chance > drift * smoothstep(7, 2, over) * smoothstep(2.2, 1, slope) || course.structures.near(x, z)) continue;
+    const p = { x: 0, y: 0, z: 0 }; face(course, x, z, p); out.push(p);
+  }
+  return out;
+}
 
 function leafMaterial(): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 1 });
