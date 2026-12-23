@@ -39,3 +39,37 @@ describe('Tapatio Springs', () => {
     expect(walkingOnly(id)).toBe(false);
   },30000);
 });
+
+// Actual launch physics and foliage collision, not just coordinate/tee checks.
+// The rear tees formerly started behind an oak grove, reducing perfect drives to 20–26m.
+import { Caddie } from '../src/game/caddie';
+import { BallSim } from '../src/physics/ball';
+import { CLUBS, PERFECT, SHOT_TYPES, judgeLie, runToRest } from '../src/physics/shot';
+import { SCRATCH } from '../src/physics/player';
+import { airDensity } from '../src/physics/types';
+describe('Tapatio Springs opening tee', () => {
+  it('preserves the wooded corridor but admits an ordinary opening drive from all four tees', () => {
+    c.play(1);
+    const conditions = { windX: 0, windZ: 0, stimp: 10, firmness: .5, airDensity: airDensity(c.data.elevation, 22) };
+    const caddie = new Caddie(c, conditions, SCRATCH), lie = judgeLie('tee', 0, () => .5);
+    for (const tee of c.hole.tees) {
+      const driver = { club: CLUBS[0], type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim: c.hole.heading(tee) * 180 / Math.PI };
+      const sim = new BallSim(c, conditions);
+      sim.place(tee.x, tee.z);
+      const hits: string[] = [];
+      sim.onEvent = e => { if (e.kind === 'tree') hits.push(e.part); };
+      caddie.strike(sim, driver, tee, lie, PERFECT);
+      const { end } = runToRest(sim);
+      expect(hits, tee.name + ' tree contact').toEqual([]);
+      expect(Math.hypot(end.x - tee.x, end.z - tee.z), tee.name).toBeGreaterThan(200);
+      expect(c.surface(end.x, end.z), tee.name).toBe('fairway');
+      const decision = caddie.firstGuess(tee, lie);
+      for (let seed = 0; seed < 8; seed++) {
+        const o = caddie.sample(decision, tee, lie, false, seed);
+        expect(Math.hypot(o.end.x - tee.x, o.end.z - tee.z), tee.name + ' seed ' + seed).toBeGreaterThan(180);
+        expect(o.mode).toBe('rest');
+      }
+    }
+    expect(c.data.trees.length).toBe(5823);
+  }, 30000);
+});

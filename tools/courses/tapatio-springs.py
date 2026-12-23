@@ -40,6 +40,8 @@ def surveyed_houses(photo):
         if p.geom_type!='Polygon' or p.area>1.65*len(a) or p.area<35 or p.distance(golf)<2 or p.distance(existing)<3:continue
         p=p.buffer(.6,join_style='mitre')
         if p.intersects(shapely.box(1490,1500,1585,1570)):continue
+        # The first-tee left oak at (1435,1460) is foliage, not a rectangular roof.
+        if p.intersects(shapely.box(1429,1457,1443,1474)):continue
         keep.append(dict(kind='building',points=list(p.exterior.coords)[:-1]))
     print('additional aerial-verified roofs',len(keep))
     return keep
@@ -68,6 +70,8 @@ no_trees=shapely.union_all([poly(r).buffer(1.6) for r in ROWS if r['kind'] in ('
 shapely.prepare(no_trees)
 def species(x,z,h,r,solid):
     p=shapely.Point(x,z)
+    # This adjacent lidar maximum is part of the same first-tee oak crown.
+    if 1462<x<1464 and 1519<z<1521:return None
     if no_trees.contains(p) or h<3.3 or r<1.2:return None
     # Small trees in dense oak/juniper woods, not conifer forests like the Pacific Northwest.
     # Thin only the distant belt; near play retain surveyed canopies and the individual oaks.
