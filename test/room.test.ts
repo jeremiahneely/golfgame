@@ -40,6 +40,13 @@ describe('a room for friends', () => {
   it('goes on without somebody at once when they leave, or when a player who is waiting says so', () => {
     const r = playing('Ann', 'Bob', 'Cat'); score(r, 0, 4); expect(r.take(1, { k: 'without', seat: 2, hole: 0 }, 0)).toBe(false); expect(r.take(0, { k: 'without', seat: 2, hole: 0 }, 0)).toBe(true); expect(r.data.seats[2].scores).toEqual([8]); r.leave(1, 0); expect(r.data.hole).toBe(1);
   });
+  it('counts deaths, on the hole in play and on one already finished', () => {
+    const r = playing('Ann', 'Bob'), dead = () => r.view(0).members.map((m) => m.deaths), at = (strokes: number, fines: number) => r.take(1, { k: 'place', place: { hole: 0, strokes, fines, x: 0, z: 0, left: 9 } }, 0);
+    expect(at(2, 2)).toBe(true); expect(at(3, 2)).toBe(true); expect(dead()).toEqual([0, 1]); at(5, 4); expect(dead()).toEqual([0, 2]); expect(at(1, 4)).toBe(false);
+    expect(r.take(0, { k: 'died', hole: 0, strokes: 6 }, 0)).toBe(false); score(r, 0, 4); expect(r.take(0, { k: 'died', hole: 0, strokes: 6 }, 0)).toBe(true); expect(r.take(0, { k: 'died', hole: 0, strokes: 6 }, 0)).toBe(false); expect(dead()).toEqual([1, 2]);
+    // Picking up does not make a death any cheaper.
+    r.take(0, { k: 'without', seat: 1, hole: 0 }, 0); expect(scores(r)).toEqual([[6], [12]]); expect(r.data.hole).toBe(1); expect(r.take(0, { k: 'died', hole: 0, strokes: 8 }, 0)).toBe(true); expect(r.data.seats[0].scores).toEqual([8]);
+  });
   it('hands the lead to somebody present', () => { const r = playing('Ann', 'Bob'); r.leave(0, 0); expect(r.data.host).toBe(1); const q = playing('Ann', 'Bob'); q.drop(0, 0); expect(q.data.host).toBe(0); q.tick(GRACE); expect(q.data.host).toBe(1); });
   it('takes a new friend in during a round, with nothing for the holes they missed', () => { const r = playing('Ann'); score(r, 0, 4); expect(join(r, 'Bob')).toEqual({ seat: 1 }); expect(r.data.seats[1].scores).toEqual([null]); score(r, 0, 3); expect(r.data.hole).toBe(1); score(r, 1, 3); expect(r.data.hole).toBe(2); expect(standing(r.view(0).members[1], setup.pars)).toBe(0); });
   it('knows who is in the voice call, and lets nobody stay in it after leaving or coming back afresh', () => {
