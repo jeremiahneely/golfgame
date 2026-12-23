@@ -4,6 +4,7 @@ import { Grid, weights } from './grid';
 import { Hole } from './hole';
 import { MiniGolf } from './minigolf';
 import { mix, closedCurve, openCurve, fbm, smoothstep, type Point } from './shapes';
+import { bayOf, houseOf, placeBars, type Bar } from './bars';
 import { practiceAreas, type Area } from './practice';
 import { Wear } from './wear';
 import { Structures } from './structures';
@@ -35,6 +36,8 @@ export class Course implements World {
   readonly trees: PlacedTree[] = [];
   readonly data: CourseData;
   readonly structures: Structures;
+  /** Clubhouse doors and serving windows. */
+  readonly bars: Bar[];
   /** Everything that has been done to the ground. */
   readonly wear = new Wear(this);
   readonly holes: Hole[];
@@ -68,8 +71,9 @@ export class Course implements World {
     this.bakeHeights(survey, asset.cover); this.pit = undefined;
     if (asset.prairie) this.bakePrairie(asset.prairie);
     if (d.mini) { const h = this.heights; this.mini = new MiniGolf(this, d.mini, (x, z) => h.spline(x, z, 0)); this.sink(this.mini); }
-    this.structures = new Structures(d.buildings, d.decks, this.mini);
     this.plant();
+    this.bars = placeBars(this);
+    this.structures = new Structures([...d.buildings, ...this.bars.filter((b) => b.kind === 'window').map(bayOf)], d.decks, this.mini);
     this.holes = d.holes.map((h) => new Hole(this, h, d.greens[h.green].outline));
     this.areas = practiceAreas(this);
     this.hole = this.holes[0]; this.pin = this.hole.pins[0];
@@ -93,7 +97,7 @@ export class Course implements World {
     this.rasterise(f.sand, d.bunkers.map((o) => o.outline), this.pit);
     this.rasterise(f.tee, d.tees.map((o) => o.outline));
     this.rasterise(f.water, d.water.map((o) => o.outline), this.pond);
-    this.rasterise(this.inside, [d.bounds]);
+    this.rasterise(this.inside, [d.bounds, ...[houseOf(d.id)?.apron ?? []].filter((o) => o.length)]);
     this.strips(f.path, d.paths); this.strips(f.tarmac, d.paths.filter((p) => p.kind === 'road'), true);
     if (d.straw.length) { this.rasterise(f.duff, d.straw); for (let i = 0; i < f.duff.data.length; i++) f.duff.data[i] = smoothstep(-0.5, 0.8, f.duff.get(i)) / FINE; }
   }

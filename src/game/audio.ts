@@ -123,6 +123,7 @@ export class Sound {
     this.foot = -this.foot;
     this.play(name, { gain: (name === 'step-turf' ? 0.13 : 0.17) * (run ? 1.6 : 1) * (0.75 + Math.random() * 0.5), rate: (run ? 1.12 : 1) * (0.92 + Math.random() * 0.16), pan: this.foot * 0.07 });
   }
+  latch(): void { this.play('latch', { gain: 0.5, rate: 0.8 }); }
   seat(): void { this.play('seat', { gain: 0.5, delay: 0.35 }); this.play('latch', { gain: 0.4, delay: 0.75 }); }
   bump(speed: number): void { this.play('shell', { gain: Math.min(0.8, 0.15 + speed * 0.1), rate: 1.1 }); this.play('latch', { gain: 0.4, rate: 0.7 }); this.rattle(Math.min(0.5, speed / 12)); }
 
@@ -187,6 +188,14 @@ export class Sound {
   }
   ow(at: { x: number; z: number }, voice: number): void { if (this.takes.has('ow')) this.play('ow', { gain: 1.8, rate: voice, at }); else this.call([[0.01, 260, 780, 1250], [0.12, 300, 740, 1150], [0.34, 170, 440, 900]], 1.1, at, 0, voice); }
   thanks(at: { x: number; z: number }, voice: number): void { this.play('thanks', { gain: 1.5, rate: voice, at }); }
+  /** A till, a can or a bite: made here, since nothing was recorded for them. */
+  till(): void { this.ring(0.05, 1860, 0.5, 0.05); this.ring(0.045, 2490, 0.7, 0.13); this.play('latch', { gain: 0.35, rate: 1.3 }); }
+  sip(kind: string): void {
+    if (kind === 'wrap' || kind === 'bag') { for (const [i, t] of [0.9, 1.35, 1.85].entries()) this.play('step-rough', { gain: 0.3 - i * 0.05, rate: 1.7 + i * 0.1, delay: t }); if (kind === 'bag') this.hiss(0.09, 5200, 3000, 0.35, 0.8, 0.2); return; }
+    if (kind === 'can') { this.play('latch', { gain: 0.3, rate: 1.9, delay: 0.25 }); this.hiss(0.16, 5200, 7600, 0.4, 0.8, 0.28); } else if (kind !== 'cup') this.ring(0.03, 2900, 0.25, 0.3);
+    for (const t of [1.05, 1.42, 1.8]) this.ring(0.09, 175, 0.12, t, 'sine', 330);
+  }
+  hiccup(at: { x: number; z: number }): void { this.call([[0.01, 230, 520, 1300], [0.05, 420, 560, 1500], [0.1, 300, 420, 1100]], 0.55, at, 0, 1); }
   /** A ball meeting somebody. */
   smack(speed: number, at: { x: number; z: number }): void { this.play('thump', { gain: 0.8 + Math.min(1, speed / 40), rate: 1.6, at }); this.play('turf', { gain: 1.2, rate: 1.3, at }); }
   /** A cart going into a pond. */

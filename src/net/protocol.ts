@@ -71,4 +71,6 @@ export interface Move {
   b?: [number, number, number, number, number, number] | null;
   /** The way they were thrown, in metres a second, when they fall. */
   f?: [number, number, number];
+  /** How drunk they are from 0 to 1, what they are eating or drinking, by id, and 1 while they are inside a clubhouse. Left out while it stays the same. */
+  d?: [number, string, number];
 }

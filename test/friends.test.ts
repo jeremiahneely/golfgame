@@ -30,6 +30,10 @@ describe('seeing a friend', () => {
     for (let now = 1000; now < 1125 + BEHIND; now += 10) { const x = k.at(now)!.x; expect(x < 1 || x > 299).toBe(true); }
     expect(k.at(1125 + BEHIND + 20)!.x).toBeGreaterThan(299);
   });
+  it('remembers what they are having until told otherwise', () => {
+    const k = new Track(); k.push(walk(0, 0, { d: [0.6, 'beer', 0] }), 1000); k.push(walk(125, 0.5), 1125); k.push(walk(250, 1, { d: 'rubbish' as never }), 1250); expect(k.at(1250 + BEHIND)).toMatchObject({ tipsy: 0.6, item: 'beer', inside: false });
+    k.push(walk(375, 1, { d: [7, '', 1] }), 1375); expect(k.at(1375 + BEHIND + 5)).toMatchObject({ tipsy: 1, item: '', inside: true }); const old = new Track(); old.push(walk(0, 0), 0); expect(old.at(BEHIND)).toMatchObject({ tipsy: 0, item: '', inside: false });
+  });
   it('ignores a message that makes no sense', () => { const k = new Track(); k.push({ ...walk(0, 0), p: [NaN, 0, 0, 0, 0] }, 0); k.push({ t: 1 } as unknown as Move, 0); expect(k.any).toBe(false); });
 });
 

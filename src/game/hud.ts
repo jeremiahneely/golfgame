@@ -24,7 +24,7 @@ export class Hud {
   constructor(private readonly on: HudHandlers, pad: SwingPad) {
     this.root.innerHTML = `
       <div class="top">
-        <div class="panel card" data-id="card" hidden><b data-id="title"></b><span data-id="sub"></span><span class="hurt" data-id="hurt" hidden></span></div>
+        <div class="panel card" data-id="card" hidden><b data-id="title"></b><span data-id="sub"></span><span class="state"><span class="hurt" data-id="hurt" hidden></span><span class="mood" data-id="mood" hidden></span></span></div>
         <div class="right">
           <div class="panel wind" data-id="windbox" hidden><svg viewBox="-20 -20 40 40" data-id="arrow" aria-hidden="true"><path d="M0-15L8 0H3V14H-3V0H-8Z" fill="currentColor"/></svg><div class="num"><span data-id="mph"></span><small data-id="windword"></small></div></div>
           <button class="icon" data-id="bookbtn" aria-label="Yardage book" hidden><svg viewBox="0 0 24 24">${ICONS.book}</svg></button>
@@ -64,6 +64,7 @@ export class Hud {
         <div class="find panel" data-id="find" hidden><b data-id="findtitle"></b><span data-id="findbody"></span><button class="go" data-id="findgo"></button></div>
         <div class="info panel"><p data-id="hint" hidden></p><span class="num" data-id="walktext"></span><div><button class="go" data-id="cart" hidden></button><button data-id="swipe">Swing club</button><button data-id="skip"></button></div></div>
       </section>
+      <div class="fade" data-id="fade"></div>
       <div data-id="modal"></div>`;
     this.root.querySelectorAll<HTMLElement>('[data-id]').forEach((e) => { this.$[e.dataset.id!] = e; });
     this.$.swing.append(pad.element);
@@ -114,6 +115,13 @@ export class Hud {
 
   /** What hurts and what it costs, kept in view because every distance depends on it. */
   hurt(text: string): void { this.$.hurt.hidden = !text; this.$.hurt.textContent = text; }
+
+  /** What food and drink, or the want of them, are doing. */
+  mood(text: string): void { this.$.mood.hidden = !text; this.$.mood.textContent = text; }
+  /** Adds the food panel, and its button beside the others. */
+  serve(panel: HTMLElement, button: HTMLElement): void { this.$.modal.before(panel); this.$.bookbtn.before(button); }
+  /** Goes to black, or comes back. */
+  fade(on: boolean): void { this.$.fade.classList.toggle('on', on); }
 
   wind(mph: number, relative: number): void {
     this.$.arrow.style.transform = `rotate(${relative}deg)`;

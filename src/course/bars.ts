@@ -1,0 +1,102 @@
+import type { Course } from './course';
+import type { BuildingData } from './data';
+import { signedDistance, type Point } from './shapes';
+
+/** Somewhere that serves: a clubhouse to walk into, or a window to walk up to. */
+export interface BarData { kind: 'room' | 'window'; name: string;
+  /** A spot in or by the building, and one its door looks toward. */
+  at: Point; toward: Point;
+  /** What is on the menu, by id, with its price. */
+  menu: Record<string, number>;
+  /** How far the door's surround stands out from a wall with something of its own in the way. */
+  stand?: number }
+export interface House { currency: string; decor: Decor; bars: BarData[];
+  /** Ground in front of a clubhouse that stands just outside the mapped property. */
+  apron?: Point[] }
+/** Colours inside, as #rrggbb. */
+export interface Decor { wall: string; panel: string; wood: string; floor: string; seat: string; awning: string; beams: boolean }
+
+/** A bar in its place. `yaw` turns +z to face the way its door does. */
+export interface Bar extends BarData { x: number; z: number; y: number; yaw: number; out: Point; id: number }
+
+const DESERT: Decor = { wall: '#d9c3a0', panel: '#b98d62', wood: '#6b4128', floor: '#96604a', seat: '#6b2a1c', awning: '#8c3a26', beams: true };
+const PRAIRIE: Decor = { wall: '#e6dfcd', panel: '#7d6a50', wood: '#59402b', floor: '#8a6a4a', seat: '#5f2f24', awning: '#355441', beams: false };
+const TURN = { hotdog: 5, crisps: 2, candy: 2, water: 2, sports: 3, soda: 2, coffee: 2, beer: 5 };
+
+/** Where each course serves. The README says which of these are real and which are made up. */
+const HOUSES: Record<string, House> = {
+  dam9: { currency: '$', decor: DESERT, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [-411, -342], toward: [-400, -262], menu: { burger: 12, burrito: 8, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },
+  ] },
+  'unm-north': { currency: '$', decor: DESERT, apron: [[-12, 484], [42, 476], [26, 496], [1, 502], [-13, 505]], bars: [
+    { kind: 'room', name: 'Clubhouse', at: [5, 503], toward: [15, 460], menu: { burrito: 7, ...TURN, seltzer: 6 } },
+  ] },
+  sandia: { currency: '$', decor: { ...DESERT, wall: '#cfb48e', panel: '#8a5f3e' }, bars: [
+    { kind: 'room', name: 'Clubhouse grille', stand: 0.4, at: [78, 241], toward: [84, 190], menu: { burger: 19, burrito: 9, fritopie: 13, hotdog: 9, bratwurst: 10, club: 19, water: 3, coffee: 4, beer: 7, margarita: 12, wine: 11, transfusion: 12 } },
+  ] },
+  cochiti: { currency: '$', decor: DESERT, bars: [
+    { kind: 'room', name: 'Clubhouse grill', stand: 0.6, at: [35, 127], toward: [66, 40], menu: { burger: 13, burrito: 8, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, margarita: 9, transfusion: 9 } },
+    { kind: 'window', name: 'The turn window', at: [35, 127], toward: [-42, 133], menu: TURN },
+  ] },
+  augusta: { currency: '$', decor: { wall: '#ece7d8', panel: '#f3efe4', wood: '#5a3220', floor: '#7a5233', seat: '#1f5138', awning: '#1f5138', beams: false }, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [313, -206], toward: [285, -105], menu: { club: 3, barbecue: 3, pimento: 1.5, eggsalad: 1.5, peach: 3, water: 2, tea: 2, coffee: 2, beer: 6, wine: 6, whisky: 12, transfusion: 12 } },
+    { kind: 'window', name: 'Concessions', at: [71, 159], toward: [110, 120], menu: { pimento: 1.5, eggsalad: 1.5, barbecue: 3, peach: 3, crisps: 1.5, water: 2, tea: 2, soda: 2, beer: 6, wine: 6 } },
+    { kind: 'window', name: 'Concessions', at: [17, 533], toward: [-20, 480], menu: { pimento: 1.5, eggsalad: 1.5, barbecue: 3, peach: 3, crisps: 1.5, water: 2, tea: 2, soda: 2, beer: 6, wine: 6 } },
+  ] },
+  'prairie-dunes': { currency: '$', decor: PRAIRIE, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [54, 217], toward: [-4, 190], menu: { club: 14, burger: 15, bratwurst: 9, crisps: 3, water: 2, coffee: 3, beer: 6, wine: 9, whisky: 11, transfusion: 10 } },
+    { kind: 'window', name: 'The turn', at: [78, 245], toward: [86, 232], menu: { ...TURN, bratwurst: 8, transfusion: 10 } },
+  ] },
+  'little-miami': { currency: '$', decor: { ...PRAIRIE, wall: '#dfe3dc', seat: '#2f4d6b', awning: '#2f4d6b' }, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [-1, -7], toward: [40, 20], menu: { ...TURN, bratwurst: 7, seltzer: 6 } },
+  ] },
+  'st-andrews': { currency: '£', decor: { wall: '#efe6d2', panel: '#6a4327', wood: '#4a2b18', floor: '#5b3f2a', seat: '#24375c', awning: '#24375c', beams: false }, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [56, -14], toward: [30, -40], menu: { haggisroll: 6, macpie: 5, soup: 6, club: 14, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8, whisky: 9 } },
+    { kind: 'window', name: 'The Halfway House', at: [143, -1853], toward: [120, -1870], menu: { haggisroll: 6, macpie: 5, soup: 5, crisps: 2, candy: 2, water: 2, tea: 3, coffee: 4, ale: 6, whisky: 8 } },
+  ] },
+  'blackjack-ridge': { currency: '$', decor: { ...PRAIRIE, wall: '#d8cbb2', seat: '#7b2f26', awning: '#7b2f26' }, bars: [
+    { kind: 'room', name: 'Clubhouse grill', at: [-384, -103], toward: [-377, -59], menu: { burger: 12, club: 12, bratwurst: 7, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },
+  ] },
+};
+export const houseOf = (course: string): House | null => HOUSES[course] ?? null;
+
+/** How wide a door or a window is, and how far a window stands out from its wall. */
+export const WIDE = { room: 2.4, window: 3 }, BAY = 1.15;
+
+/** Finds the best stretch of wall for every door and window: facing the right way, long enough, on open and fairly level ground. */
+export function placeBars(c: Course): Bar[] {
+  const walls = c.data.buildings.map((b) => ({ b, poly: Float64Array.from(b.outline.flat()) })), out: Bar[] = [];
+  for (const bar of houseOf(c.data.id)?.bars ?? []) {
+    const own = walls.reduce((a, b) => (signedDistance(b.poly, ...bar.at) > signedDistance(a.poly, ...bar.at) ? b : a)), half = WIDE[bar.kind] / 2 + 0.35;
+    let best: Bar | null = null, least = Infinity;
+    const p = own.b.outline;
+    p.forEach((a, i) => {
+      const b = p[(i + 1) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < half * 2) return;
+      const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l; let nx = uz, nz = -ux; if (signedDistance(own.poly, (a[0] + b[0]) / 2 + nx * 0.2, (a[1] + b[1]) / 2 + nz * 0.2) > 0) { nx = -nx; nz = -nz; }
+      for (let s = half; s <= l - half + 1e-6; s += 0.5) {
+        const x = a[0] + ux * s, z = a[1] + uz * s, clear = (d: number, side: number): boolean => {
+          const px = x + nx * d + ux * side, pz = z + nz * d + uz * side;
+          return !c.outOfBounds(px, pz) && c.fields.water.bilinear(px, pz) < -0.5 && !c.treesNear(px, pz).some((t) => Math.hypot(t.x - px, t.z - pz) < t.trunkRadius + 0.6) && walls.every((w) => (w === own && d < 0.6) || signedDistance(w.poly, px, pz) < -0.35);
+        };
+        if (![0.5, 1.5, 2.6, 4].every((d) => [-1.2, 0, 1.2].every((side) => clear(d, side)))) continue;
+        if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 7)) continue;
+        const front = c.height(x + nx * 1.2, z + nz * 1.2), tilt = Math.max(...[-1.2, 1.2].map((side) => Math.abs(c.height(x + nx * 1.2 + ux * side, z + nz * 1.2 + uz * side) - front)));
+        // Nor is one behind a bank, or in among low branches.
+        const bank = Math.max(...[-2.5, 0, 2.5].map((side) => Math.abs(c.height(x + nx * 4.5 + ux * side, z + nz * 4.5 + uz * side) - front))), leafy = c.treesNear(x + nx * 4, z + nz * 4).some((t) => Math.hypot(t.x - x - nx * 4, t.z - z - nz * 4) < t.canopyRadius + 1 && t.canopyBottom < 3.2) ? 14 : 0;
+        const dx = bar.toward[0] - x, dz = bar.toward[1] - z, d = Math.hypot(dx, dz), facing = (dx * nx + dz * nz) / (d || 1);
+        // A door halfway up a wall, or halfway down one, is no use to anybody.
+        const sill = Math.abs(front - own.b.base), cost = d + (1 - facing) * 14 + tilt * 25 + Math.max(0, bank - 0.5) * 12 + leafy + Math.max(0, sill - 0.3) * 20 + (own.b.base + own.b.eaves - front < 2.5 ? 40 : 0);
+        if (cost < least) { least = cost; best = { ...bar, x, z, y: front, yaw: Math.atan2(nx, nz), out: [nx, nz], id: out.length }; }
+      }
+    });
+    if (best) out.push(best);
+  }
+  return out;
+}
+/** The solid part of a serving window, which stands out from the wall. */
+export function bayOf(b: Bar): BuildingData {
+  const [nx, nz] = b.out, w = WIDE.window / 2, at = (s: number, d: number): Point => [b.x - nz * s + nx * d, b.z + nx * s + nz * d];
+  return { outline: [at(-w, -0.1), at(w, -0.1), at(w, BAY), at(-w, BAY)], base: b.y, eaves: 2.6, ridge: 2.6, roof: 'flat', kind: 'bar', hidden: true };
+}
+/** Where a customer stands. */
+export const doorstep = (b: Bar): { x: number; z: number } => { const d = b.kind === 'window' ? BAY + 0.55 : 0.9; return { x: b.x + b.out[0] * d, z: b.z + b.out[1] * d }; };

@@ -45,6 +45,8 @@ export class Person {
   thrown: [number, number, number] | null = null;
   /** Which club a friend is really using, for `stroke`. */
   exact: { id: string; loft: number; length: number; short?: Short } | null = null;
+  /** How drunk a friend is, from 0 to 1, and what they are having, by id. */
+  tipsy = 0; item = '';
   /** Something that has got in the way of the game. */
   over: { what: 'fall' | 'lie' | 'rise' | 'rant' | 'duck' | 'wave' | 'dodge'; t: number; until: number; dx: number; dz: number } | null = null;
   /** The bay or green they are practising at. */

@@ -77,15 +77,30 @@ Two to four at a time, other people play the course ahead of you and behind you,
 - **How it works.** `field.ts` decides who is where and draws nothing, so that real players could take the place of some of them. `others.ts` draws them: up to four close to the eye are full golfers, and the rest are one plain figure drawn many times (`crowd.ts`, `figure.ts`) in poses taken from the real golfer's own movements (`poses.ts`). Low settings bring fewer people.
 - **Guesses.** How patient people are, how often they agree and how badly a ball hurts are chosen, not measured.
 
+## Food and drink
+
+Every clubhouse has a door you can walk through, and the courses with a halfway house or stands have windows to walk up to. The score card and the pause menu offer the nearest one when it is close.
+
+- **What a course sells and where** is in `src/course/bars.ts`, which also finds a place on the building's wall for the door. `src/render/bars.ts` draws the outside and `src/render/room.ts` the room, whose textures load only when somebody goes in (`tools/room-textures.py`).
+- **The rules** are in `src/physics/refreshment.ts`: what each item does, and how food and drink wear off by the hole. They act through a changed `Player`, as injuries do.
+- **Birdie juice.** Luck gives a shot several fates and keeps the best one. It peaks at two or three drinks. Every drink also takes away strength, and past about four the shots get worse instead. The bar stops serving alcohol to somebody who is drunk enough.
+- **Too much.** `src/game/stagger.ts` makes the golfer weave, trip and see double, and pulls the cart's wheel about. A drunk golfer can miss the ball altogether.
+- **Hunger** begins after five holes without food. It costs strength, and putting suffers most.
+- **The cooler** in the cart holds eight things, opened with the button by the panel or `B`. It is lost with a sunk or wrecked cart.
+- **Sharing.** `src/game/fare.ts` keeps all of it: `state` is plain data and is saved with the round, `tipsy` is how drunk somebody looks from 0 to 1, and `Sip.id` is what they have in hand. The clock never stops for a menu.
+
+Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
 ## Playing with friends
 Up to four people play the same course at the same time from `Play with friends`. One opens a room and sends the link or the five-letter code. Everybody plays their own ball at once, and nobody goes on to the next hole until all are in.
 
 - **Rules.** Same wind, pins and tees for all; each player keeps their own golfer. Anyone may pick up, for twice par, and those who are in can go on without somebody. A connection lost for a minute stops holding the group up, and coming back to the room restores the strokes and the ball. The computer's golfers stay at home in a round with friends.
 - **Trouble.** Balls, carts and clubs hurt friends (`run`, `club` and `ball` in `src/physics/injury.ts`) but never kill them. A player whose own driving is fatal loses the hole, not the round. The player who is hit works out their own injury, so nobody else's game can decide it.
 - **Swing club.** On foot, `Swing club` or the space bar takes a swing at whoever is in reach. It works on friends and on the computer's golfers, with or without a connection.
+- **Food and drink** work as they do alone. Friends see each other drink and stagger, and a friend inside a clubhouse is off the course and cannot be hit. Each player's own game keeps what they have had, and remembers it on their device if they drop out and come back.
 - **The room** is a Cloudflare Durable Object in `worker/`: `room.ts` holds the rules and `index.ts` the connections. Only `/api/*` reaches it; the rest of the site stays plain files. It keeps names, scores and where each ball lies, and forgets the room a day after it was last used.
 - **Movement** is sent eight times a second, and only while something moves (`src/game/party.ts`). `src/net/friend.ts` shows friends 170 ms behind and fills in between. The free plan counts 20 of these messages as one of its 100,000 requests a day.
 - **Trying it here.** `npm run rooms` serves the built game with a room server on this machine. `npm run dev` has no rooms.
+
 
 ## The short game
 

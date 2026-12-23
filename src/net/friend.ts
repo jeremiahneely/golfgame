@@ -11,6 +11,7 @@ export interface Shown {
   act: Move['a']; /** Seconds they have been at it. */ time: number;
   x: number; y: number; z: number; yaw: number; speed: number;
   over: Move['s'] | null; thrown: Move['f'] | null;
+  /** From 0 to 1. */ tipsy: number; /** The food or drink in hand, by id. */ item: string; inside: boolean;
   cart: { x: number; y: number; z: number; q: [number, number, number, number]; roll: number; steer: number; vx: number; vz: number } | null;
   ball: { x: number; y: number; z: number; v: number } | null;
 }
@@ -22,10 +23,11 @@ export class Track {
   /** Takes in a message that arrived at `now`, on this device's own clock. */
   push(m: Move, now: number): void {
     if (!Array.isArray(m.p) || !m.p.every(Number.isFinite) || !Number.isFinite(m.t)) return; const last = this.list[this.list.length - 1]; if (last && m.t <= last.t) { if (m.t > last.t - 60_000) return; this.list.length = 0; this.lag = Infinity; }
+    if (m.d !== undefined && !(Array.isArray(m.d) && Number.isFinite(m.d[0]) && typeof m.d[1] === 'string')) m.d = undefined;
     // The quickest delivery tells how the two clocks compare. It is let go of slowly, in case they drift.
     this.lag = Math.min(this.lag + 0.4, now - m.t);
     if (last) {
-      if (m.c === undefined) m.c = last.c; if (m.b === undefined) m.b = last.b; if (m.s === undefined && m.a === last.a) m.s = last.s;
+      if (m.c === undefined) m.c = last.c; if (m.b === undefined) m.b = last.b; if (m.d === undefined) m.d = last.d; if (m.s === undefined && m.a === last.a) m.s = last.s;
       // Nothing is sent while somebody stands still, so the last place holds until just before they move.
       if (m.t - last.t > 220) this.list.push({ ...last, ...(last.a === m.a ? { n: last.n + (m.t - 130 - last.t) / 1000 } : {}), t: m.t - 130, p: still(last), got: now });
     }
@@ -47,7 +49,7 @@ export class Track {
       // A curve that leaves and arrives at the right speeds follows a ball's arc between two messages.
       const u = Math.min(1, k), d = span / 1000, h = [2 * u ** 3 - 3 * u * u + 1, (u ** 3 - 2 * u * u + u) * d, 3 * u * u - 2 * u ** 3, (u ** 3 - u * u) * d], on = Math.min(GUESS / 1000, Math.max(0, (t - q.t) / 1000)), c = (i: number) => h[0] * m[i] + h[1] * m[i + 3] + h[2] * n[i] + h[3] * n[i + 3] + n[i + 3] * on; ball = { x: c(0), y: c(1), z: c(2), v: mix(Math.hypot(m[3], m[4], m[5]), Math.hypot(n[3], n[4], n[5]), u) };
     } else { const e = base.b; if (e) ball = { x: e[0], y: e[1], z: e[2], v: Math.hypot(e[3], e[4], e[5]) }; }
-    return { act: base.a, time: Math.max(0, base.n + (t - base.t) / 1000), x: mix(a.p[0], q.p[0], at), y: mix(a.p[1], q.p[1], Math.min(1, at)), z: mix(a.p[2], q.p[2], at), yaw: turn(a.p[3], q.p[3], Math.min(1, k)), speed: b && t > b.t + GUESS ? 0 : mix(a.p[4], q.p[4], Math.min(1, k)), over: base.s ?? null, thrown: base.f ?? null, cart, ball };
+    return { act: base.a, time: Math.max(0, base.n + (t - base.t) / 1000), x: mix(a.p[0], q.p[0], at), y: mix(a.p[1], q.p[1], Math.min(1, at)), z: mix(a.p[2], q.p[2], at), yaw: turn(a.p[3], q.p[3], Math.min(1, k)), speed: b && t > b.t + GUESS ? 0 : mix(a.p[4], q.p[4], Math.min(1, k)), over: base.s ?? null, thrown: base.f ?? null, tipsy: Math.max(0, Math.min(1, base.d?.[0] ?? 0)), item: base.d?.[1] ?? '', inside: base.d?.[2] === 1, cart, ball };
   }
 }
 const still = (m: Move): Move['p'] => [m.p[0], m.p[1], m.p[2], m.p[3], 0];

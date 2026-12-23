@@ -128,19 +128,23 @@ export class Post {
       }`, { uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uGlowAmount: { value: 0.05 } });
 
     this.finish = pass(/* glsl */`
-      uniform sampler2D uFrom; uniform vec2 uPixel; uniform float uTime;
+      uniform sampler2D uFrom; uniform vec2 uPixel; uniform float uTime, uDouble;
       void main() {
         vec3 c = texture2D(uFrom, vUv).rgb, n = texture2D(uFrom, vUv + vec2(0.0, uPixel.y)).rgb, s = texture2D(uFrom, vUv - vec2(0.0, uPixel.y)).rgb, e = texture2D(uFrom, vUv + vec2(uPixel.x, 0.0)).rgb, w = texture2D(uFrom, vUv - vec2(uPixel.x, 0.0)).rgb;
         // Sharpen by as much as the local contrast leaves room for, so edges never ring.
         vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
         vec3 room = sqrt(clamp(min(lo, 1.0 - hi) / max(hi, 1e-3), 0.0, 1.0)) * -0.17;
         c = clamp((c + (n + s + e + w) * room) / (1.0 + 4.0 * room), 0.0, 1.0);
+        // After one too many there are two of everything.
+        if (uDouble > 0.0) { vec2 o = vec2(0.028, 0.006 * sin(uTime * 0.02)) * uDouble; c = mix(c, (texture2D(uFrom, vUv + o).rgb + texture2D(uFrom, vUv - o * 0.6).rgb) * 0.5, min(0.62, uDouble)); }
         float grain = fract(sin(dot(gl_FragCoord.xy + uTime, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
         gl_FragColor = vec4(c + grain * 0.012, 1.0);
-      }`, { uFrom: { value: this.graded.texture }, uPixel: { value: new Vector2() }, uTime: { value: 0 } });
+      }`, { uFrom: { value: this.graded.texture }, uPixel: { value: new Vector2() }, uTime: { value: 0 }, uDouble: { value: 0 } });
     this.quad.frustumCulled = false;
   }
 
+  /** How badly the eyes have come apart, from 0. */
+  set double(k: number) { this.finish.uniforms.uDouble.value = k; }
   private steps = 0;
   /** Samples of soft shading a pixel; 0 leaves it out. */
   set occlusion(n: number) { this.steps = n; if (n) { this.occlude.defines = { STEPS: n }; this.occlude.needsUpdate = true; } }
