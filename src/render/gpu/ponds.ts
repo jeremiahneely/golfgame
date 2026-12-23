@@ -25,9 +25,9 @@ fn pondSurface(w: vec3f, eye: vec3f, sun: vec3f, sunColor: vec3f, dx: vec2f, dy:
   let at = seen.xy / seen.w; let blur = clamp(log2(1.0 + (calm * 26.0 + smoothstep(20.0, 160.0, dist) * 1.5)), 0.0, 4.0); var sky = vec3f(0.0); let fall = calm * 0.10;
   for (var i = -2; i <= 2; i++) { let k = f32(i); sky += textureSampleLevel(mirror, mirrorS, clamp(at + tilt * vec2f(0.05, 0.11) + vec2f(0.0, k * fall * 0.4), vec2f(0.002), vec2f(0.998)), blur).rgb * (0.3 - 0.05 * k * k); }
   let ray = refract(-v, n, 1.0 / 1.333); let travel = min(15.0, depth / max(0.12, -ray.y)); let under = p + ray.xz * travel; let gone = exp(-travel * vec3f(1.15, 0.66, 0.56));
-  let mud = textureSampleLevel(noise, noiseS, under / 1.2, 0.0); let bed = lin(118., 104., 78.) * (0.6 + 0.8 * mud.r); let dance = pow(max(0.0, 0.5 + 0.25 * (sin(dot(under, vec2f(12.4, 5.9)) + a.x * 1.8 + t * 0.9) + sin(dot(under, vec2f(-5.1, 13.5)) + b.y * 2.1 - t * 0.65))), 8.0);
+  let mud = textureSampleLevel(noise, noiseS, under / 1.2, 0.0); let bed = lin(106., 95., 73.) * (0.6 + 0.8 * mud.r); let dance = pow(max(0.0, 0.5 + 0.25 * (sin(dot(under, vec2f(12.4, 5.9)) + a.x * 1.8 + t * 0.9) + sin(dot(under, vec2f(-5.1, 13.5)) + b.y * 2.1 - t * 0.65))), 8.0);
   // Parkland ponds are green with algae, a little more so in some corners than others.
-  let murk = mix(vec3f(0.021, 0.040, 0.024), vec3f(0.036, 0.052, 0.026), weather.a); let day = 0.6 + 1.7 * light; let body = bed * gone * day * (1.0 + dance * 0.5 * exp(-depth * 2.0) * light) + murk * (1.0 - gone) * day;
+  let murk = mix(vec3f(0.021, 0.040, 0.024), vec3f(0.036, 0.052, 0.026), weather.a); let day = 0.26 + 2.04 * pow(light, 1.4); let body = bed * gone * day * (1.0 + dance * 0.5 * exp(-depth * 2.0) * light) + murk * (1.0 - gone) * day;
   let h = normalize(v + sun); let nh = max(dot(n, h), 0.0); let rough = 0.05 + 0.07 * gust + smoothstep(15.0, 150.0, dist) * 0.08; let a2 = rough * rough; let den = nh * nh * (a2 - 1.0) + 1.0;
   let glint = min(16.0, a2 / max(3.14159 * den * den, 1e-5) * (0.0204 + 0.9796 * pow(1.0 - max(dot(v, h), 0.0), 5.0)) * 8.6 * light * 0.25);
   // A line of scum and wet at the very edge, then clear shallows.
