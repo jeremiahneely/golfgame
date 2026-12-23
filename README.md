@@ -20,7 +20,7 @@ The build is a plain static site, so any static host works for everything but pl
 - `src/physics` ball flight, bounce, roll and shot execution, in SI units with no rendering code
 - `src/course` course data, ground lookups, tree positions, and each hole's tees, pins and line of play
 - `src/actors` the golfer (skinned body, inverse kinematics, swing, walk and run), clubs and cart
-- `src/render` three.js scene
+- `src/render` three.js scene; `src/render/gpu` the same scene for WebGPU
 - `src/menu` everything before and after play: title, course choice, round setup, golfers, records and settings
 - `src/game` planning, caddie, swing, third-person movement, sound, scoring, cart crashes and the screens during play
 - `src/net` the connection to a room of friends, and `worker` the room itself
@@ -171,6 +171,30 @@ These numbers are tuned by feel and by how well fairways hold drives, not measur
 ## How a frame is drawn
 
 `src/render/post.ts` draws the scene in high dynamic range, adds soft shading where surfaces meet, glow and a film grade, then sharpens onto a full-resolution canvas. Only the scene behind it drops resolution when the frame rate falls. It also adds haze from distance and the lens blur on putting views. `src/render/graphics.ts` holds the graphics levels and picks one for the device; `src/game/graphicsMenu.ts` is its page in the settings, and `world.apply()` makes a change take effect without reloading. The ground shader uses 15 of the 16 textures phones guarantee, so pack new ones into existing textures.
+
+## The WebGPU picture
+
+The game has two renderers. **WebGL** (`src/render/world.ts`) is the default and runs everywhere. **WebGPU** (`src/render/gpu`) is opt-in and looks better.
+
+- **Turn it on:** Settings, Graphics, Renderer, WebGPU (beta), or add `?renderer=webgpu` to the address.
+- **Turn it off:** choose WebGL there, or add `?renderer=webgl`. The address wins over the setting, for that visit only.
+- **See which is drawing:** the same page names the renderer that is really in use and, after a fallback, says why. The frame rate counter names it too, as in `60 fps, WebGL`.
+
+`src/render/backend.ts` makes the choice. Without WebGPU, a graphics chip or a secure page, or when anything throws on the way up, it opens WebGL on a fresh canvas and keeps the reason. A lost graphics device restarts the hole; after two in one visit the game stays on WebGL. The WebGPU code is a chunk of its own, so nobody else downloads it.
+
+Both renderers fill the same `View` (`src/render/view.ts`), and neither touches the ball, the rules or the friends' rooms. Players in one room can use different renderers.
+
+How it fits together:
+
+- **Shared scenery** (cliffs, buildings, scrub, people, clothes) is built once. A material with a shader of its own calls `port(material, name, data)`, which does nothing under WebGL and swaps in the version named in `gpu/things.ts`, `gpu/people.ts` or `gpu/cliffs.ts` under WebGPU. `test/webgpu.test.ts` fails when a shader has no such version.
+- **Trees** (`gpu/trees.ts`) shed leaf sprays as they get smaller on screen, in three bands, then fade to pictures taken from eight sides. A budget of triangles for each graphics level holds however dense the wood is.
+- **Grass** (`gpu/grass.ts`) is planted on the graphics chip around the camera and drawn without the processor counting it.
+- **Sea and ponds** (`gpu/sea.ts`, `gpu/ponds.ts`): fourteen trains of waves, breakers and foam near the shore, and colour from depth; ponds mirror what is around them.
+- **Light** (`gpu/sunlight.ts`, `gpu/film.ts`): sun and sky at believable strengths, soft shadows, shade where surfaces meet, haze, and a film response.
+
+Traps: keep numbers small inside `tanh`, `exp` and the like, because they overflow on graphics chips. Three widens small whole numbers in shared models in place, so `keepNumbers` puts them back when the view closes. Render targets are stored top down, the other way from WebGL.
+
+`node tools/compare-renderers.mjs <playwright> <folder> webgpu|webgl [view ...]` takes the same views with either renderer.
 
 ## How the big course stays fast
 
