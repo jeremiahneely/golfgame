@@ -16,7 +16,7 @@ class Map {
   /** Set while there is anything in it. */
   readonly on = uniform(1);
   readonly width: Node; private readonly depth: Node;
-  constructor(light: DirectionalLight, pixels: number, public half: number, private readonly range: number, taps: number, soft: number, bias: number) {
+  constructor(light: DirectionalLight, pixels: number, public half: number, private readonly range: number, taps: Node, soft: number, bias: number) {
     const s = this.lamp.shadow = light.shadow.clone() as unknown as DirectionalLightShadow, eye = s.camera as OrthographicCamera;
     s.mapSize = new Vector2(pixels, pixels); s.autoUpdate = false; s.needsUpdate = true; s.bias = -bias / range; s.normalBias = bias * 0.8;
     eye.left = eye.bottom = -half; eye.right = eye.top = half; eye.near = 0.5; eye.far = range; eye.updateProjectionMatrix();
@@ -38,7 +38,7 @@ class Map {
 const ACROSS = new Vector3(), UP = new Vector3(), AT = new Vector3();
 
 /** The sun is a disc, so a shadow is crisp where it touches what casts it and spreads the further it falls. */
-const filter = (width: Node, depth: Node, taps: number, soft: number): Node => Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: Node; shadowCoord: Node; shadow: DirectionalLightShadow }) => {
+const filter = (width: Node, depth: Node, taps: Node, soft: number): Node => Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: Node; shadowCoord: Node; shadow: DirectionalLightShadow }) => {
   const size = float(s.mapSize.x).toVar(), here = shadowCoord.toVar(), spin = interleavedGradientNoise(screenCoordinate.xy).mul(6.2832).toVar();
   const reach = min(float(soft * 9).div(width), 0.02), found = float(0).toVar(), gap = float(0).toVar();
   Loop(5, ({ i }: { i: Node }) => {
@@ -50,11 +50,11 @@ const filter = (width: Node, depth: Node, taps: number, soft: number): Node => F
   const lit = float(1).toVar();
   If(found.greaterThan(0), () => {
     const spread = max(gap.div(found).mul(depth).mul(0.022).add(0.012), width.div(size).mul(0.75)).div(width).toVar(), sum = float(0).toVar();
-    Loop(taps, ({ i }: { i: Node }) => {
-      const a = float(i).mul(2.4).add(spin), r = sqrt(float(i).add(0.5).div(taps)).mul(min(spread, float(soft * 14).div(width)));
+    Loop({ start: 0, end: taps, type: 'int', condition: '<' }, ({ i }: { i: Node }) => {
+      const a = float(i).mul(2.4).add(spin), r = sqrt(float(i).add(0.5).div(float(taps))).mul(min(spread, float(soft * 14).div(width)));
       sum.addAssign(texture(depthTexture, here.xy.add(vec2(cos(a), sin(a)).mul(r))).compare(here.z));
     });
-    lit.assign(sum.div(taps));
+    lit.assign(sum.div(float(taps)));
   });
   return lit;
 });
@@ -70,14 +70,16 @@ export class Sunlight {
   readonly cloud = uniform(0.55); readonly drift = uniform(new Vector2());
   private readonly movers: { object: Object3D; map: Map; lift: number; size: number; drawn: string }[] = [];
   private readonly spare: Map[];
+  /** How many times each pixel looks into a shadow map, near and far. */
+  private readonly taps = uniform(9, 'int'); private readonly tapsFar = uniform(6, 'int');
   private readonly spot = new Vector3(1e9, 0, 0); private readonly far = new Vector3(1e9, 0, 0);
 
   constructor(private readonly scene: Object3D, private readonly sun: Vector3, color: DirectionalLight['color'], power: number, pixels: number, actor: number, taps: number, distant: (p: Node) => Node) {
-    const l = this.light = new DirectionalLight(color, power); l.castShadow = true; l.layers.enableAll(); l.position.copy(sun).multiplyScalar(200);
-    this.near = new Map(l, pixels, 34, 170, taps, 0.03, 0.05); this.wide = new Map(l, pixels, 150, 460, Math.max(5, taps - 3), 0.08, 0.16);
+    this.soften(taps); const l = this.light = new DirectionalLight(color, power); l.castShadow = true; l.layers.enableAll(); l.position.copy(sun).multiplyScalar(200);
+    this.near = new Map(l, pixels, 34, 170, this.taps, 0.03, 0.05); this.wide = new Map(l, pixels, 150, 460, this.tapsFar, 0.08, 0.16);
     this.near.eye.layers.set(STILL); this.wide.eye.layers.set(STILL); this.near.eye.layers.enable(CASTS.near); this.wide.eye.layers.enable(CASTS.wide);
     // Shaders are built once, so the maps of things that join later exist from the start.
-    this.spare = [0, 1].map((i) => { const m = new Map(l, actor, 2.4, 14, 7, 0.012, 0.012); m.eye.layers.set(ACTOR + i); m.on.value = 0; m.lamp.shadow.needsUpdate = false; return m; });
+    this.spare = [0, 1].map((i) => { const m = new Map(l, actor, 2.4, 14, this.taps, 0.012, 0.012); m.eye.layers.set(ACTOR + i); m.on.value = 0; m.lamp.shadow.needsUpdate = false; return m; });
     scene.add(l, l.target); for (const m of [this.near, this.wide, ...this.spare]) scene.add(m.lamp, m.lamp.target);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (l.shadow as any).shadowNode = this.shade(distant);
@@ -108,6 +110,7 @@ export class Sunlight {
     this.movers.push({ object, map, lift, size, drawn: '' });
   }
   indoors(_: Object3D, yes: boolean): void { if (yes) for (const m of this.movers) m.map.on.value = 0; }
+  soften(taps: number): void { this.taps.value = taps; this.tapsFar.value = Math.max(4, taps - 3); }
   resize(pixels: number, actor: number): void { this.near.resize(pixels); this.wide.resize(pixels); for (const m of this.spare) m.resize(actor); this.stale(); }
   /** Has everything drawn again. */
   stale(): void { this.spot.set(1e9, 0, 0); this.far.set(1e9, 0, 0); for (const m of this.movers) m.drawn = ''; }

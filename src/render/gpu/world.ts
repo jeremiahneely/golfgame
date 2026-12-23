@@ -80,7 +80,7 @@ export class GpuWorldView implements View {
     this.scene.fog = new FogExp2(HAZE.getHex(), HAZE_DENSITY); this.scene.fog.color.copy(HAZE); (this.scene as { fogNode?: unknown }).fogNode = airFog(this.sun, course.height(course.pin.x, course.pin.z));
 
     this.uniforms = groundUniforms(course, this.sun); (this.uniforms.uNoise.value as Texture).dispose(); this.uniforms.uNoise.value = evenNoise(q.compact ? 256 : 512); this.pictures.push(this.uniforms.uNoise.value as Texture); this.marks = new GpuMarks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms); this.ground = groundNodes(this.uniforms);
-    this.sunlight = new Sunlight(this.scene, this.sun, SUN_COLOR, SUN, q.shadow / 2, q.actor, q.compact ? 6 : 9, treeShade(this.ground)); if (course.data.look?.balloons) this.sunlight.cloud.value = 0;
+    this.sunlight = new Sunlight(this.scene, this.sun, SUN_COLOR, SUN, q.shadow / 2, q.actor, taps(q), treeShade(this.ground)); if (course.data.look?.balloons) this.sunlight.cloud.value = 0;
     const near = this.post.shadeAt(positionWorld).toVar('nearShade'); r.contextNode = context({ ...builtinAOContext(near.x).value, ...builtinShadowContext(near.y, this.sunlight.light).value });
 
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag()); this.debris = new Debris(course, 700);
@@ -126,7 +126,7 @@ export class GpuWorldView implements View {
   apply(next: Settings): void {
     const was = this.settings; this.settings = next; this.renderer.setPixelRatio(Math.min(devicePixelRatio, next.canvas));
     if (next.occlusion !== was.occlusion) this.post.occlusion = next.occlusion;
-    if (next.shadow !== was.shadow || next.actor !== was.actor) this.sunlight.resize(next.shadow / 2, next.actor);
+    if (next.shadow !== was.shadow || next.actor !== was.actor) { this.sunlight.resize(next.shadow / 2, next.actor); this.sunlight.soften(taps(next)); }
     if (next.terrain !== was.terrain) this.terrain.detail(next.terrain);
     if (next.grass !== was.grass) { this.scene.remove(this.grass.group); this.grass.dispose(); this.grass = new GpuGrass(this.renderer, this.course, this.uniforms, this.ground, next.grass); this.scene.add(this.grass.group); }
     if (next.mirror !== was.mirror) this.water.resize(next.mirror);
@@ -181,6 +181,8 @@ export class GpuWorldView implements View {
     this.post.render(this.scene, cam, this.sun, this.time);
   }
 }
+/** How finely shadows are softened: the lower the level, the fewer looks. */
+const taps = (q: Settings): number => (q.shadow <= 1536 ? 4 : q.shadow <= 2048 ? 5 : q.compact ? 6 : 9);
 const AHEAD = new Vector3(), FOCUS = new Vector3();
 const FLAGS = ['#c92f25', '#f2efe2', '#2456a8', '#f2c81a', '#1d1e22', '#e8762c'];
 const rangeFlags = (c: Course): readonly Hole[] => c.areas.find((a) => a.kind === 'range')?.holes ?? [];
