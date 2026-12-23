@@ -66,7 +66,7 @@ function describe(course: Course): CourseInfo {
   });
   const caddie = new Caddie(course, still(d.elevation));
   return {
-    id, signature: d.opening ?? 1, elevation: Math.round(d.elevation / 0.3048), credits: d.credits,
+    id, signature: d.opening ?? 1, elevation: Math.round(d.elevation / 0.3048), credits: d.credits, at: [d.latitude, d.longitude],
     tees: course.holes[0].tees.map((t) => ({ id: t.id, name: t.name })),
     pins: course.holes[0].pins.map((p) => ({ id: p.id, name: p.name })),
     holes: course.holes.map((h) => ({
