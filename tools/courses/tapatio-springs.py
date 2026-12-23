@@ -42,6 +42,13 @@ def surveyed_houses(photo):
         if p.intersects(shapely.box(1490,1500,1585,1570)):continue
         # The first-tee left oak at (1435,1460) is foliage, not a rectangular roof.
         if p.intersects(shapely.box(1429,1457,1443,1474)):continue
+        # A north-shore oak canopy is not a roof.
+        if p.intersects(shapely.box(1251,985,1273,995)):continue
+        if p.area>400 and p.intersects(shapely.box(1490,1144,1540,1194)):continue
+        # Creek-side tree crown on the 13th, opened by the split fairway mask.
+        if p.intersects(shapely.box(516,1019,527,1030)):continue
+        # Two additional canopy clusters revealed by corrected fairway masks.
+        if p.intersects(shapely.box(1097,1014,1113,1033)) or p.intersects(shapely.box(957,1182,968,1193)):continue
         keep.append(dict(kind='building',points=list(p.exterior.coords)[:-1]))
     print('additional aerial-verified roofs',len(keep))
     return keep
