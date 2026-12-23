@@ -259,6 +259,17 @@ The 2026 championship course on Long Island: eighteen holes, the range, a puttin
 - **The fescue** (`tools/courses/shinnecock_survey.py`) covers whatever is not mown, built, paved or under trees. Its height, 0.3 to 0.85 m, and colour are chosen. It plays as long grass, the same rules as Prairie Dunes, and the fairways run like any other watered fairway.
 - **Guessed:** the clubhouse's gables, verandas, windows and flag (`src/courses/shinnecock.ts`; only its footprint and ground are surveyed), pins, lines of play, bunker depth, green speed, tree species, range flags, the menus, and the tournament's name.
 
+### Bandon Dunes
+
+The resort's first course, by David McLay Kidd (1999): eighteen holes, the resort's practice center and the beach below the bluff.
+
+- **Measured:** ground, bluff and beach from Oregon's coastal lidar of 2008 (NOAA Digital Coast), with trees and the lodge's height from the same flight; greens, fairways, tees, bunkers, paths and buildings from OpenStreetMap; open sand and gorse from a USGS aerial photograph of 2024 (`tools/courses/bandon_dunes_shore.py`, `bandon_dunes_survey.py`).
+- **From the published card:** pars, yardages and the men's stroke indexes. The map numbers no holes, so greens and tees were matched to the card by length. Every hole measures within 20 yards of it; the 16th is the furthest off (345 against 363).
+- **`look.region: 'dunes'`** is a links in dry fescue, marram, gorse and pale sand. Its fairways have the same links roll as St Andrews, and no other course does.
+- **The sea** is a penalty area. `look.surf` gives the line of the water's edge, and `src/render/sea.ts` rolls breakers in to it. The beach and the blowouts play as bare sand. A ball lost in the sea is dropped on top of the bluff.
+- **Landmarks** (`src/courses/bandon-dunes.ts`): the lodge behind the 18th green, drawn from a photograph on its surveyed footprint, the driftwood bench at the 17th tee, and the sea stacks off the town.
+- **Guessed:** the sea bed, how high the gorse has grown since 2008, tree species, the back of the lodge, the size of the sea stacks, seven or so tees the map lacks, the two short-game greens and range flags, lines of play, pins, bunker depth, green speed (10), the menus, how hard its tournament's field finds it, and the tournament's name.
+
 ### Pebble Beach Golf Links
 All 18 holes and the range, from USGS 1 m elevation (California), 2017 to 2020 lidar for the trees, 2021 NAIP aerial photos and OpenStreetMap. It is the first course on an ocean.
 

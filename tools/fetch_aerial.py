@@ -25,9 +25,10 @@ if not pdf.exists():
     urllib.request.urlretrieve(f'https://prd-tnm.s3.amazonaws.com/StagedProducts/Maps/USTopo/PDF/{name[:2]}/{name}_TM_geo.pdf', pdf)
 pymupdf.TOOLS.mupdf_display_errors(False)
 doc = pymupdf.open(pdf); page = doc[0]
-strips = [i for i in page.get_images(full=True) if i[2] == 9600 and i[3] < 200]
-scale = 9600 / page.get_image_rects(strips[0][0])[0].width
-photo = np.zeros((int(page.rect.height * scale) + 60, 9600, 3), np.uint8)
+images = page.get_images(full=True); WIDE = max(i[2] for i in images if i[3] < 200)  # 9600 on most maps
+strips = [i for i in images if i[2] == WIDE and i[3] < 200]
+scale = WIDE / page.get_image_rects(strips[0][0])[0].width
+photo = np.zeros((int(page.rect.height * scale) + 60, WIDE, 3), np.uint8)
 for i in strips:
     strip = np.array(Image.open(io.BytesIO(doc.extract_image(i[0])['image'])).convert('RGB'))[::-1]  # stored upside down
     for r in page.get_image_rects(i[0]):
@@ -41,7 +42,7 @@ _, x0, y0, x1, y1, ref = max(views)
 def numbers(key): return np.array(doc.xref_get_key(ref, key)[1].strip('[] ').split(), float).reshape(-1, 2)
 at, place = numbers('LPTS'), numbers('GPTS')
 e, n = Transformer.from_crs(4326, int(zone), always_xy=True).transform(place[:, 1], place[:, 0])
-px = (x0 + at[:, 0] * (x1 - x0)) * scale
+px = (x0 + at[:, 0] * (x1 - x0) - page.get_image_rects(strips[0][0])[0].x0) * scale  # some photographs stop short of the page's edge
 py = (page.rect.height - (y0 + at[:, 1] * (y1 - y0))) * scale
 em, nm = e.mean(), n.mean(); A = np.c_[e - em, n - nm, np.ones(len(e))]
 cx, cy = np.linalg.lstsq(A, px, rcond=None)[0], np.linalg.lstsq(A, py, rcond=None)[0]

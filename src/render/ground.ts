@@ -17,7 +17,7 @@ uniform sampler2D uFieldA, uNoise;
 // Layer 0: tee, dry grass, needles, tree shade. Layer 1: desert, path, tarmac, height of prairie grass.
 uniform highp sampler2DArray uFieldB;
 uniform vec4 uArea;
-// 1 on a links: paler sand, and fescue in place of prairie.
+// 1 on a links or among dunes: paler sand, and fescue in place of prairie.
 uniform float uLinks;
 // 1 where the long grass is golden fescue.
 uniform float uFescue;
@@ -39,6 +39,11 @@ vec3 prairieColor(float deep, vec4 n1, vec4 n2, vec4 n3) {
   c = mix(c, lin(74., 80., 42.), uLinks * 0.8 * smoothstep(0.72, 1.0, deep));  // under gorse
   // Wispy golden fescue: tan and straw, with a little olive low down and russet seed heads in drifts.
   c = mix(c, mix(mix(lin(150., 138., 82.), lin(204., 178., 112.), smoothstep(0.3, 0.7, n1.r * 0.45 + n2.b * 0.55)), lin(168., 126., 78.), smoothstep(0.55, 0.78, n2.r * 0.6 + n1.a * 0.4) * 0.55), uFescue);
+  // Dunes have both: pale grey-green marram where the grass is deeper, and gorse where it is deepest.
+  float dune = uLinks * uFescue;
+  c = mix(c, lin(158., 108., 72.), dune * 0.5 * smoothstep(0.46, 0.7, n1.g * 0.55 + n2.a * 0.45));
+  c = mix(c, mix(lin(118., 126., 82.), lin(190., 184., 136.), smoothstep(0.3, 0.7, n1.r * 0.35 + n2.b * 0.65)), dune * smoothstep(0.36, 0.58, deep) * 0.85);
+  c = mix(c, mix(lin(40., 54., 28.), lin(66., 80., 42.), n2.g), dune * smoothstep(0.82, 1.02, deep)); c *= 1.0 - 0.10 * dune;
   return c * (0.82 + 0.36 * n3.r);
 }
 Turf turfAt(vec2 p) {
@@ -74,6 +79,14 @@ Turf turfAt(vec2 p) {
   vec3 collar = lin(69., 91., 43.) * (1.0 + macro * 0.25);
   vec3 teeC = mix(lin(72., 95., 45.), lin(90., 113., 57.), 0.4 + 0.12 * cutA + macro * 0.6);
 
+  // On the Oregon dunes tees, fairways and greens are all one dry fescue, olive going to gold, and the rough about them is tawny.
+  float dune = uLinks * uFescue, parch = smoothstep(0.32, 0.72, n1.r * 0.35 + n2.b * 0.4 + n3.g * 0.25);
+  if (dune > 0.5) {
+    fairway = mix(fairway, mix(lin(104., 110., 48.), lin(150., 140., 74.), parch), 0.72);
+    green = mix(green, mix(lin(108., 119., 54.), lin(136., 136., 70.), parch), 0.68); collar = mix(collar, fairway, 0.75); teeC = mix(teeC, fairway, 0.75);
+    rough = mix(rough, mix(lin(106., 108., 52.), lin(160., 140., 86.), smoothstep(0.3, 0.7, n1.g * 0.35 + n2.r * 0.4 + n3.b * 0.25)), 0.72) * (0.88 + 0.24 * n3.r);
+  }
+
   t.short_ = max(max(fair, fringe), t.tee);
   t.path *= 1.0 - max(max(t.short_ * (1.0 - t.tarmac * uLinks), t.green), t.sand); t.waste *= 1.0 - max(max(t.short_, t.green), t.path);
   t.dry *= (1.0 - max(t.short_, t.green)) * (1.0 - t.waste) * (1.0 - t.path);
@@ -98,7 +111,7 @@ Turf turfAt(vec2 p) {
   t.nap = vec2(0.0, 1.0) * (stripe * 2.0 - 1.0) * 0.8 + vec2(0.574, -0.819) * smoothstep(-0.15, 0.15, weave) * 0.45;
   t.nap = mix(t.nap * fair, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
   t.nap = mix(t.nap, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.45 + vec2(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.45, t.green) * (1.0 - t.sand);
-  t.nap *= 1.0 - 0.6 * uLinks;
+  t.nap *= 1.0 - 0.6 * uLinks - 0.25 * dune;
   t.rock = g.a * uShore;
   float deep = g.a * PRAIRIE_TALL * (1.0 - uShore); t.prairie = smoothstep(0.1, 0.32, deep + wob * 0.22) * step(0.004, deep);
   if (t.prairie > 0.0) c = mix(c, prairieColor(deep, n1, n2, n3), t.prairie);
@@ -140,7 +153,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uNoise: { value: noiseTexture() },
     uArea: { value: new Vector4(h.minX - h.cell / 2, h.minZ - h.cell / 2, sx, sz) },
     uPin: { value: new Vector2(course.pin.x, course.pin.z) },
-    uPlain: { value: 0 }, uLinks: { value: course.data.look?.region === 'links' ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
+    uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
   };
 }

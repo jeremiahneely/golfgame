@@ -31,7 +31,7 @@ export class Scrub {
     this.range = trees;
     if (course.data.look?.region === 'woods' && !course.shore) return;
     const leafy = leafMaterial(); if (course.shore) { this.map(course, leafy, brow(course)); return; }
-    if (course.data.look?.region === 'links') { this.map(course, leafy); return; }
+    if (course.links) { this.map(course, leafy); return; }
     const random = rng(90), most = 2600, stone = new MeshStandardMaterial({ roughness: 1, flatShading: true });
     // The low desert of Arizona has brittlebush in yellow flower and prickly pear where the high desert has sage and chamisa.
     const sonoran = course.data.look?.plants === 'sonoran';
@@ -42,7 +42,7 @@ export class Scrub {
   }
 
   private map(course: Course, leafy: MeshStandardMaterial, more: readonly V[] = []): void {
-    const random = rng(9173), links = course.data.look?.region === 'links';
+    const random = rng(9173), links = course.links;
     for (const [x, z, r] of course.data.shrubs ?? []) {
       if (course.fields.water.bilinear(x, z) > -r) continue;
       const wide = r * (links ? 3.1 : 2.2), tall = r * (1.28 + random() * 0.76), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.85 + random() * 0.3), tall, wide));
@@ -53,7 +53,7 @@ export class Scrub {
       this.mapped.push({ x, z, far: 260 + r * 330, matrix, tint: new Color(BROWS[(random() * BROWS.length) | 0]).multiplyScalar(0.75 + random() * 0.45) });
     }
     if (!this.mapped.length) return;
-    const leaves = course.shore ? COASTAL : links ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = links ? 0.2 : course.data.look?.season === 'autumn' ? 0.16 : 0;
+    const leaves = course.shore ? COASTAL : links ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = links ? (course.dunes ? 0.05 : 0.2) : course.data.look?.season === 'autumn' ? 0.16 : 0;
     [bush(random, leaves, 1, 1100, 0.62, bloom), bush(random, leaves, 1, 260, 1.35, bloom), course.shore ? bush(random, leaves, 1, 64, 5.2) : bush(random, leaves, 1, 36, 4.2, bloom * 0.5)].forEach((g, i) => {
       const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
     });

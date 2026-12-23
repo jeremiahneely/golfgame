@@ -33,6 +33,8 @@ export class Course implements World {
   readonly links: boolean;
   /** Set on a rocky ocean coast. */
   readonly shore: boolean;
+  /** True for the links among American coastal dunes: olive fescue, marram and forest behind, in place of Fife. */
+  readonly dunes: boolean;
   readonly heights: Grid;
   /** Signed distances in metres, positive inside. `dry`, `duff`, `waste` and `tarmac` are 0 to 1. */
   readonly fields: Record<FieldName, Grid>;
@@ -64,7 +66,7 @@ export class Course implements World {
   private readonly buckets = new Map<number, TreeCollider[]>();
 
   constructor(asset: CourseAsset) {
-    const d = this.data = asset.data, g = d.grid; this.links = d.look?.region === 'links'; this.shore = !!d.look?.shore;
+    const d = this.data = asset.data, g = d.grid; this.dunes = d.look?.region === 'dunes'; this.links = this.dunes || d.look?.region === 'links'; this.shore = !!d.look?.shore;
     const survey = new Grid(g.x, g.z, g.cell, g.nx, g.nz);
     for (let i = 0; i < asset.heights.length; i++) survey.data[i] = asset.heights[i] * g.scale;
 
@@ -174,7 +176,7 @@ export class Course implements World {
     const cover = new Grid(d.cover.x, d.cover.z, d.cover.cell, d.cover.nx, d.cover.nz); cover.data.set(green8);
     const bareGround = new Grid(survey.minX, survey.minZ, 2, Math.ceil(((nx - 1) * h.cell) / 2) + 1, Math.ceil(((nz - 1) * h.cell) / 2) + 1); this.rasterise(bareGround, [...d.washes, ...d.waste]);
     // Public roads cross the fairways of a links.
-    const links = this.links, wildBanks = d.look?.native !== false, { data: waste } = f.waste, path = f.path;
+    const links = this.links && !this.dunes, wildBanks = d.look?.native !== false, { data: waste } = f.waste, path = f.path;
     // Broad patches change slowly, so a coarse grid carries them.
     const patches = (at: (x: number, z: number) => number): Grid => {
       const g = new Grid(h.minX, h.minZ, 3, Math.ceil(((nx - 1) * h.cell) / 3) + 2, Math.ceil(((nz - 1) * h.cell) / 3) + 2);
@@ -193,8 +195,8 @@ export class Course implements World {
       if (mown > -0.2) continue;
       const x = h.minX + ix * h.cell, z = h.minZ + iz * h.cell;
       const bare = bareGround.bilinear(x, z), lawn = cover.bilinear(x, z) / 255 + 0.22 * small.bilinear(x, z), patch = large.bilinear(x, z);
-      // By the sea only the outlined shore is bare: gardens and yards further in are not beach.
-      const desert = Math.max(this.shore ? 0 : smoothstep(0.62, 0.4, lawn), smoothstep(-1.5, 0.5, bare + small.bilinear(x, z))) * smoothstep(0.2, 1.1, -mown);
+      // By the sea only outlined sand and shore is bare: gardens and yards further in are not beach.
+      const desert = Math.max(this.shore || this.dunes ? 0 : smoothstep(0.62, 0.4, lawn), smoothstep(-1.5, 0.5, bare + small.bilinear(x, z))) * smoothstep(0.2, 1.1, -mown);
       waste[i] = desert / FINE;
       if (mown > -4) continue;
       const l = ix ? 1 : 0, r = ix < nx - 1 ? 1 : 0, u = iz ? nx : 0, b = iz < nz - 1 ? nx : 0;
@@ -289,7 +291,7 @@ export class Course implements World {
     const ix = Math.round((x - h.minX) / h.cell), iz = Math.round((z - h.minZ) / h.cell);
     const p = ix >= 0 && iz >= 0 && ix < h.nx && iz < h.nz ? this.pond[iz * h.nx + ix] : -1;
     // The open sea goes on past the edge of the survey.
-    if (this.shore && this.data.sea !== undefined && this.fields.water.bilinear(x, z) > 0) return this.data.sea;
+    if ((this.shore || (this.dunes && p < 0)) && this.data.sea !== undefined && this.fields.water.bilinear(x, z) > 0) return this.data.sea;
     return p < 0 ? -1e3 : this.data.water[p].level;
   }
 
