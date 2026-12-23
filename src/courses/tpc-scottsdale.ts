@@ -7,6 +7,7 @@ import { BALCONY, RAIL, SETBACK, STOREY, TREAD, RISE, type Coliseum, type Run, t
 import type { Course } from '../course/course';
 import { detect, levels, loadGraphics, type Quality } from '../render/graphics';
 import { rng } from '../physics/types';
+import { port } from '../render/port';
 
 /**
  * TPC Scottsdale's own scenery: the stadium round the 16th with everybody in it, the way in from the 15th and out to the 17th,
@@ -141,6 +142,7 @@ if (part == 3.0) {
 transformed.y += keen * (0.34 + 0.06 * max(0.0, sin(uTime * 8.0 + own * 30.0)) * uCheer) + 0.012 * sin(uTime * 1.3 + own * 20.0);`);
   };
   material.customProgramCacheKey = () => 'arena-crowd';
+  port(material, 'stands-crowd', { time, cheer, boo });
   const shape = person(), out = new Group(), turn = new Quaternion(), UP = new Vector3(0, 1, 0), colour = new Color();
   for (const stand of arena.data.stands) {
     const here: Seat[] = seats.filter((s) => s.run.stand === stand && random() < share * keenness(s)); if (!here.length) continue;

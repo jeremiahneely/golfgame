@@ -5,6 +5,7 @@ import type { BuildingData, DeckData } from '../course/data';
 import { signedDistance, type Point } from '../course/shapes';
 import { Deck } from '../course/structures';
 import { rng } from '../physics/types';
+import { port } from './port';
 
 /** What a face is made of. The shader draws each from its size in metres. */
 const PLAIN = 0, WALL = 1, SHINGLE = 2, GRAVEL = 3, PLANKS = 4, ASPHALT = 5, LAWN = 6, DOOR = 7, STONE = 8;
@@ -304,5 +305,5 @@ normal = normalize(bFrame(-vViewPosition,normal,vFace)*tangentNormal);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = bRough;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor * 0.5, vec3(0.055), bGlass); material.specularF90 = mix(0.12, 1.0, bGlass);');
   };
-  return m;
+  return port(m, 'built', { plaster: tex.plasterNormal, wood: tex.woodGrain, stone: tex.stoneNormal, earth: tex.earth });
 }

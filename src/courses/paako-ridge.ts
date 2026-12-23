@@ -2,6 +2,7 @@ import { Color, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion,
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 import { boulder } from '../render/cascade';
+import { port } from '../render/port';
 
 /** Weathered Sandia granite, rusty pink to grey. */
 const GRANITE = ['#8d7363', '#7f6a5c', '#75695f', '#6a5d52', '#948070', '#66655a'];
@@ -27,7 +28,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.22, 0.14), smoothstep(0.62,
 diffuseColor.rgb *= 1.0 - 0.45 * smoothstep(0.06, 0.0, abs(rNoise(vRock * vec3(1.1, 4.0, 1.1)) - 0.5));`);
   };
   m.customProgramCacheKey = () => 'granite';
-  return m;
+  return port(m, 'granite');
 }
 
 /**

@@ -10,7 +10,7 @@ const RINGS = 44, SPOKES = 96, REACH = 45000;
 
 /** Tileable Voronoi foam cells. Their bright thin walls leave holes of dark water
  * in dissipating foam. Generated once, not an animated texture or a photo. */
-function foamCells(): DataTexture {
+export function foamCells(): DataTexture {
   const size = 256, side = 20, points = new Float32Array(side * side * 2), data = new Uint8Array(size * size);
   let seed = 37491;
   const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -41,7 +41,7 @@ function foamCells(): DataTexture {
  *
  * Two passes over a small float raster, no new geometry or terrain fields.
  */
-function coastDistance(course: Course): { map: DataTexture; area: Vector4 } {
+export function coastDistance(course: Course): { map: DataTexture; area: Vector4 } {
   const h = course.heights, sea = course.data.sea!;
   const width = (h.nx - 1) * h.cell, length = (h.nz - 1) * h.cell;
   const cell = Math.max(4, Math.max(width, length) / 480);

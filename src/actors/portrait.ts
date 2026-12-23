@@ -2,6 +2,7 @@ import { BufferAttribute, Color, DoubleSide, MathUtils, MeshPhysicalMaterial, Me
 import type { Body, GolferAssets } from './body';
 import type { Look } from '../people/look';
 import { smooth } from './smooth';
+import { port } from '../render/port';
 
 const { smoothstep, clamp } = MathUtils;
 
@@ -80,6 +81,7 @@ class Eyes extends MeshStandardMaterial {
         float glint = smoothstep(.989, .999, dot(ray, normalize(vec3(-.33, .03, 1.))));
         reflectedLight.indirectSpecular += vec3(.23, .26, .31) * glint;`);
     };
+    port(this, 'eyes', { map: tex.eyes, gaze: this.gaze });
   }
 }
 
@@ -114,6 +116,7 @@ export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
     // Both sides of each hair card share an outward normal.
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);');
   };
+  port(hair, 'hair');
   const skin = new MeshPhysicalMaterial({
     map: tex.skin, bumpMap: tex.skin, bumpScale: .27, color: 0xf4e7df, roughness: .59,
     specularIntensity: .5, sheen: .11, sheenRoughness: .6, sheenColor: new Color(.9, .35, .22),
@@ -167,6 +170,7 @@ reflectedLight.directSpecular *= cavity;
 // A little warm scatter in reflected ground light under the cap.
 reflectedLight.indirectDiffuse *= vec3(1.12, .98, 1.02);`);
   };
+  port(skin, 'skin', look ? { beard: beard.value, stubble: stubble.value, under: look.hat === 'cap' ? 0 : 0.2, woman: look.woman ? 1 : 0 } : {});
   return {
     skin,
     eyes: new Eyes(tex),

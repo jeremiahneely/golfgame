@@ -1,5 +1,5 @@
 import type { Look } from './look';
-import { Group as Scene3, type Matrix4, PerspectiveCamera, Vector3, type WebGLRenderer } from 'three';
+import { Group as Scene3, type Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import type { GolferAssets } from '../actors/body';
 import { Golfer } from '../actors/golfer';
 import type { Ragdoll } from '../actors/ragdoll';
@@ -8,6 +8,7 @@ import type { Course } from '../course/course';
 import { Gallery } from '../render/gallery';
 import type { Quality } from '../render/graphics';
 import { sunDirection } from '../render/sun';
+import type { Painter } from '../render/view';
 import { Stagger } from '../game/stagger';
 import { Surroundings } from '../game/wreck';
 import { ITEMS } from '../physics/refreshment';
@@ -110,7 +111,7 @@ export class Others {
     else { g.move(dt, p.x, p.z, p.yaw, { speed: p.speed, lean: a.stagger.lean, bank: a.stagger.bank }, p.act === 'rant' || p.act === 'wave' || p.act === 'duck' ? null : p.exact?.id ?? '7i'); if (p.act === 'walk' || p.act === 'jog') p.t = this.poses.time(p.act, g.gait.phase); }
   }
   /** Draws the shadows' picture. */
-  draw(r: WebGLRenderer): void { if (this.group.visible) this.crowd.draw(r); }
+  draw(r: Painter): void { if (this.group.visible) this.crowd.draw(r); }
   dispose(): void { this.crowd.dispose(); this.gallery.dispose(); }
 }
 const STILL = { speed: 0, lean: 0, bank: 0 }, FORE = new Vector3();

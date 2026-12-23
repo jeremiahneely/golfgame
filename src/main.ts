@@ -1,5 +1,7 @@
 import { Cart } from './actors/cart';
 import { Golfer } from './actors/golfer';
+import { BACKENDS } from './game/graphicsMenu';
+import type { Backend } from './render/view';
 import { Course } from './course/course';
 import type { Sound } from './game/audio';
 import { Collectors } from './game/collectors';
@@ -8,7 +10,7 @@ import { Others } from './people/others';
 import { CLUBS } from './physics/shot';
 import { loadCourse, loadShared, type Shared } from './render/assets';
 import { QUALITIES, levels, resolve, saveGraphics } from './render/graphics';
-import { WorldView } from './render/world';
+import { openView, wanted } from './render/backend';
 import { Sharpness } from './render/sharpness';
 
 export { loadSounds } from './render/assets';
@@ -20,7 +22,7 @@ const paint = () => new Promise((r) => setTimeout(r, 30));
 const meter = document.createElement('div'); meter.id = 'meter'; meter.hidden = true; document.body.append(meter);
 let shared: Promise<Shared> | null = null, heard = (_: number): void => {};
 /** The course in memory. It stays there behind the menus, so another round on it starts at once. */
-let open: { id: string; begin(start: Start): void; pause(): void; close(): void } | null = null;
+let open: { id: string; asked: Backend; begin(start: Start): void; pause(): void; close(): void } | null = null;
 
 /** Fetches what every course needs, ahead of time. */
 export function prepare(): Promise<Shared> {
@@ -31,7 +33,7 @@ export function pause(): void { open?.pause(); }
 
 /** Loads a course unless it is already in memory, and starts play on it. */
 export async function play(id: string, start: Start, shell: Omit<Shell, 'signal'>, sound: Sound, progress: (f: number) => void): Promise<void> {
-  if (open?.id !== id) { open?.close(); open = null; await paint(); open = await load(id, shell, sound, progress); }
+  if (open?.id !== id || open.asked !== wanted(shell.display.graphics)) { open?.close(); open = null; await paint(); open = await load(id, shell, sound, progress); }
   open.begin(start);
 }
 
@@ -44,16 +46,14 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const course = new Course(assets.course);
   progress(0.88); await paint();
 
-  // A fresh canvas each time, because a graphics context cannot be handed on once it is let go.
-  const old = document.getElementById('view')!, canvas = document.createElement('canvas'); canvas.id = 'view'; old.replaceWith(canvas);
-  const view = new WorldView(canvas, course, assets, resolve(graphics, display.auto));
+  const asked = wanted(graphics), { view, canvas, why } = await openView(asked, course, assets, resolve(graphics, display.auto)); display.drawn = { backend: view.backend, why };
   for (const o of await scenery(id, course)) view.scene.add(o);
   progress(0.96); await paint();
   const golfer: Golfer = new Golfer(assets.golfer, { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), cart = new Cart();
   for (const c of CLUBS) golfer.setup(c.id, c.loft);
   const collectors = new Collectors(course, assets.golfer, golfer, view.debris); view.scene.add(collectors.group);
   const others = new Others(course, assets.golfer, golfer); others.quality = levels(graphics, display.auto).effects; others.dress = (g) => view.join(g.group); view.before = (r) => others.draw(r); view.scene.add(others.group, others.gallery.group); others.gallery.dress = (g) => view.join(g);
-  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); view.actorsReady(); others.ready(); view.parked = (o) => o === cart.group;
+  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); await view.actorsReady(); others.ready(); view.parked = (o) => o === cart.group;
 
   const over = new AbortController(), { signal } = over;
   const game = new Game(course, view, canvas, golfer, cart, collectors, others, sound, { ...shell, signal });
@@ -71,6 +71,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
     lost = false; if (graphics.preset === 'auto') display.auto = 'low';
     const playing = running, start = game.start; close(); open = null; if (playing) shell.restart(id, start);
   };
+  // Three passes the loss of a WebGPU device on as the same event.
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; if (running) setTimeout(again, 300); else again(); }, { signal });
   document.addEventListener('visibilitychange', again, { signal });
   const tick = (dt: number) => { game.update(dt); view.render(dt, game.wind); };
@@ -84,14 +85,14 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
       // Left to choose for itself, the game drops a level when a smaller picture was not enough. Phones saving power run at 30 on purpose.
       slow = display.fps < 27 ? slow + raw : 0;
       if (slow > 6 && graphics.preset === 'auto' && display.auto !== 'low') { slow = 0; display.auto = QUALITIES[QUALITIES.indexOf(display.auto) - 1]; display.apply(); }
-      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps`; }
+      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${BACKENDS[view.backend]}`; }
     }
     next = requestAnimationFrame(loop);
   };
-  const close = () => { running = false; cancelAnimationFrame(next); over.abort(); sound.engine(null); others.dispose(); view.dispose(); display.apply = () => saveGraphics(graphics); display.fps = 0; };
+  const close = () => { running = false; cancelAnimationFrame(next); over.abort(); sound.engine(null); others.dispose(); view.dispose(); display.apply = () => saveGraphics(graphics); display.fps = 0; display.drawn = null; };
   const manual = query.has('manual'); if (manual) Object.assign(window, { golf: { game, view, course, tick } });
   return {
-    id,
+    id, asked,
     begin: (start) => {
       game.begin(start); resize(); meter.hidden = !graphics.meter; tick(0.016);
       if (!running) { running = true; last = performance.now(); if (!manual) next = requestAnimationFrame(loop); }

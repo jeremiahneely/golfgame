@@ -1,4 +1,5 @@
 import { PARTS, QUALITIES, levels, type Graphics, type Part, type Quality, type Sharp } from '../render/graphics';
+import type { Backend } from '../render/view';
 import { el, segment } from '../menu/parts';
 
 /** What the menu needs from whoever draws the game. */
@@ -10,6 +11,8 @@ export interface Display {
   apply: () => void;
   /** Frames a second over the last moment of play, or 0. */
   fps: number;
+  /** What is drawing the course at this moment, and why it is not what was asked for. Null until a course is loaded. */
+  drawn: { backend: Backend; why?: string } | null;
 }
 
 const NAMES: Record<Quality, string> = { low: 'Low', medium: 'Medium', high: 'High', ultra: 'Ultra' };
@@ -18,6 +21,14 @@ const HINTS: Record<Quality, string> = {
   low: 'Smoothest, and easiest on the battery.', medium: 'Made for phones: the full look with shorter grass range.',
   high: 'Thicker grass, more detailed trees and lens blur.', ultra: 'Everything on. For a computer with a strong graphics card.',
 };
+
+export const BACKENDS: Record<Backend, string> = { webgl: 'WebGL', webgpu: 'WebGPU' };
+/** Says what is really on screen, never just what was asked for. */
+export function drawnBy({ graphics: g, drawn }: Pick<Display, 'graphics' | 'drawn'>): string {
+  if (!drawn) return g.renderer === 'webgpu' ? 'WebGPU will be tried when a course loads.' : 'WebGL draws every course.';
+  if (drawn.why) return `Drawing with ${BACKENDS[drawn.backend]}. ${drawn.why}`;
+  return drawn.backend === g.renderer ? `Drawing with ${BACKENDS[drawn.backend]}.` : `Drawing with ${BACKENDS[drawn.backend]}. ${BACKENDS[g.renderer]} takes over when you next start a round.`;
+}
 
 /** The graphics page. During play every change shows behind the panel straight away. */
 export function graphicsMenu(display: Display): HTMLElement {
@@ -30,6 +41,7 @@ export function graphicsMenu(display: Display): HTMLElement {
       el('p', g.preset === 'custom' ? 'Set each part yourself.' : g.preset === 'auto' ? `This device gets ${NAMES[display.auto]}. ${HINTS[display.auto]}` : HINTS[g.preset]),
       ...(g.preset === 'custom' ? PARTS.map((p) => segment(PART_NAMES[p], quality, now[p], (v) => { g.parts[p] = v; change(false); })) : []),
       segment<Sharp>('Sharpness', [['auto', 'Auto'], ['soft', 'Soft'], ['normal', 'Normal'], ['sharp', 'Sharpest']], g.sharp, (v) => { g.sharp = v; change(false); }),
+      segment<Backend>('Renderer', [['webgl', 'WebGL'], ['webgpu', 'WebGPU (beta)']], g.renderer, (v) => { g.renderer = v; change(true); }), el('p', drawnBy(display)),
       segment('Show frame rate', [['off', 'Off'], ['on', 'On']], g.meter ? 'on' : 'off', (v) => { g.meter = v === 'on'; change(false); }), rate);
   };
   const change = (redraw: boolean) => { display.apply(); if (redraw) draw(); };

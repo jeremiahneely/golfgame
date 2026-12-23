@@ -13,13 +13,14 @@ import type { Poses } from '../people/poses';
 import { FAN_LOOKS, type Fan, type Ground, type Place } from '../tour/gallery';
 import { CLASSIC, type TourEvent } from '../tour/events';
 import type { Quality } from './graphics';
+import { engine } from './port';
 
 /** How many spectators are drawn at once at each picture level, and how many of them, the closest, with a finer figure. */
 const LEVELS: Record<Quality, { most: number; near: number }> = { low: { most: 200, near: 8 }, medium: { most: 420, near: 14 }, high: { most: 900, near: 30 }, ultra: { most: 1500, near: 50 } };
 /** Layer for things that only cast shadows. */
 export const SHADE = 9;
 /** Seconds somebody who has been hit stays down. */
-const DOWN = 3.2;
+export const DOWN = 3.2;
 const ACTS: readonly Act[] = ['watch', 'folded', 'sit', 'clap', 'sitclap', 'cheer', 'duck', 'fall', 'rise'];
 
 /** Moves a point the way its owner stands, and works out for itself what everybody is doing from the time and the mood. */
@@ -82,6 +83,8 @@ export class Gallery {
       const make = (name: string, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(DynamicDrawUsage); geometry.setAttribute(name, a); return a; }, at = make('aAt', 4), who = make('aWho', 4), hit = make('aHit', 1), mesh = new Mesh(geometry, cloth); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.layers.set(1); this.group.add(mesh); return { mesh, at, who, hit, geometry };
     };
     this.far = batch(plain, most); this.near = batch(fine, LEVELS.ultra.near); this.shade = batch(plain, most); this.shade.mesh.castShadow = true; this.shade.mesh.receiveShadow = false; this.shade.mesh.layers.set(SHADE); this.shade.mesh.customDepthMaterial = dark;
+    // Under WebGPU the sharp shadow map near the player is told to see them too.
+    if (engine.gpu) this.shade.mesh.layers.enable(8);
     this.paper = document.createElement('canvas'); this.paper.width = 768; this.paper.height = 448; this.face = new CanvasTexture(this.paper); this.face.colorSpace = SRGBColorSpace; this.face.anisotropy = 8; this.sign = new MeshStandardMaterial({ map: this.face, roughness: 0.8 });
     this.group.visible = false;
   }

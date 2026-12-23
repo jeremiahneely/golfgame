@@ -5,6 +5,7 @@ import { noise } from '../course/coast';
 import { smoothstep } from '../course/shapes';
 import { rng } from '../physics/types';
 import { face } from './cliffs';
+import { port } from './port';
 
 /** Sandhill plum and sumac: green below, reddening leaves at the top. */
 const THICKET = ['#46532c', '#71803f', '#a0764a'];
@@ -126,7 +127,7 @@ function brow(course: Course): V[] {
 function leafMaterial(): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 1 });
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.3; material.specularF90 = 0.1;'); };
-  m.customProgramCacheKey = () => 'scrub'; return m;
+  m.customProgramCacheKey = () => 'scrub'; return port(m, 'scrub');
 }
 
 /** Flat oval pads growing one out of another, about a metre across. */

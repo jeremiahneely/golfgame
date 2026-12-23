@@ -1,0 +1,2 @@
+import './things';
+import './people';

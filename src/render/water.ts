@@ -1,6 +1,6 @@
 import {
   Color, Frustum, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PerspectiveCamera, Plane, ShaderMaterial, Shape, ShapeGeometry, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4,
-  WebGLRenderTarget, type Scene, type Texture, type WebGLRenderer,
+  WebGLRenderTarget, type Material, type Scene, type Texture, type WebGLRenderer,
 } from 'three';
 import type { Course } from '../course/course';
 import { closedCurve } from '../course/shapes';
@@ -28,7 +28,6 @@ export class Water {
   constructor(course: Course, ground: GroundUniforms, normals: Texture, sun: Vector3, size: number) {
     this.plain = ground.uPlain;
     this.target = new WebGLRenderTarget(size, size, { type: HalfFloatType, samples: 0 });
-    const ponds = course.data.water;
     const material = this.material = new ShaderMaterial({
       transparent: true, fog: true, lights: false,
       uniforms: UniformsUtils.merge([UniformsLib.fog, { uSun: { value: sun }, uSunColor: { value: new Color().copy(SUN_COLOR) }, uSunLux: { value: SUN_INTENSITY }, uDeep: { value: new Color(0.017, 0.039, 0.031) }, uMud: { value: new Color(0.19, 0.145, 0.095) } }]),
@@ -141,22 +140,7 @@ export class Water {
       uFieldA: ground.uFieldA, uFieldB: ground.uFieldB, uHeight: ground.uHeight, uNoise: ground.uNoise, uArea: ground.uArea, uDetailed: { value: 0 },
     });
     this.detail(size);
-    for (const pond of ponds) {
-      if (pond.sea) continue;
-      const line = closedCurve(pond.outline, 3), shape = new Shape();
-      for (let i = 0; i < line.length; i += 2) {
-        const v = new Vector2(line[i], line[i + 1]);
-        if (i === 0) shape.moveTo(v.x, v.y); else shape.lineTo(v.x, v.y);
-      }
-      const g = new ShapeGeometry(shape);
-      const pos = g.getAttribute('position');
-      for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i), 0, pos.getY(i));
-      // The outline is drawn in x, z, which faces it downward.
-      const idx = g.getIndex()!; for (let i = 0; i < idx.count; i += 3) { const t = idx.getX(i); idx.setX(i, idx.getX(i + 1)); idx.setX(i + 1, t); }
-      const mesh = new Mesh(g, material);
-      mesh.position.y = pond.level; mesh.renderOrder = 2;
-      this.meshes.push(mesh);
-    }
+    this.meshes.push(...pondSheets(course, material));
   }
 
   private detail(size: number): void {
@@ -211,4 +195,26 @@ export class Water {
     renderer.setRenderTarget(prev); renderer.shadowMap.needsUpdate = shadows;
     for (const w of this.meshes) w.visible = true;
   }
+}
+
+/** One flat sheet for each pond, cut to its outline. The sea has a file of its own. */
+export function pondSheets(course: Course, material: Material): Mesh[] {
+  const out: Mesh[] = [];
+  for (const pond of course.data.water) {
+    if (pond.sea) continue;
+    const line = closedCurve(pond.outline, 3), shape = new Shape();
+    for (let i = 0; i < line.length; i += 2) {
+      const v = new Vector2(line[i], line[i + 1]);
+      if (i === 0) shape.moveTo(v.x, v.y); else shape.lineTo(v.x, v.y);
+    }
+    const g = new ShapeGeometry(shape);
+    const pos = g.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) pos.setXYZ(i, pos.getX(i), 0, pos.getY(i));
+    // The outline is drawn in x, z, which faces it downward.
+    const idx = g.getIndex()!; for (let i = 0; i < idx.count; i += 3) { const t = idx.getX(i); idx.setX(i, idx.getX(i + 1)); idx.setX(i + 1, t); }
+    const mesh = new Mesh(g, material);
+    mesh.position.y = pond.level; mesh.renderOrder = 2;
+    out.push(mesh);
+  }
+  return out;
 }

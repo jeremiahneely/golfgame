@@ -1,13 +1,15 @@
 import {
   Color, CustomBlending, DataTexture, DynamicDrawUsage, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, MeshStandardMaterial, NearestFilter, NoBlending, PlaneGeometry, Quaternion, RedFormat, RGBAFormat,
-  Scene, ShaderMaterial, SphereGeometry, SrcColorFactor, UnsignedByteType, Vector3, WebGLRenderTarget, ZeroFactor, OrthographicCamera, type BufferGeometry, type WebGLRenderer, DoubleSide,
+  Scene, ShaderMaterial, SphereGeometry, SrcColorFactor, UnsignedByteType, Vector3, WebGLRenderTarget, ZeroFactor, OrthographicCamera, type BufferGeometry, DoubleSide,
 } from 'three';
 import type { Body, GolferAssets } from '../actors/body';
 import { BUILD, bareArm, flesh } from '../actors/wardrobe';
 import { BALL_RADIUS } from '../physics/types';
+import type { Painter } from '../render/view';
 import { PART, lowFigure } from './figure';
 import type { Look } from './look';
 import type { Poses } from './poses';
+import { port } from '../render/port';
 
 /** Most people, and balls, drawn at once. */
 export const MOST = 32, BALLS = 24;
@@ -47,13 +49,14 @@ export class Crowd {
     const right = new Vector3(0, 1, 0).cross(sun).normalize(), up = new Vector3().crossVectors(sun, right), light = { uRight: { value: right }, uUp: { value: up }, uSun: { value: sun } };
     this.tiles = new WebGLRenderTarget(TILE * ACROSS, TILE * DOWN, { format: RedFormat, type: UnsignedByteType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
     const from = `vec2 tileAt(float i) { return vec2(mod(i, ${ACROSS}.0), floor(i / ${ACROSS}.0)); }`;
-    this.cast = new InstancedMesh(g, new ShaderMaterial({
+    const grid = { value: { across: ACROSS, down: DOWN, reach: REACH, tile: TILE } };
+    this.cast = new InstancedMesh(g, port(new ShaderMaterial({
       uniforms: { ...shared, ...light }, side: DoubleSide, blending: NoBlending, depthTest: false, depthWrite: false,
       vertexShader: `${POSE}\n${from}\nuniform vec3 uRight, uUp; varying vec2 vAt;\nvoid main() { vec3 q = mat3(instanceMatrix) * stood() - vec3(0.0, 0.85, 0.0); vAt = vec2(dot(q, uRight), dot(q, uUp)) / ${REACH}; vec2 t = (tileAt(aSlope.z) + vAt * 0.5 + 0.5) / vec2(${ACROSS}.0, ${DOWN}.0); gl_Position = vec4(t * 2.0 - 1.0, 0.5, 1.0); }`,
       fragmentShader: 'varying vec2 vAt; void main() { if (max(abs(vAt.x), abs(vAt.y)) > 0.95) discard; gl_FragColor = vec4(1.0); }',
-    }), MOST); this.cast.frustumCulled = false; this.dark.add(this.cast);
+    }), 'crowd-cast', { ...shared, ...light, grid }), MOST); this.cast.frustumCulled = false; this.dark.add(this.cast);
     const sheet = new PlaneGeometry(2, 2, 6, 6); sheet.setAttribute('aSlope', this.slope);
-    this.ground = new InstancedMesh(sheet, new ShaderMaterial({
+    this.ground = new InstancedMesh(sheet, port(new ShaderMaterial({
       uniforms: { ...light, uTiles: { value: this.tiles.texture } }, transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: ZeroFactor, blendDst: SrcColorFactor,
       vertexShader: `attribute vec3 aSlope; ${from}\nuniform vec3 uRight, uUp, uSun; varying vec2 vUv; varying vec3 vFar;
         void main() {
@@ -70,7 +73,7 @@ export class Crowd {
           s += texture2D(uTiles, vUv + vec2(r.x, 0.0)).r + texture2D(uTiles, vUv - vec2(r.x, 0.0)).r + texture2D(uTiles, vUv + vec2(0.0, r.y)).r + texture2D(uTiles, vUv - vec2(0.0, r.y)).r;
           gl_FragColor = vec4(mix(vec3(1.0), vec3(0.27, 0.34, 0.47), s / 5.0), 1.0);
         }`,
-    }), MOST); this.ground.frustumCulled = false; this.ground.renderOrder = -1;
+    }), 'crowd-ground', { ...light, uTiles: { value: this.tiles.texture }, grid }), MOST); this.ground.frustumCulled = false; this.ground.renderOrder = -1;
     this.cast.instanceMatrix = this.ground.instanceMatrix = this.people.instanceMatrix;
     const ball = new SphereGeometry(BALL_RADIUS, 10, 8); this.balls = new InstancedMesh(ball, new MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }), BALLS); this.balls.instanceMatrix.setUsage(DynamicDrawUsage); this.balls.frustumCulled = false; this.balls.count = 0;
     this.group.add(this.people, this.ground, this.balls); for (const m of [this.ground, this.balls]) m.layers.set(1); this.show([]);
@@ -90,7 +93,7 @@ export class Crowd {
     for (let i = 0; i < n; i++) { const b = list[i], k = Math.max(1, Math.hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z) * 0.024); this.balls.setMatrixAt(i, M.compose(P.set(b.x, b.y, b.z), Q.identity(), S.setScalar(Math.min(6, k)))); } this.balls.instanceMatrix.needsUpdate = true;
   }
   /** Draws the shadows' picture. Call it before the scene is drawn. */
-  draw(r: WebGLRenderer): void {
+  draw(r: Painter): void {
     if (!this.count || !this.group.visible) return;
     const was = r.getRenderTarget(), color = r.getClearColor(new Color()), alpha = r.getClearAlpha(), bake = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false;
     r.setRenderTarget(this.tiles); r.setClearColor(0x000000, 0); r.clear(); r.render(this.dark, this.flat); r.setRenderTarget(was); r.setClearColor(color, alpha); r.shadowMap.needsUpdate = bake;
@@ -138,5 +141,5 @@ export function clothes(shared: Record<string, { value: unknown }>, pose = POSE,
         diffuseColor.rgb = dye;
       }`);
   };
-  m.customProgramCacheKey = () => name; return m;
+  m.customProgramCacheKey = () => name; return port(m, name, shared);
 }

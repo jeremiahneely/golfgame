@@ -1,3 +1,5 @@
+import type { Backend } from './view';
+
 /** Picture settings: what the player chose, and what that means for the renderer. */
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 export type Part = 'shadows' | 'grass' | 'trees' | 'water' | 'effects';
@@ -9,6 +11,8 @@ export interface Graphics {
   /** `auto` lowers the size of the drawn picture when frames run slow. */
   sharp: Sharp;
   meter: boolean;
+  /** Which renderer draws the course from the next one loaded. WebGPU is asked for by choice, and falls back to WebGL where it cannot run. */
+  renderer: Backend;
 }
 
 export const QUALITIES: readonly Quality[] = ['low', 'medium', 'high', 'ultra'];
@@ -72,13 +76,13 @@ export function resolve(g: Graphics, auto: Quality): Settings {
 
 const KEY = 'veeter-graphics';
 export function loadGraphics(): Graphics {
-  const g: Graphics = { preset: 'auto', parts: every('high'), sharp: 'auto', meter: false };
+  const g: Graphics = { preset: 'auto', parts: every('high'), sharp: 'auto', meter: false, renderer: 'webgl' };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Graphics>;
     if (s.preset && ['auto', 'custom', ...QUALITIES].includes(s.preset)) g.preset = s.preset;
     if (s.sharp && ['auto', 'soft', 'normal', 'sharp'].includes(s.sharp)) g.sharp = s.sharp;
     for (const p of PARTS) if (s.parts && QUALITIES.includes(s.parts[p])) g.parts[p] = s.parts[p];
-    g.meter = s.meter === true;
+    g.meter = s.meter === true; if (s.renderer === 'webgpu') g.renderer = 'webgpu';
   } catch { /* private windows, or an older save */ }
   return g;
 }

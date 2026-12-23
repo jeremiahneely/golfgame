@@ -15,7 +15,7 @@ import { CREW_COLOURS, REGULARS } from '../people/look';
 import type { Others } from '../people/others';
 import { CLUBS } from '../physics/shot';
 import { YARD } from '../physics/types';
-import type { WorldView } from '../render/world';
+import type { View as WorldView } from '../render/view';
 import type { Sound } from './audio';
 import type { Solid } from './explore';
 import type { Spot } from './caddie';
