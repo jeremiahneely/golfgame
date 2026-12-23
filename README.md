@@ -28,7 +28,7 @@ The build is a plain static site, so any static host works for everything but pl
 
 ## Menus
 
-Courses are chosen on a globe (`src/menu/globe.ts`), a satellite picture drawn by one small shader, with a pin on each destination. A new course finds its own place from its survey once `npm run assets:menu` has run: it joins a destination within 30 km, or gets its own, named for the town on its card. Destinations spread wider, such as New Mexico, are listed in `src/menu/places.ts`. The picture of the earth, `public/menu/earth.webp`, is NASA's Blue Marble (public domain, from Wikimedia Commons, "Whole world - land and oceans").
+Courses are chosen on a globe (`src/menu/globe.ts`), a satellite picture drawn by one small shader, with a pin on each destination. `src/start.ts` holds the game's large downloads back until the earth's pictures are in (`earth-small.webp` shows first, `earth.webp` replaces it). A new course finds its own place from its survey once `npm run assets:menu` has run: it joins a destination within 30 km, or gets its own, named for the town on its card. Destinations spread wider, such as New Mexico, are listed in `src/menu/places.ts`. The picture of the earth, `public/menu/earth.webp`, is NASA's Blue Marble (public domain, from Wikimedia Commons, "Whole world - land and oceans").
 
 The title screen stays short: Continue when there is something to continue, Play now, Multiplayer, and a quiet row for Golfer, Records and Settings, none with a line of explanation. A new kind of play goes in the tabs above the courses (Round, Tournament, One hole, Practice), not on the title.
 

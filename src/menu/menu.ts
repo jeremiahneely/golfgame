@@ -68,7 +68,6 @@ export class Menu {
 
   open(screen: Screen, course?: string): void {
     this.root.hidden = false; this.screen = screen; if (course) { this.card = CARDS.find((c) => c.id === course) ?? this.card; this.place = PLACES.find((p) => p.ids.includes(this.card.id)) ?? null; }
-    this.globe?.dispose(); this.globe = null;
     this.root.dataset.screen = screen === 'courses' && !this.place ? 'globe' : screen;
     if (screen === 'home') this.backdrop.tour(this.card.id); else if (screen === 'courses' && !this.place) this.backdrop.rest(); else this.backdrop.show(this.card.id, screen === 'courses' || screen === 'setup' || screen === 'friends' ? 'view' : 'golfer');
     this.body.replaceChildren(...{ home: () => this.home(), friends: () => this.friends(), courses: () => this.courses(), setup: () => this.setup(), golfer: () => this.golfer(), records: () => this.records(), settings: () => this.settings() }[screen]());
@@ -198,7 +197,8 @@ export class Menu {
     this.repaint = () => {};
     if (!place) {
       // One course at a destination needs no list of one.
-      this.globe = new Globe(PLACES, (p) => { this.place = p; if (!p.ids.includes(this.card.id)) this.card = CARDS.find((c) => c.id === p.ids[0])!; this.open('courses'); });
+      // One globe serves every visit, so its picture is only put up once.
+      this.globe ??= new Globe(PLACES, (p) => { this.place = p; if (!p.ids.includes(this.card.id)) this.card = CARDS.find((c) => c.id === p.ids[0])!; this.open('courses'); });
       return [head(), this.globe.element];
     }
     const about = box('about'), strip = box('strip'), act = box('foot');

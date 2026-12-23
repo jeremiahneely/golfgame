@@ -7,6 +7,13 @@ import { box, el } from './parts';
  */
 const RAD = Math.PI / 180, CLOSEST = 16;
 type View = { lat: number; lon: number; zoom: number };
+/** The earth twice over: a small one that is there at once, and the sharp one that takes its place. */
+let pictures: Promise<HTMLImageElement>[] | null = null;
+function earth(): Promise<HTMLImageElement>[] {
+  return pictures ??= ['earth-small', 'earth'].map((name) => { const i = new Image(); i.fetchPriority = 'high'; i.src = `./menu/${name}.webp`; return i.decode().then(() => i); });
+}
+/** Fetches the globe's pictures. Anything large waits for this, so the globe is never stuck behind it. */
+export const fetchEarth = (): Promise<unknown> => Promise.all(earth()).catch(() => { pictures = null; });
 /** Where the globe was left, once it has been anywhere. */
 let view: View = { lat: 36, lon: -90, zoom: 1 }, left = false;
 
@@ -93,14 +100,14 @@ export class Globe {
     const at = gl.getAttribLocation(program, 'p'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
     for (const name of ['middle', 'radius', 'lat', 'lon', 'detail']) this.uniforms[name] = gl.getUniformLocation(program, name);
     this.gl = gl;
-    const picture = new Image(); picture.src = './menu/earth.webp';
-    void picture.decode().then(() => {
-      if (this.dead) return;
-      const texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, picture); gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      this.width = picture.width; this.element.classList.add('ready'); this.draw();
-    }).catch(() => this.element.classList.add('flat'));
+    const texture = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    for (const picture of earth()) void picture.then((image) => {
+      // The small picture can arrive late from the cache, after the sharp one.
+      if (this.dead || image.width < this.width) return;
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image); gl.generateMipmap(gl.TEXTURE_2D);
+      this.width = image.width; this.element.classList.add('ready'); this.draw();
+    }).catch(() => { pictures = null; if (!this.width) this.element.classList.add('flat'); this.draw(); });
   }
 
   /** The globe's radius on screen when nothing is zoomed. */
@@ -196,7 +203,8 @@ export class Globe {
       if (other) this.zoom(Math.hypot(now.x - other.x, now.y - other.y) / Math.max(1, Math.hypot(was.x - other.x, was.y - other.y)));
       else if (travelled > 8) this.turn(now.x - was.x, now.y - was.y);
     });
-    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) at.addEventListener(end, (e) => { fingers.delete(e.pointerId); });
+    // A touch is at first held by what it landed on, which says it has lost it when the globe takes over. Only the globe's own loss ends a drag.
+    for (const end of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) at.addEventListener(end, (e) => { if (end !== 'lostpointercapture' || e.target === at) fingers.delete(e.pointerId); });
     // A drag that ends on a pin is not a tap on it.
     at.addEventListener('click', (e) => { if (travelled > 8) { e.stopPropagation(); e.preventDefault(); } travelled = 0; }, true);
     at.addEventListener('wheel', (e) => { e.preventDefault(); this.zoom(Math.exp(-e.deltaY * 0.0018)); }, { passive: false });
