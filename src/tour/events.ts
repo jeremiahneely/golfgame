@@ -24,6 +24,7 @@ export const EVENTS: Record<string, TourEvent> = {
   'st-andrews': { name: 'The Auld Links Championship', tier: 'major', channel: 'Veeter Sports', main: '#14284b', ink: '#f6f3ea', mark: '#ffd34d', rounds: 4, field: 39, hard: 0.1, from: WORLD },
   shinnecock: { name: 'The Peconic Bay Open', tier: 'major', channel: 'Veeter Sports', main: '#1d2b45', ink: '#f5f2e8', mark: '#e8c45a', rounds: 4, field: 39, hard: 0.2, from: WORLD },
   'pebble-beach': { name: 'The Carmel Bay Championship', tier: 'major', channel: 'Veeter Sports', main: '#10384a', ink: '#f4f1e8', mark: '#ffc857', rounds: 4, field: 39, hard: 0.18, from: WORLD },
+  'southern-hills': { name: 'The Pink Hill Championship', tier: 'major', channel: 'Veeter Sports', main: '#1d2b52', ink: '#fbf1ea', mark: '#f0b7a4', rounds: 4, field: 39, hard: 0.15, from: WORLD },
   'prairie-dunes': { name: 'The Prairie Wind Classic', tier: 'tour', channel: 'Veeter Sports', main: '#5a2f16', ink: '#fbf3e2', mark: '#ffb84d', rounds: 4, field: 35, hard: 0.2, from: STATES },
   'tpc-scottsdale': { name: 'The Saguaro Open', tier: 'tour', channel: 'Veeter Sports', main: '#3b1f4d', ink: '#fbf5ff', mark: '#ffb03a', rounds: 4, field: 35, hard: -0.1, from: STATES },
   sandia: { name: 'The Watermelon Mountain Open', tier: 'regional', channel: 'Mesa Sports Net', main: '#7a2036', ink: '#fff4ee', mark: '#8fe0a8', rounds: 2, field: 27, hard: -0.12, from: ['Albuquerque', 'Santa Fe', 'El Paso', 'Phoenix', 'Tucson', 'Denver', 'Amarillo', 'Lubbock', 'Durango', 'Las Cruces', 'Flagstaff', 'Scottsdale'] },
