@@ -92,7 +92,7 @@ COURSE = dict(
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_Albuquerque_2010/'],
     sentinel='13/S/CU', aerial='NM_Alameda_20230714',
     clear={5: 2, 7: 2, 11: 2.5, 15: 2, 17: 5},
-    lots=True, paths_in=True, look=dict(region='desert', bareEdge=True),
+    lots=True, paths_in=True, look=dict(region='desert', bareEdge=True, balloons=True, season='autumn'), windFrom=10,
     teeNames=['Professional', 'Championship', 'Club', 'Resort', 'Forward'],
     min_tree=99,  # none from the lidar, which is older than most of the planting
     # The last deck is a footbridge over the stream.
