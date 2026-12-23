@@ -8,7 +8,7 @@ import { COURSES, loadCourse } from './helpers';
 describe.each(COURSES)('spectators on %s', (id) => {
   const c = loadCourse(id), { tier } = EVENTS[id], all = c.holes.map((h, i) => ({ h, last: i === c.holes.length - 1, g: layOut(c, h, h.tee('middle'), tier, i === c.holes.length - 1, 3) }));
   it('come out on every hole, as many as the event is worth', () => {
-    const counts = all.map((a) => a.g.fans.length), [lo, hi] = { major: [150, 1700], tour: [30, 1100], regional: [12, 260], local: [3, 16] }[tier]; for (const [i, n] of counts.entries()) { expect(n, `${i + 1}: ${counts}`).toBeGreaterThanOrEqual(lo); expect(n, `${i + 1}`).toBeLessThanOrEqual(hi); }
+    const counts = all.map((a) => a.g.fans.length), [lo, hi] = { major: [150, 1700], tour: [30, 1100], regional: [12, 260], local: [3, 16] }[tier]; for (const [i, n] of counts.entries()) { if (c.coliseum?.hole === i + 1) { expect(c.coliseum.seats().length).toBeGreaterThan(lo); continue; } /* a stadium's own crowd is there instead */ expect(n, `${i + 1}: ${counts}`).toBeGreaterThanOrEqual(lo); expect(n, `${i + 1}`).toBeLessThanOrEqual(hi); }
   });
   it('stand on dry, level, open ground out of the way', () => {
     for (const { g } of all) for (const f of g.fans) {

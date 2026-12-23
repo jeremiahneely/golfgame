@@ -1,6 +1,6 @@
 # Veeter Golf+
 
-A realistic 3D golf game for the browser. It plays nine real courses. Each is one continuous course built from public elevation, lidar and map data.
+A realistic 3D golf game for the browser. It plays ten real courses. Each is one continuous course built from public elevation, lidar and map data.
 
 ```sh
 npm install
@@ -110,7 +110,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
-| Tour event, four rounds | Prairie Dunes | Ropes, stands at the last hole | A network |
+| Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, Little Miami | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
@@ -229,6 +229,13 @@ What a links adds, on any course whose `look` asks for it:
 - **Guessed:** the property line, tree species beyond oak, cedar and pine, the clubhouse's windows, pins, lines of play, bunker depth, green speed and range flags. The map shows one practice green, so putting and chipping share it.
 
 `look=dict(forest=True)` covers the hills with oak woods to the horizon, browns the bare ground, and names lies after leaves and dirt. It works on any course.
+
+### TPC Scottsdale (Stadium Course)
+
+- **Measured:** ground, trees and most saguaros from the USGS lidar survey of November 2020; greens, fairways, tees, bunkers, water, paths and buildings from OpenStreetMap; turf edges from a USGS aerial photograph of 2021 and Sentinel-2. All 18 holes come within 8 yards of the card.
+- **The 16th's stadium** stands in every round, not only in tournaments: three storeys of skyboxes down both sides and behind the tees, open bleachers by the green, a video board and the tunnel onto the tee. Its outline is the half-built one the survey caught, finished from satellite photographs of tournament week. `src/course/coliseum.ts` makes it solid (a ball that finishes in the seats gets a free drop) and has the crowd cheer a tee shot on the green and boo one that misses. `src/courses/tpc-scottsdale.ts` draws it. Heights, colours, seating and banners are estimates, and no sponsor's or club's mark is used.
+- **The desert:** palo verde, mesquite, saguaro and ocotillo are grown from scratch by `tools/bake-sonoran.py`. Desert ground plays as fine gravel, close to sand.
+- **Guessed:** where 28 of the 43 saguaros stand (planted by eye near tees and greens), the stone footbridge at the 15th, building colours, pins, bunker depth, green speed, range flags and the rerouted cart path round the stadium.
 
 ### Augusta National
 

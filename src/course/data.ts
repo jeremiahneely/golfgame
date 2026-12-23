@@ -1,3 +1,4 @@
+import type { StadiumData } from './coliseum';
 import type { Point } from './shapes';
 
 export interface Outline { outline: Point[]; hole?: string; colour?: string }
@@ -61,6 +62,8 @@ export interface PracticeData {
 export interface PathData { line: Point[]; width: number; kind: 'cart' | 'dirt' | 'road' }
 /** What a region looks like. Everything left out is New Mexico. */
 export interface Look {
+  /** Which desert plants grow in the sand: the high desert's when left out. */
+  plants?: 'sonoran';
   region?: 'desert' | 'woods' | 'prairie' | 'links';
   /** Sand in the bunkers, as #rrggbb. */
   sand?: string;
@@ -109,6 +112,8 @@ export interface CourseData {
   greens: Outline[]; fairways: Outline[]; bunkers: Outline[]; tees: Outline[];
   practice: PracticeData;
   mini?: MiniData;
+  /** Stands round a hole that are there all year. */
+  stadium?: StadiumData;
   water: { outline: Point[]; level: number }[];
   /** The arroyo: sand and brush, with water only after a storm. */
   washes: Point[][];

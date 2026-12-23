@@ -256,6 +256,8 @@ export class Sound {
   }
   /** The sound of everybody wishing it had gone in. */
   groan(size: number, k: number): void { this.voices(0.55 * size * (0.5 + 0.5 * k), [640, 980, 2300], [330, 760, 2100], 0.18, 1.1, 0.15); }
+  /** A crowd letting somebody hear about it, in good part. `k` is from 0 to 1. */
+  boo(k: number): void { this.voices(0.9 * (0.4 + 0.6 * k), [330, 800, 2300], [280, 660, 2200], 0.35, 1.2 + k, 0.2); this.voices(0.4 * k, [380, 900, 2500], [300, 700, 2300], 0.5, 1.4, 0.45); }
   /** The hum of a waiting crowd, from 0 for none to 1. Call it every frame. */
   crowd(k: number, time: number): void {
     const c = this.ctx; if (!c || c.state !== 'running') return; if (!this.room) { if (k < 0.02) return; this.hiss(0.0001, 500, 500, 0.02, 1); if (!this.noise) return; const s = c.createBufferSource(), tone = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; tone.type = 'bandpass'; tone.Q.value = 1.4; g.gain.value = 0; s.connect(tone).connect(g).connect(this.master); s.start(); this.room = { g, tone }; }

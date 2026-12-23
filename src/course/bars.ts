@@ -31,6 +31,9 @@ const HOUSES: Record<string, House> = {
   'unm-north': { currency: '$', decor: DESERT, apron: [[-12, 484], [42, 476], [26, 496], [1, 502], [-13, 505]], bars: [
     { kind: 'room', name: 'Clubhouse', at: [5, 503], toward: [15, 460], menu: { burrito: 7, ...TURN, seltzer: 6 } },
   ] },
+  'tpc-scottsdale': { currency: '$', decor: { ...DESERT, wall: '#d9c29c', panel: '#8a6a4a' }, bars: [
+    { kind: 'room', name: 'Clubhouse grill', stand: 0.5, at: [653, -32], toward: [545, -41], menu: { burger: 18, burrito: 12, hotdog: 8, club: 17, water: 4, sports: 5, coffee: 4, beer: 9, seltzer: 10, margarita: 14, transfusion: 14 } },
+  ] },
   sandia: { currency: '$', decor: { ...DESERT, wall: '#cfb48e', panel: '#8a5f3e' }, bars: [
     { kind: 'room', name: 'Clubhouse grille', stand: 0.4, at: [78, 241], toward: [84, 190], menu: { burger: 19, burrito: 9, fritopie: 13, hotdog: 9, bratwurst: 10, club: 19, water: 3, coffee: 4, beer: 7, margarita: 12, wine: 11, transfusion: 12 } },
   ] },

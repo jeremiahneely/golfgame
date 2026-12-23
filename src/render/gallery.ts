@@ -202,5 +202,5 @@ function furnish(g: Ground, c: Course, e: TourEvent, sign: MeshStandardMaterial)
     const paper = document.createElement('canvas'); paper.width = 512; paper.height = 128; const q = paper.getContext('2d')!; q.fillStyle = '#ffffff'; q.fillRect(0, 0, 512, 128); q.fillStyle = '#c22026'; q.fillRect(0, 0, 512, 12); q.fillRect(0, 116, 512, 12); q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#1d2a55'; q.font = '800 44px Archivo Variable, Arial, sans-serif'; q.fillText(e.name.replace(/^The /, ''), 256, 66, 480);
     const t = new CanvasTexture(paper); t.colorSpace = SRGBColorSpace; const sheet = new Mesh(new PlaneGeometry(3.4, 0.85), new MeshStandardMaterial({ map: t, roughness: 0.7, side: DoubleSide })); sheet.position.set(g.banner.x, g.banner.y + 1.15, g.banner.z); sheet.rotation.y = g.banner.yaw; sheet.castShadow = sheet.receiveShadow = true; group.add(sheet); sheet.material.addEventListener('dispose', () => t.dispose()); at(g.banner); for (const x of [-1.75, 1.75]) kit.pole(x, 0, -0.2, 1.75, 0.025, 0x8b8f94, 6);
   }
-  group.add(...kit.build().children); return group;
+  const made = kit.build().children; if (made.length) group.add(...made); return group; // A hole in a stadium may have nothing to put up.
 }
