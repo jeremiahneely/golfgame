@@ -33,6 +33,7 @@ Heights are metres above the ground at `toward`.
 | `practice` | Required: the driving range, putting green and chipping area, below |
 | `water_classes` | Mapped water to fill besides golf hazards, such as `('river', 'lake')`. A creek works best as a chain of up to about 60 short ponds, each level |
 | `bounds` | Out-of-bounds edge, when the mapped property is wrong |
+| `path_kind` | What mapped walking paths are made of, `cart` (concrete) unless given; `dirt` for sandy tracks |
 | `paths_in` | True to widen the bounds round cart paths that leave the property, such as at a road crossing. Carts can't cross the edge |
 | `paths`, `buildings`, `decks`, `trees` | More of each, in the shapes below |
 | `join_water` | Closes gaps up to this many metres in mapped water, for a stream drawn in pieces between its bridges |
@@ -48,7 +49,7 @@ Heights are metres above the ground at `toward`.
 | `max_tree` | Tallest tree believed, 32 m unless given. Higher returns are birds and noise |
 | `teeNames` | Names of the tee sets, longest first. Any number; every hole needs that many tees |
 | `species`, `treeSets` | Which trees grow here, below |
-| `look` | `region` (`desert`, `woods`, `prairie` or `links`), `revetted` (true for bunkers walled in stacked turf), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `flags` (three colours, for a front, middle and back pin), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground), `forest` (oak woods to the horizon, with leaves and bare ground in the names of lies) |
+| `look` | `region` (`desert`, `woods`, `prairie` or `links`), `revetted` (true for bunkers walled in stacked turf), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `flags` (three colours, for a front, middle and back pin), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground), `fescue` (golden fescue rough, with woods, shore and town to the horizon), `forest` (oak woods to the horizon, with leaves and bare ground in the names of lies) |
 | `mini` | A mini golf course, below |
 | `stimp` | Green speed on an ordinary day, 10 unless given |
 | `credits` | Replaces the credit line when the sources differ |
