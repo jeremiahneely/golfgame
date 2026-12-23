@@ -103,7 +103,7 @@ Turf turfAt(vec2 p) {
     // Pale granite sand, and tawny rock mottled with darker seams.
     vec3 stone = mix(lin(70., 62., 50.), lin(122., 108., 86.), smoothstep(0.3, 0.72, n2.g * 0.55 + n3.b * 0.45)) * (0.82 + 0.36 * n1.r);
     stone = mix(stone, lin(120., 116., 68.), smoothstep(0.62, 0.8, n2.b) * 0.45);
-    c = mix(c, mix(mix(lin(168., 150., 118.), lin(192., 176., 143.), n2.r), stone, smoothstep(0.2, 0.52, t.rock + (n3.r - 0.5) * 0.4)), t.waste);
+    c = mix(c, mix(mix(lin(146., 135., 114.), lin(176., 164., 140.), n2.r), stone, smoothstep(0.2, 0.52, t.rock + (n3.r - 0.5) * 0.4)), t.waste);
   }
   // Paths are concrete, except the tracks of sand and earth that run through fescue.
   c = mix(c, mix(mix(lin(168., 158., 142.), lin(178., 156., 116.), uFescue) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);

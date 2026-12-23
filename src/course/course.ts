@@ -1,5 +1,6 @@
 import { rng, type SurfaceId, type TreeCollider, type V3, type World } from '../physics/types';
 import type { CourseAsset, CourseData, PathData, Pin, Tee } from './data';
+import { carve } from './coast';
 import { Grid, weights } from './grid';
 import { Hole } from './hole';
 import { MiniGolf } from './minigolf';
@@ -205,6 +206,16 @@ export class Course implements World {
       // A coast watered by fog keeps its rough green.
       dry[i] = (this.shore ? 0.35 : 1) * Math.max(wild, edge, wildBanks ? 0.4 * smoothstep(0.12, 0.42, patch) * smoothstep(4, 12, -mown) : 0) / FINE;
     }
+    if (d.dryRough?.length) {
+      const dormant = new Grid(h.minX, h.minZ, h.cell, nx, nz, FINE);
+      this.rasterise(dormant, d.dryRough);
+      for (let i = 0; i < h.data.length; i++) {
+        const distance = dormant.get(i); if (distance <= -0.25) continue;
+        const mown = Math.max(near[0][i], near[1][i], near[2][i], near[3][i], near[4][i]) * FINE;
+        const rough = smoothstep(-0.25, 0.65, distance) * smoothstep(0, 0.4, -mown);
+        if (rough) { dry[i] = Math.max(dry[i], rough / FINE); waste[i] = Math.min(waste[i], (1 - rough) / FINE); }
+      }
+    }
     const floors = this.pit && this.floors(this.pit);
     for (let i = 0; i < h.data.length; i++) {
       const sand = near[3][i] * FINE, water = pondField[i] * FINE;
@@ -246,7 +257,10 @@ export class Course implements World {
       const steep = Math.hypot(h.data[i + 1] - h.data[i - 1], h.data[i + h.nx] - h.data[i - h.nx]) / (2 * h.cell);
       rock.data[i] = Math.max(smoothstep(1.5, -1.5, sand.bilinear(h.minX + ix * h.cell, h.minZ + iz * h.cell)), smoothstep(0.4, 0.75, steep)) / FINE;
     }
+    if (this.data.sea !== undefined) carve({ heights: h, fields: this.fields, rock, sea: this.data.sea });
   }
+  /** How far the ground here is the bare rock of a coast, cliff, ledge or reef, 0 to 1. It is drawn by src/render/cliffs.ts. */
+  crag(x: number, z: number): number { const r = this.stony(x, z); return r && r * Math.max(this.fields.waste.bilinear(x, z), smoothstep(-0.6, 0.2, this.fields.water.bilinear(x, z))); }
   /** How far bare ground here is rock, 0 to 1. */
   stony(x: number, z: number): number { return this.rock ? this.rock.bilinear(x, z) : 0; }
   /** How deep the prairie grass is at a spot, in metres. */
@@ -284,7 +298,7 @@ export class Course implements World {
   surface(x: number, z: number): SurfaceId {
     const f = this.fields, laid = this.mini?.near(x, z) ? this.mini.surface(x, z) : null; if (laid) return laid;
     if (f.sand.bilinear(x, z) > 0) return 'sand';
-    if (f.water.bilinear(x, z) > 0) return 'water';
+    if (f.water.bilinear(x, z) > 0) return this.shore && this.stony(x, z) > 0.5 && this.ground(x, z) > this.data.sea! ? 'rock' : 'water';
     const green = f.green.bilinear(x, z);
     if (green > 0) return 'green';
     if (green > -FRINGE) return 'fringe';
@@ -308,6 +322,7 @@ export class Course implements World {
     const random = rng(47525);
     const duff = this.fields.duff;
     const lists = (this.data.species ?? DEFAULT_SPECIES).map((ids) => ids.map((id) => { const i = TREE_SPECS.findIndex((s) => s.id === id); if (i < 0) throw new Error(`No tree called ${id} in treeSpecs.ts`); return { s: TREE_SPECS[i], i }; }));
+    const slope = { x: 0, y: 0, z: 0 };
     for (const [x, z, height, radius, list, turn] of this.data.trees) {
       const kinds = lists[list];
       const { s, i } = kinds[(random() * kinds.length) | 0];
@@ -315,6 +330,8 @@ export class Course implements World {
       const spread = Math.max(0.8, Math.min(1.7, radius / (s.canopyRadius * scale)));
       const y = this.height(x, z) - 0.12;
       const any = random() * Math.PI * 2, rotation = turn ?? any, off = (s.lean ?? 0) * scale * spread;
+      // The survey takes ledges and brush on a cliff for trees. Few stand there.
+      if (this.rock && this.crag(x, z) > 0.3) { this.groundGradient(x, z, slope); if (random() > (Math.hypot(slope.x, slope.z) > 0.5 ? 0.12 : 0.25) || y < this.data.sea! + 3) continue; }
       this.trees.push({ x, y, z, variant: i, scale, spread, rotation });
       const r = s.canopyRadius * scale * spread;
       this.addCollider({ x, z, base: y, trunkRadius: s.shrub ? 0 : s.trunkRadius * scale * spread, canopyBottom: s.canopyBottom * scale, canopyTop: height, canopyRadius: r, ...(s.lean ? { trunkTop: s.bole! * scale, leanX: Math.cos(rotation) * off, leanZ: -Math.sin(rotation) * off } : {}) });

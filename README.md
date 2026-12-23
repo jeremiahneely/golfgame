@@ -270,8 +270,10 @@ The resort's first course, by David McLay Kidd (1999): eighteen holes, the resor
 All 18 holes and the range, from USGS 1 m elevation (California), 2017 to 2020 lidar for the trees, 2021 NAIP aerial photos and OpenStreetMap. It is the first course on an ocean.
 
 - `tools/courses/pebble_beach_survey.py` keeps the surveyed land and invents the seabed, because lidar does not see under water. `tools/courses/pebble-beach-shore.json` outlines the beaches.
-- The sea is a penalty area. Cliffs and boulders play as `rock`, with a random bounce. The beaches play as desert sand.
-- The sea wall along the 18th and the pier are built in `src/courses/pebble-beach.ts`, the boulders in `src/render/rocks.ts`, and the cypresses and pines by `tools/bake-cypress.py`.
+- The sea is a penalty area. Cliffs, ledges and reefs play as `rock`, with a random bounce, and a ball on them can be dropped back on grass for a stroke. The beaches play as desert sand.
+- The sea wall along the 18th and the pier are built in `src/courses/pebble-beach.ts`, and the cypresses and pines by `tools/bake-cypress.py`.
+- The survey smooths rock away, so `src/course/coast.ts` carves broken beds, reefs and stacks into the ground when the course loads: the ball, the surf and the picture all meet the same shape. `src/render/cliffs.ts` draws the rock finely over it, pushed out into buttresses, and lets the ordinary ground down out of sight behind. The brush on the cliffs is in `src/render/scrub.ts`.
+- The rock was matched to photographs of the 6th to 9th and the 18th: dark ribbed shale at the foot, ochre soil above, scrub over the brow. Where each reef lies is invented.
 - The fairways roll like any other course, not like St Andrews.
 - Inferred: the depth of the sea, the height and stone of the wall, the boulders, the buildings' look, the pins and the green speed (10.5). The name of the tournament is made up.
 
@@ -287,6 +289,10 @@ The Players Stadium Course. `tools/courses/tpc_sawgrass_survey.py` finds the wat
 - **From photographs:** the timber at the 4th, 7th, 11th and 16th to 18th, the island green with its little tree island and flower beds, the palms, the moss on the oaks, the clubhouse's red tile roof and two towers, the yellow sticks.
 - **Shorter than the card from the back tees:** by up to 6% on a few holes, the most at the 18th (437 yards against 462). Five back tees missing from the map were added by eye.
 - **Guessed:** the property line (the Valley course is left out), tree species, the clubhouse's detail and menu, pins, bunker depth, green speed 12, wind, range flags, and which banks are walled where the map does not say.
+
+### The Bad Little Nine
+
+The nine par threes at Scottsdale National: 2020 USGS 1 m survey and lidar, a dated OpenStreetMap outline snapshot, and turf from the 2021 USGS aerial. Photographs and the club's descriptions check the mounds on Shotgun, the trenches on Stinger and the 999-square-foot Grey Dog green. Native saguaros are inferred from compact upright lidar returns, with the game’s native Sonoran meshes. Some tee-to-green lengths differ from the published scorecard, notably the eighth; the surveyed map takes precedence. References, differences and approximations are in [the course notes](tools/courses/bad-little-nine.md).
 
 ## Credits
 

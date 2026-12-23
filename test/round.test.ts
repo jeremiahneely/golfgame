@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Caddie } from '../src/game/caddie';
+import { clearSpot } from '../src/game/drops';
 import { PUTTER, judgeLie, type Lie } from '../src/physics/shot';
 import { YARD, airDensity, rng, type Conditions } from '../src/physics/types';
 import { PLAYERS, SCRATCH, type Player } from '../src/physics/player';
@@ -26,7 +27,12 @@ function play(course: Course, number: number, seed: number, who: Player = SCRATC
     const o = caddie.simulate(d, at, lie, caddie.naturalError(d, at, lie, random, 0.7), cond, (random() * 1e9) | 0);
     strokes++; log.push(`${d.club.short} ${lie.surface} ${Math.round(Math.hypot(course.pin.x - at.x, course.pin.z - at.z))}m ${o.mode}`);
     if (o.mode === 'holed') return { strokes, log };
-    if (o.mode === 'water' || o.mode === 'ob') { strokes++; if (lie.surface === 'rough') lie = judgeLie('rough', 0, () => 0.6); continue; }  // a dropped ball is never buried
+    if (o.mode === 'water' || o.mode === 'ob') {
+      strokes++; if (lie.surface === 'rough') lie = judgeLie('rough', 0, () => 0.6);  // a dropped ball is never buried
+      // At the foot of a sea cliff the game offers a drop for a stroke, and one try from the rocks is enough to take it.
+      const drop = lie.surface === 'rock' ? clearSpot(course, at).back : null; if (drop) { strokes++; at = drop; lie = judgeLie('rough', 0, () => 0.6); log.push('dropped'); }
+      continue;
+    }
     at = { x: o.end.x, z: o.end.z }; lie = judgeLie(course.surface(at.x, at.z), 5, random);
   }
   return { strokes, log };

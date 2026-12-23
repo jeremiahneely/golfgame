@@ -265,7 +265,7 @@ export class Caddie {
   /** The shot itself, or a shorter one when it finds water at least as often as not. */
   private prudent(d: Decision, from: Spot, lie: Lie): Decision {
     const wet = [1, 2, 3, 4, 5, 6].filter((seed) => !this.dry(this.sample(d, from, lie, false, seed))).length;
-    return wet >= 3 ? this.layUp(from, lie, d.club) ?? d : d;
+    return wet >= 3 ? this.layUp(from, lie, d.club) ?? (lie.surface === 'rock' ? this.wayOut(from, lie, d.aim) : null) ?? d : d;
   }
 
   /** The full shot that comes to rest nearest the next corner, for a player who won't go over the trees inside it. */

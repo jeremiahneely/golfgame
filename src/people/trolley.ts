@@ -117,7 +117,12 @@ export class Trolley {
     if (dist(this.goal, goal) > 25) { if (dist(this, goal) > 260) { if (!this.called) { this.go('leaving'); return; } if (inView(this, w.eye)) return; this.placed = false; } this.goal = null; this.tries = 0; return; }
     if (this.climb <= 0) this.drive(dt, CALM, w); const end = this.line[this.line.length - 1];
     if (dist(this, end) < 0.7 || (this.rest(this.s) < 0.6 && this.speed < 0.3) || (dist(this, end) < 3.5 && this.time > 6 && this.speed < 0.1 && this.blocked > 1.5)) { this.go('serving'); this.wait = 0; }
-    else if (this.stuck > 9) { this.stuck = 0; this.goal = null; if (!inView(this, w.eye)) this.placed = false; }
+    else if (this.stuck > 9) {
+      // If a narrow path or obstacle defeats the last turn, serve from the closest safe stopping point instead of clipping through it.
+      this.stuck = 0;
+      if (dist(this, goal) < 40 && drivable(this.course, this.x, this.z, 0.75, 2) && !['green', 'tee', 'sand', 'water'].includes(this.course.surface(this.x, this.z))) { this.go('serving'); this.wait = 0; }
+      else { this.goal = null; this.placed = false; }
+    }
   }
   /** Looks for somewhere to stop and a way there. One try at a time, because a long way round takes some working out. */
   private find(w: Scene): void {
@@ -152,7 +157,7 @@ export class Trolley {
         const a = this.random() * Math.PI * 2, r = 90 + this.random() * 70, p = { x: this.x + Math.sin(a) * r, z: this.z + Math.cos(a) * r }; if (!(politeToll(c, p.x, p.z) < 5) || dist(p, w.eye) < dist(this, w.eye) + 30) continue;
         const line = route(c, this, p, politeToll, 3.6, 0.8); if (line) this.take(line, politeToll); break;
       }
-    } else this.drive(dt, CALM, w);
+    } else { this.drive(dt, CALM, w); if (this.stuck > 9) { this.stuck = 0; this.line = []; } }
     const d = dist(this, w.eye); if (d > 330 || (d > HIDDEN && this.time > 4 && !inView(this, w.eye)) || (this.time > 70 && !inView(this, w.eye)) || this.time > 150) { this.clear(); this.placed = false; }
   }
 
@@ -211,7 +216,8 @@ export class Trolley {
   }
   private move(dt: number): void {
     const nx = this.x + Math.sin(this.yaw) * this.speed * dt, nz = this.z + Math.cos(this.yaw) * this.speed * dt, c = this.course, was = drivable(c, this.x, this.z, 0.75, 2);
-    if (was && this.speed && !drivable(c, nx, nz, 0.75, 2) && (this.mode === 'cross' || this.stuck < 6)) { this.back = this.back > 0 ? 0 : 1.1; this.speed = 0; this.stuck += 1.6; return; }
+    // Never drive through a solid obstacle to escape an awkward turn. come() already replans after repeated stalls.
+    if (was && this.speed && !drivable(c, nx, nz, 0.75, 2)) { this.back = this.back > 0 ? 0 : 1.1; this.speed = 0; this.stuck += 1.6; return; }
     this.x = nx; this.z = nz; this.yaw += ((this.speed * dt) / BASE) * Math.tan(this.steer); this.roll += (this.speed * dt) / 0.23; if (this.back <= 0 && this.speed > 2) this.stuck = Math.max(0, this.stuck - dt * 0.4);
   }
 }

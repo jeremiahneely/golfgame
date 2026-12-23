@@ -79,7 +79,7 @@ LODGE = at(1035, 620)
 COURSE = dict(
     name='Bandon Dunes', place='Bandon, Oregon',
     blurb='Fescue fairways through gorse and dunes to the edge of a bluff over the Pacific, where the wind has the last word.',
-    order=14, opening=16, epsg=26910, origin=(shore.X0, shore.Y0), toward=(shore.X0, shore.Y0 + 1),
+    order=15, opening=16, epsg=26910, origin=(shore.X0, shore.Y0), toward=(shore.X0, shore.Y0 + 1),
     extent=(-710, 1135, -780, 670), cell=1.3, rings=150, sea=survey.SEA, level_tees=True, min_tree=3.8, max_tree=34, strict=True, lots=True, path_kind='dirt', lone_echoes=1.6,
     aerial='OR_Bullards_20240515', roof_tint=False,  # the metal roofs shine in the photograph
     drop=dict(path=[(-425.42, 171.53)]),  # a right of way along the beach, which the tide keeps clear
