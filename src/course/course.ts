@@ -204,6 +204,16 @@ export class Course implements World {
       // A coast watered by fog keeps its rough green.
       dry[i] = (this.shore ? 0.35 : 1) * Math.max(wild, edge, wildBanks ? 0.4 * smoothstep(0.12, 0.42, patch) * smoothstep(4, 12, -mown) : 0) / FINE;
     }
+    if (d.dryRough?.length) {
+      const dormant = new Grid(h.minX, h.minZ, h.cell, nx, nz, FINE);
+      this.rasterise(dormant, d.dryRough);
+      for (let i = 0; i < h.data.length; i++) {
+        const distance = dormant.get(i); if (distance <= -0.25) continue;
+        const mown = Math.max(near[0][i], near[1][i], near[2][i], near[3][i], near[4][i]) * FINE;
+        const rough = smoothstep(-0.25, 0.65, distance) * smoothstep(0, 0.4, -mown);
+        if (rough) { dry[i] = Math.max(dry[i], rough / FINE); waste[i] = Math.min(waste[i], (1 - rough) / FINE); }
+      }
+    }
     const floors = this.pit && this.floors(this.pit);
     for (let i = 0; i < h.data.length; i++) {
       const sand = near[3][i] * FINE, water = pondField[i] * FINE;
