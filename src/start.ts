@@ -5,6 +5,7 @@ import { Sound } from './game/audio';
 import { loadOptions } from './game/options';
 import { CARDS } from './course/catalogue';
 import { Menu } from './menu/menu';
+import { fetchEarth } from './menu/globe';
 import { CODE, tidyCode } from './net/protocol';
 import { QUALITIES, detect, loadGraphics, saveGraphics, type Quality } from './render/graphics';
 
@@ -16,7 +17,9 @@ if (asked && QUALITIES.includes(asked)) graphics.preset = asked;
 const display: Display = { graphics, auto: detect(), fps: 0, apply: () => saveGraphics(graphics) };
 
 const engine = () => import('./main');
-const sound = new Sound(engine().then((e) => e.loadSounds())); sound.muted = options.sound === 'off';
+// The game's files are large. They wait for the small pictures of the earth, so the globe is not stuck behind them.
+const behind = fetchEarth().then(engine);
+const sound = new Sound(behind.then((e) => e.loadSounds())); sound.muted = options.sound === 'off';
 
 const menu = new Menu({ options, display }, async (id, start, progress) => {
   // Browsers only let sound start from a tap, so this comes before anything slow.
@@ -33,5 +36,5 @@ else if (course && query.has('manual')) {
   void menu.play(course.id, (hole ? 'hole' : 'round') satisfies Start);
 } else {
   menu.open(course ? 'courses' : 'home', course?.id);
-  engine().then((e) => e.prepare()).catch(() => { /* asked for again, and reported, when play starts */ });
+  behind.then((e) => e.prepare()).catch(() => { /* asked for again, and reported, when play starts */ });
 }
