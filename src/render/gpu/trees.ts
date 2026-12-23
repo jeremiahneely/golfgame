@@ -9,10 +9,10 @@ import type { Assets, TreeModel } from '../assets';
 import { GOLD, brightness, frame, leafMap, leafTint, send, townTrees, turned } from '../trees';
 import { NaturalMaterial } from './material';
 import { CASTS } from './sunlight';
-import { type Node, atan, attribute, cameraPosition, clamp, cos, dFdx, dFdy, dot, float, floor, fract, fwidth, interleavedGradientNoise, length, max, min, mix, mod, normalize, positionGeometry, positionWorld, saturate, screenCoordinate, sin, smoothstep, step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from './tsl';
+import { type Node, atan, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, interleavedGradientNoise, length, max, min, mix, mod, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, saturate, screenCoordinate, sin, smoothstep, step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from './tsl';
 
 /** The most of a tree each of the three bands draws, as a share of its sprays and branches. */
-const BANDS = [1, 0.42, 0.17], VIEWS = 8, TURN = (Math.PI * 2) / VIEWS;
+const BANDS = [1, 0.45, 0.26], VIEWS = 8, TURN = (Math.PI * 2) / VIEWS;
 interface Stand extends PlacedTree { far: boolean; tint: number; turn: number; size: number; row: number; full: boolean }
 /** One draw of one part of one species: its trees' places, sizes and how much of each to show. */
 class Batch {
@@ -69,7 +69,7 @@ export class GpuTrees {
     let p: Node = positionGeometry, seen: Node = float(1);
     if (leaf) {
       // Sprays go in an order of their own. The last few on show are part way in or out.
-      const centre = attribute('centre', 'vec4'), grow = min(float(1).div(share.sqrt()), 2.1); seen = saturate(share.mul(1.1).sub(centre.w).div(share.mul(0.1)));
+      const centre = attribute('centre', 'vec4'), grow = min(float(1).div(share.sqrt()), 1.8); seen = saturate(share.mul(1.1).sub(centre.w).div(share.mul(0.1)));
       p = centre.xyz.add(positionGeometry.sub(centre.xyz).mul(grow).mul(seen));
     }
     // The trunk goes on below the ground, which may slope away from it.
@@ -93,14 +93,18 @@ export class GpuTrees {
     // Crisp edges where a leaf is wider than a pixel. Smaller than that, the picture's own blur stands for the share of light that gets through.
     const cut = pic.a.sub(0.42).div(max(fwidth(pic.a), 0.02)).add(0.5), grit = interleavedGradientNoise(screenCoordinate.xy);
     const close = smoothstep(0.8, 2.3, length(positionWorld.sub(cameraPosition)));
-    const cover = saturate(mix(cut, pic.a.mul(1.45), smoothstep(3, 9, shrunk))).mul(step(grit, close.mul(1.001))).mul(step(grow, grit)).toVar();
+    // A spray seen edge on would be a streak, so it is left out.
+    const flat = normalize(cross(dFdx(positionView), dFdy(positionView))), broad = smoothstep(0.1, 0.34, dot(flat, positionViewDirection).abs());
+    const cover = saturate(mix(cut, pic.a.mul(1.45), smoothstep(3, 9, shrunk))).mul(broad).mul(step(grit, close.mul(1.001))).mul(step(grow, grit)).toVar();
     const sawn = this.sawn(); k.maskNode = sawn ? cover.greaterThan(0.06).and(sawn.not()) : cover.greaterThan(0.06); k.opacityNode = cover;
     // Leaves of one tree differ: new growth at the ends is paler, inner ones are older and darker, and here and there one has dried.
     const ao = varying(attribute('ao', 'float'), 'vAo'), own = varying(fract(attribute('centre', 'vec4').w.mul(57.31)), 'vOwn'), tint = varying(form.w.fract(), 'vTint'), hue = sin(tint.mul(42.73)), base = leafTint(m), needles = spec.evergreen && m.kind !== 'oak';
     const vein = dot(pic.rgb, vec3(0.3, 0.6, 0.1)).mul(1 / brightness(map)), tone = float(0.8).add(tint.mul(0.4));
     let c: Node = pic.rgb.mul(clamp(mix(float(0.8), vein, 0.62), 0.5, 1.5)).mul(uniform(base)).mul(vec3(hue.mul(0.045).add(1.04), 1, hue.mul(-0.055).add(0.92))).mul(tone);
     const fresh = smoothstep(0.55, 1, ao).mul(own); c = mix(c, c.mul(needles ? vec3(1.12, 1.1, 0.92) : vec3(1.28, 1.18, 0.78)), fresh.mul(0.6)); c = c.mul(mix(vec3(0.84, 0.95, needles ? 1.16 : 1.0), vec3(1), smoothstep(0.2, 0.75, ao)));
-    c = mix(c, c.mul(vec3(1.7, 1.02, 0.62)), step(0.965, own).mul(0.7));
+    if (!needles) c = mix(c, c.mul(vec3(1.5, 1.04, 0.7)), step(0.975, own).mul(0.55));
+    // Needles are greyer than leaves: a waxy bloom lies on them.
+    c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, needles ? 0.72 : 0.86);
     if (autumn) c = c.mul(mix(vec3(1), uniform(GOLD), varying(floor(form.w).div(20), 'vTurn')));
     const lit = c.toVar(); k.colorNode = vec4(lit.mul(mix(0.68, 1.06, ao)), 1); k.roughnessNode = float(needles ? 0.72 : 0.56).add(own.mul(0.12));
     // The brighter parts of the picture stand out toward the eye, so single leaves catch the light.
@@ -170,6 +174,7 @@ export class GpuTrees {
     // Edges are blended with empty black, so the share of leaf is divided back out.
     const leaf = pic.rgb.div(max(pic.a, 0.05)).toVar(), tint = varying(form.w.fract(), 'vCardTint'), hue = sin(tint.mul(42.73)); let c: Node = leaf.mul(leaf).mul(vec3(hue.mul(0.045).add(1.04), 1, hue.mul(-0.055).add(0.92))).mul(float(0.8).add(tint.mul(0.4)));
     if (autumn) c = c.mul(mix(vec3(1), uniform(GOLD), varying(floor(form.w).div(20), 'vCardTurn').mul(smoothstep(0.92, 1.12, leaf.g.div(max(leaf.r, 0.01))))));
+    c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.8);
     const lit = c.toVar(), raw = normalize(way.xyz.div(max(way.a, 0.05)).mul(2).sub(1)), cs = varying(cos(root.w), 'vCos'), sn = varying(sin(root.w), 'vSin'), n = vec3(raw.x.mul(cs).add(raw.z.mul(sn)), raw.y, raw.z.mul(cs).sub(raw.x.mul(sn))).toVar();
     // Light in a crown falls off from its sunny side and top inward. The darkest leaves of the photograph are the innermost.
     const inner = smoothstep(0.04, 0.3, dot(leaf, vec3(0.3, 0.6, 0.1))).toVar();
@@ -191,11 +196,11 @@ export class GpuTrees {
       const dx = t.x - eye.x, dz = t.z - eye.z, d = Math.hypot(dx, dz), wide = t.size * t.spread; if (d > wide + 4 && (dx * AHEAD.x + dz * AHEAD.z + wide) / d < cone) continue;
       const far = reach * (TREE_SPECS[t.variant].near ?? 1) * Math.min(1.25, Math.max(0.4, t.size / 11)); if (t.far || d > far) { card(t, 1); continue; }
       // Sprays are shed as each gets smaller in the picture.
-      const share = Math.min(1, Math.max(0.1, ((t.scale * pixels) / Math.max(d, 1) / 34) ** 1.7)); want += share * this.kinds[t.variant]!.triangles; close.push({ t, d: d / far, share });
+      const share = Math.min(1, Math.max(0.2, ((t.scale * pixels) / Math.max(d, 1) / 24) ** 1.5)); want += share * this.kinds[t.variant]!.triangles; close.push({ t, d: d / far, share });
     }
     const spare = Math.min(1, budget / Math.max(want, 1));
     for (const { t, d, share } of close) {
-      const k = this.kinds[t.variant]!, f = Math.max(0.08, share * (share > 0.7 && spare > 0.5 ? Math.sqrt(spare) : spare)), band = f > BANDS[1] / 1.1 ? 0 : f > BANDS[2] / 1.1 ? 1 : 2, gone = Math.max(0, Math.min(1, (d - 0.86) / 0.14));
+      const k = this.kinds[t.variant]!, f = Math.max(0.12, share * (share > 0.7 && spare > 0.5 ? Math.sqrt(spare) : spare)), band = f > BANDS[1] / 1.1 ? 0 : f > BANDS[2] / 1.1 ? 1 : 2, gone = Math.max(0, Math.min(1, (d - 0.86) / 0.14));
       if (gone > 0) card(t, gone); const show = Math.min(1, f) * 0.999 + 2 * Math.floor(gone * 99); if (k.leaves[band].count >= k.leaves[band].most) { if (!gone) card(t, 1); continue; }
       k.leaves[band].put(t, show); k.bark[band].put(t, show);
     }

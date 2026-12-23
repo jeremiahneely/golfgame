@@ -55,7 +55,7 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
     var d = vec4f(0.5); var weight = 0.0;
     if (trim < 0.99) { d = mix(d, detail(fine, fineS, 1, p, 1.35, dx, dy, pick), 1.0 - trim); }
     if (trim > 0.01) { let size = mix(0.62, 0.34, t.green); d = mix(d, detail(fine, fineS, 0, p, size, dx, dy, pick), trim); }
-    let depth = mix(1.0, mix(0.62, 0.4, t.green), trim); let l = d.r * 2.0;
+    let depth = mix(1.0, mix(0.7, 0.62, t.green), trim); let l = d.r * 2.0;
     // Squaring pulls the gaps between leaves down to real shadow close by. Its average stays where it was.
     let close = mix(l, l * l * 0.86, 0.55 * (1.0 - mid));
     c *= mix(1.0, close, depth * (1.0 - 0.45 * far));

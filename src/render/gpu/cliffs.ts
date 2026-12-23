@@ -10,7 +10,7 @@ const ROCK = wgslFn(/* wgsl */`
 fn rockSurface(p: vec3f, out: vec3f, tone: vec2f, eye: vec3f, sea: f32, broad: texture_2d<f32>, broadS: sampler, close: texture_2d<f32>, closeS: sampler, noise: texture_2d<f32>, noiseS: sampler) -> mat4x4f {
   let N = normalize(out); var w = pow(abs(N), vec3f(4.0)); w /= w.x + w.y + w.z; let dist = distance(p, eye);
   let n1 = textureSample(noise, noiseS, turned(p.xz, 0.8, 0.6) / 71.0); let n2 = textureSample(noise, noiseS, vec2f(p.x * 1.4 + p.z * 0.2, p.y * 0.9) / 19.0); let n3 = textureSample(noise, noiseS, p.xz / 5.3);
-  let n4 = textureSample(noise, noiseS, vec2f(p.x + p.z, p.y * 0.35) / 4.1); let n5 = textureSample(noise, noiseS, vec2f(p.x - p.z, p.y * 1.3) / 1.27);
+  let n4 = textureSample(noise, noiseS, (p.xz + vec2f(0.33, -0.24) * p.y) / 4.1); let n5 = textureSample(noise, noiseS, (turned(p.xz, 0.6, 0.8) + vec2f(0.83, -0.59) * p.y) / 1.27);
   let wide = sides(broad, broadS, p / 17.0, w); let near = sides(close, closeS, p / 3.1, w); let grit = sides(close, closeS, p.zxy / 0.83, w.zxy);
   let up = N.y; let over = p.y - sea; let ao = tone.x; let far = smoothstep(30.0, 200.0, dist); let by = 1.0 - smoothstep(6.0, 28.0, dist);
   let shade = wide.w * 0.5 + near.w * 0.35 + mix(near.w, grit.w, by) * 0.15;

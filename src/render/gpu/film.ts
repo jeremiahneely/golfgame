@@ -28,7 +28,7 @@ export class Film {
   /** Where the lens is focused in metres, and how wide the blur behind that grows as a share of the picture's height. */
   readonly lens = new Vector2(10, 0);
   readonly size = new Vector2(1, 1);
-  readonly exposure = uniform(1.06);
+  readonly exposure = uniform(1.1);
   private readonly quad = new QuadMesh(undefined as never); private readonly jobs: Record<'flat' | 'occlude' | 'smooth' | 'blur' | 'grade' | 'finish', NodeMaterial>; private readonly downs: NodeMaterial[] = []; private readonly ups: NodeMaterial[] = [];
   private readonly u = { unproject: uniform(new Matrix4()), project: uniform(new Matrix4()), sunView: uniform(new Vector3()), clip: uniform(new Vector2()), lens: uniform(this.lens), aspect: uniform(1), sunAt: uniform(new Vector3()), time: uniform(0), double: uniform(0), steps: uniform(8), sharp: uniform(1) };
   /** The view the shade was made for, to find each point again a frame later. */

@@ -47,7 +47,9 @@ function place(s) {
     for (let i = 0; i < last; i++) { const p = line[i], q = line[i + 1], d = Math.hypot(q.x - p.x, q.z - p.z); if (left <= d || i === last - 1) { const k = left / d; from = { x: p.x + (q.x - p.x) * k, z: p.z + (q.z - p.z) * k }; a = Math.atan2(q.x - p.x, p.z - q.z); break; } left -= d; }
   }
   const fx = Math.sin(a), fz = -Math.cos(a), y = c.height(from.x, from.z), spot = ([r, u, f]) => [from.x + fx * f - fz * r, y + u, from.z + fz * f + fx * r];
-  const cam = v.camera, [x, up, z] = spot(s.at); cam.clearViewOffset(); cam.fov = s.fov;
+  // Nobody stands inside a tree: step aside until there is room.
+  let at = s.at; if (typeof s.from === 'number') for (let i = 0; i < 40; i++) { const [px, , pz] = spot(at); if (!c.trees.some((t) => Math.hypot(t.x - px, t.z - pz) < 5.5)) break; at = [at[0] + 1, at[1], at[2]]; }
+  const cam = v.camera, [x, up, z] = spot(at); cam.clearViewOffset(); cam.fov = s.fov;
   cam.position.set(x, typeof s.from === 'number' ? c.height(x, z) + s.at[1] : Math.max(up, c.height(x, z) + 0.6, c.waterLevel(x, z) + 0.3), z);
   const aim = spot(s.look); if (typeof s.from === 'number') aim[1] = c.height(aim[0], aim[2]) + s.look[1]; cam.lookAt(...aim); cam.updateProjectionMatrix();
   v.guide.group.visible = v.beads.mesh.visible = v.ball.group.visible = g.explorer.cart.group.visible = false; v.grid = 0;

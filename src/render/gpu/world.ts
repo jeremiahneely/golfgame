@@ -28,6 +28,7 @@ import { GpuGrass } from './grass';
 import { Film } from './film';
 import { groundNodes, terrainMaterial, treeShade, type GroundNodes } from './ground';
 import { GpuMarks } from './marks';
+import { evenNoise } from './noise';
 import { GpuPonds } from './ponds';
 import { dress } from './ports';
 import { GpuSea } from './sea';
@@ -38,7 +39,7 @@ import { GpuTrees } from './trees';
 import { builtinAOContext, builtinShadowContext, context, positionWorld } from './tsl';
 
 /** Sunlight against skylight. The sun is a good deal stronger than in the WebGL picture, which is what makes shade look like shade. */
-const SUN = 8.6, SKY = 0.98;
+const SUN = 9.4, SKY = 0.98;
 
 /** The same course as render/world.ts, drawn with WebGPU. Built only when the player asks for it, from a file of its own. */
 export class GpuWorldView implements View {
@@ -77,7 +78,7 @@ export class GpuWorldView implements View {
     // Shared scenery asks for the haze's colour; the air itself is worked out in sky.ts.
     this.scene.fog = new FogExp2(HAZE.getHex(), HAZE_DENSITY); this.scene.fog.color.copy(HAZE); (this.scene as { fogNode?: unknown }).fogNode = airFog(this.sun, course.height(course.pin.x, course.pin.z));
 
-    this.uniforms = groundUniforms(course, this.sun); this.marks = new GpuMarks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms); this.ground = groundNodes(this.uniforms);
+    this.uniforms = groundUniforms(course, this.sun); (this.uniforms.uNoise.value as Texture).dispose(); this.uniforms.uNoise.value = evenNoise(q.compact ? 256 : 512); this.pictures.push(this.uniforms.uNoise.value as Texture); this.marks = new GpuMarks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms); this.ground = groundNodes(this.uniforms);
     this.sunlight = new Sunlight(this.scene, this.sun, SUN_COLOR, SUN, q.shadow / 2, q.actor, q.compact ? 6 : 9, treeShade(this.ground)); if (course.data.look?.balloons) this.sunlight.cloud.value = 0;
     const near = this.post.shadeAt(positionWorld).toVar('nearShade'); r.contextNode = context({ ...builtinAOContext(near.x).value, ...builtinShadowContext(near.y, this.sunlight.light).value });
 
