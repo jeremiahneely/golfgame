@@ -167,7 +167,7 @@ export class Menu {
       const text = `Play golf with me. Room ${link.code}`; try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Veeter Golf+', text, url: at.href }); else { await navigator.clipboard.writeText(at.href); send.textContent = 'Link copied'; } } catch (e) { if ((e as Error).name !== 'AbortError') send.textContent = at.href; }
     }, send = buttons([{ label: 'Send the link', act: () => { void share(); } }]).querySelector('button')!;
     const golfers = segment('You play as', PLAYERS.map((p) => [p.id, p.name] as const), playerBy(me.golfer).id, (id) => { o.player = id; saveOptions(o); link.me = { name: me.name, golfer: id }; link.send({ k: 'me', name: me.name, golfer: id }); }); golfers.classList.add('six');
-    const what: HTMLElement[] = card && d && s ? [el('h2', card.name), el('p', `${{ all: d.holes.length > 9 ? '18 holes' : '9 holes', front: 'Front nine', back: 'Back nine' }[s.part]}, ${(d.tees.find((t) => t.id === s.tee)?.name ?? s.tee).toLowerCase()} tees, ${DAYS[s.day as DayId]?.name.toLowerCase() ?? ''} conditions.`)] : [el('p', card || !s ? `${lead} is choosing a course.` : 'This course is not in your copy of the game. Reload the page.')];
+    const what: HTMLElement[] = card && d && s ? [el('h2', card.name), el('p', `${{ all: `${d.holes.length} holes`, front: 'Front nine', back: 'Back nine' }[s.part]}, ${(d.tees.find((t) => t.id === s.tee)?.name ?? s.tee).toLowerCase()} tees, ${DAYS[s.day as DayId]?.name.toLowerCase() ?? ''} conditions.`)] : [el('p', card || !s ? `${lead} is choosing a course.` : 'This course is not in your copy of the game. Reload the page.')];
     if (link.host) what.push(buttons([{ label: 'Change course', act: () => { this.mode = 'friends'; this.open('courses'); } }])); const alone = v.members.filter((m) => m.here).length < 2;
     const go: HTMLElement = link.host ? buttons([{ label: alone ? 'Tee off alone' : 'Tee off together', go: true, act: () => link.send({ k: 'start' }) }]) : box('waiting', `${lead} says when you tee off.`); if (link.host) { go.querySelector('button')!.disabled = !s; go.querySelector('button')!.dataset.first = ''; }
     return [this.header('Your room'), box('split friends', box('form', box('invite', box('', el('span', 'Room code'), el('b', link.code)), send), list, voicePanel(link.voice, o, v.members.filter((m) => m.seat !== link.you), false), ...(link.on ? [] : [el('p', 'Reconnecting to the room.', 'trouble')]), ...trouble), box('form', box('way', ...what), golfers)), box('foot', go)];
@@ -203,7 +203,7 @@ export class Menu {
 
   private setup(): Node[] {
     const tour = this.mode === 'tour', e = eventOf(this.card.id), practice = this.mode === 'practice', single = this.mode === 'hole';
-    const o = this.options(), d = this.info, long = d.holes.length > 9, form = box('form'), sheet = box('sheet');
+    const o = this.options(), d = this.info, long = d.holes.length === 18, form = box('form'), sheet = box('sheet');
     const tell = () => {
       saveOptions(o);
       const tee = d.tees.findIndex((t) => t.id === o.tee), card = d.holes.map((h) => ({ number: h.number, par: h.par, yards: h.yards[tee] }));
@@ -251,7 +251,7 @@ export class Menu {
     if (!d.tees.some((t) => t.id === o.tee)) o.tee = d.tees[d.tees.length >> 1].id;
     if (!d.pins.some((p) => p.id === o.pin)) o.pin = 'middle';
     if (o.hole > d.holes.length) o.hole = d.signature;
-    if (d.holes.length <= 9) o.part = 'all';
+    if (d.holes.length !== 18) o.part = 'all';
     return o;
   }
 
@@ -277,7 +277,7 @@ export class Menu {
       const cup = this.shell.options.cups[c.id]; if (!rows.length && !r && !cup) continue;
       const table = el('table', '', 'num');
       for (const { k: [, part, tee, player], over } of rows) {
-        const tr = el('tr'); tr.append(el('td', `${{ all: d.holes.length > 9 ? '18 holes' : '9 holes', front: 'Front nine', back: 'Back nine' }[part as Part] ?? ''}, ${(d.tees.find((t) => t.id === tee)?.name ?? tee).toLowerCase()} tees`), el('td', playerBy(player).label), el('td', toPar(over), over < 0 ? 'under' : '')); table.append(tr);
+        const tr = el('tr'); tr.append(el('td', `${{ all: `${d.holes.length} holes`, front: 'Front nine', back: 'Back nine' }[part as Part] ?? ''}, ${(d.tees.find((t) => t.id === tee)?.name ?? tee).toLowerCase()} tees`), el('td', playerBy(player).label), el('td', toPar(over), over < 0 ? 'under' : '')); table.append(tr);
       }
       const side = box('entry', el('h2', c.name)); if (cup) side.append(el('p', `${eventOf(c.id).name}: ${cup.wins ? `won ${cup.wins === 1 ? 'once' : `${cup.wins} times`}` : cup.best < 900 ? `best finish ${nth(cup.best)}` : 'entered'}, ${cup.played === 1 ? 'one start' : `${cup.played} starts`}.`, cup.wins ? 'cupline won' : 'cupline')); if (rows.length) side.append(table);
       if (r) side.append(buttons([{ label: 'Continue your round', hint: this.where(c, r), act: () => { void this.play(c.id, r); } }], 'stack'));
