@@ -34,17 +34,18 @@ Use native LAS compression, not the preview. The NAIP ImageServer exports the sa
 Run with the generator's normal dependencies:
 ```
 TAPATIO_SURVEY=/path/to/survey python tools/fetch_course.py tapatio-springs
+python tools/courses/tapatio_springs_tee_crowns.py
 MENU_COURSES=tapatio-springs npm run assets:menu
 COURSE=tapatio-springs npm test
 ```
 
 ## Mapped card versus official card
 
-Measured game routing follows physical tee pads, fairway turning points, and mapped green centroids. It is not scaled artificially to a printed number. Total game distances: Black 6,329 (−148), Gold 5,946 (−131), White 5,540 (−123), Green 4,885 (−112) yards. The Black tee per-hole comparisons (game / official yards) are:
+Measured game routing follows physical tee pads, fairway turning points, and mapped green centroids. It is not scaled artificially to a printed number. Total game distances: Black 6,346 (−131), Gold 5,952 (−125), White 5,541 (−122), Green 4,901 (−96) yards. The Black tee per-hole comparisons (game / official yards) are:
 
 | Hole | Game | Official | Difference |
 |---:|---:|---:|---:|
-|1|466|487|−21|
+|1|483|487|−4|
 |2|399|391|+8|
 |3|130|130|0|
 |4|342|345|−3|
@@ -64,3 +65,19 @@ Measured game routing follows physical tee pads, fairway turning points, and map
 |18|491|496|−5|
 
 The printed yardage measurement points are not available as a geospatial survey, so remaining discrepancies are explicitly retained.
+
+## First-tee correction (December 2026)
+
+A golfer's [December 17 public first-round photo set](https://www.dropbox.com/scl/fo/umq2026ku9lbg04rvvz96/AKISGLYvZiUG3chdAuyFiZY?rlkey=dy3e3r22es9vs79lbq26gslb1&st=ztuapslx&dl=0) (first-tee view `20261217_072320.jpg`, posted on [GolfWRX](https://forums.golfwrx.com/profile/161342-argonne69/content/?change_section=1&type=forums_topic_post)) confirms a narrow but open launch chute between a broad, low-branch live-oak grove left and a mature overhanging oak to the right. The [2019 resort routing map](https://www.tapatiosprings.com/wp-content/uploads/2025/07/2019-updated-course-map-from-visage-64fb7044a602d.jpg), raw local classified laser returns, and visible flat pads were compared against this view. The older model incorrectly placed rear/intermediate tees behind the left grove by roughly 15–25 m. The revised rear, middle and forward tee platform locations follow the reference corridor and surveyed ground; colored marker positions remain estimates within those pads, not surveyed markers.
+
+Three individual trees around the tee were also refined: two nearby tall crown proxies retain their observed heights with narrower 6m crown radii; the smaller grove-edge proxy moves roughly 3m toward the central observed crown returns and uses a 4.6m radius. In the existing engine this uses an open-understorey hardwood variant to avoid artificially wide low branches on these three records only. All 5,823 trees remain; the other 5,820 tuples and their order are exactly unchanged. No shared tree rendering, collision or physics changed.
+
+Run the course-local crown refinement immediately after terrain generation:
+
+```
+TAPATIO_SURVEY=/path/to/survey python tools/fetch_course.py tapatio-springs
+python tools/courses/tapatio_springs_tee_crowns.py
+MENU_COURSES=tapatio-springs npm run assets:menu
+```
+
+Hole 1 now measures 483/456/443/406 yd (Black/Gold/White/Green) vs. 487/474/464/410 printed. Updated course totals: 6,346/5,952/5,541/4,901 yd. All other holes' yardages and shapes remain unchanged. Public photographs are reference only; none are distributed with the game.
