@@ -1,7 +1,7 @@
 import type { Player } from './player';
 
-/** What went wrong: the cart rolled over, met a tree or a wall, came down hard or went into the water, or somebody's ball found the golfer. */
-export type CrashKind = 'roll' | 'hit' | 'fall' | 'sink' | 'ball';
+/** What went wrong: the cart rolled over, met a tree or a wall, came down hard or went into the water, or somebody's ball, cart or club found the golfer. */
+export type CrashKind = 'roll' | 'hit' | 'fall' | 'sink' | 'ball' | 'run' | 'club';
 /** One thing that hurts. `bad` runs from 0, nothing, to 1, the end. */
 export interface Injury { kind: CrashKind; bad: number;
   /** Holes before it stops hurting, or null when it lasts the round. */
@@ -14,11 +14,15 @@ export function severity(kind: CrashKind, speed: number): number {
   const v = Math.max(0, speed) / FULL;
   // A golf ball hurts whatever its speed, and never kills anybody here.
   if (kind === 'ball') return Math.min(WORST_BALL, 0.08 + 0.0065 * Math.max(0, speed));
+  // Being run over or clubbed by somebody is bad, but only bad driving of one's own kills.
+  if (kind === 'run') return Math.min(WORST_FRIEND, 0.12 + 0.85 * v ** 1.3); if (kind === 'club') return 0.24;
   return kind === 'roll' ? 0.1 + 0.5 * v ** 1.3 : kind === 'hit' ? (v * 1.13) ** 1.6 : kind === 'fall' ? (v * 1.35) ** 1.6 : 0.09 + 0.3 * v ** 1.6;
 }
 
 /** The most a golf ball can do. */
 export const WORST_BALL = 0.7;
+/** The most that anybody else can do to a golfer, whatever they were hurt by before. */
+export const WORST_FRIEND = 0.88;
 
 const LEVELS = [0.25, 0.5, 0.75];
 /** 0 for a knock, up to 3 for something that needs an ambulance. */
@@ -29,11 +33,13 @@ const NAMES: Record<CrashKind, [string, string, string, string]> = {
   fall: ['Jarred back', 'Twisted knee', 'Slipped disc', 'Broken leg'],
   sink: ['Soaked through', 'Soaked, with a stiff neck', 'Wrenched back', 'Half drowned'],
   ball: ['Bruised arm', 'Lump on the head', 'Cracked elbow', 'Concussion'],
+  run: ['Tyre marks', 'Twisted ankle', 'Broken foot', 'Broken pelvis'],
+  club: ['Bruised shin', 'Black eye', 'Broken nose', 'Fractured jaw'],
 };
 export const nameOf = (i: Injury): string => NAMES[i.kind][level(i.bad)];
 
 /** Legs and back drive a golf swing, so losing them costs more than a sore shoulder. Being wet mostly just feels bad. */
-const WEIGHT: Record<CrashKind, number> = { roll: 1, hit: 0.95, fall: 1.15, sink: 0.6, ball: 0.85 };
+const WEIGHT: Record<CrashKind, number> = { roll: 1, hit: 0.95, fall: 1.15, sink: 0.6, ball: 0.85, run: 1.05, club: 0.85 };
 /** Share of every distance that an injury takes away. */
 export const loss = (i: Injury): number => Math.min(0.55, (0.02 + 0.44 * i.bad) * WEIGHT[i.kind]);
 /** Share of every distance left with all of these at once. Even a wreck of a golfer can move the ball. */

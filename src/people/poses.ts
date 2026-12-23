@@ -3,7 +3,7 @@ import { Gait } from '../actors/gait';
 import { Golfer } from '../actors/golfer';
 import type { Obstacles } from '../actors/ragdoll';
 import { BALL_RADIUS } from '../physics/types';
-import { FALL, JOG, RISE, STROKES, WALK, gesture, isStroke, type Act } from './acts';
+import { FALL, JOG, RISE, STROKES, SWIPE, WALK, gesture, isStroke, type Act } from './acts';
 
 /** Bones that still show from a distance. Fingers go with the hand. */
 const SIDE = ['clavicle', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist', 'upperleg01', 'lowerleg01', 'foot', 'toe1-1'];
@@ -48,6 +48,7 @@ export class Poses {
     golfer.cut(); move(0.01); const flat: Obstacles = { floor: () => 0, side: () => null, depth: () => 0 }, body = golfer.fling(flat, new Vector3(0.2, 2, -1.5), new Vector3(-1.4, 0.5, 0.2));
     golfer.cut(); clip('fall', every(FALL, 24), false, (t, was) => { for (let s = was; s < t - 1e-6; s += 1 / 120) body.step(1 / 120); golfer.flop(0.2, body); return true; }); this.fell.copy(body.hips).setY(0);
     golfer.cut(); golfer.rise(1, 0, 0, 0, 0); clip('rise', every(RISE, 9), false, (t, was) => { if (t < 0.5) golfer.rise(t - was + 0.01, 0, 0, 0, 0); else move((t - was) * 1.7, 0, null); });
+    golfer.cut(); clip('swipe', every(SWIPE, 14), false, (t, was) => { golfer.swipe(t ? t - was : 0.01, 0, 0, 0, still, '7i', t); }); golfer.cut(); clip('ride', [0, 1], true, () => { golfer.drive(0.01, new Matrix4(), 0, 0, 0); });
     golfer.cut();
 
     this.rows = rows.length; const data = new Uint16Array(WIDTH * 4 * rows.length); rows.forEach((r, y) => { for (let i = 0; i < r.length; i++) data[y * WIDTH * 4 + i] = DataUtils.toHalfFloat(r[i]); });

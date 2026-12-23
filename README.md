@@ -13,7 +13,7 @@ Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the gra
 
 ## Hosting
 
-The build is a plain static site, so any static host works. `wrangler.jsonc` describes it for Cloudflare Workers as static files only, with no script, so visits never use the account's daily Worker requests. To put it there, import the repository under Workers & Pages with the build command `npm run build`; each push to `main` then publishes. `npx wrangler deploy --dry-run` checks the setup without publishing. The page asks search engines not to list it.
+The build is a plain static site, so any static host works for everything but playing with friends, which needs the small Worker in `worker/`. `wrangler.jsonc` describes both for Cloudflare Workers. Only `/api/*` runs the script, so ordinary visits never use the account's daily Worker requests. To put it there, import the repository under Workers & Pages with the build command `npm run build`; each push to `main` then publishes. `npx wrangler deploy --dry-run` checks the setup without publishing. The page asks search engines not to list it.
 
 ## Layout
 
@@ -23,6 +23,7 @@ The build is a plain static site, so any static host works. `wrangler.jsonc` des
 - `src/render` three.js scene
 - `src/menu` everything before and after play: title, course choice, round setup, golfers, records and settings
 - `src/game` planning, caddie, swing, third-person movement, sound, scoring, cart crashes and the screens during play
+- `src/net` the connection to a room of friends, and `worker` the room itself
 - `tools` scripts that make the files in `public/assets`
 
 ## Menus
@@ -75,6 +76,16 @@ Two to four at a time, other people play the course ahead of you and behind you,
 - **Holding them up.** The group behind waits, for two or three minutes at first. After that somebody shouts and hits. A ball that finds you on foot is an injury of kind `ball` in `src/physics/injury.ts`: it shortens your shots for some holes and is never fatal. In the cart it only bounces off the roof.
 - **How it works.** `field.ts` decides who is where and draws nothing, so that real players could take the place of some of them. `others.ts` draws them: up to four close to the eye are full golfers, and the rest are one plain figure drawn many times (`crowd.ts`, `figure.ts`) in poses taken from the real golfer's own movements (`poses.ts`). Low settings bring fewer people.
 - **Guesses.** How patient people are, how often they agree and how badly a ball hurts are chosen, not measured.
+
+## Playing with friends
+Up to four people play the same course at the same time from `Play with friends`. One opens a room and sends the link or the five-letter code. Everybody plays their own ball at once, and nobody goes on to the next hole until all are in.
+
+- **Rules.** Same wind, pins and tees for all; each player keeps their own golfer. Anyone may pick up, for twice par, and those who are in can go on without somebody. A connection lost for a minute stops holding the group up, and coming back to the room restores the strokes and the ball. The computer's golfers stay at home in a round with friends.
+- **Trouble.** Balls, carts and clubs hurt friends (`run`, `club` and `ball` in `src/physics/injury.ts`) but never kill them. A player whose own driving is fatal loses the hole, not the round. The player who is hit works out their own injury, so nobody else's game can decide it.
+- **Swing club.** On foot, `Swing club` or the space bar takes a swing at whoever is in reach. It works on friends and on the computer's golfers, with or without a connection.
+- **The room** is a Cloudflare Durable Object in `worker/`: `room.ts` holds the rules and `index.ts` the connections. Only `/api/*` reaches it; the rest of the site stays plain files. It keeps names, scores and where each ball lies, and forgets the room a day after it was last used.
+- **Movement** is sent eight times a second, and only while something moves (`src/game/party.ts`). `src/net/friend.ts` shows friends 170 ms behind and fills in between. The free plan counts 20 of these messages as one of its 100,000 requests a day.
+- **Trying it here.** `npm run rooms` serves the built game with a room server on this machine. `npm run dev` has no rooms.
 
 ## The short game
 
