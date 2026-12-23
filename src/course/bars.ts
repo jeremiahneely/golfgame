@@ -78,6 +78,27 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'The Lodge', at: [437, 186], toward: [400, 202], menu: { soup: 11, club: 18, burger: 20, crisps: 4, water: 3, coffee: 4, beer: 8, wine: 13, whisky: 16, transfusion: 14 } },
     { kind: 'window', name: 'The turn', at: [-9, -390], toward: [0, -275], menu: { ...TURN, soup: 9, bratwurst: 9, transfusion: 13 } },
   ] },
+  'bandon-trails': { currency: '$', decor: { wall: '#dcd3bf', panel: '#a98a64', wood: '#5c4029', floor: '#7a5636', seat: '#2f4a45', awning: '#2f4a45', beams: true }, bars: [
+    { kind: 'room', name: 'Trails End', at: [347.9, 532.5], toward: [335, 533], menu: { soup: 11, club: 18, burger: 20, crisps: 4, water: 3, coffee: 4, beer: 8, wine: 13, whisky: 16, transfusion: 14 } },
+  ] },
+  'bandon-preserve': { currency: '$', decor: { wall: '#dcd3bf', panel: '#a98a64', wood: '#5c4029', floor: '#7a5636', seat: '#2f4a45', awning: '#2f4a45', beams: true }, bars: [
+    { kind: 'room', name: 'Trails End', at: [347.9, 532.5], toward: [335, 533], menu: { soup: 11, club: 18, burger: 20, crisps: 4, water: 3, coffee: 4, beer: 8, wine: 13, whisky: 16, transfusion: 14 } },
+  ] },
+  'old-macdonald': { currency: '$', decor: { wall: '#dcd3bf', panel: '#a98a64', wood: '#5c4029', floor: '#7a5636', seat: '#2f4a45', awning: '#2f4a45', beams: true }, bars: [
+    { kind: 'room', name: 'Ghost Tree Grill', at: [459.1, 226.1], toward: [472.2, 141.5], menu: { soup: 11, club: 18, burger: 20, crisps: 4, water: 3, coffee: 4, beer: 8, wine: 13, whisky: 16, transfusion: 14 } },
+    { kind: 'window', name: 'The turnstand', at: [-411.6, -426.7], toward: [-390, -410], menu: { ...TURN, soup: 9, transfusion: 13 } },
+  ] },
+  'sheep-ranch': { currency: '$', decor: { wall: '#dcd3bf', panel: '#a98a64', wood: '#5c4029', floor: '#7a5636', seat: '#2f4a45', awning: '#2f4a45', beams: true }, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [200.1, -328.7], toward: [196.5, -367.2], menu: { soup: 11, club: 18, burger: 20, crisps: 4, water: 3, coffee: 4, beer: 8, wine: 13, whisky: 16, transfusion: 14 } },
+    { kind: 'window', name: 'The turnstand', at: [-139.34, 192.44], toward: [-120, 180], menu: { ...TURN, soup: 9, transfusion: 13 } },
+  ] },
+  shortys: { currency: '$', decor: { wall: '#dcd3bf', panel: '#a98a64', wood: '#5c4029', floor: '#7a5636', seat: '#2f4a45', awning: '#2f4a45', beams: true }, bars: [
+    { kind: 'window', name: 'Shorty’s turnstand', at: [124.97, 1488.01], toward: [122, 1494], menu: { ...TURN, soup: 9, transfusion: 13 } },
+  ] },
+  'pacific-dunes': { currency: '$', decor: { wall: '#dcd3bf', panel: '#a98a64', wood: '#5c4029', floor: '#7a5636', seat: '#2f4a45', awning: '#2f4a45', beams: true }, bars: [
+    { kind: 'room', name: 'Pacific Grill', at: [164.9, 749.1], toward: [130, 725], menu: { soup: 11, club: 18, burger: 20, crisps: 4, water: 3, coffee: 4, beer: 8, wine: 13, whisky: 16, transfusion: 14 } },
+    { kind: 'window', name: 'The turnstand', at: [-228.5, -295.3], toward: [-220, -280], menu: { ...TURN, soup: 9, transfusion: 13 } },
+  ] },
   'pebble-beach': { currency: '$', decor: { wall: '#ece5d5', panel: '#8a6a47', wood: '#5a3a24', floor: '#6b4a30', seat: '#23445a', awning: '#23445a', beams: true }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-155, -702], toward: [-66, -734], menu: { club: 22, burger: 24, soup: 12, crisps: 4, water: 4, coffee: 6, beer: 11, wine: 16, whisky: 18, transfusion: 17 } },
     { kind: 'window', name: 'The turn', at: [260, 1081], toward: [216, 990], menu: { ...TURN, soup: 10 } },

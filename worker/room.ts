@@ -15,10 +15,10 @@ const word = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9-]{1
 export function setupFrom(v: unknown): Setup | null {
   const s = v as Setup; if (!s || typeof s !== 'object') return null;
   if (!word(s.course) || !['all', 'front', 'back'].includes(s.part) || !word(s.tee) || !word(s.day) || !whole(s.seed, 0, 2 ** 32)) return null;
-  if (!Array.isArray(s.pars) || !s.pars.length || s.pars.length > 18 || !s.pars.every((p) => whole(p, 2, 7))) return null;
+  if (!Array.isArray(s.pars) || !s.pars.length || s.pars.length > 19 || !s.pars.every((p) => whole(p, 2, 7))) return null;
   return { course: s.course, part: s.part, tee: s.tee, day: s.day, seed: s.seed, pars: [...s.pars] };
 }
-const placeFrom = (p: Place | null): Place | null => p && whole(p.hole, 0, 17) && whole(p.strokes, 0, 99) && real(p.x) && real(p.z) && real(p.left) && whole(p.fines ?? 0, 0, p.strokes) ? { hole: p.hole, strokes: p.strokes, x: p.x, z: p.z, left: p.left, fines: p.fines ?? 0 } : null;
+const placeFrom = (p: Place | null): Place | null => p && whole(p.hole, 0, 18) && whole(p.strokes, 0, 99) && real(p.x) && real(p.z) && real(p.left) && whole(p.fines ?? 0, 0, p.strokes) ? { hole: p.hole, strokes: p.strokes, x: p.x, z: p.z, left: p.left, fines: p.fines ?? 0 } : null;
 
 const talkerFrom = (t: unknown): Talker | null => { const v = t as Talker | null; return v && typeof v === 'object' && word(v.id) ? { id: v.id, mic: v.mic === true } : null; };
 
@@ -57,7 +57,7 @@ export class Room {
       case 'score': if (d.phase !== 'play' || m.hole !== d.hole || s.scores.length !== d.hole || !whole(m.strokes, 1, 99)) return false; this.score(s, m.strokes, m.picked === true); this.advance(now); return true;
       case 'died': {
         // Said again until it is heard, so only a higher score counts.
-        const was = whole(m.hole, 0, 17) ? s.scores[m.hole] : null; if (d.phase === 'lobby' || typeof was !== 'number' || !whole(m.strokes, was + 1, 99)) return false; s.scores[m.hole] = m.strokes; s.deaths = (s.deaths ?? 0) + 1; return true;
+        const was = whole(m.hole, 0, 18) ? s.scores[m.hole] : null; if (d.phase === 'lobby' || typeof was !== 'number' || !whole(m.strokes, was + 1, 99)) return false; s.scores[m.hole] = m.strokes; s.deaths = (s.deaths ?? 0) + 1; return true;
       }
       case 'without': {
         // Only for whoever is waiting themselves.

@@ -6,7 +6,7 @@ import { loadCourse } from './helpers';
 
 describe('walking-only courses', () => {
   it('are Augusta, St Andrews and Bandon Dunes', () => {
-    for (const id of ['augusta', 'st-andrews', 'bandon-dunes']) { expect(walkingOnly(id)).toBe(true); expect(caddieLook(id).name).toBeTruthy(); }
+    for (const id of ['augusta', 'st-andrews', 'bandon-dunes','pacific-dunes','bandon-trails','old-macdonald','sheep-ranch','bandon-preserve','shortys']) { expect(walkingOnly(id)).toBe(true); expect(caddieLook(id).name).toBeTruthy(); }
     for (const id of ['dam9', 'pebble-beach', 'shinnecock']) expect(walkingOnly(id)).toBe(false);
   });
   it('knows where in a round there is food', () => {

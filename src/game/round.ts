@@ -39,7 +39,7 @@ export function scorecard(all: readonly CardHole[], scores: readonly number[] | 
       const tr = el('tr', '', name.toLowerCase()); tr.append(el('th', name)); for (const c of cells) { const d = el(tag); d.append(c); tr.append(d); } tr.append(el(tag, end)); table.append(tr);
     };
     const yards = holes.map((h) => h.yards), pars = holes.map((h) => h.par);
-    line('Hole', holes.map((h) => String(h.number)), all.length <= 9 ? 'Total' : from ? 'In' : 'Out', 'th');
+    line('Hole', holes.map((h) => String(h.number)), all.length !== 18 ? 'Total' : from ? 'In' : 'Out', 'th');
     line('Yards', yards.map(String), String(sum(yards)));
     line('Par', pars.map(String), String(sum(pars)));
     if (scores) line('Score', holes.map((h, i) => {

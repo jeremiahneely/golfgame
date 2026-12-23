@@ -451,7 +451,7 @@ export class Game {
   /** Everybody's scores, nine holes to a table. */
   private groupCard(): HTMLElement {
     const { link } = this.party!, v = link.view!, pars = v.setup!.pars, holes = holesOf(this.course.holes, this.round!.part), out = box('cardbox');
-    const from = pars.length > 9 && v.hole >= 9 && v.phase !== 'done' ? [9] : pars.length > 9 && v.phase === 'done' ? [0, 9] : [0];
+    const from = v.phase === 'done' ? Array.from({ length: Math.ceil(pars.length / 9) }, (_, i) => i * 9) : [Math.floor(v.hole / 9) * 9];
     for (const k of from) {
       const part = holes.slice(k, k + 9), table = el('table', '', 'scorecard crewcard num'), row = (head: Node | string, cells: (Node | string)[], end: string, cls = '') => { const tr = el('tr', '', cls), th = el('th'); th.append(head); tr.append(th); for (const c of cells) { const d = el('td'); d.append(c); tr.append(d); } tr.append(el('td', end)); table.append(tr); };
       row('Hole', part.map((h) => String(h.number)), 'Tot', 'hole'); row('Par', part.map((h) => String(h.par)), String(part.reduce((n, h) => n + h.par, 0)));
