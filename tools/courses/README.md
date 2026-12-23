@@ -29,15 +29,16 @@ Heights are metres above the ground at `toward`.
 | `sentinel` | Sentinel-2 tile, such as `13/S/CU`: finds where the ground is watered |
 | `aerial` | USGS US Topo map name, such as `NM_Alameda_20230714`: its photograph sharpens the turf edge. Leave out both on a course that is green everywhere |
 | `lonlat` | True when points are in degrees |
-| `add`, `drop` | Corrections to the map, by kind: `green`, `fairway`, `bunker`, `tee`, `water`, `wash`, `straw`, `waste`, `turf`. `add` takes outlines; `drop` takes a point inside the feature, and also knows `building` and `path` |
+| `add`, `drop` | Corrections to the map, by kind: `green`, `fairway`, `bunker`, `tee`, `water`, `wash`, `straw`, `waste`, `turf`, `beach` (sand by the sea) and `sea` (ocean, a penalty area that leaves the ground as surveyed). `add` takes outlines; `drop` takes a point inside the feature, and also knows `building` and `path` |
 | `practice` | Required: the driving range, putting green and chipping area, below |
 | `water_classes` | Mapped water to fill besides golf hazards, such as `('river', 'lake')`. A creek works best as a chain of up to about 60 short ponds, each level |
 | `bounds` | Out-of-bounds edge, when the mapped property is wrong |
 | `path_kind` | What mapped walking paths are made of, `cart` (concrete) unless given; `dirt` for sandy tracks |
+| `outside` | Outlines cut out of the bounds, such as houses inside the property |
 | `paths_in` | True to widen the bounds round cart paths that leave the property, such as at a road crossing. Carts can't cross the edge |
 | `paths`, `buildings`, `decks`, `trees` | More of each, in the shapes below |
 | `join_water` | Closes gaps up to this many metres in mapped water, for a stream drawn in pieces between its bridges |
-| `sea` | Height of the sea above the survey's datum, in metres. Draws it to the horizon |
+| `sea` | Height of the sea above the survey's datum, in metres. Draws it to the horizon. With `look.shore`, a rocky ocean coast, as at Pebble Beach (`pebble_beach_survey.py`) |
 | `rings` | Number of rings in the coarse horizon; more where a coast or a town is near |
 | `strict` | True to drop mapped buildings that the survey did not find standing |
 | `paint` | `{(x, z): dict(...)}`: overrides keys of the mapped building there, or `dict(drop=True)` to remove it |

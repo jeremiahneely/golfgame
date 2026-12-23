@@ -65,6 +65,10 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Golf shop grill', at: [150, 255], toward: [150, 225], menu: { burger: 18, club: 16, bratwurst: 9, crisps: 3, water: 3, sports: 4, coffee: 4, beer: 8, wine: 12, whisky: 14, transfusion: 13 } },
     { kind: 'window', name: 'The shelter window', at: [232, 270], toward: [232, 235], menu: { ...TURN, transfusion: 12 } },
   ] },
+  'pebble-beach': { currency: '$', decor: { wall: '#ece5d5', panel: '#8a6a47', wood: '#5a3a24', floor: '#6b4a30', seat: '#23445a', awning: '#23445a', beams: true }, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [-155, -702], toward: [-66, -734], menu: { club: 22, burger: 24, soup: 12, crisps: 4, water: 4, coffee: 6, beer: 11, wine: 16, whisky: 18, transfusion: 17 } },
+    { kind: 'window', name: 'The turn', at: [260, 1081], toward: [216, 990], menu: { ...TURN, soup: 10 } },
+  ] },
   'paako-ridge': { currency: '$', decor: { ...DESERT, wall: '#d9c2a0', seat: '#1f5f63', awning: '#1f5f63' }, bars: [
     { kind: 'room', name: 'Clubhouse grill', at: [840, -300], toward: [805, -300], menu: { burrito: 11, burger: 15, club: 14, hotdog: 7, crisps: 3, water: 2, sports: 4, coffee: 3, beer: 6, seltzer: 7, wine: 9, transfusion: 11 } },
   ] },

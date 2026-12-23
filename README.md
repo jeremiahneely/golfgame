@@ -109,7 +109,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
-| Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
+| Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes | Ropes, stands at the last hole | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, Little Miami | Friends in folding chairs, a tent and a cooler | Somebody's phone |
@@ -247,6 +247,15 @@ The 2026 championship course on Long Island: eighteen holes, the range, a puttin
 - **Placed by Claude:** tees the map lacks, the sand along the north edge, and the range's mown landing area, traced by eye from a 2023 USGS aerial photograph.
 - **The fescue** (`tools/courses/shinnecock_survey.py`) covers whatever is not mown, built, paved or under trees. Its height, 0.3 to 0.85 m, and colour are chosen. It plays as long grass, the same rules as Prairie Dunes, and the fairways run like any other watered fairway.
 - **Guessed:** the clubhouse's gables, verandas, windows and flag (`src/courses/shinnecock.ts`; only its footprint and ground are surveyed), pins, lines of play, bunker depth, green speed, tree species, range flags, the menus, and the tournament's name.
+
+### Pebble Beach Golf Links
+All 18 holes and the range, from USGS 1 m elevation (California), 2017 to 2020 lidar for the trees, 2021 NAIP aerial photos and OpenStreetMap. It is the first course on an ocean.
+
+- `tools/courses/pebble_beach_survey.py` keeps the surveyed land and invents the seabed, because lidar does not see under water. `tools/courses/pebble-beach-shore.json` outlines the beaches.
+- The sea is a penalty area. Cliffs and boulders play as `rock`, with a random bounce. The beaches play as desert sand.
+- The sea wall along the 18th and the pier are built in `src/courses/pebble-beach.ts`, the boulders in `src/render/rocks.ts`, and the cypresses and pines by `tools/bake-cypress.py`.
+- The fairways roll like any other course, not like St Andrews.
+- Inferred: the depth of the sea, the height and stone of the wall, the boulders, the buildings' look, the pins and the green speed (10.5). The name of the tournament is made up.
 
 ### Augusta National
 

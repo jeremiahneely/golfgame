@@ -20,6 +20,7 @@ import { Debris } from './debris';
 import { Marks } from './marks';
 import { Prairie, type Body } from './prairie';
 import { createReeds } from './reeds';
+import { createRocks } from './rocks';
 import { createBars } from './bars';
 import { Balloons } from './balloons';
 import { createBuildings } from './buildings';
@@ -106,7 +107,7 @@ export class WorldView {
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag());
     this.debris = new Debris(course, 700);
     this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms, q.compact), q.terrain); this.scene.add(this.terrain.group);
-    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course), createBars(course));
+    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course), createBars(course), createRocks(course));
     this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
     this.grass = new Grass(course, this.uniforms, q.grass); this.prairie = new Prairie(course, this.uniforms, q.grass);
     this.water = new Water(course, this.uniforms, rippleNormals(), this.sun, q.mirror);

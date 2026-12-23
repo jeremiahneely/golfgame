@@ -89,6 +89,8 @@ export interface Look {
   fescue?: boolean;
   /** True where bunkers have upright faces of stacked turf. */
   revetted?: boolean;
+  /** True on a rocky ocean coast: bare ground is beach where `beach` says so and rock elsewhere, and surf breaks along it. */
+  shore?: boolean;
 }
 
 /** A course as written by tools/fetch_course.py, in metres in one frame that every hole shares. */
@@ -117,11 +119,14 @@ export interface CourseData {
   greens: Outline[]; fairways: Outline[]; bunkers: Outline[]; tees: Outline[];
   practice: PracticeData;
   mini?: MiniData;
-  water: { outline: Point[]; level: number }[];
+  /** Ponds, and on a coast the open sea, which has no mesh or bed of its own here. */
+  water: { outline: Point[]; level: number; sea?: boolean }[];
   /** The arroyo: sand and brush, with water only after a storm. */
   washes: Point[][];
   /** Pine needles, and extra bare ground, as outlines. */
   straw: Point[][]; waste: Point[][];
+  /** On a rocky coast, the parts of the bare ground that are sand. */
+  beach?: Point[][];
   paths: PathData[]; buildings: BuildingData[]; decks: DeckData[];
   /** Names of the sets of tees, longest first. */
   teeNames?: string[];

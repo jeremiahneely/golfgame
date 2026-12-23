@@ -320,6 +320,8 @@ function townTrees(course: Course, assets: Assets): PlacedTree[] {
     }
     if (x > h.minX - 4 && x < maxX + 4 && z > h.minZ - 4 && z < maxZ + 4) continue;
     if (Number.isNaN(y)) y = horizonHeight(assets, x, z);
+    // Nothing grows in the bay.
+    if (course.shore && y < course.data.sea! + 1) continue;
     const variant = far?.length ? far[(random() * far.length) | 0] : random() < 0.35 ? (random() * 2) | 0 : 2 + ((random() * 3) | 0);
     out.push({ x, y: y - 0.3, z, variant, scale: 0.45 + 0.5 * random(), spread: 1 + 0.25 * random(), rotation: random() * Math.PI * 2 });
   }

@@ -4,7 +4,7 @@
  */
 export interface V3 { x: number; y: number; z: number }
 
-export type SurfaceId = 'tee' | 'green' | 'fringe' | 'fairway' | 'rough' | 'sand' | 'straw' | 'native' | 'prairie' | 'waste' | 'path' | 'carpet' | 'roof' | 'water';
+export type SurfaceId = 'tee' | 'green' | 'fringe' | 'fairway' | 'rough' | 'sand' | 'straw' | 'native' | 'prairie' | 'waste' | 'rock' | 'path' | 'carpet' | 'roof' | 'water';
 
 export interface TreeCollider {
   x: number; z: number; base: number;

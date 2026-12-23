@@ -51,7 +51,7 @@ export function layOut(c: Course, h: Hole, tee: Spot, tier: Tier, last: boolean,
   const aim = h.heading(tee), fx = Math.sin(aim), fz = -Math.cos(aim), taken = new Map<string, true>();
   /** Room for somebody to stand, out of the way of play. `level` is the steepest they will put up with. `anywhere` takes in mown ground beyond the green or behind the tee, and longer grass. */
   const free = (x: number, z: number, level = 0.42, anywhere = false): boolean => {
-    if (c.outOfBounds(x, z) || f.green.bilinear(x, z) > -5 || (!anywhere && f.fairway.bilinear(x, z) > -4) || f.tee.bilinear(x, z) > -2.4 || f.sand.bilinear(x, z) > -1.2 || f.water.bilinear(x, z) > -1.4 || f.path.bilinear(x, z) > -0.5 || c.tall(x, z) > (anywhere ? 0.62 : 0.32) || c.structures.near(x, z)) return false;
+    if (c.outOfBounds(x, z) || f.green.bilinear(x, z) > -5 || (!anywhere && f.fairway.bilinear(x, z) > -4) || f.tee.bilinear(x, z) > -2.4 || f.sand.bilinear(x, z) > -1.2 || f.water.bilinear(x, z) > -1.4 || f.path.bilinear(x, z) > -0.5 || c.tall(x, z) > (anywhere ? 0.62 : 0.32) || c.stony(x, z) > 0.4 && f.waste.bilinear(x, z) > 0.4 || c.structures.near(x, z)) return false;
     // The line of the opening shot stays open until the fairway has ropes of its own.
     const on = (x - tee.x) * fx + (z - tee.z) * fz, off = Math.abs((z - tee.z) * fx - (x - tee.x) * fz); if (on > -4.5 && on < 210 && off < 5.5 + Math.max(0, on) * 0.13) return false;
     if (c.treesNear(x, z).some((t) => { const d = Math.hypot(t.x - x, t.z - z); return d < t.trunkRadius + 0.7 || (d < t.canopyRadius && t.canopyBottom < 1.9); })) return false;
