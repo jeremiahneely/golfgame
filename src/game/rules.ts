@@ -29,7 +29,7 @@ export function expectedStrokes(surface: SurfaceId, metres: number): number {
   if (surface === 'sand' || surface === 'waste') return lookup(TABLES.sand, yards);
   if (surface === 'fairway' || surface === 'fringe') return lookup(TABLES.fairway, yards);
   // From tall grass most players first have to get back in play.
-  if (surface === 'prairie') return lookup(TABLES.rough, yards) + 0.45;
+  if (surface === 'prairie' || surface === 'rock') return lookup(TABLES.rough, yards) + 0.45;
   return lookup(TABLES.rough, yards);
 }
 

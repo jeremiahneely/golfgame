@@ -328,7 +328,7 @@ export class Explorer {
     // Worn-out motors are slow, and bent axles pull to one side.
     const fit = c.health > 0.85 ? 1 : 0.5 + 0.5 * (c.health / 0.85), TOP = TOP_SPEED * fit, held = c.air > 0.12, ford = this.round.depth(c.x, c.z);
     const fording = ford > 0.05 && c.y < g.waterLevel(c.x, c.z); if (held) { ahead = 0; right = 0; }
-    const s = this.under(c), soft = s === 'sand' ? 0.3 : s === 'green' || s === 'fringe' ? 0.6 : s === 'waste' ? 0.7 : s === 'prairie' ? 0.62 : s === 'rough' || s === 'straw' || s === 'native' ? 0.86 : 1, top = TOP * (fording ? 0.3 : soft);
+    const s = this.under(c), soft = s === 'sand' ? 0.3 : s === 'green' || s === 'fringe' ? 0.6 : s === 'waste' ? 0.7 : s === 'rock' ? 0.45 : s === 'prairie' ? 0.62 : s === 'rough' || s === 'straw' || s === 'native' ? 0.86 : 1, top = TOP * (fording ? 0.3 : soft);
     if (s === 'green' || s === 'sand') { if (!c.warned) { c.warned = true; this.onKeepOff?.(s); } } else if (s === 'fairway' || s === 'rough') c.warned = false;
     const slope = (g.stand(c.x + sin * 0.8, c.z + cos * 0.8, c.y) - g.stand(c.x - sin * 0.8, c.z - cos * 0.8, c.y)) / 1.6, was = along;
     if (Math.abs(ahead) < 0.06) along -= Math.sign(along) * Math.min(Math.abs(along), 2.4 * dt);

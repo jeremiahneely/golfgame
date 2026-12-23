@@ -5,7 +5,7 @@ interface Index { clips: Record<string, Clip[]>; loops: Record<string, [offset: 
 export interface SoundFile { index: Index; data: ArrayBuffer }
 interface Play { gain?: number; rate?: number; delay?: number; pan?: number; at?: { x: number; z: number } }
 
-const HARD: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['path', 'roof', 'carpet']), LOOSE: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['sand', 'waste', 'native', 'straw']);
+const HARD: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['path', 'roof', 'carpet', 'rock']), LOOSE: ReadonlySet<SurfaceId> = new Set<SurfaceId>(['sand', 'waste', 'native', 'straw']);
 
 /** Plays the sounds built by tools/build-sounds.py, placed in the world and heard from the camera. */
 export class Sound {
@@ -104,6 +104,7 @@ export class Sound {
   putt(speed: number, at: { x: number; z: number }): void { this.play('putt', { gain: 0.22 + Math.min(0.6, speed * 0.1), at }); }
   bounce(speed: number, surface: SurfaceId, at: { x: number; z: number }): void {
     const k = Math.min(1, speed / 13) ** 1.3; if (k < 0.02) return;
+    if (surface === 'rock') { this.play('trunk', { gain: 1.4 * k, rate: 1.55 + Math.random() * 0.25, at }); return; }
     const name = surface === 'sand' ? 'sand' : surface === 'green' || surface === 'fringe' ? 'green' : 'turf';
     this.play(name, { gain: 1.5 * k, rate: 1.12 - 0.15 * k, at });
   }
@@ -256,6 +257,8 @@ export class Sound {
   }
   /** The sound of everybody wishing it had gone in. */
   groan(size: number, k: number): void { this.voices(0.55 * size * (0.5 + 0.5 * k), [640, 980, 2300], [330, 760, 2100], 0.18, 1.1, 0.15); }
+  /** A crowd letting somebody hear about it, in good part. `k` is from 0 to 1. */
+  boo(k: number): void { this.voices(0.9 * (0.4 + 0.6 * k), [330, 800, 2300], [280, 660, 2200], 0.35, 1.2 + k, 0.2); this.voices(0.4 * k, [380, 900, 2500], [300, 700, 2300], 0.5, 1.4, 0.45); }
   /** The hum of a waiting crowd, from 0 for none to 1. Call it every frame. */
   crowd(k: number, time: number): void {
     const c = this.ctx; if (!c || c.state !== 'running') return; if (!this.room) { if (k < 0.02) return; this.hiss(0.0001, 500, 500, 0.02, 1); if (!this.noise) return; const s = c.createBufferSource(), tone = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; tone.type = 'bandpass'; tone.Q.value = 1.4; g.gain.value = 0; s.connect(tone).connect(g).connect(this.master); s.start(); this.room = { g, tone }; }

@@ -109,8 +109,8 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
-| Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
-| Tour event, four rounds | Prairie Dunes | Ropes, stands at the last hole | A network |
+| Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
+| Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, Little Miami | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
@@ -198,6 +198,14 @@ How tall grass works, on any course whose file has a `plant` function:
 - `src/render/prairie.ts` draws it in three distance bands of opaque blades without textures: single blades and seed heads to 15 m, broader ones to 46 m, and clumps to 100 to 170 m, by the grass setting. Past that the ground shader takes the canopy's colour. Only patches in view are drawn.
 - Gusts cross it as waves in the direction of the wind in play. It parts round the golfer, the cart and the ball, stays down where wheels have been, and is cut short where it would hide the golfer.
 
+### Southern Hills
+The championship course in Tulsa, par 71. The West Nine beside it is scenery.
+
+- **Measured:** ground and trees from USGS lidar of 2016-17; greens, fairways, bunkers, creeks, paths and buildings from OpenStreetMap, which was redrawn after Hanse's restoration of 2018-19; pars, stroke indexes and yardages from the scorecard. The 7th plays at the 489 yards of the 2022 PGA Championship.
+- **Changed by hand, as the lidar is older than the restoration** (`tools/courses/southern_hills_survey.py`): filled bunkers closed, new ones dug, the 6th, 7th, 14th and 17th greens relaid as gentle slopes, creek beds cut to run downhill, and teeing grounds added where the map lacks them.
+- **Landmarks** (`src/courses/southern-hills.ts`): the pink clubhouse, the clock tower, the shelter under the lawn and downtown Tulsa, shaped from the lidar and photographs.
+- **Guessed:** windows and trim, creek depth, bunker depth, pins, lines of play, tree species, green speed 11, range flags, the food and the tournament.
+
 ### Little Miami
 The par 3 course at Little Miami Golf Center in Newtown, Ohio, with its range and mini golf. The regulation nine next to it is left out.
 
@@ -230,6 +238,13 @@ What a links adds, on any course whose `look` asks for it:
 
 `look=dict(forest=True)` covers the hills with oak woods to the horizon, browns the bare ground, and names lies after leaves and dirt. It works on any course.
 
+### TPC Scottsdale (Stadium Course)
+
+- **Measured:** ground, trees and most saguaros from the USGS lidar survey of November 2020; greens, fairways, tees, bunkers, water, paths and buildings from OpenStreetMap; turf edges from a USGS aerial photograph of 2021 and Sentinel-2. All 18 holes come within 8 yards of the card.
+- **The 16th's stadium** stands in every round, not only in tournaments: three storeys of skyboxes down both sides and behind the tees, open bleachers by the green, a video board and the tunnel onto the tee. Its outline is the half-built one the survey caught, finished from satellite photographs of tournament week. `src/course/coliseum.ts` makes it solid (a ball that finishes in the seats gets a free drop) and has the crowd cheer a tee shot on the green and boo one that misses. `src/courses/tpc-scottsdale.ts` draws it. Heights, colours, seating and banners are estimates, and no sponsor's or club's mark is used.
+- **The desert:** palo verde, mesquite, saguaro and ocotillo are grown from scratch by `tools/bake-sonoran.py`. Desert ground plays as fine gravel, close to sand.
+- **Guessed:** where 28 of the 43 saguaros stand (planted by eye near tees and greens), the stone footbridge at the 15th, building colours, pins, bunker depth, green speed, range flags and the rerouted cart path round the stadium.
+
 ### Shinnecock Hills
 
 The 2026 championship course on Long Island: eighteen holes, the range, a putting green and a chipping green.
@@ -240,9 +255,27 @@ The 2026 championship course on Long Island: eighteen holes, the range, a puttin
 - **The fescue** (`tools/courses/shinnecock_survey.py`) covers whatever is not mown, built, paved or under trees. Its height, 0.3 to 0.85 m, and colour are chosen. It plays as long grass, the same rules as Prairie Dunes, and the fairways run like any other watered fairway.
 - **Guessed:** the clubhouse's gables, verandas, windows and flag (`src/courses/shinnecock.ts`; only its footprint and ground are surveyed), pins, lines of play, bunker depth, green speed, tree species, range flags, the menus, and the tournament's name.
 
+### Pebble Beach Golf Links
+All 18 holes and the range, from USGS 1 m elevation (California), 2017 to 2020 lidar for the trees, 2021 NAIP aerial photos and OpenStreetMap. It is the first course on an ocean.
+
+- `tools/courses/pebble_beach_survey.py` keeps the surveyed land and invents the seabed, because lidar does not see under water. `tools/courses/pebble-beach-shore.json` outlines the beaches.
+- The sea is a penalty area. Cliffs and boulders play as `rock`, with a random bounce. The beaches play as desert sand.
+- The sea wall along the 18th and the pier are built in `src/courses/pebble-beach.ts`, the boulders in `src/render/rocks.ts`, and the cypresses and pines by `tools/bake-cypress.py`.
+- The fairways roll like any other course, not like St Andrews.
+- Inferred: the depth of the sea, the height and stone of the wall, the boulders, the buildings' look, the pins and the green speed (10.5). The name of the tournament is made up.
+
 ### Augusta National
 
 `tools/courses/augusta_survey.py` plants the trees from lidar (flown in November 2018), fits the azaleas under them, cuts the two creeks into level reaches and places the landmarks (`augusta_survey.py practice` replants only the practice ground); its answer is kept in `augusta-survey.json` and read by `augusta.py`. `src/courses/augusta.ts` draws the clubhouse, cabins, stone bridges, scoreboards and flower circle. Footprints, bridge positions and roof heights are surveyed or mapped. Estimated: windows, trim and colours, the bridges' arches, tree species, the azaleas along the 13th's creek and behind the 12th green, lines of play, pins, bunker depth and green speed. Names on the scoreboards are invented and the club's logo is not used.
+
+### TPC Sawgrass
+
+The Players Stadium Course. `tools/courses/tpc_sawgrass_survey.py` finds the water, the timber-walled banks, the woods, islands in bunkers and bridges; `src/render/bulkhead.ts` draws the timber and `src/courses/tpc-sawgrass.ts` the clubhouse.
+
+- **Measured:** ground from the 1 m USGS survey of 2018 and trees and roofs from its laser points; greens, fairways, tees, bunkers, water, walls and paths from OpenStreetMap; pars, yardages and stroke indexes from the club's scorecard.
+- **From photographs:** the timber at the 4th, 7th, 11th and 16th to 18th, the island green with its little tree island and flower beds, the palms, the moss on the oaks, the clubhouse's red tile roof and two towers, the yellow sticks.
+- **Shorter than the card from the back tees:** by up to 6% on a few holes, the most at the 18th (437 yards against 462). Five back tees missing from the map were added by eye.
+- **Guessed:** the property line (the Valley course is left out), tree species, the clubhouse's detail and menu, pins, bunker depth, green speed 12, wind, range flags, and which banks are walled where the map does not say.
 
 ## Credits
 

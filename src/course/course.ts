@@ -8,6 +8,7 @@ import { bayOf, houseOf, placeBars, type Bar } from './bars';
 import { practiceAreas, type Area } from './practice';
 import { Wear } from './wear';
 import { Structures } from './structures';
+import { Coliseum } from './coliseum';
 import { TREE_SPECS } from './treeSpecs';
 
 export interface PlacedTree { x: number; y: number; z: number; variant: number; scale: number;
@@ -29,14 +30,20 @@ export type FieldName = 'green' | 'fairway' | 'sand' | 'water' | 'tee' | 'dry' |
 export class Course implements World {
   readonly cell: number;
   readonly links: boolean;
+  /** Set on a rocky ocean coast. */
+  readonly shore: boolean;
   readonly heights: Grid;
   /** Signed distances in metres, positive inside. `dry`, `duff`, `waste` and `tarmac` are 0 to 1. */
   readonly fields: Record<FieldName, Grid>;
   /** Height of the prairie grass in metres, on the cells of `fields`, for courses that have any. */
   prairie: Grid | null = null;
+  /** How far the bare ground is rock and not sand, 0 to 1, for courses on a rocky coast. */
+  rock: Grid | null = null;
   readonly trees: PlacedTree[] = [];
   readonly data: CourseData;
   readonly structures: Structures;
+  /** The stadium round one hole, on the one course that has one. */
+  readonly coliseum: Coliseum | null = null;
   /** Clubhouse doors and serving windows. */
   readonly bars: Bar[];
   /** Everything that has been done to the ground. */
@@ -56,7 +63,7 @@ export class Course implements World {
   private readonly buckets = new Map<number, TreeCollider[]>();
 
   constructor(asset: CourseAsset) {
-    const d = this.data = asset.data, g = d.grid; this.links = d.look?.region === 'links';
+    const d = this.data = asset.data, g = d.grid; this.links = d.look?.region === 'links'; this.shore = !!d.look?.shore;
     const survey = new Grid(g.x, g.z, g.cell, g.nx, g.nz);
     for (let i = 0; i < asset.heights.length; i++) survey.data[i] = asset.heights[i] * g.scale;
 
@@ -71,10 +78,12 @@ export class Course implements World {
     this.bakeFields();
     this.bakeHeights(survey, asset.cover); this.pit = undefined;
     if (asset.prairie) this.bakePrairie(asset.prairie);
+    if (this.shore) this.bakeRock();
     if (d.mini) { const h = this.heights; this.mini = new MiniGolf(this, d.mini, (x, z) => h.spline(x, z, 0)); this.sink(this.mini); }
     this.plant();
     this.bars = placeBars(this);
     this.structures = new Structures([...d.buildings, ...this.bars.filter((b) => b.kind === 'window').map(bayOf)], d.decks, this.mini);
+    if (d.stadium) { this.coliseum = new Coliseum(d.stadium, (x, z) => this.height(x, z)); for (const s of this.coliseum.solids) this.structures.add(s); }
     this.holes = d.holes.map((h) => new Hole(this, h, d.greens[h.green].outline));
     this.areas = practiceAreas(this);
     this.hole = this.holes[0]; this.pin = this.hole.pins[0];
@@ -173,22 +182,26 @@ export class Course implements World {
     };
     const small = patches((x, z) => fbm(x / 13, z / 13, 3)), large = patches((x, z) => fbm(x / 34 + 9, z / 34, 4));
     const dry = f.dry.data, near = [f.green, f.fairway, f.tee, f.sand, f.water].map((g) => g.data), pondField = f.water.data;
+    // The sea comes with its own bed and its own shore.
+    const open = ponds.map((p) => !!p.sea), sea = (i: number) => this.pond[i] >= 0 && open[this.pond[i]];
     // Slopes are read from the ground before any of it is reshaped below.
     for (let iz = 0, i = 0; iz < nz; iz++) for (let ix = 0; ix < nx; ix++, i++) {
-      const mown = Math.max(near[0][i], near[1][i], near[2][i], near[3][i], near[4][i]) * FINE;
+      const mown = Math.max(near[0][i], near[1][i], near[2][i], near[3][i], sea(i) ? -FAR / FINE : near[4][i]) * FINE;
       // Paths stop where the mown ground begins.
       if (mown > -0.3 && !(links && f.tarmac.data[i])) path.data[i] = Math.min(path.data[i], (-mown - 0.6) / FINE);
       if (mown > -0.2) continue;
       const x = h.minX + ix * h.cell, z = h.minZ + iz * h.cell;
       const bare = bareGround.bilinear(x, z), lawn = cover.bilinear(x, z) / 255 + 0.22 * small.bilinear(x, z), patch = large.bilinear(x, z);
-      const desert = Math.max(smoothstep(0.62, 0.4, lawn), smoothstep(-1.5, 0.5, bare + small.bilinear(x, z))) * smoothstep(0.2, 1.1, -mown);
+      // By the sea only the outlined shore is bare: gardens and yards further in are not beach.
+      const desert = Math.max(this.shore ? 0 : smoothstep(0.62, 0.4, lawn), smoothstep(-1.5, 0.5, bare + small.bilinear(x, z))) * smoothstep(0.2, 1.1, -mown);
       waste[i] = desert / FINE;
       if (mown > -4) continue;
       const l = ix ? 1 : 0, r = ix < nx - 1 ? 1 : 0, u = iz ? nx : 0, b = iz < nz - 1 ? nx : 0;
       const steep = Math.hypot((h.data[i + r] - h.data[i - l]) / ((l + r) * h.cell), (h.data[i + b] - h.data[i - u]) / ((u + b) / nx * h.cell));
       // Irrigated turf thins to dry native grass on steep banks and in patches, and wherever the desert begins.
       const wild = wildBanks ? smoothstep(0.17, 0.3, steep + 0.12 * small.bilinear(x, z)) * smoothstep(5, 11, -mown) : 0, edge = smoothstep(0.95, 0.6, lawn);
-      dry[i] = Math.max(wild, edge, wildBanks ? 0.4 * smoothstep(0.12, 0.42, patch) * smoothstep(4, 12, -mown) : 0) / FINE;
+      // A coast watered by fog keeps its rough green.
+      dry[i] = (this.shore ? 0.35 : 1) * Math.max(wild, edge, wildBanks ? 0.4 * smoothstep(0.12, 0.42, patch) * smoothstep(4, 12, -mown) : 0) / FINE;
     }
     const floors = this.pit && this.floors(this.pit);
     for (let i = 0; i < h.data.length; i++) {
@@ -200,7 +213,7 @@ export class Course implements World {
         h.data[i] = mix(up, Math.min(up, floor + 0.12 * Math.max(0, h.data[i] - floor)), smoothstep(-0.05, 0.95, sand));
       } else if (sand > -2.5) h.data[i] += 0.1 * Math.exp(-((sand + 0.45) ** 2) / 0.6) - 0.42 * smoothstep(-0.1, 1.6, sand);
       // It also stops at the water surface: shape a bed, and keep banks above it.
-      if (water > -3 && this.pond[i] >= 0) {
+      if (water > -3 && this.pond[i] >= 0 && !sea(i)) {
         const level = ponds[this.pond[i]].level;
         h.data[i] = water > 0 ? level - 0.08 - 1.5 * smoothstep(0, 5, water) : Math.max(h.data[i], level - 0.08 + 0.3 * smoothstep(0, 1.2, -water));
       }
@@ -223,6 +236,17 @@ export class Course implements World {
       if (room > 0) tall.data[i] = (coarse.bilinear(h.minX + ix * h.cell, h.minZ + iz * h.cell) * p.scale * room) / FINE;
     }
   }
+  /** Bare ground on the coast is rock, but for the beaches, and even there where it is steep. */
+  private bakeRock(): void {
+    const h = this.heights, waste = this.fields.waste, rock = this.rock = new Grid(h.minX, h.minZ, h.cell, h.nx, h.nz, FINE), sand = new Grid(h.minX, h.minZ, 2, Math.ceil(((h.nx - 1) * h.cell) / 2) + 1, Math.ceil(((h.nz - 1) * h.cell) / 2) + 1, FINE); this.rasterise(sand, this.data.beach ?? []);
+    for (let iz = 1; iz < h.nz - 1; iz++) for (let ix = 1; ix < h.nx - 1; ix++) {
+      const i = iz * h.nx + ix; if (waste.get(i) < 0.05) continue;
+      const steep = Math.hypot(h.data[i + 1] - h.data[i - 1], h.data[i + h.nx] - h.data[i - h.nx]) / (2 * h.cell);
+      rock.data[i] = Math.max(smoothstep(1.5, -1.5, sand.bilinear(h.minX + ix * h.cell, h.minZ + iz * h.cell)), smoothstep(0.4, 0.75, steep)) / FINE;
+    }
+  }
+  /** How far bare ground here is rock, 0 to 1. */
+  stony(x: number, z: number): number { return this.rock ? this.rock.bilinear(x, z) : 0; }
   /** How deep the prairie grass is at a spot, in metres. */
   tall(x: number, z: number): number { return this.prairie ? this.prairie.bilinear(x, z) : 0; }
 
@@ -250,6 +274,8 @@ export class Course implements World {
     const h = this.heights;
     const ix = Math.round((x - h.minX) / h.cell), iz = Math.round((z - h.minZ) / h.cell);
     const p = ix >= 0 && iz >= 0 && ix < h.nx && iz < h.nz ? this.pond[iz * h.nx + ix] : -1;
+    // The open sea goes on past the edge of the survey.
+    if (this.shore && this.data.sea !== undefined && this.fields.water.bilinear(x, z) > 0) return this.data.sea;
     return p < 0 ? -1e3 : this.data.water[p].level;
   }
 
@@ -265,7 +291,7 @@ export class Course implements World {
     if (f.fairway.bilinear(x, z) > 0) return 'fairway';
     if (f.path.bilinear(x, z) > 0) return 'path';
     if (this.tall(x, z) > 0.28) return 'prairie';
-    return f.duff.bilinear(x, z) > 0.5 ? 'straw' : f.waste.bilinear(x, z) > 0.5 ? 'waste' : f.dry.bilinear(x, z) > 0.8 ? 'native' : 'rough';
+    return f.duff.bilinear(x, z) > 0.5 ? 'straw' : f.waste.bilinear(x, z) > 0.5 ? (this.stony(x, z) > 0.5 ? 'rock' : 'waste') : f.dry.bilinear(x, z) > 0.8 ? 'native' : 'rough';
   }
 
   outOfBounds(x: number, z: number): boolean {

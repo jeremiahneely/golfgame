@@ -28,7 +28,10 @@ export class Scrub {
     const leafy = leafMaterial();
     if (course.data.look?.region === 'links') { this.map(course, leafy); return; }
     const random = rng(90), most = 2600, stone = new MeshStandardMaterial({ roughness: 1, flatShading: true });
-    const shapes = [bush(random, ['#565a41', '#858a68', '#a5a684'], 1), bush(random, ['#59683a', '#8a9a4c', '#c9ab3d'], 1.15, 330, 1, course.data.look?.season === 'autumn' ? 0.6 : 0), tuft(random), rock(random)];
+    // The low desert of Arizona has brittlebush in yellow flower and prickly pear where the high desert has sage and chamisa.
+    const sonoran = course.data.look?.plants === 'sonoran';
+    const shapes = sonoran ? [bush(random, ['#59654a', '#93a27c', '#bdc7a2'], 0.9, 330, 1, 0.16), pricklyPear(random), tuft(random), rock(random)]
+      : [bush(random, ['#565a41', '#858a68', '#a5a684'], 1), bush(random, ['#59683a', '#8a9a4c', '#c9ab3d'], 1.15, 330, 1, course.data.look?.season === 'autumn' ? 0.6 : 0), tuft(random), rock(random)];
     shapes.forEach((g, i) => { const m = new InstancedMesh(g, i === 3 ? stone : leafy, most); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, new Color()); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m); });
     this.map(course, leafy);
   }
@@ -96,6 +99,21 @@ function leafMaterial(): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 1 });
   m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.3; material.specularF90 = 0.1;'); };
   m.customProgramCacheKey = () => 'scrub'; return m;
+}
+
+/** Flat oval pads growing one out of another, about a metre across. */
+function pricklyPear(random: () => number): BufferGeometry {
+  const pos: number[] = [], nor: number[] = [], col: number[] = [], green = new Color('#8a9d6c'), c = new Color(), SIDES = 8;
+  const pad = (base: Vector3, up: Vector3, size: number, deep: number): void => {
+    const across = new Vector3(random() - 0.5, 0, random() - 0.5).cross(up).normalize(), n = across.clone().cross(up).normalize(), mid = base.clone().addScaledVector(up, size * 0.55), tone = 0.8 + 0.35 * random();
+    for (const face of [1, -1]) for (let i = 0; i < SIDES; i++) {
+      const rim = (k: number) => { const a = (k / SIDES) * 6.283; return mid.clone().addScaledVector(across, Math.cos(a) * size * 0.4).addScaledVector(up, Math.sin(a) * size * 0.55); };
+      for (const [p, lift] of [[mid.clone().addScaledVector(n, face * size * 0.09), 1.1], [rim(i), 0.82], [rim(i + 1), 0.82]] as const) { pos.push(p.x, p.y, p.z); nor.push(n.x * face, n.y * face + 0.35, n.z * face); c.copy(green).multiplyScalar(tone * lift); col.push(c.r, c.g, c.b); }
+    }
+    if (deep < 2) for (let k = 0; k < 2; k++) if (random() < 0.75) { const lean = up.clone().addScaledVector(across, (k ? 1 : -1) * (0.4 + random() * 0.5)).addScaledVector(n, random() - 0.5).normalize(); pad(mid.clone().addScaledVector(lean, size * 0.45), lean, size * (0.72 + 0.2 * random()), deep + 1); }
+  };
+  for (let i = 0; i < 4; i++) { const a = i * 1.7 + random(); pad(new Vector3(Math.cos(a) * 0.18, -0.03, Math.sin(a) * 0.18), new Vector3(Math.cos(a) * 0.35, 1, Math.sin(a) * 0.35).normalize(), 0.3 + 0.08 * random(), 0); }
+  return build(pos, nor, col);
 }
 
 function build(pos: number[], nor: number[], col: number[]): BufferGeometry {

@@ -167,10 +167,11 @@ def grow(name, height, radius, stems, clumps, count, size, taper):
     print(name, 'tris', len(I) // 3 + count * 2, 'canopy from', round(float(low), 2), 'radius', round(float(r90), 2))
 
 
-sprays()
-grow('juniper-a', 3.0, 2.0, 4, 34, 1500, .62, .1)
-grow('juniper-b', 4.2, 2.0, 3, 40, 1800, .66, .55)
-grow('juniper-c', 2.2, 1.7, 5, 26, 1100, .56, 0)
-(OUT / 'trees-juniper.json').write_text(json.dumps(meta, separators=(',', ':')))
-(OUT / 'trees-juniper.b64.txt').write_text(base64.b64encode(blob).decode())
-print('bytes', len(blob))
+if __name__ == '__main__':
+    sprays()
+    grow('juniper-a', 3.0, 2.0, 4, 34, 1500, .62, .1)
+    grow('juniper-b', 4.2, 2.0, 3, 40, 1800, .66, .55)
+    grow('juniper-c', 2.2, 1.7, 5, 26, 1100, .56, 0)
+    (OUT / 'trees-juniper.json').write_text(json.dumps(meta, separators=(',', ':')))
+    (OUT / 'trees-juniper.b64.txt').write_text(base64.b64encode(blob).decode())
+    print('bytes', len(blob))

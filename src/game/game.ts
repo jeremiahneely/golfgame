@@ -44,6 +44,7 @@ import { Visit } from './visit';
 import { Sip } from '../actors/sip';
 import type { Ragdoll } from '../actors/ragdoll';
 import { doorstep, houseOf, type Bar } from '../course/bars';
+import type { Verdict } from '../course/coliseum';
 import { affected, airshot, conditionFrom, fresh, hunger, luck, mood as feeling, wearOff, type Condition } from '../physics/refreshment';
 import { Room } from '../render/room';
 import { DAYS, dealRound, expectedStrokes, nth, rollWind, scoreName, strokesGained, toPar } from './rules';
@@ -66,14 +67,14 @@ export type Start = 'round' | 'hole' | 'practice' | Round | Tour | Link;
 export const isTour = (s: Start): s is Tour => typeof s === 'object' && 'rivals' in s;
 interface ShotRecord { club: string; from: string; result: string; gained: number }
 
-const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', prairie: 'prairie grass', waste: 'desert', path: 'cart path', carpet: 'carpet', roof: 'roof', water: 'water' };
+const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', prairie: 'prairie grass', waste: 'desert', rock: 'rocks', path: 'cart path', carpet: 'carpet', roof: 'roof', water: 'water' };
 /** What the long grass is called on this course. */
 const grassNames = (c: Course): void => {
-  const links = c.data.look?.region === 'links', forest = c.data.look?.forest;
-  SURFACE_NAMES.prairie = c.data.look?.fescue ? 'fescue' : links || forest ? 'long grass' : 'prairie grass'; SURFACE_NAMES.waste = links ? 'beach' : forest ? 'bare ground' : 'desert'; SURFACE_NAMES.straw = forest ? 'fallen leaves' : 'pine straw';
+  const links = c.data.look?.region === 'links' || c.data.look?.shore, forest = c.data.look?.forest;
+  SURFACE_NAMES.prairie = c.data.look?.fescue ? 'fescue' : links || forest ? 'long grass' : 'prairie grass'; SURFACE_NAMES.waste = links ? 'beach' : forest ? 'bare ground' : 'desert'; SURFACE_NAMES.straw = forest === true ? 'fallen leaves' : c.data.look?.shore ? 'needles' : 'pine straw';
 };
 /** On a links the deep stuff is gorse or fescue. In oak woods the ground is leaves, or rock and dirt. */
-const local = (c: Course, lie: Lie, at: Spot): Lie => c.data.look?.forest ? { ...lie, label: lie.label.replace('Pine straw', 'Fallen leaves').replace('Desert gravel', 'Bare ground') } : lie.surface === 'prairie' && c.data.look?.region === 'links' ? { ...lie, label: lie.label.replace(/prairie grass/i, (w) => { const s = c.tall(at.x, at.z) > 0.8 ? 'gorse' : 'fescue'; return w[0] === 'P' ? s[0].toUpperCase() + s.slice(1) : s; }) } : lie;
+const local = (c: Course, lie: Lie, at: Spot): Lie => c.data.look?.forest ? { ...lie, label: lie.label.replace('Pine straw', c.data.look.forest === 'pine' ? 'Pine straw' : 'Fallen leaves').replace('Desert gravel', 'Bare ground') } : c.data.look?.shore ? { ...lie, label: lie.label.replace('Pine straw', 'Cypress needles').replace('Desert gravel', 'Beach sand') } : lie.surface === 'prairie' && c.data.look?.region === 'links' ? { ...lie, label: lie.label.replace(/prairie grass/i, (w) => { const s = c.tall(at.x, at.z) > 0.8 ? 'gorse' : 'fescue'; return w[0] === 'P' ? s[0].toUpperCase() + s.slice(1) : s; }) } : lie;
 const SAMPLES = 34;
 /** Keys that work a short shot's setup, and how far one press moves it. */
 const LEVERS: Record<string, [keyof Setup | 'power', number]> = { KeyQ: ['face', -3], KeyE: ['face', 3], KeyA: ['ball', -0.5], KeyD: ['ball', 0.5], KeyZ: ['hands', -0.5], KeyC: ['hands', 0.5], KeyS: ['power', -0.02], KeyW: ['power', 0.02] };
@@ -171,7 +172,7 @@ export class Game {
       refused: () => { const s = cutOff(this.stall?.look.name ?? this.staff.name); this.hud.toast(s.title, s.body); this.linger(4); }, closed: () => { this.hud.root.classList.remove('serving'); this.hud.find(null); this.offered = null; this.stall = null; }, call: () => this.callCart(),
     });
     this.hud.serve(this.fare.root, this.fare.button); this.sip = new Sip(golfer.group); golfer.gesture = (p, rig) => { if (this.state !== 'plan' && this.state !== 'swing' && this.state !== 'strike') this.sip.pose(p, rig); };
-    this.visit = new Visit(golfer, this.rig, this.explorer.stagger); this.staff = new Staff((look) => others.person(look), view.scene, course.data.id.length); shell.signal.addEventListener('abort', () => { this.staff.dispose(); this.room?.dispose(); this.drinks.dispose(); });
+    this.visit = new Visit(golfer, this.rig, this.explorer.stagger); this.staff = new Staff((look) => others.person(look), view.scene, course.data.id.length); shell.signal.addEventListener('abort', () => { this.sound.crowd(0, 0); this.staff.dispose(); this.room?.dispose(); this.drinks.dispose(); });
     this.drinks = new Drinks(course, (look) => others.person(look)); view.scene.add(this.drinks.group); this.drinks.onTell = (t) => this.cartSays(t);
     this.pad.onSwing = (r) => this.swing(r);
     this.map.onPick = (p) => this.pickOnMap(p);
@@ -1181,25 +1182,45 @@ export class Game {
     if (this.practice) { this.practised(); return; }
     const log = (result: string, after: number, used = 1) => { const gained = strokesGained(s.expected, after, used); this.records.push({ club, from, result, gained }); return gained; };
     if (b.mode === 'holed') {
-      const gained = log('holed', 0); this.hud.toast(scoreName(this.taken, this.course.hole.par), this.comment); if (this.live) this.restAt += this.live.react({ kind: 'holed', gained, left: 0, over: this.taken - this.course.hole.par, on: 'green' }, this.taken, this.now); return;
+      const gained = log('holed', 0); this.hud.toast(scoreName(this.taken, this.course.hole.par), this.comment); this.arena({ holed: true, lost: false, onGreen: true, left: 0, over: this.taken - this.course.hole.par }); if (this.live) this.restAt += this.live.react({ kind: 'holed', gained, left: 0, over: this.taken - this.course.hole.par, on: 'green' }, this.taken, this.now); return;
     }
     if (b.mode === 'water' || b.mode === 'ob') {
       this.strokes++;
       // The usual way to go on. `penalised` corrects it when the player picks the other.
       const wet = b.mode === 'water', drop = wet ? this.dropSpot() : s;
       log(wet ? 'water' : 'out of bounds', expectedStrokes(wet ? this.course.surface(drop.x, drop.z) : s.surface, this.playing(drop)), 2);
-      this.hud.toast(b.mode === 'water' ? 'In the water' : 'Out of bounds', this.comment); this.live?.react({ kind: 'lost', gained: -1, left: this.distance, over: 0, on: '' }, this.taken, this.now); return;
+      this.hud.toast(b.mode === 'water' ? 'In the water' : 'Out of bounds', this.comment); this.arena({ holed: false, lost: true, onGreen: false, left: 0, over: 0 }); this.live?.react({ kind: 'lost', gained: -1, left: this.distance, over: 0, on: '' }, this.taken, this.now); return;
     }
-    const stand = !!this.live?.stands(b.pos), free = stand || b.resting === 'path', to = free ? this.relief() : b.pos, surface = free ? this.course.surface(to.x, to.z) : b.resting, left = Math.hypot(this.course.pin.x - to.x, this.course.pin.z - to.z);
+    const arena = !!this.course.coliseum?.holds(b.pos), stand = arena || !!this.live?.stands(b.pos), free = stand || b.resting === 'path', to = arena ? this.outOfStands() : free ? this.relief() : b.pos, surface = free ? this.course.surface(to.x, to.z) : b.resting, left = Math.hypot(this.course.pin.x - to.x, this.course.pin.z - to.z);
     if (free) b.place(to.x, to.z);
     this.lie = free ? { ...judgeLie(surface, 0, () => 0.6), label: 'Free drop' } : this.scars.spoil(local(this.course, judgeLie(surface, b.lastImpact, this.random), to), to);
     const gained = log(SURFACE_NAMES[surface], expectedStrokes(surface, this.playing(b.pos)));
     const away = surface === 'green' || left < 15 ? `${(left / FOOT).toFixed(left < 3 ? 1 : 0)} feet` : `${Math.round(left / YARD)} yards`;
     this.live?.react({ kind: 'shot', gained, left, over: 0, on: surface }, this.taken, this.now);
+    this.arena({ holed: false, lost: false, onGreen: !free && surface === 'green', left, over: 0 });
     const title = free ? `Free drop ${stand ? 'from the grandstand' : 'off the path'}, ${away} left` : surface === 'green' ? `${away} left` : `${this.lie.label}, ${away} left`;
     if (this.smack && this.now < this.smack.until) { this.restAt = this.smack.until; return; }
     if (this.floored && this.now < this.floored.until) { this.restAt = this.floored.until; return; }
     this.hud.toast(title, `${this.comment} ${gained >= 0 ? 'Gained' : 'Lost'} ${Math.abs(gained).toFixed(2)} strokes on a tour player.`);
+  }
+
+  /** Whether the hole in play is the one with a stadium round it. */
+  private get inArena(): boolean { const a = this.course.coliseum; return !!a && !this.practice && !this.mini && this.course.hole.number === a.hole; }
+
+  /** The stadium's opinion of the shot just played. */
+  private arena(v: Omit<Verdict, 'tee'>): void {
+    if (!this.inArena) return; const mood = this.course.coliseum!.react({ ...v, tee: this.shotStart.surface === 'tee' }, performance.now() / 1000); if (!mood) return;
+    if (mood.kind === 'boo') this.sound.boo(mood.size); else this.sound.applause(1, mood.size);
+  }
+
+  /** Free relief from the stands: the nearest clear ground that is no closer to the hole. */
+  private outOfStands(): Spot {
+    const c = this.course, b = this.ball.pos, pin = c.pin, limit = Math.hypot(b.x - pin.x, b.z - pin.z);
+    for (let r = 0.6; r < 40; r += 0.4) for (let a = 0; a < 32; a++) {
+      const x = b.x + Math.cos((a / 32) * 2 * Math.PI) * r, z = b.z + Math.sin((a / 32) * 2 * Math.PI) * r;
+      if (!c.coliseum!.holds({ x, z }, 1.6) && Math.hypot(x - pin.x, z - pin.z) >= limit - 0.05 && !['sand', 'water', 'green'].includes(c.surface(x, z)) && !c.outOfBounds(x, z)) return { x, z };
+    }
+    return this.shotStart;
   }
 
   /** Counts the last shot by where its penalty drop really leaves the ball. */
@@ -1245,9 +1266,11 @@ export class Game {
   /** Dry ground near where the ball crossed into the hazard, no closer to the hole. */
   private dropSpot(): Spot {
     const c = this.course, dry = this.ball.lastDry, pin = c.pin, limit = Math.hypot(dry.x - pin.x, dry.z - pin.z);
-    for (let r = 0.5; r < 30; r += 0.5) for (let a = 0; a < 24; a++) {
+    // On a sea cliff the nearest dry ground can be the face of it, so the search goes on up to turf.
+    const shore = c.shore, slope = { x: 0, y: 0, z: 0 }, turf = (x: number, z: number) => { c.groundGradient(x, z, slope); return Math.hypot(slope.x, slope.z) < 0.45 && !['rock', 'waste', 'green'].includes(c.surface(x, z)) && !c.outOfBounds(x, z) && !c.structures.near(x, z); };
+    for (let r = 0.5; r < (shore ? 80 : 30); r += 0.5) for (let a = 0; a < 24; a++) {
       const x = dry.x + Math.cos((a / 24) * 2 * Math.PI) * r, z = dry.z + Math.sin((a / 24) * 2 * Math.PI) * r;
-      if (c.fields.water.bilinear(x, z) < -1.8 && Math.hypot(x - pin.x, z - pin.z) >= limit - 0.2 && c.surface(x, z) !== 'sand') return { x, z };
+      if (c.fields.water.bilinear(x, z) < -1.8 && Math.hypot(x - pin.x, z - pin.z) >= limit - 0.2 && c.surface(x, z) !== 'sand' && (!shore || turf(x, z))) return { x, z };
     }
     return this.shotStart;
   }
@@ -1557,6 +1580,8 @@ export class Game {
     if (this.state !== 'walk' && this.state !== 'dead') this.explorer.rest(dt);
     const e = this.explorer; this.collectors.update(dt * (this.state === 'flight' && this.fast ? 4 : 1), this.state === 'walk' ? e.at : b.pos, this.state === 'walk' ? [e.at, e.cartAt] : [e.cartAt]);
     this.party?.update(dt); this.frame(dt, before); this.company(dt); if (this.show) { const live = this.live; this.show.air.root.hidden = !live || this.state === 'inside' || this.state === 'dead'; if (live) live.update(this.state === 'flight' && this.fast ? dt * 2 : dt, this.state === 'walk' ? this.golfer.group.position : b.pos, this.state === 'flight', this.state === 'flight' && !this.putting ? this.landing : null); } if (!this.away) this.attend(dt); if (this.party) this.keepUp();
+    // After the tournament's own crowd, so the stadium's is the one heard from inside it.
+    if (this.course.coliseum) { const there = this.inArena && this.state !== 'inside'; if (there || !this.live) this.sound.crowd(there ? 0.7 : 0, this.now); }
   }
 
   /** Plays the swing at a golfer's tempo once the player has finished theirs, and strikes the ball at the bottom. */

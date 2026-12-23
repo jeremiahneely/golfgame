@@ -31,6 +31,9 @@ const HOUSES: Record<string, House> = {
   'unm-north': { currency: '$', decor: DESERT, apron: [[-12, 484], [42, 476], [26, 496], [1, 502], [-13, 505]], bars: [
     { kind: 'room', name: 'Clubhouse', at: [5, 503], toward: [15, 460], menu: { burrito: 7, ...TURN, seltzer: 6 } },
   ] },
+  'tpc-scottsdale': { currency: '$', decor: { ...DESERT, wall: '#d9c29c', panel: '#8a6a4a' }, bars: [
+    { kind: 'room', name: 'Clubhouse grill', stand: 0.5, at: [653, -32], toward: [545, -41], menu: { burger: 18, burrito: 12, hotdog: 8, club: 17, water: 4, sports: 5, coffee: 4, beer: 9, seltzer: 10, margarita: 14, transfusion: 14 } },
+  ] },
   'unm-championship': { currency: '$', decor: { ...DESERT, seat: '#8c1f33', awning: '#8c1f33' }, bars: [
     { kind: 'room', name: 'Lobo Grill', at: [222, 476], toward: [200, 455], menu: { burger: 13, burrito: 9, fritopie: 9, club: 12, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 6, margarita: 9, transfusion: 9 } },
   ] },
@@ -50,6 +53,9 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Clubhouse', at: [54, 217], toward: [-4, 190], menu: { club: 14, burger: 15, bratwurst: 9, crisps: 3, water: 2, coffee: 3, beer: 6, wine: 9, whisky: 11, transfusion: 10 } },
     { kind: 'window', name: 'The turn', at: [78, 245], toward: [86, 232], menu: { ...TURN, bratwurst: 8, transfusion: 10 } },
   ] },
+  'tpc-sawgrass': { currency: '$', decor: { wall: '#e8dcc0', panel: '#7a5236', wood: '#4d2c18', floor: '#8a5a3a', seat: '#1f4a3c', awning: '#1f4a3c', beams: true }, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [-239, -186], toward: [-224, -148], menu: { club: 17, burger: 18, hotdog: 9, crisps: 3, water: 3, sports: 4, coffee: 4, beer: 8, wine: 13, whisky: 14, transfusion: 13 } },
+  ] },
   shinnecock: { currency: '$', decor: { ...PRAIRIE, wall: '#e9e6dc', panel: '#f1efe8', seat: '#24375c', awning: '#24375c' }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [72, 243], toward: [80, 300], menu: { club: 18, burger: 19, soup: 9, crisps: 3, water: 3, tea: 4, coffee: 4, beer: 8, wine: 13, whisky: 16, transfusion: 14 } },
     { kind: 'window', name: 'The turn', at: [72, 243], toward: [-20, 250], menu: { ...TURN, club: 16, transfusion: 14 } },
@@ -60,6 +66,14 @@ const HOUSES: Record<string, House> = {
   'st-andrews': { currency: '£', decor: { wall: '#efe6d2', panel: '#6a4327', wood: '#4a2b18', floor: '#5b3f2a', seat: '#24375c', awning: '#24375c', beams: false }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [56, -14], toward: [30, -40], menu: { haggisroll: 6, macpie: 5, soup: 6, club: 14, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8, whisky: 9 } },
     { kind: 'window', name: 'The Halfway House', at: [143, -1853], toward: [120, -1870], menu: { haggisroll: 6, macpie: 5, soup: 5, crisps: 2, candy: 2, water: 2, tea: 3, coffee: 4, ale: 6, whisky: 8 } },
+  ] },
+  'southern-hills': { currency: '$', decor: { wall: '#e8d6cb', panel: '#f1e9dd', wood: '#3f2a1e', floor: '#6e4a32', seat: '#24345a', awning: '#24345a', beams: true }, bars: [
+    { kind: 'room', name: 'Golf shop grill', at: [150, 255], toward: [150, 225], menu: { burger: 18, club: 16, bratwurst: 9, crisps: 3, water: 3, sports: 4, coffee: 4, beer: 8, wine: 12, whisky: 14, transfusion: 13 } },
+    { kind: 'window', name: 'The shelter window', at: [232, 270], toward: [232, 235], menu: { ...TURN, transfusion: 12 } },
+  ] },
+  'pebble-beach': { currency: '$', decor: { wall: '#ece5d5', panel: '#8a6a47', wood: '#5a3a24', floor: '#6b4a30', seat: '#23445a', awning: '#23445a', beams: true }, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [-155, -702], toward: [-66, -734], menu: { club: 22, burger: 24, soup: 12, crisps: 4, water: 4, coffee: 6, beer: 11, wine: 16, whisky: 18, transfusion: 17 } },
+    { kind: 'window', name: 'The turn', at: [260, 1081], toward: [216, 990], menu: { ...TURN, soup: 10 } },
   ] },
   'paako-ridge': { currency: '$', decor: { ...DESERT, wall: '#d9c2a0', seat: '#1f5f63', awning: '#1f5f63' }, bars: [
     { kind: 'room', name: 'Clubhouse grill', at: [840, -300], toward: [805, -300], menu: { burrito: 11, burger: 15, club: 14, hotdog: 7, crisps: 3, water: 2, sports: 4, coffee: 3, beer: 6, seltzer: 7, wine: 9, transfusion: 11 } },

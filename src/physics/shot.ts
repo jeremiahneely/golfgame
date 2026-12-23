@@ -99,6 +99,7 @@ export function judgeLie(surface: SurfaceId, impact: number, random: () => numbe
     }
     // Fine gravel, which gives like sand but lies thinner and gets between club and ball.
     case 'waste': return random() < (impact > 15 ? 0.35 : 0.65) ? make('normal', 'Desert gravel', 0.92, 0.72, 0, 1.45) : make('buried', 'Desert gravel, sitting down', 0.78, 0.45, -1, 1.85);
+    case 'rock': return random() < 0.55 ? make('normal', 'On the rocks', 0.82, 0.6, 0, 1.9) : make('buried', 'Down among the rocks', 0.55, 0.35, 0, 2.6);
     case 'path': return make('clean', 'Cart path', 0.98, 0.9, 0, 1.15);
     case 'sand':
       return impact > 15 && random() < 0.6
@@ -179,6 +180,7 @@ function sole(lie: Lie): [suits: number, slack: number] {
     case 'sand': return lie.quality === 'clean' ? [19, 15] : [3, 12];
     case 'rough': case 'native': case 'prairie': case 'straw': return lie.quality === 'buried' ? [7, 13] : [12, 15];
     case 'waste': return lie.quality === 'buried' ? [7, 13] : [14, 14];
+    case 'rock': return [8, 10];
     case 'path': return [3, 11];
     default: return [8, 12];
   }
