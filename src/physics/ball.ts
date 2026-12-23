@@ -35,25 +35,35 @@ interface SurfaceProps {
   /** How far the turf deforms under the ball (Penner's critical angle). */
   give: number;
   friction: number;
+  /** Share of its speed along the ground that a ball keeps when long grass or loose ground grabs it as it lands. All of it when left out. */
+  keep?: number;
 }
 
 const SURFACES: Record<SurfaceId, SurfaceProps> = {
   green: { roll: 0, bounce: 1, give: 1, friction: 0.4 },
-  fringe: { roll: 0.95, bounce: 0.95, give: 1, friction: 0.42 },
+  fringe: { roll: 1.4, bounce: 0.95, give: 1, friction: 0.42 },
   tee: { roll: 0.95, bounce: 0.95, give: 1, friction: 0.42 },
-  fairway: { roll: 1.25, bounce: 0.95, give: 1.05, friction: 0.42 },
-  rough: { roll: 4.6, bounce: 0.55, give: 1.3, friction: 0.55 },
-  straw: { roll: 2.6, bounce: 0.7, give: 1.1, friction: 0.45 },
-  native: { roll: 4.2, bounce: 0.75, give: 1.15, friction: 0.5 },
+  // Watered turf: a drive runs a dozen yards on the level, and a side slope does not carry it off into the rough.
+  fairway: { roll: 3.2, bounce: 0.9, give: 1.05, friction: 0.44, keep: 0.93 },
+  rough: { roll: 9, bounce: 0.5, give: 1.3, friction: 0.6, keep: 0.7 },
+  straw: { roll: 4.5, bounce: 0.65, give: 1.1, friction: 0.5, keep: 0.8 },
+  native: { roll: 9.5, bounce: 0.45, give: 1.3, friction: 0.6, keep: 0.58 },
   // Stems as thick as straw, standing knee to waist deep: a ball drops in and stays.
-  prairie: { roll: 13, bounce: 0.3, give: 1.5, friction: 0.7 },
-  waste: { roll: 3, bounce: 0.72, give: 1.15, friction: 0.55 },
+  prairie: { roll: 13, bounce: 0.3, give: 1.5, friction: 0.7, keep: 0.5 },
+  // Very fine gravel: hardly better than a bunker.
+  waste: { roll: 9, bounce: 0.25, give: 1.5, friction: 0.75, keep: 0.5 },
   path: { roll: 0.7, bounce: 1.35, give: 0.15, friction: 0.35 },
   // Mini golf carpet runs at the speed of the greens.
   carpet: { roll: 0, bounce: 0.9, give: 0.4, friction: 0.4 },
   roof: { roll: 1.2, bounce: 1, give: 0.2, friction: 0.5 },
-  sand: { roll: 8, bounce: 0.18, give: 1.6, friction: 0.8 },
+  sand: { roll: 8, bounce: 0.18, give: 1.6, friction: 0.8, keep: 0.45 },
   water: { roll: 8, bounce: 0, give: 1, friction: 1 },
+};
+
+/** Links turf is thin and dry over sand, so the ball bounds and runs on where the ground sends it. */
+const LINKS: Partial<Record<SurfaceId, SurfaceProps>> = {
+  fringe: { roll: 0.95, bounce: 0.95, give: 1, friction: 0.42 },
+  fairway: { roll: 1.25, bounce: 0.95, give: 1.05, friction: 0.42 },
 };
 
 /** v0²/2d for a ball leaving the stimpmeter at 1.83 m/s. */
@@ -251,7 +261,7 @@ export class BallSim {
    */
   private bounce(surface: SurfaceId): void {
     const v = this.vel, w = this.spin;
-    const props = SURFACES[surface];
+    const props = this.turf(surface);
     const speed = this.speed;
     this.slope(this.pos.x, this.pos.z, this.grad);
     let nx = -this.grad.x, ny = 1, nz = -this.grad.z;
@@ -291,16 +301,17 @@ export class BallSim {
       w.z += k * (nx * fy - ny * fx);
     }
     v.x = tx + e * vn * nx; v.y = ty + e * vn * ny; v.z = tz + e * vn * nz;
-    if (surface === 'sand') { v.x *= 0.45; v.z *= 0.45; w.x *= 0.2; w.y *= 0.2; w.z *= 0.2; }
+    if (props.keep !== undefined) { v.x *= props.keep; v.z *= props.keep; this.damp(props.keep ** 2); }
 
     const g = this.grad;
     const lift = v.y - (g.x * v.x + g.z * v.z);
     if (lift < 0.32) { this.mode = 'ground'; w.y *= 0.3; }
   }
 
+  private turf(surface: SurfaceId): SurfaceProps { return (this.world.links && LINKS[surface]) || SURFACES[surface]; }
   private rollDeceleration(surface: SurfaceId): number {
     const green = stimpDeceleration(this.cond.stimp);
-    return surface === 'green' || surface === 'carpet' ? green : Math.max(green, SURFACES[surface].roll);
+    return surface === 'green' || surface === 'carpet' ? green : Math.max(green, this.turf(surface).roll);
   }
 
   private roll(dt: number): void {
@@ -323,7 +334,7 @@ export class BallSim {
     // Slip at the contact patch: zero once the ball is truly rolling.
     const ux = v.x + R * w.z, uz = v.z - R * w.x;
     const slip = Math.hypot(ux, uz);
-    const mu = SURFACES[surface].friction * G;
+    const mu = this.turf(surface).friction * G;
     if (slip > 3.5 * mu * dt + 1e-3) {
       const fx = (-mu * ux) / slip, fz = (-mu * uz) / slip;
       v.x += (fx + gx) * dt; v.z += (fz + gz) * dt;
