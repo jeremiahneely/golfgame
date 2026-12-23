@@ -6,6 +6,7 @@ import type { Course } from '../course/course';
 import type { Hole } from '../course/hole';
 import { Track, type Shown } from '../net/friend';
 import type { Link } from '../net/link';
+import { carry } from '../net/voice';
 import { standing, type Blow, type Member, type Move, type View } from '../net/protocol';
 import { FALL, JOG, WALK, type Act, type Stroke } from '../people/acts';
 import { Person, type Group } from '../people/field';
@@ -24,7 +25,9 @@ export type Doing = Omit<Move, 't' | 'c' | 'b' | 'd'> & { d: NonNullable<Move['d
 /** What the player's own cart is up to, for working out who it runs over. */
 export interface Driving { x: number; z: number; vx: number; vz: number }
 /** A friend's name and how they are getting on, for the corner of the screen. */
-export interface Row { name: string; colour: string; note: string; score: string; away: boolean }
+export interface Row { name: string; colour: string; note: string; score: string; away: boolean;
+  /** In the voice call, and how. */
+  voice?: 'muted' | 'open' | 'talking' }
 /** A name to show over a friend's head. */
 export interface Label { name: string; colour: string; x: number; y: number; z: number; far: number }
 
@@ -64,7 +67,7 @@ export class Party {
     this.here = new Set(v.members.filter((m) => m.here).map((m) => m.seat)); for (const mate of [...this.mates.values()]) if (!v.members.some((m) => m.seat === mate.seat)) this.drop(mate);
   }
   private drop(m: Mate): void { this.view.scene.remove(m.cart.group, m.shade); m.cart.dispose(); this.mates.delete(m.seat); this.others.seats.delete(m.person); this.group.people.splice(0, Infinity, ...this.group.people.filter((p) => p !== m.person)); }
-  close(): void { for (const m of [...this.mates.values()]) this.drop(m); this.shadow.map!.dispose(); this.shadow.dispose(); this.others.balls = () => []; this.others.clear(); this.link.onMove = () => {}; }
+  close(): void { this.link.voice.gather(); for (const m of [...this.mates.values()]) this.drop(m); this.shadow.map!.dispose(); this.shadow.dispose(); this.others.balls = () => []; this.others.clear(); this.link.onMove = () => {}; }
 
   // ------------------------------------------------------------------ friends
 
@@ -75,6 +78,14 @@ export class Party {
       const member = this.link.view?.members.find((q) => q.seat === m.seat), s = m.shown = member?.counts ? m.track.at(now) : null; m.cart.group.visible = m.shade.visible = false; if (!s) continue;
       if (!s.inside) people.push(m.person); this.place(m, s, dt); if (s.cart) this.wheel(m, s.cart);
       const had = m.ball; m.ball = !!s.ball; if (had && !m.ball && s.over && Math.hypot(this.course.pin.x - s.x, this.course.pin.z - s.z) < 60) this.sound.cup(this.course.pin);
+    }
+  }
+  /** Puts friends' voices where they are. `me` is where the golfer stands, however far off the camera is. */
+  voices(me: Spot, inside: boolean, right: Spot, everywhere: boolean): void {
+    for (const m of this.mates.values()) {
+      if (!this.link.voice.joined(m.seat)) continue; const s = m.shown; if (!s) { this.link.voice.place(m.seat, 1, 0, false); continue; }
+      const dx = s.x - me.x, dz = s.z - me.z, d = Math.hypot(dx, dz), walled = !everywhere && s.inside !== inside;
+      this.link.voice.place(m.seat, everywhere ? 1 : carry(d) * (walled ? 0.35 : 1), d > 1 && !inside ? ((dx * right.x + dz * right.z) / d) * 0.6 : 0, walled);
     }
   }
   private place(m: Mate, s: Shown, dt: number): void {
@@ -151,7 +162,7 @@ export class Party {
   rows(): Row[] {
     const v = this.link.view!, pars = v.setup!.pars; return v.members.filter((m) => m.seat !== this.link.you && (m.counts || m.scores.length)).map((m) => {
       const n = m.scores.filter((s) => s !== null).length, last = m.scores[v.hole], p = m.place, note = !m.counts ? 'Left' : !m.here ? 'Reconnecting' : this.mates.get(m.seat)?.shown?.inside ? 'In the clubhouse' : last !== undefined && last !== null ? `In for ${last}` : !p?.strokes ? 'On the tee' : `${p.strokes} ${p.strokes === 1 ? 'shot' : 'shots'}, ${p.left < 25 ? `${Math.round(p.left / 0.3048)} ft` : `${Math.round(p.left / YARD)} yd`}`;
-      return { name: m.name, colour: colourOf(m.seat), note, score: n ? toPar(standing(m, pars)) : '', away: !m.here };
+      return { name: m.name, colour: colourOf(m.seat), note, score: n ? toPar(standing(m, pars)) : '', away: !m.here, voice: !m.voice ? undefined : !m.voice.mic ? 'muted' : this.link.voice.talking(m.seat) ? 'talking' : 'open' };
     });
   }
   labels(): Label[] { return [...this.mates.values()].flatMap((m) => { const s = m.shown; return s ? [{ name: m.name, colour: colourOf(m.seat), x: m.person.x, y: m.person.y + (s.act === 'fall' ? 0.7 : s.act === 'ride' ? 2.2 : 2.05), z: m.person.z, far: 0 }] : []; }); }

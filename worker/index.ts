@@ -1,11 +1,18 @@
 import { DurableObject } from 'cloudflare:workers';
-import { CODE, LETTERS, type Down, type Up } from '../src/net/protocol';
+import { CODE, LETTERS, type Down, type Ice, type Up } from '../src/net/protocol';
 import { Room, type RoomData } from './room';
 
-interface Env { ROOMS: DurableObjectNamespace<GameRoom> }
+interface Env { ROOMS: DurableObjectNamespace<GameRoom>;
+  /** A Cloudflare Realtime TURN key, kept as secrets. Without it voices only go straight between devices. */
+  TURN_KEY_ID?: string; TURN_KEY_API_TOKEN?: string }
 
 /** The longest message a game has reason to send, and how many of them in a second. */
 const LONGEST = 2048, MOST = 45;
+/** Describing a voice connection takes more room. */
+const LONGEST_CALL = 16_384;
+/** Seconds a pass for the voice relay lasts, and milliseconds the room hands out the same one. */
+const PASS = 24 * 3600, FRESH = 3600_000;
+const STUN: Ice = { urls: 'stun:stun.cloudflare.com:3478' };
 /** A room nobody has touched for this long is forgotten. */
 const STALE = 24 * 3600_000;
 const letters = (): string => Array.from(crypto.getRandomValues(new Uint8Array(CODE)), (b) => LETTERS[b % LETTERS.length]).join('');
@@ -47,10 +54,13 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, text: string | ArrayBuffer): Promise<void> {
-    if (typeof text !== 'string' || text.length > LONGEST || !this.fair(ws)) { ws.close(4008, 'too much'); return; }
+    if (typeof text !== 'string' || text.length > (text.startsWith('{"k":"call"') ? LONGEST_CALL : LONGEST) || !this.fair(ws)) { ws.close(4008, 'too much'); return; }
     const seat = seatOf(ws);
     if (text[0] === 's') { if (seat !== null) this.others(ws, `s${seat}${text.slice(1)}`); return; }
-    let m: Up; try { m = JSON.parse(text) as Up; } catch { return; } if (!m || typeof m !== 'object' || !this.room) return; const now = Date.now();
+    let m: Up; try { m = JSON.parse(text) as Up; } catch { return; } if (!m || typeof m !== 'object' || !this.room) return; 
+    // Whoever comes into the voice call hears how to connect before anybody calls them. Every change waits its turn, so none overtakes another.
+    if (m.k === 'voice' || (m.k === 'join' && m.voice)) { const servers = await this.relay(); if (m.voice) this.say(ws, { k: 'ice', servers }); if (m.k === 'voice' && seatOf(ws) !== seat) return; }
+    const now = Date.now();
     if (m.k === 'join') {
       const got = this.room.join(m, now); if ('why' in got) { this.say(ws, { k: 'no', why: got.why }); ws.close(4003, got.why); return; }
       // The same player from a second window, or back before the old connection was missed.
@@ -59,6 +69,7 @@ export class GameRoom extends DurableObject<Env> {
     }
     if (seat === null) return;
     if (m.k === 'blow') { const { to, what, vx, vz, v } = m; if ([to, vx, vz, v].every(Number.isFinite)) for (const w of this.ctx.getWebSockets()) if (seatOf(w) === to && to !== seat) this.say(w, { k: 'blow', from: seat, to, what, vx, vz, v }); return; }
+    if (m.k === 'call') { if (m.call && typeof m.call === 'object') for (const w of this.ctx.getWebSockets()) if (seatOf(w) === m.to && m.to !== seat) this.say(w, { k: 'call', from: seat, call: m.call }); return; }
     if (this.room.take(seat, m, now)) await this.changed(now);
     if (m.k === 'leave') { ws.serializeAttachment(null); ws.close(1000, 'bye'); }
   }
@@ -70,6 +81,20 @@ export class GameRoom extends DurableObject<Env> {
     const now = Date.now(), r = this.room; if (!r) return;
     if (!this.ctx.getWebSockets().length && now - r.data.used >= STALE) { this.room = null; await this.ctx.storage.deleteAll(); return; }
     if (r.tick(now)) await this.changed(now); else await this.wake(now);
+  }
+
+  private pass: { at: number; servers: Promise<Ice[]> } | null = null;
+  /** Servers that help two devices reach each other, with a pass for Cloudflare's relay when this site has a key for it. */
+  private relay(): Promise<Ice[]> {
+    const { TURN_KEY_ID: id, TURN_KEY_API_TOKEN: key } = this.env, now = Date.now(); if (!id || !key) return Promise.resolve([STUN]); if (this.pass && now - this.pass.at < FRESH) return this.pass.servers;
+    const servers = (async () => {
+      try {
+        const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${id}/credentials/generate-ice-servers`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: PASS }), signal: AbortSignal.timeout(3000) });
+        if (!r.ok) throw new Error(`The relay answered ${r.status}`); const { iceServers } = await r.json() as { iceServers: Ice[] }; if (!Array.isArray(iceServers)) throw new Error('The relay sent no servers');
+        return iceServers;
+      } catch (e) { console.error('Voice relay', e); this.pass = null; return [STUN]; }
+    })();
+    this.pass = { at: now, servers }; return servers;
   }
 
   private fair(ws: WebSocket): boolean { const now = Date.now(); let p = this.pace.get(ws); if (!p || now - p.since > 1000) this.pace.set(ws, p = { since: now, n: 0 }); return ++p.n <= MOST; }

@@ -4,6 +4,7 @@ import type { Decision, Touch } from './caddie';
 import { StancePicture } from './stancePicture';
 import type { SwingPad } from './swing';
 import { arrows } from '../menu/parts';
+import { MIC } from './voicePanel';
 
 const ICONS = {
   book: '<path d="M4 5l5-2 6 2 5-2v16l-5 2-6-2-5 2zM9 3v16M15 5v16"/>',
@@ -11,7 +12,7 @@ const ICONS = {
 };
 export interface HudHandlers {
   club(step: number): void; type(t: ShotType): void; shape(v: number): void; power(v: number): void; pace(v: number): void; setup(change: Partial<Setup>): void;
-  nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; swipe(): void; cart(): void; find(): void; ask(): void; hold(): void;
+  nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; swipe(): void; cart(): void; find(): void; ask(): void; hold(): void; mic(): void;
 }
 
 /** All on-screen controls. It shows state and reports presses; the game decides. */
@@ -27,6 +28,7 @@ export class Hud {
         <div class="panel card" data-id="card" hidden><b data-id="title"></b><span data-id="sub"></span><span class="state"><span class="hurt" data-id="hurt" hidden></span><span class="mood" data-id="mood" hidden></span></span></div>
         <div class="right">
           <div class="panel wind" data-id="windbox" hidden><svg viewBox="-20 -20 40 40" data-id="arrow" aria-hidden="true"><path d="M0-15L8 0H3V14H-3V0H-8Z" fill="currentColor"/></svg><div class="num"><span data-id="mph"></span><small data-id="windword"></small></div></div>
+          <button class="icon mic" data-id="micbtn" hidden><svg viewBox="0 0 24 24" aria-hidden="true">${MIC}</svg></button>
           <button class="icon" data-id="bookbtn" aria-label="Yardage book" hidden><svg viewBox="0 0 24 24">${ICONS.book}</svg></button>
           <button class="icon" data-id="menubtn" aria-label="Menu" hidden><svg viewBox="0 0 24 24">${ICONS.menu}</svg></button>
         </div>
@@ -70,7 +72,7 @@ export class Hud {
     this.$.swing.append(pad.element);
     const click = (id: string, f: () => void) => this.$[id].addEventListener('click', f);
     click('less', () => on.club(-1)); click('more', () => on.club(1)); click('ready', on.ready); click('scout', on.scout); click('back', on.back);
-    click('bookbtn', on.book); click('menubtn', on.menu); click('skip', on.skip); this.$.swipe.addEventListener('pointerdown', (e) => { e.preventDefault(); on.swipe(); }); this.$.swipe.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); on.swipe(); } }); click('cart', on.cart); click('findgo', on.find); click('ask', on.ask); click('hold', on.hold);
+    click('bookbtn', on.book); click('menubtn', on.menu); click('skip', on.skip); this.$.swipe.addEventListener('pointerdown', (e) => { e.preventDefault(); on.swipe(); }); this.$.swipe.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); on.swipe(); } }); click('cart', on.cart); click('findgo', on.find); click('ask', on.ask); click('hold', on.hold); click('micbtn', () => { on.mic(); this.$.micbtn.blur(); });
     this.hold('left', () => on.nudge(-1)); this.hold('right', () => on.nudge(1));
     const slide = (id: string, f: (v: number) => void) => this.input(id).addEventListener('input', (e) => f(Number((e.target as HTMLInputElement).value)));
     slide('power', (v) => on.power(v / 100)); slide('shape', on.shape); slide('pace', on.pace);
@@ -189,11 +191,17 @@ export class Hud {
 
   /** Shows or hides the button that swings the club at whatever is in front. */
   swipe(on: boolean): void { this.$.swipe.hidden = !on; }
+  private micKey = '';
+  /** The microphone button, or null when there is nobody to talk to. */
+  mic(how: 'off' | 'asking' | 'muted' | 'open' | 'talking' | null): void {
+    if (this.micKey === String(how)) return; this.micKey = String(how); const b = this.$.micbtn; b.hidden = !how; if (!how) return; b.dataset.mic = how;
+    const label = how === 'off' ? 'Join voice chat' : how === 'muted' ? 'Unmute' : how === 'asking' ? 'Waiting for the microphone' : 'Mute'; b.setAttribute('aria-label', label); b.title = `${label} (V)`;
+  }
   private crewKey = '';
   /** How each friend is getting on. */
-  crew(rows: readonly { name: string; colour: string; note: string; score: string; away: boolean }[]): void {
+  crew(rows: readonly { name: string; colour: string; note: string; score: string; away: boolean; voice?: string }[]): void {
     const key = JSON.stringify(rows); if (key === this.crewKey) return; this.crewKey = key; this.$.crew.hidden = !rows.length;
-    this.$.crew.replaceChildren(...rows.map((r) => { const li = document.createElement('li'), put = (tag: string, text: string) => { const e = document.createElement(tag); e.textContent = text; li.append(e); return e; }; put('i', '').style.background = r.colour; put('b', r.name); put('span', r.note); if (r.score) put('em', r.score); li.classList.toggle('away', r.away); return li; }));
+    this.$.crew.replaceChildren(...rows.map((r) => { const li = document.createElement('li'), put = (tag: string, text: string) => { const e = document.createElement(tag); e.textContent = text; li.append(e); return e; }; put('i', '').style.background = r.colour; put('b', r.name); if (r.voice) { const m = document.createElement('u'); m.className = r.voice; m.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MIC}</svg>`; li.append(m); } put('span', r.note); if (r.score) put('em', r.score); li.classList.toggle('away', r.away); return li; }));
   }
   /** Names over heads. One close enough to read without help shows no distance. */
   labels(list: readonly { name: string; colour: string; x: number; y: number; far: number }[]): void {

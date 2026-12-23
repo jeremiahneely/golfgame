@@ -1,8 +1,10 @@
-import { GRACE, SEATS, VERSION, pickedUp, tidyName, type Member, type Place, type Refusal, type Setup, type Up, type View } from '../src/net/protocol';
+import { GRACE, SEATS, VERSION, pickedUp, tidyName, type Member, type Place, type Refusal, type Setup, type Talker, type Up, type View } from '../src/net/protocol';
 
-interface Seat extends Omit<Member, 'here' | 'counts'> { token: string; here: boolean;
+interface Seat extends Omit<Member, 'here' | 'counts' | 'voice'> { token: string; here: boolean;
   /** When they were lost, or null for somebody who said goodbye. */
-  lost: number | null }
+  lost: number | null;
+  /** Missing from rooms opened before there was voice. */
+  voice?: Talker | null }
 export interface RoomData { code: string; phase: View['phase']; host: number; setup: Setup | null; hole: number; round: number; seats: Seat[]; used: number }
 
 const whole = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
@@ -17,6 +19,8 @@ export function setupFrom(v: unknown): Setup | null {
   return { course: s.course, part: s.part, tee: s.tee, day: s.day, seed: s.seed, pars: [...s.pars] };
 }
 const placeFrom = (p: Place | null): Place | null => p && whole(p.hole, 0, 17) && whole(p.strokes, 0, 99) && real(p.x) && real(p.z) && real(p.left) ? { hole: p.hole, strokes: p.strokes, x: p.x, z: p.z, left: p.left } : null;
+
+const talkerFrom = (t: unknown): Talker | null => { const v = t as Talker | null; return v && typeof v === 'object' && word(v.id) ? { id: v.id, mic: v.mic === true } : null; };
 
 /** One group and its round: who is in it, their scores, and when everybody may move on. It knows nothing about sockets. */
 export class Room {
@@ -34,7 +38,7 @@ export class Room {
       if (free === undefined) { const gone = d.seats.find((q) => !q.here && q.lost === null); d.seats = d.seats.filter((q) => q !== gone); free = chair(); } if (free === undefined) return { why: 'full' };
       s = { seat: free, token: m.token, name: '', golfer: m.golfer, here: true, lost: null, scores: d.phase === 'lobby' ? [] : Array.from({ length: d.hole }, () => null), picked: [], place: null }; d.seats.push(s); d.seats.sort((a, b) => a.seat - b.seat);
     }
-    s.here = true; s.golfer = m.golfer; s.name = this.name(m.name, s); d.used = now; this.lead(now); return { seat: s.seat };
+    s.here = true; s.voice = talkerFrom(m.voice); s.golfer = m.golfer; s.name = this.name(m.name, s); d.used = now; this.lead(now); return { seat: s.seat };
   }
   /** Two players with one name would be hard to tell apart. */
   private name(wanted: string, s: Seat): string {
@@ -56,6 +60,7 @@ export class Room {
         const q = d.seats.find((x) => x.seat === m.seat); if (d.phase !== 'play' || m.hole !== d.hole || !q || q === s || s.scores.length <= d.hole || q.scores.length > d.hole) return false;
         this.score(q, pickedUp(d.setup!.pars[d.hole]), true); this.advance(now); return true;
       }
+      case 'voice': { const v = talkerFrom(m.voice); if (JSON.stringify(v) === JSON.stringify(s.voice ?? null)) return false; s.voice = v; return true; }
       case 'leave': return this.leave(seat, now);
       default: return false;
     }
@@ -65,7 +70,7 @@ export class Room {
   /** The connection is gone. They are waited for a little longer. */
   drop(seat: number, now: number): boolean { const s = this.data.seats.find((q) => q.seat === seat); if (!s?.here) return false; s.here = false; s.lost = now; this.lead(now); return true; }
   leave(seat: number, now: number): boolean {
-    const d = this.data, s = d.seats.find((q) => q.seat === seat); if (!s) return false; s.here = false; s.lost = null;
+    const d = this.data, s = d.seats.find((q) => q.seat === seat); if (!s) return false; s.here = false; s.lost = null; s.voice = null;
     if (d.phase === 'lobby') d.seats = d.seats.filter((q) => q !== s); this.lead(now); this.advance(now); return true;
   }
   private counts(s: Seat, now: number): boolean { return s.here || (s.lost !== null && now - s.lost < GRACE); }
@@ -85,6 +90,6 @@ export class Room {
 
   view(now: number): View {
     const { code, phase, host, setup, hole, round, seats } = this.data;
-    return { code, phase, host, setup, hole, round, members: seats.map((s) => ({ seat: s.seat, name: s.name, golfer: s.golfer, here: s.here, counts: this.counts(s, now), scores: s.scores, picked: s.picked, place: s.place })) };
+    return { code, phase, host, setup, hole, round, members: seats.map((s) => ({ seat: s.seat, name: s.name, golfer: s.golfer, here: s.here, counts: this.counts(s, now), scores: s.scores, picked: s.picked, place: s.place, voice: s.voice ?? null })) };
   }
 }

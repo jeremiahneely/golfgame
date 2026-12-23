@@ -5,6 +5,7 @@ import { DRILLS, record, saveOptions, type Options } from '../game/options';
 import { holesOf, loadRound, overPar, scorecard, type Part, type Round } from '../game/round';
 import { DAYS, nth, toPar, type DayId, type WindPreset } from '../game/rules';
 import { settingsPages } from '../game/settings';
+import { MIC, voicePanel } from '../game/voicePanel';
 import { PLAYERS, playerBy } from '../physics/player';
 import { Link, REASONS, lastRoom, openRoom, type Why } from '../net/link';
 import { CODE, NAME, SEATS, standing, tidyCode, tidyName, type View } from '../net/protocol';
@@ -125,7 +126,7 @@ export class Menu {
     this.busy = false; if (this.link) this.heard(this.link.view!); else this.refresh();
   }
   private depart(): void { const l = this.link; this.link = null; this.code = ''; l?.leave(); }
-  private refresh(): void { if (!this.root.hidden && this.screen === 'friends') this.open('friends'); }
+  private refresh(): void { if (this.root.hidden || this.screen !== 'friends') return; const at = this.body.scrollTop; this.open('friends'); this.body.scrollTop = at; }
   /** The room has news. When play starts, everybody goes to the tee at once. */
   private heard(v: View): void { if (this.root.hidden || this.screen === 'loading') return; if (v.phase === 'play' && v.setup && CARDS.some((c) => c.id === v.setup!.course)) { void this.play(v.setup.course, this.link!); return; } this.refresh(); }
   /** Tells the room what the host has chosen to play. */
@@ -143,8 +144,10 @@ export class Menu {
       return [this.header('Play with friends'), box('split friends', box('form', el('p', 'Up to four of you on the same course at the same time, each on your own phone or computer. You all play at once, and go on to the next hole together.'), field('Your name', name), ...trouble),
         box('form', box('way', el('h2', 'Start a group'), el('p', 'You choose the course and get a code to send to your friends.'), start), box('way', el('h2', 'Join one'), box('joining', code, go))))];
     }
+    // Back from a course, where the voices were spread out and the game was listening.
+    link.voice.onChange = () => this.refresh(); link.voice.gather();
     const s = v.setup, card = CARDS.find((c) => c.id === s?.course), d = s && DATA.courses[s.course], list = el('ul', '', 'seats'), me = link.mine!, lead = v.members.find((m) => m.seat === v.host)?.name ?? 'The host'; if (card && card !== this.card) { this.card = card; this.backdrop.show(card.id, 'view'); }
-    for (const m of v.members) { const li = el('li', '', m.here ? '' : 'away'), dot = el('i'); dot.style.background = `#${CREW_COLOURS[m.seat].toString(16).padStart(6, '0')}`; li.append(dot, el('b', m.name), el('span', [m.seat === link.you ? 'you' : '', m.seat === v.host ? 'host' : '', m.here ? '' : 'reconnecting'].filter(Boolean).join(', ')), el('em', v.phase === 'done' && s && m.scores.length ? `Finished ${toPar(standing(m, s.pars))}` : playerBy(m.golfer).label)); list.append(li); }
+    for (const m of v.members) { const li = el('li', '', m.here ? '' : 'away'), dot = el('i'); dot.style.background = `#${CREW_COLOURS[m.seat].toString(16).padStart(6, '0')}`; li.append(dot, el('b', m.name), el('span', [m.seat === link.you ? 'you' : '', m.seat === v.host ? 'host' : '', m.here ? '' : 'reconnecting'].filter(Boolean).join(', ')), this.spoken(link, m.seat), el('em', v.phase === 'done' && s && m.scores.length ? `Finished ${toPar(standing(m, s.pars))}` : playerBy(m.golfer).label)); list.append(li); }
     for (let i = v.members.length; i < SEATS; i++) list.append(el('li', 'Free', 'free'));
     const at = new URL(location.href); at.search = ''; at.hash = ''; at.searchParams.set('join', link.code); const share = async () => {
       const text = `Play golf with me. Room ${link.code}`; try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Veeter Golf+', text, url: at.href }); else { await navigator.clipboard.writeText(at.href); send.textContent = 'Link copied'; } } catch (e) { if ((e as Error).name !== 'AbortError') send.textContent = at.href; }
@@ -153,7 +156,13 @@ export class Menu {
     const what: HTMLElement[] = card && d && s ? [el('h2', card.name), el('p', `${{ all: d.holes.length > 9 ? '18 holes' : '9 holes', front: 'Front nine', back: 'Back nine' }[s.part]}, ${(d.tees.find((t) => t.id === s.tee)?.name ?? s.tee).toLowerCase()} tees, ${DAYS[s.day as DayId]?.name.toLowerCase() ?? ''} conditions.`)] : [el('p', card || !s ? `${lead} is choosing a course.` : 'This course is not in your copy of the game. Reload the page.')];
     if (link.host) what.push(buttons([{ label: 'Change course', act: () => { this.mode = 'friends'; this.open('courses'); } }])); const alone = v.members.filter((m) => m.here).length < 2;
     const go: HTMLElement = link.host ? buttons([{ label: alone ? 'Tee off alone' : 'Tee off together', go: true, act: () => link.send({ k: 'start' }) }]) : box('waiting', `${lead} says when you tee off.`); if (link.host) { go.querySelector('button')!.disabled = !s; go.querySelector('button')!.dataset.first = ''; }
-    return [this.header('Your room'), box('split friends', box('form', box('invite', box('', el('span', 'Room code'), el('b', link.code)), send), list, ...(link.on ? [] : [el('p', 'Reconnecting to the room.', 'trouble')]), ...trouble), box('form', box('way', ...what), golfers)), box('foot', go)];
+    return [this.header('Your room'), box('split friends', box('form', box('invite', box('', el('span', 'Room code'), el('b', link.code)), send), list, voicePanel(link.voice, o, v.members.filter((m) => m.seat !== link.you), false), ...(link.on ? [] : [el('p', 'Reconnecting to the room.', 'trouble')]), ...trouble), box('form', box('way', ...what), golfers)), box('foot', go)];
+  }
+
+  /** The microphone beside a name in the room. It lights up while they talk. */
+  private spoken(link: Link, seat: number): HTMLElement {
+    const u = el('u'), t = link.view!.members.find((m) => m.seat === seat)?.voice; if (!t) return u; u.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MIC}</svg>`; u.setAttribute('aria-label', t.mic ? 'in voice chat' : 'muted'); u.setAttribute('role', 'img'); u.className = t.mic ? 'open' : 'muted';
+    if (t.mic) { const timer = setInterval(() => { if (!u.isConnected) { clearInterval(timer); return; } u.className = link.voice.talking(seat === link.you ? undefined : seat) ? 'talking' : 'open'; }, 120); } return u;
   }
 
   private courses(): Node[] {

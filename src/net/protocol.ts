@@ -30,7 +30,14 @@ export interface Member {
   /** Holes that were picked up rather than finished, by their place in the round. */
   picked: number[];
   place: Place | null;
+  /** Set while they are in the voice call. */
+  voice: Talker | null;
 }
+/** Somebody in the voice call. The id is new each time they come in, so that nobody holds on to a dead connection. */
+export interface Talker { id: string; mic: boolean }
+/** One step of connecting two friends' devices for voice. The room hands it over unread. `n` tells one attempt from the next. */
+export interface Call { from: string; to: string; n: number; sdp?: { type: 'offer' | 'answer' | 'pranswer' | 'rollback'; sdp?: string }; ice?: { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null }[]; /** Asks the one who calls to try once more. */ again?: true }
+export interface Ice { urls: string | string[]; username?: string; credential?: string }
 export interface View { code: string; phase: 'lobby' | 'play' | 'done'; host: number; setup: Setup | null; hole: number; members: Member[];
   /** Goes up each time a round starts, so nobody mistakes a new one for the last. */
   round: number }
@@ -39,14 +46,16 @@ export interface View { code: string; phase: 'lobby' | 'play' | 'done'; host: nu
 export interface Blow { to: number; what: 'ball' | 'cart' | 'club' | 'ram'; vx: number; vz: number; v: number }
 
 export type Up =
-  | { k: 'join'; version: number; token: string; name: string; golfer: string }
+  | { k: 'join'; version: number; token: string; name: string; golfer: string; voice?: Talker | null }
   | { k: 'setup'; setup: Setup } | { k: 'start' } | { k: 'me'; name: string; golfer: string }
   | { k: 'place'; place: Place } | { k: 'score'; hole: number; strokes: number; picked: boolean }
   /** Stops waiting for somebody who has not finished the hole. */
   | { k: 'without'; seat: number; hole: number }
-  | ({ k: 'blow' } & Blow) | { k: 'leave' };
+  | ({ k: 'blow' } & Blow) | { k: 'leave' }
+  | { k: 'voice'; voice: Talker | null } | { k: 'call'; to: number; call: Call };
 export type Refusal = 'missing' | 'full' | 'version' | 'moved' | 'bad';
-export type Down = { k: 'view'; you: number; view: View } | { k: 'no'; why: Refusal } | ({ k: 'blow'; from: number } & Blow);
+export type Down = { k: 'view'; you: number; view: View } | { k: 'no'; why: Refusal } | ({ k: 'blow'; from: number } & Blow)
+  | { k: 'call'; from: number; call: Call } | { k: 'ice'; servers: Ice[] };
 
 /** What somebody does when they pick up: twice par, the usual limit among friends. */
 export const pickedUp = (par: number): number => par * 2;
