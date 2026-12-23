@@ -3,7 +3,7 @@ import { YARD, FOOT } from '../physics/types';
 
 /**
  * Average strokes to hole out for a tour player, by distance (yards, or feet
- * when putting), after Broadie's published strokes-gained baselines.
+ * when putting), after Broadie's published PGA Tour benchmarks.
  */
 const TABLES: Record<'tee' | 'fairway' | 'rough' | 'sand', [number, number][]> = {
   tee: [[80, 2.75], [100, 2.92], [120, 2.99], [140, 2.97], [160, 2.99], [180, 3.05], [200, 3.12], [240, 3.25], [280, 3.65], [300, 3.71], [340, 3.86], [380, 3.96], [420, 4.02], [460, 4.17], [500, 4.41], [540, 4.65], [580, 4.79]],
@@ -32,9 +32,6 @@ export function expectedStrokes(surface: SurfaceId, metres: number): number {
   if (surface === 'prairie' || surface === 'rock') return lookup(TABLES.rough, yards) + 0.45;
   return lookup(TABLES.rough, yards);
 }
-
-/** What a shot was worth: the strokes it saved from where it was played to where the next one is played, less those it used, penalties included. */
-export const strokesGained = (before: number, after: number, used = 1): number => before - after - used;
 
 export type WindPreset = 'calm' | 'breezy' | 'windy';
 export type DayId = 'easy' | 'fair' | 'tough';
