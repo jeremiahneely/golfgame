@@ -77,8 +77,12 @@ export interface Look {
   bareEdge?: boolean;
   /** True where oak woods cover the hills: forest to the horizon, and fallen leaves and bare rock in the names of lies. */
   forest?: boolean;
+  /** True on the high side of the desert: brown soil, juniper and pinon thick on the hills, and dark forest up the mountains. */
+  pinon?: boolean;
   /** Species ids for trees beyond the surveyed ground. */
   farTrees?: string[];
+  /** True where the long grass is golden fescue, with woods, shore and town out to the horizon. */
+  fescue?: boolean;
   /** True where bunkers have upright faces of stacked turf. */
   revetted?: boolean;
   /** True on a rocky ocean coast: bare ground is beach where `beach` says so and rock elsewhere, and surf breaks along it. */

@@ -185,7 +185,9 @@ for r in ways:
         for q in getattr(l, 'geoms', [l]):
             if q.geom_type != 'LineString' or q.length < 3 or not keep('path', q.buffer(3)): continue
             cart = r['class'] in ('path', 'footway', 'cycleway', 'track', 'service') and q.intersection(property_).length > .5 * q.length
-            paths.append(dict(line=[[round(a, 2), round(b, 2)] for a, b in q.simplify(.15).coords], width=2.4 if cart else WIDTH[r['class']], kind='cart' if cart else 'road'))
+            # Some clubs have walking paths of sand and earth, not concrete.
+            kind = COURSE.get('path_kind', 'cart') if cart else 'road'
+            paths.append(dict(line=[[round(a, 2), round(b, 2)] for a, b in q.simplify(.15).coords], width=2.4 if kind == 'cart' else 1.8 if cart else WIDTH[r['class']], kind=kind))
 if COURSE.get('lots'):  # mapped car parks, laid as side-by-side strips of asphalt
     for r in some(table('lots', 'base', 'infrastructure', ['class', 'geometry', 'source_tags'], REACH + 100)):
         if r['class'] != 'parking' or dict(r['source_tags'] or []).get('parking') == 'multi-storey': continue

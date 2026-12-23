@@ -70,7 +70,7 @@ const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', f
 /** What the long grass is called on this course. */
 const grassNames = (c: Course): void => {
   const links = c.data.look?.region === 'links' || c.data.look?.shore, forest = c.data.look?.forest;
-  SURFACE_NAMES.prairie = links || forest ? 'long grass' : 'prairie grass'; SURFACE_NAMES.waste = links ? 'beach' : forest ? 'bare ground' : 'desert'; SURFACE_NAMES.straw = forest ? 'fallen leaves' : c.data.look?.shore ? 'needles' : 'pine straw';
+  SURFACE_NAMES.prairie = c.data.look?.fescue ? 'fescue' : links || forest ? 'long grass' : 'prairie grass'; SURFACE_NAMES.waste = links ? 'beach' : forest ? 'bare ground' : 'desert'; SURFACE_NAMES.straw = forest ? 'fallen leaves' : c.data.look?.shore ? 'needles' : 'pine straw';
 };
 /** On a links the deep stuff is gorse or fescue. In oak woods the ground is leaves, or rock and dirt. */
 const local = (c: Course, lie: Lie, at: Spot): Lie => c.data.look?.forest ? { ...lie, label: lie.label.replace('Pine straw', 'Fallen leaves').replace('Desert gravel', 'Bare ground') } : c.data.look?.shore ? { ...lie, label: lie.label.replace('Pine straw', 'Cypress needles').replace('Desert gravel', 'Beach sand') } : lie.surface === 'prairie' && c.data.look?.region === 'links' ? { ...lie, label: lie.label.replace(/prairie grass/i, (w) => { const s = c.tall(at.x, at.z) > 0.8 ? 'gorse' : 'fescue'; return w[0] === 'P' ? s[0].toUpperCase() + s.slice(1) : s; }) } : lie;
