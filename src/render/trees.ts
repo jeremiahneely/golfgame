@@ -263,7 +263,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
     for (const t of this.spots) {
       const d = Math.hypot(t.x - eye.x, t.z - eye.z);
       const near = this.near[t.variant]; if (!near) continue;
-      if (!t.far && (full ? full(t) : d < range)) {
+      if (!t.far && (full ? full(t) : d < range * (TREE_SPECS[t.variant].near ?? 1))) {
         const i = counts[t.variant]++;
         near.leaves.setMatrixAt(i, t.matrix); near.bark.setMatrixAt(i, t.matrix);
         const k = 0.8 + 0.4 * t.tint;

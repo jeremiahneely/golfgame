@@ -103,6 +103,7 @@ What passes over it is a deck:
 `species` is a list of lists of ids from `src/course/treeSpecs.ts`. Each surveyed tree names a list by number (0 broadleaf, 1 evergreen, unless `species(x, z, h, r, solid)` in the config picks one) and one of its species is planted.
 The usual lists are `[['elm-a', 'elm-b', 'cottonwood'], ['pine-a', 'pine-b']]`.
 A course that adds its own list of `trees`, as Augusta does, can define `species` to return None, and the lidar search plants none.
+A tree in `trees` may end with the direction it leans in, in radians from +x toward -z. Such a trunk is taken as surveyed and stays where it is, even beside a path. `prairie-dunes.py` plants the 15th's cottonwoods so.
 New species: bake them into their own `public/assets/<set>.json` and `.b64.txt`, add their sizes to `treeSpecs.ts` with `set: '<set>'`, and list the sets the course needs in `treeSets`, such as `['trees', 'pines']`.
 
 ## Tall grass
@@ -126,7 +127,7 @@ A config for a place without USGS data defines its own readers, as `st-andrews.p
 
 ## HOLES
 
-One `dict` a hole, in playing order: `par`, `index` (stroke index), `card` (yardages, longest first), `green` (a point inside it), `tees` (a point inside each, longest first), `line` (the corners between tee and green, `[]` on a par 3) and, if it has one, `name`.
+One `dict` a hole, in playing order: `par`, `index` (stroke index), `card` (yardages, longest first), `green` (a point inside it), `tees` (a point inside each, longest first), `line` (the corners between tee and green, `[]` on a par 3) and, if it has one, `name`. The ball is teed in the middle of each tee, or at the very points in `tees` with `exact=True`.
 Two holes can share a green: give each a point in its own part of it, and pins stay near that point. `flag` (#rrggbb) colours one hole's flag.
 The script prints each hole's length beside the card's; check they agree.
 

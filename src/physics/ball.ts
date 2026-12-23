@@ -441,7 +441,7 @@ export class BallSim {
       const dx = p.x - t.x, dz = p.z - t.z;
       const d = Math.hypot(dx, dz);
       const y = p.y - t.base;
-      if (y < t.canopyTop && d < t.trunkRadius + R) {
+      if (y < (t.trunkTop ?? t.canopyTop) && d < t.trunkRadius + R) {
         const nx = dx / (d + 1e-9), nz = dz / (d + 1e-9);
         const vn = v.x * nx + v.z * nz;
         if (vn < 0) {
@@ -456,7 +456,7 @@ export class BallSim {
       if (y < t.canopyBottom || y > t.canopyTop) continue;
       const half = (t.canopyTop - t.canopyBottom) / 2;
       const k = (y - t.canopyBottom - half) / half;
-      if (d > t.canopyRadius * Math.sqrt(Math.max(0, 1 - k * k))) continue;
+      if ((t.leanX === undefined ? d : Math.hypot(dx - t.leanX, dz - t.leanZ!)) > t.canopyRadius * Math.sqrt(Math.max(0, 1 - k * k))) continue;
       // Roughly one solid contact for every few metres of foliage.
       this.leafDistance -= this.speed * dt;
       if (this.leafDistance > 0) return;

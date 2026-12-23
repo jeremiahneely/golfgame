@@ -50,7 +50,7 @@ Two caged carts pick up balls on every range. `src/course/collecting.ts` finds e
 
 ## Rebuilding assets
 
-A course file lists its holes: par, stroke index, where to find each tee and green, and the line the hole is played on. The fetch script prints each hole's length beside the scorecard's. `npm run assets:trees` grows the trees and dresses them in photographed leaves; tree heights in `tools/bake-trees.mjs` must match `src/course/treeSpecs.ts`. Both tree scripts take a set as their last argument: `high-desert` (the default) or `georgia`, which holds the loblolly pines, magnolia, dogwood, live oak and azaleas of Augusta National. `tools/photo-assets.py` prepares the sky, sand and dry grass; the sky and `src/render/sun.ts` must agree on the sun's position. `node tools/bake-turf.mjs <playwright module> <work dir>` grows the mown and rough turf textures blade by blade. `tools/build-golfer.py` builds the golfer from the npm package `ara3d-data`, and `tools/build-sounds.py` makes the sounds, using the club strikes in `tools/recordings`.
+A course file lists its holes: par, stroke index, where to find each tee and green, and the line the hole is played on. The fetch script prints each hole's length beside the scorecard's. `npm run assets:trees` grows the trees and dresses them in photographed leaves; tree heights in `tools/bake-trees.mjs` must match `src/course/treeSpecs.ts`. Both tree scripts take a set as their last argument: `high-desert` (the default), `cottonwood` (the tall, forked ones at Prairie Dunes, drawn by `tools/cottonwoods.mjs`) or `georgia`, which holds the loblolly pines, magnolia, dogwood, live oak and azaleas of Augusta National. `tools/photo-assets.py` prepares the sky, sand and dry grass; the sky and `src/render/sun.ts` must agree on the sun's position. `node tools/bake-turf.mjs <playwright module> <work dir>` grows the mown and rough turf textures blade by blade. `tools/build-golfer.py` builds the golfer from the npm package `ara3d-data`, and `tools/build-sounds.py` makes the sounds, using the club strikes in `tools/recordings`.
 
 ## Golfer profiles
 
@@ -127,6 +127,8 @@ The map outlines Augusta's tournament practice ground in full. At Dam 9, UNM Nor
 Measured: ground, trees and building heights from USGS lidar of 2018; greens, fairways, tees, bunkers, paths, the range and its five target greens from OpenStreetMap; pars, stroke indexes and yardages from the scorecard. The map numbers no holes, so greens were matched to the card by length and description, and all but the 2nd (158 yards against 170) come within about 5% of it.
 
 The edge between turf and prairie is measured too. The prairie had been burned shortly before the lidar flight, so its echo is nearly black where watered turf is nearly white. `tools/courses/prairie_dunes_survey.py` turns that into the height of the grass, which `fetch_course.py` stores in 2.5 m cells.
+
+The 15th is played through old cottonwoods. Where their trunks stand comes from lidar returns below 10 m, as their crowns lean away from their feet, and matches a photograph from Jeremiah taken from the back tee. The back markers stand left of the middle of that tee, or a trunk would block the line.
 
 Estimated: how tall the grass stands (knee to chest high) and its colours, which stems are plum or sumac thickets, tree species, the look of the clubhouse, pins, lines of play, bunker depth and green speed.
 

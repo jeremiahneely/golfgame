@@ -5,6 +5,10 @@
 export interface TreeSpec { id: string; evergreen: boolean; height: number; trunkRadius: number; canopyBottom: number; canopyRadius: number;
   /** Low and soft all the way down: no trunk to hit, and no needles underneath. */
   shrub?: boolean;
+  /** How far the middle of the crown stands off the foot of a tree that leans, toward +x, and how high its lowest trunk is a single stem worth hitting. */
+  lean?: number; bole?: number;
+  /** Drawn in full from this many times further off than other trees. */
+  near?: number;
   /** File in public/assets that holds the model, `trees` unless it says otherwise. */
   set?: string }
 
@@ -25,6 +29,9 @@ export const TREE_SPECS: readonly TreeSpec[] = [
   { id: 'azalea-pink', evergreen: false, height: 2, trunkRadius: 0.05, canopyBottom: 0, canopyRadius: 1.35, shrub: true, set: 'trees-georgia' },
   { id: 'azalea-magenta', evergreen: false, height: 2, trunkRadius: 0.05, canopyBottom: 0, canopyRadius: 1.35, shrub: true, set: 'trees-georgia' },
   { id: 'azalea-white', evergreen: false, height: 2, trunkRadius: 0.05, canopyBottom: 0, canopyRadius: 1.35, shrub: true, set: 'trees-georgia' },
+  { id: 'cottonwood-fork', evergreen: false, height: 28, trunkRadius: 0.8, canopyBottom: 13.5, canopyRadius: 8.6, lean: 3.1, bole: 3, near: 1.8, set: 'trees-cottonwood' },
+  { id: 'cottonwood-tall', evergreen: false, height: 30, trunkRadius: 0.64, canopyBottom: 17.5, canopyRadius: 6.3, lean: 3.5, bole: 9, near: 1.8, set: 'trees-cottonwood' },
+  { id: 'cottonwood-lean', evergreen: false, height: 27, trunkRadius: 0.56, canopyBottom: 15.5, canopyRadius: 6.1, lean: 4.8, bole: 4, near: 1.8, set: 'trees-cottonwood' },
   { id: 'juniper-a', evergreen: true, height: 3, trunkRadius: 0.1, canopyBottom: 0.2, canopyRadius: 1.8, shrub: true, set: 'trees-juniper' },
   { id: 'juniper-b', evergreen: true, height: 4.2, trunkRadius: 0.12, canopyBottom: 0.2, canopyRadius: 1.7, shrub: true, set: 'trees-juniper' },
   { id: 'juniper-c', evergreen: true, height: 2.2, trunkRadius: 0.08, canopyBottom: 0.2, canopyRadius: 1.6, shrub: true, set: 'trees-juniper' },
