@@ -77,12 +77,16 @@ export interface Look {
   bareEdge?: boolean;
   /** True where oak woods cover the hills: forest to the horizon, and fallen leaves and bare rock in the names of lies. */
   forest?: boolean;
-  /** Autumn colour: turning trees, flowering chamisa, and gold along the Rio Grande. */
+  /** Autumn is early October: cottonwoods and other broadleaf trees turning gold, flowering chamisa, and gold along the Rio Grande. */
   season?: 'autumn';
   /** True during the Albuquerque International Balloon Fiesta, early in October: a clear mid-morning sky, and hot air balloons where they fly from Balloon Fiesta Park. */
   balloons?: boolean;
+  /** True on the high side of the desert: brown soil, juniper and pinon thick on the hills, and dark forest up the mountains. */
+  pinon?: boolean;
   /** Species ids for trees beyond the surveyed ground. */
   farTrees?: string[];
+  /** True where the long grass is golden fescue, with woods, shore and town out to the horizon. */
+  fescue?: boolean;
   /** True where bunkers have upright faces of stacked turf. */
   revetted?: boolean;
 }
