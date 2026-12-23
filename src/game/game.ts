@@ -1710,7 +1710,9 @@ export class Game {
     this.hud.tag(((this.ndc.x + 1) / 2) * innerWidth, ((1 - this.ndc.y) / 2) * innerHeight, visible && tagged && this.ndc.y < 1 - 190 / innerHeight && this.options.help !== 'off' ? (d < 25 ? `${(d / FOOT).toFixed(0)} ft` : `${Math.round(d / YARD)} yd`) : null);
     this.pointTheWay(); if (this.party) this.nameThem();
     const talk = this.party?.link.voice; this.hud.mic(!talk ? null : talk.asking ? 'asking' : talk.mode === 'off' ? 'off' : talk.mode === 'listen' ? 'muted' : talk.talking() ? 'talking' : 'open'); if (talk && talk.mode !== 'off') { const m = cam.matrixWorld.elements; this.party!.voices(this.you, this.state === 'inside', { x: m[0], z: m[2] }, this.options.voices === 'all'); }
-    const e = cam.matrixWorld.elements; if (this.state === 'inside') this.sound.listen(1e6, 1e6, 1, 0); else this.sound.listen(cam.position.x, cam.position.z, e[0], e[2]); this.sound.ambience(this.state === 'inside' ? 0 : this.windMph, this.now, dt); this.hear();
+    const e = cam.matrixWorld.elements; if (this.state === 'inside') this.sound.listen(1e6, 1e6, 1, 0); else this.sound.listen(cam.position.x, cam.position.z, e[0], e[2]); const beach = this.course.data.look?.surf; let shore = 0;
+    if (beach && this.state !== 'inside') { const dx = beach[2] - beach[0], dz = beach[3] - beach[1], den = dx * dx + dz * dz; if (den) { const k = Math.max(0, Math.min(1, ((cam.position.x - beach[0]) * dx + (cam.position.z - beach[1]) * dz) / den)); const d = Math.hypot(cam.position.x - beach[0] - dx * k, cam.position.z - beach[1] - dz * k); shore = 1 / (1 + (d / 45) ** 2); if (d > 240) shore = 0; } }
+    this.sound.ambience(this.state === 'inside' ? 0 : this.windMph, this.now, dt, shore); this.hear();
   }
 
   /** Marks the ball or the next tee while the golfer is on the way to it. */
