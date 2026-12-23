@@ -81,6 +81,8 @@ export interface Look {
   pinon?: boolean;
   /** Species ids for trees beyond the surveyed ground. */
   farTrees?: string[];
+  /** True where the long grass is golden fescue, with woods, shore and town out to the horizon. */
+  fescue?: boolean;
   /** True where bunkers have upright faces of stacked turf. */
   revetted?: boolean;
 }

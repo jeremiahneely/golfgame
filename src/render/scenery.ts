@@ -32,9 +32,9 @@ export function createHorizon(assets: Assets, uniforms: GroundUniforms, course: 
   const h = course.heights;
   const window4 = new Vector4(h.minX + 0.6, h.minZ + 0.6, h.minX + (h.nx - 1) * h.cell - 0.6, h.minZ + (h.nz - 1) * h.cell - 0.6);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, uHeading: { value: course.data.heading / 360 }, uBare: { value: course.data.look?.bareEdge ? 1 : 0 }, uGrassland: { value: course.data.look?.region === 'prairie' ? 1 : 0 }, uPinon: { value: course.data.look?.pinon ? 1 : 0 } });
+    Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, uHeading: { value: course.data.heading / 360 }, uBare: { value: course.data.look?.bareEdge ? 1 : 0 }, uGrassland: { value: course.data.look?.region === 'prairie' ? 1 : 0 }, uCoast: { value: course.data.look?.fescue ? 1 : 0 }, uPinon: { value: course.data.look?.pinon ? 1 : 0 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLie; varying vec4 vLie; varying vec3 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position; vLie = aLie;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; varying vec4 vLie; uniform vec4 uWindow; uniform sampler2D uSky; uniform float uHeading, uBare, uGrassland, uPinon;\n${GROUND_GLSL}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; varying vec4 vLie; uniform vec4 uWindow; uniform sampler2D uSky; uniform float uHeading, uBare, uGrassland, uCoast, uPinon;\n${GROUND_GLSL}`)
       .replace('#include <map_fragment>', /* glsl */`
 vec2 p = vLand.xz;
 if (all(greaterThan(p, uWindow.xy)) && all(lessThan(p, uWindow.zw))) discard;
@@ -71,6 +71,16 @@ if (uForest > 0.5) {
   vec3 oaks = mix(lin(38., 50., 26.), lin(84., 98., 50.), crown) * (0.85 + 0.3 * n1.g);
   vec3 open = mix(mix(lin(112., 124., 66.), lin(150., 146., 94.), n1.b), town, smoothstep(0.45, 0.6, n3.g));
   c = mix(oaks, open, smoothstep(0.52, 0.6, n2.b * 0.55 + n3.r * 0.45) * smoothstep(300.0, 900.0, r) * 0.9);
+}
+if (uCoast > 0.5) {
+  // The end of Long Island: oak and pine woods with fields, houses and beach let into them.
+  float crown = smoothstep(0.3, 0.7, n4.r * 0.6 + texture2D(uNoise, p / 3.7).g * 0.4);
+  vec3 oaks = mix(lin(40., 56., 30.), lin(86., 104., 54.), crown) * (0.85 + 0.3 * n1.g);
+  vec3 open = mix(lin(120., 128., 66.), lin(174., 156., 100.), smoothstep(0.35, 0.65, n1.b * 0.6 + n2.b * 0.4));
+  c = mix(oaks, open, smoothstep(0.56, 0.64, n2.b * 0.55 + n3.r * 0.45) * 0.85);
+  c = mix(c, oaks, smoothstep(0.35, 0.65, vLie.y));
+  c = mix(c, mix(lin(96., 108., 70.), lin(140., 134., 122.), n4.g), smoothstep(0.35, 0.65, vLie.w));
+  c = mix(c, mix(lin(206., 190., 154.), lin(226., 212., 180.), n1.r), smoothstep(0.35, 0.65, vLie.x));
 }
 if (uLinks > 0.5) {
   // Fife: small fields of barley, stubble and grass between hedges, dark woods, and slate roofs in the town.
@@ -128,7 +138,7 @@ else {
 }`);
   };
   const h = course.heights, inside = (x: number, z: number) => x > h.minX && z > h.minZ && x < h.minX + (h.nx - 1) * h.cell && z < h.minZ + (h.nz - 1) * h.cell;
-  const random = rng(5), walls = links ? SANDSTONE : course.data.look?.region === 'prairie' ? BOARDS : STUCCO, q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
+  const random = rng(5), walls = links ? SANDSTONE : course.data.look?.region === 'prairie' || course.data.look?.fescue ? BOARDS : STUCCO, q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
   // A large town is kept in blocks, so that streets out of view cost nothing.
   const blocks = new Map<string, CourseData['town']>(), size = links ? 420 : Infinity;
   for (const b of course.data.town) { const k = `${Math.floor(b[0] / size)},${Math.floor(b[1] / size)}`, l = blocks.get(k); if (l) l.push(b); else blocks.set(k, [b]); }
