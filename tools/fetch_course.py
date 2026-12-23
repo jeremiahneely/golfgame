@@ -213,7 +213,7 @@ holes = []
 for number, h in enumerate(HOLES, 1):
     # One long teeing ground can serve several sets of tees, so a tee on a shared outline stays where the config puts it.
     at = [mapped('tee', t) for t in place(h['tees'])]
-    tees = [shapes['tee'][i]['poly'].centroid if at.count(i) == 1 else shapely.Point(t) for i, t in zip(at, place(h['tees']))]
+    tees = [shapes['tee'][i]['poly'].centroid if at.count(i) == 1 and not h.get('exact') else shapely.Point(t) for i, t in zip(at, place(h['tees']))]
     assert all(property_.contains(t) for t in tees)
     own = mapped('green', place([h['green']])[0])
     holes.append(dict(number=number, par=h['par'], index=h['index'], green=own, tees=[[round(t.x, 2), round(t.y, 2)] for t in tees], line=[[round(a, 1), round(b, 1)] for a, b in place(h['line'])] if h['line'] else [], **{k: h[k] for k in ('name', 'flag') if k in h}))
@@ -337,7 +337,9 @@ for (z, x), h, radius in zip(spots, tall, sizes):
 taken = shapely.union_all([s_['poly'].buffer(1) for k in ('green', 'tee', 'bunker') for s_ in shapes[k]] + [shapely.Polygon(p['outline']) for p in ponds] + [shapely.LineString(p['line']).buffer(p['width'] / 2 + .6) for p in paths if p['width'] != 10]
                           + [shapely.LineString(place(d['line'])).buffer(d['width'] / 2 + 1, cap_style='flat') for d in COURSE.get('decks', [])] + [shapely.Polygon(place(b['outline'])).buffer(1.5) for b in COURSE.get('buildings', [])] + [roofs])
 shapely.prepare(taken)
-for x, z, h, r, kind in COURSE.get('trees', []):
+for x, z, h, r, kind, *turn in COURSE.get('trees', []):
+    # A direction to lean in marks a trunk that was found in the survey, so it stays where it is.
+    if turn: trees.append([round(x, 1), round(z, 1), h, round(r, 1), kind, round(turn[0], 2)]); continue
     if not window.contains(shapely.Point(x, z)) or shapely.contains_xy(taken, x, z): continue
     x, z, r = clear_of_drives(x, z, r); trees.append([round(x, 1), round(z, 1), h, round(r, 1), kind])
 

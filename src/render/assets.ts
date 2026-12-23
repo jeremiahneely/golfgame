@@ -12,7 +12,7 @@ export type TreeKind = 'pine' | 'oak' | 'locust';
 interface TreeMeta { id: string; kind: TreeKind;
   /** For species with leaves of their own: a picture in public/assets, without .webp, a tint, and which bark it wears. */
   leaf?: string; tint?: [number, number, number]; trunk?: 'pine' | 'oak'; barkTint?: [number, number, number];
-  height: number; bark: PartMeta; sprays: Slice; crown: [middle: number, radius: number, half: number] }
+  height: number; bark: PartMeta; sprays: Slice; crown: [middle: number, radius: number, half: number, x?: number, z?: number] }
 export interface TreeModel { id: string; kind: TreeKind; trunk: 'pine' | 'oak';
   /** Its own leaf picture; without one the picture for its kind is used. */
   leaf?: Texture; tint?: [number, number, number]; barkTint?: [number, number, number];
@@ -30,7 +30,7 @@ const url = (name: string) => `./assets/${name}`;
 
 /** Unpacks 16-byte sprays into textured cards shaded as parts of one rounded crown. */
 function foliage(bin: ArrayBuffer, t: TreeMeta): BufferGeometry {
-  const n = t.sprays.length, v = new DataView(bin, t.sprays.offset, n * 16), [middle, radius, half] = t.crown;
+  const n = t.sprays.length, v = new DataView(bin, t.sprays.offset, n * 16), [middle, radius, half, midX = 0, midZ = 0] = t.crown;
   const pos = new Float32Array(n * 12), nor = new Float32Array(n * 12), uv = new Float32Array(n * 8), ao = new Float32Array(n * 4), index = new Uint32Array(n * 6);
   for (let i = 0, o = 0; i < n; i++, o += 16) {
     const c = [0, 2, 4].map((k) => v.getInt16(o + k, true) / 1000), up = [6, 7, 8].map((k) => v.getInt8(o + k) / 127), side = [9, 10, 11].map((k) => v.getInt8(o + k) / 127);
@@ -39,7 +39,7 @@ function foliage(bin: ArrayBuffer, t: TreeMeta): BufferGeometry {
       const x = k === 1 || k === 2 ? 0.5 : -0.5, y = k >= 2 ? 1 : 0, j = i * 4 + k;
       const p = [0, 1, 2].map((a) => c[a] + (side[a] * x + up[a] * (y - 0.4)) * size);
       pos.set(p, j * 3); ao[j] = Math.min(1, shade * (y ? 1.12 : 0.85));
-      let nx = p[0] / radius, ny = ((p[1] - middle) / half) * 0.75 + 0.4, nz = p[2] / radius; const l = Math.hypot(nx, ny, nz) || 1;
+      let nx = (p[0] - midX) / radius, ny = ((p[1] - middle) / half) * 0.75 + 0.4, nz = (p[2] - midZ) / radius; const l = Math.hypot(nx, ny, nz) || 1;
       // Each spray leans its own way, so neighbours never catch the light alike.
       nx = nx / l + up[0] * 0.6 + side[0] * x * 0.9; ny = ny / l + up[1] * 0.45 + side[1] * x * 0.6; nz = nz / l + up[2] * 0.6 + side[2] * x * 0.9; const m = Math.hypot(nx, ny, nz) || 1;
       nor.set([nx / m, ny / m, nz / m], j * 3);

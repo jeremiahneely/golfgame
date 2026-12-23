@@ -275,15 +275,16 @@ export class Course implements World {
     const random = rng(47525);
     const duff = this.fields.duff;
     const lists = (this.data.species ?? DEFAULT_SPECIES).map((ids) => ids.map((id) => { const i = TREE_SPECS.findIndex((s) => s.id === id); if (i < 0) throw new Error(`No tree called ${id} in treeSpecs.ts`); return { s: TREE_SPECS[i], i }; }));
-    for (const [x, z, height, radius, list] of this.data.trees) {
+    for (const [x, z, height, radius, list, turn] of this.data.trees) {
       const kinds = lists[list];
       const { s, i } = kinds[(random() * kinds.length) | 0];
       const scale = height / s.height;
       const spread = Math.max(0.8, Math.min(1.7, radius / (s.canopyRadius * scale)));
       const y = this.height(x, z) - 0.12;
-      this.trees.push({ x, y, z, variant: i, scale, spread, rotation: random() * Math.PI * 2 });
+      const any = random() * Math.PI * 2, rotation = turn ?? any, off = (s.lean ?? 0) * scale * spread;
+      this.trees.push({ x, y, z, variant: i, scale, spread, rotation });
       const r = s.canopyRadius * scale * spread;
-      this.addCollider({ x, z, base: y, trunkRadius: s.shrub ? 0 : s.trunkRadius * scale * spread, canopyBottom: s.canopyBottom * scale, canopyTop: height, canopyRadius: r });
+      this.addCollider({ x, z, base: y, trunkRadius: s.shrub ? 0 : s.trunkRadius * scale * spread, canopyBottom: s.canopyBottom * scale, canopyTop: height, canopyRadius: r, ...(s.lean ? { trunkTop: s.bole! * scale, leanX: Math.cos(rotation) * off, leanZ: -Math.sin(rotation) * off } : {}) });
       if (!s.evergreen || s.shrub) continue;
       const reach = Math.ceil((r * 1.15) / duff.cell);
       const cx = Math.round((x - duff.minX) / duff.cell), cz = Math.round((z - duff.minZ) / duff.cell);
@@ -298,7 +299,7 @@ export class Course implements World {
   }
 
   private addCollider(c: TreeCollider): void {
-    const r = c.canopyRadius + 0.1;
+    const r = c.canopyRadius + 0.1 + Math.hypot(c.leanX ?? 0, c.leanZ ?? 0);
     for (let ix = Math.floor((c.x - r) / BUCKET); ix <= Math.floor((c.x + r) / BUCKET); ix++) {
       for (let iz = Math.floor((c.z - r) / BUCKET); iz <= Math.floor((c.z + r) / BUCKET); iz++) {
         const k = ix * 4096 + iz;

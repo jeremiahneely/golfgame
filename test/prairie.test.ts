@@ -28,5 +28,17 @@ describe.skipIf(!COURSES.includes('prairie-dunes'))('tall prairie grass', () => 
   it('leaves greens, fairways, tees and paths clear', () => {
     for (const s of ['green', 'fairway', 'tee', 'path'] as const) for (const p of spots(s, 60)) expect(course.tall(p.x, p.z), s).toBeLessThan(0.3);
   });
+  it('lets a tee shot through the cottonwoods on the 15th from every tee', () => {
+    course.play(15); const g = course.greenCentre, hit: string[] = [];
+    for (const t of course.hole.tees) for (const off of [-3, -2, -1, 0, 1, 2, 3]) {
+      const far = Math.hypot(t.x - g.x, t.z - g.z) / 0.9144, club = CLUBS.find((c) => c.id === (far > 185 ? '4i' : far > 170 ? '5i' : far > 155 ? '6i' : far > 140 ? '7i' : '8i')) ?? CLUBS.find((c) => c.id === '5i')!;
+      const { vel, spin } = launchConditions({ player: SCRATCH, club, type: SHOT_TYPES[0], lie: judgeLie('tee', 0, () => 0.5), aim: (Math.atan2(g.x - t.x, t.z - g.z) * 180) / Math.PI + off, power: 1, shape: 0, shapeOffset: 0, slopeAlong: 0, slopeAcross: 0 }, PERFECT);
+      const sim = new BallSim(course, cond); sim.onEvent = (e) => { if (e.kind === 'tree') hit.push(`${t.id} ${club.id} ${off} at ${Math.round(Math.hypot(sim.pos.x - t.x, sim.pos.z - t.z))} m, ${Math.round(sim.pos.y - course.height(sim.pos.x, sim.pos.z))} m up`); };
+      sim.place(t.x, t.z); sim.launch(vel, spin, false); runToRest(sim);
+    }
+    expect(hit).toEqual([]);
+    // It is still a chute: a wild one finds the trees.
+    expect(course.treesNear(course.hole.tees[0].x - 28, course.hole.tees[0].z - 12).length).toBeGreaterThan(0);
+  });
   it('grows only where a course has it', () => { expect(loadCourse('dam9').prairie).toBeNull(); });
 });
