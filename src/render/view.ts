@@ -1,0 +1,42 @@
+import type { Object3D, PerspectiveCamera, Scene, Texture, WebGLRenderer } from 'three';
+import type { Bar } from '../course/bars';
+import type { Debris } from './debris';
+import type { Settings } from './graphics';
+import type { PracticeGround } from './practice';
+import type { AimGuide, BallView, SlopeBeads, Tracer } from './props';
+import type { Room } from './room';
+
+export type Backend = 'webgl' | 'webgpu';
+/** The calls that a picture drawn ahead of the scene makes. Both renderers answer them alike. */
+export type Painter = Pick<WebGLRenderer, 'getRenderTarget' | 'setRenderTarget' | 'getClearColor' | 'setClearColor' | 'getClearAlpha' | 'setClearAlpha' | 'clear' | 'render' | 'autoClear'> & { shadowMap: { enabled: boolean; needsUpdate?: boolean } };
+
+/** What the game asks of whatever draws it. It never learns which renderer that is. */
+export interface View {
+  readonly backend: Backend;
+  readonly scene: Scene; readonly camera: PerspectiveCamera;
+  readonly ball: BallView; readonly tracer: Tracer; readonly guide: AimGuide; readonly beads: SlopeBeads; readonly practice: PracticeGround; readonly debris: Debris;
+  readonly water: { splash(x: number, z: number, time: number): void };
+  time: number;
+  /** Tells which of the moving things are standing still in one shape. */
+  parked: (o: Object3D) => boolean;
+  /** Draws anything that has a picture of its own to make before the scene. */
+  before: ((r: Painter) => void) | null;
+  /** Double vision, from 0 for none to 1. */
+  set double(k: number); set grid(v: number);
+  /** Adds something that moves. `size` is the width in metres its shadow map covers, centred `lift` above its origin. */
+  addActor(o: Object3D, size: number, lift: number): void;
+  /** Lets something that joins the scene later read the golfer's and the cart's shadows. */
+  join(o: Object3D): void;
+  /** Call once every actor is in. Settles when the first frame can be drawn without a stop. */
+  actorsReady(): void | Promise<void>;
+  /** Light for the inside of a room, from a small lit stage. */
+  roomLight(stage: Scene): { texture: Texture; dispose(): void };
+  goIn(r: Room | null, who: Object3D): void; lookOut(r: Room, bar: Bar): void;
+  movePin(): void; relight(): void;
+  apply(next: Settings): void; focus(distance: number | null, blur?: number): void;
+  resize(width: number, height: number): void; scaleResolution(k: number): void;
+  render(dt: number, wind: { windX: number; windZ: number }): void;
+  dispose(): void;
+  /** Work done for the last frame, where the renderer counts it. */
+  stats(): { calls: number; triangles: number; geometries: number; textures: number; bytes?: number };
+}

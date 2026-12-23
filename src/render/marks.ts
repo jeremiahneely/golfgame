@@ -1,8 +1,9 @@
 import {
   CustomBlending, DynamicDrawUsage, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, LinearFilter, Mesh, OneFactor, RGBAFormat,
-  OrthographicCamera, Scene, ShaderMaterial, Vector4, WebGLRenderTarget, type IUniform, type WebGLRenderer,
+  OrthographicCamera, Scene, ShaderMaterial, Vector4, WebGLRenderTarget, type IUniform,
 } from 'three';
 import { SHAPE, type Mark, type Wear } from '../course/wear';
+import type { Painter } from './view';
 
 /** Two square windows on the ground, side by side in one texture: a sharp one by the player's feet and a wide one round it. */
 const NEAR = 11, FAR = 72, MOST = 7000;
@@ -26,16 +27,16 @@ vec2 marksTilt(vec2 p, float e) {
 /** Draws divots, craters, footprints and wheel tracks from above into a texture that the ground and the grass read. */
 export class Marks {
   readonly uniforms: Record<string, IUniform>;
-  private readonly target: WebGLRenderTarget;
-  private readonly scene = new Scene();
-  private readonly camera = new OrthographicCamera();
-  private readonly geometry = new InstancedBufferGeometry();
-  private readonly place: InstancedBufferAttribute; private readonly size: InstancedBufferAttribute; private readonly tone: InstancedBufferAttribute;
-  private readonly window = { value: new Vector4() };
-  private version = -1;
-  private readonly seen: Mark[] = [];
+  protected readonly target: WebGLRenderTarget;
+  protected readonly scene = new Scene();
+  protected readonly camera = new OrthographicCamera();
+  protected readonly geometry = new InstancedBufferGeometry();
+  protected readonly place: InstancedBufferAttribute; protected readonly size: InstancedBufferAttribute; protected readonly tone: InstancedBufferAttribute;
+  protected readonly window = { value: new Vector4() };
+  protected version = -1;
+  protected readonly seen: Mark[] = [];
 
-  constructor(private readonly wear: Wear, private readonly pixels: number) {
+  constructor(protected readonly wear: Wear, protected readonly pixels: number) {
     this.target = new WebGLRenderTarget(pixels * 2, pixels, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
     this.uniforms = { uMarks: { value: this.target.texture }, uMarksAt: { value: new Vector4(1e6, 1e6, 1e6, 1e6) } };
     const g = this.geometry; g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -91,7 +92,7 @@ void main() {
   }
 
   /** Follows the eye, drawing again only when it has moved on or something has been marked. */
-  update(r: WebGLRenderer, x: number, z: number, aheadX: number, aheadZ: number): void {
+  update(r: Painter, x: number, z: number, aheadX: number, aheadZ: number): void {
     const at = this.uniforms.uMarksAt.value as Vector4, nx = x + aheadX * NEAR * 0.3, nz = z + aheadZ * NEAR * 0.3, fx = x + aheadX * FAR * 0.3, fz = z + aheadZ * FAR * 0.3;
     const near = Math.max(Math.abs(nx - at.x), Math.abs(nz - at.y)) > 1, far = Math.max(Math.abs(fx - at.z), Math.abs(fz - at.w)) > 7, changed = this.version !== this.wear.version;
     if (!near && !far && !changed) return;
@@ -105,7 +106,8 @@ void main() {
     this.target.scissorTest = false; r.setRenderTarget(target); r.autoClear = clear; r.setClearAlpha(alpha);
   }
 
-  private draw(r: WebGLRenderer, x: number, z: number, span: number, left: number): void {
+  /** Sets out the marks in one window. */
+  protected fill(x: number, z: number, span: number): void {
     this.seen.length = 0; const all = this.wear.near(x, z, span / 2 + 0.5, this.seen), n = Math.min(all.length, MOST), small = (span / this.pixels) * 0.5, { place, size, tone } = this;
     for (let i = 0; i < n; i++) {
       // Newest first when there are too many. Marks finer than the wide window's pixels are widened and lightened to match.
@@ -114,6 +116,9 @@ void main() {
     }
     for (const a of [place, size, tone]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; }
     this.geometry.instanceCount = n; this.window.value.set(x, z, 1 / span, 0);
+  }
+  protected draw(r: Painter, x: number, z: number, span: number, left: number): void {
+    this.fill(x, z, span);
     const t = this.target; t.viewport.set(left, 0, this.pixels, this.pixels); t.scissor.set(left, 0, this.pixels, this.pixels); t.scissorTest = true;
     r.setRenderTarget(t); r.clear(true, false, false); r.render(this.scene, this.camera);
   }

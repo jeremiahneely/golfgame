@@ -14,7 +14,7 @@ import { QUALITIES, detect, loadGraphics, saveGraphics, type Quality } from './r
 const query = new URLSearchParams(location.search), asked = query.get('q') as Quality | null, course = CARDS.find((c) => c.id === query.get('course'));
 const graphics = loadGraphics(), options = loadOptions();
 if (asked && QUALITIES.includes(asked)) graphics.preset = asked;
-const display: Display = { graphics, auto: detect(), fps: 0, apply: () => saveGraphics(graphics) };
+const display: Display = { graphics, auto: detect(), fps: 0, drawn: null, apply: () => saveGraphics(graphics) };
 
 const engine = () => import('./main');
 // The game's files are large. They wait for the small pictures of the earth, so the globe is not stuck behind them.

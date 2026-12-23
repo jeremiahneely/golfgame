@@ -2,7 +2,7 @@ import type { Course } from '../course/course';
 import type { Mark } from '../course/wear';
 import type { ShotType, Club, Lie } from '../physics/shot';
 import type { SurfaceId } from '../physics/types';
-import type { WorldView } from '../render/world';
+import type { View as WorldView } from '../render/view';
 
 type Spot = { x: number; y: number; z: number };
 const LOOSE: readonly SurfaceId[] = ['sand', 'waste'], TURF: readonly SurfaceId[] = ['tee', 'fairway', 'fringe', 'rough', 'native', 'prairie', 'straw'];

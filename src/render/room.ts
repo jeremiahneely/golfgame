@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, BufferAttribute, Color, CylinderGeometry, DepthTexture, DirectionalLight, DoubleSide, FloatType, Group, HalfFloatType, HemisphereLight, LatheGeometry, LinearFilter, LoadingManager, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, PMREMGenerator,
-  PointLight, RepeatWrapping, SRGBColorSpace, Scene, SphereGeometry, TextureLoader, TorusGeometry, Vector2, WebGLRenderTarget, type BufferGeometry, type Object3D, type Texture, type WebGLRenderer,
+  BoxGeometry, BufferAttribute, Color, CylinderGeometry, DepthTexture, DirectionalLight, DoubleSide, FloatType, Group, HalfFloatType, HemisphereLight, LatheGeometry, LinearFilter, LoadingManager, Mesh, MeshBasicMaterial, MeshStandardMaterial, PerspectiveCamera, PlaneGeometry,
+  PointLight, RepeatWrapping, SRGBColorSpace, Scene, SphereGeometry, TextureLoader, TorusGeometry, Vector2, WebGLRenderTarget, type BufferGeometry, type Object3D, type Texture,
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -10,6 +10,7 @@ import { Kit } from '../courses/kit';
 import { ITEMS } from '../physics/refreshment';
 import { chalk, panel } from './bars';
 import { serve, serving } from './serving';
+import type { Painter, View } from './view';
 
 /** Half the room's width and depth, and its height, in metres. The door is in the middle of the wall at +z and the bar runs along the other end. */
 export const ROOM = { x: 5.5, z: 4, high: 3.2 };
@@ -48,14 +49,14 @@ export class Room {
   ready = false;
   private readonly light = new DirectionalLight(0xfff0d8, 5.5);
   private readonly textures: Texture[] = [];
-  private readonly env: WebGLRenderTarget;
+  private readonly env: { texture: Texture; dispose(): void };
   private readonly lamps: PointLight[] = [];
   /** Things put down on the counter, and when each is picked up. */
   private readonly served: { group: Group; until: number }[] = []; private now = 0;
 
-  constructor(renderer: WebGLRenderer, course: string, bar: Bar, house: House) {
+  constructor(light: View['roomLight'], course: string, bar: Bar, house: House) {
     const { decor: d } = house, s = this.scene, waits = new LoadingManager(() => { this.ready = true; }), loader = new TextureLoader(waits), picture = (name: string, colour: boolean, repeat = true) => { const t = loader.load(name.includes('/') ? `./${name}` : `./assets/${name}.webp`); if (repeat) t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = 4; if (colour) t.colorSpace = SRGBColorSpace; this.textures.push(t); return t; };
-    const pmrem = new PMREMGenerator(renderer), stage = new RoomEnvironment(); this.env = pmrem.fromScene(stage, 0.04); stage.dispose(); pmrem.dispose(); s.environment = this.env.texture; s.environmentIntensity = 0.62; s.background = new Color('#0b0a09');
+    const stage = new RoomEnvironment(); this.env = light(stage); stage.dispose(); s.environment = this.env.texture; s.environmentIntensity = 0.62; s.background = new Color('#0b0a09');
     const tiled = house.decor.beams, boards = picture(tiled ? 'room-tiles' : 'room-boards', true), grain = picture('room-grain', true), paint = (o: ConstructorParameters<typeof MeshStandardMaterial>[0]) => new MeshStandardMaterial({ vertexColors: true, ...o });
     const materials: Record<Stuff, MeshStandardMaterial> = {
       floor: paint({ map: boards, roughness: tiled ? 0.62 : 0.5, ...(tiled ? { normalMap: picture('room-tiles-normal', false) } : { bumpMap: boards, bumpScale: 0.5 }) }), wood: paint({ map: grain, roughness: 0.42 }),
@@ -135,7 +136,7 @@ export class Room {
   }
 
   /** Takes the picture the windows show, from just outside the door. */
-  lookOut(renderer: WebGLRenderer, scene: Scene, bar: Bar, hide: Object3D[]): void {
+  lookOut(renderer: Painter, scene: Scene, bar: Bar, hide: Object3D[]): void {
     const cam = new PerspectiveCamera(78, 2, 0.1, 60000), was = renderer.getRenderTarget(), seen = hide.map((o) => o.visible); cam.layers.enable(1); cam.position.set(bar.x + bar.out[0] * 3, bar.y + 1.75, bar.z + bar.out[1] * 3); cam.lookAt(bar.x + bar.out[0] * 40, bar.y + 1.4, bar.z + bar.out[1] * 40); cam.updateMatrixWorld();
     hide.forEach((o) => { o.visible = false; }); renderer.setRenderTarget(this.outside); renderer.render(scene, cam); renderer.setRenderTarget(was); hide.forEach((o, i) => { o.visible = seen[i]; });
   }

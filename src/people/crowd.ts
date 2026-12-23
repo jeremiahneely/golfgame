@@ -1,10 +1,11 @@
 import {
   Color, CustomBlending, DataTexture, DynamicDrawUsage, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, MeshStandardMaterial, NearestFilter, NoBlending, PlaneGeometry, Quaternion, RedFormat, RGBAFormat,
-  Scene, ShaderMaterial, SphereGeometry, SrcColorFactor, UnsignedByteType, Vector3, WebGLRenderTarget, ZeroFactor, OrthographicCamera, type BufferGeometry, type WebGLRenderer, DoubleSide,
+  Scene, ShaderMaterial, SphereGeometry, SrcColorFactor, UnsignedByteType, Vector3, WebGLRenderTarget, ZeroFactor, OrthographicCamera, type BufferGeometry, DoubleSide,
 } from 'three';
 import type { Body, GolferAssets } from '../actors/body';
 import { BUILD, bareArm, flesh } from '../actors/wardrobe';
 import { BALL_RADIUS } from '../physics/types';
+import type { Painter } from '../render/view';
 import { PART, lowFigure } from './figure';
 import type { Look } from './look';
 import type { Poses } from './poses';
@@ -90,7 +91,7 @@ export class Crowd {
     for (let i = 0; i < n; i++) { const b = list[i], k = Math.max(1, Math.hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z) * 0.024); this.balls.setMatrixAt(i, M.compose(P.set(b.x, b.y, b.z), Q.identity(), S.setScalar(Math.min(6, k)))); } this.balls.instanceMatrix.needsUpdate = true;
   }
   /** Draws the shadows' picture. Call it before the scene is drawn. */
-  draw(r: WebGLRenderer): void {
+  draw(r: Painter): void {
     if (!this.count || !this.group.visible) return;
     const was = r.getRenderTarget(), color = r.getClearColor(new Color()), alpha = r.getClearAlpha(), bake = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false;
     r.setRenderTarget(this.tiles); r.setClearColor(0x000000, 0); r.clear(); r.render(this.dark, this.flat); r.setRenderTarget(was); r.setClearColor(color, alpha); r.shadowMap.needsUpdate = bake;

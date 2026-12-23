@@ -11,7 +11,7 @@ import { lookFor } from '../people/look';
 import { BallSim } from '../physics/ball';
 import { CLUBS, PUTTER } from '../physics/shot';
 import { BALL_RADIUS, FOOT, YARD, rng, type V3 } from '../physics/types';
-import type { WorldView } from '../render/world';
+import type { View as WorldView } from '../render/view';
 import { Broadcast, leaderboard, score, type Lower } from './broadcast';
 import { CLASSIC, eventOf, type TourEvent } from './events';
 import { layOut, type Fan, type Ground } from './gallery';

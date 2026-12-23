@@ -9,7 +9,7 @@ import { CLUBS, PUTTER, SETUP_RANGE, judgeLie, riskOf, typeBy, type Execution, t
 import { WORST_BALL, WORST_FRIEND, add, healed, hurt, left, level, nameOf, piled, severity, worsened, type Injury } from '../physics/injury';
 import { playerBy } from '../physics/player';
 import { BALL_RADIUS, FOOT, YARD, airDensity, rng, type Conditions, type SurfaceId } from '../physics/types';
-import type { WorldView } from '../render/world';
+import type { View as WorldView } from '../render/view';
 import type { Sound } from './audio';
 import { Caddie, type Decision, type Spot } from './caddie';
 import { CameraRig } from './camera';
@@ -916,7 +916,7 @@ export class Game {
   private through(then: () => void): void { if (this.door) return; this.fare.close(); this.hud.find(null); this.sound.latch(); this.hud.fade(true); this.door = { at: this.now + 0.3, then, light: 0, last: 0 }; }
   private goInside(b: Bar): void {
     this.through(() => {
-      this.room ??= new Room(this.view.renderer, this.course.data.id, b, houseOf(this.course.data.id)!); this.view.lookOut(this.room, b); this.view.goIn(this.room, this.golfer.group); this.view.beads.mesh.visible = false; this.view.grid = 0;
+      this.room ??= new Room((stage) => this.view.roomLight(stage), this.course.data.id, b, houseOf(this.course.data.id)!); this.view.lookOut(this.room, b); this.view.goIn(this.room, this.golfer.group); this.view.beads.mesh.visible = false; this.view.grid = 0;
       this.inside = b; this.state = 'inside'; this.visit.club = null; this.visit.enter(); this.hud.show('walk'); this.hud.swipe(false); this.hud.hideToast(); this.hud.chrome(true); this.hud.mark(0, 0, null); this.lookX = this.lookY = 0; this.sound.engine(null);
     });
   }

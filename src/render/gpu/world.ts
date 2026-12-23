@@ -1,0 +1,162 @@
+import { FogExp2, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, type Material, type Object3D, type Texture } from 'three';
+import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
+import type { Bar } from '../../course/bars';
+import type { Course } from '../../course/course';
+import type { Pin } from '../../course/data';
+import type { Hole } from '../../course/hole';
+import type { Assets } from '../assets';
+import { Balloons } from '../balloons';
+import { createBars } from '../bars';
+import { createBuildings } from '../buildings';
+import { createCliffs } from '../cliffs';
+import { Debris } from '../debris';
+import type { Settings } from '../graphics';
+import { groundUniforms, type GroundUniforms } from '../ground';
+import { MiniGolfView } from '../minigolf';
+import { PracticeGround } from '../practice';
+import { AimGuide, BallView, Flag, SlopeBeads, Tracer, teeMarkers } from '../props';
+import { createReeds } from '../reeds';
+import type { Room } from '../room';
+import { createHorizon, createTown } from '../scenery';
+import { Scrub } from '../scrub';
+import { HAZE, HAZE_DENSITY, SUN_COLOR, sunDirection } from '../sun';
+import { Terrain } from '../terrain';
+import type { Painter, View } from '../view';
+import { Film } from './film';
+import { groundNodes, terrainMaterial, treeShade, type GroundNodes } from './ground';
+import { GpuMarks } from './marks';
+import { dress } from './ports';
+import { airFog, createSky, skyLight } from './sky';
+import { Sunlight } from './sunlight';
+import { builtinAOContext, builtinShadowContext, context, positionWorld } from './tsl';
+
+/** Sunlight against skylight. The sun is a good deal stronger than in the WebGL picture, which is what makes shade look like shade. */
+const SUN = 8.6, SKY = 0.82;
+
+/** The same course as render/world.ts, drawn with WebGPU. Built only when the player asks for it, from a file of its own. */
+export class GpuWorldView implements View {
+  readonly backend = 'webgpu';
+  readonly scene = new Scene(); readonly camera = new PerspectiveCamera(50, 1, 0.06, 60000);
+  private readonly flag = new Flag(); private readonly others: Flag[];
+  private readonly terrain: Terrain;
+  readonly ball: BallView; readonly tracer = new Tracer(); readonly guide: AimGuide; readonly beads: SlopeBeads; readonly practice: PracticeGround; readonly debris: Debris;
+  readonly water = { splash: (_x: number, _z: number, _time: number): void => {} };
+  private readonly marks: GpuMarks; private readonly mini: MiniGolfView | null; private readonly scrub: Scrub; private readonly balloons: Balloons | null;
+  private readonly actors: Object3D[] = [];
+  private readonly uniforms: GroundUniforms; private readonly ground: GroundNodes; private readonly sun: Vector3; private readonly sunlight: Sunlight; readonly post: Film;
+  private readonly pictures: Texture[] = [];
+  private scale = 1; private readonly reedTime = { value: 0 }; time = 0;
+  private readonly last = new Vector3(1e9, 0, 0);
+  /** Called if the graphics device goes away. */
+  lost: () => void = () => {};
+
+  /** Starts the device before building anything, so that a browser without a working one costs no more than the attempt. */
+  static async open(canvas: HTMLCanvasElement, course: Course, assets: Assets, settings: Settings): Promise<GpuWorldView> {
+    const r = new WebGPURenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', reversedDepthBuffer: true, forceWebGL: false });
+    await r.init();
+    // Three quietly falls back to a WebGL of its own. This game has a better one.
+    if (!(r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) { r.dispose(); throw new Error('no WebGPU device'); }
+    return new GpuWorldView(r, course, assets, settings);
+  }
+
+  private constructor(readonly renderer: WebGPURenderer, private readonly course: Course, private readonly assets: Assets, private settings: Settings) {
+    const r = renderer, q = settings;
+    r.onDeviceLost = (info: { message: string }) => { console.warn(`The WebGPU device was lost: ${info.message}`); this.lost(); };
+    r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false;
+    r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
+    this.post = new Film(r, 4, q.occlusion);
+    this.sun = sunDirection(course.data);
+    const sky = createSky(assets.tex.sky, course.data, this.sun); this.scene.environment = skyLight(r, sky); this.scene.environmentIntensity = SKY; this.scene.add(sky.mesh);
+    // Shared scenery asks for the haze's colour; the air itself is worked out in sky.ts.
+    this.scene.fog = new FogExp2(HAZE.getHex(), HAZE_DENSITY); this.scene.fog.color.copy(HAZE); (this.scene as { fogNode?: unknown }).fogNode = airFog(this.sun, course.height(course.pin.x, course.pin.z));
+
+    this.uniforms = groundUniforms(course, this.sun); this.marks = new GpuMarks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms); this.ground = groundNodes(this.uniforms);
+    this.sunlight = new Sunlight(this.scene, this.sun, SUN_COLOR, SUN, q.shadow / 2, q.actor, q.compact ? 6 : 9, treeShade(this.ground)); if (course.data.look?.balloons) this.sunlight.cloud.value = 0;
+    const near = this.post.shadeAt(positionWorld).toVar('nearShade'); r.contextNode = context({ ...builtinAOContext(near.x).value, ...builtinShadowContext(near.y, this.sunlight.light).value });
+
+    this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag()); this.debris = new Debris(course, 700);
+    const soil = terrainMaterial(assets, course, this.uniforms, this.ground, q.compact ? 512 : 1024); this.pictures.push(...soil.pictures);
+    this.terrain = new Terrain(course, soil.material as never, q.terrain); this.scene.add(this.terrain.group);
+    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course, assets), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
+    this.ball = new BallView(course, this.sun); this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
+    this.scene.add(this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
+    this.scrub = new Scrub(course, q.treeRange);
+    this.balloons = course.data.look?.balloons ? new Balloons(course, assets.course.horizon, this.sun, q.compact ? 220 : 340) : null; if (this.balloons) this.scene.add(this.balloons.group);
+    this.scene.add(this.practice.group, this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
+    this.mini = course.mini && new MiniGolfView(course.mini); if (this.mini) this.scene.add(this.mini.group);
+    this.camera.layers.enable(1); this.guide.group.visible = false; this.beads.mesh.visible = false; this.movePin();
+  }
+  /** Seconds since the course opened, for anything that moves by itself. */
+  private readonly time_ = { value: 0 };
+
+  addActor(o: Object3D, size: number, lift: number): void { this.scene.add(o); this.actors.push(o); this.sunlight.add(o, size, lift); }
+  parked: (o: Object3D) => boolean = () => false;
+  before: ((r: Painter) => void) | null = null;
+  join(): void {}
+  async actorsReady(): Promise<void> {
+    // Building every shader ahead of time saves a stop at the first sight of each thing.
+    const r = this.renderer; r.setRenderTarget(this.post.target); try { await r.compileAsync(this.scene, this.camera); } finally { r.setRenderTarget(null); }
+  }
+  roomLight(stage: Scene): { texture: Texture; dispose(): void } { const p = new PMREMGenerator(this.renderer), t = p.fromScene(stage, 0.04); p.dispose(); return t; }
+
+  private room: Room | null = null;
+  goIn(r: Room | null, who: Object3D): void { const was = this.room; this.room = r; if (r === was) return; (r ? r.scene : this.scene).add(who); this.sunlight.indoors(who, !!r); this.relight(); }
+  lookOut(r: Room, bar: Bar): void { r.lookOut(this.renderer as unknown as Painter, this.scene, bar, [...this.actors, this.guide.group, this.beads.mesh, this.tracer.mesh]); }
+
+  movePin(): void {
+    const c = this.course, range = rangeFlags(c), colour = (h: Hole, pin: Pin) => { const i = range.indexOf(h); return i < 0 ? h.flag ?? c.data.look?.flags?.[pin.id === 'front' ? 0 : pin.id === 'middle' ? 1 : 2] : c.data.practice.range!.targets[i].green !== undefined ? undefined : FLAGS[i % FLAGS.length]; };
+    this.flag.place(c, c.pin, colour(c.hole, c.pin)); this.beads.place(); this.practice.setPin(c.pin);
+    const rest = [...c.holes, ...range].filter((h) => Math.hypot(h.centre.x - c.hole.centre.x, h.centre.z - c.hole.centre.z) > 4);
+    this.others.forEach((f, i) => { f.group.visible = i < rest.length; if (rest[i]) { const pin = rest[i].pins[1] ?? rest[i].pins[0]; f.place(c, pin, colour(rest[i], pin)); } });
+    this.uniforms.uPin.value.set(c.pin.x, c.pin.z); this.relight();
+  }
+  relight(): void { this.sunlight.stale(); }
+
+  apply(next: Settings): void {
+    const was = this.settings; this.settings = next; this.renderer.setPixelRatio(Math.min(devicePixelRatio, next.canvas));
+    if (next.occlusion !== was.occlusion) this.post.occlusion = next.occlusion;
+    if (next.shadow !== was.shadow || next.actor !== was.actor) this.sunlight.resize(next.shadow / 2, next.actor);
+    if (next.terrain !== was.terrain) this.terrain.detail(next.terrain);
+    this.scrub.range = next.treeRange; this.last.set(1e9, 0, 0);
+  }
+  focus(distance: number | null, blur = 0.012): void {
+    const l = this.post.lens; if (distance === null || !this.settings.lens) { l.y = Math.max(0, l.y - 0.0008); return; }
+    l.x = l.y ? l.x + (distance - l.x) * 0.15 : distance; l.y = Math.min(blur, l.y + 0.0008);
+  }
+  dispose(): void {
+    this.lost = () => {}; const seen = new Set<Material>();
+    this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) seen.add(m); } }); for (const m of seen) m.dispose();
+    for (const t of [...this.pictures, ...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {})]) t.dispose();
+    this.scene.environment?.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.post.dispose(); this.renderer.dispose();
+  }
+  set double(k: number) { this.post.double = k; }
+  set grid(v: number) { this.uniforms.uGrid.value = v; }
+
+  resize(width: number, height: number): void {
+    this.renderer.setSize(width, height, false); const k = Math.min(devicePixelRatio, this.settings.pixelRatio) * this.scale; this.post.resize(width * k, height * k);
+    this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
+  }
+  scaleResolution(k: number): void { this.scale = k; }
+  stats(): ReturnType<View['stats']> { const { render: i, memory: m } = this.renderer.info as unknown as { render: { drawCalls: number; triangles: number }; memory: { geometries: number; textures: number; total: number } }; return { calls: i.drawCalls, triangles: i.triangles, geometries: m.geometries, textures: m.textures, bytes: m.total }; }
+  /** Settles once the graphics card has done everything asked of it. */
+  finished(): Promise<void> { return (this.renderer.backend as unknown as { device: GPUDevice }).device.queue.onSubmittedWorkDone(); }
+
+  render(dt: number, wind: { windX: number; windZ: number }): void {
+    const cam = this.camera, r = this.renderer; r.info.reset();
+    this.time += dt; this.reedTime.value = this.time_.value = this.uniforms.uSeaTime.value = this.time; cam.updateMatrixWorld();
+    if (this.room) { this.room.update(dt); this.post.render(this.room.scene, cam, cam.getWorldDirection(AHEAD).negate(), this.time); return; }
+    const pixel = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, r.domElement.clientHeight);
+    this.flag.update(this.time, wind.windX, wind.windZ, cam.position, pixel); if (this.beads.mesh.visible) this.beads.update(this.time);
+    for (const f of this.others) f.update(this.time, wind.windX, wind.windZ, cam.position, pixel);
+    this.terrain.update(cam, cam.position.distanceToSquared(this.last) > 400); this.last.copy(cam.position);
+    const ahead = cam.getWorldDirection(AHEAD), flat = Math.hypot(ahead.x, ahead.z) || 1; this.marks.follow(r, cam.position.x, cam.position.z, ahead.x / flat, ahead.z / flat);
+    this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position); this.balloons?.update(cam.position, this.time);
+    this.sunlight.drift.value.set(this.time * 3.1, this.time * 1.4);
+    this.sunlight.update(cam.position, ahead, this.course.height(cam.position.x, cam.position.z), this.parked, () => {});
+    this.before?.(r as unknown as Painter);
+    this.post.render(this.scene, cam, this.sun, this.time);
+  }
+}
+const AHEAD = new Vector3();
+const FLAGS = ['#c92f25', '#f2efe2', '#2456a8', '#f2c81a', '#1d1e22', '#e8762c'];
+const rangeFlags = (c: Course): readonly Hole[] => c.areas.find((a) => a.kind === 'range')?.holes ?? [];

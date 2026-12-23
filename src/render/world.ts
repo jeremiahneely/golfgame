@@ -1,5 +1,5 @@
 import {
-  DirectionalLight, NoToneMapping, FogExp2, PCFShadowMap, PerspectiveCamera, LinearSRGBColorSpace, Scene, Vector3, WebGLRenderTarget, WebGLRenderer, Mesh, type Material,
+  DirectionalLight, NoToneMapping, FogExp2, PCFShadowMap, PerspectiveCamera, PMREMGenerator, LinearSRGBColorSpace, Scene, Vector3, WebGLRenderTarget, WebGLRenderer, Mesh, type Material, type Texture,
 } from 'three';
 import type { Bar } from '../course/bars';
 import type { Course } from '../course/course';
@@ -32,13 +32,15 @@ import { createSky, rippleNormals, skyEnvironment } from './sky';
 import { HAZE, HAZE_DENSITY, SUN_COLOR, SUN_INTENSITY, sunDirection } from './sun';
 import { Terrain } from './terrain';
 import { Trees } from './trees';
+import type { View } from './view';
 import { Water } from './water';
 
 /** Half the width in metres of the ground the shadow map covers. */
 const SHADOW = 115;
 
-/** Owns the scene. Knows nothing about the rules of golf. */
-export class WorldView {
+/** Owns the scene and draws it with WebGL. Knows nothing about the rules of golf. gpu/world.ts does the same with WebGPU. */
+export class WorldView implements View {
+  readonly backend = 'webgl';
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(50, 1, 0.06, 60000);
   readonly renderer: WebGLRenderer;
@@ -81,6 +83,7 @@ export class WorldView {
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping;
     // Reading back each shader's messages stalls the game, so only do it while developing.
     r.debug.checkShaderErrors = import.meta.env.DEV;
+    r.info.autoReset = false;
     r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.shadowMap.autoUpdate = false;
     const maps = r.shadowMap as typeof r.shadowMap & { render(lights: unknown, scene: Scene, camera: Camera): void }, fill = maps.render;
     maps.render = (lights, scene, camera) => { fill.call(maps, lights, scene, camera); if (camera === this.shadowEye) camera.layers.disableAll(); };
@@ -133,11 +136,12 @@ export class WorldView {
   /** Tells which of the moving things are standing still in one shape. */
   parked: (o: Object3D) => boolean = () => false;
   /** Draws anything that has a picture of its own to make before the scene. */
-  before: ((r: WebGLRenderer) => void) | null = null;
+  before: View['before'] = null;
   /** Lets something that joins the scene later read the golfer's and the cart's shadows, with the shaders that are already built. */
   join(o: Object3D): void { this.actorShadows.install(o); }
   /** The room the player is in, drawn instead of the course. */
   private room: Room | null = null;
+  roomLight(stage: Scene): { texture: Texture; dispose(): void } { const p = new PMREMGenerator(this.renderer), t = p.fromScene(stage, 0.04); p.dispose(); return t; }
   /** Goes indoors with the golfer, or comes out again. The room is kept for the next visit to the same door. */
   goIn(r: Room | null, who: Object3D): void {
     const was = this.room; this.room = r; if (r === was) return; (r ? r.scene : this.scene).add(who); this.actorShadows.indoors(who, !!r); this.lit.set(1e9, 0, 0);
@@ -222,6 +226,7 @@ export class WorldView {
   set double(k: number) { this.post.double = k; }
   set grid(v: number) { this.uniforms.uGrid.value = v; }
 
+  stats(): ReturnType<View['stats']> { const i = this.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures }; }
   resize(width: number, height: number): void {
     this.renderer.setSize(width, height, false);
     const k = Math.min(devicePixelRatio, this.settings.pixelRatio) * this.scale; this.post.resize(width * k, height * k);
@@ -241,7 +246,7 @@ export class WorldView {
   scaleResolution(k: number): void { this.scale = k; }
 
   render(dt: number, wind: { windX: number; windZ: number }): void {
-    this.time += dt; this.reedTime.value = this.time;
+    this.time += dt; this.reedTime.value = this.time; this.renderer.info.reset();
     const cam = this.camera;
     cam.updateMatrixWorld();
     if (this.room) { this.room.update(dt); this.renderer.shadowMap.needsUpdate = true; this.post.render(this.room.scene, cam, cam.getWorldDirection(AHEAD).negate(), this.time); return; }
