@@ -316,7 +316,7 @@ export class Game {
     const at = r.scores.length - (this.finished ? 1 : 0); if (!this.finished && this.strokes && (this.state === 'plan' || this.state === 'walk')) p.lies(at, this.strokes, this.ball.pos, this.distance);
     if (this.finished) p.score(at, r.scores[at], this.gaveUp); this.keepFare(); if (!calm) return;
     // The others went on without the player.
-    if (!this.finished && me.scores.length > at) { this.gaveUp = true; r.scores = known(me, at + 1); this.finished = true; if (this.state !== 'walk') { this.pad.stop(); this.startWalk(); } this.hud.toast('The group moved on', `You picked up, for ${me.scores[at]}.`); this.toastUntil = this.now + 4; }
+    if (!this.finished && me.scores.length > at) { this.gaveUp = true; r.scores = known(me, at + 1); this.fare.state = wearOff(this.fare.state); this.feel(); this.finished = true; if (this.state !== 'walk') { this.pad.stop(); this.startWalk(); } this.hud.toast('The group moved on', `You picked up, for ${me.scores[at]}.`); this.toastUntil = this.now + 4; }
     if (!this.finished) return;
     if (v.phase === 'done') { if (!this.shownEnd) { this.shownEnd = true; this.showGroup(); } return; }
     if (v.hole > at && this.state === 'walk' && !this.hud.modalOpen) this.together(); else if (this.hud.modalOpen && this.board && this.board !== this.boardKey) this.showGroup();
@@ -810,7 +810,7 @@ export class Game {
   private goInside(b: Bar): void {
     this.through(() => {
       this.room ??= new Room(this.view.renderer, this.course.data.id, b, houseOf(this.course.data.id)!); this.view.lookOut(this.room, b); this.view.goIn(this.room, this.golfer.group); this.view.beads.mesh.visible = false; this.view.grid = 0;
-      this.inside = b; this.state = 'inside'; this.visit.club = null; this.visit.enter(); this.hud.show('walk'); this.hud.hideToast(); this.hud.chrome(true); this.hud.mark(0, 0, null); this.lookX = this.lookY = 0; this.sound.engine(null);
+      this.inside = b; this.state = 'inside'; this.visit.club = null; this.visit.enter(); this.hud.show('walk'); this.hud.swipe(false); this.hud.hideToast(); this.hud.chrome(true); this.hud.mark(0, 0, null); this.lookX = this.lookY = 0; this.sound.engine(null);
     });
   }
   private goOut(): void { this.through(() => { const b = this.inside!; this.comeOut(); const o = 2.6 + (b.stand ?? 0), d = { x: b.x + b.out[0] * o, z: b.z + b.out[1] * o }; this.explorer.start(d.x, b.y, d.z, b.yaw, Math.PI - b.yaw); this.state = 'walk'; this.hud.show('walk'); this.golfer.cut(); this.rig.cut(); }); }
