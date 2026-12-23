@@ -19,6 +19,15 @@ describe('a room for friends', () => {
     const r = Room.open('ABCDE', 0); expect(r.join({ k: 'join', version: VERSION + 1, token: '0123456789abcdef', name: 'x', golfer: 'scratch' }, 0)).toEqual({ why: 'version' }); expect(r.join({ k: 'join', version: VERSION, token: 'short', name: 'x', golfer: 'scratch' }, 0)).toEqual({ why: 'bad' });
     expect(setupFrom({ ...setup, course: '<b>' })).toBeNull(); expect(setupFrom({ ...setup, pars: [4, 99] })).toBeNull(); expect(setupFrom({ ...setup, seed: 1.5 })).toBeNull(); expect(setupFrom(null)).toBeNull();
   });
+  it('plays all nineteen holes of Shorty’s, including the last position and score', () => {
+    const r = Room.open('ABCDE', 0); join(r, 'Ann'); const full = { ...setup, course: 'shortys', pars: Array(19).fill(3) };
+    expect(setupFrom(full)?.pars.length).toBe(19); expect(setupFrom({ ...full, pars: Array(20).fill(3) })).toBeNull();
+    expect(r.take(0, { k: 'setup', setup: full }, 0)).toBe(true); r.take(0, { k: 'start' }, 0);
+    for (let i = 0; i < 18; i++) expect(score(r, 0, 3)).toBe(true);
+    expect(r.data.hole).toBe(18);
+    expect(r.take(0, { k: 'place', place: { hole: 18, strokes: 1, x: 10, z: -4, left: 50 } }, 0)).toBe(true);
+    expect(score(r, 0, 3)).toBe(true); expect(r.data.phase).toBe('done'); expect(scores(r)[0]).toHaveLength(19);
+  });
   it('lets only the host set up and start', () => {
     const r = Room.open('ABCDE', 0); join(r, 'Ann'); join(r, 'Bob');
     expect(r.take(1, { k: 'setup', setup }, 0)).toBe(false); expect(r.take(0, { k: 'start' }, 0)).toBe(false); expect(r.take(0, { k: 'setup', setup }, 0)).toBe(true); expect(r.take(1, { k: 'start' }, 0)).toBe(false); expect(r.take(0, { k: 'start' }, 0)).toBe(true); expect(r.data.phase).toBe('play');
