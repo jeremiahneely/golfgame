@@ -1,5 +1,6 @@
 import { CustomBlending, DataTexture, LinearFilter, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, RGBAFormat, SrcColorFactor, Vector3, ZeroFactor } from 'three';
 import { Cart, type Twin } from '../actors/cart';
+import { walkingOnly } from '../course/walking';
 import type { Short } from '../actors/finesse';
 import { Golfer } from '../actors/golfer';
 import type { Course } from '../course/course';
@@ -82,7 +83,7 @@ export class Party {
     const now = performance.now(), { people } = this.group; people.length = 0;
     for (const m of this.mates.values()) {
       const member = this.link.view?.members.find((q) => q.seat === m.seat), s = m.shown = member?.counts ? m.track.at(now) : null; m.cart.group.visible = m.shade.visible = false; if (!s) continue;
-      if (!s.inside) people.push(m.person); this.place(m, s, dt); if (s.cart) this.wheel(m, s.cart);
+      if (!s.inside) people.push(m.person); this.place(m, s, dt); if (s.cart && !walkingOnly(this.course.data.id)) this.wheel(m, s.cart);
       const had = m.ball; m.ball = !!s.ball; if (had && !m.ball && s.over && Math.hypot(this.course.pin.x - s.x, this.course.pin.z - s.z) < 60) this.sound.cup(this.course.pin);
     }
   }
@@ -182,10 +183,11 @@ export class Party {
   }
   labels(): Label[] { return [...this.mates.values()].flatMap((m) => { const s = m.shown; return s ? [{ name: m.name, colour: colourOf(m.seat), x: m.person.x, y: m.person.y + (s.act === 'fall' ? 0.7 : s.act === 'ride' ? 2.2 : 2.05), z: m.person.z, far: 0 }] : []; }); }
 }
-const UP = new Vector3(), SEATED = new WeakMap<Person, Matrix4>(), SHEET = new PlaneGeometry(1.75, 3).rotateX(-Math.PI / 2);
+const UP = new Vector3(), SEATED = new WeakMap<Person, Matrix4>();
+export const SHEET = new PlaneGeometry(1.75, 3).rotateX(-Math.PI / 2);
 
 /** The dark patch under a cart, which has no real shadow of its own. */
-function shade(): MeshBasicMaterial {
+export function shade(): MeshBasicMaterial {
   const n = 32, d = new Uint8Array(n * n * 4), edge = (v: number) => { const t = Math.max(0, Math.min(1, (1 - Math.abs(v)) / 0.45)); return t * t * (3 - 2 * t); };
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const k = edge(((x + 0.5) / n) * 2 - 1) * edge(((y + 0.5) / n) * 2 - 1); d.set([255 - 170 * k, 255 - 158 * k, 255 - 135 * k, 255], (y * n + x) * 4); }
   const map = new DataTexture(d, n, n, RGBAFormat); map.minFilter = map.magFilter = LinearFilter; map.needsUpdate = true;
