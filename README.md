@@ -1,6 +1,6 @@
 # Veeter Golf+
 
-A realistic 3D golf game for the browser. It plays nine real courses. Each is one continuous course built from public elevation, lidar and map data.
+A realistic 3D golf game for the browser. It plays ten real courses. Each is one continuous course built from public elevation, lidar and map data.
 
 ```sh
 npm install
@@ -233,6 +233,10 @@ What a links adds, on any course whose `look` asks for it:
 ### Augusta National
 
 `tools/courses/augusta_survey.py` plants the trees from lidar (flown in November 2018), fits the azaleas under them, cuts the two creeks into level reaches and places the landmarks (`augusta_survey.py practice` replants only the practice ground); its answer is kept in `augusta-survey.json` and read by `augusta.py`. `src/courses/augusta.ts` draws the clubhouse, cabins, stone bridges, scoreboards and flower circle. Footprints, bridge positions and roof heights are surveyed or mapped. Estimated: windows, trim and colours, the bridges' arches, tree species, the azaleas along the 13th's creek and behind the 12th green, lines of play, pins, bunker depth and green speed. Names on the scoreboards are invented and the club's logo is not used.
+
+### The Bad Little Nine
+
+The nine par threes at Scottsdale National: 2020 USGS 1 m survey and lidar, a dated OpenStreetMap outline snapshot, and turf from the 2021 USGS aerial. Photographs and the club's descriptions check the mounds on Shotgun, the trenches on Stinger and the 999-square-foot Grey Dog green. Native saguaros are inferred from compact upright lidar returns, with original procedural meshes. Some tee-to-green lengths differ from the published scorecard, notably the eighth; the surveyed map takes precedence. References, differences and approximations are in [the course notes](tools/courses/bad-little-nine.md).
 
 ## Credits
 
