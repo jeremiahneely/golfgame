@@ -1374,7 +1374,7 @@ export class Game {
       }
       case 'rest':
         this.follow(dt); this.showGolfer(dt);
-        // A question already on screen has to stay as it is: one built again every frame is gone before a press on it can end.
+        // A question already on screen has to stay as it is: one built again every frame never fades in, and is gone before a press on it can end.
         if (this.now > this.restAt && !this.hud.modalOpen) { this.restAt = 0; this.moveOn(); }
         break;
       case 'walk': this.walk(dt); break;
