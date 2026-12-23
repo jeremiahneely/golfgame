@@ -41,4 +41,9 @@ export const TREE_SPECS: readonly TreeSpec[] = [
   { id: 'juniper-a', evergreen: true, height: 3, trunkRadius: 0.1, canopyBottom: 0.2, canopyRadius: 1.8, shrub: true, set: 'trees-juniper' },
   { id: 'juniper-b', evergreen: true, height: 4.2, trunkRadius: 0.12, canopyBottom: 0.2, canopyRadius: 1.7, shrub: true, set: 'trees-juniper' },
   { id: 'juniper-c', evergreen: true, height: 2.2, trunkRadius: 0.08, canopyBottom: 0.2, canopyRadius: 1.6, shrub: true, set: 'trees-juniper' },
+  { id: 'cypress-a', evergreen: true, height: 12, trunkRadius: 0.48, canopyBottom: 6.2, canopyRadius: 5.6, lean: 2.4, bole: 5, near: 1.4, set: 'trees-cypress' },
+  { id: 'cypress-b', evergreen: true, height: 18, trunkRadius: 0.75, canopyBottom: 4.9, canopyRadius: 6.7, lean: 0.6, bole: 5, near: 1.4, set: 'trees-cypress' },
+  { id: 'cypress-c', evergreen: true, height: 7, trunkRadius: 0.3, canopyBottom: 1, canopyRadius: 3.35, lean: 0.4, bole: 2.2, set: 'trees-cypress' },
+  { id: 'monterey-a', evergreen: true, height: 25, trunkRadius: 0.4, canopyBottom: 11.6, canopyRadius: 4.2, lean: 0.4, bole: 16, set: 'trees-cypress' },
+  { id: 'monterey-b', evergreen: true, height: 18, trunkRadius: 0.32, canopyBottom: 6, canopyRadius: 4.15, lean: 0.4, bole: 12, set: 'trees-cypress' },
 ];
