@@ -81,6 +81,8 @@ export interface Look {
   season?: 'autumn';
   /** True during the Albuquerque International Balloon Fiesta, early in October: a clear mid-morning sky, and hot air balloons where they fly from Balloon Fiesta Park. */
   balloons?: boolean;
+  /** True on the high side of the desert: brown soil, juniper and pinon thick on the hills, and dark forest up the mountains. */
+  pinon?: boolean;
   /** Species ids for trees beyond the surveyed ground. */
   farTrees?: string[];
   /** True where bunkers have upright faces of stacked turf. */
