@@ -89,7 +89,7 @@ export class GpuWorldView implements View {
     this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course, assets), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
     this.ball = new BallView(course, this.sun); this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
     this.scene.add(this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
-    this.water = new GpuPonds(course, this.uniforms, this.ground, this.sun, q.mirror); this.sea = course.data.sea === undefined ? null : new GpuSea(course, this.uniforms, this.ground, { x: 2, z: 1 }); this.scene.add(...this.water.meshes); if (this.sea) this.scene.add(this.sea.mesh);
+    this.water = new GpuPonds(course, this.uniforms, this.ground, this.sun, q.mirror); this.sea = course.data.sea === undefined ? null : new GpuSea(course, this.uniforms, this.ground, { x: 2, z: 1 }); for (const m of this.water.meshes) this.scene.add(m); if (this.sea) this.scene.add(this.sea.mesh);
     this.trees = new GpuTrees(r, course, assets, q.treeRange, q.card); this.grass = new GpuGrass(r, course, this.uniforms, this.ground, q.grass); this.scene.add(this.trees.group, this.grass.group);
     this.scrub = new Scrub(course, q.treeRange);
     this.balloons = course.data.look?.balloons ? new Balloons(course, assets.course.horizon, this.sun, q.compact ? 220 : 340) : null; if (this.balloons) this.scene.add(this.balloons.group);

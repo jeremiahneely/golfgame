@@ -163,11 +163,11 @@ export class GpuTrees {
     const k = new NaturalMaterial(), rows = this.rows.length, root = attribute('iRoot', 'vec4'), form = attribute('iForm', 'vec4'), q = positionGeometry;
     const to = normalize(vec3(cameraPosition.x.sub(root.x), 0, cameraPosition.z.sub(root.z))), side = vec3(to.z, 0, to.x.negate()), wide = form.x, high = form.y;
     k.positionNode = root.xyz.add(side.mul(wide).mul(q.x)).add(vec3(0, q.y.mul(high), 0)); k.alphaToCoverage = true; k.metalnessNode = float(0);
-    // Between two of the photographs the tree shows a mix of both, sorted pixel by pixel.
-    const turn = varying(atan(to.x, to.z).sub(root.w).div(TURN).add(VIEWS * 4), 'vView').toVar(), grit = interleavedGradientNoise(screenCoordinate.xy).toVar(), view = mod(floor(turn.add(grit.mul(0.5).add(0.25))), VIEWS).toVar();
-    const spot = varying(vec2(q.x.mul(0.996).add(0.5), float(1).sub(clamp(q.y, 0.003, 0.997))), 'vSpot'), row = varying(floor(form.z), 'vRow'), at = vec2(view.add(spot.x).div(VIEWS), row.add(spot.y).div(rows)).toVar();
+    // Between two of the photographs the tree shows a mix of both.
+    const turn = varying(atan(to.x, to.z).sub(root.w).div(TURN).add(VIEWS * 4), 'vView').toVar(), grit = interleavedGradientNoise(screenCoordinate.xy).toVar(), view = floor(turn).toVar(), blend = smoothstep(0.2, 0.8, turn.sub(view)).toVar();
+    const spot = varying(vec2(q.x.mul(0.996).add(0.5), float(1).sub(clamp(q.y, 0.003, 0.997))), 'vSpot'), row = varying(floor(form.z), 'vRow'), at = (v: Node): Node => vec2(mod(v, VIEWS).add(spot.x).div(VIEWS), row.add(spot.y).div(rows));
     // The step from one picture to the next must not look like a tiny tree to the sampler, so its slope is taken before the step.
-    const scale = vec2(1 / VIEWS, 1 / rows), gx = dFdx(spot).mul(scale).mul(0.72), gy = dFdy(spot).mul(scale).mul(0.72), look = (t: Texture): Node => texture(t, at).grad(gx, gy);
+    const scale = vec2(1 / VIEWS, 1 / rows), gx = dFdx(spot).mul(scale).mul(0.72), gy = dFdy(spot).mul(scale).mul(0.72), look = (t: Texture): Node => mix(texture(t, at(view)).grad(gx, gy), texture(t, at(view.add(1))).grad(gx, gy), blend);
     const pic = look(colour).toVar(), way = look(shape).toVar(), shrunk = length(fwidth(spot).mul(this.cell));
     const rim = min(spot.x, spot.x.oneMinus()).div(max(fwidth(spot.x), 0.001)).min(spot.y.div(max(fwidth(spot.y), 0.001))), cut = pic.a.sub(0.45).div(max(fwidth(pic.a), 0.02)).add(0.5);
     const cover = saturate(mix(cut, pic.a.mul(1.3), smoothstep(0.8, 1.8, shrunk))).mul(smoothstep(0.6, 1.6, rim)), here = varying(form.z.fract(), 'vHere'), kept = saturate(cover.mul(here).add(grit.sub(0.5).mul(here.oneMinus()).mul(0.3))).toVar(); k.opacityNode = kept; k.maskNode = kept.greaterThan(0.06);

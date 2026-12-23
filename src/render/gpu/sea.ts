@@ -20,8 +20,10 @@ struct Water { lift: vec3f, slope: vec2f, foam: f32, steep: f32 };
 // Depth of water and distance from land. Laser surveys often record the surface for the bed, so the depth is never less than a gentle beach would give.
 fn floorAt(p: vec2f, sea: vec4f, area: vec4f, coastArea: vec4f, surf: vec4f, height: texture_2d<f32>, heightS: sampler, coast: texture_2d<f32>, coastS: sampler) -> vec3f {
   let open = surf.w > 0.5; let offshore = dot(p, surf.xy) - surf.z; let uv = (p - area.xy) * area.zw; let e = min(uv, vec2f(1.0) - uv) / area.zw; let known = smoothstep(2.0, 40.0, min(e.x, e.y));
-  var away = select(430.0, max(offshore, 0.0), open); var bed = select(11.0, max(0.026 * offshore, 0.2), open);
-  if (known > 0.0) { away = mix(away, textureSampleLevel(coast, coastS, (p - coastArea.xy) * coastArea.zw, 0.0).r, known); bed = mix(bed, sea.x - textureSampleLevel(height, heightS, uv, 0.0).r, known); }
+  // Past the edge of the survey the water goes on getting deeper with the distance, whichever way the beach faces.
+  let past = length(max(-e, vec2f(0.0))); let near = textureSampleLevel(coast, coastS, (p - coastArea.xy) * coastArea.zw, 0.0).r;
+  var away = select(max(430.0, near + past), max(offshore, near + past), open); var bed = select(11.0, max(0.026 * offshore, 0.2), open);
+  if (known > 0.0) { away = mix(away, near, known); bed = mix(bed, sea.x - textureSampleLevel(height, heightS, uv, 0.0).r, known); }
   if (open) { away = max(away, offshore - 42.0); }
   return vec3f(max(bed, max(away - 5.0, 0.0) * select(0.053, 0.027, open)), away, known);
 }
@@ -32,7 +34,8 @@ fn waterAt(p: vec2f, t: f32, bed: vec3f, foot: f32, surf: vec4f, wind: vec2f, no
     let f = f32(i); let k = 6.2831853 / length_; let a = bearing + sin(f * 2.399 + 0.7) * mix(0.5, 1.25, f / 13.0); let d = vec2f(cos(a), sin(a));
     // Sets of larger waves come and go. A train is left out where its crests would fall between points or pixels.
     let group_ = 0.55 + 0.9 * select(local.r, group.g, i < 6) ; let seen = 1.0 - smoothstep(length_ * 0.16, length_ * 0.42, foot); let high = length_ * 0.0052 * group_ * mix(sheltered, 1.0, smoothstep(length_ * 0.3, 0.0, length_ - deep * 2.0)) * seen;
-    let ph = k * dot(p, d) - sqrt(9.81 * k * tanh(k * max(deep, 0.15))) * t + f * 1.93 + (group.r - 0.5) * 5.0; let s = sin(ph); let c = cos(ph);
+    // Deep water needs no more than this, and graphics chips overflow on large numbers here.
+    let ph = k * dot(p, d) - sqrt(9.81 * k * tanh(min(k * max(deep, 0.15), 9.0))) * t + f * 1.93 + (group.r - 0.5) * 5.0; let s = sin(ph); let c = cos(ph);
     // Crests are sharper than troughs.
     w.lift += vec3f(-d.x * s * 0.75, c, -d.y * s * 0.75) * high; w.slope += -d * k * high * s * (1.0 + 0.6 * c); w.steep += k * high * max(c, 0.0); length_ *= 0.735;
   }
