@@ -9,8 +9,9 @@ import { TURF } from './turf';
 const ROCK = wgslFn(/* wgsl */`
 fn rockSurface(p: vec3f, out: vec3f, tone: vec2f, eye: vec3f, sea: f32, broad: texture_2d<f32>, broadS: sampler, close: texture_2d<f32>, closeS: sampler, noise: texture_2d<f32>, noiseS: sampler) -> mat4x4f {
   let N = normalize(out); var w = pow(abs(N), vec3f(4.0)); w /= w.x + w.y + w.z; let dist = distance(p, eye);
-  let n1 = textureSample(noise, noiseS, turned(p.xz, 0.8, 0.6) / 71.0); let n2 = textureSample(noise, noiseS, vec2f(p.x * 1.4 + p.z * 0.2, p.y * 0.9) / 19.0); let n3 = textureSample(noise, noiseS, p.xz / 5.3);
-  let n4 = textureSample(noise, noiseS, (p.xz + vec2f(0.33, -0.24) * p.y) / 4.1); let n5 = textureSample(noise, noiseS, (turned(p.xz, 0.6, 0.8) + vec2f(0.83, -0.59) * p.y) / 1.27);
+  let n1 = textureSample(noise, noiseS, turned(p.xz, 0.8, 0.6) / 71.0); let n2 = textureSample(noise, noiseS, vec2f(p.x * 1.4 + p.z * 0.2, p.y * 0.9) / 19.0); 
+  // Taken from all three sides, or whatever one of them looks along is drawn out into streaks.
+  let n3 = around(noise, noiseS, p / 5.3, w); let n4 = around(noise, noiseS, p.zxy / 4.1, w.zxy); let n5 = around(noise, noiseS, p / 1.27 + 0.37, w);
   let wide = sides(broad, broadS, p / 17.0, w); let near = sides(close, closeS, p / 3.1, w); let grit = sides(close, closeS, p.zxy / 0.83, w.zxy);
   let up = N.y; let over = p.y - sea; let ao = tone.x; let far = smoothstep(30.0, 200.0, dist); let by = 1.0 - smoothstep(6.0, 28.0, dist);
   let shade = wide.w * 0.5 + near.w * 0.35 + mix(near.w, grit.w, by) * 0.15;
@@ -38,7 +39,8 @@ fn rockSurface(p: vec3f, out: vec3f, tone: vec2f, eye: vec3f, sea: f32, broad: t
 fn sides(t: texture_2d<f32>, s: sampler, p: vec3f, w: vec3f) -> vec4f {
   let x = textureSample(t, s, p.zy).rgb; let y = textureSample(t, s, p.xz).rgb; let z = textureSample(t, s, p.xy).rgb; let a = x.rg * 2.0 - 1.0; let b = y.rg * 2.0 - 1.0; let c = z.rg * 2.0 - 1.0;
   return vec4f(vec3f(0.0, a.y, a.x) * w.x + vec3f(b.x, 0.0, b.y) * w.y + vec3f(c.x, c.y, 0.0) * w.z, dot(vec3f(x.b, y.b, z.b), w));
-}`)]);
+}`), wgslFn(/* wgsl */`
+fn around(t: texture_2d<f32>, s: sampler, p: vec3f, w: vec3f) -> vec4f { return textureSample(t, s, p.zy) * w.x + textureSample(t, s, p.xz) * w.y + textureSample(t, s, p.xy) * w.z; }`)]);
 
 makers({
   cliffs: (_, data) => {

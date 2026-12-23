@@ -106,11 +106,11 @@ export class GpuTrees {
     // Needles are greyer than leaves: a waxy bloom lies on them.
     c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, needles ? 0.72 : 0.86);
     if (autumn) c = c.mul(mix(vec3(1), uniform(GOLD), varying(floor(form.w).div(20), 'vTurn')));
-    const lit = c.toVar(); k.colorNode = vec4(lit.mul(mix(0.68, 1.06, ao)), 1); k.roughnessNode = float(needles ? 0.72 : 0.56).add(own.mul(0.12));
+    const lit = c.toVar(); k.colorNode = vec4(lit.mul(mix(0.68, 1.06, ao)), 1); k.roughnessNode = float(needles ? 0.76 : 0.72).add(own.mul(0.12));
     // The brighter parts of the picture stand out toward the eye, so single leaves catch the light.
     const l = vein, bump = vec3(dFdx(l), dFdy(l), 0).mul(-0.22).mul(smoothstep(5, 1.5, shrunk)), n = varying(face, 'vFace');
     k.normalNode = normalize(transformNormalToView(normalize(n)).add(clamp(bump, -0.6, 0.6)));
-    k.specularNode = mix(0.25, needles ? 0.7 : 1, ao); k.edgeNode = float(0.22); k.aoNode = mix(0.55, 1.15, ao);
+    k.specularNode = mix(0.12, needles ? 0.5 : 0.45, ao); k.edgeNode = float(0.1); k.aoNode = mix(0.55, 1.15, ao);
     k.throughNode = lit.mul(needles ? vec3(0.8, 0.95, 0.42) : vec3(1.05, 1.25, 0.4)).mul(mix(0.2, needles ? 0.62 : 1, ao)); return k;
   }
 
