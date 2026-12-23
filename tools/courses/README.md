@@ -35,6 +35,10 @@ Heights are metres above the ground at `toward`.
 | `bounds` | Out-of-bounds edge, when the mapped property is wrong |
 | `paths_in` | True to widen the bounds round cart paths that leave the property, such as at a road crossing. Carts can't cross the edge |
 | `paths`, `buildings`, `decks`, `trees` | More of each, in the shapes below |
+| `walled` | Outlines of water with upright timber for banks; drawn by `src/render/bulkhead.ts`. `tpc-sawgrass.py` finds them in its survey |
+| `level_ponds` | True where water is mapped or added in pieces that meet, so they share one level |
+| `floor` | Lowest height above the sea's datum on the coarse horizon, for elevation tiles that hold the sea bed |
+| `clear_paths` | True to plant no trunk on a cart path |
 | `join_water` | Closes gaps up to this many metres in mapped water, for a stream drawn in pieces between its bridges |
 | `sea` | Height of the sea above the survey's datum, in metres. Draws it to the horizon |
 | `rings` | Number of rings in the coarse horizon; more where a coast or a town is near |
@@ -48,7 +52,7 @@ Heights are metres above the ground at `toward`.
 | `max_tree` | Tallest tree believed, 32 m unless given. Higher returns are birds and noise |
 | `teeNames` | Names of the tee sets, longest first. Any number; every hole needs that many tees |
 | `species`, `treeSets` | Which trees grow here, below |
-| `look` | `region` (`desert`, `woods`, `prairie` or `links`), `revetted` (true for bunkers walled in stacked turf), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `flags` (three colours, for a front, middle and back pin), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground), `forest` (oak woods to the horizon, with leaves and bare ground in the names of lies) |
+| `look` | `region` (`desert`, `woods`, `prairie` or `links`), `revetted` (true for bunkers walled in stacked turf), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `flag` and `stick` (#rrggbb), `flags` (three colours, for a front, middle and back pin), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `farTrees` (species for trees beyond the ground), `forest` (woods to the horizon, with leaves and bare ground in the names of lies; `'pine'` keeps the pine straw name) |
 | `mini` | A mini golf course, below |
 | `stimp` | Green speed on an ordinary day, 10 unless given |
 | `credits` | Replaces the credit line when the sources differ |

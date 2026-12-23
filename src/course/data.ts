@@ -75,8 +75,8 @@ export interface Look {
   stillWater?: boolean;
   /** True where the land just past the surveyed ground is dry too, not more golf course. */
   bareEdge?: boolean;
-  /** True where oak woods cover the hills: forest to the horizon, and fallen leaves and bare rock in the names of lies. */
-  forest?: boolean;
+  /** True where oak woods cover the hills: forest to the horizon, and fallen leaves and bare rock in the names of lies. `pine` keeps the pine straw. */
+  forest?: boolean | 'pine';
   /** Species ids for trees beyond the surveyed ground. */
   farTrees?: string[];
   /** True where bunkers have upright faces of stacked turf. */
@@ -109,7 +109,8 @@ export interface CourseData {
   greens: Outline[]; fairways: Outline[]; bunkers: Outline[]; tees: Outline[];
   practice: PracticeData;
   mini?: MiniData;
-  water: { outline: Point[]; level: number }[];
+  /** `walled` ponds have upright timber for banks, drawn by src/render/bulkhead.ts. */
+  water: { outline: Point[]; level: number; walled?: boolean }[];
   /** The arroyo: sand and brush, with water only after a storm. */
   washes: Point[][];
   /** Pine needles, and extra bare ground, as outlines. */

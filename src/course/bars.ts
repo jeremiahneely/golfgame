@@ -47,6 +47,9 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Clubhouse', at: [54, 217], toward: [-4, 190], menu: { club: 14, burger: 15, bratwurst: 9, crisps: 3, water: 2, coffee: 3, beer: 6, wine: 9, whisky: 11, transfusion: 10 } },
     { kind: 'window', name: 'The turn', at: [78, 245], toward: [86, 232], menu: { ...TURN, bratwurst: 8, transfusion: 10 } },
   ] },
+  'tpc-sawgrass': { currency: '$', decor: { wall: '#e8dcc0', panel: '#7a5236', wood: '#4d2c18', floor: '#8a5a3a', seat: '#1f4a3c', awning: '#1f4a3c', beams: true }, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [-239, -186], toward: [-224, -148], menu: { club: 17, burger: 18, hotdog: 9, crisps: 3, water: 3, sports: 4, coffee: 4, beer: 8, wine: 13, whisky: 14, transfusion: 13 } },
+  ] },
   'little-miami': { currency: '$', decor: { ...PRAIRIE, wall: '#dfe3dc', seat: '#2f4d6b', awning: '#2f4d6b' }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-1, -7], toward: [40, 20], menu: { ...TURN, bratwurst: 7, seltzer: 6 } },
   ] },
