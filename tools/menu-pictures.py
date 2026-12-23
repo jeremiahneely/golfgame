@@ -1,12 +1,15 @@
 """Prepares the menu pictures: gives the raw frames from tools/menu-pictures.mjs one warm grade and writes public/menu.
 
-    python3 tools/menu-pictures.py <folder of frames>
+    python3 tools/menu-pictures.py <folder of frames> [--portrait-crops]
+
+For a MENU_FAST capture, --portrait-crops fills the mobile image slots from
+real widescreen frames only when a separately rendered portrait is absent.
 """
 import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 OUT = Path(__file__).parent.parent / 'public/menu'
 
@@ -25,5 +28,10 @@ for f in sorted(Path(sys.argv[1]).glob('f-*.png')):
     name = f.stem[2:]
     im = Image.open(f).convert('RGB').point(table)
     im.save(OUT / f'{name}.webp', quality=80, method=6)
+    if '--portrait-crops' in sys.argv[2:] and name.endswith(('-view', '-golfer')):
+        portrait = f.with_name(f'{f.stem}-tall.png')
+        if not portrait.exists():
+            width = round(im.height * 9 / 16)
+            ImageOps.fit(im, (width, im.height), centering=(.62 if name.endswith('-golfer') else .17 if name == 'old-macdonald-view' else .5, .5)).save(OUT / f'{name}-tall.webp', quality=85, method=6)
     if name.endswith('-view'):
         im.resize((480, 270), Image.LANCZOS).save(OUT / f'{name[:-5]}-thumb.webp', quality=78, method=6)
