@@ -37,4 +37,6 @@ export const TREE_SPECS: readonly TreeSpec[] = [
   { id: 'juniper-a', evergreen: true, height: 3, trunkRadius: 0.1, canopyBottom: 0.2, canopyRadius: 1.8, shrub: true, set: 'trees-juniper' },
   { id: 'juniper-b', evergreen: true, height: 4.2, trunkRadius: 0.12, canopyBottom: 0.2, canopyRadius: 1.7, shrub: true, set: 'trees-juniper' },
   { id: 'juniper-c', evergreen: true, height: 2.2, trunkRadius: 0.08, canopyBottom: 0.2, canopyRadius: 1.6, shrub: true, set: 'trees-juniper' },
+  { id: 'saguaro-column', evergreen: false, height: 5.2, trunkRadius: 0.23, canopyBottom: 4.2, canopyRadius: 0.28, set: 'trees-sonoran' },
+  { id: 'saguaro-arms', evergreen: false, height: 5.2, trunkRadius: 0.23, canopyBottom: 2.1, canopyRadius: 0.95, set: 'trees-sonoran' },
 ];

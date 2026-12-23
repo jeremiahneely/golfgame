@@ -47,6 +47,9 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Clubhouse', at: [54, 217], toward: [-4, 190], menu: { club: 14, burger: 15, bratwurst: 9, crisps: 3, water: 2, coffee: 3, beer: 6, wine: 9, whisky: 11, transfusion: 10 } },
     { kind: 'window', name: 'The turn', at: [78, 245], toward: [86, 232], menu: { ...TURN, bratwurst: 8, transfusion: 10 } },
   ] },
+  'bad-little-nine': { currency: '$', decor: DESERT, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [85, 245], toward: [117, 224], menu: { burger: 18, club: 16, ...TURN, margarita: 12, transfusion: 12 } },
+  ] },
   'little-miami': { currency: '$', decor: { ...PRAIRIE, wall: '#dfe3dc', seat: '#2f4d6b', awning: '#2f4d6b' }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-1, -7], toward: [40, 20], menu: { ...TURN, bratwurst: 7, seltzer: 6 } },
   ] },

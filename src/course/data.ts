@@ -114,6 +114,8 @@ export interface CourseData {
   washes: Point[][];
   /** Pine needles, and extra bare ground, as outlines. */
   straw: Point[][]; waste: Point[][];
+  /** Dry, grassed hazards (not sand); only named outlines, never the greens. */
+  dryRough?: Point[][];
   paths: PathData[]; buildings: BuildingData[]; decks: DeckData[];
   /** Names of the sets of tees, longest first. */
   teeNames?: string[];
