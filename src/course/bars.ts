@@ -53,6 +53,9 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Clubhouse', at: [54, 217], toward: [-4, 190], menu: { club: 14, burger: 15, bratwurst: 9, crisps: 3, water: 2, coffee: 3, beer: 6, wine: 9, whisky: 11, transfusion: 10 } },
     { kind: 'window', name: 'The turn', at: [78, 245], toward: [86, 232], menu: { ...TURN, bratwurst: 8, transfusion: 10 } },
   ] },
+  'tpc-sawgrass': { currency: '$', decor: { wall: '#e8dcc0', panel: '#7a5236', wood: '#4d2c18', floor: '#8a5a3a', seat: '#1f4a3c', awning: '#1f4a3c', beams: true }, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [-239, -186], toward: [-224, -148], menu: { club: 17, burger: 18, hotdog: 9, crisps: 3, water: 3, sports: 4, coffee: 4, beer: 8, wine: 13, whisky: 14, transfusion: 13 } },
+  ] },
   shinnecock: { currency: '$', decor: { ...PRAIRIE, wall: '#e9e6dc', panel: '#f1efe8', seat: '#24375c', awning: '#24375c' }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [72, 243], toward: [80, 300], menu: { club: 18, burger: 19, soup: 9, crisps: 3, water: 3, tea: 4, coffee: 4, beer: 8, wine: 13, whisky: 16, transfusion: 14 } },
     { kind: 'window', name: 'The turn', at: [72, 243], toward: [-20, 250], menu: { ...TURN, club: 16, transfusion: 14 } },

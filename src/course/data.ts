@@ -78,8 +78,8 @@ export interface Look {
   stillWater?: boolean;
   /** True where the land just past the surveyed ground is dry too, not more golf course. */
   bareEdge?: boolean;
-  /** True where oak woods cover the hills: forest to the horizon, and fallen leaves and bare rock in the names of lies. */
-  forest?: boolean;
+  /** True where oak woods cover the hills: forest to the horizon, and fallen leaves and bare rock in the names of lies. `pine` keeps the pine straw. */
+  forest?: boolean | 'pine';
   /** Autumn is early October: cottonwoods and other broadleaf trees turning gold, flowering chamisa, and gold along the Rio Grande. */
   season?: 'autumn';
   /** True during the Albuquerque International Balloon Fiesta, early in October: a clear mid-morning sky, and hot air balloons where they fly from Balloon Fiesta Park. */
@@ -124,8 +124,8 @@ export interface CourseData {
   mini?: MiniData;
   /** Stands round a hole that are there all year. */
   stadium?: StadiumData;
-  /** Ponds, and on a coast the open sea, which has no mesh or bed of its own here. */
-  water: { outline: Point[]; level: number; sea?: boolean }[];
+  /** Ponds, and on a coast the open sea, which has no mesh or bed of its own here. `walled` ponds have upright timber for banks, drawn by src/render/bulkhead.ts. */
+  water: { outline: Point[]; level: number; walled?: boolean; sea?: boolean }[];
   /** The arroyo: sand and brush, with water only after a storm. */
   washes: Point[][];
   /** Pine needles, and extra bare ground, as outlines. */

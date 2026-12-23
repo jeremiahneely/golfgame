@@ -21,6 +21,7 @@ const TOWNS = ['Albuquerque', 'Rio Rancho', 'Santa Fe', 'Corrales', 'Los Lunas',
 
 export const EVENTS: Record<string, TourEvent> = {
   augusta: { name: 'The Masters', classic: true, tier: 'major', channel: 'Veeter Sports', main: '#0d4a2f', ink: '#f7f4e6', mark: '#f2c94c', rounds: 4, field: 39, hard: 0.22, from: WORLD },
+  'tpc-sawgrass': { name: 'The Stadium Championship', tier: 'major', channel: 'Veeter Sports', main: '#0b2a55', ink: '#f7f4e8', mark: '#f0c53a', rounds: 4, field: 39, hard: 0.15, from: WORLD },
   'st-andrews': { name: 'The Auld Links Championship', tier: 'major', channel: 'Veeter Sports', main: '#14284b', ink: '#f6f3ea', mark: '#ffd34d', rounds: 4, field: 39, hard: 0.1, from: WORLD },
   shinnecock: { name: 'The Peconic Bay Open', tier: 'major', channel: 'Veeter Sports', main: '#1d2b45', ink: '#f5f2e8', mark: '#e8c45a', rounds: 4, field: 39, hard: 0.2, from: WORLD },
   'pebble-beach': { name: 'The Carmel Bay Championship', tier: 'major', channel: 'Veeter Sports', main: '#10384a', ink: '#f4f1e8', mark: '#ffc857', rounds: 4, field: 39, hard: 0.18, from: WORLD },

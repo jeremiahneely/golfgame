@@ -109,7 +109,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
-| Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
+| Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, Little Miami | Friends in folding chairs, a tent and a cooler | Somebody's phone |
@@ -267,6 +267,15 @@ All 18 holes and the range, from USGS 1 m elevation (California), 2017 to 2020 l
 ### Augusta National
 
 `tools/courses/augusta_survey.py` plants the trees from lidar (flown in November 2018), fits the azaleas under them, cuts the two creeks into level reaches and places the landmarks (`augusta_survey.py practice` replants only the practice ground); its answer is kept in `augusta-survey.json` and read by `augusta.py`. `src/courses/augusta.ts` draws the clubhouse, cabins, stone bridges, scoreboards and flower circle. Footprints, bridge positions and roof heights are surveyed or mapped. Estimated: windows, trim and colours, the bridges' arches, tree species, the azaleas along the 13th's creek and behind the 12th green, lines of play, pins, bunker depth and green speed. Names on the scoreboards are invented and the club's logo is not used.
+
+### TPC Sawgrass
+
+The Players Stadium Course. `tools/courses/tpc_sawgrass_survey.py` finds the water, the timber-walled banks, the woods, islands in bunkers and bridges; `src/render/bulkhead.ts` draws the timber and `src/courses/tpc-sawgrass.ts` the clubhouse.
+
+- **Measured:** ground from the 1 m USGS survey of 2018 and trees and roofs from its laser points; greens, fairways, tees, bunkers, water, walls and paths from OpenStreetMap; pars, yardages and stroke indexes from the club's scorecard.
+- **From photographs:** the timber at the 4th, 7th, 11th and 16th to 18th, the island green with its little tree island and flower beds, the palms, the moss on the oaks, the clubhouse's red tile roof and two towers, the yellow sticks.
+- **Shorter than the card from the back tees:** by up to 6% on a few holes, the most at the 18th (437 yards against 462). Five back tees missing from the map were added by eye.
+- **Guessed:** the property line (the Valley course is left out), tree species, the clubhouse's detail and menu, pins, bunker depth, green speed 12, wind, range flags, and which banks are walled where the map does not say.
 
 ## Credits
 

@@ -153,6 +153,7 @@ for r in land:
         if any(p.intersection(q['poly']).area > .5 * p.area for q in shapes[r['class']]): continue  # mapped twice
         shapes[r['class']].append(dict(poly=p, hole=tags.get('hole'), colour=tags.get('tee')))
 ponds = []
+timber = [shapely.Polygon(place(o)).buffer(0) for o in COURSE.get('walled', [])]  # ponds with upright timber for banks
 WET = COURSE.get('water_classes', ())  # other mapped water to fill, such as ('river', 'pond', 'lake')
 wet = added.get('water', []) + [p for r in water if dict(r['source_tags'] or []).get('golf') in ('water_hazard', 'lateral_water_hazard') or r['class'] in WET for p in rings(r)]
 if (gap := COURSE.get('join_water', 0) / 2):  # a stream mapped in pieces, broken at its bridges
@@ -164,10 +165,21 @@ for p in wet:
         if q.geom_type != 'Polygon' or q.area < 15 or any(q.intersection(shapely.Polygon(o['outline'])).area > .5 * q.area for o in ponds): continue
         inside = shapely.contains_xy(q.buffer(-2), gx, gz)
         if not inside.any(): inside = shapely.contains_xy(q.buffer(.7), gx, gz)
-        ponds.append(dict(outline=points(q), level=round(float(np.percentile(heights[inside], 30)) if inside.any() else 0, 2)))
+        ponds.append(dict(outline=points(q), level=round(float(np.percentile(heights[inside], 30)) if inside.any() else 0, 2), **({'walled': True} if any(q.intersection(t).area > .5 * q.area for t in timber) else {})))
 # The open sea is a penalty area too. It is drawn by a sheet of its own, and the course file gives the ground beneath it.
 for p in added.get('sea', []):
     for q in getattr(p.intersection(extent), 'geoms', [p.intersection(extent)]): ponds.append(dict(outline=points(q), level=round(COURSE['sea'] - base, 2), sea=True))
+if COURSE.get('level_ponds'):  # water cut into pieces that meet or overlap is one sheet
+    shapes_ = [shapely.Polygon(o['outline']).buffer(.3) for o in ponds]; root = list(range(len(ponds)))
+    def top(i):
+        while root[i] != i: i = root[i]
+        return i
+    for i in range(len(ponds)):
+        for j in range(i + 1, len(ponds)):
+            if shapes_[i].intersects(shapes_[j]): root[top(j)] = top(i)
+    for k in {top(i) for i in range(len(ponds))}:
+        group = [i for i in range(len(ponds)) if top(i) == k]; level = round(float(np.median(np.repeat([ponds[i]['level'] for i in group], [max(1, int(shapes_[i].area / 100)) for i in group]))), 2)
+        for i in group: ponds[i]['level'] = level
 # Arroyos and storm channels are dry sand for most of the year.
 washes = [points(p) for r in water if r['class'] in ('river', 'drain') and 'river' not in WET for p in rings(r) if p.intersects(window) and p.area < 2e5] + [points(p) for p in added.get('wash', [])]
 if 'bounds' in COURSE: property_ = shapely.Polygon(place(COURSE['bounds'])).difference(shapely.union_all([shapely.Polygon(place(o)) for o in COURSE.get('outside', [])]))
@@ -346,6 +358,9 @@ def clear_of_drives(x, z, r):
 # Nothing grows through the carpets of a mini golf course.
 carpets = shapely.union_all([shapely.Polygon(h['outline']).buffer(.35) for h in COURSE['mini']['holes']]) if 'mini' in COURSE else None
 trees = []
+# A crown can hang over a cart path, but its trunk does not stand on it.
+sealed = shapely.union_all([shapely.LineString(p['line']).buffer(p['width'] / 2 + .5) for p in paths if p['width'] != 10]) if COURSE.get('clear_paths') else None
+if sealed is not None: shapely.prepare(sealed)
 ids = range(1, count + 1)
 spots = np.array(nd.center_of_mass(peaks, labels, ids)).reshape(-1, 2) * CELL + (EXTENT[2], EXTENT[0])
 tall, sizes = nd.maximum(canopy, owner, ids), np.sqrt(np.bincount(owner.ravel(), minlength=count + 1)[1:] * CELL ** 2 / math.pi)
@@ -358,6 +373,7 @@ for (z, x), h, radius in zip(spots, tall, sizes):
     solid = (above[near] > 1.5).mean() if near else 0
     x, z, r = clear_of_drives(x, z, min(radius, 7))
     if carpets is not None and carpets.contains(shapely.Point(x, z)): continue
+    if sealed is not None and sealed.contains(shapely.Point(x, z)): continue
     kind = config.species(x, z, h, r, solid) if hasattr(config, 'species') else int(solid > .62)
     # An evergreen's low branches stop short of the carpets, as they would where people putt.
     if carpets is not None and kind == 1: r = max(1.6, min(r, carpets.distance(shapely.Point(x, z)) - .4))
@@ -397,6 +413,7 @@ for lo_, hi_, zoom in ((0, 2500, 14), (2500, 12000, 12), (12000, 1e9, 10)):
     m = (rad >= lo_) & (rad < hi_)
     far[m] = terrain(he[m], hn[m], zoom)
 if hasattr(config, 'around'): near_ = config.around(he, hn); far = np.where(np.isnan(near_), far, near_)
+if 'floor' in COURSE: far = np.maximum(far, COURSE['floor'] - base)  # the tiles hold the sea bed too
 lie = ''
 if 'sea' in COURSE:
     # What each spot of the horizon is: 0 grass, 1 beach, 2 wood, 3 farmland, 4 town. The sea is drawn over whatever lies below it.
