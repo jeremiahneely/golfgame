@@ -124,7 +124,7 @@ td:last-child, th:last-child { text-align: right; }
 .credits { font-size: 13px; }
 @media (max-width: 480px) {
   .card b { font-size: 21px; } .card span { font-size: 14px; display: block; max-width: 110px; }
-  .wind small { display: none; } .wind { min-width: 0; white-space: nowrap; padding: 4px 10px 4px 4px; font-size: 14px; line-height: 1.2; } .icon { width: 44px; } .right { gap: 6px; }
+  .wind small { display: none; } .wind { min-width: 0; white-space: nowrap; padding: 4px 10px 4px 4px; font-size: 14px; line-height: 1.2; } .wind svg { width: 26px; height: 26px; } .wind { gap: 4px; } .icon { width: 42px; min-width: 42px; } .right { gap: 5px; flex-shrink: 0; } .card { min-width: 0; }
 }
 /* A menu at the bar, or the cooler: beside the view on a wide screen, below it on a phone. */
 .fade { position: absolute; inset: calc(-1 * max(60px, env(safe-area-inset-top))); background: #050706; opacity: 0; transition: opacity .25s; pointer-events: none; } .fade.on { opacity: 1; }
