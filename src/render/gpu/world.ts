@@ -1,4 +1,4 @@
-import { FogExp2, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, type Material, type Object3D, type Texture } from 'three';
+import { FogExp2, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, type BufferAttribute, type Material, type Object3D, type Texture } from 'three';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import type { Bar } from '../../course/bars';
 import type { Course } from '../../course/course';
@@ -57,6 +57,7 @@ export class GpuWorldView implements View {
   private readonly last = new Vector3(1e9, 0, 0);
   /** Called if the graphics device goes away. */
   lost: () => void = () => {};
+  private readonly restore: () => void;
 
   /** Starts the device before building anything, so that a browser without a working one costs no more than the attempt. */
   static async open(canvas: HTMLCanvasElement, course: Course, assets: Assets, settings: Settings): Promise<GpuWorldView> {
@@ -71,7 +72,7 @@ export class GpuWorldView implements View {
     const r = renderer, q = settings;
     r.onDeviceLost = (info: { message: string }) => { console.warn(`The WebGPU device was lost: ${info.message}`); this.lost(); };
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false;
-    r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
+    this.restore = keepNumbers(r); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
     this.post = new Film(r, 4, q.occlusion);
     this.sun = sunDirection(course.data);
     const sky = createSky(assets.tex.sky, course.data, this.sun); this.scene.environment = skyLight(r, sky); this.scene.environmentIntensity = SKY; this.scene.add(sky.mesh);
@@ -139,7 +140,7 @@ export class GpuWorldView implements View {
     this.lost = () => {}; const seen = new Set<Material>();
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) seen.add(m); } }); for (const m of seen) m.dispose();
     for (const t of [...this.pictures, ...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {})]) t.dispose();
-    this.scene.environment?.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.trees.dispose(); this.grass.dispose(); this.water.dispose(); this.sea?.dispose(); this.post.dispose(); this.renderer.dispose();
+    this.scene.environment?.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.trees.dispose(); this.grass.dispose(); this.water.dispose(); this.sea?.dispose(); this.post.dispose(); this.renderer.dispose(); this.restore();
   }
   set double(k: number) { this.post.double = k; }
   set grid(v: number) { this.uniforms.uGrid.value = v; }
@@ -183,3 +184,17 @@ export class GpuWorldView implements View {
 const AHEAD = new Vector3(), FOCUS = new Vector3();
 const FLAGS = ['#c92f25', '#f2efe2', '#2456a8', '#f2c81a', '#1d1e22', '#e8762c'];
 const rangeFlags = (c: Course): readonly Hole[] => c.areas.find((a) => a.kind === 'range')?.holes ?? [];
+
+/**
+ * WebGPU has no 8 or 16 bit whole numbers in a vertex, so Three widens them in place, in models that every course and both renderers share.
+ * WebGL then reads the bones wrongly and the golfer is not drawn. This remembers what they were, and returns a function that puts them back.
+ */
+function keepNumbers(r: WebGPURenderer): () => void {
+  type Numbers = Pick<BufferAttribute, 'array' | 'itemSize'>;
+  const backend = r.backend as unknown as { createAttribute(a: Numbers & { data?: Numbers }): void }, make = backend.createAttribute.bind(backend), before = new Map<Numbers, Numbers>();
+  backend.createAttribute = (a) => {
+    const own = a.data ?? a, { array, itemSize } = own; make(a);
+    if (own.array !== array && !before.has(own)) before.set(own, { array, itemSize });
+  };
+  return () => { for (const [own, was] of before) Object.assign(own, was); before.clear(); };
+}

@@ -201,7 +201,8 @@ export class GpuTrees {
     const spare = Math.min(1, budget / Math.max(want, 1));
     for (const { t, d, share } of close) {
       const k = this.kinds[t.variant]!, f = Math.max(0.12, share * (share > 0.7 && spare > 0.5 ? Math.sqrt(spare) : spare)), band = f > BANDS[1] / 1.1 ? 0 : f > BANDS[2] / 1.1 ? 1 : 2, gone = Math.max(0, Math.min(1, (d - 0.86) / 0.14));
-      if (gone > 0) card(t, gone); const show = Math.min(1, f) * 0.999 + 2 * Math.floor(gone * 99); if (k.leaves[band].count >= k.leaves[band].most) { if (!gone) card(t, 1); continue; }
+      // The picture comes up behind the whole tree before the tree goes, so the sky never shows through a crown half way.
+      if (gone > 0) card(t, Math.min(1, gone * 2)); const show = Math.min(1, f) * 0.999 + 2 * Math.floor(Math.max(0, gone * 2 - 1) * 99); if (k.leaves[band].count >= k.leaves[band].most) { if (!gone) card(t, 1); continue; }
       k.leaves[band].put(t, show); k.bark[band].put(t, show);
     }
     for (const k of this.kinds) if (k) for (const b of [...k.leaves, ...k.bark]) b.send();
