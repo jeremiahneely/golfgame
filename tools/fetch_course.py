@@ -172,6 +172,8 @@ for p in added.get('sea', []):
 washes = [points(p) for r in water if r['class'] in ('river', 'drain') and 'river' not in WET for p in rings(r) if p.intersects(window) and p.area < 2e5] + [points(p) for p in added.get('wash', [])]
 if 'bounds' in COURSE: property_ = shapely.Polygon(place(COURSE['bounds'])).difference(shapely.union_all([shapely.Polygon(place(o)) for o in COURSE.get('outside', [])]))
 else: property_ = shapely.union_all([p for r in land if r['class'] == 'golf_course' for p in rings(r)]).buffer(3).buffer(-1)
+if 'grounds' in COURSE:  # land that belongs to the course though the map leaves it out, such as round a clubhouse
+    property_ = shapely.union_all([property_, *[shapely.Polygon(place(o)) for o in COURSE['grounds']]])
 property_ = property_.intersection(extent)
 property_ = max(getattr(property_, 'geoms', [property_]), key=lambda p: p.area).simplify(.5)
 
@@ -549,7 +551,7 @@ data = dict(
     practice=practice(COURSE['practice']), water=ponds, washes=washes, straw=loops('straw'), waste=loops('waste'), paths=paths, buildings=buildings, decks=decks, trees=trees, town=town, **({'shrubs': shrubs} if shrubs else {}),
     **({'mini': mini(COURSE['mini'])} if 'mini' in COURSE else {}), **({'beach': loops('beach')} if 'beach' in added else {}),
     **({'prairie': dict(x=EXTENT[0], z=EXTENT[2], nx=prairie.shape[1], nz=prairie.shape[0], cell=TALL_CELL, scale=round(TALL / 255, 5))} if prairie is not None else {}),
-    **{k: COURSE[k] for k in ('teeNames', 'species', 'treeSets', 'look', 'stimp', 'opening', 'windFrom') if k in COURSE},
+    **{k: COURSE[k] for k in ('teeNames', 'species', 'treeSets', 'look', 'stimp', 'opening', 'windFrom', 'stadium') if k in COURSE},
     **({'lie': lie, 'sea': round(COURSE['sea'] - base, 2)} if lie else {}),
     credits=COURSE.get('credits', 'Elevation and trees: USGS 3DEP. Course outlines, paths and buildings: © OpenStreetMap contributors, Overture Maps Foundation. Turf: contains modified Copernicus Sentinel data 2025-2026. Horizon: Terrain Tiles, AWS.'),
 )

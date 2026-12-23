@@ -8,6 +8,7 @@ import { bayOf, houseOf, placeBars, type Bar } from './bars';
 import { practiceAreas, type Area } from './practice';
 import { Wear } from './wear';
 import { Structures } from './structures';
+import { Coliseum } from './coliseum';
 import { TREE_SPECS } from './treeSpecs';
 
 export interface PlacedTree { x: number; y: number; z: number; variant: number; scale: number;
@@ -41,6 +42,8 @@ export class Course implements World {
   readonly trees: PlacedTree[] = [];
   readonly data: CourseData;
   readonly structures: Structures;
+  /** The stadium round one hole, on the one course that has one. */
+  readonly coliseum: Coliseum | null = null;
   /** Clubhouse doors and serving windows. */
   readonly bars: Bar[];
   /** Everything that has been done to the ground. */
@@ -80,6 +83,7 @@ export class Course implements World {
     this.plant();
     this.bars = placeBars(this);
     this.structures = new Structures([...d.buildings, ...this.bars.filter((b) => b.kind === 'window').map(bayOf)], d.decks, this.mini);
+    if (d.stadium) { this.coliseum = new Coliseum(d.stadium, (x, z) => this.height(x, z)); for (const s of this.coliseum.solids) this.structures.add(s); }
     this.holes = d.holes.map((h) => new Hole(this, h, d.greens[h.green].outline));
     this.areas = practiceAreas(this);
     this.hole = this.holes[0]; this.pin = this.hole.pins[0];

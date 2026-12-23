@@ -12,10 +12,12 @@ export type TreeKind = 'pine' | 'oak' | 'locust';
 interface TreeMeta { id: string; kind: TreeKind;
   /** For species with leaves of their own: a picture in public/assets, without .webp, a tint, and which bark it wears. */
   leaf?: string; tint?: [number, number, number]; trunk?: 'pine' | 'oak'; barkTint?: [number, number, number];
+  /** A picture for the trunk in place of bark, as a cactus has. */
+  skin?: string;
   height: number; bark: PartMeta; sprays: Slice; crown: [middle: number, radius: number, half: number, x?: number, z?: number] }
 export interface TreeModel { id: string; kind: TreeKind; trunk: 'pine' | 'oak';
   /** Its own leaf picture; without one the picture for its kind is used. */
-  leaf?: Texture; tint?: [number, number, number]; barkTint?: [number, number, number];
+  leaf?: Texture; tint?: [number, number, number]; barkTint?: [number, number, number]; skin?: Texture;
   height: number; bark: BufferGeometry; leaves: BufferGeometry }
 
 /** Everything the game needs whichever course is played. */
@@ -144,7 +146,7 @@ export async function loadCourse(id: string, progress: Progress): Promise<Pick<A
     const [list, models] = await Promise.all([track(get(`${set}.json`).then((r) => r.json() as Promise<TreeMeta[]>)), track(binary(set))]);
     await Promise.all(list.map(async (t) => {
       const i = TREE_SPECS.findIndex((s) => s.id === t.id); if (i < 0) throw new Error(`No tree called ${t.id} in treeSpecs.ts`);
-      trees[i] = { id: t.id, kind: t.kind, trunk: t.trunk ?? (t.kind === 'pine' ? 'pine' : 'oak'), leaf: t.leaf ? await picture(t.leaf) : undefined, tint: t.tint, barkTint: t.barkTint, height: t.height, bark: part(models, t.bark), leaves: foliage(models, t) };
+      trees[i] = { id: t.id, kind: t.kind, trunk: t.trunk ?? (t.kind === 'pine' ? 'pine' : 'oak'), leaf: t.leaf ? await picture(t.leaf) : undefined, tint: t.tint, barkTint: t.barkTint, skin: t.skin ? await picture(t.skin) : undefined, height: t.height, bark: part(models, t.bark), leaves: foliage(models, t) };
     }));
   }));
   return { course: parseCourse(data, bin), trees, sky: await sky };

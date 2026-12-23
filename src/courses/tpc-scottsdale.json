@@ -1,0 +1,10 @@
+{
+  "id": "tpc-scottsdale",
+  "name": "TPC Scottsdale",
+  "place": "Scottsdale, Arizona",
+  "blurb": "Sonoran desert and saguaros under the McDowell Mountains, and the loudest par 3 in golf.",
+  "holes": 18,
+  "par": 71,
+  "yards": 7250,
+  "order": 12
+}

@@ -79,7 +79,7 @@ export class Trees {
       const count = Math.max(1, course.trees.filter((t) => t.variant === i).length);
       const pine = m.trunk === 'pine';
       const leaves = new InstancedMesh(m.leaves, this.leafMaterial(leafMap(m, assets), leafTint(m)), count);
-      const bark = new InstancedMesh(m.bark, new MeshStandardMaterial({
+      const bark = new InstancedMesh(m.bark, new MeshStandardMaterial(m.skin ? { map: m.skin, color: 0xffffff, roughness: 0.8 } : {
         map: pine ? assets.tex.barkPine : assets.tex.barkOak, normalMap: pine ? assets.tex.barkPineNormal : assets.tex.barkOakNormal,
         color: pine ? 0xb8a594 : 0xa8a29a, roughness: 1,
       }), count);
@@ -168,7 +168,7 @@ reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.9, 1.1, 0.32) * direct
         const m = this.models[kind]!;
         const pine = m.trunk === 'pine';
         const parts = [
-          new Mesh(m.bark, shader(mode, pine ? assets.tex.barkPine : assets.tex.barkOak, false, new Color(0.7, 0.62, 0.56).multiply(new Color(...m.barkTint ?? [1, 1, 1])), frame(m))),
+          new Mesh(m.bark, shader(mode, m.skin ?? (pine ? assets.tex.barkPine : assets.tex.barkOak), false, m.skin ? new Color(1.15, 1.15, 1.1) : new Color(0.7, 0.62, 0.56).multiply(new Color(...m.barkTint ?? [1, 1, 1])), frame(m))),
           new Mesh(m.leaves, shader(mode, leafMap(m, assets), true, leafTint(m), frame(m))),
         ];
         scene.add(...parts);
