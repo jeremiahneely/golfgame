@@ -65,7 +65,7 @@ CLEAR = shapely.union_all([shapely.Polygon([at(e + dx, n + dy) for dx, dy in ((-
 COURSE = dict(
     name='TPC Sawgrass', place='Ponte Vedra Beach, Florida',
     blurb="Pete Dye's Stadium Course: timber walls, water on every hole, and the island green at the 17th.",
-    order=11, opening=17, epsg=26917, origin=(X0, Y0), toward=(X0, Y0 + 1),
+    order=12, opening=17, epsg=26917, origin=(X0, Y0), toward=(X0, Y0 + 1),
     extent=(-680, 680, -820, 820), cell=1.25, lots=True, strict=True, level_ponds=True, clear_paths=True, min_tree=3, max_tree=36, town_radius=1700, floor=1,
     species=[['live-oak-moss', 'live-oak-moss', 'live-oak'], ['loblolly-a', 'loblolly-b', 'loblolly-c'], ['palm-a', 'palm-b', 'palm-c'], ['azalea-pink', 'azalea-magenta'], ['magnolia']],
     treeSets=['trees-georgia', 'trees-florida'],

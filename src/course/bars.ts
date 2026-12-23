@@ -31,6 +31,9 @@ const HOUSES: Record<string, House> = {
   'unm-north': { currency: '$', decor: DESERT, apron: [[-12, 484], [42, 476], [26, 496], [1, 502], [-13, 505]], bars: [
     { kind: 'room', name: 'Clubhouse', at: [5, 503], toward: [15, 460], menu: { burrito: 7, ...TURN, seltzer: 6 } },
   ] },
+  'unm-championship': { currency: '$', decor: { ...DESERT, seat: '#8c1f33', awning: '#8c1f33' }, bars: [
+    { kind: 'room', name: 'Lobo Grill', at: [222, 476], toward: [200, 455], menu: { burger: 13, burrito: 9, fritopie: 9, club: 12, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 6, margarita: 9, transfusion: 9 } },
+  ] },
   sandia: { currency: '$', decor: { ...DESERT, wall: '#cfb48e', panel: '#8a5f3e' }, bars: [
     { kind: 'room', name: 'Clubhouse grille', stand: 0.4, at: [78, 241], toward: [84, 190], menu: { burger: 19, burrito: 9, fritopie: 13, hotdog: 9, bratwurst: 10, club: 19, water: 3, coffee: 4, beer: 7, margarita: 12, wine: 11, transfusion: 12 } },
   ] },
@@ -50,12 +53,19 @@ const HOUSES: Record<string, House> = {
   'tpc-sawgrass': { currency: '$', decor: { wall: '#e8dcc0', panel: '#7a5236', wood: '#4d2c18', floor: '#8a5a3a', seat: '#1f4a3c', awning: '#1f4a3c', beams: true }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-239, -186], toward: [-224, -148], menu: { club: 17, burger: 18, hotdog: 9, crisps: 3, water: 3, sports: 4, coffee: 4, beer: 8, wine: 13, whisky: 14, transfusion: 13 } },
   ] },
+  shinnecock: { currency: '$', decor: { ...PRAIRIE, wall: '#e9e6dc', panel: '#f1efe8', seat: '#24375c', awning: '#24375c' }, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [72, 243], toward: [80, 300], menu: { club: 18, burger: 19, soup: 9, crisps: 3, water: 3, tea: 4, coffee: 4, beer: 8, wine: 13, whisky: 16, transfusion: 14 } },
+    { kind: 'window', name: 'The turn', at: [72, 243], toward: [-20, 250], menu: { ...TURN, club: 16, transfusion: 14 } },
+  ] },
   'little-miami': { currency: '$', decor: { ...PRAIRIE, wall: '#dfe3dc', seat: '#2f4d6b', awning: '#2f4d6b' }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-1, -7], toward: [40, 20], menu: { ...TURN, bratwurst: 7, seltzer: 6 } },
   ] },
   'st-andrews': { currency: '£', decor: { wall: '#efe6d2', panel: '#6a4327', wood: '#4a2b18', floor: '#5b3f2a', seat: '#24375c', awning: '#24375c', beams: false }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [56, -14], toward: [30, -40], menu: { haggisroll: 6, macpie: 5, soup: 6, club: 14, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8, whisky: 9 } },
     { kind: 'window', name: 'The Halfway House', at: [143, -1853], toward: [120, -1870], menu: { haggisroll: 6, macpie: 5, soup: 5, crisps: 2, candy: 2, water: 2, tea: 3, coffee: 4, ale: 6, whisky: 8 } },
+  ] },
+  'paako-ridge': { currency: '$', decor: { ...DESERT, wall: '#d9c2a0', seat: '#1f5f63', awning: '#1f5f63' }, bars: [
+    { kind: 'room', name: 'Clubhouse grill', at: [840, -300], toward: [805, -300], menu: { burrito: 11, burger: 15, club: 14, hotdog: 7, crisps: 3, water: 2, sports: 4, coffee: 3, beer: 6, seltzer: 7, wine: 9, transfusion: 11 } },
   ] },
   'blackjack-ridge': { currency: '$', decor: { ...PRAIRIE, wall: '#d8cbb2', seat: '#7b2f26', awning: '#7b2f26' }, bars: [
     { kind: 'room', name: 'Clubhouse grill', at: [-384, -103], toward: [-377, -59], menu: { burger: 12, club: 12, bratwurst: 7, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },

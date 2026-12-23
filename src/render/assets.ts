@@ -134,10 +134,11 @@ function part(bin: ArrayBuffer, m: PartMeta): BufferGeometry {
 }
 
 /** One course and the trees that grow on it. */
-export async function loadCourse(id: string, progress: Progress): Promise<Pick<Assets, 'course' | 'trees'>> {
+export async function loadCourse(id: string, progress: Progress): Promise<Pick<Assets, 'course' | 'trees'> & { sky?: Texture }> {
   const track = tracker(progress), texture = textures(track), pictures = new Map<string, Promise<Texture>>();
   const picture = (name: string) => { let p = pictures.get(name); if (!p) pictures.set(name, p = texture(`${name}.webp`, true, false)); return p; };
   const [data, bin] = await Promise.all([track(get(`${id}.json`).then((r) => r.json() as Promise<CourseData>)), track(binary(id))]);
+  const sky = data.look?.balloons ? texture('sky-clear.webp', false, false) : undefined;
   const trees: (TreeModel | undefined)[] = TREE_SPECS.map(() => undefined);
   await Promise.all((data.treeSets ?? ['trees']).map(async (set) => {
     const [list, models] = await Promise.all([track(get(`${set}.json`).then((r) => r.json() as Promise<TreeMeta[]>)), track(binary(set))]);
@@ -146,5 +147,5 @@ export async function loadCourse(id: string, progress: Progress): Promise<Pick<A
       trees[i] = { id: t.id, kind: t.kind, trunk: t.trunk ?? (t.kind === 'pine' ? 'pine' : 'oak'), leaf: t.leaf ? await picture(t.leaf) : undefined, tint: t.tint, barkTint: t.barkTint, height: t.height, bark: part(models, t.bark), leaves: foliage(models, t) };
     }));
   }));
-  return { course: parseCourse(data, bin), trees };
+  return { course: parseCourse(data, bin), trees, sky: await sky };
 }

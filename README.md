@@ -1,6 +1,6 @@
 # Veeter Golf+
 
-A realistic 3D golf game for the browser. It plays real courses. Each is one continuous course built from public elevation, lidar and map data.
+A realistic 3D golf game for the browser. It plays real courses, each one a continuous course built from public elevation, lidar and map data.
 
 ```sh
 npm install
@@ -91,7 +91,7 @@ Every clubhouse has a door you can walk through, and the courses with a halfway 
 - **The cooler** in the cart holds eight things, opened with the food button at the top of the screen or `B`. It is lost with a sunk or wrecked cart.
 - **Sharing.** `src/game/fare.ts` keeps all of it: `state` is plain data and is saved with the round, `tipsy` is how drunk somebody looks from 0 to 1, and `Sip.id` is what they have in hand. The clock never stops for a menu.
 
-Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
+Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge, and the university names the Lobo Grill at UNM Championship. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
 
 ### The drinks cart
 
@@ -109,9 +109,9 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
-| Championship, four rounds | Augusta National, the Old Course, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
+| Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes | Ropes, stands at the last hole | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge | A few dozen people, one small stand | A local sports channel |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, Little Miami | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
@@ -229,6 +229,16 @@ What a links adds, on any course whose `look` asks for it:
 - **Guessed:** the property line, tree species beyond oak, cedar and pine, the clubhouse's windows, pins, lines of play, bunker depth, green speed and range flags. The map shows one practice green, so putting and chipping share it.
 
 `look=dict(forest=True)` covers the hills with oak woods to the horizon, browns the bare ground, and names lies after leaves and dirt. It works on any course.
+
+### Shinnecock Hills
+
+The 2026 championship course on Long Island: eighteen holes, the range, a putting green and a chipping green.
+
+- **Measured:** ground from the USGS lidar survey of 2024 and trees from that of 2014; greens, fairways, tees, bunkers, paths, the pond and buildings from OpenStreetMap.
+- **From published cards:** pars, hole names, yardages and the men's stroke indexes. The back tees are the 2026 U.S. Open's; Red, Green, Blue and White are the members'. The map numbers no holes, so greens were matched to the card by length and published descriptions. Every hole measures within 3 yards of the card except the 5th (588 against 592), 6th (486 against 495) and 16th (603 against 614).
+- **Placed by Claude:** tees the map lacks, the sand along the north edge, and the range's mown landing area, traced by eye from a 2023 USGS aerial photograph.
+- **The fescue** (`tools/courses/shinnecock_survey.py`) covers whatever is not mown, built, paved or under trees. Its height, 0.3 to 0.85 m, and colour are chosen. It plays as long grass, the same rules as Prairie Dunes, and the fairways run like any other watered fairway.
+- **Guessed:** the clubhouse's gables, verandas, windows and flag (`src/courses/shinnecock.ts`; only its footprint and ground are surveyed), pins, lines of play, bunker depth, green speed, tree species, range flags, the menus, and the tournament's name.
 
 ### Augusta National
 
