@@ -125,7 +125,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uNoise: { value: noiseTexture() },
     uArea: { value: new Vector4(h.minX - h.cell / 2, h.minZ - h.cell / 2, sx, sz) },
     uPin: { value: new Vector2(course.pin.x, course.pin.z) },
-    uPlain: { value: 0 }, uLinks: { value: course.data.look?.region === 'links' ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 },
+    uPlain: { value: 0 }, uLinks: { value: course.data.look?.region === 'links' ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
   };
 }
