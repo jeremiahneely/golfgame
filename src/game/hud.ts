@@ -122,6 +122,8 @@ export class Hud {
   mood(text: string): void { this.$.mood.hidden = !text; this.$.mood.textContent = text; }
   /** Adds the food panel, and its button beside the others. */
   serve(panel: HTMLElement, button: HTMLElement): void { this.$.modal.before(panel); this.$.bookbtn.before(button); }
+  /** Lays something over the picture, under the questions. */
+  layer(node: HTMLElement): void { this.$.toast.before(node); }
   /** Goes to black, or comes back. */
   fade(on: boolean): void { this.$.fade.classList.toggle('on', on); }
 

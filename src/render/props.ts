@@ -125,6 +125,7 @@ export function teeMarkers(course: Course): InstancedMesh {
   return mesh;
 }
 
+const WHITE = '#fff7e6';
 /** Fading ribbon behind a shot in the air. */
 export class Tracer {
   readonly mesh: Mesh;
@@ -138,13 +139,15 @@ export class Tracer {
     g.setAttribute('position', new BufferAttribute(this.pos, 3).setUsage(DynamicDrawUsage)); g.setAttribute('aFade', new BufferAttribute(this.fade, 1).setUsage(DynamicDrawUsage));
     g.setIndex(index);
     this.material = new ShaderMaterial({
-      transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uOpacity: { value: 1 } },
+      transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uOpacity: { value: 1 }, uColour: { value: new Color(WHITE) } },
       vertexShader: 'attribute float aFade; varying float vF; void main(){ vF=aFade; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-      fragmentShader: 'uniform float uOpacity; varying float vF; void main(){ gl_FragColor=vec4(1.0,0.97,0.9,vF*uOpacity); }',
+      fragmentShader: 'uniform float uOpacity; uniform vec3 uColour; varying float vF; void main(){ gl_FragColor=vec4(uColour,vF*uOpacity); }',
     });
     this.mesh = new Mesh(g, this.material); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.layers.set(1);
   }
   reset(): void { this.points.length = 0; this.mesh.visible = false; }
+  /** Television draws the flight in its own colour. Left out, it is the usual chalk white. */
+  set colour(c: string | null) { const k = this.material.uniforms.uColour.value as Color; k.set(c ?? WHITE); if (!c) k.convertLinearToSRGB(); }
   add(p: { x: number; y: number; z: number }): void {
     const last = this.points[this.points.length - 1];
     if (last && last.distanceToSquared(p as Vector3) < 0.36) return;

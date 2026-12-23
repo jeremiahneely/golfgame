@@ -14,16 +14,18 @@ type Piece = keyof typeof PART;
 const CELL: Partial<Record<Piece, number>> = { skin: 0.027, shirt: 0.038, trousers: 0.042, shoes: 0.036, collar: 0.034, cap: 0.034, hair: 0.04, glove: 0.032, steel: 0.014, black: 0.02 };
 
 /** A stand-in with a tenth of a golfer's triangles, made from the same shapes so that nothing jumps when one takes over from the other. */
-export function lowFigure(assets: GolferAssets, body: Body): BufferGeometry {
+/** `rough` makes it plainer still, for a crowd: a multiple of the usual cube, and nobody carries a club. */
+export function lowFigure(assets: GolferAssets, body: Body, rough = 1): BufferGeometry {
   const pos: number[] = [], nor: number[] = [], rig: number[] = [], index: number[] = [], names = knuckles(assets.data.bones).map((b) => b[0]);
   const keep = names.map((n) => { const i = BONES.indexOf(n); if (i >= 0) return i; const side = n.slice(-2); return n.startsWith('finger') ? BONES.indexOf(`wrist${side}`) : BONES.indexOf('head'); });
   const A = new Vector3(), B = new Vector3(), C = new Vector3(), D = new Vector3();
-  const add = (g: BufferGeometry, piece: Piece, bone: number | null, cell = CELL[piece] ?? 0) => {
+  const add = (g: BufferGeometry, piece: Piece, bone: number | null, cell = (CELL[piece] ?? (rough > 1 ? 0.045 : 0)) * rough) => {
     const p = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, idx = g.index ? g.index.array : Array.from({ length: p.count }, (_, i) => i), into = new Map<string | number, number>(), at = new Int32Array(p.count).fill(-1), base = pos.length / 3, seen = new Set<string>();
     const sums: { p: Vector3; n: Vector3; k: number; w: Map<number, number> }[] = [];
     const merge = (i: number): number => {
       if (at[i] >= 0) return at[i];
-      const v = D.fromBufferAttribute(p, i), key = cell ? `${Math.round(v.x / cell)},${Math.round(v.y / cell)},${Math.round(v.z / cell)},${piece === 'trousers' && v.y < 0.86 ? Math.sign(v.x) : 0}` : i;
+      // A coarse figure still needs a head that looks like one.
+      const v = D.fromBufferAttribute(p, i), size = rough > 1 && v.y > 1.52 ? Math.min(cell, 0.085) : cell, key = cell ? `${Math.round(v.x / size)},${Math.round(v.y / size)},${Math.round(v.z / size)},${piece === 'trousers' && v.y < 0.86 ? Math.sign(v.x) : 0}` : i;
       let j = into.get(key); if (j === undefined) { j = sums.length; into.set(key, j); sums.push({ p: new Vector3(), n: new Vector3(), k: 0, w: new Map() }); }
       const s = sums[j]; s.p.add(v); s.k++; at[i] = j;
       if (bone === null) for (let c = 0; c < 4; c++) { const w = sw.getComponent(i, c); if (w) { const b = keep[si.getComponent(i, c)]; s.w.set(b, (s.w.get(b) ?? 0) + w); } }
@@ -40,12 +42,12 @@ export function lowFigure(assets: GolferAssets, body: Body): BufferGeometry {
     }
     for (const s of sums) {
       s.p.divideScalar(s.k); s.n.normalize(); pos.push(s.p.x, s.p.y, s.p.z); nor.push(s.n.x, s.n.y, s.n.z);
-      const top = [...s.w].sort((a, b) => b[1] - a[1]), a = top[0] ?? [bone ?? 0, 1], b = top[1] ?? [a[0], 0]; rig.push(a[0], b[0], Math.round((a[1] / (a[1] + b[1])) * 255), PART[piece]);
+      const top = [...s.w].sort((a, b) => b[1] - a[1]), a = top[0] ?? [bone ?? 0, 1], b = top[1] ?? [a[0], 0]; rig.push(a[0], b[0], Math.round((a[1] / (a[1] + b[1])) * 255), rough > 1 && piece === 'glove' ? PART.skin : PART[piece]);
     }
   };
-  for (const { name, geometry } of shapes(assets, { ...assets.data, bones: knuckles(assets.data.bones) }, body.rest)) if (name in PART) add(geometry, name as Piece, null);
+  for (const { name, geometry } of shapes(assets, { ...assets.data, bones: knuckles(assets.data.bones) }, body.rest)) if (name in PART && !(rough > 1 && name === 'collar')) add(geometry, name as Piece, null);
   const head = BONES.indexOf('head'); for (const hat of ['bucket', 'straw'] as const) add(hatShape({ hat } as Look, 14)!, hat, head); add(tailShape(8, 8), 'tail', head);
-  Object.values(STROKES).filter((s) => !s.short).forEach((s, i) => {
+  if (rough === 1) Object.values(STROKES).filter((s) => !s.short).forEach((s, i) => {
     const spec = clubSpec(s.id, s.loft), club = buildClub(spec), L = spec.length, rod = (r: number, top: number, end: number) => { const g = new CylinderGeometry(r, r * 0.8, top - end, 4, 1, true); g.translate(0, (top + end) / 2, 0); return g; }; club.updateMatrixWorld(true);
     add(rod(0.013, 0, -0.27), 'black', BONES.length + i, 0); add(rod(0.0065, -0.27, -L + 0.03), 'steel', BONES.length + i, 0);
     // Only the head needs its real shape.

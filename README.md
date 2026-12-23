@@ -102,6 +102,23 @@ A cart with a bar on the back comes round about every third hole, and sooner for
 
 No course was found that says what its drinks cart sells, or whether it has one, so every cart here is invented, those at Augusta National and St Andrews above all.
 
+## Tournaments
+Every course has a tournament of its own size, from `Tournament` on the first screen. All of the events, channels, rivals and handles are made up.
+
+| Size | Where | Crowd | Shown by |
+| --- | --- | --- | --- |
+| Championship, four rounds | Augusta National, the Old Course | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
+| Tour event, four rounds | Prairie Dunes | Ropes, stands at the last hole | A network |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge | A few dozen people, one small stand | A local sports channel |
+| Local event, one round | Dam 9, UNM North, Little Miami | Friends in folding chairs, a tent and a cooler | Somebody's phone |
+
+- **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
+- **Rivals.** `src/tour/tournament.ts` decides every score of every rival from one seed, with no drawing, so the leaderboard moves as the day goes on and is the same after a reload. Their averages come from letting the caddie play each course as each golfer, so they are as good as whoever you play as; `Rivals` makes them better or worse. A course with a changed yardage or a new course needs its `hard` in `src/tour/events.ts` measured again.
+- **The crowd.** `src/tour/gallery.ts` finds room for people, ropes and stands on each hole, clear of play, trees, sand and water, and `src/render/gallery.ts` draws them. They are posed in the shader from the same baked clips as the other golfers, so hundreds cost the processor nothing. How many are drawn follows the picture level: 200, 420, 900 or 1,500. More of them turn up when you are near the lead. They step aside for a shot, turn to follow the ball, clap, cheer and duck.
+- **Hitting them.** A ball knocks people down and costs nothing. Running one over or swinging a club at one costs two strokes. A ball that stops on or against a grandstand gets a free drop.
+- **Television.** `src/tour/show.ts` runs the cameras: a flight up the hole, a rival holing out on the green for the score on their card, a raised camera behind the shot, one by the landing spot or up the tower, one low behind the hole for a putt, and the crowd after a birdie. `src/tour/broadcast.ts` lays the graphics over it. A tap, a click or the space bar skips anything between shots, and `Tournaments on television` in the settings turns some or all of it off.
+- **Sound.** Clapping, cheers, groans and the hum of a crowd are made in `src/game/audio.ts`, since no recording was at hand.
+
 ## Playing with friends
 Up to four people play the same course at the same time from `Play with friends`. One opens a room and sends the link or the five-letter code. Everybody plays their own ball at once, and nobody goes on to the next hole until all are in.
 

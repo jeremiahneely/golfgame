@@ -3,7 +3,7 @@ import { Gait } from '../actors/gait';
 import { Golfer } from '../actors/golfer';
 import type { Obstacles } from '../actors/ragdoll';
 import { BALL_RADIUS } from '../physics/types';
-import { FALL, JOG, RISE, STROKES, SWIPE, WALK, gesture, isStroke, type Act } from './acts';
+import { CHEER, CLAP, FALL, JOG, RISE, STROKES, SWIPE, WALK, WATCHING, gesture, isStroke, type Act } from './acts';
 
 /** Bones that still show from a distance. Fingers go with the hand. */
 const SIDE = ['clavicle', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist', 'upperleg01', 'lowerleg01', 'foot', 'toe1-1'];
@@ -40,6 +40,7 @@ export class Poses {
     clip('stand', every(Math.PI * 4 / 3, 7), true, (t, was) => { move(t - was); });
     for (const [act, v, n] of [['walk', WALK, 17], ['jog', JOG, 17]] as const) { golfer.gait.phase = 0; golfer.cut(); clip(act, every(Gait.cycle(v) / v, n), true, (t, was) => { move(t - was, v); }); }
     for (const act of ['rant', 'wave', 'duck'] as const) { golfer.gait.phase = 0; golfer.cut(); let now = 0; golfer.gesture = (p, rig) => gesture(p, rig, act, now + 1); clip(act, act === 'duck' ? [0, 1] : every(2, 17), true, (t, was) => { now = t; move(t - was, 0, null); }); }
+    for (const act of WATCHING) { golfer.gait.phase = 0; golfer.cut(); let now = 0; golfer.gesture = (p, rig) => gesture(p, rig, act, now); clip(act, act === 'cheer' ? every(CHEER, 9) : act === 'clap' || act === 'sitclap' ? every(CLAP, 7) : every(Math.PI * 4 / 3, 4), true, (t, was) => { now = t; move(t - was, 0, null); }); }
     golfer.gesture = null;
     for (const [act, s] of Object.entries(STROKES) as [keyof typeof STROKES, (typeof STROKES)['drive']][]) {
       const hit = Golfer.impact(act === 'putt', s.length, s.short), end = hit + (act === 'putt' ? 1.7 : act === 'chip' ? 1.9 : 3); golfer.cut();
@@ -56,6 +57,8 @@ export class Poses {
   }
   /** How long an act lasts, or how long until it repeats. */
   length(act: Act): number { const a = this.clips[act].at; return a[a.length - 1]; }
+  /** The rows of an act for a shader that works the frames out by itself: the first, how many steps, and seconds for all of them. */
+  span(act: Act): [number, number, number] { const { from, at } = this.clips[act]; return [from, at.length - 1, at[at.length - 1]]; }
   /** Where a stride has got to, from 0 to 1, and the time that belongs to it. A golfer who takes over from a far one steps on the same foot. */
   phase(act: Act, t: number): number { return act === 'walk' || act === 'jog' ? (((t / this.length(act)) % 1) + 1) % 1 : 0; }
   time(act: Act, phase: number): number { return phase * this.length(act); }

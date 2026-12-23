@@ -14,7 +14,7 @@ let last: Page = 'game';
 /** Settings, the same from the menus and during play. `changed` hears which option was set. */
 export function settingsPages(shell: { options: Options; display: Display }, courseCredits: string, changed: (k: keyof Options) => void): HTMLElement {
   const o = shell.options, page = box('page'), root = box('settings');
-  const pick = <K extends 'help' | 'swing' | 'between' | 'sound' | 'others'>(k: K, label: string, choices: [Options[K], string][], hints?: Record<Options[K], string>) => {
+  const pick = <K extends 'help' | 'swing' | 'between' | 'sound' | 'others' | 'tv'>(k: K, label: string, choices: [Options[K], string][], hints?: Record<Options[K], string>) => {
     const hint = el('p', hints?.[o[k]] ?? '');
     return [segment<Options[K]>(label, choices, o[k], (v) => { o[k] = v; if (hints) hint.textContent = hints[v]; saveOptions(o); changed(k); }), ...(hints ? [hint] : [])];
   };
@@ -25,6 +25,7 @@ export function settingsPages(shell: { options: Options; display: Display }, cou
       ...pick('swing', 'Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], SWING),
       ...pick('between', 'Between shots', [['walk', 'Walk or drive'], ['skip', 'Skip to the ball']]),
       ...pick('others', 'Other golfers', [['on', 'On'], ['off', 'Off']], { on: 'Groups play ahead of you and behind you. Ask to play through, or hit into them.', off: 'You have the course to yourself.' }),
+      ...pick('tv', 'Tournaments on television', [['full', 'Full'], ['shots', 'Shots only'], ['off', 'Off']], { full: 'A look at each hole, rivals holing out, and television cameras on your shots.', shots: 'Television cameras on your shots, and nothing in between.', off: 'The usual cameras, with the crowd and the leaderboard.' }),
       ...pick('sound', 'Sound', [['on', 'On'], ['off', 'Off']]),
     ] : p === 'graphics' ? [graphicsMenu(shell.display)] : [
       el('p', courseCredits), el('p', 'Golfer: MakeHuman. Swing: MultiSenseGolf motion capture.'), el('p', 'Sky, leaves, sand and dry grass: Poly Haven. Tree shapes: EZ-Tree.'), el('p', 'Birdsong: National Park Service, U.S. Fish and Wildlife Service.'),
