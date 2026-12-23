@@ -100,7 +100,7 @@ export class Crowd {
 const M = new Matrix4(), P = new Vector3(), Q = new Quaternion(), S = new Vector3(), UP = new Vector3(0, 1, 0);
 
 /** A row of colours for each look. The fourth numbers hold everything else that tells them apart. */
-function palette(cast: readonly Look[]): DataTexture {
+export function palette(cast: readonly Look[]): DataTexture {
   const d = new Float32Array(cast.length * 8 * 4), hats = ['cap', 'bucket', 'straw', 'none'];
   cast.forEach((l, y) => {
     const put = (x: number, c: Color, a: number) => d.set([c.r, c.g, c.b, a], (y * 8 + x) * 4), hair = new Color(l.hair).multiplyScalar(0.4);
@@ -110,11 +110,12 @@ function palette(cast: readonly Look[]): DataTexture {
   const t = new DataTexture(d, 8, cast.length, RGBAFormat, FloatType); t.minFilter = t.magFilter = NearestFilter; t.needsUpdate = true; return t;
 }
 
-function clothes(shared: Record<string, { value: unknown }>): MeshStandardMaterial {
+/** `pose` is the shader code that moves a point, and `name` tells its program from others. */
+export function clothes(shared: Record<string, { value: unknown }>, pose = POSE, name = 'crowd'): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 0.92, side: DoubleSide });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, shared);
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${POSE}\nvarying vec3 vRest; flat varying vec3 vDye, vTrim, vArm; flat varying vec4 vHow; varying float vPart;`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${pose}\nvarying vec3 vRest; flat varying vec3 vDye, vTrim, vArm; flat varying vec4 vHow; varying float vPart;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(mat3(posed()) * normal);')
       .replace('#include <begin_vertex>', /* glsl */`vec3 transformed = stood(); vRest = position; int part = int(aRig.w + 0.5); vPart = aRig.w; vTrim = look(2).rgb; vArm = look(7).rgb; vHow = vec4(look(1).a, look(0).a, look(4).a, look(5).a);
         vDye = part == ${PART.skin} ? look(0).rgb : part == ${PART.shirt} ? look(1).rgb : part == ${PART.trousers} ? look(3).rgb : part == ${PART.shoes} ? look(4).rgb : part == ${PART.collar} ? look(2).rgb : part == ${PART.hair} || part == ${PART.tail} ? look(5).rgb : part == ${PART.cap} || part == ${PART.bucket} || part == ${PART.straw} ? look(6).rgb : part == ${PART.steel} ? vec3(0.55) : part == ${PART.black} ? vec3(0.02) : vec3(0.85);
@@ -137,5 +138,5 @@ function clothes(shared: Record<string, { value: unknown }>): MeshStandardMateri
         diffuseColor.rgb = dye;
       }`);
   };
-  m.customProgramCacheKey = () => 'crowd'; return m;
+  m.customProgramCacheKey = () => name; return m;
 }

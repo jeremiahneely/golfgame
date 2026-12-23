@@ -52,7 +52,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const golfer: Golfer = new Golfer(assets.golfer, { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), cart = new Cart();
   for (const c of CLUBS) golfer.setup(c.id, c.loft);
   const collectors = new Collectors(course, assets.golfer, golfer, view.debris); view.scene.add(collectors.group);
-  const others = new Others(course, assets.golfer, golfer); others.quality = levels(graphics, display.auto).effects; others.dress = (g) => view.join(g.group); view.before = (r) => others.draw(r); view.scene.add(others.group);
+  const others = new Others(course, assets.golfer, golfer); others.quality = levels(graphics, display.auto).effects; others.dress = (g) => view.join(g.group); view.before = (r) => others.draw(r); view.scene.add(others.group, others.gallery.group); others.gallery.dress = (g) => view.join(g);
   view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); view.actorsReady(); others.ready(); view.parked = (o) => o === cart.group;
 
   const over = new AbortController(), { signal } = over;

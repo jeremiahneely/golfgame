@@ -8,6 +8,7 @@ import type { Hole } from '../course/hole';
 import type { Camera, Object3D } from 'three';
 import { ActorShadows } from './actorShadow';
 import type { Assets } from './assets';
+import { SHADE } from './gallery';
 import { Grass } from './grass';
 import type { Settings } from './graphics';
 import { groundUniforms, terrainMaterial, type GroundUniforms } from './ground';
@@ -150,6 +151,8 @@ export class WorldView {
     this.uniforms.uPin.value.set(this.course.pin.x, this.course.pin.z);
     this.lit.set(1e9, 0, 0);
   }
+  /** Has the shadows of everything that stands still drawn again. */
+  relight(): void { this.lit.set(1e9, 0, 0); }
   /** Where the shadow map is centred. Trees do not move, so it is only drawn again when the view leaves it. */
   private readonly lit = new Vector3(1e9, 0, 0);
   private readonly spare = new WebGLRenderTarget(4, 4);
@@ -165,7 +168,7 @@ export class WorldView {
     this.light.target.position.copy(this.lit); this.light.position.copy(this.lit).addScaledVector(this.sun, 200); this.light.updateMatrixWorld(); this.light.target.updateMatrixWorld();
     this.trees.showAll(this.lit, this.sun, SHADOW); this.renderer.shadowMap.needsUpdate = true;
     // Drawing the scene is what fills the map. This camera goes blind once that is done, so the scene itself is not drawn as well.
-    const target = this.renderer.getRenderTarget(), eye = this.shadowEye; eye.copy(cam, false); eye.updateMatrixWorld();
+    const target = this.renderer.getRenderTarget(), eye = this.shadowEye; eye.copy(cam, false); eye.layers.enable(SHADE); eye.updateMatrixWorld();
     this.renderer.setRenderTarget(this.spare); this.renderer.render(this.scene, eye); this.renderer.setRenderTarget(target);
   }
 

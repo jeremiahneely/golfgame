@@ -40,7 +40,7 @@ export class Hole {
   get pins(): Pin[] { return this.cut ??= this.cutPins(); }
 
   /** Distance along the line level with `p`. */
-  private progress(p: Spot): number {
+  progress(p: Spot): number {
     let best = Infinity, at = 0;
     for (let i = 1; i < this.line.length; i++) {
       const a = this.line[i - 1], b = this.line[i], l = this.along[i] - this.along[i - 1];
@@ -50,7 +50,9 @@ export class Hole {
     }
     return at;
   }
-  private point(s: number): Spot {
+  /** A spot on the line of play, `s` metres from the back tee, and how long that line is. */
+  get total(): number { return this.along[this.along.length - 1]; }
+  point(s: number): Spot {
     let i = 1; while (i < this.line.length - 1 && this.along[i] < s) i++;
     const a = this.line[i - 1], b = this.line[i], t = Math.max(0, Math.min(1, (s - this.along[i - 1]) / (this.along[i] - this.along[i - 1])));
     return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };

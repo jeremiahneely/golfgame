@@ -83,10 +83,12 @@ export class Structures {
   private readonly map = new Map<number, Solid[]>();
   constructor(buildings: readonly BuildingData[], decks: readonly DeckData[], mini: Solid | null = null) {
     this.buildings = buildings.map((b) => new Building(b)); this.decks = decks.map((d) => new Deck(d));
-    for (const s of [...this.buildings, ...this.decks, ...(mini ? [mini] : [])]) for (let ix = Math.floor((s.minX - 2) / CELL); ix <= Math.floor((s.maxX + 2) / CELL); ix++) for (let iz = Math.floor((s.minZ - 2) / CELL); iz <= Math.floor((s.maxZ + 2) / CELL); iz++) {
-      const k = ix * 8192 + iz, l = this.map.get(k); if (l) l.push(s); else this.map.set(k, [s]);
-    }
+    for (const s of [...this.buildings, ...this.decks, ...(mini ? [mini] : [])]) this.add(s);
   }
+  private cells(s: Solid, each: (k: number) => void): void { for (let ix = Math.floor((s.minX - 2) / CELL); ix <= Math.floor((s.maxX + 2) / CELL); ix++) for (let iz = Math.floor((s.minZ - 2) / CELL); iz <= Math.floor((s.maxZ + 2) / CELL); iz++) each(ix * 8192 + iz); }
+  /** Puts up something that is not there all year round, and takes it down again. */
+  add(s: Solid): void { this.cells(s, (k) => { const l = this.map.get(k); if (l) l.push(s); else this.map.set(k, [s]); }); }
+  remove(s: Solid): void { this.cells(s, (k) => { const l = this.map.get(k)?.filter((q) => q !== s); if (l?.length) this.map.set(k, l); else this.map.delete(k); }); }
   private at(x: number, z: number): Solid[] | undefined { return this.map.get(Math.floor(x / CELL) * 8192 + Math.floor(z / CELL)); }
   near(x: number, z: number): boolean { return this.at(x, z) !== undefined; }
   /** The top that something at height `y` is on or above. */
