@@ -142,7 +142,11 @@ Measured: ground, trees and building heights from USGS lidar of 2018; greens, fa
 
 The edge between turf and prairie is measured too. The prairie had been burned shortly before the lidar flight, so its echo is nearly black where watered turf is nearly white. `tools/courses/prairie_dunes_survey.py` turns that into the height of the grass, which `fetch_course.py` stores in 2.5 m cells.
 
-The 15th is played through old cottonwoods. Where their trunks stand comes from lidar returns below 10 m, as their crowns lean away from their feet, and matches a photograph from Jeremiah taken from the back tee. The back markers stand left of the middle of that tee, or a trunk would block the line.
+The 15th is played through old cottonwoods. Where their trunks stand comes from lidar returns below 10 m, as their crowns lean away from their feet, and matches a photograph from Jeremiah taken from the back tee. The back markers stand on the spot it was taken from.
+
+The map was traced from a photograph that sat up to 5 m off the ground, which left tees and greens hanging over the edges of their own pads. `prairie_dunes_survey.py` compares 443 mapped features with the level ground, bright turf and dark sand in the lidar and writes `prairie_dunes_shift.json`, how far to move the map in each part of the course. Each tee then slides up to 4 m onto its flat and is levelled to a slope of at most 1 in 80.
+
+The 12th's cottonwoods are placed the same way as the 15th's, one by one, and match a photograph from above its fairway. They have broad, low crowns, as they stand in the open.
 
 Estimated: how tall the grass stands (knee to chest high) and its colours, which stems are plum or sumac thickets, tree species, the look of the clubhouse, pins, lines of play, bunker depth and green speed.
 

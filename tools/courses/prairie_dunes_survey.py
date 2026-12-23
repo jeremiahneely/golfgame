@@ -99,3 +99,59 @@ def thickets(tall):
         size = float(min(2.2, depth[r, c] * .9 + .3)); out.append((W + c + .5, N - r - .5, size)); k = int(size * 1.2)
         taken[max(0, r - k):r + k + 1, max(0, c - k):c + k + 1] = True
     return out
+
+
+# ---------------------------------------------------------------- where the mapped outlines really lie
+# The map was traced from a photograph that sat up to 5 m off the ground, by a different amount in different places. The lidar shows
+# where each feature is: greens and tees are level and their echo is bright, sand is dark, paths are pale in the photograph.
+SHIFT = Path(__file__).with_name('prairie_dunes_shift.json')
+REACH = np.arange(-8, 9)
+
+def register():
+    """Writes SHIFT: metres east and north to move the map by, on a 60 m grid over BOX. Needs the outlines fetch_course.py caches."""
+    import shapely
+    to = Transformer.from_crs(4326, 26914, always_xy=True); ground, echo, _ = maps(); echo = echo / 10000
+    gy, gx = np.gradient(nd.gaussian_filter(ground, .7)); slope = np.hypot(gx, gy); light = nd.gaussian_filter(photo().astype(np.float32).sum(-1), .7) / 100
+    # The photograph lies 3 m west and north of the lidar, as its bunkers show.
+    light = nd.shift(light, (3, 3), order=1); pale = np.clip(light - nd.gaussian_filter(light, 5), -.8, .8)
+    def parts(row, kind): g = shapely.from_wkb(row['geometry']); return [np.c_[to.transform(*np.array((p.exterior if kind == 'Polygon' else p).coords)[:, :2].T)] for p in getattr(g, 'geoms', [g]) if p.geom_type == kind]
+    def look(f, q): return np.array([[nd.map_coordinates(f, [N - q[:, 1] - y - .5, q[:, 0] + x - W - .5], order=1, mode='nearest').mean() for x in REACH] for y in REACH])
+    def inside(p): x0, y0, x1, y1 = p.bounds; X, Y = np.meshgrid(np.arange(x0, x1), np.arange(y0, y1)); k = shapely.contains_xy(p, X, Y); return np.c_[X[k], Y[k]]
+    def rim(p): e = p.buffer(3).exterior; return np.array([e.interpolate(t, normalized=True).coords[0] for t in np.arange(0, 1, 1 / 60)])
+    seen = []  # where a feature is, and how well it fits at every shift
+    for row in np.load(CACHE / 'land.npy', allow_pickle=True):
+        if row is None or row['class'] not in ('green', 'tee', 'bunker'): continue
+        for o in parts(row, 'Polygon'):
+            p = shapely.Polygon(o)
+            if not W + 10 < p.centroid.x < E - 10 or not S + 10 < p.centroid.y < N - 10: continue
+            q, r = inside(p), rim(p); edge = look(echo, q) - look(echo, r)
+            seen.append((p.centroid.coords[0], {'green': lambda: edge - 25 * look(slope, q), 'tee': lambda: .3 * edge - 40 * look(slope, q), 'bunker': lambda: .6 * (look(light, q) - look(light, r)) - edge}[row['class']]()))
+    for row in np.load(CACHE / 'ways.npy', allow_pickle=True):
+        if row is None or row['class'] not in ('path', 'footway', 'service', 'track'): continue
+        for o in parts(row, 'LineString'):
+            l = shapely.LineString(o)
+            for at in np.arange(0, l.length - 20, 40):
+                q = np.array([l.interpolate(t).coords[0] for t in np.arange(at, min(at + 40, l.length), 2)])
+                if (q.min(0) > (W + 10, S + 10)).all() and (q.max(0) < (E - 10, N - 10)).all(): seen.append((tuple(q.mean(0)), 4 * look(pale, q)))
+    at = np.array([p for p, _ in seen]); fit = np.stack([np.clip(f - np.median(f), -3, 3) for _, f in seen]); X, Y = np.meshgrid(REACH, REACH)
+    def best(score): i = np.unravel_index(score.argmax(), score.shape); return float(REACH[i[1]]), float(REACH[i[0]])
+    mid = best(fit.sum(0)); print(len(seen), 'features, moved together by', mid)
+    es, ns = np.arange(W, E + 60, 60), np.arange(S, N + 60, 60); out = np.zeros((len(ns), len(es), 2))
+    for i, n in enumerate(ns):
+        for j, e in enumerate(es):
+            # The features near a spot decide its shift. Far from any, the average holds.
+            wide, close = (np.exp(-((at - (e, n)) ** 2).sum(1) / 2 / s ** 2) for s in (230, 75)); far = best((wide[:, None, None] * fit).sum(0) - .15 * ((X - mid[0]) ** 2 + (Y - mid[1]) ** 2))
+            out[i, j] = best((close[:, None, None] * fit).sum(0) - .12 * ((X - far[0]) ** 2 + (Y - far[1]) ** 2))
+    out = nd.gaussian_filter(out, (.8, .8, 0)) + (-1, 1)  # the elevation model lies a metre west and north of the lidar's own cells
+    SHIFT.write_text(json.dumps(dict(west=W, south=S, cell=60, shift=out.round(1).tolist()))); return seen, out
+
+_shift = None
+def settle(e, n):
+    """Moves mapped points onto the surveyed ground."""
+    global _shift
+    if _shift is None: d = json.loads(SHIFT.read_text()); _shift = np.array(d['shift']), d['west'], d['south'], d['cell']
+    a, w, s, c = _shift; e, n = np.atleast_1d(e).astype(float), np.atleast_1d(n).astype(float); at = [(n - s) / c, (e - w) / c]
+    return e + nd.map_coordinates(a[..., 0], at, order=1, mode='nearest'), n + nd.map_coordinates(a[..., 1], at, order=1, mode='nearest')
+
+if __name__ == '__main__':
+    register()

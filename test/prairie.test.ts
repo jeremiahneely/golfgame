@@ -40,5 +40,22 @@ describe.skipIf(!COURSES.includes('prairie-dunes'))('tall prairie grass', () => 
     // It is still a chute: a wild one finds the trees.
     expect(course.treesNear(course.hole.tees[0].x - 28, course.hole.tees[0].z - 12).length).toBeGreaterThan(0);
   });
+  it('has level tees on every hole', () => {
+    for (let n = 1; n <= 18; n++) { course.play(n); for (const t of course.hole.tees) {
+      const at = (dx: number, dz: number) => course.height(t.x + dx, t.z + dz), slope = Math.max(Math.abs(at(1.5, 0) - at(-1.5, 0)), Math.abs(at(0, 1.5) - at(0, -1.5))) / 3;
+      expect(course.surface(t.x, t.z), `${n} ${t.id}`).toBe('tee'); expect(slope, `${n} ${t.id}`).toBeLessThan(0.02);
+    } }
+  });
+  it('keeps the cottonwoods on the 12th out of a good drive and a good approach', () => {
+    course.play(12); const g = course.greenCentre, hit: string[] = [];
+    const strike = (from: { x: number; z: number }, to: { x: number; z: number }, off: number, id: string, name: string) => {
+      const { vel, spin } = launchConditions({ player: SCRATCH, club: CLUBS.find((c) => c.id === id)!, type: SHOT_TYPES[0], lie: judgeLie(name === 'approach' ? 'fairway' : 'tee', 0, () => 0.5), aim: (Math.atan2(to.x - from.x, from.z - to.z) * 180) / Math.PI + off, power: 1, shape: 0, shapeOffset: 0, slopeAlong: 0, slopeAcross: 0 }, PERFECT);
+      const sim = new BallSim(course, cond); sim.onEvent = (e) => { if (e.kind === 'tree') hit.push(`${name} ${id} ${off} at ${Math.round(sim.pos.x)}, ${Math.round(sim.pos.z)}, ${Math.round(sim.pos.y - course.height(sim.pos.x, sim.pos.z))} m up`); };
+      sim.place(from.x, from.z); sim.launch(vel, spin, false); runToRest(sim);
+    };
+    for (const t of course.hole.tees) for (const off of [-3, 0, 3]) strike(t, { x: 276, z: -560 }, off, t.z < -430 ? '7i' : '3w', t.id);
+    for (const [x, id] of [[278, '8i'], [270, '9i'], [262, 'pw']] as const) for (const off of [-2, 0, 2]) strike({ x, z: x === 278 ? -545 : x === 270 ? -558 : -572 }, g, off, id, 'approach');
+    expect(hit).toEqual([]);
+  });
   it('grows only where a course has it', () => { expect(loadCourse('dam9').prairie).toBeNull(); });
 });

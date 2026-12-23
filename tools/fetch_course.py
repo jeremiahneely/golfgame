@@ -113,18 +113,22 @@ def overture(theme, kind, columns, radius):
     with ThreadPoolExecutor(32) as ex:
         return [r for rs in ex.map(scan, [f.path for f in s3.get_file_info(pafs.FileSelector(root))]) for r in rs]
 
+def settle(x, z):
+    """A course whose map sits off the surveyed ground says how to move it, in eastings and northings."""
+    return to_hole(*config.settle(*to_utm(np.asarray(x), np.asarray(z)))) if hasattr(config, 'settle') else (x, z)
+PLAYED = ('green', 'fairway', 'bunker', 'tee', 'driving_range')
 def rings(row):
     g = shapely.from_wkb(row['geometry'])
     for p in getattr(g, 'geoms', [g]):
         if p.geom_type == 'Polygon':
             x, z = to_hole(*UTM.transform(*np.array(p.exterior.coords)[:-1, :2].T))
-            yield shapely.Polygon(np.c_[x, z])
+            yield shapely.Polygon(np.array(settle(x, z) if row.get('class') in PLAYED else (x, z)).T)
 def points(poly): return [[round(a, 2), round(b, 2)] for a, b in list(poly.exterior.coords)[:-1]]
 
 def lines(row):
     g = shapely.from_wkb(row['geometry'])
     for p in getattr(g, 'geoms', [g]):
-        if p.geom_type == 'LineString': yield shapely.LineString(np.c_[to_hole(*UTM.transform(*np.array(p.coords)[:, :2].T))])
+        if p.geom_type == 'LineString': yield shapely.LineString(np.array(settle(*to_hole(*UTM.transform(*np.array(p.coords)[:, :2].T))) if row['class'] in ('path', 'footway', 'service', 'track', 'cycleway') else to_hole(*UTM.transform(*np.array(p.coords)[:, :2].T))).T)
 def table(name, theme, kind, columns, radius): return cached(name, lambda: np.array(overture(theme, kind, columns, radius) or [None], dtype=object))
 def some(rows): return [r for r in rows if r is not None]
 
@@ -135,7 +139,7 @@ ways = some(table('ways', 'transportation', 'segment', ['class', 'subclass', 'su
 extent = shapely.box(EXTENT[0], EXTENT[2], EXTENT[1], EXTENT[3]); window = extent.buffer(-4, join_style='mitre')
 
 # Hand-drawn outlines and corrections. Points are in the frame, or in degrees with lonlat=True.
-def place(points): return [tuple(p) for p in np.c_[to_hole(*UTM.transform(*np.array(points, float).T))]] if COURSE.get('lonlat') else [tuple(p) for p in points]
+def place(points): return [tuple(p) for p in np.c_[to_hole(*UTM.transform(*np.array(points, float).T))]] if COURSE.get('lonlat') else [tuple(p) for p in (np.array(settle(*np.array(points, float).T)).T.tolist() if hasattr(config, 'settle') else points)]
 added = {k: [shapely.Polygon(place(o)).buffer(0) for o in v] for k, v in COURSE.get('add', {}).items()}
 dropped = {k: [shapely.Point(place([p])[0]) for p in v] for k, v in COURSE.get('drop', {}).items()}
 def keep(kind, p): return not any(p.contains(q) for q in dropped.get(kind, []))
@@ -209,17 +213,35 @@ def mapped(kind, at):
     i = min(range(len(shapes[kind])), key=lambda i: shapes[kind][i]['poly'].distance(shapely.Point(at)))
     assert shapes[kind][i]['poly'].contains(shapely.Point(at)), (kind, at)
     return i
-holes = []
+holes, teeing = [], []  # and which outline each hole's tees stand on
 for number, h in enumerate(HOLES, 1):
     # One long teeing ground can serve several sets of tees, so a tee on a shared outline stays where the config puts it.
     at = [mapped('tee', t) for t in place(h['tees'])]
     tees = [shapes['tee'][i]['poly'].centroid if at.count(i) == 1 and not h.get('exact') else shapely.Point(t) for i, t in zip(at, place(h['tees']))]
     assert all(property_.contains(t) for t in tees)
-    own = mapped('green', place([h['green']])[0])
+    own = mapped('green', place([h['green']])[0]); teeing.append(at)
     holes.append(dict(number=number, par=h['par'], index=h['index'], green=own, tees=[[round(t.x, 2), round(t.y, 2)] for t in tees], line=[[round(a, 1), round(b, 1)] for a, b in place(h['line'])] if h['line'] else [], **{k: h[k] for k in ('name', 'flag') if k in h}))
 # Two holes on one green each keep to their own part of it.
 for h, given in zip(holes, HOLES):
     if sum(o['green'] == h['green'] for o in holes) > 1 and COURSE.get('lonlat') is None and any(o is not given and o['green'] != given['green'] for o, p in zip(HOLES, holes) if p['green'] == h['green']): h['at'] = [round(v, 1) for v in given['green']]
+
+# ---------------------------------------------------------------- level tees
+# Each teeing ground slides up to 4 m onto the flat of its own pad. A metre of survey also rounds off a small pad, so the ground
+# under it is then made as level as a real one: a plane that drains at no more than 1 in 80, run out into the slope around it over 3 m.
+if COURSE.get('level_tees'):
+    steep = np.hypot(*np.gradient(nd.gaussian_filter(heights, .7), CELL_))
+    for i, t in enumerate(shapes['tee']):
+        p = t['poly']; x0, z0, x1, z1 = p.bounds; X, Z = np.meshgrid(np.arange(x0, x1, .5), np.arange(z0, z1, .5)); k = shapely.contains_xy(p, X, Z); X, Z = X[k], Z[k]
+        def slope(dx, dz): return nd.map_coordinates(steep, [(Z + dz - EXTENT[2]) / CELL_, (X + dx - EXTENT[0]) / CELL_], order=1, mode='nearest').mean() + .004 * math.hypot(dx, dz)
+        dx, dz = min(((x, z) for x in np.arange(-4, 4.5, .5) for z in np.arange(-4, 4.5, .5) if math.hypot(x, z) <= 4), key=lambda d: slope(*d))
+        p = t['poly'] = shapely.affinity.translate(p, dx, dz)
+        for h, own in zip(holes, teeing): h['tees'] = [[round(x + float(dx), 2), round(z + float(dz), 2)] if o == i else [x, z] for (x, z), o in zip(h['tees'], own)]
+        x0, z0, x1, z1 = p.bounds; k = (gx > x0 - 6) & (gx < x1 + 6) & (gz > z0 - 6) & (gz < z1 + 6)
+        off = shapely.distance(p, shapely.points(gx[k], gz[k])); on = off == 0; h_ = heights[k]
+        if on.sum() < 4: continue
+        c = np.linalg.lstsq(np.c_[gx[k][on] - gx[k][on].mean(), gz[k][on] - gz[k][on].mean(), np.ones(on.sum())], h_[on], rcond=None)[0]; c[2] = np.median(h_[on])
+        c[:2] *= min(1, 1 / 80 / max(np.hypot(*c[:2]), 1e-9)); flat = c[0] * (gx[k] - gx[k][on].mean()) + c[1] * (gz[k] - gz[k][on].mean()) + c[2]
+        mix = np.clip((3.6 - off) / 3, 0, 1); mix = mix * mix * (3 - 2 * mix); heights[k] = h_ * (1 - mix) + flat * mix
 
 # ---------------------------------------------------------------- practice
 def practice(plan):

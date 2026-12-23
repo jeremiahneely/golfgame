@@ -17,6 +17,8 @@ X0, Y0 = 601000.0, 4216800.0  # the frame's zero, beside the clubhouse; north is
 def at(e, n): return (round(e - 1000, 1), round(800 - n, 1))
 def frame(e, n): return (round(e - X0, 1), round(Y0 - n, 1))
 
+settle = survey.settle  # the map sits up to 5 m off the ground
+
 PROPERTY = None  # set by plant(), the mapped edge of the club
 
 def plant(turf, built, hard, edge):
@@ -54,6 +56,18 @@ def grove():
         way = np.cos(np.radians(lean)) * ON + np.sin(np.radians(lean)) * RIGHT
         out.append((*at(*(CHUTE + on * ON + right * RIGHT)), height, radius, model, float(np.arctan2(way[1], way[0]))))
     return out
+# The 12th's cottonwoods stand in the open, one by one along both sides of the fairway, broad and low. Their feet come from the
+# same low returns, and agree with an aerial photograph from above the fairway. Easting, northing, height, crown radius, model, and
+# the way the crown lies from the foot in degrees, 0 east and 90 north.
+BROAD, VASE = 7, 8
+BRIAR = [
+    (1268.5, 1410.8, 21.5, 9, VASE, 20), (1257.2, 1422, 23.4, 9.2, BROAD, 300), (1256, 1438, 21.5, 7, VASE, 60), (1257.8, 1463.3, 20.8, 8.5, BROAD, 150), (1260.6, 1457.9, 19, 7.4, VASE, 330),  # right
+    (1241.1, 1365, 22, 9.6, BROAD, 190), (1243.6, 1334.7, 15.5, 6.4, VASE, 170), (1221, 1381, 18, 7.8, BROAD, 60), (1225.6, 1420.6, 21.7, 8.6, VASE, 230), (1215.4, 1427, 21.5, 8, BROAD, 170),  # left
+    (1211.2, 1445, 17.5, 7.6, VASE, 200), (1193.3, 1435.3, 19.3, 7.5, BROAD, 200),
+    (1269.3, 1210.5, 20.8, 9, BROAD, 120), (1263.5, 1203, 16, 6.4, VASE, 200), (1319.6, 1173.6, 22, 9.6, BROAD, 60), (1313.5, 1151.5, 18.8, 7.6, VASE, 160), (1327.1, 1147.6, 18, 7.4, VASE, 300), (1342.6, 1139.6, 16, 6.2, VASE, 0)]  # by the tees
+def briar(): return [(*at(e, n), height, radius, model, float(np.radians(way))) for e, n, height, radius, model, way in BRIAR]
+def in_briar(x, z): return any(np.hypot(x + 1000 - e, 800 - z - n) < radius + 2.5 for e, n, _, radius, _, _ in BRIAR)
+
 def in_grove(x, z):
     d = np.array((x + 1000, 800 - z)) - CHUTE
     return -12 < d @ ON < 98 and abs(d @ RIGHT) < 31
@@ -62,10 +76,10 @@ def species(x, z, height, radius, solid):
     """Cottonwoods where trees are tall, eastern red cedar where a small crown stops the lidar, elm and hackberry elsewhere."""
     import shapely
     far = PROPERTY.distance(shapely.Point(x, z))
-    if radius < 1.7 and far > 45: return None  # power lines
+    if radius < 1.7 and (far > 45 or height > 12): return None  # power lines and flagpoles
     # The woods and gardens beyond the fence are only ever seen from afar, so every second tree does.
     if far > 45 and (height < 4.5 or (int(x * 7) + int(z * 3)) % (3 if far > 160 else 2)): return None
-    if in_grove(x, z): return None  # planted by hand, above
+    if in_grove(x, z) or height > 6 and in_briar(x, z): return None  # planted by hand, above
     if height > 20: return 6
     if height > 14: return 2
     return 1 if solid > .7 and height < 8.5 else 0
@@ -76,10 +90,10 @@ COURSE = dict(
     order=6, opening=8, epsg=26914, origin=(X0, Y0), toward=(X0, Y0 + 1),
     extent=(-645, 860, -830, 785), cell=1.25,
     dem=['1m/Projects/KS_Statewide_2018_A18/TIFF/USGS_1M_14_x60y422_KS_Statewide_2018_A18'],
-    ept=[survey.EPT], lots=True, min_tree=2.6,
+    ept=[survey.EPT], lots=True, min_tree=2.6, level_tees=True,
     species=[['elm-a', 'elm-b'], ['juniper-b', 'juniper-a'], ['cottonwood', 'cottonwood', 'elm-a'],
-             ['cottonwood-fork'], ['cottonwood-tall'], ['cottonwood-lean'], ['cottonwood-fork', 'cottonwood-tall', 'cottonwood-tall', 'cottonwood-lean']],
-    treeSets=['trees', 'trees-juniper', 'trees-cottonwood'], trees=grove(),
+             ['cottonwood-fork'], ['cottonwood-tall'], ['cottonwood-lean'], ['cottonwood-fork', 'cottonwood-tall', 'cottonwood-tall', 'cottonwood-lean'], ['cottonwood-broad'], ['cottonwood-vase']],
+    treeSets=['trees', 'trees-juniper', 'trees-cottonwood'], trees=grove() + briar(),
     look=dict(region='prairie', sand='#d9c6a3', native=False, reeds=False, birds=True, bareEdge=True, farTrees=['elm-a', 'elm-b', 'cottonwood']),
     teeNames=['Gold', 'Blue', 'White', 'Silver', 'Bronze'], stimp=11,
     windFrom=180,  # the wind blows from the south here most days
@@ -108,10 +122,10 @@ HOLES = [
     hole('Briar Patch', 4, 8, (395, 395, 371, 323, 249), (1222, 1481), ((1367.9, 1152.1), (1367.4, 1152.3), (1354.9, 1177.4), (1305.6, 1198.6), (1298.2, 1258.4)), (1285, 1310), (1262, 1390)),
     hole('Sumac', 4, 10, (452, 395, 357, 276, 276), (1508, 1305), ((1219.1, 1557.9), (1239.5, 1523.8), (1262.4, 1495.5), (1295.3, 1428.4), (1295.6, 1427.9)), (1362, 1358), (1440, 1328)),
     hole('Cottonwood', 4, 12, (409, 375, 324, 281, 257), (1731, 1115), ((1501.2, 1369.7), (1518.2, 1353.6), (1548, 1306.7), (1557.5, 1262.8), (1548.2, 1239.2)), (1598, 1158)),
-    hole('The Chute', 3, 18, (204, 180, 169, 134, 134), (1582, 1098), ((1754.9, 1052.3), (1736.7, 1054.9), (1730.2, 1055.9), (1699.6, 1065.2), (1699.1, 1065.4))),
+    hole('The Chute', 3, 18, (204, 180, 169, 134, 134), (1582, 1098), ((1755.9, 1055.8), (1736.7, 1054.9), (1730.2, 1055.9), (1699.6, 1065.2), (1699.1, 1065.4))),
     hole('Blue Stem', 4, 4, (431, 420, 396, 349, 249), (1315, 801), ((1519.8, 1120.9), (1519, 1118.5), (1535.5, 1087.2), (1523.3, 1039), (1489.9, 943.2)), (1425, 912)),
     hole('Pheasant Hollow', 5, 6, (531, 500, 477, 447, 447), (1239, 316), ((1351.6, 776), (1324.9, 764.9), (1318.4, 744.9), (1294.1, 721.1), (1294.3, 720.6)), (1285, 600), (1256, 430)),
     hole('', 4, 14, (396, 396, 372, 352, 284), (1135, 580), ((1195.7, 225.9), (1195.7, 226.4), (1177.1, 245.9), (1186.3, 265.4), (1154.7, 312.6)), (1140, 420)),
 ]
-# From the middle of the back tee the big cottonwood on the right stands on the line, so the markers are on the left, where the photograph was taken.
+# The back markers stand where the photograph was taken from, clear of the big cottonwood on the right.
 HOLES[14]['exact'] = True
