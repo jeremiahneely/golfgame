@@ -28,7 +28,7 @@ The build is a plain static site, so any static host works for everything but pl
 
 ## Menus
 
-The title screen stays short: Continue when there is something to continue, Play, Friends, and a quiet row for Golfer, Records and Settings, none with a line of explanation. A new kind of play goes in the tabs above the courses (Round, Tournament, One hole, Practice), not on the title.
+The title screen stays short: Continue when there is something to continue, Play now, Multiplayer, and a quiet row for Golfer, Records and Settings, none with a line of explanation. A new kind of play goes in the tabs above the courses (Round, Tournament, One hole, Practice), not on the title.
 
 `src/start.ts` opens the menus at once and fetches the 3D game (`src/main.ts`) behind them. A course is only fetched when a round on it starts, and stays in memory behind the menus so the next round there starts at once. The menus know each course from `src/menu/menu-data.json` (scorecard, map outlines, how far each golfer hits it there), written by `npm run assets:menu`. Run that after changing a course, a golfer or the ball flight; a test fails when it is out of date. The pictures in `public/menu` are taken in the game by `tools/menu-pictures.mjs` and graded by `tools/menu-pictures.py`; a new course needs a line in the first. `src/style.css` holds one set of colours and parts for the menus and the controls during play.
 
@@ -38,7 +38,7 @@ Each course is a small Python file in `tools/courses`, described in `tools/cours
 
 ## Practice
 
-Every course includes its real driving range, putting green and chipping area, or the parts of them it really has: UNM North has only a putting green. A course file must say where they are under `practice`, and the fetch script and `test/practice.test.ts` fail without it. Players get there from Play, Practice on the menus, from Warm up first in the pause menu before the first shot of a round, or on foot.
+Every course includes its real driving range, putting green and chipping area, or the parts of them it really has: UNM North has only a putting green. A course file must say where they are under `practice`, and the fetch script and `test/practice.test.ts` fail without it. Players get there from Play now, Practice on the menus, from Warm up first in the pause menu before the first shot of a round, or on foot.
 
 `src/course/practice.ts` turns the data into areas. Each range flag and practice green is a `Hole`, so the caddie, the map and the planning screen work there unchanged. `src/game/practice.ts` runs a session: where the next ball lies, when to move on, and the averages. `src/render/practice.ts` draws the range balls, baskets, bag stands, yardage boards and practice pins in a few instanced draws.
 
@@ -122,7 +122,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 - **Sound.** Clapping, cheers, groans and the hum of a crowd are made in `src/game/audio.ts`, since no recording was at hand.
 
 ## Playing with friends
-Up to four people play the same course at the same time from `Play with friends`. One opens a room and sends the link or the five-letter code. Everybody plays their own ball at once, and nobody goes on to the next hole until all are in.
+Up to four people play the same course at the same time from `Multiplayer`. One opens a room and sends the link or the five-letter code. Everybody plays their own ball at once, and nobody goes on to the next hole until all are in.
 
 - **Rules.** Same wind, pins and tees for all; each player keeps their own golfer. Anyone may pick up, for twice par, and those who are in can go on without somebody. A connection lost for a minute stops holding the group up, and coming back to the room restores the strokes and the ball. The computer's golfers stay at home in a round with friends.
 - **Trouble.** Balls, carts and clubs hurt friends (`run`, `club` and `ball` in `src/physics/injury.ts`) and can kill them: being run over flat out usually does, and so do about four or five hits with a club or two full drives. Whoever dies, by a friend's hand or their own driving, is back beside their ball a few seconds later with no injuries and two penalty strokes (`DEATH` in `src/net/protocol.ts`). Someone who dies after finishing a hole pays on that hole. The player who is hit works out their own injury, so nobody else's game can decide it.
