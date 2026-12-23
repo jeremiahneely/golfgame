@@ -34,17 +34,18 @@ Use native LAS compression, not the preview. The NAIP ImageServer exports the sa
 Run with the generator's normal dependencies:
 ```
 TAPATIO_SURVEY=/path/to/survey python tools/fetch_course.py tapatio-springs
+python tools/courses/tapatio_springs_tee_crowns.py
 MENU_COURSES=tapatio-springs npm run assets:menu
 COURSE=tapatio-springs npm test
 ```
 
 ## Mapped card versus official card
 
-Measured game routing follows physical tee pads, fairway turning points, and mapped green centroids. It is not scaled artificially to a printed number. Total game distances: Black 6,329 (−148), Gold 5,946 (−131), White 5,540 (−123), Green 4,885 (−112) yards. The Black tee per-hole comparisons (game / official yards) are:
+Measured game routing follows physical tee pads, fairway turning points, and mapped green centroids. It is not scaled artificially to a printed number. Total game distances: Black 6,346 (−131), Gold 5,952 (−125), White 5,541 (−122), Green 4,901 (−96) yards. The Black tee per-hole comparisons (game / official yards) are:
 
 | Hole | Game | Official | Difference |
 |---:|---:|---:|---:|
-|1|466|487|−21|
+|1|483|487|−4|
 |2|399|391|+8|
 |3|130|130|0|
 |4|342|345|−3|
@@ -64,3 +65,37 @@ Measured game routing follows physical tee pads, fairway turning points, and map
 |18|491|496|−5|
 
 The printed yardage measurement points are not available as a geospatial survey, so remaining discrepancies are explicitly retained.
+
+## First-tee correction (December 2026)
+
+A golfer's [December 17 public first-round photo set](https://www.dropbox.com/scl/fo/umq2026ku9lbg04rvvz96/AKISGLYvZiUG3chdAuyFiZY?rlkey=dy3e3r22es9vs79lbq26gslb1&st=ztuapslx&dl=0) (first-tee view `20261217_072320.jpg`, posted on [GolfWRX](https://forums.golfwrx.com/profile/161342-argonne69/content/?change_section=1&type=forums_topic_post)) confirms a narrow but open launch chute between a broad, low-branch live-oak grove left and a mature overhanging oak to the right. The [2019 resort routing map](https://www.tapatiosprings.com/wp-content/uploads/2025/07/2019-updated-course-map-from-visage-64fb7044a602d.jpg), raw local classified laser returns, and visible flat pads were compared against this view. The older model incorrectly placed rear/intermediate tees behind the left grove by roughly 15–25 m. The revised rear, middle and forward tee platform locations follow the reference corridor and surveyed ground; colored marker positions remain estimates within those pads, not surveyed markers.
+
+Three individual trees around the tee were also refined: two nearby tall crown proxies retain their observed heights with narrower 6m crown radii; the smaller grove-edge proxy moves roughly 3m toward the central observed crown returns and uses a 4.6m radius. In the existing engine this uses an open-understorey hardwood variant to avoid artificially wide low branches on these three records only. All 5,823 trees remain; the other 5,820 tuples and their order are exactly unchanged. No shared tree rendering, collision or physics changed.
+
+Run the course-local crown refinement immediately after terrain generation:
+
+```
+TAPATIO_SURVEY=/path/to/survey python tools/fetch_course.py tapatio-springs
+python tools/courses/tapatio_springs_tee_crowns.py
+MENU_COURSES=tapatio-springs npm run assets:menu
+```
+
+Hole 1 now measures 483/456/443/406 yd (Black/Gold/White/Green) vs. 487/474/464/410 printed. Updated course totals: 6,346/5,952/5,541/4,901 yd. All other holes' yardages and shapes remain unchanged. Public photographs are reference only; none are distributed with the game.
+
+## Course-wide tee survey correction (December 2026)
+
+Following reports of misplaced sand and trees on the 4th, 7th, 9th and 13th teeing grounds, all 72 game tee markers were audited using the actual 2019 resort routing plan, the USGS NAIP aerial, the local 2018–19 laser ground and canopy survey, and the public December 17 photograph references above. In particular, the #4 tee photo is `20261217_075619.jpg`, #7 is `20261217_082433.jpg`, #9 is `20261217_084135.jpg`, #13 is `20261217_092217.jpg`, #17 is `20261217_100223.jpg`, and #18 is `20261217_100829.jpg`. These images are references only; they are not redistributed.
+
+* The 4th's wrongly placed 27m² sand overlap is relocated to the pale real sand patch beside the 3rd green, visible on both the aerial and resort plan. Two presumed bunkers on #13 are removed (the plan shows green tee turf there); another false sand overlap on #18 is removed. 
+* Tee footprints and markers are retraced on #5, #7, #8, #9, #11, #12, #13, #16, #17 and #18. In particular, #7's pads are west of the old markers and its oak crown, and #9's four distinct pads follow the official map and actual tee photograph instead of sitting behind/in the wooded strip. The #8 and #11 pads are on surveyed dry terraces beside the lake rather than on the bank or lake bed; #18's rear pads are in the long actual grassy opening between the oaks. Local water-outline corrections restore false cutouts and keep the real dry tee platforms out of the water.
+* The #9 and #10 opening lines are corrected within the mapped fairway; the #9 Gold tee still requires the correct angle to the right of a genuine oak. The #18 rear tee chute remains a real tight tree-lined approach, and the caddie plays around the oak crowns; deliberately driving through them stays a bad shot. No generic tree renderer or physics changes. Existing first-tee corrections remain. The revised masks retain over 5,800 survey-derived canopy proxies and suppress false roof detections exposed by the updated turf masks; real mapped buildings remain. No green outlines are changed.
+* The game now measures a total 6,433 / 6,079 / 5,716 / 5,064 yards (Black/Gold/White/Green); distances remain approximate on individual holes. Both the physical pads and their colored-marker placements take precedence over forcing agreement with the printed card. Corrected #7 and #9 rear distances are 196 and 375 yards against 197 and 376 printed; #12 is 298 against 296; #10 is 503 against 504. #13 and #5 still differ more substantially (588 vs 553 and 339 vs 377); the precise official yardage measurement path is unverified.
+* Regression checks use the game's own sand/water distance fields inside all 72 used tee platforms, trunk collision near each marker, and the game's actual BallSim/Caddie. All four tees on the reported holes are tested with ordinary full shots; #9 Gold uses the actual game's recommended aim around its real oak. A course-wide caddie-guided drive check covers every tee set on all 18 holes. Straight-line mis-aims into genuine oaks or actual hazards remain possible.
+
+The resort plan also confirms that #13's fairway is **two pieces separated by the creek**, not one uninterrupted strip under the trees. The previous outline incorrectly classed the creek banks and the wooded north approach edge as fairway. Those outlines are cut back to the actual aerial grass boundary and the grove's real surveyed trees remain, so the creek crossing plays as the natural terrain around it.
+
+The remaining tree-in-fairway reports prompted a systematic **fairway interior audit**. The resort's 2019 layout was registered to the NAIP image and its distinct mown regions identified, checked against the visible turf and survey crowns. Old overly long or offset synthetic strips on holes 1, 2, 4, 6, 12, 14, 15 and 16 are replaced by the corresponding actual mown outlines, with label gaps joined and two genuine edge-tree trunk areas retained as natural rough. Most notably the 14th's fairway actually begins farther forward on the south/right side of the old strip and the 15th's begins beyond the tee-side tree row and bends toward the green. The actual trees remain. Distinct real sand, water, green, and tee outlines are not replaced by artwork; only the locally traced geographic mown areas are corrected. These remain approximations to visible boundaries and the course’s actual mowing can vary seasonally.
+
+### 18th aiming-line correction
+
+The final hole's former routing line tracked the rough/tree row west of the actual fairway rather than the proper landing corridor. The route now turns through the center of the genuine right-hand fairway, following the aerial and the same public player's tee photograph `20261217_100829.jpg` and approach photograph `20261217_101222.jpg`. The real signature oak and surveyed tree-line remain. The four standard perfect driver launches now travel approximately 247–248 m onto fairway without a blocked starting line; the caddie-guided sample drives travel 225–235 m. Its measured rear-tee length is about 486 yards against 496 on the printed card.
