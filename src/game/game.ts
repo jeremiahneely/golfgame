@@ -32,6 +32,7 @@ import { Party, cartMove, colourOf, teeSpots, type Doing } from './party';
 import { Practice } from './practice';
 import { holesOf, overPar, saveRound, scorecard, type Round } from './round';
 import { settingsPages } from './settings';
+import { voicePanel } from './voicePanel';
 import { box, buttons, el, segment, type Choice } from '../menu/parts';
 import type { AreaKind } from '../course/practice';
 import { Staff } from './staff';
@@ -149,7 +150,7 @@ export class Game {
       pace: (v) => { const [lo, hi] = this.paceRange(); this.decide({ pace: (Math.sqrt(lo) + (v / 1000) * (Math.sqrt(hi) - Math.sqrt(lo))) ** 2 }); },
       nudge: (s) => this.decide({ aim: this.decision.aim + s * (this.putting ? 0.12 : 0.35) }),
       ready: () => this.stepUp(), scout: () => { if (this.mini) this.shiftTee(); else if (this.practice) this.nextTarget(); else this.startWalk(); }, back: () => this.startPlan(),
-      book: () => this.toggleBook(), menu: () => this.showMenu(), skip: () => this.skipWalk(), swipe: () => this.swipe(), cart: () => this.useCart(), find: () => this.take(), ask: () => this.askThrough(), hold: () => this.holdOn(),
+      book: () => this.toggleBook(), menu: () => this.showMenu(), skip: () => this.skipWalk(), swipe: () => this.swipe(), cart: () => this.useCart(), find: () => this.take(), ask: () => this.askThrough(), hold: () => this.holdOn(), mic: () => this.speak(),
     }, this.pad);
     this.fare = new Fare(course.data.id, {
       changed: () => { this.feel(); if (this.state === 'plan') this.decide({}); },
@@ -283,7 +284,7 @@ export class Game {
   /** Goes to wherever the room's round has got to. */
   private joinIn(link: Link): void {
     const v = link.view!, s = v.setup!, me = link.mine!, day = DAYS[s.day as Round['day']], n = v.hole, party = this.party = new Party(link, this.course, this.view, this.others, this.sound);
-    this.explorer.slot = link.you; this.scars.clear(); link.onBlow = (from, b) => this.blow(from, b);
+    this.explorer.slot = link.you; link.voice.onChange = () => this.spoken(link); this.scars.clear(); link.onBlow = (from, b) => this.blow(from, b);
     this.round = { player: me.golfer, part: s.part, tee: s.tee, day: s.day as Round['day'], scores: known(me, n), ...dealRound(s.day as Round['day'], s.pars.length, this.course.data, rng(s.seed)) };
     try { const k = JSON.parse(localStorage.getItem(PACKED) ?? 'null') as { room: string; fare: unknown } | null; if (k?.room === `${link.code} ${party.round}`) this.fare.set(conditionFrom(k.fare)); } catch { /* nothing kept */ }
     this.setWind(this.round, this.stimp(day.stimp), day.firmness); this.feel(); this.startHole(this.holeAt(this.round).number, this.round.pins[n]); party.fresh();
@@ -378,7 +379,22 @@ export class Game {
       { label: 'Resume', go: true, act: () => this.unpause() },
       ...(food ? [{ label: `Stop at ${called(food.bar)}`, hint: 'Something to eat or drink before you play.', act: () => this.goTo(food.bar) }] : []),
       ...(this.finished || this.state === 'inside' ? [] : [{ label: 'Pick up on this hole', hint: `Counts as ${pickedUp(h.par)}, twice par. For when the others are waiting.`, act: () => this.pickUp() }]),
+      { label: 'Voice chat', hint: { off: 'Off', listen: 'Listening, with your microphone off', talk: 'On' }[p.link.voice.mode], act: () => this.showVoice() },
       { label: 'Settings', act: () => this.showSettings() }, { label: 'Leave the group', hint: 'The others play on without you.', act: () => this.part() }], 'stack')]).classList.add('pause');
+  }
+  private showVoice(): void {
+    const p = this.party!, { voice, view } = p.link; this.hud.dialog([el('h2', 'Voice chat'), voicePanel(voice, this.options, view!.members.filter((m) => m.seat !== p.link.you), true), buttons([{ label: 'Done', go: true, act: () => this.showPause() }])]);
+  }
+  /** The microphone button and its key. */
+  private speak(): void {
+    const v = this.party?.link.voice; if (!v) return; if (v.mode === 'off' && !this.greeted) { this.greeted = true; this.greeting = true; } v.toggle();
+  }
+  private greeted = false; private greeting = false; private grumbled = '';
+  /** Says once how voice chat works, and why it does not when it does not. */
+  private spoken(link: Link): void {
+    const v = link.voice; if (this.party?.link !== link || v.asking || this.away) return; if (!v.trouble) this.grumbled = ''; const say = (title: string, body: string, s: number) => { if (this.hud.modalOpen) return; this.hud.toast(title, body); if (this.state === 'plan') this.restAt = this.now + s; else this.toastUntil = this.now + s; };
+    if (v.trouble && v.trouble !== this.grumbled) { this.grumbled = v.trouble; this.greeting = false; say('You can listen, but not talk', v.trouble, 6); }
+    else if (this.greeting && v.card?.mic) { this.greeting = false; say('You are in voice chat', this.options.voices === 'near' ? 'Friends near you hear you best. Tap the microphone to mute.' : 'Tap the microphone to mute.', 4.5); }
   }
   private part(): void { this.party?.link.leave(); this.party?.close(); this.party = null; this.finished = false; this.hud.crew([]); this.hud.labels([]); this.round = null; this.quit(); }
   /** The room is gone, or somebody else has the player's seat. */
@@ -1306,6 +1322,7 @@ export class Game {
       if (e.code === 'Escape') { if (this.state === 'swing') this.startPlan(); else this.showMenu(); return; }
       if (this.state === 'walk' || this.state === 'inside') { if (e.code === 'Space' && (e.target as HTMLElement).tagName !== 'BUTTON') { e.preventDefault(); this.swipe(); } if (e.code === 'KeyE' || e.code === 'KeyF') this.useCart(); if (e.code.startsWith('Arrow')) e.preventDefault(); if (e.code === 'Enter' && this.hud.finding && (e.target as HTMLElement).tagName !== 'BUTTON') { e.preventDefault(); this.take(); } }
       if (e.code === 'KeyM') this.toggleBook();
+      if (e.code === 'KeyV' && !typing && !e.repeat) this.speak();
     }, { signal });
     addEventListener('keyup', (e) => this.keys.delete(e.code), { signal });
     addEventListener('blur', () => this.keys.clear(), { signal });
@@ -1455,6 +1472,7 @@ export class Game {
     const from = this.state === 'walk' ? this.explorer.at : b.pos, d = Math.hypot(pin.x - from.x, pin.z - from.z);
     this.hud.tag(((this.ndc.x + 1) / 2) * innerWidth, ((1 - this.ndc.y) / 2) * innerHeight, visible && tagged && this.ndc.y < 1 - 190 / innerHeight && this.options.help !== 'off' ? (d < 25 ? `${(d / FOOT).toFixed(0)} ft` : `${Math.round(d / YARD)} yd`) : null);
     this.pointTheWay(); if (this.party) this.nameThem();
+    const talk = this.party?.link.voice; this.hud.mic(!talk ? null : talk.asking ? 'asking' : talk.mode === 'off' ? 'off' : talk.mode === 'listen' ? 'muted' : talk.talking() ? 'talking' : 'open'); if (talk && talk.mode !== 'off') { const m = cam.matrixWorld.elements; this.party!.voices(this.you, this.state === 'inside', { x: m[0], z: m[2] }, this.options.voices === 'all'); }
     const e = cam.matrixWorld.elements; if (this.state === 'inside') this.sound.listen(1e6, 1e6, 1, 0); else this.sound.listen(cam.position.x, cam.position.z, e[0], e[2]); this.sound.ambience(this.state === 'inside' ? 0 : this.windMph, this.now, dt); this.hear();
   }
 

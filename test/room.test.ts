@@ -42,4 +42,11 @@ describe('a room for friends', () => {
   });
   it('hands the lead to somebody present', () => { const r = playing('Ann', 'Bob'); r.leave(0, 0); expect(r.data.host).toBe(1); const q = playing('Ann', 'Bob'); q.drop(0, 0); expect(q.data.host).toBe(0); q.tick(GRACE); expect(q.data.host).toBe(1); });
   it('takes a new friend in during a round, with nothing for the holes they missed', () => { const r = playing('Ann'); score(r, 0, 4); expect(join(r, 'Bob')).toEqual({ seat: 1 }); expect(r.data.seats[1].scores).toEqual([null]); score(r, 0, 3); expect(r.data.hole).toBe(1); score(r, 1, 3); expect(r.data.hole).toBe(2); expect(standing(r.view(0).members[1], setup.pars)).toBe(0); });
+  it('knows who is in the voice call, and lets nobody stay in it after leaving or coming back afresh', () => {
+    const r = playing('Ann', 'Bob'), voice = (seat: number) => r.view(0).members[seat].voice; expect(voice(1)).toBeNull();
+    expect(r.take(1, { k: 'voice', voice: { id: 'a1b2', mic: true } }, 0)).toBe(true); expect(voice(1)).toEqual({ id: 'a1b2', mic: true }); expect(r.take(1, { k: 'voice', voice: { id: 'a1b2', mic: true } }, 0)).toBe(false);
+    // A dropped line to the room leaves the call alone, because voices do not go through it.
+    r.drop(1, 0); expect(voice(1)).not.toBeNull(); join(r, 'Bob'); expect(voice(1)).toBeNull();
+    r.take(1, { k: 'voice', voice: { id: '<b>', mic: true } }, 0); expect(voice(1)).toBeNull(); r.take(1, { k: 'voice', voice: { id: 'c3', mic: false } }, 0); r.leave(1, 0); expect(voice(1)).toBeNull();
+  });
 });

@@ -1,4 +1,5 @@
 import { VERSION, type Blow, type Down, type Member, type Move, type Refusal, type Up, type View } from './protocol';
+import { Voice } from './voice';
 
 /** Who is asking to join. */
 export interface Me { name: string; golfer: string }
@@ -35,6 +36,7 @@ export class Link {
   onView: (v: View) => void = () => {}; onMove: (seat: number, m: Move) => void = () => {}; onBlow: (from: number, b: Blow) => void = () => {};
   /** The line has dropped, come back or ended. */
   onChange: () => void = () => {};
+  readonly voice = new Voice(this);
   private ws: WebSocket | null = null; private tries = 0; private retry = 0; private heard = 0; private asked = 0; private readonly beat: number;
   private readonly wake = (): void => { if (document.hidden || this.over) return; if (!this.ws || this.ws.readyState > WebSocket.OPEN) { this.tries = 0; this.connect(); } else this.check(true); };
 
@@ -51,7 +53,7 @@ export class Link {
   private connect(): void {
     clearTimeout(this.retry); this.ws?.close(); const at = rooms(); at.protocol = at.protocol.replace('http', 'ws'); at.pathname += `/${this.code}`;
     const ws = this.ws = new WebSocket(at); this.heard = Date.now(); this.asked = 0;
-    ws.onopen = () => { if (ws === this.ws) this.send({ k: 'join', version: VERSION, token: token(), name: this.me.name, golfer: this.me.golfer }, true); };
+    ws.onopen = () => { if (ws === this.ws) this.send({ k: 'join', version: VERSION, token: token(), name: this.me.name, golfer: this.me.golfer, voice: this.voice.card }, true); };
     ws.onmessage = (e) => { if (ws === this.ws) this.hear(String(e.data)); };
     ws.onclose = () => {
       if (ws !== this.ws) return; this.ws = null; this.on = false; if (this.over) return;
@@ -69,13 +71,15 @@ export class Link {
     this.heard = Date.now(); if (text === 'pong') return;
     if (text[0] === 's') { try { this.onMove(Number(text[1]), JSON.parse(text.slice(2)) as Move); } catch { /* not for us */ } return; }
     let m: Down; try { m = JSON.parse(text) as Down; } catch { return; }
-    if (m.k === 'view') { const first = !this.on; this.view = m.view; this.you = m.you; this.on = true; this.tries = 0; if (first) remember(this.code); this.onView(m.view); if (first) this.onChange(); }
+    if (m.k === 'view') { const first = !this.on; this.view = m.view; this.you = m.you; this.on = true; this.tries = 0; if (first) remember(this.code); this.voice.sync(); this.onView(m.view); if (first) this.onChange(); }
     else if (m.k === 'blow') this.onBlow(m.from, m);
-    else { if (m.why === 'missing') remember(null); this.end(m.why); }
+    else if (m.k === 'call') void this.voice.hear(m.from, m.call);
+    else if (m.k === 'ice') this.voice.servers(m.servers);
+    else if (m.k === 'no') { if (m.why === 'missing') remember(null); this.end(m.why); }
   }
   send(m: Up, joining = false): void { if (this.ws?.readyState === WebSocket.OPEN && (this.on || joining)) this.ws.send(JSON.stringify(m)); }
   move(m: Move): void { if (this.on && this.ws?.readyState === WebSocket.OPEN && this.ws.bufferedAmount < 4096) this.ws.send(`s${JSON.stringify(m)}`); }
   /** Says goodbye, so that nobody waits. */
   leave(): void { this.send({ k: 'leave' }); remember(null); this.end('left'); }
-  private end(why: Why | 'left'): void { if (this.over) return; this.over = why; this.on = false; clearInterval(this.beat); clearTimeout(this.retry); document.removeEventListener('visibilitychange', this.wake); removeEventListener('online', this.wake); const ws = this.ws; this.ws = null; if (ws) setTimeout(() => ws.close(), 200); this.onChange(); }
+  private end(why: Why | 'left'): void { if (this.over) return; this.over = why; this.on = false; this.voice.end(); clearInterval(this.beat); clearTimeout(this.retry); document.removeEventListener('visibilitychange', this.wake); removeEventListener('online', this.wake); const ws = this.ws; this.ws = null; if (ws) setTimeout(() => ws.close(), 200); this.onChange(); }
 }
