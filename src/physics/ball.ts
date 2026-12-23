@@ -52,6 +52,8 @@ const SURFACES: Record<SurfaceId, SurfaceProps> = {
   prairie: { roll: 13, bounce: 0.3, give: 1.5, friction: 0.7, keep: 0.5 },
   // Very fine gravel: hardly better than a bunker.
   waste: { roll: 9, bounce: 0.25, give: 1.5, friction: 0.75, keep: 0.5 },
+  // Sea cliffs and boulders: hard, and never level.
+  rock: { roll: 2.4, bounce: 1.3, give: 0.15, friction: 0.45, keep: 0.85 },
   path: { roll: 0.7, bounce: 1.35, give: 0.15, friction: 0.35 },
   // Mini golf carpet runs at the speed of the greens.
   carpet: { roll: 0, bounce: 0.9, give: 0.4, friction: 0.4 },
@@ -264,6 +266,8 @@ export class BallSim {
     const props = this.turf(surface);
     const speed = this.speed;
     this.slope(this.pos.x, this.pos.z, this.grad);
+    // A boulder can send it anywhere.
+    if (surface === 'rock') { this.grad.x += (this.random() - 0.5) * 0.9; this.grad.z += (this.random() - 0.5) * 0.9; }
     let nx = -this.grad.x, ny = 1, nz = -this.grad.z;
     const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
     let vn = -(v.x * nx + v.y * ny + v.z * nz);

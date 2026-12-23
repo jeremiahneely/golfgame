@@ -21,8 +21,10 @@ uniform vec4 uArea;
 uniform float uLinks;
 // 1 among oak woods, where bare ground is brown clay and sandstone.
 uniform float uForest;
+// 1 on a rocky ocean coast, where the last channel of the second layer says how far bare ground is rock.
+uniform float uShore;
 vec2 fieldUv(vec2 p) { return (p - uArea.xy) * uArea.zw; }
-struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie; };
+struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie, rock; };
 vec3 lin(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
 // Prairie: metres at full scale, how far gusts have travelled with where the tufts end, and the wind's direction and strength.
 const float PRAIRIE_TALL = ${TALL.toFixed(2)}; uniform vec4 uGust, uWind;
@@ -80,13 +82,20 @@ Turf turfAt(vec2 p) {
   vec3 dirt = mix(lin(176., 150., 118.), lin(203., 178., 144.), clamp(0.5 + macro * 1.3, 0.0, 1.0));
   dirt = mix(dirt, mix(lin(112., 90., 66.), lin(160., 134., 102.), clamp(0.5 + macro * 1.5, 0.0, 1.0)), uForest);
   c = mix(c, mix(dirt, mix(lin(206., 190., 154.), lin(222., 208., 176.), n2.r), uLinks), t.waste);
+  if (uShore > 0.5) {
+    // Pale granite sand, and tawny rock mottled with darker seams.
+    vec3 stone = mix(lin(70., 62., 50.), lin(122., 108., 86.), smoothstep(0.3, 0.72, n2.g * 0.55 + n3.b * 0.45)) * (0.82 + 0.36 * n1.r);
+    stone = mix(stone, lin(120., 116., 68.), smoothstep(0.62, 0.8, n2.b) * 0.45);
+    c = mix(c, mix(mix(lin(168., 150., 118.), lin(192., 176., 143.), n2.r), stone, smoothstep(0.2, 0.52, t.rock + (n3.r - 0.5) * 0.4)), t.waste);
+  }
   c = mix(c, mix(lin(168., 158., 142.) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
   t.duff *= 1.0 - max(t.path, t.waste * 0.6);
   t.nap = vec2(0.0, 1.0) * (stripe * 2.0 - 1.0) * 0.8 + vec2(0.574, -0.819) * smoothstep(-0.15, 0.15, weave) * 0.45;
   t.nap = mix(t.nap * fair, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
   t.nap = mix(t.nap, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.45 + vec2(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.45, t.green) * (1.0 - t.sand);
   t.nap *= 1.0 - 0.6 * uLinks;
-  float deep = g.a * PRAIRIE_TALL; t.prairie = smoothstep(0.1, 0.32, deep + wob * 0.22) * step(0.004, deep);
+  t.rock = g.a * uShore;
+  float deep = g.a * PRAIRIE_TALL * (1.0 - uShore); t.prairie = smoothstep(0.1, 0.32, deep + wob * 0.22) * step(0.004, deep);
   if (t.prairie > 0.0) c = mix(c, prairieColor(deep, n1, n2, n3), t.prairie);
   t.color = c;
   return t;
@@ -112,6 +121,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     cover[i * 4] = Math.max(0, Math.min(255, (f.tee.get(i) / 8 + 0.5) * 255)); cover[i * 4 + 1] = f.dry.get(i) * 255; cover[i * 4 + 2] = f.duff.get(i) * 255; cover[i * 4 + 3] = shade[i];
     const k = (n + i) * 4; cover[k] = f.waste.get(i) * 255; cover[k + 1] = Math.max(0, Math.min(255, (f.path.get(i) / 6 + 0.5) * 255)); cover[k + 2] = f.tarmac.get(i) * 255; if (course.prairie) cover[k + 3] = Math.min(255, (course.prairie.get(i) / TALL) * 255);
   }
+  if (course.rock) for (let i = 0; i < n; i++) cover[(n + i) * 4 + 3] = Math.min(255, course.rock.get(i) * 255);
   const layers = new DataArrayTexture(cover, h.nx, h.nz, 2); layers.minFilter = layers.magFilter = LinearFilter; layers.needsUpdate = true;
   const half = new Uint16Array(n);
   for (let i = 0; i < n; i++) half[i] = DataUtils.toHalfFloat(h.data[i]);
@@ -125,7 +135,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uNoise: { value: noiseTexture() },
     uArea: { value: new Vector4(h.minX - h.cell / 2, h.minZ - h.cell / 2, sx, sz) },
     uPin: { value: new Vector2(course.pin.x, course.pin.z) },
-    uPlain: { value: 0 }, uLinks: { value: course.data.look?.region === 'links' ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 },
+    uPlain: { value: 0 }, uLinks: { value: course.data.look?.region === 'links' ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
   };
 }
@@ -190,7 +200,7 @@ export function terrainMaterial(assets: Assets, uniforms: GroundUniforms, lean =
 varying vec3 vGround;
 uniform sampler2D uMown, uMownN, uRough, uRoughN, uSand, uSandN, uEarth;
 uniform vec3 uSandColor;
-uniform vec2 uPin; uniform float uGrid, uPlain, uRevet;
+uniform vec2 uPin; uniform float uGrid, uPlain, uRevet, uTide;
 vec2 gX, gY; float gMip;
 #ifdef LEAN
 // On a phone each spot reads only the textures it shows, once each. The mip level leans toward the sharp side of the
@@ -253,6 +263,18 @@ c = mix(c, c * (0.9 + 0.2 * mix(earth.b, 0.5, far)), turf.path);
 if (WHEN(turf.dry > 0.0)) c = mix(c, c * read(uEarth, p, 3.1).g * 2.0, turf.dry * 0.8);
 vec3 duffC = lin(134., 100., 66.) * earth.r * 2.0;
 c = mix(c, duffC, turf.duff * 0.8);
+if (WHEN(turf.rock * turf.waste > 0.02)) {
+  // Cliffs stand upright, so their beds and cracks are read down the face, not from above.
+  vec3 face = read(uNoise, vec2((p.x + p.y) * 0.7, vGround.y * 3.2), 11.0).rgb;
+  float upright = 1.0 - smoothstep(0.68, 0.94, (normalize(vNormal) * mat3(viewMatrix)).y), bed = sin(vGround.y * 4.2 + face.r * 7.0);
+  vec3 cliff = mix(lin(50., 42., 34.), lin(126., 110., 88.), smoothstep(0.25, 0.75, face.g)) * (0.86 + 0.14 * bed) * mix(0.55, 1.1, smoothstep(0.3, 0.5, face.b));
+  c = mix(c, cliff, upright * turf.rock * turf.waste);
+}
+// The tide leaves the foot of the shore dark and wet, with weed on the rocks.
+if (WHEN(vGround.y < uTide + 1.6 && turf.waste > 0.02)) {
+  float wet = smoothstep(1.4, 0.2, vGround.y - uTide + (t1.g - 0.5) * 0.7) * turf.waste;
+  c = mix(c, c * mix(vec3(0.55, 0.52, 0.46), vec3(0.24, 0.23, 0.15), turf.rock * smoothstep(0.4, 0.7, t2.g)), wet);
+}
 float furrow = 0.0, raked = 0.0;
 if (WHEN(turf.sand > 0.0)) {
 vec3 sandC = uSandColor * mix(read(uSand, p, 0.9).rgb, read(uSand, p, 3.7).rgb, 0.4) * 2.0;
@@ -278,7 +300,7 @@ c *= clamp(1.0 + mk.r * mix(0.34, 0.15, loose), 0.45, 1.06);
 }
 c *= 1.0 - 0.5 * smoothstep(0.32, 0.02, abs(fa.b + 0.04)) * (1.0 - turf.sand * 0.6);
 // Damp, bare bank at the waterline.
-if (WHEN(fa.a > -1.2)) {
+if (WHEN(fa.a > -1.2 && uShore < 0.5)) {
   float bank = smoothstep(-0.75, -0.1, fa.a + (read(uNoise, p, 2.3).g - 0.5) * 0.9);
   c = mix(c, lin(96., 84., 60.) * (0.7 + readTurned(uRough, p, 4.3).rgb * 0.6), bank * 0.85);
 }
@@ -302,6 +324,8 @@ if (WHEN(crumbs > 0.0)) { vec3 s = read(uSandN, p, 1.6).xyz; if (WHEN(turf.sand 
 nt = nt * 2.0 - 1.0;
 float bump = mix(0.6, 0.38, trim) * (1.0 - mid * 0.75);
 bump = mix(bump, 0.75 * (1.0 - far), loose) * (1.0 - turf.path * 0.8);
+bump = mix(bump, 0.9 * (1.0 - far * 0.6), turf.rock * turf.waste);
+if (turf.rock * turf.waste > 0.02) nt.xy += (read(uNoise, p, 2.6).rg - 0.5) * 0.9 * turf.rock;
 vec2 cut = marked ? marksTilt(p, mix(0.009, 0.075, smoothstep(3.5, 8.0, dist))) : vec2(0.0);
 gNormal = vec3(nt.x, 0.0, nt.y) * bump - vec3(cut.x, 0.0, cut.y);
 // The rake's teeth leave ridges across the way the sand falls from the lip.

@@ -64,6 +64,14 @@ if (uForest > 0.5) {
   vec3 open = mix(mix(lin(112., 124., 66.), lin(150., 146., 94.), n1.b), town, smoothstep(0.45, 0.6, n3.g));
   c = mix(oaks, open, smoothstep(0.52, 0.6, n2.b * 0.55 + n3.r * 0.45) * smoothstep(300.0, 900.0, r) * 0.9);
 }
+if (uShore > 0.5) {
+  // Pine and cypress forest over the hills, with beaches, houses and more golf where the map has them.
+  vec3 pines = mix(lin(34., 50., 36.), lin(70., 88., 56.), smoothstep(0.3, 0.7, n4.r * 0.6 + n1.g * 0.4)) * (0.85 + 0.3 * n2.g);
+  c = mix(turf, pines, smoothstep(30.0, 160.0, r));
+  c = mix(c, turf * 0.95, (1.0 - min(vLie.x + vLie.y + vLie.z + vLie.w, 1.0)) * (1.0 - smoothstep(40.0, 200.0, r)));
+  c = mix(c, town * 0.9, smoothstep(0.35, 0.65, vLie.w) * 0.6);
+  c = mix(c, lin(206., 190., 156.), smoothstep(0.35, 0.65, vLie.x));
+}
 if (uLinks > 0.5) {
   // Fife: small fields of barley, stubble and grass between hedges, dark woods, and slate roofs in the town.
   vec2 field = mat2(0.88, 0.47, -0.47, 0.88) * p / vec2(310.0, 230.0) + (n3.rg - 0.5) * 0.5, f = abs(fract(field) - 0.5), id = floor(field); float pick = fract(sin(dot(id, vec2(12.9898, 78.233))) * 43758.5453);
@@ -75,7 +83,7 @@ if (uLinks > 0.5) {
 }
 float up = vLand.y;
 float steep = 1.0 - smoothstep(0.62, 0.86, normalize(vNormal * mat3(viewMatrix)).y + (n2.g - 0.5) * 0.2);
-if (uLinks < 0.5) c = mix(c, mix(rock, wood, smoothstep(0.35, 0.7, n2.r + (n1.a - 0.5) * 0.7)), smoothstep(260.0, 520.0, up));
+if (uLinks < 0.5 && uShore < 0.5) c = mix(c, mix(rock, wood, smoothstep(0.35, 0.7, n2.r + (n1.a - 0.5) * 0.7)), smoothstep(260.0, 520.0, up));
 c = mix(c, wood, smoothstep(850.0, 1250.0, up + (n2.b - 0.5) * 500.0) * 0.85);
 c = mix(c, rock, steep * smoothstep(330.0, 600.0, up));
 diffuseColor.rgb = c * (0.82 + 0.36 * n4.r);`)
@@ -99,7 +107,7 @@ const STUCCO = [0xcbb391, 0xc2a27c, 0xd6c6a8, 0xb8946f, 0xd9cdb8, 0xc7ab8c];
 
 /** The neighbourhood, from mapped building footprints. */
 export function createTown(assets: Assets, course: Course): Group {
-  const links = course.data.look?.region === 'links', group = new Group();
+  const links = course.data.look?.region === 'links' || course.shore, group = new Group();
   const box = links ? cottage() : new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const material = new MeshStandardMaterial({ roughness: 0.95 }); if (links) material.defines = { ...material.defines, PITCHED: '' };
   material.onBeforeCompile = (s) => {
@@ -120,7 +128,7 @@ else {
 }`);
   };
   const h = course.heights, inside = (x: number, z: number) => x > h.minX && z > h.minZ && x < h.minX + (h.nx - 1) * h.cell && z < h.minZ + (h.nz - 1) * h.cell;
-  const random = rng(5), walls = links ? SANDSTONE : course.data.look?.region === 'prairie' ? BOARDS : STUCCO, q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
+  const random = rng(5), walls = course.shore ? STUCCO : links ? SANDSTONE : course.data.look?.region === 'prairie' ? BOARDS : STUCCO, q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
   // A large town is kept in blocks, so that streets out of view cost nothing.
   const blocks = new Map<string, CourseData['town']>(), size = links ? 420 : Infinity;
   for (const b of course.data.town) { const k = `${Math.floor(b[0] / size)},${Math.floor(b[1] / size)}`, l = blocks.get(k); if (l) l.push(b); else blocks.set(k, [b]); }
