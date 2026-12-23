@@ -1,6 +1,6 @@
 import { CARDS, type Card } from '../course/catalogue';
 import type { Start } from '../game/game';
-import { TIERS, eventOf } from '../tour/events';
+import { TIERS, eventOf, type TourEvent } from '../tour/events';
 import { Field, loadTour, newTour, placed, roundsOf, saveTour, type Format, type Rivals, type Tour, type TourHole } from '../tour/tournament';
 import type { Display } from '../game/graphicsMenu';
 import { DRILLS, record, saveOptions, type Options } from '../game/options';
@@ -30,6 +30,9 @@ const TIPS = [
   'Leave the cart on the path near greens and bunkers. Ruts stay for the whole round.', 'Pitch marks repair themselves when you walk past them on the green.', 'Middle of the green is never a bad target.',
   'Golf carts tip over. Slow down before a hard turn, and drive straight up or down a steep hill.', 'A creek can be driven through. A pond cannot.', 'A golfer who crashes hits it shorter, and the caddie allows for it.', 'In a tournament, watch the leaderboard before you go for a par 5. Par can be a good score on Sunday.', 'Spectators duck, but they do not move fast. Running one over costs two strokes.', 'With friends, nobody moves on until everybody has holed out. Pick up from the menu if you are holding them up.',
 ];
+
+/** The name of a tournament, in its own lettering. */
+const named = (e: TourEvent): HTMLElement => el('h2', e.name, e.classic ? 'classic' : '');
 
 /** Everything before and after play: the title, choosing a course and setting up, golfers, records and settings. */
 export class Menu {
@@ -70,7 +73,7 @@ export class Menu {
     const bar = el('i'), info = this.info, hole = start === 'practice' ? null : start === 'hole' ? info.holes[this.shell.options.hole - 1] : start === 'round' ? holesOf(info.holes, this.shell.options.part)[0] : start instanceof Link ? holesOf(info.holes, start.view!.setup!.part)[start.view!.hole] : 'rivals' in start ? info.holes[Math.min(info.holes.length - 1, start.round?.scores.length ?? 0)] : holesOf(info.holes, start.part)[start.scores.length];
     this.screen = 'loading'; this.root.hidden = false; this.root.dataset.screen = 'loading'; this.backdrop.show(course, 'view');
     const track = box('progress', bar); track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', 'Loading the course');
-    this.body.replaceChildren(wordmark(), box('lower', el('h2', typeof start === 'object' && 'rivals' in start ? eventOf(course).name : this.card.name), el('p', hole ? `On the way to the ${nth(hole.number)}${hole.name ? `, ${hole.name}` : ''}. Par ${hole.par}.` : `On the way to the ${this.area.name.toLowerCase()}.`), track, el('p', TIPS[this.tip++ % TIPS.length], 'tip')));
+    this.body.replaceChildren(wordmark(), box('lower', typeof start === 'object' && 'rivals' in start ? named(eventOf(course)) : el('h2', this.card.name), el('p', hole ? `On the way to the ${nth(hole.number)}${hole.name ? `, ${hole.name}` : ''}. Par ${hole.par}.` : `On the way to the ${this.area.name.toLowerCase()}.`), track, el('p', TIPS[this.tip++ % TIPS.length], 'tip')));
     try {
       await this.launch(course, start, (f) => { bar.style.transform = `scaleX(${f})`; track.setAttribute('aria-valuenow', String(Math.round(f * 100))); });
       this.root.hidden = true; this.backdrop.rest(); this.body.replaceChildren();
@@ -181,7 +184,7 @@ export class Menu {
     const pick = (c: Card) => {
       this.card = c; const d = this.info, tour = this.mode === 'tour', e = eventOf(c.id), old = tour ? this.savedTour(c) : null, r = tour ? null : this.saved(c); this.backdrop.show(c.id, 'view');
       strip.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === c.id)));
-      about.replaceChildren(...(tour ? [el('h2', e.name), el('p', c.name, 'place'), el('p', CROWDS[e.tier]), this.cupLine(c)] : [el('h2', c.name), el('p', c.place, 'place'), el('p', c.blurb)]), tour ? stats([['Event', TIERS[e.tier]], ['Golfers', String(e.field + 1)], ['Rounds', String(e.rounds)], ['Par', String(c.par)]]) : this.mode === 'practice' ? ground(d) : stats([['Holes', String(c.holes)], ['Par', String(c.par)], ['Yards', c.yards.toLocaleString('en-US')], ['Elevation', `${d.elevation.toLocaleString('en-US')} ft`]]));
+      about.replaceChildren(...(tour ? [named(e), el('p', c.name, 'place'), el('p', CROWDS[e.tier]), this.cupLine(c)] : [el('h2', c.name), el('p', c.place, 'place'), el('p', c.blurb)]), tour ? stats([['Event', TIERS[e.tier]], ['Golfers', String(e.field + 1)], ['Rounds', String(e.rounds)], ['Par', String(c.par)]]) : this.mode === 'practice' ? ground(d) : stats([['Holes', String(c.holes)], ['Par', String(c.par)], ['Yards', c.yards.toLocaleString('en-US')], ['Elevation', `${d.elevation.toLocaleString('en-US')} ft`]]));
       const next: Choice = { label: this.mode === 'practice' ? 'Set up practice' : this.mode === 'hole' ? 'Choose a hole' : this.mode === 'friends' ? 'Set it up' : tour ? (old ? 'Enter again' : 'Enter') : r ? 'New round' : 'Set up round', go: tour ? !old : this.mode !== 'round' || !r, act: () => { if (this.mode === 'hole') this.shell.options.hole = d.signature; this.open('setup'); } };
       act.replaceChildren(buttons([...(old ? [{ label: 'Continue', hint: this.standing(c, old), go: true, act: () => { void this.play(c.id, old); } }] : []), ...(r && this.mode === 'round' ? [{ label: 'Continue', hint: this.where(c, r), go: true, act: () => { void this.play(c.id, r); } }] : []), next]));
     };
@@ -240,7 +243,7 @@ export class Menu {
     };
     draw();
     const go = buttons([{ label: practice ? 'Start practice' : this.mode === 'friends' ? 'Play this' : 'Tee off', go: true, act: () => { if (tour) { saveOptions(o); saveTour(d.id, null); void this.play(d.id, newTour(d.id, e, o, this.tourHoles(this.card, o.tee), (Math.random() * 2 ** 31) >>> 0)); return; } if (this.mode === 'friends') { saveOptions(o); if (this.link) this.propose(); this.open('friends'); return; } if (practice) o.area = this.area.kind; saveOptions(o); void this.play(d.id, practice ? 'practice' : single ? 'hole' : 'round'); } }]); go.querySelector('button')!.dataset.first = '';
-    return [this.header(tour ? e.name : this.card.name), box('split', form, sheet), box('foot', go)];
+    const head = this.header(tour ? e.name : this.card.name); if (tour && e.classic) head.classList.add('classic'); return [head, box('split', form, sheet), box('foot', go)];
   }
   /** The options, with anything this course does not have put right. */
   private options(): Options {

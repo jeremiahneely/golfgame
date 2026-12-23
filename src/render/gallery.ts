@@ -11,7 +11,7 @@ import { PART, lowFigure } from '../people/figure';
 import { lookFor, type Look } from '../people/look';
 import type { Poses } from '../people/poses';
 import { FAN_LOOKS, type Fan, type Ground, type Place } from '../tour/gallery';
-import type { TourEvent } from '../tour/events';
+import { CLASSIC, type TourEvent } from '../tour/events';
 import type { Quality } from './graphics';
 
 /** How many spectators are drawn at once at each picture level, and how many of them, the closest, with a finer figure. */
@@ -150,8 +150,8 @@ export class Gallery {
   /** Writes up the leaders on the board by the green. */
   post(event: TourEvent, rows: readonly { place: string; name: string; total: string; thru: string; you: boolean }[]): void {
     const g = this.paper.getContext('2d')!, w = this.paper.width, h = this.paper.height, local = event.tier === 'local', major = event.tier === 'major', ink = local ? '#1d2a55' : major ? '#17231b' : event.ink;
-    g.fillStyle = local ? '#fbfbf7' : major ? '#f3f2ea' : event.main; g.fillRect(0, 0, w, h); g.textBaseline = 'middle'; const head = 74, line = (h - head - 14) / 7, hand = local ? '"Comic Sans MS", "Marker Felt", cursive' : 'Archivo Variable, Arial, sans-serif';
-    g.fillStyle = major ? event.main : local ? '#c22026' : event.mark; g.textAlign = 'center'; g.font = `800 ${local ? 44 : 40}px ${hand}`; g.fillText(local ? 'Scores' : major ? 'LEADERS' : event.name.replace(/^The /, '').toUpperCase(), w / 2, head / 2 + 4, w - 40);
+    g.fillStyle = local ? '#fbfbf7' : major ? '#f3f2ea' : event.main; g.fillRect(0, 0, w, h); g.textBaseline = 'middle'; const head = 74, line = (h - head - 14) / 7, hand = local ? '"Comic Sans MS", "Marker Felt", cursive' : event.classic ? CLASSIC : 'Archivo Variable, Arial, sans-serif';
+    g.fillStyle = major ? event.main : local ? '#c22026' : event.mark; g.textAlign = 'center'; g.font = `800 ${local ? 44 : 40}px ${hand}`; g.fillText(local ? 'Scores' : event.classic ? 'L E A D E R S' : major ? 'LEADERS' : event.name.replace(/^The /, '').toUpperCase(), w / 2, head / 2 + 4, w - 40);
     rows.slice(0, 7).forEach((r, i) => {
       const y = head + (i + 0.5) * line; g.strokeStyle = major ? '#9aa39b' : local ? '#c9ccd6' : 'rgba(255,255,255,.22)'; g.lineWidth = 2; g.beginPath(); g.moveTo(22, y - line / 2); g.lineTo(w - 22, y - line / 2); g.stroke(); if (r.you) { g.fillStyle = major ? '#f6e27a' : local ? '#ffe98a' : 'rgba(255,255,255,.2)'; g.fillRect(14, y - line / 2 + 2, w - 28, line - 4); }
       const f = Math.round(line * 0.62); g.font = `700 ${f}px ${hand}`; g.fillStyle = ink; g.textAlign = 'left'; g.fillText(r.place, 30, y + 2, 74); g.fillText(r.name, 118, y + 2, w - 370); g.textAlign = 'right'; g.fillStyle = r.total.startsWith('-') || r.total.startsWith('−') ? (local || major ? '#c22026' : '#ff9f87') : ink; g.fillText(r.total, w - 150, y + 2); g.fillStyle = ink; g.globalAlpha = 0.7; g.fillText(r.thru, w - 34, y + 2); g.globalAlpha = 1;
