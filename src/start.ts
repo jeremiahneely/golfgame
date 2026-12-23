@@ -5,6 +5,7 @@ import { Sound } from './game/audio';
 import { loadOptions } from './game/options';
 import { CARDS } from './course/catalogue';
 import { Menu } from './menu/menu';
+import { CODE, tidyCode } from './net/protocol';
 import { QUALITIES, detect, loadGraphics, saveGraphics, type Quality } from './render/graphics';
 
 // Opens the menus at once. The 3D game is fetched behind them, and a course only when one is chosen.
@@ -21,10 +22,12 @@ const menu = new Menu({ options, display }, async (id, start, progress) => {
   // Browsers only let sound start from a tap, so this comes before anything slow.
   sound.unlock();
   const { play, pause } = await engine();
-  await play(id, start, { options, display, leave: (to) => { pause(); menu.open(to === 'setup' ? 'setup' : 'home'); }, restart: (again, from) => { void menu.play(again, from); } }, sound, progress);
+  await play(id, start, { options, display, leave: (to) => { pause(); menu.open(to === 'setup' ? 'setup' : to === 'room' ? 'friends' : 'home'); }, restart: (again, from) => { void menu.play(again, from); } }, sound, progress);
 }, (muted) => sound.setMuted(muted));
 
-if (course && query.has('manual')) {
+const code = tidyCode(query.get('join') ?? '');
+if (code.length === CODE) menu.invited(code);
+else if (course && query.has('manual')) {
   // Straight to a tee, for scripted play.
   const hole = Number(query.get('hole')); if (hole) options.hole = hole;
   void menu.play(course.id, (hole ? 'hole' : 'round') satisfies Start);

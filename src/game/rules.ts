@@ -57,6 +57,11 @@ export function rollWind(preset: WindPreset, heading: number, random: () => numb
   return { mph, windX: speed * Math.sin(toward), windZ: -speed * Math.cos(toward) };
 }
 
+/** Everything about a round that is left to chance: its wind, and a pin for each hole. The same numbers always give the same round. */
+export function dealRound(id: DayId, holes: number, course: { heading: number; windFrom?: number }, random: () => number): { pins: string[]; mph: number; windX: number; windZ: number } {
+  const day = DAYS[id], turn = (random() * day.pins.length) | 0; return { pins: Array.from({ length: holes }, (_, i) => day.pins[(i + turn) % day.pins.length]), ...rollWind(day.wind, course.heading, random, course.windFrom) };
+}
+
 export function scoreName(strokes: number, par: number): string {
   if (strokes === 1) return 'Hole in one';
   const d = strokes - par;

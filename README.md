@@ -13,7 +13,7 @@ Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the gra
 
 ## Hosting
 
-The build is a plain static site, so any static host works. `wrangler.jsonc` describes it for Cloudflare Workers as static files only, with no script, so visits never use the account's daily Worker requests. To put it there, import the repository under Workers & Pages with the build command `npm run build`; each push to `main` then publishes. `npx wrangler deploy --dry-run` checks the setup without publishing. The page asks search engines not to list it.
+The build is a plain static site, so any static host works for everything but playing with friends, which needs the small Worker in `worker/`. `wrangler.jsonc` describes both for Cloudflare Workers. Only `/api/*` runs the script, so ordinary visits never use the account's daily Worker requests. To put it there, import the repository under Workers & Pages with the build command `npm run build`; each push to `main` then publishes. `npx wrangler deploy --dry-run` checks the setup without publishing. The page asks search engines not to list it.
 
 ## Layout
 
@@ -23,6 +23,7 @@ The build is a plain static site, so any static host works. `wrangler.jsonc` des
 - `src/render` three.js scene
 - `src/menu` everything before and after play: title, course choice, round setup, golfers, records and settings
 - `src/game` planning, caddie, swing, third-person movement, sound, scoring, cart crashes and the screens during play
+- `src/net` the connection to a room of friends, and `worker` the room itself
 - `tools` scripts that make the files in `public/assets`
 
 ## Menus
@@ -89,6 +90,17 @@ Every clubhouse has a door you can walk through, and the courses with a halfway 
 - **Sharing.** `src/game/fare.ts` keeps all of it: `state` is plain data and is saved with the round, `tipsy` is how drunk somebody looks from 0 to 1, and `Sip.id` is what they have in hand. The clock never stops for a menu.
 
 Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
+## Playing with friends
+Up to four people play the same course at the same time from `Play with friends`. One opens a room and sends the link or the five-letter code. Everybody plays their own ball at once, and nobody goes on to the next hole until all are in.
+
+- **Rules.** Same wind, pins and tees for all; each player keeps their own golfer. Anyone may pick up, for twice par, and those who are in can go on without somebody. A connection lost for a minute stops holding the group up, and coming back to the room restores the strokes and the ball. The computer's golfers stay at home in a round with friends.
+- **Trouble.** Balls, carts and clubs hurt friends (`run`, `club` and `ball` in `src/physics/injury.ts`) but never kill them. A player whose own driving is fatal loses the hole, not the round. The player who is hit works out their own injury, so nobody else's game can decide it.
+- **Swing club.** On foot, `Swing club` or the space bar takes a swing at whoever is in reach. It works on friends and on the computer's golfers, with or without a connection.
+- **Food and drink** work as they do alone. Friends see each other drink and stagger, and a friend inside a clubhouse is off the course and cannot be hit. Each player's own game keeps what they have had, and remembers it on their device if they drop out and come back.
+- **The room** is a Cloudflare Durable Object in `worker/`: `room.ts` holds the rules and `index.ts` the connections. Only `/api/*` reaches it; the rest of the site stays plain files. It keeps names, scores and where each ball lies, and forgets the room a day after it was last used.
+- **Movement** is sent eight times a second, and only while something moves (`src/game/party.ts`). `src/net/friend.ts` shows friends 170 ms behind and fills in between. The free plan counts 20 of these messages as one of its 100,000 requests a day.
+- **Trying it here.** `npm run rooms` serves the built game with a room server on this machine. `npm run dev` has no rooms.
+
 
 ## The short game
 

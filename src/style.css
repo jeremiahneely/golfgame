@@ -179,7 +179,7 @@ td:last-child, th:last-child { text-align: right; }
 .backdrop, .backdrop img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .backdrop img { object-fit: cover; }
 .backdrop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8, 15, 12, .82), rgba(8, 15, 12, .5) 34%, transparent 64%); }
-#menu:is([data-screen=setup], [data-screen=golfer], [data-screen=records], [data-screen=settings]) .backdrop::after { background: rgba(8, 15, 12, .8); }
+#menu:is([data-screen=setup], [data-screen=friends], [data-screen=golfer], [data-screen=records], [data-screen=settings]) .backdrop::after { background: rgba(8, 15, 12, .8); }
 #menu:is([data-screen=courses], [data-screen=loading]) .backdrop::after { background: linear-gradient(rgba(8, 15, 12, .5), transparent 26%, rgba(8, 15, 12, .12) 40%, rgba(8, 15, 12, .92) 88%), linear-gradient(90deg, rgba(8, 15, 12, .55), transparent 55%); }
 .screen { --side: max(clamp(18px, 5vw, 84px), env(safe-area-inset-left), env(safe-area-inset-right)); position: absolute; inset: 0; overflow: auto; display: flex; flex-direction: column; padding: max(22px, env(safe-area-inset-top)) var(--side) max(18px, env(safe-area-inset-bottom)); }
 .wordmark { margin: 0; font: var(--wide); font-size: 20px; font-stretch: 125%; font-weight: 850; letter-spacing: -.035em; line-height: .86; white-space: nowrap; }
@@ -203,7 +203,7 @@ header h1 { margin: 0; font: var(--wide); font-size: clamp(24px, 2.7vw, 40px); f
 .screen .small { font-size: 14px; color: var(--dim); }
 .foot { margin-top: auto; padding-top: 18px; }
 /* The way on stays in reach while a long page scrolls beneath it. */
-#menu:is([data-screen=setup], [data-screen=golfer]) .foot { position: sticky; bottom: calc(max(18px, env(safe-area-inset-bottom)) * -1); z-index: 1; margin-inline: calc(var(--side) * -1); margin-bottom: calc(max(18px, env(safe-area-inset-bottom)) * -1); padding: 26px var(--side) max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(9, 16, 13, .94) 45%); }
+#menu:is([data-screen=setup], [data-screen=friends], [data-screen=golfer]) .foot { position: sticky; bottom: calc(max(18px, env(safe-area-inset-bottom)) * -1); z-index: 1; margin-inline: calc(var(--side) * -1); margin-bottom: calc(max(18px, env(safe-area-inset-bottom)) * -1); padding: 26px var(--side) max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(9, 16, 13, .94) 45%); }
 .foot .buttons { justify-content: end; grid-auto-columns: minmax(200px, auto); }
 .foot button { min-height: 58px; padding: 6px 26px; font-size: 18px; font-weight: 750; font-stretch: 108%; }
 .buttons small { display: block; font-size: 14px; font-weight: 500; font-stretch: 100%; opacity: .85; }
@@ -290,6 +290,20 @@ header h1 { margin: 0; font: var(--wide); font-size: clamp(24px, 2.7vw, 40px); f
 @media (max-width: 1100px) { .six .seg { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .many .seg { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
 
+/* Playing with friends: the room before a round, and everybody else during one. `--shirt` is a friend's colour. */
+.friends .form { gap: 18px; } .friends .form > p { margin: 0; } .way { display: grid; gap: 10px; justify-items: start; } .way + .way { margin-top: 14px; } .way .buttons button, .way > button { min-height: 52px; padding: 0 22px; }
+input:not([type=range]) { font: inherit; font-size: 20px; font-weight: 650; color: var(--ink); background: rgba(244, 243, 236, .12); border: 0; border-radius: var(--r); min-height: 54px; padding: 0 16px; width: 100%; max-width: 360px; -webkit-user-select: text; user-select: text; } input::placeholder { color: var(--dim); font-weight: 500; opacity: 1; } input.need { outline: 3px solid var(--go); outline-offset: 2px; }
+.joining { display: flex; gap: 8px; } .joining .code { width: 7.2em; letter-spacing: .14em; font-weight: 800; text-transform: uppercase; } .joining button { min-width: 92px; min-height: 54px; } button:disabled { opacity: .45; cursor: default; }
+.trouble { color: var(--bad) !important; font-weight: 650; }
+.invite { display: flex; align-items: end; justify-content: space-between; gap: 16px; max-width: 520px; } .invite span { display: block; font-size: 14px; color: var(--dim); } .invite b { font: var(--wide); font-size: clamp(42px, 5.4vw, 72px); font-stretch: 122%; letter-spacing: .04em; line-height: 1; -webkit-user-select: text; user-select: text; } .invite button { min-height: 52px; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+.seats { list-style: none; margin: 0; padding: 0; max-width: 520px; } .seats li { display: grid; grid-template-columns: 14px auto 1fr auto; align-items: baseline; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); } .seats i { width: 14px; height: 14px; border-radius: 50%; align-self: center; } .seats b { font-size: 19px; font-weight: 750; } .seats span, .seats em { font-style: normal; font-size: 14px; color: rgba(244, 243, 236, .76); } .seats .away { opacity: .55; } .seats .free { display: block; padding-left: 24px; color: var(--dim); }
+.foot .waiting { font-size: 18px; font-weight: 650; text-align: right; margin-left: auto; color: var(--ink); }
+.crew { position: absolute; left: max(16px, calc(env(safe-area-inset-left) + 6px)); top: calc(max(10px, env(safe-area-inset-top)) + 58px); margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; font-size: 14px; line-height: 1.35; text-shadow: 0 1px 6px rgba(8, 14, 20, .85); } #ui:has(.hurt:not([hidden])) .crew { top: calc(max(10px, env(safe-area-inset-top)) + 88px); }
+.crew li { display: flex; align-items: center; gap: 6px; white-space: nowrap; } .crew i { width: 9px; height: 9px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1.5px rgba(8, 14, 20, .45); } .crew b { font-weight: 750; } .crew span { color: rgba(244, 243, 236, .88); } .crew em { font-style: normal; font-weight: 750; font-variant-numeric: tabular-nums; } .crew .away { opacity: .7; }
+.names span { position: absolute; left: 0; top: 0; padding: 1px 8px 2px; border-radius: var(--r); font-size: 13px; font-weight: 700; white-space: nowrap; background: rgba(13, 21, 18, .66); border-bottom: 2.5px solid var(--shirt); will-change: transform; }
+.crewcard { font-size: 14px; } .crewcard th:first-child { width: 6.2em; } .crewcard .who { display: flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 650; } .crewcard .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .crewcard .dot { width: 9px; min-width: 9px; height: 9px; border-radius: 50%; display: block; flex: none; } .crewcard .left { opacity: .5; } .crewcard .gave { color: var(--dim); font-weight: 500; text-decoration: line-through; } .scorecard.crewcard tr:nth-child(2) { font-size: inherit; }
+@media (max-width: 480px) { .crewcard th:first-child { width: 4.9em; } .dialog.group, .dialog.pause { padding: 18px 14px; } .crewcard { font-size: 13px; } .scorecard.crewcard i:not(.dot) { min-width: 20px; height: 20px; } }
+
 /* Phones held upright */
 @media (max-width: 760px) {
   .backdrop::after { background: linear-gradient(rgba(8, 15, 12, .4), transparent 30%, transparent 48%, rgba(8, 15, 12, .9) 76%); }
@@ -308,6 +322,7 @@ header h1 { margin: 0; font: var(--wide); font-size: clamp(24px, 2.7vw, 40px); f
 /* Phones held sideways */
 @media (max-height: 520px) {
   .dialog.pause { width: min(760px, 100%); grid-template-columns: minmax(200px, 2fr) minmax(0, 3fr); padding: 16px 20px; gap: 12px 22px; } .pause .heading, .pause .stack { grid-column: 1; } .pause .cardbox { grid-column: 2; grid-row: 1 / 3; } .pause:not(:has(.cardbox)) { grid-template-columns: 1fr; width: min(420px, 100%); }
+  .dialog.group { width: min(760px, 100%); grid-template-columns: minmax(200px, 2fr) minmax(0, 3fr); align-content: start; padding: 16px 20px; gap: 10px 22px; } .group > * { grid-column: 1; } .group > .cardbox { grid-column: 2; grid-row: 1 / 5; align-self: start; } .group > .buttons { display: grid; grid-template-columns: 1fr; gap: 8px; }
   .screen { padding-top: 12px; padding-bottom: 12px; }
   [data-screen=home] .screen { padding-top: 16px; padding-bottom: 14px; gap: 8px; } [data-screen=home] .wordmark { font-size: 44px; }
   nav button { min-height: 44px; font-size: 18px; padding-block: 4px; }

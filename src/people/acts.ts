@@ -3,7 +3,7 @@ import type { Short } from '../actors/finesse';
 import { CLUBS } from '../physics/shot';
 
 /** Everything the other golfers can be seen doing. */
-export type Act = 'stand' | 'walk' | 'jog' | 'drive' | 'iron' | 'chip' | 'putt' | 'rant' | 'wave' | 'duck' | 'fall' | 'rise';
+export type Act = 'stand' | 'walk' | 'jog' | 'drive' | 'iron' | 'chip' | 'putt' | 'rant' | 'wave' | 'duck' | 'fall' | 'rise' | 'swipe' | 'ride';
 export type Stroke = Extract<Act, 'drive' | 'iron' | 'chip' | 'putt'>;
 
 const loft = (id: string): number => CLUBS.find((c) => c.id === id)!.loft;
@@ -17,6 +17,8 @@ export const isStroke = (a: Act): a is Stroke => a in STROKES;
 export const WALK = 1.5, JOG = 3.6;
 /** Seconds it takes to go down, and to get to one knee again. */
 export const FALL = 1.9, RISE = 1;
+/** Seconds into a swing at somebody when the club gets there, and when it is over. */
+export const CLOUT = 0.4, SWIPE = 0.85;
 
 const smooth = (a: number, b: number, v: number): number => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** Arms and head for anything done standing still. `t` is seconds since it began. Near and far golfers share it. */

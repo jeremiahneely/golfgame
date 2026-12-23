@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "rooms": "vite build && npx wrangler@4 dev",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p worker",
     "test": "vitest run",
     "assets:trees": "mkdir -p /tmp/golf-trees && node tools/bake-trees.mjs /tmp/golf-trees && python3 tools/bake-foliage.py /tmp/golf-trees",
     "assets:menu": "esbuild tools/menu-data.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/menu-data.mjs --log-level=warning && node node_modules/.cache/menu-data.mjs"
@@ -16,6 +17,7 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@dgreenheck/ez-tree": "^1.1.0",
     "@fontsource-variable/archivo": "^5.3.1",
     "@types/node": "^26.6.12",

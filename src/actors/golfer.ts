@@ -127,6 +127,23 @@ export class Golfer {
     if (club) { this.show(club); this.carry(); } else this.show('');
     this.finish(dt);
   }
+  /**
+   * Swings the club in hand flat across whatever is in front, on the move or standing: back over the right shoulder, then round to the left.
+   * `t` is seconds since it began. It gets there after `CLOUT`.
+   */
+  swipe(dt: number, x: number, z: number, yaw: number, s: Omit<Stride, 'ground'>, id: string, t: number): void {
+    const y = this.ground.height(x, z), sin = Math.sin(yaw), cos = Math.cos(yaw), p = this.want, ease = (a: number, b: number) => { const k = Math.max(0, Math.min(1, (t - a) / (b - a))); return k * k * (3 - 2 * k); };
+    this.face = 0; this.begin('swipe', 0.2, x, y, z, about(Y, yaw)); this.gait.advance(dt, s.speed);
+    this.gait.pose(p, { ...s, ground: (a, b) => Math.max(-0.35, Math.min(0.35, this.ground.height(x + a * cos + b * sin, z - a * sin + b * cos) - y)) });
+    // Slowly back, fast through, and the arms give out at the end. The shaft trails the hands until the hit.
+    const back = ease(0, 0.24), through = Math.max(0, Math.min(1, (t - 0.25) / 0.3)) ** 1.35, hands = -1.5 * back + 2.9 * through, shaft = -2.35 * back + 4.1 * through ** 1.25, high = 1.32 - 0.24 * Math.sin(Math.PI * Math.min(1, through * 1.1)) + 0.05 * through;
+    p.pelvis.copy(trunk(0.1, hands * 0.32)); p.chest.copy(trunk(0.16, hands * 0.62)); p.head.slerp(trunk(0.08, hands * 0.12), 0.9); p.hip.y -= 0.05 * back; p.hip.z += 0.05 * through;
+    this.show(id); const reach = 0.33 + 0.12 * Math.sin(Math.PI * through), tilt = 0.75 * back * (1 - through) + 0.3 * Math.max(0, through - 0.7) - 0.08;
+    this.club.at.set(Math.sin(hands) * reach, high, Math.cos(hands) * reach + 0.06); this.club.turn.copy(about(Y, shaft)).multiply(about(X, -Math.PI / 2 - tilt));
+    const lead = p.hands[0], trail = p.hands[1]; for (const i of [0, 1]) p.hands[i].elbow.set(i ? -0.5 : 0.5, -0.8, -0.3).applyQuaternion(p.chest); lead.collar.set(0, 0, 0); trail.collar.set(0, 0, 0);
+    this.rig.give(p, this.club.at, () => { this.rig.join(0, lead, this.club.at, this.club.turn); this.rig.join(1, trail, this.club.at, this.club.turn); });
+    this.finish(dt);
+  }
   /** Carries the club at its balance point, head forward and low. */
   private carry(): void {
     const h = this.want.hands[1], g = this.rig.held(1, h); h.curl = 1;

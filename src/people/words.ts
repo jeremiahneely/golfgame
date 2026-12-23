@@ -15,3 +15,13 @@ export const FORE = (angry: boolean): Said => pick(angry ? [{ title: 'Fore!', bo
 export const STRUCK = (n: string): string => pick([`Hit by ${n}’s ball.`, `${n} got you. ${n} is not sorry.`, `${n}’s best shot of the day, and it found you.`], told++);
 export const ROOF = (n: string): Said => ({ title: 'Off the roof', body: `${n}’s ball bounced off your cart.` });
 export const CLEAR: Said = { title: 'All clear', body: 'The group ahead has moved on.' };
+
+export const CLOUTED = (n: string): Said => say(['You hit @ with a club', '@ is down', 'That was not the ball'], ['What is WRONG with you?', 'That is not in the rules! ANY of the rules!', 'I am telling the marshal!', 'You swing better at people than at golf balls.', 'My sunglasses! My FACE!'], n);
+/** What a player did to a friend. Friends can speak for themselves. */
+const DONE: Record<'ball' | 'cart' | 'club' | 'roof', readonly (readonly [string, string])[]> = {
+  ball: [['You hit @', 'Your ball stopped where @ was standing.'], ['Direct hit on @', 'Try shouting next time. Or do not.']], cart: [['You ran over @', 'They will want a word about that.'], ['@ met your cart', 'The cart won.']],
+  club: [['You clubbed @', 'Good contact. Bad manners.'], ['@ is down', 'Your best swing of the day.'], ['You hit @ with a club', 'They will remember this on the next tee.']], roof: [['Off the roof', 'Your ball bounced off @’s cart.']],
+};
+export const FRIEND = (what: keyof typeof DONE, n: string): Said => { const [title, body] = pick(DONE[what], told++); return { title: title.replace('@', n), body: body.replace('@', n) }; };
+/** Who did it, for somebody getting up again. */
+export const BLAME = (what: 'ball' | 'cart' | 'club', n: string): string => pick({ ball: [`${n}’s ball found you.`, `${n} hit you with a golf ball.`], cart: [`${n} ran you over.`, `${n} did not brake.`], club: [`${n} hit you with a club.`, `${n} took a swing at you, and did not miss.`] }[what], told++);

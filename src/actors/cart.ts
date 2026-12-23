@@ -1,6 +1,6 @@
 import {
   BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshPhysicalMaterial, MeshStandardMaterial,
-  Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material,
+  Shape, SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3, type Material, type Object3D,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -11,6 +11,8 @@ export const WHEEL = 0.23, AXLE_FRONT = 0.83, AXLE_REAR = -0.83, TRACK = 0.49;
 /** Where the driver sits, holds the wheel and rests their feet, in the cart's frame (+z forward, +x left). */
 export const SEAT = { hip: new Vector3(0.27, 0.8, -0.2), wheel: new Vector3(0.27, 1.03, 0.2), feet: new Vector3(0.27, 0.34, 0.5), tilt: 0.62 };
 
+/** A copy of a cart that somebody else is in charge of. */
+export interface Twin { group: Object3D; pose(roll: number, steer: number): void; dispose(): void }
 /** A two-seat golf cart with a bag on the back. */
 export class Cart {
   readonly group = new Group();
@@ -20,13 +22,13 @@ export class Cart {
   private readonly wheels: { spin: Group; turn: Group; front: boolean }[] = [];
   /** The bodywork's shapes as they left the factory, kept from the first dent on. */
   private readonly straight = new Map<BufferGeometry, Float32Array>();
-  private screen: Mesh | null = null;
+  private screen: Mesh | null = null; private readonly paint: Material;
   /** How far the front wheels lean after a knock, in radians. */
   private bent = 0;
 
   /** `bag` is left off a cart that works for a living. */
   constructor(golfers = true) {
-    const paint = new MeshPhysicalMaterial({ color: 0xeceae2, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, side: DoubleSide });
+    const paint = this.paint = new MeshPhysicalMaterial({ color: 0xeceae2, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.08, side: DoubleSide });
     const black = new MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.72 }), rubber = new MeshStandardMaterial({ color: 0x141414, roughness: 0.95 });
     const vinyl = new MeshPhysicalMaterial({ color: 0xb59a74, roughness: 0.5, sheen: 0.2, sheenColor: new Color(0xffe8c8) }), piping = new MeshStandardMaterial({ color: 0x6e5a41, roughness: 0.6 });
     const frame = new MeshStandardMaterial({ color: 0x26282b, metalness: 0.6, roughness: 0.42 }), chrome = new MeshStandardMaterial({ color: 0xd8dadc, metalness: 1, roughness: 0.2 });
@@ -122,6 +124,12 @@ export class Cart {
     this.group.traverse((o) => { if (o instanceof Mesh) { o.castShadow = o.receiveShadow = o.material !== glass; } });
   }
 
+  /** Another cart in a different colour that shares this one's shapes. Dents would show on both, so this one must stay in the barn. */
+  twin(colour: number): Twin {
+    const group = this.group.clone(), mine: Object3D[] = [], theirs: Object3D[] = [], paint = (this.paint as MeshPhysicalMaterial).clone(); paint.color.set(colour); this.group.traverse((o) => { mine.push(o); }); group.traverse((o) => { theirs.push(o); if (o instanceof Mesh) { if (o.material === this.paint) o.material = paint; o.castShadow = false; } });
+    const same = (o: Object3D) => theirs[mine.indexOf(o)], wheels = this.wheels.map((w) => ({ spin: same(w.spin), turn: same(w.turn), front: w.front })), steering = same(this.steering);
+    return { group, pose: (roll, steer) => { for (const w of wheels) { w.spin.rotation.x = roll; if (w.front) w.turn.rotation.y = steer; } steering.rotation.z = -steer * 2.6; }, dispose: () => paint.dispose() };
+  }
   /** One mesh per material keeps the cart to a handful of draw calls. */
   private collect(parts: Map<Material, BufferGeometry[]>, into: Group): void {
     parts.forEach((list, m) => { const g = mergeGeometries(list.map((q) => { if (!q.getAttribute('uv')) q.setAttribute('uv', new BufferAttribute(new Float32Array(q.getAttribute('position').count * 2), 2)); return q; })); if (g) into.add(new Mesh(g, m)); });
