@@ -70,6 +70,10 @@ A course file lists its holes: par, stroke index, where to find each tee and gre
 - **Injuries.** `src/physics/injury.ts` turns a crash into an injury by its kind and speed. An injury is a slower `Player`, so the caddie, the clubs and the shot patterns all follow from it. Light ones heal after a few holes. They are kept with a saved round.
 - **Dying.** A flat-out crash into something solid can kill. Playing alone, that ends the round, drops the saved one and leaves the records alone. The words for all of this are in `src/game/crashes.ts`.
 
+## Walking-only courses
+
+Augusta National, the Old Course and Bandon Dunes are walked. `src/course/walking.ts` names them; add a course id there, with the caddie's clothes, to make it walking only. On these there is no cart and no drinks cart. A caddie (`src/game/looper.ts`) follows with the clubs and carries whatever is bought at the clubhouse or a turn window. Before the first tee, and again at each tee beside a place to buy, a reminder says how far the next one is. It can be dismissed, or turned off in Settings.
+
 ## Other golfers
 Two to four at a time, other people play the course ahead of you and behind you, and some practise on the range and the putting green. They are in `src/people`, and `Other golfers` in the settings turns them off.
 

@@ -71,7 +71,7 @@ it('goes under in deep water, only stalls in shallow water, and puts the driver 
   expect(s.e.call()).toBe(true); expect(s.e.cartState).toBe('fine'); expect(s.e.health).toBe(1);
 }, 20_000);
 it('never leaves the golfer stuck, wherever a cart is sent flying', () => {
-  const s = driver('augusta'), h = s.course.heights, wide = (h.nx - 1) * h.cell - 60, deep = (h.nz - 1) * h.cell - 60; let tried = 0;
+  const s = driver('southern-hills'), h = s.course.heights, wide = (h.nx - 1) * h.cell - 60, deep = (h.nz - 1) * h.cell - 60; let tried = 0;
   for (let i = 0; i < 60; i++) {
     const x = h.minX + 30 + (((i * 7919) % 1000) / 1000) * wide, z = h.minZ + 30 + (((i * 104729) % 997) / 997) * deep;
     if (s.course.outOfBounds(x, z) || s.course.fields.water.bilinear(x, z) > -1 || s.course.structures.near(x, z) || s.course.treesNear(x, z).length) continue;
