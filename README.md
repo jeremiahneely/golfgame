@@ -155,7 +155,7 @@ The panel is `Hud.setup` with the stance picture in `src/game/stancePicture.ts`,
 
 - **Fairways** are watered turf: a full drive runs about 10 yards on level ground at sea level, more in thin mountain air, and side slopes hold the ball.
 - **Rough** takes speed off at every bounce and stops a rolling ball within a couple of paces.
-- **Desert** (`waste`) is very fine gravel, hardly better than a bunker: a drive runs 2 or 3 yards. Lies in it cost about what sand does, the splash shot works from it, and strokes gained counts it as sand.
+- **Desert** (`waste`) is very fine gravel, hardly better than a bunker: a drive runs 2 or 3 yards. Lies in it cost about what sand does, the splash shot works from it.
 - **Links turf** runs on and on. Only a course whose region is `links` has it, and that is the Old Course alone; new courses should leave it so.
 
 These numbers are tuned by feel and by how well fairways hold drives, not measured. `test/surfaces.test.ts` guards them.

@@ -50,7 +50,7 @@ import { doorstep, houseOf, type Bar } from '../course/bars';
 import type { Verdict } from '../course/coliseum';
 import { affected, airshot, conditionFrom, COOLER, fresh, hunger, luck, mood as feeling, wearOff, type Condition } from '../physics/refreshment';
 import { Room } from '../render/room';
-import { DAYS, dealRound, expectedStrokes, nth, rollWind, scoreName, strokesGained, toPar } from './rules';
+import { DAYS, dealRound, expectedStrokes, nth, rollWind, scoreName, toPar } from './rules';
 import { Scars } from './scars';
 import { SwingPad, type SwingResult } from './swing';
 import { Show } from '../tour/show';
@@ -68,7 +68,7 @@ export interface Shell { signal: AbortSignal; options: Options; display: Display
 /** What to play: a new round, one left unfinished, a single hole, practice, a tournament, or the round in a room of friends. Tees, golfer and conditions come from the options. */
 export type Start = 'round' | 'hole' | 'practice' | Round | Tour | Link;
 export const isTour = (s: Start): s is Tour => typeof s === 'object' && 'rivals' in s;
-interface ShotRecord { club: string; from: string; result: string; gained: number }
+interface ShotRecord { club: string; from: string; result: string }
 
 const SURFACE_NAMES: Record<SurfaceId, string> = { tee: 'tee', green: 'green', fringe: 'fringe', fairway: 'fairway', rough: 'rough', sand: 'bunker', straw: 'pine straw', native: 'native grass', prairie: 'prairie grass', waste: 'desert', rock: 'rocks', path: 'cart path', carpet: 'carpet', roof: 'roof', water: 'water' };
 /** What the long grass is called on this course. */
@@ -249,7 +249,7 @@ export class Game {
       const x = suddenDeath(t, s.field, strokes), made = x.scores.map((m) => `${m.name} made ${m.strokes}`); if (x.what !== 'again') { this.crowned(x.what === 'won', { place: x.what === 'won' ? 1 : 2, winner: x.winner, rows: s.settled(x), detail: `You made ${strokes}. ${and(made)}.` }); return; }
       saveTour(c.data.id, t); content.push(el('p', `You made ${strokes}. ${and(made)}. Nobody has won it yet, so you go back to the ${nth(hole.number)} tee.`), buttons([leave, { label: 'Play it again', go: true, act: () => again(t) }])); this.hud.dialog(content); return;
     }
-    r.scores.push(strokes); const left = r.scores.length < c.holes.length; content.push(el('p', `${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}. ${this.lesson}`), ...this.recover(left));
+    r.scores.push(strokes); const left = r.scores.length < c.holes.length; content.push(el('p', `${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}.`), ...this.recover(left));
     if (left) {
       const was = s.place; s.post(); saveTour(c.data.id, t); const me = s.place, tee = this.holeAt(r).tee(r.tee), stop = this.closest(r.scores.length === 9 ? 600 : 130, this.ball.pos, tee), moved = was.place - me.place;
       content.push(el('p', `${s.summary}${moved > 0 ? ` Up ${moved}.` : moved < 0 ? ` Down ${-moved}.` : ''}`, 'standing'), s.table(5), this.card(r), this.shots());
@@ -897,7 +897,7 @@ export class Game {
   private missed(): void {
     const p = this.ball.pos, surface = this.lie.surface, at = this.golfer.group.position; this.fate = null; this.whiff = false;
     this.shotStart = { x: p.x, y: p.y - BALL_RADIUS, z: p.z, surface, expected: expectedStrokes(surface, this.playing(p)), tee: this.strokes === 0 }; this.strokes++; this.landing = { x: p.x, z: p.z }; this.flightTime = 0; this.reverse = false; this.floored = null; this.smack = null;
-    if (!this.practice) this.records.push({ club: this.decision.club.name, from: SURFACE_NAMES[surface], result: 'air shot', gained: -1 });
+    if (!this.practice) this.records.push({ club: this.decision.club.name, from: SURFACE_NAMES[surface], result: 'air shot' });
     const falls = this.random() < 0.65, said = whiffed(); this.state = 'rest'; this.restAt = this.now + (falls ? 5.4 : 2.8); this.fresh = false; this.hud.show(); this.hud.toast(said.title, said.body, true); this.view.guide.group.visible = false;
     if (falls) { const yaw = this.golfer.group.rotation.y; this.tumble = { body: this.golfer.fling(this.explorer.round, new Vector3(Math.sin(this.aim) * 1.5, 1.1, -Math.cos(this.aim) * 1.5), new Vector3(Math.cos(this.aim) * 1.2, 3.2, Math.sin(this.aim) * 1.2)), up: this.restAt - 1.1 }; this.fell = { x: at.x, y: at.y, z: at.z, yaw }; }
   }
@@ -1187,28 +1187,28 @@ export class Game {
     this.state = 'rest'; this.restAt = this.now + 2.6;
     if (this.mini) { this.afterPutt(); return; }
     if (this.practice) { this.practised(); return; }
-    const log = (result: string, after: number, used = 1) => { const gained = strokesGained(s.expected, after, used); this.records.push({ club, from, result, gained }); return gained; };
+    const log = (result: string) => { this.records.push({ club, from, result }); };
     if (b.mode === 'holed') {
-      const gained = log('holed', 0); this.hud.toast(scoreName(this.taken, this.course.hole.par), this.comment); this.arena({ holed: true, lost: false, onGreen: true, left: 0, over: this.taken - this.course.hole.par }); if (this.live) this.restAt += this.live.react({ kind: 'holed', gained, left: 0, over: this.taken - this.course.hole.par, on: 'green' }, this.taken, this.now); return;
+      log('holed'); this.hud.toast(scoreName(this.taken, this.course.hole.par), this.comment); this.arena({ holed: true, lost: false, onGreen: true, left: 0, over: this.taken - this.course.hole.par }); if (this.live) this.restAt += this.live.react({ kind: 'holed', gained: s.expected - 1, left: 0, over: this.taken - this.course.hole.par, on: 'green' }, this.taken, this.now); return;
     }
     if (b.mode === 'water' || b.mode === 'ob') {
       this.strokes++;
-      // The usual way to go on. `penalised` corrects it when the player picks the other.
-      const wet = b.mode === 'water', drop = wet ? this.dropSpot() : s;
-      log(wet ? 'water' : 'out of bounds', expectedStrokes(wet ? this.course.surface(drop.x, drop.z) : s.surface, this.playing(drop)), 2);
+      log(b.mode === 'water' ? 'water' : 'out of bounds');
       this.hud.toast(b.mode === 'water' ? 'In the water' : 'Out of bounds', this.comment); this.arena({ holed: false, lost: true, onGreen: false, left: 0, over: 0 }); this.live?.react({ kind: 'lost', gained: -1, left: this.distance, over: 0, on: '' }, this.taken, this.now); return;
     }
     const arena = !!this.course.coliseum?.holds(b.pos), stand = arena || !!this.live?.stands(b.pos), free = stand || b.resting === 'path', to = arena ? this.outOfStands() : free ? this.relief() : b.pos, surface = free ? this.course.surface(to.x, to.z) : b.resting, left = Math.hypot(this.course.pin.x - to.x, this.course.pin.z - to.z);
     if (free) b.place(to.x, to.z);
     this.lie = free ? { ...judgeLie(surface, 0, () => 0.6), label: 'Free drop' } : this.scars.spoil(local(this.course, judgeLie(surface, b.lastImpact, this.random), to), to);
-    const gained = log(SURFACE_NAMES[surface], expectedStrokes(surface, this.playing(b.pos)));
+    log(SURFACE_NAMES[surface]);
+    // Only for the gallery: how much better or worse the ball finished than an ordinary shot from there would have.
+    const gained = s.expected - expectedStrokes(surface, this.playing(b.pos)) - 1;
     const away = surface === 'green' || left < 15 ? `${(left / FOOT).toFixed(left < 3 ? 1 : 0)} feet` : `${Math.round(left / YARD)} yards`;
     this.live?.react({ kind: 'shot', gained, left, over: 0, on: surface }, this.taken, this.now);
     this.arena({ holed: false, lost: false, onGreen: !free && surface === 'green', left, over: 0 });
     const title = free ? `Free drop ${stand ? 'from the grandstand' : 'off the path'}, ${away} left` : surface === 'green' ? `${away} left` : `${this.lie.label}, ${away} left`;
     if (this.smack && this.now < this.smack.until) { this.restAt = this.smack.until; return; }
     if (this.floored && this.now < this.floored.until) { this.restAt = this.floored.until; return; }
-    this.hud.toast(title, `${this.comment} ${gained >= 0 ? 'Gained' : 'Lost'} ${Math.abs(gained).toFixed(2)} strokes on a tour player.`);
+    this.hud.toast(title, this.comment);
   }
 
   /** Whether the hole in play is the one with a stadium round it. */
@@ -1228,11 +1228,6 @@ export class Game {
       if (!c.coliseum!.holds({ x, z }, 1.6) && Math.hypot(x - pin.x, z - pin.z) >= limit - 0.05 && !['sand', 'water', 'green'].includes(c.surface(x, z)) && !c.outOfBounds(x, z)) return { x, z };
     }
     return this.shotStart;
-  }
-
-  /** Counts the last shot by where its penalty drop really leaves the ball. */
-  private penalised(p: Spot, surface: SurfaceId): void {
-    this.records[this.records.length - 1].gained = strokesGained(this.shotStart.expected, expectedStrokes(surface, this.playing(p)), 2);
   }
 
   private practised(): void {
@@ -1287,7 +1282,7 @@ export class Game {
   private showUnplayable(): void {
     const s = this.shotStart, pin = this.course.pin, yd = (p: Spot) => Math.round(Math.hypot(pin.x - p.x, pin.z - p.z) / YARD), { by, back } = clearSpot(this.course, this.ball.pos), cost = `playing stroke ${this.taken + 2}`;
     const drop = (p: Spot, surface: SurfaceId) => {
-      this.hud.close(); this.strokes++; this.penalised(p, surface);
+      this.hud.close(); this.strokes++;
       this.ball = new BallSim(this.course, this.cond); this.ball.place(p.x, p.z, p.y); this.lie = { ...judgeLie(surface, 0, () => 0.6), ...(surface === 'tee' ? {} : { label: `Dropped in the ${SURFACE_NAMES[surface]}` }) }; this.goToBall();
     };
     const at = (p: Spot) => this.course.surface(p.x, p.z), choices: Choice[] = [{ label: 'Play it as it lies', hint: `${yd(this.ball.pos)} yards left. Expect to lose ${this.lie.speed < 0.5 ? 'more than half' : 'about 40%'} of the distance.`, go: true, act: () => { this.hud.close(); this.goToBall(); } }];
@@ -1300,7 +1295,7 @@ export class Game {
   private showPenalty(mode: 'water' | 'ob'): void {
     const s = this.shotStart, pin = this.course.pin, yd = (p: Spot) => Math.round(Math.hypot(pin.x - p.x, pin.z - p.z) / YARD);
     const to = (p: Spot, surface: SurfaceId) => {
-      this.hud.close(); this.penalised(p, surface);
+      this.hud.close();
       const origin = s; this.ball = new BallSim(this.course, this.cond); this.ball.place(p.x, p.z, p.y);
       this.lie = surface === 'rough' ? { ...judgeLie('rough', 0, () => 0.6), label: 'Rough, dropped' } : judgeLie(surface, 0, () => 0.6);
       this.shotStart = origin; this.goToBall();
@@ -1449,14 +1444,13 @@ export class Game {
 
   // ----------------------------------------------------------------- scoring
 
-  /** Every shot of the hole, and what it was worth. */
+  /** Every shot of the hole and where it finished. */
   private shots(): HTMLElement {
-    const table = el('table'), head = el('tr'); head.append(el('th', 'Shot'), el('th', 'Finished'), el('th', 'Strokes gained')); table.append(head);
+    const table = el('table'), head = el('tr'); head.append(el('th', 'Shot'), el('th', 'Finished')); table.append(head);
     this.records.forEach((k) => {
-      const tr = el('tr'); tr.append(el('td', `${k.club} from the ${k.from}`), el('td', k.result), el('td', `${k.gained >= 0 ? '+' : '−'}${Math.abs(k.gained).toFixed(2)}`, `num ${k.gained >= 0 ? 'good' : 'bad'}`)); table.append(tr);
+      const tr = el('tr'); tr.append(el('td', `${k.club} from the ${k.from}`), el('td', k.result)); table.append(tr);
     }); return table;
   }
-  private get lesson(): string { const worst = [...this.records].sort((a, b) => a.gained - b.gained)[0]; return worst && worst.gained < -0.15 ? `The ${worst.club.toLowerCase()} from the ${worst.from} cost you most.` : 'No shot cost you much.'; }
   /** The walk off the green: injuries ease and food wears off. Says so when it matters. `left` is whether there are holes to play. */
   private recover(left: boolean): Node[] {
     const said: Node[] = [], sore = this.hurts.length; this.hurts = healed(this.hurts); const starved = hunger(this.fare.state); this.fare.state = wearOff(this.fare.state); this.feel();
@@ -1467,7 +1461,7 @@ export class Game {
     this.state = 'done'; this.hud.show(); this.view.beads.mesh.visible = false; this.view.grid = 0;
     if (this.party) { this.handIn(this.taken, false); return; } if (this.show) { this.tourScore(); return; }
     const c = this.course, table = this.shots(), r = this.round;
-    const content: Node[] = [el('h1', scoreName(this.strokes, c.hole.par)), el('p', `${this.strokes} ${this.strokes === 1 ? 'stroke' : 'strokes'}. ${this.lesson}`)];
+    const content: Node[] = [el('h1', scoreName(this.strokes, c.hole.par)), el('p', `${this.strokes} ${this.strokes === 1 ? 'stroke' : 'strokes'}.`)];
     if (r) {
       r.scores.push(this.strokes); const n = r.scores.length; content.push(...this.recover(n < holesOf(c.holes, r.part).length));
       content.push(this.card(r), table);
