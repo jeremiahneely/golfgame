@@ -86,7 +86,16 @@ function golfer(course: Course, p: (typeof PLAYERS)[number]): GolferInfo {
 }
 
 const ids = readdirSync('src/courses').filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
-const courses = ids.map(read);
-const data: MenuData = { courses: Object.fromEntries(courses.map((c) => [c.data.id, describe(c)])), golfers: Object.fromEntries(PLAYERS.map((p) => [p.id, golfer(courses[0], p)])) };
+// A full build processes each large terrain separately; a course-only update
+// preserves the previously generated records for unchanged courses.
+const selected = process.env.MENU_COURSES?.split(',').filter(Boolean);
+const data: MenuData = selected
+  ? JSON.parse(readFileSync('src/menu/menu-data.json', 'utf8')) as MenuData
+  : { courses: {}, golfers: {} };
+if (!selected) { const first = read(ids[0]); data.golfers = Object.fromEntries(PLAYERS.map((p) => [p.id, golfer(first, p)])); }
+for (const id of selected ?? ids) {
+  if (!ids.includes(id)) throw new Error(`Unknown course ${id}`);
+  data.courses[id] = describe(read(id));
+}
 writeFileSync('src/menu/menu-data.json', `${JSON.stringify(data)}\n`);
 for (const c of Object.values(data.courses)) console.log(c.id, c.holes.length, 'holes', JSON.stringify(c).length, 'bytes', c.tees.map((t, i) => `${t.name} ${c.holes.reduce((n, h) => n + h.yards[i], 0)}`).join(', '));
