@@ -1,0 +1,33 @@
+/** How big an occasion a tournament is. Everything about its crowd, its broadcast and its field follows from this. */
+export type Tier = 'major' | 'tour' | 'regional' | 'local';
+/** A tournament. All of them are made up, and so is everybody who plays in them. */
+export interface TourEvent {
+  name: string; tier: Tier;
+  /** Who shows it, and in what colours: the panels, the writing on them and what stands out. */
+  channel: string; main: string; ink: string; mark: string;
+  /** Rounds when it is played in full, and how many golfers enter besides the player. */
+  rounds: 1 | 2 | 4; field: number;
+  /** Strokes a hole this course costs over what its yardage says, measured with the game's own golfers. */
+  hard: number;
+  /** Where the golfers come from: countries for a big event, towns for a small one. */
+  from: readonly string[];
+}
+
+const WORLD = ['USA', 'ENG', 'ESP', 'JPN', 'RSA', 'AUS', 'IRL', 'SWE', 'KOR', 'CAN', 'MEX', 'SCO', 'NOR', 'ARG', 'THA', 'FRA', 'GER', 'USA', 'USA', 'NZL'];
+const STATES = ['Kansas', 'Texas', 'Oklahoma', 'Missouri', 'Arizona', 'California', 'Florida', 'Georgia', 'Iowa', 'Colorado', 'Nebraska', 'Ontario', 'Ohio', 'Illinois'];
+const TOWNS = ['Albuquerque', 'Rio Rancho', 'Santa Fe', 'Corrales', 'Los Lunas', 'Belen', 'Taos', 'Las Cruces', 'Socorro', 'Placitas', 'Bernalillo', 'Farmington'];
+
+export const EVENTS: Record<string, TourEvent> = {
+  augusta: { name: 'The Georgia Spring Invitational', tier: 'major', channel: 'Veeter Sports', main: '#0d4a2f', ink: '#f7f4e6', mark: '#f2c94c', rounds: 4, field: 39, hard: 0.22, from: WORLD },
+  'st-andrews': { name: 'The Auld Links Championship', tier: 'major', channel: 'Veeter Sports', main: '#14284b', ink: '#f6f3ea', mark: '#ffd34d', rounds: 4, field: 39, hard: 0.1, from: WORLD },
+  'prairie-dunes': { name: 'The Prairie Wind Classic', tier: 'tour', channel: 'Veeter Sports', main: '#5a2f16', ink: '#fbf3e2', mark: '#ffb84d', rounds: 4, field: 35, hard: 0.2, from: STATES },
+  sandia: { name: 'The Watermelon Mountain Open', tier: 'regional', channel: 'Mesa Sports Net', main: '#7a2036', ink: '#fff4ee', mark: '#8fe0a8', rounds: 2, field: 27, hard: -0.12, from: ['Albuquerque', 'Santa Fe', 'El Paso', 'Phoenix', 'Tucson', 'Denver', 'Amarillo', 'Lubbock', 'Durango', 'Las Cruces', 'Flagstaff', 'Scottsdale'] },
+  cochiti: { name: 'The Tent Rocks Open', tier: 'regional', channel: 'Mesa Sports Net', main: '#6b3a1c', ink: '#fff5e6', mark: '#6fd3e0', rounds: 2, field: 25, hard: 0.02, from: ['Santa Fe', 'Albuquerque', 'Taos', 'Los Alamos', 'Española', 'Pagosa Springs', 'Durango', 'El Paso', 'Rio Rancho', 'Gallup'] },
+  'blackjack-ridge': { name: 'The Green Country Open', tier: 'regional', channel: 'Tulsa Golf TV', main: '#1f3f2b', ink: '#f4f1e4', mark: '#ff9d4d', rounds: 2, field: 25, hard: 0.05, from: ['Sand Springs', 'Tulsa', 'Broken Arrow', 'Bartlesville', 'Stillwater', 'Muskogee', 'Edmond', 'Norman', 'Joplin', 'Owasso'] },
+  dam9: { name: 'The Dam 9 Shootout', tier: 'local', channel: 'dam9golf', main: '#141414', ink: '#ffffff', mark: '#ff5a5f', rounds: 1, field: 11, hard: -0.22, from: TOWNS },
+  'unm-north': { name: 'The North Nine Open', tier: 'local', channel: 'northnine_live', main: '#141414', ink: '#ffffff', mark: '#ff5a5f', rounds: 1, field: 9, hard: -0.12, from: TOWNS },
+  'little-miami': { name: 'The Riverside Par 3 Showdown', tier: 'local', channel: 'par3showdown', main: '#141414', ink: '#ffffff', mark: '#ff5a5f', rounds: 1, field: 9, hard: 0.02, from: ['Cincinnati', 'Milford', 'Loveland', 'Mason', 'Newtown', 'Batavia', 'Anderson', 'Covington', 'Dayton', 'Lebanon'] },
+};
+export const eventOf = (course: string): TourEvent => EVENTS[course];
+/** What sort of day out it is, in a few words. */
+export const TIERS: Record<Tier, string> = { major: 'Championship', tour: 'Tour event', regional: 'Regional open', local: 'Local event' };
