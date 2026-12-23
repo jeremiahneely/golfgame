@@ -285,12 +285,14 @@ raw, src = (RAW / 'trees.bin').read_bytes(), json.loads((RAW / 'trees.json').rea
 PLAN = {'pine-a': (6200, .8, .4), 'pine-b': (5200, .72, .4), 'elm-a': (6400, .82, .7), 'elm-b': (4800, .85, .65), 'cottonwood': (7400, .86, .75),
         'loblolly-a': (4300, .74, .45), 'loblolly-b': (4600, .74, .45), 'loblolly-c': (4200, .66, .4), 'magnolia': (3800, .95, .4),
         'hardwood-a': (7600, 1.0, .75), 'hardwood-b': (6400, .95, .7), 'live-oak': (9500, 1.1, .75), 'dogwood': (1100, .6, .35),
+        'cottonwood-fork': (6400, .98, .75), 'cottonwood-tall': (6000, .98, .75), 'cottonwood-lean': (4800, .98, .75),
         'azalea-pink': (420, .48, .1), 'azalea-magenta': (420, .48, .1), 'azalea-white': (420, .48, .1)}
 # Leaf picture and colour for kinds the engine has no texture of its own for.
 LOOK = {'loblolly': dict(leaf='leaf-loblolly', trunk='pine', barkTint=[1.05, 1.35, 1.6], tint=[1.0, 1.04, .86]), 'magnolia': dict(leaf='leaf-magnolia', trunk='oak', tint=[.5, .66, .42]),
+        'cottonwood': dict(tint=[1.0, 1.02, .78], barkTint=[.58, .52, .46]),
         'azalea': dict(leaf='leaf-azalea', trunk='oak', tint=[.95, .92, .92])}
 FLOWER = {'dogwood': 2, 'azalea-pink': 0, 'azalea-magenta': 1, 'azalea-white': 2}
-KIND = {'elm-b': 'locust'}
+KIND = {'elm-b': 'locust', **dict.fromkeys(('cottonwood-fork', 'cottonwood-tall', 'cottonwood-lean'), 'oak')}
 blob, meta = bytearray(), []
 
 
@@ -325,9 +327,12 @@ for t in src:
     low, high = np.percentile(c[:, 1], 2), t['height']
     c[:, 1] = np.clip(c[:, 1], low * .8, high - size * .3)
     mid = np.array([0, (low + high) / 2, 0])
-    r90 = np.percentile(np.hypot(c[:, 0], c[:, 2]), 90)
+    if t['kind'] == 'cottonwood':                        # these lean, so the crown is off to one side of the foot
+        mid[[0, 2]] = c[:, [0, 2]].mean(0)
+    r90 = np.percentile(np.hypot(c[:, 0] - mid[0], c[:, 2] - mid[2]), 90)
+    print(t['id'], 'crown from', low.round(1), 'radius', r90.round(1), 'middle', mid.round(1))
     rel = (c - mid) / [r90, (high - low) / 2, r90]
-    away = c * [1, 0, 1]
+    away = (c - mid) * [1, 0, 1]
     away /= np.maximum(.2, np.linalg.norm(away, axis=1, keepdims=True))
     up = away * (1.0 if pine else .55) + rng.normal(0, .5 if pine else .75, (count, 3)) + [0, .25 if pine else .15, 0]       # the way the spray grows
     up /= np.linalg.norm(up, axis=1, keepdims=True)
@@ -350,7 +355,7 @@ for t in src:
     at = len(blob)
     blob.extend(rec.tobytes())
     meta.append(dict(id=t['id'], kind=KIND.get(t['id'], t['kind']), height=t['height'], bark=bark, sprays=dict(offset=at, length=count),
-                     **LOOK.get(t['kind'], {}), crown=[round(float(v), 2) for v in (mid[1], r90, (high - low) / 2)]))
+                     **LOOK.get(t['kind'], {}), crown=[round(float(v), 2) for v in (mid[1], r90, (high - low) / 2, *(mid[[0, 2]] if t['kind'] == 'cottonwood' else ()))]))
 NAME = 'trees' if SET == 'high-desert' else f'trees-{SET}'
 (OUT / f'{NAME}.json').write_text(json.dumps(meta, separators=(',', ':')))
 (OUT / f'{NAME}.b64.txt').write_text(base64.b64encode(blob).decode())

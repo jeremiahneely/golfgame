@@ -10,6 +10,8 @@ export interface TreeCollider {
   x: number; z: number; base: number;
   trunkRadius: number;
   canopyBottom: number; canopyTop: number; canopyRadius: number;
+  /** Where the trunk stops being one stem that a ball could hit, if short of the top, and how far the crown stands off the trunk. */
+  trunkTop?: number; leanX?: number; leanZ?: number;
 }
 
 export interface Built {
