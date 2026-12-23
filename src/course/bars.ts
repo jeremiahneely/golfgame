@@ -61,6 +61,10 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Clubhouse', at: [56, -14], toward: [30, -40], menu: { haggisroll: 6, macpie: 5, soup: 6, club: 14, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8, whisky: 9 } },
     { kind: 'window', name: 'The Halfway House', at: [143, -1853], toward: [120, -1870], menu: { haggisroll: 6, macpie: 5, soup: 5, crisps: 2, candy: 2, water: 2, tea: 3, coffee: 4, ale: 6, whisky: 8 } },
   ] },
+  'southern-hills': { currency: '$', decor: { wall: '#e8d6cb', panel: '#f1e9dd', wood: '#3f2a1e', floor: '#6e4a32', seat: '#24345a', awning: '#24345a', beams: true }, bars: [
+    { kind: 'room', name: 'Golf shop grill', at: [150, 255], toward: [150, 225], menu: { burger: 18, club: 16, bratwurst: 9, crisps: 3, water: 3, sports: 4, coffee: 4, beer: 8, wine: 12, whisky: 14, transfusion: 13 } },
+    { kind: 'window', name: 'The shelter window', at: [232, 270], toward: [232, 235], menu: { ...TURN, transfusion: 12 } },
+  ] },
   'pebble-beach': { currency: '$', decor: { wall: '#ece5d5', panel: '#8a6a47', wood: '#5a3a24', floor: '#6b4a30', seat: '#23445a', awning: '#23445a', beams: true }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-155, -702], toward: [-66, -734], menu: { club: 22, burger: 24, soup: 12, crisps: 4, water: 4, coffee: 6, beer: 11, wine: 16, whisky: 18, transfusion: 17 } },
     { kind: 'window', name: 'The turn', at: [260, 1081], toward: [216, 990], menu: { ...TURN, soup: 10 } },

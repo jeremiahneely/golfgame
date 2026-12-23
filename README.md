@@ -198,6 +198,14 @@ How tall grass works, on any course whose file has a `plant` function:
 - `src/render/prairie.ts` draws it in three distance bands of opaque blades without textures: single blades and seed heads to 15 m, broader ones to 46 m, and clumps to 100 to 170 m, by the grass setting. Past that the ground shader takes the canopy's colour. Only patches in view are drawn.
 - Gusts cross it as waves in the direction of the wind in play. It parts round the golfer, the cart and the ball, stays down where wheels have been, and is cut short where it would hide the golfer.
 
+### Southern Hills
+The championship course in Tulsa, par 71. The West Nine beside it is scenery.
+
+- **Measured:** ground and trees from USGS lidar of 2016-17; greens, fairways, bunkers, creeks, paths and buildings from OpenStreetMap, which was redrawn after Hanse's restoration of 2018-19; pars, stroke indexes and yardages from the scorecard. The 7th plays at the 489 yards of the 2022 PGA Championship.
+- **Changed by hand, as the lidar is older than the restoration** (`tools/courses/southern_hills_survey.py`): filled bunkers closed, new ones dug, the 6th, 7th, 14th and 17th greens relaid as gentle slopes, creek beds cut to run downhill, and teeing grounds added where the map lacks them.
+- **Landmarks** (`src/courses/southern-hills.ts`): the pink clubhouse, the clock tower, the shelter under the lawn and downtown Tulsa, shaped from the lidar and photographs.
+- **Guessed:** windows and trim, creek depth, bunker depth, pins, lines of play, tree species, green speed 11, range flags, the food and the tournament.
+
 ### Little Miami
 The par 3 course at Little Miami Golf Center in Newtown, Ohio, with its range and mini golf. The regulation nine next to it is left out.
 
