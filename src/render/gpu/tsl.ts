@@ -13,5 +13,5 @@ export const {
   cameraPosition, cameraViewMatrix, cameraWorldMatrix, cameraProjectionMatrix, cameraNear, cameraFar, modelWorldMatrix, modelViewMatrix, screenUV, screenCoordinate, screenSize, viewportUV,
   materialColor, materialRoughness, materialMetalness, materialNormal, materialOpacity, materialEmissive, materialReference, instanceColor, diffuseColor, specularColor, specularColorBlended, specularF90, roughness, metalness, output,
   sin, cos, tan, asin, acos, atan, abs, sign, floor, ceil, fract, mod, min, max, pow, exp, exp2, log2, sqrt, inverseSqrt, mix, clamp, saturate, smoothstep, step, length, distance, dot, cross, normalize, reflect, refract, dFdx, dFdy, fwidth, transpose, negate, oneMinus, equal, all, any, not, and, or,
-  hash, time, fog, shadow, pmremTexture, interleavedGradientNoise, vogelDiskSample, transformDirection, transformNormalToView, normalMap, bumpMap, mx_noise_float, cubeTexture, builtinAOContext, builtinShadowContext, bitcast, shiftLeft, shiftRight, drawIndex, instance,
+  referenceAttribute, hash, time, fog, shadow, pmremTexture, interleavedGradientNoise, vogelDiskSample, transformDirection, transformNormalToView, normalMap, bumpMap, mx_noise_float, cubeTexture, builtinAOContext, builtinShadowContext, bitcast, shiftLeft, shiftRight, drawIndex, instance,
 } = T as unknown as Record<string, Node>;

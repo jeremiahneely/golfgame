@@ -5,6 +5,7 @@ import { smoothstep } from '../course/shapes';
 import { rng } from '../physics/types';
 import type { Assets } from './assets';
 import type { GroundUniforms } from './ground';
+import { port } from './port';
 
 /** Metres of coast gathered into one mesh, so that what is out of view costs nothing. */
 const BLOCK = 90;
@@ -169,5 +170,5 @@ diffuseColor.rgb = c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.96, 0.5, wet * (1.0 - hold));')
       .replace('#include <normal_fragment_maps>', 'vec3 bent = normalize(N + (broad.xyz * 1.5 + near_.xyz * 1.5 * (1.0 - 0.6 * smoothstep(30.0, 200.0, far))) * (1.0 - 0.5 * hold)); normal = normalize((viewMatrix * vec4(bent, 0.0)).xyz);');
   };
-  m.customProgramCacheKey = () => 'cliffs'; return m;
+  m.customProgramCacheKey = () => 'cliffs'; return port(m, 'cliffs', { rock, ground, sea });
 }

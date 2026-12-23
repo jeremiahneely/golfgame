@@ -1,4 +1,5 @@
 import { DoubleSide, MathUtils, MeshStandardMaterial, type BufferGeometry, type Texture } from 'three';
+import { port } from '../render/port';
 
 const { smoothstep, lerp } = MathUtils;
 
@@ -164,5 +165,5 @@ export function leather(map?: Texture): MeshStandardMaterial {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vRest;\n${STITCH}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n{ vec3 p = vRest; ${map ? SHOE : GLOVE} }`);
   };
-  return m;
+  return port(m, map ? 'shoe' : 'glove');
 }

@@ -11,6 +11,7 @@ import { ITEMS } from '../physics/refreshment';
 import { chalk, panel } from './bars';
 import { serve, serving } from './serving';
 import type { Painter, View } from './view';
+import { engine } from './port';
 
 /** Half the room's width and depth, and its height, in metres. The door is in the middle of the wall at +z and the bar runs along the other end. */
 export const ROOM = { x: 5.5, z: 4, high: 3.2 };
@@ -126,6 +127,8 @@ export class Room {
 
     s.add(k.build(), ...j.build(materials));
     // The land outside, beyond the panes.
+    // A picture drawn on the card is kept top row first under WebGPU.
+    if (engine.gpu) { this.outside.texture.repeat.y = -1; this.outside.texture.offset.y = 1; }
     const view = new MeshBasicMaterial({ map: this.outside.texture }), front = new Mesh(new PlaneGeometry(17, 8.5), view), left = new Mesh(new PlaneGeometry(17, 8.5), view); front.position.set(0, 1.75, Z + 1.6); front.rotation.y = Math.PI; left.position.set(-X - 1.6, 1.75, 1.5); left.rotation.y = Math.PI / 2; s.add(front, left);
     const l = this.light; l.position.set(-6, 5.2, 6.5); l.target.position.set(0, 0, 0); l.castShadow = true; l.shadow.mapSize.set(1536, 1536); const e = l.shadow.camera; e.left = e.bottom = -7.5; e.right = e.top = 7.5; e.near = 0.5; e.far = 22; l.shadow.bias = -0.0006; l.shadow.normalBias = 0.02; l.shadow.radius = 2; s.add(l, l.target, new HemisphereLight(0xdfe8f2, 0x8a6a4a, 0.55));
   }

@@ -4,7 +4,7 @@ import { type Node, Fn, If, Loop, cos, cameraPosition, clamp, float, floor, inte
 
 /** Layers that only one shadow map sees, for things that cast a simpler shape than they show. */
 export const CASTS = { near: 8, wide: 9 };
-const ACTOR = 5;
+const ACTOR = 5, STILL = 7;
 
 /** Stands in for a light, because each shadow map wants one of its own to be aimed by. */
 class Lamp extends Object3D { readonly target = new Object3D(); shadow!: DirectionalLightShadow }
@@ -72,10 +72,10 @@ export class Sunlight {
   private readonly spare: Map[];
   private readonly spot = new Vector3(1e9, 0, 0); private readonly far = new Vector3(1e9, 0, 0);
 
-  constructor(scene: Object3D, private readonly sun: Vector3, color: DirectionalLight['color'], power: number, pixels: number, actor: number, taps: number, distant: (p: Node) => Node) {
+  constructor(private readonly scene: Object3D, private readonly sun: Vector3, color: DirectionalLight['color'], power: number, pixels: number, actor: number, taps: number, distant: (p: Node) => Node) {
     const l = this.light = new DirectionalLight(color, power); l.castShadow = true; l.layers.enableAll(); l.position.copy(sun).multiplyScalar(200);
     this.near = new Map(l, pixels, 34, 170, taps, 0.03, 0.05); this.wide = new Map(l, pixels, 150, 460, Math.max(5, taps - 3), 0.08, 0.16);
-    this.near.eye.layers.enable(CASTS.near); this.wide.eye.layers.enable(CASTS.wide);
+    this.near.eye.layers.set(STILL); this.wide.eye.layers.set(STILL); this.near.eye.layers.enable(CASTS.near); this.wide.eye.layers.enable(CASTS.wide);
     // Shaders are built once, so the maps of things that join later exist from the start.
     this.spare = [0, 1].map((i) => { const m = new Map(l, actor, 2.4, 14, 7, 0.012, 0.012); m.eye.layers.set(ACTOR + i); m.on.value = 0; m.lamp.shadow.needsUpdate = false; return m; });
     scene.add(l, l.target); for (const m of [this.near, this.wide, ...this.spare]) scene.add(m.lamp, m.lamp.target);
@@ -84,8 +84,9 @@ export class Sunlight {
   }
 
   private shade(distant: (p: Node) => Node): Node {
-    return Fn(() => {
-      const p = positionWorld, off = (m: Map): Node => { const c = uniform(new Vector3()).onRenderUpdate(() => m.lamp.target.position); return p.sub(c); };
+    return Fn((builder: { material: { receivedShadowPositionNode?: Node } }) => {
+      // A flat picture of a tree says where in the crown each leaf really is.
+      const p = builder.material.receivedShadowPositionNode ?? positionWorld, off = (m: Map): Node => { const c = uniform(new Vector3()).onRenderUpdate(() => m.lamp.target.position); return p.sub(c); };
       const x = uniform(ACROSS.set(this.sun.z, 0, -this.sun.x).normalize().clone()), y = uniform(new Vector3().crossVectors(this.sun, ACROSS).normalize());
       const inside = (m: Map): Node => { const d = off(m).toVar(); return max(d.dot(x).abs(), d.dot(y).abs()).mul(2).div(m.width); };
       const lit = float(1).toVar(), n = inside(this.near).toVar(), w = inside(this.wide).toVar();
@@ -103,19 +104,22 @@ export class Sunlight {
   add(object: Object3D, size: number, lift: number): void {
     const i = this.movers.length, map = this.spare[i]; if (!map) return;
     const e = map.eye; map.half = size / 2; map.width.value = size; e.left = e.bottom = -size / 2; e.right = e.top = size / 2; e.updateProjectionMatrix();
-    object.traverse((o) => { if (o.castShadow) { o.layers.enable(ACTOR + i); o.castShadow = false; o.userData.casts = true; } });
+    object.traverse((o) => { if (o.castShadow) { o.layers.enable(ACTOR + i); o.layers.disable(STILL); o.userData.mover = true; } });
     this.movers.push({ object, map, lift, size, drawn: '' });
   }
-  indoors(object: Object3D, yes: boolean): void { object.traverse((o) => { if (o.userData.casts) o.castShadow = yes; }); if (yes) for (const m of this.movers) m.map.on.value = 0; }
+  indoors(_: Object3D, yes: boolean): void { if (yes) for (const m of this.movers) m.map.on.value = 0; }
   resize(pixels: number, actor: number): void { this.near.resize(pixels); this.wide.resize(pixels); for (const m of this.spare) m.resize(actor); this.stale(); }
   /** Has everything drawn again. */
   stale(): void { this.spot.set(1e9, 0, 0); this.far.set(1e9, 0, 0); for (const m of this.movers) m.drawn = ''; }
+
+  /** Marks what stands still, so that the two large maps leave out the things that have a map of their own. */
+  private sortCasters(): void { this.scene.traverse((o) => { if (o.castShadow && !o.userData.mover && o.layers.isEnabled(0)) o.layers.enable(STILL); }); }
 
   /** Moves the maps with the eye. Nothing that stands still is drawn again until the eye has gone some way. `prepare` sets out what the trees cast. */
   update(eye: Vector3, ahead: Vector3, ground: number, parked: (o: Object3D) => boolean, prepare: (map: 'near' | 'wide', at: Vector3, half: number) => void): void {
     const flat = Math.hypot(ahead.x, ahead.z) || 1, ax = ahead.x / flat, az = ahead.z / flat;
     AT.set(eye.x + ax * 16, ground, eye.z + az * 16);
-    if (Math.hypot(AT.x - this.spot.x, AT.z - this.spot.z) > 9) { this.spot.copy(AT); prepare('near', AT, 34); this.near.aim(AT, this.sun); }
+    if (Math.hypot(AT.x - this.spot.x, AT.z - this.spot.z) > 9) { this.spot.copy(AT); this.sortCasters(); prepare('near', AT, 34); this.near.aim(AT, this.sun); }
     AT.set(eye.x + ax * 70, ground, eye.z + az * 70);
     if (Math.hypot(AT.x - this.far.x, AT.z - this.far.z) > 45) { this.far.copy(AT); prepare('wide', AT, 150); this.wide.aim(AT, this.sun); }
     for (const m of this.movers) {

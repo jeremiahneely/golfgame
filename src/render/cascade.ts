@@ -1,7 +1,8 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Points, Quaternion, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, PlaneGeometry, Matrix4, Mesh, MeshStandardMaterial, Points, Quaternion, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Object3D } from 'three';
 import type { Course } from '../course/course';
 import { fbm } from '../course/shapes';
 import { rng } from '../physics/types';
+import { engine, port } from './port';
 
 /** Water spilling from `from` down to `to`, both out over the water, `width` metres across. */
 export interface Fall { from: [number, number]; to: [number, number]; top: number; foot: number; width: number }
@@ -65,11 +66,17 @@ float streak = wNoise(vec2(vRun.x * 9.0, vRun.y * 1.6 - uFlow * 3.4)) * 0.6 + wN
 float white = smoothstep(0.1, 0.5, vSteep) * smoothstep(0.25, 0.7, streak + 0.12);
 diffuseColor.rgb = mix(vec3(0.10, 0.17, 0.16), vec3(0.86, 0.9, 0.92), white); diffuseColor.a = mix(0.45, 0.95, white);`);
   };
-  return m;
+  return port(m, 'waterfall', { flow });
+}
+
+/** A little square for each drop, for WebGPU, which draws a point as one pixel. */
+function squares(seed: Float32Array): InstancedBufferGeometry {
+  const g = new InstancedBufferGeometry(), one = new PlaneGeometry(1, 1); g.setIndex(one.index); g.setAttribute('position', one.getAttribute('position'));
+  g.setAttribute('seed', new InstancedBufferAttribute(seed, 4)); g.instanceCount = seed.length / 4; return g;
 }
 
 /** A plume of drops thrown up from a ring of jets. */
-function spray(f: Fountain, random: () => number, flow: { value: number }): Points {
+function spray(f: Fountain, random: () => number, flow: { value: number }): Object3D {
   const n = 3600, seed = new Float32Array(n * 4), up = Math.sqrt(2 * 9.8 * f.tall), airtime = (2 * up) / 9.8;
   for (let i = 0; i < n; i++) { const tier = i % 3 === 0 ? 1 : 0.72; seed[i * 4] = random() * 6.283; seed[i * 4 + 1] = (tier === 1 ? 0.25 : 0.75) + random() * 0.25; seed[i * 4 + 2] = random(); seed[i * 4 + 3] = tier * (0.93 + random() * 0.07); }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('seed', new BufferAttribute(seed, 4));
@@ -91,5 +98,6 @@ void main() {
 #include <fog_fragment>
 }`,
   });
-  const p = new Points(g, material); p.position.set(f.x, f.level, f.z); p.frustumCulled = false; p.renderOrder = 4; return p;
+  port(material, 'spray', material.uniforms);
+  const p = engine.gpu ? new Mesh(squares(seed), material) : new Points(g, material); p.position.set(f.x, f.level, f.z); p.frustumCulled = false; p.renderOrder = 4; return p;
 }

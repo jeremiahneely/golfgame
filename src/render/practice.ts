@@ -8,6 +8,7 @@ import type { Pin } from '../course/data';
 import { rangeLine } from '../course/practice';
 import { Kit } from '../courses/kit';
 import { BALL_RADIUS, HOLE_RADIUS, YARD, rng } from '../physics/types';
+import { port } from './port';
 
 /** Balls left lying on the range before anyone hits, and how many of the player's own stay out there. */
 const LITTER = 420, OWN = 120;
@@ -53,6 +54,7 @@ export class PracticeGround {
     // Distant balls keep a little size, or they would flicker in and out of the grass.
     const m = new MeshStandardMaterial({ color: 0xf2f1ea, roughness: 0.4 });
     m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position * clamp(distance(instanceMatrix[3].xyz, cameraPosition) / 24.0, 1.0, 3.2);'); };
+    port(m, 'litter');
     this.balls = new InstancedMesh(new IcosahedronGeometry(BALL_RADIUS, 1), m, spots.length + OWN); this.balls.frustumCulled = false; this.fixed = spots.length; this.lies = spots.slice(this.baskets);
     spots.forEach((p, i) => this.balls.setMatrixAt(i, new Matrix4().setPosition(...p))); this.balls.count = spots.length; this.group.add(this.balls);
 

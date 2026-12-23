@@ -7,6 +7,7 @@ import { KERB, rockOutline, turned, type Lane, type MiniGolf } from '../course/m
 import type { Point } from '../course/shapes';
 import { Kit } from '../courses/kit';
 import { HOLE_DEPTH, HOLE_RADIUS, rng } from '../physics/types';
+import { port } from './port';
 
 const BRICK = 0x9c5b45, PLASTER = 0xe6dfd0, TILE = 0x8e3b2c, WOOD = 0x6f5238, SIGN = 0x22382b, STONE = 0xd2cabc, BOULDER = 0x857d70;
 /** Width of the brick edging round a carpet, and how far away the whole thing stops being drawn, in metres. */
@@ -93,6 +94,7 @@ function carpets(mini: MiniGolf): Mesh {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aCup; varying vec2 vCup;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCup = position.xz - aCup;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCup;').replace('#include <map_fragment>', `if (dot(vCup, vCup) < ${(HOLE_RADIUS * HOLE_RADIUS).toFixed(6)}) discard;\n#include <map_fragment>`);
   };
+  port(material, 'carpet', { hole: HOLE_RADIUS });
   const m = mesh(pos, uv, material, nor); m.geometry.setAttribute('aCup', new BufferAttribute(new Float32Array(cups), 2)); return m;
 }
 

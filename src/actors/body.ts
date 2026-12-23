@@ -8,6 +8,7 @@ import type { Look } from '../people/look';
 import { BUILD, OTHERS, flesh, headwear } from './wardrobe';
 import { smooth } from './smooth';
 import { bendPalm, knuckles } from './knuckles';
+import { port } from '../render/port';
 
 type Slice = [offset: number, length: number];
 interface PartData { name: string; position: Slice; normal: Slice; uv: Slice; bone: Slice; weight: Slice; index: Slice }
@@ -202,7 +203,7 @@ normal = normalize(abs(area) * normal - slope);`}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${kind === 'plain' ? '' : `diffuseColor.rgb *= ${kind}Shade(vRest);`}\n{ vec3 p = vRest; ${pattern} }`);
   };
   m.customProgramCacheKey = () => `cloth${weave}${folds}${panel}${look ? 'other' : ''}`;
-  return m;
+  return port(m, 'cloth', { kind, panel, weave, knit: tex.knit, own });
 }
 
 function materials({ tex }: GolferAssets, look?: Look, own?: Wear): Record<string, MeshStandardMaterial> {

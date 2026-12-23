@@ -3,7 +3,7 @@ import type { Course } from '../../course/course';
 import type { Assets } from '../assets';
 import type { GroundUniforms } from '../ground';
 import { NaturalMaterial, live } from './material';
-import { type Node, cameraPosition, dFdx, dFdy, float, normalLocal, normalize, positionWorld, sampler, texture, transformNormalToView, uniform, varying, vec3, vec4, wgslFn } from './tsl';
+import { type Node, cameraPosition, dFdx, dFdy, float, normalLocal, normalize, positionWorld, sampler, smoothstep, texture, transformNormalToView, uniform, varying, vec3, vec4, wgslFn } from './tsl';
 import { TURF } from './turf';
 
 /** Rows of the detail pictures: mown grass, rough, sand, needles, dry earth, gravel. */
@@ -178,7 +178,11 @@ export function groundNodes(u: GroundUniforms) {
 export type GroundNodes = ReturnType<typeof groundNodes>;
 
 /** How dark the shade of far trees is at a spot, where no shadow map reaches. */
-export const treeShade = (g: GroundNodes) => (p: Node): Node => float(1).sub(texture(g.cover.value, g.uv(p.xz)).depth(0).level(0).a.mul(0.9));
+export const treeShade = (g: GroundNodes) => (p: Node): Node => {
+  // It lies on the ground. A crown standing in it is as bright as its own leaves let it be.
+  const at = g.uv(p.xz), over = p.y.sub(texture(g.height.value, at).level(0).r);
+  return float(1).sub(texture(g.cover.value, at).depth(0).level(0).a.mul(0.9).mul(smoothstep(3.5, 0.4, over)));
+};
 
 export function terrainMaterial(assets: Assets, course: Course, u: GroundUniforms, g: GroundNodes, size: number): { material: NaturalMaterial; pictures: Texture[] } {
   const m = new NaturalMaterial(), fine = detail(assets, size), pic = texture(fine), grid = u.uGrid ?? (u.uGrid = { value: 0 });

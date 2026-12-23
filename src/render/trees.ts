@@ -10,23 +10,23 @@ type TreeSpot = PlacedTree & { matrix: Matrix4; tint: number; far: boolean; turn
 const VIEWS = 8;
 const UP = new Vector3(0, 1, 0);
 const LEAF: Record<TreeKind, Color> = { pine: new Color(0.95, 1.0, 0.86), oak: new Color(0.78, 0.8, 0.72), locust: new Color(0.66, 0.72, 0.62) };
-const leafMap = (m: TreeModel, a: Assets): Texture => m.leaf ?? (m.kind === 'pine' ? a.tex.leafPine : m.kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
+export const leafMap = (m: TreeModel, a: Assets): Texture => m.leaf ?? (m.kind === 'pine' ? a.tex.leafPine : m.kind === 'oak' ? a.tex.leafOak : a.tex.leafLocust);
 /** Side of the square a tree is photographed in. Junipers are wider than they are tall. */
 const frames = new WeakMap<TreeModel, number>();
-function frame(m: TreeModel): number {
+export function frame(m: TreeModel): number {
   let s = frames.get(m); if (s) return s;
   const p = m.leaves.getAttribute('position'); let r = 0;
   for (let i = 0; i < p.count; i++) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i)));
   frames.set(m, s = Math.max(m.height, 2 * r) * 1.02); return s;
 }
 /** What turning does to a green leaf: it loses its blue first and its green later. */
-const GOLD = new Color(2.05, 1.12, 0.3);
+export const GOLD = new Color(2.05, 1.12, 0.3);
 /** How far each broadleaf tree has turned in early October, 0 to 1. Cottonwoods lead, though some are still green, and most elms wait. */
-function turned(id: string, random: () => number): number {
+export function turned(id: string, random: () => number): number {
   const a = random(), b = random(), s = TREE_SPECS.find((t) => t.id === id)!; if (s.evergreen || s.shrub) return 0;
   return id.startsWith('cottonwood') ? (a < 0.3 ? 0.12 * b : 0.3 + 0.65 * b) : a < 0.3 ? 0.45 + 0.5 * b : 0.45 * b * b;
 }
-const leafTint = (m: TreeModel): Color => (m.tint ? new Color(...m.tint) : LEAF[m.kind]);
+export const leafTint = (m: TreeModel): Color => (m.tint ? new Color(...m.tint) : LEAF[m.kind]);
 
 /**
  * Cuts leaves out of a card. Close up the edge is crisp; once leaves shrink below a pixel, the share of the pixel they
@@ -39,7 +39,7 @@ diffuseColor.a = mix(smoothstep(0.42, 0.42 + max(fwidth(diffuseColor.a), 0.02), 
 if (diffuseColor.a < 0.06) discard;`;
 
 /** Average brightness of the leaves in a picture, so each species keeps its own contrast from leaf to leaf. */
-function brightness(map: Texture): number {
+export function brightness(map: Texture): number {
   const size = 48, canvas = document.createElement('canvas'); canvas.width = canvas.height = size;
   const g = canvas.getContext('2d', { willReadFrequently: true }); if (!g) return 0.09;
   g.drawImage(map.image as CanvasImageSource, 0, 0, size, size);
@@ -423,7 +423,7 @@ const TINT = new Color(), TURN = new Color(), PLAIN = new Color(1, 1, 1);
 export function send(a: BufferAttribute, count: number): void { a.clearUpdateRanges(); if (!count) return; a.addUpdateRange(0, count * a.itemSize); a.needsUpdate = true; }
 
 /** Street and garden trees for the neighbourhood past the surveyed ground. */
-function townTrees(course: Course, assets: Assets): PlacedTree[] {
+export function townTrees(course: Course, assets: Assets): PlacedTree[] {
   const random = rng(4242), out: PlacedTree[] = [];
   const far = course.data.look?.farTrees?.map((id) => TREE_SPECS.findIndex((s) => s.id === id));
   const h = course.heights, maxX = h.minX + (h.nx - 1) * h.cell, maxZ = h.minZ + (h.nz - 1) * h.cell;

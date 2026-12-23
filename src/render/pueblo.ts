@@ -3,6 +3,7 @@ import type { Course } from '../course/course';
 import type { BuildingData } from '../course/data';
 import type { Point } from '../course/shapes';
 import { rng } from '../physics/types';
+import { port } from './port';
 
 /** What a face is made of, for the shader. */
 const STUCCO = 0, STONE = 1, GLASS = 2, WOOD = 3, ROOF = 4, VOID = 5;
@@ -172,5 +173,5 @@ else if (made == 4) diffuseColor.rgb *= 0.85 + 0.22 * pNoise(q * 0.4) + 0.1 * pN
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor = mix(material.specularColor * 0.4, vec3(0.1), pGlass);');
   };
   m.customProgramCacheKey = () => 'pueblo';
-  return m;
+  return port(m, 'pueblo');
 }

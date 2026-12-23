@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
+import { port } from './port';
 
 const UP = new Vector3(0, 1, 0);
 
@@ -30,6 +31,7 @@ transformed.x += sway * (sin(uReedTime * 1.7 + root.x * 0.4 + root.z * 0.3) * 0.
 transformed.z += sway * sin(uReedTime * 1.3 + root.z * 0.5) * 0.05;`);
   };
   m.customProgramCacheKey = () => 'reeds';
+  port(m, 'reeds', { time });
   const mesh = new InstancedMesh(clump(random), m, Math.max(1, spots.length));
   spots.forEach((p, i) => { mesh.setMatrixAt(i, p); mesh.setColorAt(i, tints[i]); });
   mesh.count = spots.length; mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;

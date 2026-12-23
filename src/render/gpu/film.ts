@@ -12,7 +12,7 @@ const film = Fn(([light]: Node[]) => {
   const s = x4.mul(x2).mul(15.5).sub(x4.mul(c).mul(40.14)).add(x4.mul(31.96)).sub(x2.mul(c).mul(6.868)).add(x2.mul(0.4298)).add(c.mul(0.1191)).sub(0.00232).toVar();
   s.assign(pow(max(s, 0), vec3(1.3)).mul(1.04));
   const l = dot(s, vec3(0.2126, 0.7152, 0.0722)).toVar();
-  s.assign(max(vec3(0), l.add(s.sub(l).mul(mix(1.22, 1.0, smoothstep(0.6, 0.95, l))))));
+  s.assign(max(vec3(0), l.add(s.sub(l).mul(mix(1.12, 1.0, smoothstep(0.6, 0.95, l))))));
   s.mulAssign(mix(vec3(0.985, 1.0, 1.02), vec3(1.012, 1.0, 0.985), smoothstep(0.08, 0.7, l)));
   return back.mul(s);
 });
@@ -28,7 +28,7 @@ export class Film {
   /** Where the lens is focused in metres, and how wide the blur behind that grows as a share of the picture's height. */
   readonly lens = new Vector2(10, 0);
   readonly size = new Vector2(1, 1);
-  readonly exposure = uniform(1.0);
+  readonly exposure = uniform(1.16);
   private readonly quad = new QuadMesh(undefined as never); private readonly jobs: Record<'flat' | 'occlude' | 'smooth' | 'blur' | 'grade' | 'finish', NodeMaterial>; private readonly downs: NodeMaterial[] = []; private readonly ups: NodeMaterial[] = [];
   private readonly u = { unproject: uniform(new Matrix4()), project: uniform(new Matrix4()), sunView: uniform(new Vector3()), clip: uniform(new Vector2()), lens: uniform(this.lens), aspect: uniform(1), sunAt: uniform(new Vector3()), time: uniform(0), double: uniform(0), steps: uniform(8), sharp: uniform(1) };
   /** The view the shade was made for, to find each point again a frame later. */

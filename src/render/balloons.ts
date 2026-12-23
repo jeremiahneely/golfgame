@@ -5,6 +5,7 @@ import {
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
+import { port } from './port';
 
 /** The launch field of Balloon Fiesta Park, from the Fiesta's operations manual: 35° 11.8' N, 106° 35.8' W, 5,073 feet up. */
 export const PARK = { latitude: 35 + 11.8 / 60, longitude: -(106 + 35.8 / 60), elevation: 1546 };
@@ -200,7 +201,7 @@ if (cloth) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.72, 0.4) * bu
 if (vPart > 1.5 && vPart < 2.5) { if (burn < 0.5) discard; totalEmissiveRadiance += vec3(5.0, 2.6, 1.0); }`)
       .replace('float gores = vStyle.y', 'float blurOf = length(fwidth(vBag)) * vStyle.y;\nfloat gores = vStyle.y');
   };
-  m.customProgramCacheKey = () => 'balloon'; return m;
+  m.customProgramCacheKey = () => 'balloon'; return port(m, 'balloon', { sun, time });
 }
 
 // ------------------------------------------------------------------ special shapes, each about a metre and a half tall over its basket

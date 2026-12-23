@@ -4,6 +4,7 @@ import {
 } from 'three';
 import type { Course } from '../course/course';
 import { G } from '../physics/types';
+import { port } from './port';
 
 export type Stuff = 'sand' | 'soil' | 'grass' | 'dust' | 'water' | 'smoke' | 'glass' | 'paint' | 'fire';
 interface Grain { on: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; life: number; drag: number; turn: number }
@@ -35,7 +36,7 @@ export class Debris {
       vertexShader: 'attribute vec4 aLook; varying vec4 vLook; varying vec2 vAt; void main() { vLook = aLook; vAt = uv - 0.5; vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy * length(instanceMatrix[0].xyz); gl_Position = projectionMatrix * c; }',
       fragmentShader: 'varying vec4 vLook; varying vec2 vAt; void main() { float r = length(vAt) * 2.0, a = atan(vAt.y, vAt.x), n = 0.5 + 0.5 * sin(a * 3.0 + vLook.a * 40.0) * sin(a * 5.0 - vLook.a * 23.0); float d = smoothstep(1.0, 0.0, r + n * 0.22); gl_FragColor = vec4(vLook.rgb, d * d * vLook.a); }',
     }), PUFFS);
-    this.cloud.frustumCulled = false; this.cloud.instanceMatrix.setUsage(DynamicDrawUsage); this.cloud.count = 0; this.cloud.renderOrder = 4;
+    port(this.cloud.material as ShaderMaterial, 'puffs'); this.cloud.frustumCulled = false; this.cloud.instanceMatrix.setUsage(DynamicDrawUsage); this.cloud.count = 0; this.cloud.renderOrder = 4;
     for (const m of [this.mesh, this.cloud]) m.layers.set(1);
     this.group.add(this.mesh, this.cloud);
   }

@@ -74,7 +74,7 @@ for (const id of courses) {
   const page = await browser.newPage({ viewport: { width: Number(WIDTH), height: Number(HEIGHT) } });
   // The clock seeds the wind and the other golfers.
   await page.addInitScript(() => { const at = 1797900000000; Date.now = () => at; });
-  page.on('pageerror', (e) => console.error(id, e.message)); page.on('console', (m) => { if (m.type() === 'error' || process.env.VERBOSE) console.error(id, m.text().slice(0, 1500)); });
+  page.on('pageerror', (e) => console.error(id, e.message)); page.on('console', (m) => { if (m.type() === 'error' || process.env.VERBOSE) console.error(id, m.text().slice(0, 1500)); if (process.env.VERBOSE && /GPUValidationError|parsing WGSL/.test(m.text())) process.exit(1); });
   const begun = Date.now();
   await page.goto(`${SITE}/?manual&q=${QUALITY}&renderer=${renderer}&course=${id}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForFunction(() => window.golf && document.getElementById('menu').hidden, null, { timeout: 400000 });

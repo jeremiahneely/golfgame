@@ -4,6 +4,7 @@ import {
 } from 'three';
 import type { Course } from '../course/course';
 import { BALL_RADIUS, HOLE_DEPTH, HOLE_RADIUS, PIN_HEIGHT, PIN_RADIUS } from '../physics/types';
+import { port } from './port';
 
 export class Flag {
   readonly group = new Group();
@@ -40,6 +41,7 @@ float weave = (sin(thread.x)*sin(thread.y))*exp(-max(fwidth(thread.x),fwidth(thr
 float hem = max(smoothstep(0.485,0.498,vCloth.x),smoothstep(0.155,0.167,abs(vCloth.y)));
 diffuseColor.rgb *= (0.96 + 0.045*weave)*(1.0-0.14*hem);`);
     };
+    port(m, 'flag', { time: this.time, wind: this.wind });
     this.cloth = new Mesh(g, m); this.cloth.position.y = PIN_HEIGHT - 0.2; this.cloth.castShadow = true;
     const cup = new Mesh(new CylinderGeometry(HOLE_RADIUS, HOLE_RADIUS, HOLE_DEPTH, 32, 1, true), new MeshStandardMaterial({ color: 0xd9d6cc, side: DoubleSide, roughness: 0.6 }));
     cup.position.y = -HOLE_DEPTH / 2 - 0.018;
@@ -157,6 +159,7 @@ export class Tracer {
       vertexShader: 'attribute float aFade; varying float vF; void main(){ vF=aFade; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader: 'uniform float uOpacity; uniform vec3 uColour; varying float vF; void main(){ gl_FragColor=vec4(uColour,vF*uOpacity); }',
     });
+    port(this.material, 'tracer', this.material.uniforms);
     this.mesh = new Mesh(g, this.material); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.layers.set(1);
   }
   reset(): void { this.points.length = 0; this.mesh.visible = false; }

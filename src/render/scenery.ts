@@ -7,12 +7,18 @@ import { rng } from '../physics/types';
 import type { Assets } from './assets';
 import { skyTurn } from './sun';
 import { BEACH_GLSL, GROUND_GLSL, type GroundUniforms } from './ground';
+import { port } from './port';
 
 /** The Rio Grande through Albuquerque, north to south, as latitude and longitude: the lowest ground across the valley. Cottonwoods line it. */
 const RIVER: readonly [number, number][] = [[35.4, -106.4754], [35.3633, -106.5149], [35.3263, -106.5561], [35.2896, -106.5784], [35.2526, -106.5828], [35.2159, -106.6391], [35.1789, -106.6611], [35.1421, -106.6728], [35.105, -106.6776], [35.0682, -106.6913], [35.0311, -106.7081], [34.9572, -106.6999]];
+/** The river's points in the course's own metres. */
+const riverAt = (c: CourseData): [string, string][] => {
+  const turn = (c.heading * Math.PI) / 180;
+  return RIVER.map(([la, lo]) => { const e = (lo - c.longitude) * 111320 * Math.cos((c.latitude * Math.PI) / 180), n = (la - c.latitude) * 110950; return [(e * Math.cos(turn) - n * Math.sin(turn)).toFixed(1), (-e * Math.sin(turn) - n * Math.cos(turn)).toFixed(1)]; });
+};
 /** Early in October the wood along the river is part green and part gold. */
 const bosque = (c: CourseData): string => {
-  const turn = (c.heading * Math.PI) / 180, at = RIVER.map(([la, lo]) => { const e = (lo - c.longitude) * 111320 * Math.cos((c.latitude * Math.PI) / 180), n = (la - c.latitude) * 110950; return `vec2(${(e * Math.cos(turn) - n * Math.sin(turn)).toFixed(1)}, ${(-e * Math.sin(turn) - n * Math.cos(turn)).toFixed(1)})`; });
+  const at = riverAt(c).map(([x, z]) => `vec2(${x}, ${z})`);
   return `{
   vec2 river[${at.length}] = vec2[${at.length}](${at.join(', ')}); float bank = 1e9;
   for (int i = 1; i < ${at.length}; i++) { vec2 a = p - river[i - 1], b = river[i] - river[i - 1]; bank = min(bank, length(a - b * clamp(dot(a, b) / dot(b, b), 0.0, 1.0))); }
@@ -43,6 +49,7 @@ export function createHorizon(assets: Assets, uniforms: GroundUniforms, course: 
   if (kinds) for (let i = 0, k = 0; i < rings; i++) for (let j = 0; j <= spokes; j++, k += 4) { const v = +kinds[i * spokes + (j % spokes)]; if (v) lie[k + v - 1] = 255; }
   g.setAttribute('aLie', new BufferAttribute(lie, 4, true));
   const m = new MeshStandardMaterial({ roughness: 1, side: DoubleSide });
+  const byRiver = course.data.look?.season === 'autumn' && Math.abs(course.data.latitude - 35.15) < 0.4 && Math.abs(course.data.longitude + 106.6) < 0.4;
   const h = course.heights;
   const window4 = new Vector4(h.minX + 0.6, h.minZ + 0.6, h.minX + (h.nx - 1) * h.cell - 0.6, h.minZ + (h.nz - 1) * h.cell - 0.6);
   m.onBeforeCompile = (s) => {
@@ -83,7 +90,7 @@ if (uPinon > 0.5) {
   c = mix(mix(soil, lin(176., 158., 116.), smoothstep(-40.0, -160.0, vLand.y)), brush, tree * (1.0 - 0.8 * smoothstep(-50.0, -170.0, vLand.y)));
   c = mix(c, mix(lin(34., 46., 32.), lin(62., 74., 48.), n2.r * 0.6 + n1.r * 0.4), smoothstep(120.0, 380.0, vLand.y + (n2.b - 0.5) * 160.0) * 0.94);
 }
-${course.data.look?.season === 'autumn' && Math.abs(course.data.latitude - 35.15) < 0.4 && Math.abs(course.data.longitude + 106.6) < 0.4 ? bosque(course.data) : ''}
+${byRiver ? bosque(course.data) : ''}
 if (uForest > 0.5) {
   // Oak woods over the hills, crown by crown close by, with pasture and streets let into them further out.
   float crown = smoothstep(0.3, 0.7, n4.r * 0.6 + texture2D(uNoise, p / 3.7).g * 0.4);
@@ -140,6 +147,8 @@ for (int i = -4; i <= 4; i++) air += textureLod(uSky, vec2(bearing + float(i) * 
 air *= air; air = air / max(1.0 - air, 0.004);
 gl_FragColor.rgb = mix(gl_FragColor.rgb, air * 0.92, haze);`);
   };
+  const look = course.data.look;
+  port(m, 'horizon', { ground: uniforms, sky: assets.tex.sky, course: course.data, window: window4, kinds: [look?.bareEdge ? 1 : 0, look?.region === 'prairie' ? 1 : 0, look?.fescue ? 1 : 0, look?.pinon ? 1 : 0], river: byRiver ? riverAt(course.data) : null });
   return new Mesh(g, m);
 }
 
@@ -170,6 +179,7 @@ else {
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.085, 0.1), w * 0.85);
 }`);
   };
+  port(material, 'town', { eaves: links ? EAVES : 1 });
   const h = course.heights, inside = (x: number, z: number) => x > h.minX && z > h.minZ && x < h.minX + (h.nx - 1) * h.cell && z < h.minZ + (h.nz - 1) * h.cell;
   const random = rng(5), walls = course.shore ? STUCCO : course.links && !course.dunes ? SANDSTONE : course.data.look?.region === 'prairie' || course.data.look?.fescue ? BOARDS : STUCCO, q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
   // A large town is kept in blocks, so that streets out of view cost nothing.

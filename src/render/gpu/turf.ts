@@ -72,7 +72,8 @@ fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4
   t.nap = mix(t.nap, vec2f(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.2 + vec2f(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.08, t.green) * (1.0 - t.sand) * striped;
   t.deep = g.a * ${TALL.toFixed(2)} * (1.0 - shore); t.prairie = smoothstep(0.1, 0.32, t.deep + wob * 0.22) * step(0.004, t.deep);
   if (t.prairie > 0.0) { c = mix(c, prairieColor(t.deep, n1, n2, n3, flags), t.prairie); }
-  t.color = c; return t;
+  // Even well-watered grass is more grey than paint, as photographs taken on a clear day show.
+  t.color = mix(vec3f(dot(c, vec3f(0.3, 0.6, 0.1))), c, 0.84); return t;
 }
 /** Brightness of mown grass seen along toEye: pale where the blades lean away from the viewer and show their backs, dark where they point at them. */
 fn napLight(nap: vec2f, toEye: vec3f) -> f32 { let low = 1.0 - toEye.y; return 1.0 - dot(nap, normalize(toEye.xz + 1e-4)) * (0.12 + 0.24 * low * low); }
