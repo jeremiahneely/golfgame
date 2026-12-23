@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, Mesh, MeshStandardMaterial, TubeGeometry, Vector3 } from 'three';
+import { CatmullRomCurve3, Group, Mesh, MeshStandardMaterial, TubeGeometry, Vector3 } from 'three';
 import { golfBag } from '../actors/cart';
 import type { Golfer } from '../actors/golfer';
 import type { Pose, Rig } from '../actors/rig';
@@ -26,8 +26,16 @@ export class Looper {
   constructor(private readonly course: Course, readonly person: Golfer) {
     const bag = golfBag(); bag.position.set(0.14, 0.66, -0.25); bag.rotation.set(-0.08, 0, 0.42);
     const strap = new Mesh(new TubeGeometry(new CatmullRomCurve3([[-0.02, 1.27, -0.22], [-0.15, 1.53, -0.08], [-0.16, 1.5, 0.1], [-0.11, 1.3, 0.17], [0.06, 1.1, 0.16], [0.19, 0.95, -0.02], [0.16, 0.9, -0.18]].map((p) => new Vector3(...p))), 32, 0.016, 6), new MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.8 }));
-    bag.traverse((o) => o.layers.set(1)); strap.layers.set(1);
-    person.group.add(bag, strap); person.gesture = (p, rig) => this.hold(p, rig);
+    // These props are authored in the standing golfer's space, not the chest's.
+    // Convert that space to the shoulder-bearing spine bone's rest frame once.
+    // Both the bag and strap then follow the animated chest, including the gait's
+    // vertical bob, twist and lean, instead of gliding with the upright actor root.
+    const { body } = person.figure, chest = body.bones.spine01;
+    const carried = new Group(); carried.name = 'caddie-bag';
+    carried.position.copy(body.rest.spine01.head).negate();
+    bag.name = 'golf-bag'; strap.name = 'bag-strap';
+    carried.add(bag, strap); carried.traverse((o) => o.layers.set(1));
+    chest.add(carried); person.gesture = (p, rig) => this.hold(p, rig);
   }
 
   /** One thumb in the strap. */

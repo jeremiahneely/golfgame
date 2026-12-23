@@ -1407,7 +1407,7 @@ export class Game {
     this.sound.skid(e.driving ? e.squeal : 0, e.beneath, e.cartAt); this.sound.slide(e.slide, e.beneath, e.cartAt); if (e.crashing) { if (!down && e.stagger.sway > 0.5 && !e.driving && this.report === null && this.fare.tipsy) { const s = stumbled(); this.hud.toast(s.title, s.body, true); this.toastUntil = this.now + 5; this.sound.smack(3, e.at); this.sound.ow(e.at, 0.97); } return; }
     if (this.fare.showing === 'bar' && !this.atBar) this.fare.close(); if (this.state !== 'walk') return;
     if (e.stopped) this.useCart();
-    this.sound.engine(e.driving ? e.speed : null, Math.max(0, ahead), e.ground);
+    this.sound.engine(e.driving ? e.speed : null, Math.max(0, ahead));
     if (this.toastUntil && this.now > this.toastUntil) { this.toastUntil = 0; this.hud.hideToast(); }
     if (this.live && e.driving) { const { vx, vz } = e.velocity, f = this.live.bump(e.at, Math.hypot(vx, vz)); if (f) { this.live.knock(f, vx, vz); this.sound.crunch(5, f, 'ground', false); this.conduct(f, words.RAN(this.live.nameOf(f))); } }
     const b = this.ball.pos, d = Math.hypot(b.x - e.at.x, b.z - e.at.z);

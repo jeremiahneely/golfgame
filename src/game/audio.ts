@@ -17,7 +17,7 @@ export class Sound {
   private wind: GainNode | null = null;
   private surf: GainNode | null = null;
   private room: GainNode | null = null;
-  private motor: { hum: AudioBufferSourceNode; tone: BiquadFilterNode; gain: GainNode; tyres: AudioBufferSourceNode | null; road: GainNode } | null = null;
+  private motor: { hum: AudioBufferSourceNode; tone: BiquadFilterNode; gain: GainNode } | null = null;
   private nextBird = 0; private nextDove = 0;
   private ear = { x: 0, z: 0, rightX: 1, rightZ: 0 };
   muted = false;
@@ -58,9 +58,12 @@ export class Sound {
     const layer = () => { const g = c.createGain(); g.gain.value = 0; g.connect(this.master); return g; };
     this.wind = layer(); this.surf = layer(); this.room = layer();
     await Promise.all([start('wind', this.wind), start('surf', this.surf), start('crowd', this.room)]);
-    const gain = layer(), road = layer(), tone = c.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 500; tone.connect(gain);
-    const [hum, tyres] = await Promise.all([start('motor', tone), start('tyres', road)]);
-    if (hum) this.motor = { hum, tone, gain, tyres, road };
+    const gain = layer(), tone = c.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 500; tone.connect(gain);
+    // The old rolling layer was made from footsteps and grass rustle, not tyres.
+    // It sounded wet even on a dry path. Free rolling uses the recorded motor
+    // alone; the separate slip/scrape sounds still play when the wheels skid.
+    const hum = await start('motor', tone);
+    if (hum) this.motor = { hum, tone, gain };
   }
   private loop(b: AudioBuffer, to: AudioNode, spec: Loop): AudioBufferSourceNode {
     // The recorded layers are crossfaded before encoding with real audio on either side of the loop.
@@ -227,12 +230,10 @@ export class Sound {
   wasted(): void { this.play('wasted', { gain: 0.6 }); }
 
   /** The electric cart: null when nobody is driving. `pull` is how hard the pedal is pressed. */
-  engine(speed: number | null, pull = 0, surface: SurfaceId = 'fairway'): void {
+  engine(speed: number | null, pull = 0): void {
     const c = this.ctx, m = this.motor; if (!c || !m) return;
     const now = c.currentTime, v = (speed ?? 0) * 0.66, on = speed !== null && v > 0.05;
     m.hum.playbackRate.setTargetAtTime(0.55 + v * 0.12 + pull * 0.06, now, 0.09); m.tone.frequency.setTargetAtTime(400 + v * 280 + pull * 480, now, 0.1);
     m.gain.gain.setTargetAtTime(on ? 0.07 + 0.09 * pull + v * 0.007 : 0, now, 0.09);
-    m.road.gain.setTargetAtTime(on ? Math.min(0.4, v * 0.042) * (surface === 'rough' ? 1.25 : surface === 'sand' ? 1.5 : 0.9) : 0, now, 0.1);
-    if (m.tyres) m.tyres.playbackRate.setTargetAtTime(0.55 + v * 0.09, now, 0.1);
   }
 }
