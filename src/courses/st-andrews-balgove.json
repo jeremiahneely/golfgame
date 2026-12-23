@@ -1,0 +1,10 @@
+{
+  "id": "st-andrews-balgove",
+  "name": "Balgove Course",
+  "place": "St Andrews, Scotland",
+  "blurb": "A friendly nine-hole links beside Pilmour House, with a shared green, low rolling turf and small pot bunkers.",
+  "holes": 9,
+  "par": 30,
+  "yards": 1500,
+  "order": 7.5
+}

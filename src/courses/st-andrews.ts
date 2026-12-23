@@ -237,11 +237,25 @@ function rails(kit: Kit, course: Course, at: At): void {
 }
 
 /** St Salvator's, Holy Trinity, St Rule's, the cathedral's gable and Hope Park, by their surveyed heights. */
-function spires(kit: Kit, at: At): void {
+function spires(kit: Kit, at: At, elevationOffset = 0): void {
   const tower = (e: number, n: number, ground: number, wide: number, shaft: number, top: number, colour = 0x9d927d) => {
-    const [x, z] = at(e, n), w = wide / 2; kit.at(x, ground, z, 0.3).box(-w, w, -3, shaft, -w, w, colour).box(-w - 0.3, w + 0.3, shaft - 0.9, shaft, -w - 0.3, w + 0.3, colour);
+    const [x, z] = at(e, n), w = wide / 2; kit.at(x, ground + elevationOffset, z, 0.3).box(-w, w, -3, shaft, -w, w, colour).box(-w - 0.3, w + 0.3, shaft - 0.9, shaft, -w - 0.3, w + 0.3, colour);
     kit.around(wide, wide, (_w, q) => kit.box(-w * 0.35, w * 0.35, shaft - 7, shaft - 2.2, q, q + 0.05, 0x2a2c2e)); if (top > shaft) kit.pole(0, 0, shaft, top, w * 0.95, 0x8d8575, 8, 0.1);
   };
   tower(1974, -159, 14.5, 8, 30, 44.7); tower(1895, -342, 16, 7, 24, 34.8); tower(2390, -340, 13, 6.4, 33, 33); tower(1527, -270, 14.7, 5.5, 19, 30.9);
   for (const s of [-5.5, 5.5]) tower(2347 + s * 0.3, -319 + s, 13.3, 2.4, 27, 30.9);
+}
+
+/** The same measured town landmarks are visible from the rest of the resort.
+ *  Grid origin is given in OS National Grid metres, and the datum of the
+ *  original Old Course survey is 5 m above sea level. */
+export function resortSkyline(course: Course, east: number, north: number): Group {
+  const theta = course.data.heading * Math.PI / 180, sin = Math.sin(theta), cos = Math.cos(theta);
+  const at: At = (e, n) => {
+    const a = 349000 + e - east, b = 717000 + n - north;
+    return [a * cos - b * sin, -(a * sin + b * cos)];
+  };
+  const kit = new Kit();
+  spires(kit, at, 5 - course.data.elevation);
+  return kit.build();
 }
