@@ -10,9 +10,9 @@ import { createRequire } from 'node:module';
 const [, , playwright, out, ...only] = process.argv;
 const { chromium } = createRequire(import.meta.url)(playwright);
 /** For each course: the tee the golfer plays from, the green shown on its page, and which view of it. */
-const SHOTS = { dam9: [6, 6, 'high'], 'unm-north': [7, 7, 'low'], sandia: [9, 18, 'low'], cochiti: [7, 18, 'high'], augusta: [12, 12, 'low'], 'prairie-dunes': [8, 8, 'low'], 'little-miami': [8, 8, 'low'], 'st-andrews': [18, 18, 'low'], 'blackjack-ridge': [12, 12, 'tee'] };
+const SHOTS = { dam9: [6, 6, 'high'], 'unm-north': [7, 7, 'low'], sandia: [9, 18, 'low'], cochiti: [7, 18, 'high'], augusta: [12, 12, 'low'], 'prairie-dunes': [8, 8, 'low'], 'little-miami': [8, 8, 'low'], 'st-andrews': [18, 18, 'low'], 'blackjack-ridge': [12, 12, 'tee'], 'southern-hills': [1, 18, 'uphill'] };
 // Places are metres to the right, up and forward of the tee or green, looking down the hole.
-const VIEWS = { low: { at: [14, 7, -62], look: [2, -1, 5], fov: 40 }, high: { at: [-34, 16, 50], look: [-4, -6, -60], fov: 46 }, tee: { at: [2.5, 4.2, 1.5], look: [2, -10, 60], fov: 40, tee: true } };
+const VIEWS = { uphill: { at: [3, 9, -48], look: [0, 7, 60], fov: 44 }, low: { at: [14, 7, -62], look: [2, -1, 5], fov: 40 }, high: { at: [-34, 16, 50], look: [-4, -6, -60], fov: 46 }, tee: { at: [2.5, 4.2, 1.5], look: [2, -10, 60], fov: 40, tee: true } };
 const GOLFER = { at: [-0.9, 0.7, -4.4], look: [-7, 3.2, 30], fov: 36, swing: 1.75, focus: 5 };
 const GOLFER_TALL = { at: [-0.55, 0.75, -6], look: [-2.8, -1.2, 30], fov: 46, swing: 1.75, focus: 6.5 };
 

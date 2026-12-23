@@ -22,6 +22,7 @@ const TOWNS = ['Albuquerque', 'Rio Rancho', 'Santa Fe', 'Corrales', 'Los Lunas',
 export const EVENTS: Record<string, TourEvent> = {
   augusta: { name: 'The Masters', classic: true, tier: 'major', channel: 'Veeter Sports', main: '#0d4a2f', ink: '#f7f4e6', mark: '#f2c94c', rounds: 4, field: 39, hard: 0.22, from: WORLD },
   'st-andrews': { name: 'The Auld Links Championship', tier: 'major', channel: 'Veeter Sports', main: '#14284b', ink: '#f6f3ea', mark: '#ffd34d', rounds: 4, field: 39, hard: 0.1, from: WORLD },
+  'southern-hills': { name: 'The Pink Hill Championship', tier: 'major', channel: 'Veeter Sports', main: '#1d2b52', ink: '#fbf1ea', mark: '#f0b7a4', rounds: 4, field: 39, hard: 0.15, from: WORLD },
   'prairie-dunes': { name: 'The Prairie Wind Classic', tier: 'tour', channel: 'Veeter Sports', main: '#5a2f16', ink: '#fbf3e2', mark: '#ffb84d', rounds: 4, field: 35, hard: 0.2, from: STATES },
   sandia: { name: 'The Watermelon Mountain Open', tier: 'regional', channel: 'Mesa Sports Net', main: '#7a2036', ink: '#fff4ee', mark: '#8fe0a8', rounds: 2, field: 27, hard: -0.12, from: ['Albuquerque', 'Santa Fe', 'El Paso', 'Phoenix', 'Tucson', 'Denver', 'Amarillo', 'Lubbock', 'Durango', 'Las Cruces', 'Flagstaff', 'Scottsdale'] },
   cochiti: { name: 'The Tent Rocks Open', tier: 'regional', channel: 'Mesa Sports Net', main: '#6b3a1c', ink: '#fff5e6', mark: '#6fd3e0', rounds: 2, field: 25, hard: 0.02, from: ['Santa Fe', 'Albuquerque', 'Taos', 'Los Alamos', 'Española', 'Pagosa Springs', 'Durango', 'El Paso', 'Rio Rancho', 'Gallup'] },
