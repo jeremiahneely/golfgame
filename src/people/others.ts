@@ -40,7 +40,7 @@ export class Others {
     const model = this.model = new Golfer(assets, { height: () => 0 }, like, { ...CAST[0], woman: true, glasses: true, hat: 'bucket' }); this.poses = new Poses(model);
     const s = Object.fromEntries(Object.entries(STROKES).map(([k, v]) => { const hit = Golfer.impact(k === 'putt', v.length, v.short); return [k, [hit, hit + (k === 'putt' ? 1.9 : k === 'chip' ? 2.2 : 3.1)]]; })) as unknown as Record<Stroke, [number, number]>;
     this.field = new Field(course, (k, b, a) => model.stance(STROKES[k].id, STROKES[k].loft, b, (a * 180) / Math.PI, STROKES[k].short), (k) => s[k]); this.field.tumble = Math.abs(this.poses.fell.z);
-    this.crowd = new Crowd(assets, model.figure.body, this.poses, CAST, sunDirection(course.data.heading)); this.round = new Surroundings(course); this.gallery = new Gallery(assets, model.figure.body, this.poses, this.field.tumble); model.group.position.y = -500; this.group.add(this.crowd.group, model.group);
+    this.crowd = new Crowd(assets, model.figure.body, this.poses, CAST, sunDirection(course.data)); this.round = new Surroundings(course); this.gallery = new Gallery(assets, model.figure.body, this.poses, this.field.tumble); model.group.position.y = -500; this.group.add(this.crowd.group, model.group);
   }
   /** Leaves only friends on the course, in the group that comes back. */
   befriend(): Group { this.star = null; for (const a of this.actors) a.who = null; return this.field.befriend(); }
