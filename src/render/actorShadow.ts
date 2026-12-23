@@ -81,6 +81,11 @@ export class ActorShadows {
     this.slots.push({ object, size, lift, camera, drawn: new Matrix4().makeScale(0, 0, 0) });
   }
 
+  /** Indoors the room's own light casts the shadows, and these maps have nothing to say. */
+  indoors(o: Object3D, yes: boolean): void {
+    if (yes) for (const v of this.uniforms.uActorInfo.value as Vector4[]) v.x = 0;
+    this.slots.forEach((s, i) => { if (s.object === o) o.traverse((m) => { if (m instanceof Mesh && m.layers.isEnabled(LAYER + i)) m.castShadow = yes; }); });
+  }
   resize(resolution: number): void { this.resolution = resolution; this.target.setSize(resolution * SLOTS, resolution); for (const s of this.slots) s.drawn.makeScale(0, 0, 0); }
 
   /** Teaches every lit material in the scene to read these maps. */

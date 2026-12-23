@@ -84,7 +84,7 @@ const STAGES = ['', 'Birdie juice', 'Tipsy', 'Drunk', 'Plastered'] as const;
 export function mood(c: Condition): string {
   const h = hunger(c), out = [STAGES[stage(c)], h > 0.66 ? 'Starving' : h > 0.3 ? 'Hungry' : h > 0 ? 'Peckish' : ''].filter(Boolean);
   if (!out.length) return '';
-  const off = Math.round((1 - strength(c)) * 100); return `${out.join(', ')}${off ? `, ${off}% shorter` : ''}`;
+  const off = Math.round((1 - strength(c)) * 100), said = out.join(', ').toLowerCase(); return `${said[0].toUpperCase()}${said.slice(1)}${off ? `, ${off}% shorter` : ''}`;
 }
 
 /** Why the bar will not sell this, or an empty string. */
@@ -104,7 +104,7 @@ const CARRY = 1.85;
 /** The same golfer in this condition. Hunger is worst on the greens, where hands shake. */
 export function affected(p: Player, c: Condition): Player {
   const h = hunger(c), wild = along(WILD, c.drink); if (!h && c.drink <= 0) return p;
-  return { ...p, speed: p.speed * strength(c) ** (1 / CARRY), aim: p.aim * wild * (1 + 0.15 * h), strike: p.strike * wild * (1 + 0.15 * h), length: p.length * wild * (1 + 0.2 * h), putt: p.putt * wild * (1 + 1.1 * h) };
+  return { ...p, speed: p.speed * strength(c) ** (1 / CARRY), aim: p.aim * wild * (1 + 0.15 * h), strike: p.strike * wild * (1 + 0.15 * h), length: p.length * wild * (1 + 0.2 * h), putt: p.putt * wild * (1 + 2.6 * h) };
 }
 
 /** Read back from storage, leaving out anything that makes no sense. */

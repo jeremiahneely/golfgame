@@ -7,7 +7,9 @@ export interface BarData { kind: 'room' | 'window'; name: string;
   /** A spot in or by the building, and one its door looks toward. */
   at: Point; toward: Point;
   /** What is on the menu, by id, with its price. */
-  menu: Record<string, number> }
+  menu: Record<string, number>;
+  /** How far the door's surround stands out from a wall with something of its own in the way. */
+  stand?: number }
 export interface House { currency: string; decor: Decor; bars: BarData[];
   /** Ground in front of a clubhouse that stands just outside the mapped property. */
   apron?: Point[] }
@@ -17,7 +19,7 @@ export interface Decor { wall: string; panel: string; wood: string; floor: strin
 /** A bar in its place. `yaw` turns +z to face the way its door does. */
 export interface Bar extends BarData { x: number; z: number; y: number; yaw: number; out: Point; id: number }
 
-const DESERT: Decor = { wall: '#d9c3a0', panel: '#b98d62', wood: '#6b4128', floor: '#a5654a', seat: '#8a3b24', awning: '#8c3a26', beams: true };
+const DESERT: Decor = { wall: '#d9c3a0', panel: '#b98d62', wood: '#6b4128', floor: '#96604a', seat: '#6b2a1c', awning: '#8c3a26', beams: true };
 const PRAIRIE: Decor = { wall: '#e6dfcd', panel: '#7d6a50', wood: '#59402b', floor: '#8a6a4a', seat: '#5f2f24', awning: '#355441', beams: false };
 const TURN = { hotdog: 5, crisps: 2, candy: 2, water: 2, sports: 3, soda: 2, coffee: 2, beer: 5 };
 
@@ -30,10 +32,10 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Clubhouse', at: [5, 503], toward: [15, 460], menu: { burrito: 7, ...TURN, seltzer: 6 } },
   ] },
   sandia: { currency: '$', decor: { ...DESERT, wall: '#cfb48e', panel: '#8a5f3e' }, bars: [
-    { kind: 'room', name: 'Clubhouse grille', at: [78, 241], toward: [84, 190], menu: { burger: 19, burrito: 9, fritopie: 13, hotdog: 9, bratwurst: 10, club: 19, water: 3, coffee: 4, beer: 7, margarita: 12, wine: 11, transfusion: 12 } },
+    { kind: 'room', name: 'Clubhouse grille', stand: 0.4, at: [78, 241], toward: [84, 190], menu: { burger: 19, burrito: 9, fritopie: 13, hotdog: 9, bratwurst: 10, club: 19, water: 3, coffee: 4, beer: 7, margarita: 12, wine: 11, transfusion: 12 } },
   ] },
   cochiti: { currency: '$', decor: DESERT, bars: [
-    { kind: 'room', name: 'Clubhouse grill', at: [35, 127], toward: [66, 40], menu: { burger: 13, burrito: 8, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, margarita: 9, transfusion: 9 } },
+    { kind: 'room', name: 'Clubhouse grill', stand: 0.6, at: [35, 127], toward: [66, 40], menu: { burger: 13, burrito: 8, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, margarita: 9, transfusion: 9 } },
     { kind: 'window', name: 'The turn window', at: [35, 127], toward: [-42, 133], menu: TURN },
   ] },
   augusta: { currency: '$', decor: { wall: '#ece7d8', panel: '#f3efe4', wood: '#5a3220', floor: '#7a5233', seat: '#1f5138', awning: '#1f5138', beams: false }, bars: [
@@ -79,9 +81,11 @@ export function placeBars(c: Course): Bar[] {
         if (![0.5, 1.5, 2.6, 4].every((d) => [-1.2, 0, 1.2].every((side) => clear(d, side)))) continue;
         if (out.some((o) => Math.hypot(o.x - x, o.z - z) < 7)) continue;
         const front = c.height(x + nx * 1.2, z + nz * 1.2), tilt = Math.max(...[-1.2, 1.2].map((side) => Math.abs(c.height(x + nx * 1.2 + ux * side, z + nz * 1.2 + uz * side) - front)));
+        // Nor is one behind a bank, or in among low branches.
+        const bank = Math.max(...[-2.5, 0, 2.5].map((side) => Math.abs(c.height(x + nx * 4.5 + ux * side, z + nz * 4.5 + uz * side) - front))), leafy = c.treesNear(x + nx * 4, z + nz * 4).some((t) => Math.hypot(t.x - x - nx * 4, t.z - z - nz * 4) < t.canopyRadius + 1 && t.canopyBottom < 3.2) ? 14 : 0;
         const dx = bar.toward[0] - x, dz = bar.toward[1] - z, d = Math.hypot(dx, dz), facing = (dx * nx + dz * nz) / (d || 1);
         // A door halfway up a wall, or halfway down one, is no use to anybody.
-        const sill = Math.abs(front - own.b.base), cost = d + (1 - facing) * 14 + tilt * 25 + Math.max(0, sill - 0.3) * 20 + (own.b.base + own.b.eaves - front < 2.5 ? 40 : 0);
+        const sill = Math.abs(front - own.b.base), cost = d + (1 - facing) * 14 + tilt * 25 + Math.max(0, bank - 0.5) * 12 + leafy + Math.max(0, sill - 0.3) * 20 + (own.b.base + own.b.eaves - front < 2.5 ? 40 : 0);
         if (cost < least) { least = cost; best = { ...bar, x, z, y: front, yaw: Math.atan2(nx, nz), out: [nx, nz], id: out.length }; }
       }
     });

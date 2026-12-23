@@ -76,6 +76,20 @@ Two to four at a time, other people play the course ahead of you and behind you,
 - **How it works.** `field.ts` decides who is where and draws nothing, so that real players could take the place of some of them. `others.ts` draws them: up to four close to the eye are full golfers, and the rest are one plain figure drawn many times (`crowd.ts`, `figure.ts`) in poses taken from the real golfer's own movements (`poses.ts`). Low settings bring fewer people.
 - **Guesses.** How patient people are, how often they agree and how badly a ball hurts are chosen, not measured.
 
+## Food and drink
+
+Every clubhouse has a door you can walk through, and the courses with a halfway house or stands have windows to walk up to. The score card and the pause menu offer the nearest one when it is close.
+
+- **What a course sells and where** is in `src/course/bars.ts`, which also finds a place on the building's wall for the door. `src/render/bars.ts` draws the outside and `src/render/room.ts` the room, whose textures load only when somebody goes in (`tools/room-textures.py`).
+- **The rules** are in `src/physics/refreshment.ts`: what each item does, and how food and drink wear off by the hole. They act through a changed `Player`, as injuries do.
+- **Birdie juice.** Luck gives a shot several fates and keeps the best one. It peaks at two or three drinks. Every drink also takes away strength, and past about four the shots get worse instead. The bar stops serving alcohol to somebody who is drunk enough.
+- **Too much.** `src/game/stagger.ts` makes the golfer weave, trip and see double, and pulls the cart's wheel about. A drunk golfer can miss the ball altogether.
+- **Hunger** begins after five holes without food. It costs strength, and putting suffers most.
+- **The cooler** in the cart holds eight things, opened with the button by the panel or `B`. It is lost with a sunk or wrecked cart.
+- **Sharing.** `src/game/fare.ts` keeps all of it: `state` is plain data and is saved with the round, `tipsy` is how drunk somebody looks from 0 to 1, and `Sip.id` is what they have in hand. The clock never stops for a menu.
+
+Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
+
 ## The short game
 
 Chip, pitch, flop and splash (`src/physics/shot.ts`) are shots with a setup: how far the face is open, where the ball sits in the stance and how far the hands lean ahead. Each shot starts from its usual setup and the player can change any of it. `deliver` turns the setup into loft on the ball, angle of descent and how the sole meets the ground; `touch` turns those into launch and spin for the lie. An open face adds loft and takes off distance, a ball further back comes out lower and cleaner from grass, and a sole that digs or skids on that ground makes a miss more likely. Published numbers for a 30-yard pitch and a chip anchor it; sand is an estimate. The caddie's distances are for level ground in still air.

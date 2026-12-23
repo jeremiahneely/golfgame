@@ -65,6 +65,10 @@ export class Golfer {
   cut(): void { this.doing = ''; this.blend = 1; this.cutting = true; }
   private cutting = true;
 
+  /** Height of the floor indoors, or null out on the course. */
+  floor: number | null = null;
+  private height(x: number, z: number): number { return this.floor ?? this.ground.height(x, z); }
+
   /** Starts a new activity: remembers the current pose, rewritten for the new place, and eases out of it. */
   private begin(what: string, seconds: number, x: number, y: number, z: number, turn: Quaternion): void {
     this.before.copy(this.place); this.place.compose(new Vector3(x, y, z), turn, ONE);
@@ -116,10 +120,10 @@ export class Golfer {
 
   /** Stands on the ground at a spot. `yaw` turns the golfer to face (sin yaw, cos yaw). */
   move(dt: number, x: number, z: number, yaw: number, s: Omit<Stride, 'ground'>, club: string | null): void {
-    const y = this.ground.height(x, z), sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const y = this.height(x, z), sin = Math.sin(yaw), cos = Math.cos(yaw);
     this.face = 0; this.begin('move', this.doing === 'rise' ? 0.8 : 0.45, x, y, z, about(Y, yaw));
     this.gait.advance(dt, s.speed);
-    this.gait.pose(this.want, { ...s, ground: (a, b) => Math.max(-0.35, Math.min(0.35, this.ground.height(x + a * cos + b * sin, z - a * sin + b * cos) - y)) });
+    this.gait.pose(this.want, { ...s, ground: (a, b) => Math.max(-0.35, Math.min(0.35, this.height(x + a * cos + b * sin, z - a * sin + b * cos) - y)) });
     if (club) { this.show(club); this.carry(); } else this.show('');
     this.finish(dt);
   }

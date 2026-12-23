@@ -1,6 +1,7 @@
 import {
   DirectionalLight, NoToneMapping, FogExp2, PCFShadowMap, PerspectiveCamera, LinearSRGBColorSpace, Scene, Vector3, WebGLRenderTarget, WebGLRenderer, Mesh, type Material,
 } from 'three';
+import type { Bar } from '../course/bars';
 import type { Course } from '../course/course';
 import type { Pin } from '../course/data';
 import type { Hole } from '../course/hole';
@@ -18,8 +19,10 @@ import { Debris } from './debris';
 import { Marks } from './marks';
 import { Prairie, type Body } from './prairie';
 import { createReeds } from './reeds';
+import { createBars } from './bars';
 import { createBuildings } from './buildings';
 import { createHorizon, createTown } from './scenery';
+import type { Room } from './room';
 import { Sea } from './sea';
 import { Scrub } from './scrub';
 import { createSky, rippleNormals, skyEnvironment } from './sky';
@@ -101,7 +104,7 @@ export class WorldView {
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag());
     this.debris = new Debris(course, 700);
     this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms, q.compact), q.terrain); this.scene.add(this.terrain.group);
-    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course));
+    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course), createBars(course));
     this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
     this.grass = new Grass(course, this.uniforms, q.grass); this.prairie = new Prairie(course, this.uniforms, q.grass);
     this.water = new Water(course, this.uniforms, rippleNormals(), this.sun, q.mirror);
@@ -126,6 +129,14 @@ export class WorldView {
   before: ((r: WebGLRenderer) => void) | null = null;
   /** Lets something that joins the scene later read the golfer's and the cart's shadows, with the shaders that are already built. */
   join(o: Object3D): void { this.actorShadows.install(o); }
+  /** The room the player is in, drawn instead of the course. */
+  private room: Room | null = null;
+  /** Goes indoors with the golfer, or comes out again. The room is kept for the next visit to the same door. */
+  goIn(r: Room | null, who: Object3D): void {
+    const was = this.room; this.room = r; if (r === was) return; (r ? r.scene : this.scene).add(who); this.actorShadows.indoors(who, !!r); this.lit.set(1e9, 0, 0);
+  }
+  /** Takes the picture that a room's windows show. */
+  lookOut(r: Room, bar: Bar): void { this.trees.update(this.camera.position, this.time); r.lookOut(this.renderer, this.scene, bar, [...this.actors, this.guide.group, this.beads.mesh, this.tracer.mesh]); }
   /** Call once every actor is in. */
   actorsReady(): void { this.actorShadows.install(this.scene); this.post.prepare(this.scene, this.camera); }
 
@@ -187,6 +198,8 @@ export class WorldView {
     this.marks.dispose(); this.post.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss();
   }
 
+  /** Double vision, from 0 for none to 1. */
+  set double(k: number) { this.post.double = k; }
   set grid(v: number) { this.uniforms.uGrid.value = v; }
 
   resize(width: number, height: number): void {
@@ -211,6 +224,7 @@ export class WorldView {
     this.time += dt; this.reedTime.value = this.time;
     const cam = this.camera;
     cam.updateMatrixWorld();
+    if (this.room) { this.room.update(dt); this.renderer.shadowMap.needsUpdate = true; this.post.render(this.room.scene, cam, cam.getWorldDirection(AHEAD).negate(), this.time); return; }
     const pixel = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, this.renderer.domElement.clientHeight);
     this.flag.update(this.time, wind.windX, wind.windZ, cam.position, pixel);
     if (this.beads.mesh.visible) this.beads.update(this.time);

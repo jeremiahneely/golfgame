@@ -14,7 +14,11 @@ export class CameraRig {
 
   constructor(private readonly camera: PerspectiveCamera, private readonly course: Course) {}
 
-  private floor(x: number, z: number): number { return Math.max(this.course.height(x, z), this.course.waterLevel(x, z)); }
+  /** Height of the floor indoors, or null out on the course. */
+  level: number | null = null;
+  /** Set by drink: how far the head rolls and nods, in radians. */
+  roll = 0; nod = 0;
+  private floor(x: number, z: number): number { return this.level ?? Math.max(this.course.height(x, z), this.course.waterLevel(x, z)); }
 
   want(x: number, up: number, z: number, look: { x: number; y: number; z: number }, fov: number): void {
     this.wantAt.set(x, this.floor(x, z) + up, z); this.wantLook.set(look.x, look.y, look.z); this.wantFov = fov;
@@ -31,6 +35,7 @@ export class CameraRig {
     c.position.copy(this.at);
     c.position.y = Math.max(c.position.y, this.floor(this.at.x, this.at.z) + 0.25);
     c.lookAt(this.look);
+    if (this.roll || this.nod) { c.rotateZ(this.roll); c.rotateX(this.nod); }
     // Portrait screens would otherwise see a very narrow slice.
     c.fov = c.aspect < 1 ? Math.min(78, this.fov * (1 + (1 - c.aspect) * 0.55)) : this.fov;
     c.updateProjectionMatrix();

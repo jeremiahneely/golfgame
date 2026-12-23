@@ -1,3 +1,4 @@
+import type { Look } from './look';
 import { Group as Scene3, PerspectiveCamera, Vector3, type WebGLRenderer } from 'three';
 import type { GolferAssets } from '../actors/body';
 import { Golfer } from '../actors/golfer';
@@ -78,6 +79,8 @@ export class Others {
       a.used = this.clock; a.golfer.far(p !== this.star && Math.hypot(p.x - this.eye.x, p.z - this.eye.z) > 15); this.pose(a, p, dt);
     }
   }
+  /** A golfer of somebody else's, for a part that is not out on the course. */
+  person(look: Look): Golfer { const g: Golfer = new Golfer(this.assets, { height: (x, z) => this.course.stand(x, z, g.group.position.y) }, this.like, look); g.group.scale.setScalar(look.tall); this.dress(g); return g; }
   /** Set by the scene: lets a new golfer read the same light as everything else. */
   dress: (g: Golfer) => void = () => {};
   private pose(a: Actor, p: Person, dt: number): void {
