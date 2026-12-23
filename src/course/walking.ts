@@ -14,6 +14,12 @@ const WALKING: Readonly<Record<string, Look>> = {
   augusta: { ...caddie('Carl', 0xf4f4f0, 0xf4f4f0, 0x1f5b3a, 0xf4f4f0), skin: 0x9a7254, hair: 0x2a2320 },
   'st-andrews': { ...caddie('Archie', 0x1f2c4d, 0x2a3140, 0x1f2c4d, 0x1f2c4d), beard: 0.4, hair: 0xc8c6c2 },
   'bandon-dunes': caddie('Mac', 0x2f4a3a, 0x6d7278, 0x26262a, 0x2f4a3a),
+  'pacific-dunes': caddie('Mac', 0x2f4a3a, 0x6d7278, 0x26262a, 0x2f4a3a),
+  'bandon-trails': caddie('Mac', 0x2f4a3a, 0x6d7278, 0x26262a, 0x2f4a3a),
+  'old-macdonald': caddie('Mac', 0x2f4a3a, 0x6d7278, 0x26262a, 0x2f4a3a),
+  'sheep-ranch': caddie('Mac', 0x2f4a3a, 0x6d7278, 0x26262a, 0x2f4a3a),
+  'bandon-preserve': caddie('Mac', 0x2f4a3a, 0x6d7278, 0x26262a, 0x2f4a3a),
+  'shortys': caddie('Mac', 0x2f4a3a, 0x6d7278, 0x26262a, 0x2f4a3a),
 };
 
 export const walkingOnly = (course: string): boolean => course in WALKING;
