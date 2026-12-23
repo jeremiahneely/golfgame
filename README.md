@@ -234,6 +234,9 @@ What a links adds, on any course whose `look` asks for it:
 - `sea`: open water to the horizon (`src/render/sea.ts`). It is one sheet that mirrors only the sky, so it never draws the scene twice.
 - Two holes can name the same green. Each keeps its pins to its own part, clear of the other's, and flies its own `flag`.
 
+
+The other seven St Andrews Links courses share surveyed Scottish terrain, real golf outlines, mapped tees, estate and coastal scenery, practice grounds and clubhouses. The full eight-course resort includes Craigtoun, added in 2026. See [St Andrews resort course notes](tools/courses/st-andrews-resort.md) for sources, reproduction, and limitations.
+
 ### The Canyons at Blackjack Ridge
 
 - **Measured:** ground and trees from the USGS survey of winter 2016 to 2017, which has more than 20 laser points in every square metre; greens, fairways, tees, bunkers, paths and buildings from OpenStreetMap; the edge of the woods from how the crowns close over in the survey; bare rock and dirt from steep walls and the 2022 photograph (`tools/courses/blackjack_ridge_survey.py`). The course climbs and falls about 65 metres. The towers of downtown Tulsa (`src/courses/blackjack-ridge.ts`) stand ten kilometres off at their mapped places and heights.

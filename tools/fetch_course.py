@@ -61,7 +61,13 @@ def cached(name, make):
     if not f.exists(): np.save(f, make(), allow_pickle=True)
     return np.load(f, allow_pickle=True)
 
-def fetch(url): return urllib.request.urlopen(url, timeout=90).read()
+def fetch(url):
+    import time
+    for attempt in range(4):
+        try: return urllib.request.urlopen(url, timeout=90).read()
+        except (OSError, TimeoutError):
+            if attempt==3: raise
+            time.sleep(1.5*(attempt+1))
 
 # ---------------------------------------------------------------- elevation
 corners = np.array([to_utm(x, z) for x in EXTENT[:2] for z in EXTENT[2:]])
@@ -91,7 +97,7 @@ heights = ground(*to_utm(gx, gz)) - base
 
 # ---------------------------------------------------------------- outlines
 px = os.environ.get('HTTPS_PROXY')
-ca = os.path.expanduser('~/.ccr/ca-bundle.crt')
+ca = os.environ.get('SSL_CERT_FILE') or os.path.expanduser('~/.ccr/ca-bundle.crt')
 s3 = pafs.S3FileSystem(anonymous=True, region='us-west-2', **(dict(proxy_options=px, tls_ca_file_path=ca) if px else {}))
 lon, lat = LL.transform(*to_utm(CX, CZ))
 def overture(theme, kind, columns, radius):
@@ -168,7 +174,8 @@ for p in wet:
         ponds.append(dict(outline=points(q), level=round(float(np.percentile(heights[inside], 30)) if inside.any() else 0, 2), **({'walled': True} if any(q.intersection(t).area > .5 * q.area for t in timber) else {})))
 # The open sea is a penalty area too. It is drawn by a sheet of its own, and the course file gives the ground beneath it.
 for p in added.get('sea', []):
-    for q in getattr(p.intersection(extent), 'geoms', [p.intersection(extent)]): ponds.append(dict(outline=points(q), level=round(COURSE['sea'] - base, 2), sea=True))
+    for q in getattr(p.intersection(extent), 'geoms', [p.intersection(extent)]):
+        if q.geom_type == 'Polygon' and q.area > 0: ponds.append(dict(outline=points(q), level=round(COURSE['sea'] - base, 2), sea=True))
 if COURSE.get('level_ponds'):  # water cut into pieces that meet or overlap is one sheet
     shapes_ = [shapely.Polygon(o['outline']).buffer(.3) for o in ponds]; root = list(range(len(ponds)))
     def top(i):
@@ -394,7 +401,20 @@ shrubs = [list(t) for t in [*COURSE.get('shrubs', []), *thickets] if window.cont
 RINGS, SPOKES, R0, R1 = COURSE.get('rings', 96), 360, round(min(EXTENT[1] - EXTENT[0], EXTENT[3] - EXTENT[2]) * .4), 45000
 def tile(z, x, y):
     def load(): return np.array(Image.open(io.BytesIO(fetch(TILES % (z, x, y)))).convert('RGB')).astype(np.float32)
-    a = cached(f't{z}-{x}-{y}', load)
+    # Terrain tiles are global; reuse adjacent course downloads.
+    import fcntl
+    shared = CACHE.parent / '_terrain'; shared.mkdir(exist_ok=True)
+    name = f't{z}-{x}-{y}.npy'; dest=shared/name
+    with open(shared/(name+'.lock'),'a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        if not dest.exists():
+            found=next((p for p in CACHE.parent.glob('*/'+name) if p!=dest),None)
+            if found is not None:
+                try: a=np.load(found,allow_pickle=False)
+                except (ValueError,OSError,EOFError): a=load()
+            else: a=load()
+            temp=dest.with_suffix('.tmp.npy'); np.save(temp,a); temp.replace(dest)
+        a=np.load(dest,allow_pickle=False)
     return a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
 def terrain(e, n, zoom):
     lo, la = LL.transform(e, n); k = 2 ** zoom

@@ -23,6 +23,12 @@ const DESERT: Decor = { wall: '#d9c3a0', panel: '#b98d62', wood: '#6b4128', floo
 const PRAIRIE: Decor = { wall: '#e6dfcd', panel: '#7d6a50', wood: '#59402b', floor: '#8a6a4a', seat: '#5f2f24', awning: '#355441', beams: false };
 const TURN = { hotdog: 5, crisps: 2, candy: 2, water: 2, sports: 3, soda: 2, coffee: 2, beer: 5 };
 
+const SCOTLAND: Decor = { wall: '#efe6d2', panel: '#6a4327', wood: '#4a2b18', floor: '#5b3f2a', seat: '#24375c', awning: '#24375c', beams: false };
+const SCOTS_MENU = { haggisroll: 6, macpie: 5, soup: 6, club: 14, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8, whisky: 9 };
+function scotsHouse(name: string, at: Point, toward: Point, apron?: Point[]): House {
+  return { currency: '£', decor: SCOTLAND, ...(apron ? { apron } : {}), bars: [{ kind: 'room', name, at, toward, menu: SCOTS_MENU }] };
+}
+
 /** Where each course serves. The README says which of these are real and which are made up. */
 const HOUSES: Record<string, House> = {
   dam9: { currency: '$', decor: DESERT, bars: [
@@ -70,6 +76,13 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Clubhouse', at: [56, -14], toward: [30, -40], menu: { haggisroll: 6, macpie: 5, soup: 6, club: 14, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8, whisky: 9 } },
     { kind: 'window', name: 'The Halfway House', at: [143, -1853], toward: [120, -1870], menu: { haggisroll: 6, macpie: 5, soup: 5, crisps: 2, candy: 2, water: 2, tea: 3, coffee: 4, ale: 6, whisky: 8 } },
   ] },
+  'st-andrews-new': scotsHouse('Tom Morris Bar & Grill', [117.1, -24.6], [77, 1]),
+  'st-andrews-jubilee': scotsHouse('Tom Morris Bar & Grill', [-32.9, 25.4], [-35, -9]),
+  'st-andrews-eden': scotsHouse('Eden Clubhouse', [-1.2, 20.7], [62, 28]),
+  'st-andrews-strathtyrum': scotsHouse('Eden Clubhouse', [29.3, 73.8], [90, 35]),
+  'st-andrews-balgove': scotsHouse('Eden Clubhouse', [273.8, -129.3], [175, -49], [[239.1,-97.1],[245.2,-76.7],[243.8,-70.1],[223.7,-55],[195.5,-28],[194.1,-23],[197,-18.8],[203.7,-19.3],[231.5,-45.8],[254.6,-63.1],[257.4,-76.3],[252.3,-96.5],[266.6,-111.7],[273,-106.9],[278.3,-109.6],[279.3,-104.8],[305.7,-103.1],[304.8,-137.1],[285.9,-137.6],[260,-161.8],[240.5,-143.5],[243.3,-139.9],[236.3,-130.5],[234.4,-118.9],[241.4,-102]]),
+  'st-andrews-castle': scotsHouse('Rock & Spindle', [-29.5, -100.2], [-29, 25]),
+  'st-andrews-craigtoun': scotsHouse('The Craigtoun Clubhouse', [19, 15], [-47, 30]),
   'southern-hills': { currency: '$', decor: { wall: '#e8d6cb', panel: '#f1e9dd', wood: '#3f2a1e', floor: '#6e4a32', seat: '#24345a', awning: '#24345a', beams: true }, bars: [
     { kind: 'room', name: 'Golf shop grill', at: [150, 255], toward: [150, 225], menu: { burger: 18, club: 16, bratwurst: 9, crisps: 3, water: 3, sports: 4, coffee: 4, beer: 8, wine: 12, whisky: 14, transfusion: 13 } },
     { kind: 'window', name: 'The shelter window', at: [232, 270], toward: [232, 235], menu: { ...TURN, transfusion: 12 } },
