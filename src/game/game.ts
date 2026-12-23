@@ -5,7 +5,7 @@ import type { Course } from '../course/course';
 import type { Hole } from '../course/hole';
 import { BallSim, type BallEvent } from '../physics/ball';
 import { CLUBS, PUTTER, SETUP_RANGE, deliver, judgeLie, riskOf, typeBy, type Execution, type Lie, type Setup } from '../physics/shot';
-import { WORST_BALL, WORST_FRIEND, add, healed, hurt, left, level, nameOf, severity, worsened, type Injury } from '../physics/injury';
+import { WORST_BALL, WORST_FRIEND, add, healed, hurt, left, level, nameOf, piled, severity, worsened, type Injury } from '../physics/injury';
 import { playerBy } from '../physics/player';
 import { BALL_RADIUS, FOOT, YARD, airDensity, rng, type Conditions, type SurfaceId } from '../physics/types';
 import type { WorldView } from '../render/world';
@@ -24,7 +24,7 @@ import { STROKES } from '../people/acts';
 import type { Group, News, Person, You } from '../people/field';
 import type { Others } from '../people/others';
 import { Link, REASONS } from '../net/link';
-import { pickedUp, standing, type Blow, type Member } from '../net/protocol';
+import { DEATH, pickedUp, standing, type Blow, type Member } from '../net/protocol';
 import * as words from '../people/words';
 import { grumble, mood, uproar } from './operators';
 import { DRILLS, record, saveOptions, type Options } from './options';
@@ -81,6 +81,9 @@ export class Game {
   private cond: Conditions;
   private windMph = 0;
   private strokes = 0;
+  /** Penalties for dying on this hole. They stay apart from the strokes, because no strokes is what makes a tee shot a tee shot. */
+  private fines = 0;
+  private get taken(): number { return this.strokes + this.fines; }
   private records: ShotRecord[] = [];
   /** The round being played, or null for a single hole. */
   private round: Round | null = null;
@@ -232,9 +235,14 @@ export class Game {
   /** Finds out what a crash did to the golfer. True when it was the last thing they did. */
   private injure(c: Crash): boolean {
     if (c.trip) { this.report = null; return false; }
+    // Friends can finish somebody off. In a round alone, only the player's own driving can.
+    if (this.party && (c.kind === 'ball' || c.kind === 'club')) {
+      const was = this.hurts, bad = piled(was, c.kind, c.bad); if (bad >= 1) { this.die(c); return true; }
+      this.hurts = add(was.filter((i) => i.kind !== c.kind), c.kind, bad); this.report = { crash: c, injury: this.hurts[this.hurts.length - 1], before: this.felt }; this.feel(); return false;
+    }
     if (c.kind === 'ball' || c.kind === 'club') { this.hurts = add(this.hurts, c.kind, Math.min(WORST_BALL, c.bad)); this.report = { crash: c, injury: this.hurts[this.hurts.length - 1], before: this.felt }; this.feel(); return false; }
     const before = this.hurts, bad = worsened(c.bad * (0.87 + 0.26 * this.random()), before);
-    if (bad >= 1 && !c.mercy) { this.die(c); return true; }
+    if (bad >= 1 && (this.party || !c.mercy)) { this.die(c); return true; }
     let all = before, injury: Injury | null = null; const put = (kind: Crash['kind'], b: number) => { all = add(all, kind, c.mercy ? Math.min(WORST_FRIEND, b) : b); injury = all[all.length - 1]; };
     if (c.swam && c.kind !== 'sink') put('sink', 0.1); if (bad > 0.08) put(c.kind, bad);
     this.hurts = all; this.report = { crash: c, injury, before }; this.feel(); return false;
@@ -285,12 +293,14 @@ export class Game {
   private joinIn(link: Link): void {
     const v = link.view!, s = v.setup!, me = link.mine!, day = DAYS[s.day as Round['day']], n = v.hole, party = this.party = new Party(link, this.course, this.view, this.others, this.sound);
     this.explorer.slot = link.you; link.voice.onChange = () => this.spoken(link); this.scars.clear(); link.onBlow = (from, b) => this.blow(from, b);
+    party.onDeath = (name) => { if (this.hud.modalOpen || this.state === 'dead' || this.state === 'swing' || this.state === 'strike') return; const w = words.DEAD(name); this.hud.toast(w.title, w.body); if (this.state === 'plan') this.restAt = this.now + 3.5; else this.toastUntil = this.now + 3.5; };
     this.round = { player: me.golfer, part: s.part, tee: s.tee, day: s.day as Round['day'], scores: known(me, n), ...dealRound(s.day as Round['day'], s.pars.length, this.course.data, rng(s.seed)) };
     try { const k = JSON.parse(localStorage.getItem(PACKED) ?? 'null') as { room: string; fare: unknown } | null; if (k?.room === `${link.code} ${party.round}`) this.fare.set(conditionFrom(k.fare)); } catch { /* nothing kept */ }
     this.setWind(this.round, this.stimp(day.stimp), day.firmness); this.feel(); this.startHole(this.holeAt(this.round).number, this.round.pins[n]); party.fresh();
     // Back from a lost connection: the ball is where it was left.
     if (me.scores.length > n) { this.round.scores = known(me, n + 1); this.ball.place(this.course.pin.x, this.course.pin.z); this.startWalk(); this.finished = true; this.hud.hideToast(); }
-    else if (me.place && me.place.hole === n && me.place.strokes) { const p = me.place, on = this.course.surface(p.x, p.z); this.strokes = p.strokes; this.ball.place(p.x, p.z); this.lie = local(this.course, judgeLie(on, 0, () => 0.6), p); this.startPlan(true); this.explorer.park(this.ball.pos, this.aim); this.golfer.cut(); this.rig.cut(); this.hud.toast('Back in the round', `Stroke ${p.strokes + 1}.`); this.restAt = this.now + 3; }
+    else if (me.place && me.place.hole === n && me.place.strokes === (me.place.fines ?? 0) && me.place.strokes) { this.fines = me.place.strokes; this.refreshHeader(); }
+    else if (me.place && me.place.hole === n && me.place.strokes) { const p = me.place, on = this.course.surface(p.x, p.z); this.fines = p.fines ?? 0; this.strokes = p.strokes - this.fines; this.ball.place(p.x, p.z); this.lie = local(this.course, judgeLie(on, 0, () => 0.6), p); this.startPlan(true); this.explorer.park(this.ball.pos, this.aim); this.golfer.cut(); this.rig.cut(); this.hud.toast('Back in the round', `Stroke ${p.strokes + 1}.`); this.restAt = this.now + 3; }
   }
   /** What the friends see of the player. */
   private get doing(): [Doing, string] {
@@ -314,8 +324,8 @@ export class Game {
     if (this.state === 'plan' && e.cartState === 'fine' && p.crowded(e.cartAt)) e.park(this.ball.pos, this.aim);
     if (this.owed) { const o = this.owed; this.owed = null; this.blow(o.from, o.b); }
     const calm = (this.state === 'plan' || this.state === 'swing' || this.state === 'walk' || this.state === 'done') && !e.crashing && !this.door && !this.fare.showing; this.hud.crew([...(link.on ? [] : [{ name: 'Reconnecting', colour: '#ff9f87', note: 'You can play on', score: '', away: true }]), ...p.rows()]);
-    const at = r.scores.length - (this.finished ? 1 : 0); if (!this.finished && this.strokes && (this.state === 'plan' || this.state === 'walk')) p.lies(at, this.strokes, this.ball.pos, this.distance);
-    if (this.finished) p.score(at, r.scores[at], this.gaveUp); this.keepFare(); if (!calm) return;
+    const at = r.scores.length - (this.finished ? 1 : 0); if (!this.finished && this.taken && (this.state === 'plan' || this.state === 'walk')) p.lies(at, this.taken, this.fines, this.ball.pos, this.distance);
+    if (this.finished) p.score(at, r.scores[at], this.gaveUp); p.settle(); this.keepFare(); if (!calm) return;
     // The others went on without the player.
     if (!this.finished && me.scores.length > at) { this.gaveUp = true; r.scores = known(me, at + 1); this.fare.state = wearOff(this.fare.state); this.feel(); this.finished = true; if (this.state !== 'walk') { this.pad.stop(); this.startWalk(); } this.hud.toast('The group moved on', `You picked up, for ${me.scores[at]}.`); this.toastUntil = this.now + 4; }
     if (!this.finished) return;
@@ -327,16 +337,23 @@ export class Game {
   private kept: Condition | null = null;
   private gaveUp = false; private shownEnd = false; private board = '';
   /** Everything the group's card depends on. */
-  private get boardKey(): string { const v = this.party!.link.view!; return JSON.stringify([v.phase, v.hole, v.host, v.members.map((m) => [m.scores.length, m.counts, m.name])]); }
+  private get boardKey(): string { const v = this.party!.link.view!; return JSON.stringify([v.phase, v.hole, v.host, v.members.map((m) => [m.scores, m.counts, m.name])]); }
 
   /** The player has finished the hole, or given it up. */
   private handIn(strokes: number, gaveUp: boolean): void {
     const r = this.round!; r.scores.push(strokes); this.hurts = healed(this.hurts); this.fare.state = wearOff(this.fare.state); this.feel(); this.finished = true; this.gaveUp = gaveUp; this.party!.fresh(); this.party!.score(r.scores.length - 1, strokes, gaveUp); this.view.beads.mesh.visible = false; this.view.grid = 0;
     if (this.state !== 'walk') { this.state = 'done'; this.hud.show(); } this.showGroup();
   }
-  private pickUp(): void { this.hud.close(); if (this.finished) return; if (this.state === 'swing') this.startPlan(); this.handIn(pickedUp(this.course.hole.par), true); }
-  /** A fatal crash costs the hole and not the round, because the others are still playing. */
-  private revive(c: Crash): void { this.end = null; document.body.classList.remove('dead'); this.hud.close(); this.hud.chrome(true); this.explorer.reset(); this.hurts = []; this.state = 'done'; this.swung = null; this.golfer.cut(); this.explorer.park(this.shotStart, this.aim); this.fatal = cause(c); if (this.finished) this.showGroup(); else this.handIn(pickedUp(this.course.hole.par), true); this.fatal = ''; }
+  private pickUp(): void { this.hud.close(); if (this.finished) return; if (this.state === 'swing') this.startPlan(); this.handIn(pickedUp(this.course.hole.par) + this.fines, true); }
+  /** Among friends death costs two strokes and no more. The player is back beside the ball in one piece, with a new cart. */
+  private revive(c: Crash): void {
+    const p = this.party!, r = this.round!; this.end = null; document.body.classList.remove('dead'); this.hud.close(); this.hud.chrome(true); this.explorer.reset(); this.hurts = []; this.feel(); this.swung = null; this.owed = null; this.golfer.cut(); this.safe = this.now + 6;
+    if (this.finished) {
+      const at = r.scores.length - 1; r.scores[at] += DEATH; p.owe(at, r.scores[at]); this.state = 'done'; this.hud.show(); this.explorer.park(this.shotStart, this.aim); this.fatal = `${cause(c)} That costs ${DEATH} penalty strokes.`; this.showGroup(); return;
+    }
+    this.fines += DEATH; this.arrive(this.freshLie()); this.explorer.park(this.ball.pos, this.aim); this.rig.cut(); this.refreshHeader();
+    this.hud.toast('Back from the dead', `${DEATH} penalty strokes. You are playing stroke ${this.taken + 1}.`); this.restAt = this.now + 5;
+  }
   private fatal = '';
 
   /** The card for the whole group, with who is still out and the way on. It keeps itself up to date while it is open. */
@@ -378,7 +395,7 @@ export class Game {
     this.hud.dialog([box('heading', el('p', `${this.course.data.name}, room ${p.link.code}`), el('h2', h.name ? `${nth(h.number)}, ${h.name}` : `${nth(h.number)} hole, par ${h.par}`)), this.groupCard(), buttons([
       { label: 'Resume', go: true, act: () => this.unpause() },
       ...(food ? [{ label: `Stop at ${called(food.bar)}`, hint: 'Something to eat or drink before you play.', act: () => this.goTo(food.bar) }] : []),
-      ...(this.finished || this.state === 'inside' ? [] : [{ label: 'Pick up on this hole', hint: `Counts as ${pickedUp(h.par)}, twice par. For when the others are waiting.`, act: () => this.pickUp() }]),
+      ...(this.finished || this.state === 'inside' ? [] : [{ label: 'Pick up on this hole', hint: `Counts as ${pickedUp(h.par) + this.fines}, twice par${this.fines ? ` and ${this.fines} penalty strokes` : ''}. For when the others are waiting.`, act: () => this.pickUp() }]),
       { label: 'Voice chat', hint: { off: 'Off', listen: 'Listening, with your microphone off', talk: 'On' }[p.link.voice.mode], act: () => this.showVoice() },
       { label: 'Settings', act: () => this.showSettings() }, { label: 'Leave the group', hint: 'The others play on without you.', act: () => this.part() }], 'stack')]).classList.add('pause');
   }
@@ -409,7 +426,7 @@ export class Game {
   private together(): void {
     this.nextUp(); this.armed = true; this.planned = -1; this.refreshHeader(); const h = this.course.hole; this.hud.toast(`On to the ${nth(h.number)}`, `Everyone is in. Par ${h.par}, ${Math.round(h.left(this.ball.pos) / YARD)} yards.`); this.toastUntil = this.now + 4;
   }
-  private nextUp(): void { const p = this.party!, v = p.link.view!, r = this.round!; r.scores = known(p.link.mine!, v.hole); this.finished = this.gaveUp = false; this.board = ''; this.teeUp(this.holeAt(r).number, r.pins[v.hole]); this.decision = this.caddie.firstGuess(this.ball.pos, this.lie); p.fresh(); }
+  private nextUp(): void { const p = this.party!, v = p.link.view!, r = this.round!; r.scores = known(p.link.mine!, v.hole); this.finished = this.gaveUp = false; this.board = this.fatal = ''; this.teeUp(this.holeAt(r).number, r.pins[v.hole]); this.decision = this.caddie.firstGuess(this.ball.pos, this.lie); p.fresh(); }
   /** The same from the card, starting where the last shot was played. */
   private onward(): void {
     const c = this.decision.club, from = this.golfer.stance(c.id, c.loft, this.shotStart, this.decision.aim, this.short); this.hud.close(); this.nextUp(); this.planned = -1;
@@ -586,7 +603,7 @@ export class Game {
   /** Makes a hole the one in play, with a ball waiting on its tee. */
   private teeUp(number: number, pin: string): void {
     this.course.play(number, pin); this.view.movePin();
-    this.strokes = 0; this.records = [];
+    this.strokes = this.fines = 0; this.records = [];
     this.placeOnTee(this.round?.tee ?? this.options.tee);
   }
   private introduce(): void {
@@ -687,7 +704,7 @@ export class Game {
     if (this.mini) { this.hud.header(this.mini.title, this.mini.sub(this.strokes)); return; }
     if (this.practice) { this.hud.header(this.practice.title, this.practice.sub); return; }
     const h = this.course.hole, r = this.round;
-    this.hud.header(`${nth(h.number)}, par ${h.par}`, `Stroke ${this.strokes + 1}${r?.scores.length ? `, ${toPar(this.party ? standing(this.party.me, this.party.link.view!.setup!.pars) : overPar(this.course.holes, r))}` : ''}`);
+    this.hud.header(`${nth(h.number)}, par ${h.par}`, `Stroke ${this.taken + 1}${r?.scores.length ? `, ${toPar(this.party ? standing(this.party.me, this.party.link.view!.setup!.pars) : overPar(this.course.holes, r))}` : ''}`);
   }
 
   /** Adds a few balls to the shot pattern each frame, so nothing stutters. */
@@ -1009,7 +1026,7 @@ export class Game {
     if (this.practice) { this.practised(); return; }
     const log = (result: string, after: number, used = 1) => { const gained = strokesGained(s.expected, after, used); this.records.push({ club, from, result, gained }); return gained; };
     if (b.mode === 'holed') {
-      log('holed', 0); this.hud.toast(scoreName(this.strokes, this.course.hole.par), this.comment); return;
+      log('holed', 0); this.hud.toast(scoreName(this.taken, this.course.hole.par), this.comment); return;
     }
     if (b.mode === 'water' || b.mode === 'ob') {
       this.strokes++;
@@ -1090,7 +1107,7 @@ export class Game {
   }
   /** Deep in tall grass: hack it out, or pay a stroke for a better place. */
   private showUnplayable(): void {
-    const s = this.shotStart, pin = this.course.pin, yd = (p: Spot) => Math.round(Math.hypot(pin.x - p.x, pin.z - p.z) / YARD), { by, back } = this.clearSpot(), cost = `playing stroke ${this.strokes + 2}`;
+    const s = this.shotStart, pin = this.course.pin, yd = (p: Spot) => Math.round(Math.hypot(pin.x - p.x, pin.z - p.z) / YARD), { by, back } = this.clearSpot(), cost = `playing stroke ${this.taken + 2}`;
     const drop = (p: Spot, surface: SurfaceId) => {
       this.hud.close(); this.strokes++; this.penalised(p, surface);
       this.ball = new BallSim(this.course, this.cond); this.ball.place(p.x, p.z, p.y); this.lie = { ...judgeLie(surface, 0, () => 0.6), ...(surface === 'tee' ? {} : { label: `Dropped in the ${SURFACE_NAMES[surface]}` }) }; this.goToBall();
@@ -1116,7 +1133,7 @@ export class Game {
       choices.push({ label: 'Drop by the water', hint: `${yd(d)} yards left, from the ${SURFACE_NAMES[surface]}`, go: true, act: () => to(d, surface) });
     }
     choices.push({ label: 'Go back and replay the shot', hint: `${yd(s)} yards, from the ${s.tee ? 'tee' : 'same spot'}`, go: mode === 'ob', act: () => to(s, s.surface) });
-    this.hud.dialog([el('h2', mode === 'water' ? 'In the water' : 'Out of bounds'), el('p', `One penalty stroke. You will be playing stroke ${this.strokes + 1}.`), buttons(choices, 'stack')]);
+    this.hud.dialog([el('h2', mode === 'water' ? 'In the water' : 'Out of bounds'), el('p', `One penalty stroke. You will be playing stroke ${this.taken + 1}.`), buttons(choices, 'stack')]);
   }
 
   // ----------------------------------------------------------------- walking
@@ -1218,7 +1235,7 @@ export class Game {
 
   private showScore(): void {
     this.state = 'done'; this.hud.show(); this.view.beads.mesh.visible = false; this.view.grid = 0;
-    if (this.party) { this.handIn(this.strokes, false); return; }
+    if (this.party) { this.handIn(this.taken, false); return; }
     const c = this.course, table = el('table'), head = el('tr'), r = this.round;
     head.append(el('th', 'Shot'), el('th', 'Finished'), el('th', 'Strokes gained')); table.append(head);
     this.records.forEach((k) => {

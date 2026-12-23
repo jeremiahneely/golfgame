@@ -12,16 +12,16 @@ const FULL = 22;
 /** How badly a crash hurts whoever was driving, where 1 is fatal. `speed` is the cart's own for a rollover and the speed of the blow for anything else. */
 export function severity(kind: CrashKind, speed: number): number {
   const v = Math.max(0, speed) / FULL;
-  // A golf ball hurts whatever its speed, and never kills anybody here.
+  // A golf ball hurts whatever its speed, but one alone is seldom the end of anybody.
   if (kind === 'ball') return Math.min(WORST_BALL, 0.08 + 0.0065 * Math.max(0, speed));
-  // Being run over or clubbed by somebody is bad, but only bad driving of one's own kills.
-  if (kind === 'run') return Math.min(WORST_FRIEND, 0.12 + 0.85 * v ** 1.3); if (kind === 'club') return 0.24;
+  // Being run over is survivable at most speeds. Flat out, it is not.
+  if (kind === 'run') return 0.12 + v ** 1.3; if (kind === 'club') return 0.24;
   return kind === 'roll' ? 0.1 + 0.5 * v ** 1.3 : kind === 'hit' ? (v * 1.13) ** 1.6 : kind === 'fall' ? (v * 1.35) ** 1.6 : 0.09 + 0.3 * v ** 1.6;
 }
 
-/** The most a golf ball can do. */
+/** The most a golf ball can do when nobody may die of it. */
 export const WORST_BALL = 0.7;
-/** The most that anybody else can do to a golfer, whatever they were hurt by before. */
+/** The most that anybody else's cart can do to a golfer when nobody may die of it. */
 export const WORST_FRIEND = 0.88;
 
 const LEVELS = [0.25, 0.5, 0.75];
@@ -52,6 +52,8 @@ export function add(all: readonly Injury[], kind: CrashKind, bad: number): Injur
   const old = all.find((i) => i.kind === kind), sum = Math.min(0.99, old ? Math.max(old.bad, bad) + 0.4 * Math.min(old.bad, bad) : bad);
   return [...all.filter((i) => i !== old), { kind, bad: sum, holes: kind === 'sink' && sum < 0.5 ? 1 : [2, 5, null, null][level(sum)] }];
 }
+/** How bad a ball or a club is for somebody who can die of it: every one counts on top of the last. */
+export const piled = (all: readonly Injury[], kind: CrashKind, bad: number): number => bad + (all.find((i) => i.kind === kind)?.bad ?? 0.25 * Math.max(0, ...all.map((i) => i.bad)));
 /** What still hurts after another hole. */
 export const healed = (all: readonly Injury[]): Injury[] => all.map((i) => ({ ...i, holes: i.holes === null ? null : i.holes - 1 })).filter((i) => i.holes === null || i.holes > 0);
 

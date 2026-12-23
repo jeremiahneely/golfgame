@@ -31,7 +31,7 @@ export interface Row { name: string; colour: string; note: string; score: string
 /** A name to show over a friend's head. */
 export interface Label { name: string; colour: string; x: number; y: number; z: number; far: number }
 
-interface Mate { seat: number; name: string; person: Person; track: Track; shown: Shown | null; cart: Twin; shade: Mesh; struck: string; rammed: number; ran: number; ball: boolean }
+interface Mate { seat: number; name: string; person: Person; track: Track; shown: Shown | null; cart: Twin; shade: Mesh; struck: string; rammed: number; ran: number; ball: boolean; deaths: number }
 
 /** Milliseconds between messages while something moves. */
 const EVERY = 125;
@@ -59,8 +59,8 @@ export class Party {
       if (mate && mate.name !== m.name) { this.drop(mate); mate = undefined; }
       if (!mate) {
         const cart = this.barn.twin(CREW_COLOURS[m.seat]), dark = new Mesh(SHEET, this.shadow); dark.renderOrder = -1; dark.layers.set(1); dark.visible = cart.group.visible = false; this.view.join(cart.group); this.view.scene.add(cart.group, dark);
-        this.mates.set(m.seat, { seat: m.seat, name: m.name, person: new Person(REGULARS + m.seat, this.group, m.name), track: new Track(), shown: null, cart, shade: dark, struck: '', rammed: 0, ran: 0, ball: false });
-      }
+        this.mates.set(m.seat, { seat: m.seat, name: m.name, person: new Person(REGULARS + m.seat, this.group, m.name), track: new Track(), shown: null, cart, shade: dark, struck: '', rammed: 0, ran: 0, ball: false, deaths: m.deaths ?? 0 });
+      } else { if ((m.deaths ?? 0) > mate.deaths) this.onDeath(m.name); mate.deaths = m.deaths ?? 0; }
       // Whoever has just arrived has seen nothing yet.
       if (m.here && !this.here.has(m.seat)) this.force = true;
     }
@@ -149,9 +149,18 @@ export class Party {
     const { c, b, s, d: had, ...rest } = d; this.link.move({ ...rest, t: Math.round(now), ...(over && s ? { s } : {}), ...(fed ? { d: had } : {}), ...(cart ? { c } : {}), ...(ball ? { b: b && (b.map((v) => round(v)) as NonNullable<Move['b']>) } : {}) }); this.last = { ...d, d: fed ? had : l!.d, key, at: now }; this.force = false;
   }
   /** Where the player's ball lies, so that a lost connection costs them nothing. */
-  lies(hole: number, strokes: number, b: Spot, left: number): void { const key = `${hole} ${strokes} ${b.x.toFixed(1)} ${b.z.toFixed(1)}`; if (key === this.told || !this.link.on) return; this.told = key; this.link.send({ k: 'place', place: { hole, strokes, x: b.x, z: b.z, left: round(left) } }); }
+  lies(hole: number, strokes: number, fines: number, b: Spot, left: number): void { const key = `${hole} ${strokes} ${fines} ${b.x.toFixed(1)} ${b.z.toFixed(1)}`; if (key === this.told || !this.link.on) return; this.told = key; this.link.send({ k: 'place', place: { hole, strokes, fines, x: b.x, z: b.z, left: round(left) } }); }
   /** Hands in a score, and again every few seconds until the room has it. */
   score(hole: number, strokes: number, picked: boolean): void { const now = performance.now(), v = this.link.view!; if (v.phase !== 'play' || v.hole !== hole || this.me.scores.length > hole || now - this.asked < 2500) return; this.asked = now; this.link.send({ k: 'score', hole, strokes, picked }); }
+  /** Hears about a friend who has just been killed. */
+  onDeath: (name: string) => void = () => {};
+  /** A finished hole that dying has made dearer, until the room knows. */
+  private dearer: { hole: number; strokes: number } | null = null; private pleaded = -1e9;
+  owe(hole: number, strokes: number): void { this.dearer = { hole, strokes }; this.pleaded = -1e9; }
+  settle(): void {
+    const d = this.dearer, now = performance.now(); if (!d) return; if ((this.me.scores[d.hole] ?? 0) >= d.strokes) { this.dearer = null; return; }
+    if (now - this.pleaded < 2500 || !this.link.on) return; this.pleaded = now; this.link.send({ k: 'died', ...d });
+  }
   /** Lets the next score go straight away. */
   fresh(): void { this.asked = -1e9; this.told = ''; }
 
@@ -161,7 +170,7 @@ export class Party {
   waitingFor(): Member[] { const v = this.link.view!; return v.phase !== 'play' ? [] : v.members.filter((m) => m.seat !== this.link.you && m.counts && m.scores.length <= v.hole); }
   rows(): Row[] {
     const v = this.link.view!, pars = v.setup!.pars; return v.members.filter((m) => m.seat !== this.link.you && (m.counts || m.scores.length)).map((m) => {
-      const n = m.scores.filter((s) => s !== null).length, last = m.scores[v.hole], p = m.place, note = !m.counts ? 'Left' : !m.here ? 'Reconnecting' : this.mates.get(m.seat)?.shown?.inside ? 'In the clubhouse' : last !== undefined && last !== null ? `In for ${last}` : !p?.strokes ? 'On the tee' : `${p.strokes} ${p.strokes === 1 ? 'shot' : 'shots'}, ${p.left < 25 ? `${Math.round(p.left / 0.3048)} ft` : `${Math.round(p.left / YARD)} yd`}`;
+      const n = m.scores.filter((s) => s !== null).length, last = m.scores[v.hole], p = m.place, note = !m.counts ? 'Left' : !m.here ? 'Reconnecting' : this.mates.get(m.seat)?.shown?.inside ? 'In the clubhouse' : last !== undefined && last !== null ? `In for ${last}` : !p || p.strokes === (p.fines ?? 0) ? 'On the tee' : `${p.strokes} ${p.strokes === 1 ? 'shot' : 'shots'}, ${p.left < 25 ? `${Math.round(p.left / 0.3048)} ft` : `${Math.round(p.left / YARD)} yd`}`;
       return { name: m.name, colour: colourOf(m.seat), note, score: n ? toPar(standing(m, pars)) : '', away: !m.here, voice: !m.voice ? undefined : !m.voice.mic ? 'muted' : this.link.voice.talking(m.seat) ? 'talking' : 'open' };
     });
   }

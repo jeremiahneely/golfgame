@@ -23,5 +23,7 @@ const DONE: Record<'ball' | 'cart' | 'club' | 'roof', readonly (readonly [string
   club: [['You clubbed @', 'Good contact. Bad manners.'], ['@ is down', 'Your best swing of the day.'], ['You hit @ with a club', 'They will remember this on the next tee.']], roof: [['Off the roof', 'Your ball bounced off @’s cart.']],
 };
 export const FRIEND = (what: keyof typeof DONE, n: string): Said => { const [title, body] = pick(DONE[what], told++); return { title: title.replace('@', n), body: body.replace('@', n) }; };
+const GONE: readonly (readonly [string, string])[] = [['@ is dead', 'Back shortly, two strokes worse off.'], ['@ did not make it', 'That costs them two strokes.'], ['Rest in peace, @', 'See you in a moment. Add two strokes.']];
+export const DEAD = (n: string): Said => { const [title, body] = pick(GONE, told++); return { title: title.replace('@', n), body }; };
 /** Who did it, for somebody getting up again. */
 export const BLAME = (what: 'ball' | 'cart' | 'club', n: string): string => pick({ ball: [`${n}’s ball found you.`, `${n} hit you with a golf ball.`], cart: [`${n} ran you over.`, `${n} did not brake.`], club: [`${n} hit you with a club.`, `${n} took a swing at you, and did not miss.`] }[what], told++);

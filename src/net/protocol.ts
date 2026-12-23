@@ -16,7 +16,9 @@ export const tidyName = (s: string): string => s.replace(/[\u0000-\u001f\u007f-\
 /** What is played. Whoever opened the room chooses it. Every game works out the same wind and pins from the same `seed`. */
 export interface Setup { course: string; part: 'all' | 'front' | 'back'; tee: string; day: string; seed: number; pars: number[] }
 /** How far somebody has got with the hole in play, so that a dropped connection costs nothing. */
-export interface Place { hole: number; strokes: number; x: number; z: number; left: number }
+export interface Place { hole: number; strokes: number; x: number; z: number; left: number;
+  /** How many of the strokes are penalties for dying. */
+  fines?: number }
 export interface Member {
   seat: number; name: string;
   /** Which of the golfer profiles they play as. */
@@ -30,6 +32,8 @@ export interface Member {
   /** Holes that were picked up rather than finished, by their place in the round. */
   picked: number[];
   place: Place | null;
+  /** Times they have been killed since the round began. */
+  deaths?: number;
   /** Set while they are in the voice call. */
   voice: Talker | null;
 }
@@ -49,6 +53,8 @@ export type Up =
   | { k: 'join'; version: number; token: string; name: string; golfer: string; voice?: Talker | null }
   | { k: 'setup'; setup: Setup } | { k: 'start' } | { k: 'me'; name: string; golfer: string }
   | { k: 'place'; place: Place } | { k: 'score'; hole: number; strokes: number; picked: boolean }
+  /** Killed after finishing a hole, whose score is now `strokes`. */
+  | { k: 'died'; hole: number; strokes: number }
   /** Stops waiting for somebody who has not finished the hole. */
   | { k: 'without'; seat: number; hole: number }
   | ({ k: 'blow' } & Blow) | { k: 'leave' }
@@ -59,6 +65,8 @@ export type Down = { k: 'view'; you: number; view: View } | { k: 'no'; why: Refu
 
 /** What somebody does when they pick up: twice par, the usual limit among friends. */
 export const pickedUp = (par: number): number => par * 2;
+/** Strokes that dying costs in a round with friends. */
+export const DEATH = 2;
 /** Strokes over par on the holes a player has a score for. */
 export const standing = (m: Member, pars: readonly number[]): number => m.scores.reduce((n: number, s, i) => n + (s === null ? 0 : s - pars[i]), 0);
 

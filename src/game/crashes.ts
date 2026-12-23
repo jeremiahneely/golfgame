@@ -9,7 +9,7 @@ let told = (Math.random() * 60) | 0;
 const mph = (v: number): string => `${Math.round(v / MPH)} mph`;
 
 /** What the player reads when it ends. Each fits how they went, and none comes round again until the rest have. */
-const TAUNTS: Record<Exclude<CrashKind, 'ball' | 'run' | 'club'> | 'swam', readonly ((v: string) => string)[]> = {
+const TAUNTS: Record<CrashKind | 'swam' | 'met', readonly ((v: string) => string)[]> = {
   hit: [
     (v) => `The tree has been there for decades. You hit it at ${v}.`,
     (v) => `${v}, zero swerve. Even your slice has better steering.`,
@@ -18,6 +18,27 @@ const TAUNTS: Record<Exclude<CrashKind, 'ball' | 'run' | 'club'> | 'swam', reado
     (v) => `Local golfer loses to stationary object at ${v}.`,
     () => 'Finally, something you hit dead centre.',
     () => 'There was a brake. It was the other pedal.',
+  ],
+  met: [
+    (v) => `Two carts, one path, ${v}.`,
+    () => 'Neither of you gave way. Only one of you regrets it.',
+    () => 'You were both sure the other one would turn.',
+  ],
+  ball: [
+    () => 'Somebody shouted. It was too late, and it was not “fore”.',
+    () => 'Your friend found the fairway. You were standing on it.',
+    (v) => `${v}, straight to the head. Best contact all day.`,
+  ],
+  run: [
+    (v) => `${v}. They did not even brake.`,
+    () => 'Cart path only, they said. You should have listened.',
+    () => 'You have been repaired like a divot: badly.',
+    () => 'With friends like these.',
+  ],
+  club: [
+    () => 'Beaten to death with a golf club. By a friend.',
+    () => 'They finally kept their head down.',
+    () => 'Better tempo than they have ever shown a ball.',
   ],
   roll: [
     (v) => `A full turn at ${v}, in a vehicle shaped like a phone box.`,
@@ -45,7 +66,7 @@ const TAUNTS: Record<Exclude<CrashKind, 'ball' | 'run' | 'club'> | 'swam', reado
     () => 'Out of the cart and into the pond. At least you were consistent.',
   ],
 };
-export function taunt(c: Crash): string { return pick(TAUNTS[c.swam && c.kind !== 'sink' ? 'swam' : c.kind === 'ball' || c.kind === 'run' || c.kind === 'club' ? 'hit' : c.kind], told++)(mph(c.speed)); }
+export function taunt(c: Crash): string { return pick(TAUNTS[c.swam && c.kind !== 'sink' ? 'swam' : c.mercy && c.kind === 'hit' ? 'met' : c.kind], told++)(mph(c.speed)); }
 
 const CAUSE: Record<CrashKind, (v: string) => string> = {
   hit: (v) => `Drove a golf cart into something solid at ${v}.`, roll: (v) => `Rolled a golf cart at ${v}.`,
