@@ -10,6 +10,8 @@ const caddie = (name: string, shirt: number, trousers: number, hatColour: number
 });
 
 const WALKING: Readonly<Record<string, Look>> = {
+  'kawana-fuji': { ...caddie('Aki', 0xf1eee4, 0x526168, 0x405260, 0x48635c), skin: 0xc8a183, hair: 0x272728 },
+  'sunningdale-old': caddie('Edward', 0x314132, 0x69655c, 0x314132, 0x314132),
   // Augusta's caddies wear white coveralls and a green cap.
   augusta: { ...caddie('Carl', 0xf4f4f0, 0xf4f4f0, 0x1f5b3a, 0xf4f4f0), skin: 0x9a7254, hair: 0x2a2320 },
   'st-andrews': { ...caddie('Archie', 0x1f2c4d, 0x2a3140, 0x1f2c4d, 0x1f2c4d), beard: 0.4, hair: 0xc8c6c2 },

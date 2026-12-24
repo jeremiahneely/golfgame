@@ -31,6 +31,22 @@ function scotsHouse(name: string, at: Point, toward: Point, apron?: Point[]): Ho
 
 /** Where each course serves. The README says which of these are real and which are made up. */
 const HOUSES: Record<string, House> = {
+  'crans-sur-sierre': { currency: 'CHF ', decor: { wall: '#e6dbc8', panel: '#80634e', wood: '#523a2d', floor: '#956f50', seat: '#7d2935', awning: '#8c2b37', beams: true }, bars: [
+    { kind: 'room', name: 'Le Sporting', at: [255,-25], toward: [220,-32], menu: { club: 19, bratwurst: 12, soup: 11, crisps: 4, water: 4, sports: 5, coffee: 5, tea: 5, beer: 7, wine: 9 } },
+    { kind: 'window', name: 'Buvette du Driving', at: [-370,235], toward: [-360,250], menu: { bratwurst: 11, club: 15, crisps: 4, water: 4, sports: 5, coffee: 5, beer: 7 } },
+  ] },
+  'lofoten-links': { currency: 'NOK ', decor: { wall: '#ded9c8', panel: '#8b7055', wood: '#65503b', floor: '#8d765c', seat: '#42575e', awning: '#42575e', beams: true }, bars: [
+    { kind: 'room', name: 'Lofoten Links Clubhouse', at: [-284, 76], toward: [-285, 51], menu: { soup: 140, club: 160, burger: 225, crisps: 35, water: 35, coffee: 42, beer: 109, wine: 130, whisky: 145 } },
+  ] },
+  'westman-islands': { currency: 'kr ', decor: { wall: '#e2dfd7', panel: '#6c685e', wood: '#6f6659', floor: '#a69c8b', seat: '#23465c', awning: '#23465c', beams: false }, bars: [
+    { kind: 'room', name: 'Golfskálinn', at: [704, 769], toward: [724, 787], menu: { soup: 1800, burger: 2650, club: 2200, crisps: 450, water: 350, coffee: 500, beer: 1200, wine: 1550 } },
+  ] },
+  'kawana-fuji': { currency: '¥', decor: { wall: '#efe7d7', panel: '#8b7357', wood: '#594532', floor: '#645442', seat: '#274b4b', awning: '#31524b', beams: false }, bars: [{ kind: 'room', name: 'Kawana Clubhouse', at: [689, 1594], toward: [730, 1530], menu: { club: 1800, soup: 800, crisps: 350, water: 300, sports: 400, tea: 550, coffee: 650, beer: 850 } }] },
+  'sunningdale-old': { currency: '£', decor: { ...SCOTLAND, seat: '#33432d', awning: '#33432d' }, bars: [
+    { kind: 'room', name: 'Sunningdale clubhouse', at: [330.2, -413.58], toward: [323.7, -363.3], menu: { club: 14, soup: 6, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8 } },
+    { kind: 'window', name: 'Halfway Hut', at: [-295.9, 693.1], toward: [-296.8, 727.4], menu: { bratwurst: 6, club: 7, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6 } },
+  ] },
+  'cape-kidnappers': { currency: 'NZ$', decor: { wall: '#e6e1d6', panel: '#8f7d65', wood: '#554335', floor: '#706352', seat: '#44534b', awning: '#394b4b', beams: true }, bars: [{ kind: 'room', name: 'Cape Kidnappers Clubhouse', at: [1026.05, 1466.64], toward: [1048, 1422], menu: { club: 22, burger: 26, soup: 15, crisps: 4, water: 4, coffee: 6, tea: 5, beer: 12, wine: 16 } }] },
   dam9: { currency: '$', decor: DESERT, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-411, -342], toward: [-400, -262], menu: { burger: 12, burrito: 8, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },
   ] },
