@@ -9,7 +9,7 @@ npm test         # ball flight, course and caddie tests
 npm run build    # type check, then a static site in dist/
 ```
 
-Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the graphics quality; otherwise the game uses the choice in Settings, Graphics. `?course=<id>` opens the menus at a course. `?bench` times each part of the WebGPU picture, and the loading, nine seconds into a hole and leaves the answer on the screen. `?manual` stops the frame loop and exposes `window.golf` for scripted play; with a course it goes straight to the 1st tee, or to one hole with `&hole=<n>`.
+Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the graphics quality; otherwise the game uses the choice in Settings, Graphics. `?course=<id>` opens the menus at a course. `?bench` times each part of the WebGPU picture, and the loading, nine seconds into a hole and leaves the answer on the screen. It also builds two shaders again with parts left out, to show what makes them slow to build. `?manual` stops the frame loop and exposes `window.golf` for scripted play; with a course it goes straight to the 1st tee, or to one hole with `&hole=<n>`.
 
 ## Hosting
 

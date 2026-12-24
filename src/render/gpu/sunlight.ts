@@ -1,6 +1,6 @@
 import { DirectionalLight, Object3D, Vector2, Vector3, type OrthographicCamera } from 'three';
 import { type DirectionalLightShadow } from 'three/webgpu';
-import { type Node, Fn, If, Loop, cos, cameraPosition, clamp, float, floor, interleavedGradientNoise, ivec2, max, min, mix, positionWorld, screenCoordinate, shadow, sin, smoothstep, sqrt, texture, textureLoad, uniform, vec2 } from './tsl';
+import { type Node, Fn, If, Loop, cos, cameraPosition, clamp, float, interleavedGradientNoise, ivec2, max, min, mix, positionWorld, screenCoordinate, shadow, sin, smoothstep, sqrt, texture, textureLoad, uniform, vec2, wgslFn } from './tsl';
 
 /** Layers that only one shadow map sees, for things that cast a simpler shape than they show. */
 export const CASTS = { near: 8, wide: 9 };
@@ -147,11 +147,13 @@ export class Sunlight {
   dispose(): void { for (const m of [this.near, this.wide, ...this.spare]) m.lamp.shadow.dispose(); }
 }
 
-// Given a layout, each of these is written into a shader once and called, instead of being spelled out at every use.
-const hash2 = Fn(([p]: Node[]) => { const q = p.mul(vec2(0.1031, 0.103)).fract().toVar(); q.addAssign(q.dot(q.yx.add(33.33))); return q.x.add(q.y).mul(q.x).fract(); }).setLayout({ name: 'cloudHash', type: 'float', inputs: [{ name: 'p', type: 'vec2' }] });
-const soft2 = Fn(([p]: Node[]) => {
-  const i = floor(p), f = p.fract().toVar(), u = f.mul(f).mul(float(3).sub(f.mul(2)));
-  return mix(mix(hash2(i), hash2(i.add(vec2(1, 0))), u.x), mix(hash2(i.add(vec2(0, 1))), hash2(i.add(1)), u.x), u.y);
-}).setLayout({ name: 'cloudNoise', type: 'float', inputs: [{ name: 'p', type: 'vec2' }] });
+/** Soft noise for the clouds. The four corners of a cell are worked out together, because this is part of every lit shader. */
+const NOISE: Node = wgslFn(/* wgsl */`
+fn cloudNoise(p: vec2f) -> f32 {
+  let i = floor(p); let f = fract(p); let u = f * f * (3.0 - 2.0 * f); let k = vec2f(0.1031, 0.103);
+  let a = fract(i * k); let b = fract((i + 1.0) * k); let x = vec4f(a.x, b.x, a.x, b.x); let y = vec4f(a.y, a.y, b.y, b.y);
+  let d = x * (y + 33.33) + y * (x + 33.33); let h = fract((x + d + y + d) * (x + d)); let v = mix(h.xy, h.zw, u.y); return mix(v.x, v.y, u.x);
+}`);
+const soft2 = (p: Node): Node => NOISE({ p });
 /** 1 under the middle of a cloud. */
 const clouds = Fn(([p]: Node[]) => smoothstep(0.5, 0.64, soft2(p).mul(0.6).add(soft2(p.mul(2.3).add(7)).mul(0.27)).add(soft2(p.mul(5.1).add(3)).mul(0.13))));
