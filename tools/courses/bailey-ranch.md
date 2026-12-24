@@ -19,11 +19,13 @@ Opened 1993, designed by Bland Pittman. Par 72, 6,726 yards from the back. Every
 | Front and back doors | Guessed: front toward the street, glass doors toward the course |
 | Brick, wall and trim colours, windows, chimneys left out | Guessed: no street photograph was available |
 | Fences | 1,471 runs, about 20 km, from the lidar. Below 1.4 m they are drawn as open rails, as the photographs show along the holes; above it as boards. Which material each one really has is a guess |
-| Pools | 80, traced from the photograph |
+| Pools | 81, one of them drawn by hand and the rest traced from the photograph |
 
 The survey is from 2016 and the photograph from 2021. A house built since is missing, and about 600 trees and echoes of wires that the photograph does not show were left out.
 
-No names, addresses or owners were looked up or stored.
+One garden, left of the 2nd, was filled in by hand at the owner of the game's request: `cover` and `grill` on its house, and the last entries of `pools` and `paving`. A public sale listing confirms the pool and the covered patio; the photograph shows blue water where the pool stands, half hidden by trees, and the lidar shows the low roof. The pool's outline, the paving, the posts and the grill are guesses. Two short runs of fence that crossed the patio were left out.
+
+No names, addresses or owners are stored.
 
 ## Estimates
 - The back tees of the 14th and 15th, and the outline of the small putting green.

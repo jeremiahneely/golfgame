@@ -17,6 +17,8 @@ export function raiseHome(f: Faces, course: Course, h: HomeData): void {
   const floor = low - 0.35, on = (b: Block, u: number, v: number, y: number): P3 => { const [x, z] = b.out(u, v); return [x, y, z]; };
   const features: [Point, number][] = [...(h.garage ?? []).map((p): [Point, number] => [p, GARAGE]), ...(h.door ? [[h.door, BRICK_DOOR] as [Point, number]] : []), ...(h.glass ?? []).map((p): [Point, number] => [p, GLASS])];
 
+  for (const b of home.cover) raiseCover(f, course, h, b);
+  if (h.grill) standGrill(f, course, h.grill);
   for (const s of stretches(home)) {
     const b = s.block, top = h.base + b.eave + b.pitch * EAVES, tall = top - h.base;
     let style = shed ? PLAIN : BRICK;
@@ -51,6 +53,32 @@ export function raiseHome(f: Faces, course: Course, h: HomeData): void {
       for (let m = 1; m + 1 < line.length; m++) { const t = [line[0], line[m], line[m + 1]]; if (Math.max(...t.map((v) => v[1])) - foot > 0.05) f.tri(...(t.map(spot) as [P3, P3, P3]), [nx, 0, nz], gable.color, gable.style, t.map((v): [number, number] => [v[0], v[1]]), span, foot); }
     });
   }
+}
+
+/** A roof over a patio: boards on posts, open at the sides, with a beam along the edge the posts hold up. */
+function raiseCover(f: Faces, course: Course, h: HomeData, b: Block): void {
+  const roof = new Color(h.roof), trim = new Color(h.trim), y = (u: number, v: number) => h.base + b.roof(u, v), at = (u: number, v: number, up: number): P3 => { const [x, z] = b.out(u, v); return [x, up, z]; }, n = unit([b.out(0, -1)[0] * b.pitch, 1, b.out(0, -1)[1] * b.pitch]), thick = 0.16;
+  const c: [number, number][] = [[b.u0, b.v0], [b.u1, b.v0], [b.u1, b.v1], [b.u0, b.v1]], top = c.map(([u, v]) => at(u, v, y(u, v))), low = c.map(([u, v]) => at(u, v, y(u, v) - thick)), run = Math.hypot(1, b.pitch);
+  for (const t of [[0, 1, 2], [0, 2, 3]]) { f.tri(...(t.map((i) => top[i]) as [P3, P3, P3]), n, roof, SHINGLE, t.map((i): [number, number] => [c[i][0], (c[i][1] - b.v0) * run])); f.tri(...(t.map((i) => low[i]) as [P3, P3, P3]), [-n[0], -n[1], -n[2]], trim, PLAIN, t.map((i): [number, number] => [...c[i]])); }
+  c.forEach((_, i) => { const j = (i + 1) % 4; f.quad(low[j], low[i], top[i], top[j], trim); });
+  // Brick to the waist and a white post above, as on the houses round here.
+  const box = (u: number, v: number, half: number, from: number, to: number, colour: Color, style = PLAIN) => { const q: [number, number][] = [[u - half, v - half], [u + half, v - half], [u + half, v + half], [u - half, v + half]]; q.forEach((p, i) => { const e = q[(i + 1) % 4]; f.quad(at(...e, from), at(...p, from), at(...p, to), at(...e, to), colour, style, half * 2, to - from, 0); }); };
+  for (const k of [0, 0.5, 1]) { const u = b.u0 + 0.3 + (b.u1 - b.u0 - 0.6) * k, v = b.v0 + 0.3, [x, z] = b.out(u, v), foot = course.height(x, z) - 0.1, head = y(u, v) - thick - 0.2; box(u, v, 0.11, foot, head, trim); box(u, v, 0.2, foot, foot + 1, new Color(h.wall)); const cap = foot + 1; f.quad(at(u - 0.23, v - 0.23, cap), at(u - 0.23, v + 0.23, cap), at(u + 0.23, v + 0.23, cap), at(u + 0.23, v - 0.23, cap), trim); }
+  const v = b.v0 + 0.3, up = y(b.u0, v) - thick, side = (off: number, a: number, e: number) => f.quad(at(e, v + off, up - 0.22), at(a, v + off, up - 0.22), at(a, v + off, up), at(e, v + off, up), trim); side(-0.08, b.u0 + 0.1, b.u1 - 0.1); side(0.08, b.u1 - 0.1, b.u0 + 0.1);
+}
+const STEEL = new Color('#b4b9bd'), DARK = new Color('#24272a'), KNOB = new Color('#0c0d0e');
+/** A gas grill on its cart, lid down, facing the way `turn` points. */
+function standGrill(f: Faces, course: Course, [x, z, turn]: readonly [number, number, number]): void {
+  const s = Math.sin(turn), c = Math.cos(turn), g = course.height(x, z) + 0.03, at = (a: number, up: number, o: number): P3 => [x + a * c + o * s, g + up, z - a * s + o * c];
+  const box = (a0: number, a1: number, y0: number, y1: number, o0: number, o1: number, colour: Color) => {
+    f.quad(at(a0, y0, o1), at(a1, y0, o1), at(a1, y1, o1), at(a0, y1, o1), colour); f.quad(at(a1, y0, o0), at(a0, y0, o0), at(a0, y1, o0), at(a1, y1, o0), colour); f.quad(at(a1, y0, o1), at(a1, y0, o0), at(a1, y1, o0), at(a1, y1, o1), colour); f.quad(at(a0, y0, o0), at(a0, y0, o1), at(a0, y1, o1), at(a0, y1, o0), colour); f.quad(at(a0, y1, o1), at(a1, y1, o1), at(a1, y1, o0), at(a0, y1, o0), colour);
+  };
+  box(-0.4, 0.4, 0.1, 0.72, -0.27, 0.27, DARK); box(-0.38, -0.02, 0.15, 0.68, 0.27, 0.285, STEEL); box(0.02, 0.38, 0.15, 0.68, 0.27, 0.285, STEEL); box(-0.43, 0.43, 0.72, 0.9, -0.29, 0.31, STEEL); box(-0.85, -0.43, 0.83, 0.87, -0.25, 0.27, STEEL); box(0.43, 0.85, 0.83, 0.87, -0.25, 0.27, STEEL);
+  for (const a of [-0.3, -0.1, 0.1, 0.3]) box(a - 0.028, a + 0.028, 0.78, 0.836, 0.31, 0.345, KNOB); for (const [a, o] of [[-0.34, -0.2], [0.34, -0.2], [-0.34, 0.2], [0.34, 0.2]]) box(a - 0.03, a + 0.03, 0, 0.1, o - 0.04, o + 0.04, KNOB);
+  // The lid, rolled back over the fire in five flats, with a bar to lift it by.
+  const n = 6, arc = (i: number): [number, number] => { const t = (i / n) * Math.PI; return [0.9 + 0.33 * Math.sin(t), 0.28 * Math.cos(t)]; };
+  for (let i = 0; i < n; i++) { const [y0, o0] = arc(i), [y1, o1] = arc(i + 1); f.quad(at(-0.4, y0, o0), at(0.4, y0, o0), at(0.4, y1, o1), at(-0.4, y1, o1), STEEL); for (const e of [-0.4, 0.4]) { const l = at(e, 0.9, 0), p = at(e, y0, o0), q = at(e, y1, o1); f.tri(...(e < 0 ? [l, p, q] : [l, q, p]) as [P3, P3, P3], [e < 0 ? -c : c, 0, e < 0 ? s : -s], DARK, PLAIN, [[0, 0], [0, 1], [1, 1]]); } }
+  box(-0.3, 0.3, 1.02, 1.05, 0.29, 0.33, KNOB);
 }
 
 const BOARDS = ['#8d7a66', '#9b8468', '#7f7468', '#a08a70', '#8a8279', '#93775a'].map((c) => new Color(c));

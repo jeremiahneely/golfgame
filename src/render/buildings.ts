@@ -1,4 +1,4 @@
-import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial, ShapeUtils, Vector2 } from 'three';
+import { type BufferGeometry, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, type Object3D, ShapeUtils, Vector2 } from 'three';
 import type { Course } from '../course/course';
 import type { Shared } from './assets';
 import type { BuildingData, DeckData } from '../course/data';
@@ -27,9 +27,25 @@ export function createBuildings(course: Course, { tex }: Shared): Group {
   for (const f of course.data.fences ?? []) raiseFence(block([f[0], f[1]]), course, f);
   for (const w of course.data.sleepers ?? []) raiseSleepers(block([w[0][0], w[0][1]]), course, w);
   for (const p of course.data.pools ?? []) sinkPool(block(p.outline[0]), course, p);
-  const group = new Group(), material = builtMaterial(tex);
+  const group = new Group(), material = builtMaterial(tex); group.name = 'built';
   for (const f of blocks.values()) if (f.pos.length) { const mesh = new Mesh(f.geometry(), material); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); }
   return group;
+}
+
+/** Takes the boards and rails out of any garden fence within `reach` of a spot. `group` is what createBuildings made. */
+export function breach(group: Object3D, at: { x: number; z: number }, ground: number, reach: number): number {
+  let gone = 0; for (const o of group.children) {
+    if (!(o instanceof Mesh)) continue; const p = (o.geometry as BufferGeometry).getAttribute('position'); let hit = false;
+    // Six points to a panel. Only fences are this low, and nothing else with its foot in the grass is upright and this narrow.
+    for (let i = 0; i + 5 < p.count; i += 6) {
+      if (Math.abs(p.getX(i) - at.x) > 9 || Math.abs(p.getZ(i) - at.z) > 9) continue; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (let j = i; j < i + 6; j++) { x0 = Math.min(x0, p.getX(j)); x1 = Math.max(x1, p.getX(j)); y0 = Math.min(y0, p.getY(j)); y1 = Math.max(y1, p.getY(j)); z0 = Math.min(z0, p.getZ(j)); z1 = Math.max(z1, p.getZ(j)); }
+      if (Math.hypot((x0 + x1) / 2 - at.x, (z0 + z1) / 2 - at.z) > reach || y1 - y0 < 0.1 || y1 - y0 > 2.4 || y1 > ground + 2.4) continue;
+      for (let j = i; j < i + 6; j++) p.setXYZ(j, x0, ground - 5, z0); hit = true; gone++;
+    }
+    if (hit) p.needsUpdate = true;
+  }
+  return gone;
 }
 
 /** Corners in order, turning so that walls face out, with needless points dropped. */
