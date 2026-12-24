@@ -47,7 +47,7 @@ COURSE = dict(
     teeNames=['Black', 'Blue', 'Green', 'Brown', 'Gray'], stimp=10.5, min_tree=2, level_tees=True, lots=True, paths_in=True, bounds=FOUND['bounds'],
     clear={3: 4, 7: 3, 9: 4, 11: 5, 12: 6, 13: 5, 16: 6, 17: 4},
     species=[['juniper-a', 'juniper-c'], ['juniper-b', 'juniper-a'], ['pine-a', 'pine-b']], treeSets=['trees', 'trees-juniper'],
-    look=dict(region='desert', bareEdge=True, pinon=True, sand='#dccdae', reeds=False, farTrees=['juniper-a', 'juniper-b', 'juniper-c']),
+    look=dict(stars=4.5, region='desert', bareEdge=True, pinon=True, sand='#dccdae', reeds=False, farTrees=['juniper-a', 'juniper-b', 'juniper-c']),
     paint={at(10045, 6798): dict(kind='clubhouse', roof='flat', eaves=5.6, ridge=5.6, wall='#b89a78', trim='#5a4433', roofColour='#cfc9bd'),
            at(10034, 6845): dict(wall='#b3957a', trim='#5a4433', roofColour='#b39a80'), at(10203, 6819): dict(kind='shed', wall='#c9bda4', roofColour='#d8ceb4')},
     add=dict(turf=[*FOUND['turf'], wide(RANGE + RANGE_TEE[2:], 3), wide(RANGE_TEE, 3), CHIP_GRASS], tee=[RANGE_TEE, ring(8672, 6181, 4)], fairway=[RANGE], green=[CHIPPING], bunker=[CHIP_SAND]),

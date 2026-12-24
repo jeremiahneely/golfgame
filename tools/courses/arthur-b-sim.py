@@ -70,5 +70,5 @@ COURSE=dict(name='Arthur B. Sim', place='Wichita, Kansas',order=27,opening=4,
    ([(595.49,381.81),(599.85,381.21),(600.11,383.09),(595.75,383.69)],1.77),([(443.95,435.8),(443.95,440.2),(442.05,440.2),(442.05,435.8)],0),([(401.45,783.8),(401.45,788.2),(399.55,788.2),(399.55,783.8)],-.08))],
  species=[['elm-a','elm-b','hardwood-b','hardwood-a'],['juniper-a','juniper-b'],['cottonwood','cottonwood-broad','cottonwood-vase']],
  treeSets=['trees','trees-georgia','trees-juniper','trees-cottonwood'],
- min_tree=3,max_tree=34,look=dict(region='woods',sand='#dfd0af',flag='#e1b227',stick='#f4efe3',birds=True,farTrees=['elm-a','elm-b','cottonwood']),teeNames=['Blue','White','Gold','Red'],stimp=9,windFrom=180,
+ min_tree=3,max_tree=34,look=dict(stars=2, region='woods',sand='#dfd0af',flag='#e1b227',stick='#f4efe3',birds=True,farTrees=['elm-a','elm-b','cottonwood']),teeNames=['Blue','White','Gold','Red'],stimp=9,windFrom=180,
  credits='Elevation: USGS 3DEP Kansas Statewide 2018 A18 1m DEM; canopy: KS_Statewide_B5_2018 lidar. Turf/roof/shoreline tracing: USGS NAIP imagery. Routing and footprint outlines: OpenStreetMap contributors (ODbL), 23 Dec 2026. Scorecard and design checked against City of Wichita official 2026 guide. Horizon: Terrain Tiles, AWS.')

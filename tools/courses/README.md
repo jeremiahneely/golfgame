@@ -155,4 +155,6 @@ Use `course.height(x, z)` for the ground. Give anything solid a matching `hidden
 `grade_greens=True` in `COURSE` runs `tools/grade_greens.py` after the build. Some Bandon lidar was flown before the course was built. Greens there take the heights of a 2014 survey where it reaches them, and only a green that is still raw dune (over 11% on average) is eased. Steep greens that a survey flown after opening confirms, such as those of the Bad Little Nine, are real: leave them.
 
 ## Look
+`look` takes `stars`, how well kept the course looks, from 1 (thin, weedy, bare in places) to 5 (tournament condition, and the value when left out). Halves are fine. It changes only the picture, never how the ball plays; `wornBy` in `src/render/ground.ts` turns it into the shaders' wear.
+
 `look` also takes `tint` (multipliers for the colour of mown and long grass), `leaf` (the same for needles), `heather` (purple drifts in the rough), `gorse` (flowering gorse where the survey found shrubs beside the holes of a wooded course) and `basalt` (black volcanic rock).

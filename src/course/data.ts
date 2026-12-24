@@ -99,6 +99,8 @@ export interface Look {
   tint?: { mown?: [number, number, number]; rough?: [number, number, number] };
   /** Multiplies the colour of the needles, where the woods are darker than the tree models are. */
   leaf?: [number, number, number];
+  /** How well kept the course looks, from 1 (thin, weedy, bare in places) to 5 (tournament condition, and the value when left out). Looks only: the ball plays the same. */
+  stars?: number;
   /** True on heathland, where purple-brown heather grows in drifts through the rough. */
   heather?: boolean;
   /** Wooded country with gorse beside its holes, where the survey found shrubs. */
