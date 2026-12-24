@@ -11,6 +11,8 @@ export interface Graphics {
   /** `auto` lowers the size of the drawn picture when frames run slow. */
   sharp: Sharp;
   meter: boolean;
+  /** Draws half as often while the player waits over the ball. */
+  saver: boolean;
   /** Which renderer draws the course from the next one loaded. WebGPU falls back to WebGL where it cannot run. */
   renderer: Backend;
 }
@@ -77,13 +79,13 @@ export function resolve(g: Graphics, auto: Quality): Settings {
 /** Marks what was saved since WebGPU became the default. */
 const KEY = 'veeter-graphics', SINCE = 2;
 export function loadGraphics(): Graphics {
-  const g: Graphics = { preset: 'auto', parts: every('high'), sharp: 'auto', meter: false, renderer: 'webgpu' };
+  const g: Graphics = { preset: 'auto', parts: every('high'), sharp: 'auto', meter: false, saver: false, renderer: 'webgpu' };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Graphics> & { since?: number };
     if (s.preset && ['auto', 'custom', ...QUALITIES].includes(s.preset)) g.preset = s.preset;
     if (s.sharp && ['auto', 'soft', 'normal', 'sharp'].includes(s.sharp)) g.sharp = s.sharp;
     for (const p of PARTS) if (s.parts && QUALITIES.includes(s.parts[p])) g.parts[p] = s.parts[p];
-    g.meter = s.meter === true; 
+    g.meter = s.meter === true; g.saver = s.saver === true;
     // Saves from before WebGPU was the default hold `webgl` whether or not anybody chose it.
     if (s.renderer === 'webgl' && s.since === SINCE) g.renderer = 'webgl';
   } catch { /* private windows, or an older save */ }

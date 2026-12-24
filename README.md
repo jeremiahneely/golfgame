@@ -197,6 +197,8 @@ These numbers are tuned by feel and by how well fairways hold drives, not measur
 
 `look=dict(night=True)` in a course file plays it after dusk, and `lights` lists its floodlight poles. LaFortune's par 3 is the first. The scene is drawn as if one white lamp hung high over everything, so no floodlight costs anything on its own. The last step of the picture (`post.ts`, or `gpu/film.ts` with WebGPU) finds where on the ground each pixel stands from its depth and multiplies its colour by a small map of how far the lamps reach (`src/course/lamps.ts`, worked out once as the course opens). That is one texture read a pixel, however many lamps there are, and no material needs a night version. The cost of this way is that everything has one soft shadow, not one from each pole. `src/render/lamps.ts` draws the poles and their glare, and the lit windows of the town, in four calls. The sky is worked out, not a photograph: the last blue of the evening, a glow in the west, and stars. The ball shines a little by itself so it can be followed above the lamps.
 
+`src/render/pace.ts` leaves out frames to spare a phone's battery: a 120 Hz screen draws at 60, the course behind a dialog or the map draws at 30, and with Battery saver on (Settings, Graphics, off by default) so does a player who has waited over the ball for four seconds without touching anything.
+
 ## The WebGPU picture
 
 The game has two renderers. **WebGPU** (`src/render/gpu`) is the default and looks better. **WebGL** (`src/render/world.ts`) runs everywhere and takes over by itself where WebGPU cannot run.
