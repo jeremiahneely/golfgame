@@ -75,7 +75,8 @@ fn seaSurface(p: vec2f, at: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, t: f32, sea
   // Sunlight goes down, is scattered by the water and thrown back by the bed, losing its red first.
   let path = bed.x * 2.1; let sand = select(lin(176., 164., 138.), lin(96., 88., 68.), rocky > 0.5); let weed = smoothstep(0.52, 0.74, textureSampleLevel(noise, noiseS, p / 47.0, 0.0).g * 0.6 + patches.b * 0.4) * smoothstep(0.5, 1.6, bed.x) * smoothstep(9.0, 4.0, bed.x);
   let murk = mix(vec3f(0.007, 0.024, 0.037), vec3f(0.012, 0.036, 0.045), broad.g * 0.6 + patches.r * 0.4) + vec3f(0.014, 0.036, 0.030) * smoothstep(9.0, 1.0, bed.x);
-  let clear = exp(-path * vec3f(0.62, 0.24, 0.20) * mix(1.0, 1.5, surf.w)); var c = mix(murk, sand * mix(1.0, 0.25, weed), clear);
+  // The Eden brings silt down to the links of St Andrews, so its water is grey and hides the sand within a metre.
+  let silt = sea.z; let clear = exp(-path * mix(vec3f(0.62, 0.24, 0.20) * mix(1.0, 1.5, surf.w), vec3f(1.7, 1.5, 1.55), silt)); var c = mix(mix(murk, vec3f(0.030, 0.043, 0.046) * (0.8 + 0.4 * patches.r), silt), sand * mix(1.0, 0.25, weed), clear);
   // The thin top of a steep wave lets light through.
   c += vec3f(0.010, 0.075, 0.060) * smoothstep(0.12, 0.45, w.steep) * smoothstep(8.0, 1.0, bed.x) * (0.4 + 0.6 * max(dot(v.xz, -wind), 0.0)); c *= 1.0 + (patches.b - 0.5) * 0.35;
   // Foam. Fresh, it is solid; older, it opens into a net; last of all only the threads are left.

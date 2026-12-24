@@ -100,7 +100,7 @@ range_outline=next(r['points'] for r in ROWS if r['kind']=='driving_range')
 # The visual coastal sand is beach/waste, not a playable sand bunker.
 COURSE=dict(name='Sheep Ranch',place='Bandon, Oregon',
     blurb='Coore and Crenshaw’s windswept, bunkerless cliff-top links: broad fairways, grass hollows and a green shared on Five Mile Point.',
-    order=21,opening=16,epsg=26910,origin=(X0,Y0),toward=(X0,Y0+1),extent=EXTENT,cell=1.45,rings=150,
+    order=21,grade_greens=True,opening=16,epsg=26910,origin=(X0,Y0),toward=(X0,Y0+1),extent=EXTENT,cell=1.45,rings=150,
     sea=ground_survey.SEA,level_tees=True,min_tree=4.2,max_tree=34,path_kind='dirt',lots=True,clear_paths=True,
     bounds=MAP['bounds'],species=[['cypress-c','cypress-a'],['monterey-b','monterey-a','pine-a']],treeSets=['trees','trees-cypress'],
     look=dict(region='dunes',fescue=True,surf=(-465,880,-323,-880),sand='#ddd1b7',native=False,reeds=False,birds=True,flag='#eed63b',farTrees=['monterey-a','monterey-b','pine-a']),

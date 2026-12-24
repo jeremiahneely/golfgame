@@ -32,7 +32,7 @@ Courses are chosen on a globe (`src/menu/globe.ts`), a satellite picture drawn b
 
 The title screen stays short: Continue when there is something to continue, Play now, Multiplayer, and a quiet row for Golfer, Records and Settings, none with a line of explanation. A new kind of play goes in the tabs above the courses (Round, Tournament, One hole, Practice), not on the title.
 
-`src/start.ts` opens the menus at once and fetches the 3D game (`src/main.ts`) behind them. A course is only fetched when a round on it starts, and stays in memory behind the menus so the next round there starts at once. The menus know each course from `src/menu/menu-data.json` (scorecard, map outlines, how far each golfer hits it there), written by `npm run assets:menu`. Run that after changing a course, a golfer or the ball flight; a test fails when it is out of date. The pictures in `public/menu` are taken in the game by `tools/menu-pictures.mjs` and graded by `tools/menu-pictures.py`; a new course needs a line in the first. `src/style.css` holds one set of colours and parts for the menus and the controls during play.
+`src/start.ts` opens the menus at once and fetches the 3D game (`src/main.ts`) behind them. A course is only fetched when a round on it starts, and stays in memory behind the menus so the next round there starts at once. The menus know each course from `src/menu/menu-data.json` (scorecard, map outlines, how far each golfer hits it there), written by `npm run assets:menu`. Run that after changing a course, a golfer or the ball flight; a test fails when it is out of date. The pictures in `public/menu` are taken in the game by `tools/menu-pictures.mjs` and graded by `tools/menu-pictures.py`; a new course needs a line in the first. They are drawn with WebGPU at Ultra: `view` shows the course's signature hole and is also cut down to its thumbnail. `MENU_SHOTS=view,view-tall MENU_SCALE=2` takes just those, at twice the size for smooth edges. `src/style.css` holds one set of colours and parts for the menus and the controls during play.
 
 ## Courses
 
@@ -103,7 +103,7 @@ Every clubhouse has a door you can walk through, and the courses with a halfway 
 - **The cooler** in the cart holds eight things, opened with the food button at the top of the screen or `B`. It is lost with a sunk or wrecked cart.
 - **Sharing.** `src/game/fare.ts` keeps all of it: `state` is plain data and is saved with the round, `tipsy` is how drunk somebody looks from 0 to 1, and `Sip.id` is what they have in hand. The clock never stops for a menu.
 
-Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge, and the university names the Lobo Grill at UNM Championship. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
+Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge, and the university names the Lobo Grill at UNM Championship. The city says Ladera's clubhouse has a cantina with a patio. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
 
 ### The drinks cart
 
@@ -123,8 +123,8 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge | A few dozen people, one small stand | A local sports channel |
-| Local event, one round | Dam 9, UNM North, Little Miami | Friends in folding chairs, a tent and a cooler | Somebody's phone |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge, Ladera | A few dozen people, one small stand | A local sports channel |
+| Local event, one round | Dam 9, UNM North, Little Miami, Ladera Executive, Puerto del Sol | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
 - **Rivals.** `src/tour/tournament.ts` decides every score of every rival from one seed, with no drawing, so the leaderboard moves as the day goes on and is the same after a reload. Their averages come from letting the caddie play each course as each golfer, so they are as good as whoever you play as; `Rivals` makes them better or worse. A course with a changed yardage or a new course needs its `hard` in `src/tour/events.ts` measured again.
@@ -349,6 +349,18 @@ The nine par threes at Scottsdale National: 2020 USGS 1 m survey and lidar, a da
 ### Tapatio Springs
 
 The Tripp Davis-renovated Texas Hill Country resort course: eighteen holes, surveyed oak/juniper canopies, the resort grounds, spring-fed hazards and the actual practice facilities. Bare-earth terrain and individual ground-height corrections are from USGS 3DEP Texas Hurricane B2 (2018–19), supplemented by public NAIP and OpenStreetMap. Routing and tees were checked against the June 2025 official card and the club's map. See [course notes](tools/courses/tapatio-springs.md) for measured versus estimated details.
+
+### Ladera and Ladera Executive
+
+- **Measured:** ground, trees and watered grass from the 2018 USGS survey; the 18's greens, fairways, ponds and most tees from OpenStreetMap. The Executive Nine is on no map: its greens were traced from the 2023 aerial photograph.
+- **Worked out:** the 18's order of play, from its scorecard. Blue tees measure within about 20 yards of the card. A regular confirmed the nine's order, drew its par 3 fairways and says its bunkers are gone. The tree on its 4th can hide a back pin but never the green.
+- **Guesses:** exact tee spots, the clubhouse's plan, the cantina's menu and prices, range flags and tournament names.
+
+### Puerto del Sol
+
+- **Measured:** ground, trees, the water tank's size and the range's light masts from the 2018 USGS survey; greens, fairways, bunkers and numbered tees from OpenStreetMap. The putting green, range tee, bare ground and cart paths were traced from the 2023 aerial photograph.
+- **Off the card:** the 8th plays about 464 yards from the back, not 495, because the rest would lie outside the property. The 2nd's back tee was added to match the card. Yardages are GolfPass's; the city quotes slightly longer totals.
+- **Guesses:** the direction of play on the range, the tank's paint, the lamps, the clubhouse menu, flags, pins and lines of play.
 
 ## International courses
 

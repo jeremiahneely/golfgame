@@ -55,12 +55,13 @@ COURSE = dict(
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_MRCOG_B1_2018/'],
     sentinel='13/S/CU', aerial='NM_Albuquerque_East_20230714',
     teeNames=['Championship', 'Regulation', 'Forward'],
-    look=dict(bareEdge=True, reeds=False, stars=2),              # upkeep, as rated by Jeremiah
+    look=dict(bareEdge=True, reeds=False, stars=2, softEdge=True),   # upkeep as rated by Jeremiah; the photograph shows no crisp edges
     lots=True,
     water_classes=('pond',),                                       # the irrigation pond on the west side
     practice=dict(
         range=dict(tee=(-122.0, 166.0), toward=(34.0, 6.0), width=36, flags=[(50, -8), (100, 10), (150, -10), (200, 6)], greens=[(34.0, 6.0)]),
         putting=[chart(310, 1070)], chipping=[(-86.0, 262.0)]),
+    paint={(-32.0, -258.0): dict(kind='shed', wall='#cbc3b2', roofColour='#e4e2da')},   # the pump house: no windows, white roof from the air
     drop=dict(building=[TANK]),                                    # the tank is drawn by src/courses/puerto-del-sol.ts
     buildings=[dict(outline=disc(*TANK, 19.4), above=8.0, kind='wall', hidden=True)]
         + [dict(outline=[(x - .25, z - .25), (x + .25, z - .25), (x + .25, z + .25), (x - .25, z + .25)], above=h, kind='wall', hidden=True) for x, z, h in LIGHTS],

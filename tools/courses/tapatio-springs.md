@@ -99,3 +99,7 @@ The remaining tree-in-fairway reports prompted a systematic **fairway interior a
 ### 18th aiming-line correction
 
 The final hole's former routing line tracked the rough/tree row west of the actual fairway rather than the proper landing corridor. The route now turns through the center of the genuine right-hand fairway, following the aerial and the same public player's tee photograph `20261217_100829.jpg` and approach photograph `20261217_101222.jpg`. The real signature oak and surveyed tree-line remain. The four standard perfect driver launches now travel approximately 247–248 m onto fairway without a blocked starting line; the caddie-guided sample drives travel 225–235 m. Its measured rear-tee length is about 486 yards against 496 on the printed card.
+
+## Landmarks
+
+`src/courses/tapatio-springs.ts` draws the rock waterfall between the practice green and the 9th and 18th greens, the pampas grass, and the clubhouse's chimneys and cedar patio, from the photographs on [GolfPass](https://www.golfpass.com/travel-advisor/articles/new-look-tapatio-springs-has-plenty-to-offer-golfers-in-the-san-antonio-resort-market). The clubhouse has cream walls and a low clay-tile roof; its north side was moved off the practice green to the edge of its surveyed pad. The patio's exact spot, the chimneys and the outline's detail are estimates.

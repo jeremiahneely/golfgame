@@ -16,7 +16,7 @@ COURSE = dict(
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_MRCOG_B1_2018/'],
     sentinel='13/S/CU', aerial='NM_Albuquerque_East_20230714',
     teeNames=['Blue', 'White', 'Red'],
-    look=dict(bareEdge=True, reeds=False),                     # the reservoir is lined, and desert runs on past the fence
+    look=dict(stars=4, bareEdge=True, reeds=False),                     # the reservoir is lined, and desert runs on past the fence
     # Car parks beside the course, as short wide roads.
     paths=[dict(line=l, width=w, kind='road') for l, w in (
         (((-12, 447), (-21, 486)), 32), (((-50, 402), (-74, 500)), 26), (((-46, 300), (-37, 370)), 26), (((236, 312), (236, 440)), 36),

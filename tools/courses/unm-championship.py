@@ -34,7 +34,7 @@ COURSE = dict(
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_MRCOG_B1_2018/'],
     teeNames=['Lobo', 'Gold', 'Blue', 'White', 'Silver'], stimp=10.5, lots=True,
     species=[['elm-a', 'elm-b', 'cottonwood'], ['pine-a', 'pine-b'], ['cottonwood-broad', 'cottonwood-vase'], ['elm-b']], treeSets=['trees', 'trees-cottonwood'],
-    look=dict(region='desert', bareEdge=True, reeds=False, sand='#d0b49d', season='autumn', balloons=True),
+    look=dict(stars=4, region='desert', bareEdge=True, reeds=False, sand='#d0b49d', season='autumn', balloons=True),
     windFrom=10,
     add={k: TRACED[k] for k in ('green', 'bunker', 'fairway', 'tee', 'turf', 'waste', 'water')},
     drop=TRACED['drop'], paths=TRACED['paths'], shrubs=TRACED['shrubs'],

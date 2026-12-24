@@ -45,6 +45,6 @@ COURSE=dict(name='Sunningdale Old',place='Sunningdale, England',order=44,opening
     species=[['elm-a','elm-b','hardwood-b','hardwood-a'],['loblolly-a','loblolly-b','loblolly-c'],['live-oak']],treeSets=['trees','trees-georgia'],
     trees=[[359.5,-364.5,21.6,9.7,2,0.15]],min_tree=4,max_tree=32,
     paint={(330.2,-413.58):dict(kind='clubhouse',wall='#9e6549',roofColour='#754b3c',trim='#f0f0e6'),(-295.9,693.1):dict(kind='house',wall='#aa7251',roofColour='#735144',trim='#efe9d8')},
-    look=dict(region='woods',forest='pine',fescue=True,sand='#cfbb95',revetted=False,birds=True,farTrees=['loblolly-a','elm-b','hardwood-a']),
+    look=dict(heather=True,region='woods',forest='pine',fescue=True,sand='#cfbb95',revetted=False,birds=True,farTrees=['loblolly-a','elm-b','hardwood-a']),
     teeNames=['White','Yellow','Red'],stimp=11,windFrom=245,
     credits='Elevation and canopy: © Environment Agency copyright and/or database right 2022. All rights reserved; Open Government Licence v3.0. Course map © OpenStreetMap contributors (ODbL); actual club-printed card. 2026 visitor guide and 2021 Senior Open public routing for reference. Horizon: Terrain Tiles, AWS.')

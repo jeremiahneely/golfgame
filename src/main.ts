@@ -55,7 +55,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   progress(share * 0.92); await paint();
 
   const asked = wanted(graphics), { view, canvas, why } = await openView(asked, course, assets, resolve(graphics, display.auto)); display.drawn = { backend: view.backend, why };
-  for (const o of await scenery(id, course)) view.scene.add(o);
+  for (const o of await scenery(id, course)) { view.scene.add(o); if (typeof o.userData.painted === 'number') view.painted = o.userData.painted; }
   // Building shaders is most of the wait with WebGPU, and next to none of it with WebGL. The bar is shared out to match.
   stage('course built'); progress(share); await paint();
   const golfer: Golfer = new Golfer(assets.golfer, { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), cart = new Cart();

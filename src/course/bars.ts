@@ -29,6 +29,11 @@ function scotsHouse(name: string, at: Point, toward: Point, apron?: Point[]): Ho
   return { currency: '£', decor: SCOTLAND, ...(apron ? { apron } : {}), bars: [{ kind: 'room', name, at, toward, menu: SCOTS_MENU }] };
 }
 
+/** The city opened a cantina with a patio in the clubhouse in 2024; what it serves here is a guess. Both of Ladera's courses use it. */
+const LADERA: House = { currency: '$', decor: { ...DESERT, wall: '#e3b9a6', panel: '#a8634f', seat: '#8f2f2a', awning: '#9c4a3c' }, bars: [
+  { kind: 'room', name: 'The cantina', at: [373, -204], toward: [345, -200], menu: { burger: 12, burrito: 9, fritopie: 9, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, margarita: 9, transfusion: 9 } },
+] };
+
 /** Where each course serves. The README says which of these are real and which are made up. */
 const HOUSES: Record<string, House> = {
   'auburn-hills': { currency: '$', decor: PRAIRIE, bars: [{ kind: 'room', name: 'Auburn Hills clubhouse', at: [1376, 1302], toward: [1348, 1275], menu: { ...TURN, burger: 12, club: 11, bratwurst: 7, seltzer: 5 } }] },
@@ -57,6 +62,7 @@ const HOUSES: Record<string, House> = {
   'tapatio-springs': { currency: '$', decor: { wall: '#e3d6bf', panel: '#8a684c', wood: '#6d4d32', floor: '#a6805d', seat: '#31596a', awning: '#31596a', beams: true }, bars: [
     { kind: 'room', name: 'La Cascada Table & Bar', at: [1535, 1533], toward: [1528, 1491], menu: { ...TURN, burger: 17, club: 16, barbecue: 15, margarita: 12, wine: 10, transfusion: 10 } },
   ] },
+  ladera: LADERA, 'ladera-executive': LADERA,
   'unm-north': { currency: '$', decor: DESERT, apron: [[-12, 484], [42, 476], [26, 496], [1, 502], [-13, 505]], bars: [
     { kind: 'room', name: 'Clubhouse', at: [5, 503], toward: [15, 460], menu: { burrito: 7, ...TURN, seltzer: 6 } },
   ] },
@@ -132,7 +138,7 @@ const HOUSES: Record<string, House> = {
     { kind: 'window', name: 'The turnstand', at: [-139.34, 192.44], toward: [-120, 180], menu: { ...TURN, soup: 9, transfusion: 13 } },
   ] },
   shortys: { currency: '$', decor: { wall: '#dcd3bf', panel: '#a98a64', wood: '#5c4029', floor: '#7a5636', seat: '#2f4a45', awning: '#2f4a45', beams: true }, bars: [
-    { kind: 'window', name: 'Shorty’s turnstand', at: [124.97, 1488.01], toward: [122, 1494], menu: { ...TURN, soup: 9, transfusion: 13 } },
+    { kind: 'room', name: 'Shorty’s', at: [124.97, 1488.01], toward: [122, 1494], menu: { soup: 11, club: 18, burger: 20, crisps: 4, water: 3, coffee: 4, beer: 8, wine: 13, whisky: 16, transfusion: 14 } },
   ] },
   'pacific-dunes': { currency: '$', decor: { wall: '#dcd3bf', panel: '#a98a64', wood: '#5c4029', floor: '#7a5636', seat: '#2f4a45', awning: '#2f4a45', beams: true }, bars: [
     { kind: 'room', name: 'Pacific Grill', at: [164.9, 749.1], toward: [130, 725], menu: { soup: 11, club: 18, burger: 20, crisps: 4, water: 3, coffee: 4, beer: 8, wine: 13, whisky: 16, transfusion: 14 } },
