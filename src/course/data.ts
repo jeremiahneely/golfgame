@@ -95,6 +95,12 @@ export interface Look {
   farTrees?: string[];
   /** True where the long grass is golden fescue, with woods, shore and town out to the horizon. */
   fescue?: boolean;
+  /** Multiplies the colour of the grass, where a course is greener or browner than its region: mown turf, and everything left long. */
+  tint?: { mown?: [number, number, number]; rough?: [number, number, number] };
+  /** True on heathland, where purple-brown heather grows in drifts through the rough. */
+  heather?: boolean;
+  /** True where the exposed rock is black volcanic basalt. */
+  basalt?: boolean;
   /** True where bunkers have upright faces of stacked turf. */
   revetted?: boolean;
   /** True on a rocky ocean coast: bare ground is beach where `beach` says so and rock elsewhere, and surf breaks along it. */
