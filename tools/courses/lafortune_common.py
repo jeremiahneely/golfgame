@@ -8,6 +8,7 @@ OpenStreetMap has every green, tee, fairway and bunker of both courses but numbe
 - Championship 18: no numbered map was found. The order was worked out from the card's men's yardages (lafortuneparkgolf.com), and it agrees
   with the few main holes the par 3 drawing shows: 14, 15, 17 and 18.
 The lidar is from the winter of 2016 to 2017, before the par 3 was rebuilt, so its newer greens carry the older ground's shapes.
+The photograph in the 2022 USGS map also shows the par 3 as it was before.
 No survey or drawing shows the floodlight poles: their places are estimates from the club's night photographs (tall poles, two or three lamps).
 """
 import json
@@ -23,9 +24,10 @@ SHARED = dict(
     ept=['https://usgs-lidar-public.s3.amazonaws.com/USGS_LPC_OK_Woodward_UTM15_B6_2016_LAS_2019/'],
     lots=True, level_tees=True, clear_paths=True, min_tree=3, max_tree=27, lone_echoes=1.2, stimp=9.5,
     species=[['elm-a', 'elm-b', 'cottonwood'], ['pine-a', 'pine-b']], treeSets=['trees'], windFrom=180,
-    # Echoes of the old floodlights, and trees that stood in the way of the new par 3 and are gone from the 2022 aerial photograph.
-    felled=[*(tuple(p) for p in FOUND['felled']), (-228, -192.5)],
-    lights=[tuple(l) for l in FOUND['lamps']],
+    # Echoes of the old floodlights, and the trees that the club's drawing of the new par 3 no longer has.
+    felled=[*(tuple(p) for p in FOUND['felled'] + FOUND['cleared']), (-228, -192.5)],
+    # The last one is for the 3rd's forward tee, which the others leave dim.
+    lights=[*(tuple(l) for l in FOUND['lamps']), (-284.0, -398.0, 22, -254.0, -445.0)],
 )
 LOOK = dict(stars=3, region='woods', sand='#e8dcc0', native=False, reeds=False, farTrees=['elm-a', 'elm-b'])
 

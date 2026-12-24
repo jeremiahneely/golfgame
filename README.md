@@ -367,9 +367,9 @@ The Tripp Davis-renovated Texas Hill Country resort course: eighteen holes, surv
 
 Two 18-hole courses in LaFortune Park, Tulsa, sharing one clubhouse, range and short game area. The par 3 is played at night, as it can be there from April to October.
 
-- **Measured:** ground and trees from the USGS survey of the winter of 2016 to 2017; greens, tees, fairways, bunkers and water from OpenStreetMap, checked against the 2022 aerial photograph. The par 3's numbers come from the club's own drawing of its 2018 rebuild, and every hole measures within about 6 yards of its card.
+- **Measured:** ground and trees from the USGS survey of the winter of 2016 to 2017; greens, tees, fairways, bunkers and water from OpenStreetMap, the main course's checked against an aerial photograph. The par 3's numbers come from the club's own drawing of its 2018 rebuild, and every hole measures within about 6 yards of its card.
 - **Worked out:** the main 18's order of play, from its card. No numbered map was found, but the four of its holes that show on the par 3 drawing agree. The back tees on the map are 17 to 55 yards short of the card's Black yardage on the 3rd to 6th, 8th, 9th, 14th, 17th and 18th, and were left where the map has them.
-- **Out of date:** the survey is older than the par 3's rebuild, so its newer greens have the older ground's slopes. Trees that stood in the way of the new holes were taken out by hand.
+- **Out of date:** the survey is older than the par 3's rebuild, so its newer greens have the older ground's slopes. The aerial photograph on the 2022 USGS map is older too. Trees that the club's drawing of the new course no longer has were taken out; any planted since are missing.
 - **Guesses:** where each floodlight pole stands and how high it is, from the club's night photographs; the grill's menu and prices, range flags, pins, lines of play and tournament names.
 
 ### Ladera and Ladera Executive

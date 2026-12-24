@@ -124,11 +124,12 @@ export class Film {
 
     const grade = pass(Fn(() => {
       const at = uv(), c = clamp(texture(this.scene.texture, at).rgb, 0, 60).toVar();
-      If(u.lens.y.greaterThan(0), () => { const b = texture(this.soft.texture, at); c.assign(mix(c, b.rgb, b.a)); });
+      const raw = float(1).toVar(), sky = raw.lessThanEqual(0.0000003); If(this.lamp.on.greaterThan(0.5), () => { raw.assign(textureLoad(depth, ivec2(screenCoordinate.xy)).r); });
+      // At night the lens leaves the sky sharp: what it spreads there from the trees has not been dimmed yet, and would ring them with light.
+      If(u.lens.y.greaterThan(0).and(this.lamp.on.lessThan(0.5).or(sky.not())), () => { const b = texture(this.soft.texture, at); c.assign(mix(c, b.rgb, b.a)); });
       // Floodlit night: each point gets the light that reaches its spot on the ground. The sky and the lamps themselves are left alone.
       If(this.lamp.on.greaterThan(0.5), () => {
-        const raw = textureLoad(depth, ivec2(screenCoordinate.xy)).r.toVar();
-        If(raw.greaterThan(0.0000003).and(max(c.r, max(c.g, c.b)).lessThan(GLARE)), () => {
+        If(sky.not().and(max(c.r, max(c.g, c.b)).lessThan(GLARE)), () => {
           const spot = this.lamp.world.mul(vec4(point(at, distanceOf(raw)), 1)).xz;
           const lit = this.lamps.sample(spot.sub(this.lamp.area.xy).mul(this.lamp.area.zw)).level(0).r;
           c.mulAssign(mix(vec3(...UNLIT), vec3(...LIT), lit));

@@ -149,17 +149,19 @@ export class Post {
         // Mountains a course paints itself, from uPainted metres out, already carry their own air.
         float haze = (1.0 - exp(-optical * 0.00031)) * surface * 0.87 * (1.0 - smoothstep(uPainted, uPainted * 2.2, dist));
         // Floodlit night: each point gets the light that reaches its spot on the ground.
+        vec3 lamps = vec3(1.0);
         if (uNight > 0.5) {
           air = vec3(${NIGHT_AIR.join(', ')});
           if (surface > 0.5 && max(c.r, max(c.g, c.b)) < ${GLARE.toFixed(1)}) {
             vec4 p = uUnproject * vec4(vUv * 2.0 - 1.0, mix(texture2D(uDepth, vUv).r * 2.0 - 1.0, texture2D(uDepth, vUv).r, uReversed), 1.0);
             vec2 spot = (uView * vec4(p.xyz / p.w, 1.0)).xz;
             float lit = texture2D(uLamps, (spot - uLampArea.xy) * uLampArea.zw).r;
-            c *= mix(vec3(${UNLIT.join(', ')}), vec3(${LIT.map((v) => v.toFixed(3)).join(', ')}), lit);
+            lamps = mix(vec3(${UNLIT.join(', ')}), vec3(${LIT.map((v) => v.toFixed(3)).join(', ')}), lit);
           }
         }
-        c = mix(c, air, haze);
-        if (uSoft > 0.0) { vec4 b = texture2D(uBlur, vUv); c = mix(c, mix(b.rgb, air, haze), b.a); }
+        c = mix(c * lamps, air, haze);
+        // At night the lens leaves the sky sharp: what it spreads there from the trees has not been dimmed, and would ring them with light.
+        if (uSoft > 0.0 && (uNight < 0.5 || surface > 0.5)) { vec4 b = texture2D(uBlur, vUv); c = mix(c, mix(b.rgb * lamps, air, haze), b.a); }
         c += texture2D(uGlow, vUv).rgb * uGlowAmount;
         // A veil of light when looking toward the sun.
         if (uSunAt.z > 0.0) { vec2 d = (vUv - uSunAt.xy) * vec2(uAspect, 1.0); c += vec3(1.0, 0.90, 0.77) * 0.058 * uSunAt.z * exp(-dot(d, d) * 2.4); }
