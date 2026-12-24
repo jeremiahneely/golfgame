@@ -30,8 +30,8 @@ export class Scrub {
 
   constructor(private readonly course: Course, trees: number) {
     this.range = trees;
-    if (course.data.look?.region === 'woods' && !course.shore) return;
-    const leafy = leafMaterial(); if (course.shore) { this.map(course, leafy, brow(course)); return; }
+    const heath = course.data.look?.gorse; if (course.data.look?.region === 'woods' && !course.shore && !heath) return;
+    const leafy = leafMaterial(); if (heath) { this.map(course, leafy); return; } if (course.shore) { this.map(course, leafy, brow(course)); return; }
     if (course.links) { this.map(course, leafy); return; }
     const random = rng(90), most = 2600, stone = new MeshStandardMaterial({ roughness: 1, flatShading: true });
     // The low desert of Arizona has brittlebush in yellow flower and prickly pear where the high desert has sage and chamisa.
@@ -43,10 +43,11 @@ export class Scrub {
   }
 
   private map(course: Course, leafy: MeshStandardMaterial, more: readonly V[] = []): void {
-    const random = rng(9173), links = course.links;
+    const random = rng(9173), heath = !!course.data.look?.gorse, links = course.links || heath, gorse = heath || (links && !course.dunes && !course.shore), f = course.fields;
     for (const [x, z, r] of course.data.shrubs ?? []) {
-      if (course.fields.water.bilinear(x, z) > -r) continue;
-      const wide = r * (links ? 3.1 : 2.2), tall = r * (1.28 + random() * 0.76), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.74 + random() * 0.48), tall, wide * (0.8 + random() * 0.36)));
+      // In a wood, what grows far from the holes is only undergrowth.
+      if (f.water.bilinear(x, z) > -r || (heath && !beside(course, x, z, 60))) continue;
+      const wide = r * (gorse ? 3.5 : links ? 3.1 : 2.2), tall = r * (1.28 + random() * 0.76) * (gorse ? 1.3 : 1), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.74 + random() * 0.48), tall, wide * (0.8 + random() * 0.36)));
       this.mapped.push({ x, z, far: r * 330, matrix, tint: new Color(SHADES[(random() * SHADES.length) | 0]).multiplyScalar(0.75 + random() * 0.4) });
     }
     for (const { x, y, z } of more) {
@@ -54,8 +55,9 @@ export class Scrub {
       this.mapped.push({ x, z, far: 260 + r * 330, matrix, tint: new Color(BROWS[(random() * BROWS.length) | 0]).multiplyScalar(0.75 + random() * 0.45) });
     }
     if (!this.mapped.length) return;
-    const leaves = course.shore ? COASTAL : links ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = links ? (course.dunes ? 0.05 : 0.2) : course.data.look?.season === 'autumn' ? 0.16 : 0;
-    [bush(random, leaves, 1, 1100, 0.62, bloom), bush(random, leaves, 1, 260, 1.35, bloom), course.shore ? bush(random, leaves, 1, 64, 5.2) : bush(random, leaves, 1, 36, 4.2, bloom * 0.5)].forEach((g, i) => {
+    const leaves = course.shore ? COASTAL : links ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = links ? (course.dunes ? 0.05 : gorse ? 0.5 : 0.2) : course.data.look?.season === 'autumn' ? 0.16 : 0;
+    (gorse ? [bush(random, leaves, 1, 2600, 0.8, bloom, 3), bush(random, leaves, 1, 620, 1.5, bloom, 2), bush(random, leaves, 1, 56, 4.6, bloom, 0.5)]
+      : [bush(random, leaves, 1, 1100, 0.62, bloom), bush(random, leaves, 1, 260, 1.35, bloom), course.shore ? bush(random, leaves, 1, 64, 5.2) : bush(random, leaves, 1, 36, 4.2, bloom * 0.5)]).forEach((g, i) => {
       const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
     });
   }
@@ -110,6 +112,13 @@ export class Scrub {
 const BROWS = ['#ffffff', '#dfe6c4', '#f4dcae', '#c9d0b4', '#ffe6b8'], STONE = new Color('#a8927a'), WHITE = new Color('#ffffff');
 
 interface V { x: number; y: number; z: number }
+/** True within `reach` metres of a hole's line of play. */
+function beside(course: Course, x: number, z: number, reach: number): boolean {
+  return course.data.holes.some((h) => {
+    const g = course.data.greens[h.green].outline, line = [h.tees[0], ...h.line, [g.reduce((s, p) => s + p[0], 0) / g.length, g.reduce((s, p) => s + p[1], 0) / g.length]];
+    return line.some((b, i) => { if (!i) return false; const a = line[i - 1], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t) < reach; });
+  });
+}
 /** The brush of a sea cliff: thick along the brow, thinning down the face, in drifts. */
 function brow(course: Course): V[] {
   const h = course.heights, random = rng(4471), out: V[] = [], g = { x: 0, y: 0, z: 0 }, sea = course.data.sea!, STEP = 1.7;
@@ -150,15 +159,24 @@ function build(pos: number[], nor: number[], col: number[]): BufferGeometry {
 }
 
 /** A dome of small leafy sprigs on woody stems, about a metre across. A bush that is scaled up needs more and smaller sprigs; one seen from afar, fewer and larger. */
-function bush(random: () => number, colours: string[], tall: number, sprigs = 330, sprig = 1, bloom = 0): BufferGeometry {
+function bush(random: () => number, colours: string[], tall: number, sprigs = 330, sprig = 1, bloom = 0, body = 0): BufferGeometry {
   const pos: number[] = [], nor: number[] = [], col: number[] = [], [dark, mid, tip] = colours.map((c) => new Color(c)), wood = new Color('#6b5743'), c = new Color();
   for (let i = 0; i < sprigs; i++) {
-    const a = random() * 6.283, up = random() ** 0.65, flat = Math.sqrt(1 - up * up * 0.86), r = 0.46 * (0.55 + 0.45 * random()) * (1 + 0.22 * Math.sin(a * 3 + 1)), d = new Vector3(Math.cos(a) * flat, up * tall, Math.sin(a) * flat), root = d.clone().multiplyScalar(r); root.y = Math.max(0.03, root.y * 1.35);
+    const a = random() * 6.283, up = random() ** 0.65, flat = Math.sqrt(1 - up * up * 0.86), r = 0.46 * (body ? 0.72 + 0.28 * random() : 0.55 + 0.45 * random()) * (1 + 0.22 * Math.sin(a * 3 + 1)), d = new Vector3(Math.cos(a) * flat, up * tall, Math.sin(a) * flat), root = d.clone().multiplyScalar(r); root.y = Math.max(0.03, root.y * 1.35);
     const dir = d.clone().add(new Vector3(random() - 0.5, 0.35 + random() * 0.5, random() - 0.5)).normalize(), side = new Vector3(random() - 0.5, random() - 0.5, random() - 0.5).cross(dir).normalize(), long = (0.06 + random() * 0.1) * Math.min(1.5, sprig), wide = (0.005 + random() * 0.008) * sprig, end = root.clone().addScaledVector(dir, long), n = d.clone().normalize(); n.y += 0.35; n.normalize();
-    const inner = Math.min(1, r / 0.46), flower = bloom > 0 && random() < bloom && inner > 0.75;
-    for (const [p, t] of [[root.clone().addScaledVector(side, wide), 0], [root.clone().addScaledVector(side, -wide), 0], [end, 1]] as const) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); c.copy(dark).multiplyScalar(0.45 + 0.55 * inner * (0.4 + up)).lerp(t ? (flower ? BLOOM : tip) : mid, t ? 0.85 : 0.35 * inner); col.push(c.r, c.g, c.b); }
+    const inner = Math.min(1, r / 0.46), flower = bloom > 0 && random() < (body ? bloom * (0.35 + 1.3 * smoothstep(-0.3, 0.6, Math.sin(d.x * 5 + 2) * Math.sin(d.z * 6 + d.y * 4))) * (0.3 + up) : bloom) && inner > (body ? 0.7 : 0.75);
+    for (const [p, t] of [[root.clone().addScaledVector(side, wide), 0], [root.clone().addScaledVector(side, -wide), 0], [end, 1]] as const) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); c.copy(dark).multiplyScalar(0.45 + 0.55 * inner * (0.4 + up)).lerp(t ? (flower ? BLOOM : tip) : mid, t ? 0.85 : 0.35 * inner); if (flower && body) c.lerp(BLOOM, t ? 0.7 : 0.55); col.push(c.r, c.g, c.b); }
   }
   for (let i = 0; i < 9; i++) { const a = random() * 6.283, x = Math.cos(a) * 0.26, z = Math.sin(a) * 0.26, s = 0.009; pos.push(-z * s * 4, 0, x * s * 4, z * s * 4, 0, -x * s * 4, x, 0.36 * tall, z); nor.push(x, 0.5, z, x, 0.5, z, x, 0.5, z); for (let k = 0; k < 3; k++) col.push(wood.r * 0.6, wood.g * 0.6, wood.b * 0.6); }
+  // Gorse is too dense to see through: a lumpy dark body, more finely cut the nearer it is seen, inside a thick coat of sprigs.
+  if (body) {
+    const g = new IcosahedronGeometry(1, Math.floor(body)), p = g.attributes.position as BufferAttribute, at = new Vector3(), n = new Vector3(), lump = (v: Vector3) => 0.34 * (1 + 0.13 * Math.sin(v.x * 7 + v.z * 3) + 0.11 * Math.sin(v.z * 8 - v.y * 5) + 0.22 * Math.sin(Math.atan2(v.z, v.x) * 3 + 1) * (1 - Math.abs(v.y)));
+    for (let i = 0; i < p.count; i++) {
+      at.fromBufferAttribute(p, i); if (at.y < -0.25) at.y = -0.25; n.copy(at).setY(at.y + 0.35).normalize(); const r = lump(at);
+      pos.push(at.x * r, Math.max(0, at.y * r * 1.35 * tall + 0.05), at.z * r); nor.push(n.x, n.y, n.z);
+      c.copy(dark).lerp(mid, 0.3 * Math.max(0, at.y)).multiplyScalar(0.5 + 0.4 * Math.max(0, at.y)); col.push(c.r, c.g, c.b);
+    }
+  }
   return build(pos, nor, col);
 }
 /** Grama and dropseed: a fistful of fine dry stems. */

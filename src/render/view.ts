@@ -23,7 +23,7 @@ export interface View {
   /** Draws anything that has a picture of its own to make before the scene. */
   before: ((r: Painter) => void) | null;
   /** Double vision, from 0 for none to 1. */
-  set double(k: number); set grid(v: number);
+  set double(k: number); set painted(metres: number); set grid(v: number);
   /** Adds something that moves. `size` is the width in metres its shadow map covers, centred `lift` above its origin. */
   addActor(o: Object3D, size: number, lift: number): void;
   /** Gets something that joins the scene later ready to be drawn. Where that takes more than a moment, what comes back settles when it is. */

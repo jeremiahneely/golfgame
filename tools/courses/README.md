@@ -155,4 +155,4 @@ Use `course.height(x, z)` for the ground. Give anything solid a matching `hidden
 `grade_greens=True` in `COURSE` runs `tools/grade_greens.py` after the build. Some Bandon lidar was flown before the course was built. Greens there take the heights of a 2014 survey where it reaches them, and only a green that is still raw dune (over 11% on average) is eased. Steep greens that a survey flown after opening confirms, such as those of the Bad Little Nine, are real: leave them.
 
 ## Look
-`look` also takes `tint` (multipliers for the colour of mown and long grass), `heather` (purple drifts in the rough) and `basalt` (black volcanic rock).
+`look` also takes `tint` (multipliers for the colour of mown and long grass), `heather` (purple drifts in the rough), `gorse` (flowering gorse where the survey found shrubs beside the holes of a wooded course) and `basalt` (black volcanic rock).
