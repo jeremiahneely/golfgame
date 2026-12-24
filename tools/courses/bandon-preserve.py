@@ -97,9 +97,9 @@ COURSE=dict(
     extent=EXTENT,cell=1.7,rings=124,sea=resort.SEA,level_tees=True,strict=True, min_tree=3.7,max_tree=34,
     clear_paths=True,path_kind='dirt',lots=True,
     bounds=M['bounds'],add=M['add'],drop=M['drop'],practice=M['practice'],buildings=[STARTER],
-    species=[['cypress-c','cypress-a'],['monterey-b','monterey-a','pine-a']],treeSets=['trees','trees-cypress'],
-    look=dict(region='dunes',fescue=True,surf=(-708,950,-308,-790),sand='#dfd0b4',
-              native=False,reeds=False,birds=True,farTrees=['monterey-a','monterey-b','pine-a']),
+    species=[['cypress-c', 'pine-b'], ['pine-a', 'pine-b', 'pine-a', 'monterey-b']],treeSets=['trees','trees-cypress'],
+    look=dict(region='dunes',fescue=True, tint=dict(mown=[.8, .97, .78], rough=[.95, .98, .95]), leaf=[.66, .72, .66],surf=(-708,950,-308,-790),sand='#dfd0b4',
+              native=False,reeds=False,birds=True,farTrees=['pine-a', 'pine-b', 'monterey-b']),
     teeNames=['Back','Front'],stimp=10,windFrom=340,
     credits='Elevation and surface: DOGAMI Lidar Data Viewer, 3-foot Oregon mosaics. Course outlines and routes: © OpenStreetMap contributors (ODbL). Shared practice outlines: USGS US Topo. Horizon: Terrain Tiles, AWS.',
 )

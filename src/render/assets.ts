@@ -29,7 +29,9 @@ export interface Shared {
 /** `trees` lines up with TREE_SPECS; species this course does not use are left out. */
 export interface Assets extends Shared { course: CourseAsset; trees: (TreeModel | undefined)[];
   /** Slope and shade of a rock face, seen whole and close to, for courses on a rocky coast. */
-  rock?: { broad: Texture; close: Texture } }
+  rock?: { broad: Texture; close: Texture };
+  /** Sprays and massed shoots of gorse, for American dunes. */
+  gorse?: Texture }
 
 const url = (name: string) => `./assets/${name}`;
 
@@ -141,19 +143,20 @@ function part(bin: ArrayBuffer, m: PartMeta): BufferGeometry {
 }
 
 /** One course and the trees that grow on it. */
-export async function loadCourse(id: string, progress: Progress): Promise<Pick<Assets, 'course' | 'trees' | 'rock'> & { sky?: Texture }> {
+export async function loadCourse(id: string, progress: Progress): Promise<Pick<Assets, 'course' | 'trees' | 'rock' | 'gorse'> & { sky?: Texture }> {
   const track = tracker(progress), texture = textures(track), pictures = new Map<string, Promise<Texture>>();
   const picture = (name: string) => { let p = pictures.get(name); if (!p) pictures.set(name, p = texture(`${name}.webp`, true, false)); return p; };
   const [data, bin] = await Promise.all([track(get(`${id}.json`).then((r) => r.json() as Promise<CourseData>)), track(binary(id))]);
   const sky = data.look?.balloons ? texture(lightOf(data).sky, false, false) : undefined;
   const rock = data.look?.shore ? { broad: texture('rock-broad.webp', false), close: texture('rock-close.webp', false) } : undefined;
+  const gorse = data.shrubs?.length && data.look?.region === 'dunes' ? texture('gorse.webp', true, false) : undefined;
   const trees: (TreeModel | undefined)[] = TREE_SPECS.map(() => undefined);
   await Promise.all((data.treeSets ?? ['trees']).map(async (set) => {
     const [list, models] = await Promise.all([track(get(`${set}.json`).then((r) => r.json() as Promise<TreeMeta[]>)), track(binary(set))]);
     await Promise.all(list.map(async (t) => {
       const i = TREE_SPECS.findIndex((s) => s.id === t.id); if (i < 0) throw new Error(`No tree called ${t.id} in treeSpecs.ts`);
-      trees[i] = { id: t.id, kind: t.kind, trunk: t.trunk ?? (t.kind === 'pine' ? 'pine' : 'oak'), leaf: t.leaf ? await picture(t.leaf) : undefined, tint: t.tint, barkTint: t.barkTint, skin: t.skin ? await picture(t.skin) : undefined, height: t.height, bark: part(models, t.bark), leaves: foliage(models, t) };
+      trees[i] = { id: t.id, kind: t.kind, trunk: t.trunk ?? (t.kind === 'pine' ? 'pine' : 'oak'), leaf: t.leaf ? await picture(t.leaf) : undefined, tint: data.look?.leaf && t.tint ? t.tint.map((v, k) => v * data.look!.leaf![k]) as [number, number, number] : t.tint, barkTint: t.barkTint, skin: t.skin ? await picture(t.skin) : undefined, height: t.height, bark: part(models, t.bark), leaves: foliage(models, t) };
     }));
   }));
-  return { course: parseCourse(data, bin), trees, sky: await sky, rock: rock && { broad: await rock.broad, close: await rock.close } };
+  return { course: parseCourse(data, bin), trees, sky: await sky, gorse: await gorse, rock: rock && { broad: await rock.broad, close: await rock.close } };
 }

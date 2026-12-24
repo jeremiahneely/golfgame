@@ -38,7 +38,7 @@ fn sow(cell: vec2f, gap: f32, ring: vec4f, eye: vec3f, look: mat4x4f, focus: vec
   if (t.prairie > 0.3) {
     // Tall grass needs far fewer tufts than lawn, and they part round whoever stands in them, under the eye, and where they would hide the golfer.
     if (h3 > ring.w) { return none; }
-    deep = t.deep; len = deep * (0.55 + 0.75 * n3.r) * (0.8 + 0.45 * h) * (1.0 - 0.75 * flags.x * smoothstep(0.72, 0.95, deep));
+    deep = t.deep; len = deep * (0.55 + 0.75 * n3.r) * (0.8 + 0.45 * h) * (1.0 - flags.x * mix(0.75 * smoothstep(0.72, 0.95, deep), 0.5 * smoothstep(0.8, 1.05, deep), flags.y));
     for (var i = 0; i < 3; i++) { let body = select(select(b2, b1, i == 1), b0, i == 0); let r = p - body.xy; let l = length(r); let s = 1.0 - smoothstep(body.z * 0.55, body.z, l); push += r / max(l, 0.05) * s * 0.55; len *= 1.0 - 0.8 * s; }
     len *= 1.0 - 0.9 * (1.0 - smoothstep(0.8, 2.2, d)); let way = focus.xz - eye.xz; let along = clamp(dot(-off, way) / max(dot(way, way), 0.01), 0.0, 1.0); let side = length(-off - way * along);
     len = mix(min(len, max(0.1, mix(eye.y, focus.y, along) - y - 0.3)), len, smoothstep(0.7, 1.7, side)); len *= smoothstep(ring.y, ring.y * 0.72, d) * step(100.0, ring.y) + step(ring.y, 100.0);
@@ -68,7 +68,7 @@ fn blade(root: vec4f, tone: vec4f, state: vec4f, blade: vec4f, kind: vec2f, eye:
   let bend = mix(0.05 + 0.10 * wind.z * blow * 2.0, wind.z * (0.18 + 1.15 * smoothstep(0.3, 0.8, blow)), tall) + sin(time * (2.1 + seed) + root.x * 0.9 + root.z * 0.7 + seed * 6.0) * (0.025 + 0.06 * wind.z);
   let lean = mix(0.35 + 0.8 * seed, mix(0.16 + 0.5 * seed, 0.10, stem), tall); let sweep = (dir * lean * mix(u, curve, 0.65) + state.xy * curve + wind.xy * bend * curve) * len;
   let across = normalize(mix(vec2f(-dir.y, dir.x), vec2f(-toEye.y, toEye.x) / max(d, 0.01), 0.6) + 1e-4);
-  var thick = width * (0.65 + 0.7 * seed) * (1.0 + d * 0.012) * mix(1.0 - 0.75 * curve, mix(1.0 - 0.55 * u, select(0.4, 1.5, u > 0.8), stem), tall) * mix(1.0, 1.25, tall) * mix(1.0, 0.72, state.w); 
+  var thick = width * (0.65 + 0.7 * seed) * (1.0 + d * 0.012) * mix(1.0 - 0.75 * curve, mix(1.0 - 0.55 * u, select(0.4, 1.5, u > 0.8), stem), tall) * mix(1.0, select(1.25, 1.7, width < 0.004), tall) * mix(1.0, 0.72, state.w); 
   let foot = root.xz + dir * kind.y * spread * mix(1.0, 2.2, tall); let drop = 1.0 - 0.18 * u * min(1.0, lean + length(state.xy)) - 0.3 * bend * bend * u;
   let at = vec3f(foot.x + across.x * blade.x * thick + sweep.x, root.y - 0.004 - 0.02 * tall + len * u * drop, foot.y + across.y * blade.x * thick + sweep.y);
   // A blade is folded along its middle, so its two halves catch the light differently.
@@ -146,8 +146,8 @@ export class GpuGrass {
 
   constructor(private readonly renderer: WebGPURenderer, private readonly course: Course, private readonly uniforms: GroundUniforms, readonly nodes: GroundNodes, density: number) {
     const k = Math.sqrt(0.8 / density), far = density > 0.6 ? 55 : density > 0.35 ? 36 : 22; this.reach = far;
-    const belts: Belt[] = [{ from: 0, to: 7.5, gap: 0.048 * k, blades: 4, rows: 3, width: 0.0021 * k, tall: 0.11 }, { from: 7.5, to: 20, gap: 0.115 * k, blades: 6, rows: 2, width: 0.0075 * k, tall: 0.3 }, { from: 20, to: far, gap: 0.27 * k, blades: 7, rows: 2, width: 0.024 * k, tall: 0.7 }];
-    if (course.prairie) belts.push({ from: far, to: far * 2.9, gap: 0.8 * k, blades: 8, rows: 2, width: 0.075 * k, tall: 1 }); (uniforms.uGust.value as Vector4).w = course.prairie ? far * 2.9 : far;
+    const belts: Belt[] = [{ from: 0, to: 7.5, gap: 0.048 * k, blades: 4, rows: 3, width: 0.0021 * k, tall: density > 0.35 ? 0.2 : 0.15 }, { from: 7.5, to: 20, gap: 0.115 * k, blades: 6, rows: 2, width: 0.0075 * k, tall: 0.38 }, { from: 20, to: far, gap: 0.27 * k, blades: 7, rows: 2, width: 0.024 * k, tall: 0.7 }];
+    if (course.prairie) belts.push({ from: far, to: far * 2.9, gap: 0.8 * k, blades: 16, rows: 2, width: 0.032 * k, tall: 1 }); (uniforms.uGust.value as Vector4).w = course.prairie ? far * 2.9 : far;
     this.rings = belts.map((b) => new Ring(b, this)); for (const r of this.rings) this.group.add(r.mesh);
   }
   update(camera: PerspectiveCamera, time: number, dt: number, wind: { windX: number; windZ: number }, bodies: readonly Body[], focus: Vector3): void {
