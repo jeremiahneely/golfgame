@@ -95,7 +95,7 @@ COURSE = dict(
     practice=dict(range=dict(tee=(-151, -289), toward=(-151, -590), width=44, flags=[(100, -14), (150, 12), (200, -8), (250, 10)]), putting=[(-140, -255), (-154, -93)], chipping=[(-213, -309)]),
     species=[['elm-a', 'elm-b', 'hardwood-a', 'hardwood-b'], ['juniper-a', 'juniper-b'], ['cottonwood', 'elm-a', 'hardwood-a'], ['elm-b', 'hardwood-b']],
     treeSets=['trees', 'trees-georgia', 'trees-juniper'], min_tree=3, clear={15: 1.5}, max_tree=27, clear_paths=True, level_tees=False, level_ponds=False,
-    look=dict(stars=3, flag='#17181a', checks=True, region='woods', native=False, birds=True, sand='#dcc7a0', tint=dict(mown=(1.07, 1.0, .9), rough=(1.13, 1.0, .86)), farTrees=['elm-a', 'elm-b', 'cottonwood']),
+    look=dict(stars=3.5, flag='#17181a', checks=True, region='woods', native=False, birds=True, sand='#dcc7a0', tint=dict(mown=(1.07, 1.0, .9), rough=(1.13, 1.0, .86)), farTrees=['elm-a', 'elm-b', 'cottonwood']),
     teeNames=['Black', 'Blue', 'White', 'Green'], stimp=9.5, windFrom=180,
     credits='Ground, trees and every roofline: USGS 3DEP lidar, Oklahoma, 2016. Greens, tees, bunkers, fences, pools and streets: traced from USDA NAIP aerial photographs, 2021. Cart paths, some fairways and lakes: © OpenStreetMap contributors, Overture Maps Foundation. Horizon: Terrain Tiles, AWS.',
 )
