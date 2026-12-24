@@ -35,13 +35,16 @@ export class Home implements Solid {
   readonly kind = 'roof';
   readonly minX: number; readonly maxX: number; readonly minZ: number; readonly maxZ: number;
   readonly blocks: Block[];
+  /** Roofs over a patio, on posts. Nothing stands under them, but a ball can come down on top. */
+  readonly cover: Block[];
   constructor(readonly data: HomeData) {
-    this.blocks = data.blocks.map((b) => new Block(b));
-    const all = this.blocks.flatMap((b) => [b.out(b.u0, b.v0), b.out(b.u1, b.v0), b.out(b.u1, b.v1), b.out(b.u0, b.v1)]), xs = all.map((p) => p[0]), zs = all.map((p) => p[1]);
+    this.blocks = data.blocks.map((b) => new Block(b)); this.cover = (data.cover ?? []).map((b) => new Block(b));
+    const all = [...this.blocks, ...this.cover].flatMap((b) => [b.out(b.u0, b.v0), b.out(b.u1, b.v0), b.out(b.u1, b.v1), b.out(b.u0, b.v1)]), xs = all.map((p) => p[0]), zs = all.map((p) => p[1]);
     this.minX = Math.min(...xs); this.maxX = Math.max(...xs); this.minZ = Math.min(...zs); this.maxZ = Math.max(...zs);
   }
   top(x: number, z: number): number | null {
     let top = -Infinity; for (const b of this.blocks) { const u = b.u(x, z), v = b.v(x, z); if (b.inside(u, v) >= 0) top = Math.max(top, b.roof(u, v)); }
+    for (const b of this.cover) { const u = b.u(x, z), v = b.v(x, z); if (b.inside(u, v) >= -EAVES) top = Math.max(top, b.roof(u, v)); }
     return top === -Infinity ? null : this.data.base + top;
   }
   under(): number { return Infinity; }

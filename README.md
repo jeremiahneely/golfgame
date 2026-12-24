@@ -105,6 +105,14 @@ Every clubhouse has a door you can walk through, and the courses with a halfway 
 
 Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge, and the university names the Lobo Grill at UNM Championship. The city says Ladera's clubhouse has a cantina with a patio, LaFortune names its LaFortune Grill, and listings say South Lakes has a restaurant. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
 
+### The homeowner
+
+One hole of one course has a neighbour who has had enough: `YARDS` in `src/people/neighbour.ts` says which, with the plot, the way out for the car and where the eye stands. A ball that comes down on that plot, or on the house, brings a blue Subaru Outback through the gardens, through the fence and onto the course, where it runs the player over, on foot or in a cart. That injures but never ends a round. It happens once a round, and only alone: not with friends, in a tournament or while practising. Whoever drives it is made up, and nothing in the menus mentions it.
+
+- **What it does** is in `src/people/neighbour.ts`, which draws nothing. It waits, on the horn, while a menu is up or a ball is in the air.
+- **What it looks like** is in `src/actors/outback.ts`: plain vertex-coloured shapes in seven draw calls, parked in the drive until it is needed. `src/game/driveway.ts` puts it on the course, and `breach` in `src/render/buildings.ts` leaves the gap in the fence.
+- **The garden** has a pool, a covered patio (`cover` on a house) and a grill (`grill`).
+
 ### The drinks cart
 
 A cart with a bar on the back comes round about every third hole, and sooner for somebody who is hungry. The food button (`B`) and the pause menu call it at any time, so there is always something to eat. It stops beside the ball, or beside the golfer when they are on foot, and sells the best of what the course's own bars do at the same prices. Turning other golfers off stops it calling by itself, but it still comes when asked. Women and men take turns at the wheel.

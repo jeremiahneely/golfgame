@@ -48,7 +48,7 @@ export class Sound {
         out.push(b);
       }
     }
-    for (const name of ['skid-road', 'skid-dirt', 'skid-grass', 'rustle', 'scrape']) { const l = index.loops[name]; if (l) packed.push(c.decodeAudioData(data.slice(l[0], l[0] + l[1])).then((sound) => { this.slides.set(name, { sound, seconds: l[2] }); })); }
+    for (const name of ['skid-road', 'skid-dirt', 'skid-grass', 'rustle', 'scrape', 'motor']) { const l = index.loops[name]; if (l) packed.push(c.decodeAudioData(data.slice(l[0], l[0] + l[1])).then((sound) => { this.slides.set(name, { sound, seconds: l[2], from: l[3] ?? 0.1 }); })); }
     await Promise.all(packed);
     const decode = ([offset, bytes]: Loop) => c.decodeAudioData(data.slice(offset, offset + bytes));
     const start = async (name: string, g: AudioNode) => {
@@ -170,6 +170,12 @@ export class Sound {
   private reach(at: { x: number; z: number }, clear: number): number { const d = Math.hypot(at.x - this.ear.x, at.z - this.ear.z); return (1 + (d / 9) ** 1.25) / (1 + (d / clear) ** 1.6); }
   /** A piece of it landing. */
   scrap(at: { x: number; z: number }): void { this.play('metal', { gain: 0.8, rate: 0.75 + Math.random() * 0.5, at }); this.play('thud', { gain: 0.8, rate: 1.1 + Math.random() * 0.3, at }); }
+  /** Somebody else's car, heard from further off than a cart. Call it every frame. */
+  motorcar(speed: number, at: { x: number; z: number }): void { const far = this.reach(at, 45), v = Math.abs(speed), gear = v < 7 ? v / 7 : v < 13 ? (v - 4) / 9 : (v - 7) / 13; this.drag('motor', (0.5 + 0.045 * v) * far, 0.42 + 0.62 * gear, at); if (v > 5) this.drag('skid-dirt', 0.022 * v * far, 0.7 + v * 0.012, at); }
+  /** A garden fence giving way. */
+  splinter(at: { x: number; z: number }): void { const far = this.reach(at, 60); this.play('trunk', { gain: 1.8 * far, rate: 0.8, at }); this.play('smash', { gain: 0.8 * far, rate: 0.9, at }); this.play('rubble', { gain: 0.8 * far, delay: 0.15, rate: 1.3, at }); }
+  /** A car's horn, held down. */
+  blare(at: { x: number; z: number }): void { const far = this.reach(at, 50); this.play('horn', { gain: 1.3 * far, rate: 0.82, at }); this.play('horn', { gain: 1.1 * far, rate: 0.82, delay: 0.42, at }); }
   honk(at: { x: number; z: number }): void { this.play('horn', { gain: 1.1, delay: 0.55, at }); }
   /** Someone who has had enough, from 0 to 2. */
   shout(cross: number, at: { x: number; z: number }, voice: number): void { this.play(cross ? 'rant' : 'hey', { gain: 1.4 + cross * 0.4, rate: voice * (0.98 + Math.random() * 0.05), delay: cross ? 0.9 : 0.4, at }); }
@@ -199,13 +205,13 @@ export class Sound {
     const c = this.ctx, loop = this.slides.get(name); if (!c || !loop || c.state !== 'running' || gain < 0.02) return;
     let d = this.dragging.get(name); const t = c.currentTime;
     if (!d) {
-      const s = c.createBufferSource(), g = c.createGain(); s.buffer = loop.sound; s.loop = true; s.loopStart = 0.1; s.loopEnd = 0.1 + loop.seconds; g.gain.value = 0; s.connect(g).connect(this.master);
-      d = { s, g }; this.dragging.set(name, d); s.onended = () => { this.dragging.delete(name); }; s.start(t, 0.1 + Math.random() * loop.seconds);
+      const s = c.createBufferSource(), g = c.createGain(); s.buffer = loop.sound; s.loop = true; s.loopStart = loop.from; s.loopEnd = loop.from + loop.seconds; g.gain.value = 0; s.connect(g).connect(this.master);
+      d = { s, g }; this.dragging.set(name, d); s.onended = () => { this.dragging.delete(name); }; s.start(t, loop.from + Math.random() * loop.seconds);
     }
     d.s.playbackRate.setTargetAtTime(rate, t, 0.05); d.g.gain.cancelScheduledValues(t);
     d.g.gain.setTargetAtTime(gain / (1 + (Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 9) ** 1.25), t, 0.04); d.g.gain.setTargetAtTime(0, t + 0.15, 0.07); d.s.stop(t + 0.7);
   }
-  private readonly slides = new Map<string, { sound: AudioBuffer; seconds: number }>();
+  private readonly slides = new Map<string, { sound: AudioBuffer; seconds: number; from: number }>();
   private readonly dragging = new Map<string, { s: AudioBufferSourceNode; g: GainNode }>();
   /** Tyres that have had enough, from 0 to 1: rubber squeals on a path, and tears at grass or dirt anywhere else. Call it every frame. */
   skid(k: number, on: SurfaceId, at: { x: number; z: number }): void {

@@ -44,6 +44,8 @@ export interface HomeData {
   base: number; blocks: HomeBlock[]; wall: string; roof: string; trim: string; kind?: 'shed' | 'clubhouse';
   /** A point on the wall that has each: garage doors, the front door, and glass doors to the garden. */
   garage?: Point[]; door?: Point; glass?: Point[];
+  /** Roofs on posts over a patio, and a grill at x, z, facing `turn` radians round from +z toward +x. */
+  cover?: HomeBlock[]; grill?: [number, number, number];
 }
 /** One mini golf hole. Heights are in the frame, distances run from the tee straight toward the cup. */
 export interface MiniHoleData {
