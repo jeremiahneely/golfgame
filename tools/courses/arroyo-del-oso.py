@@ -55,6 +55,7 @@ COURSE = dict(
                [(87, 281), (88, 273), (93, 267), (99, 264), (104, 267), (106, 274), (104, 282), (99, 286), (91, 286)]]),
     practice=dict(range=dict(tee=(49.4, 263.7), toward=(-195.1, 220.2), width=70, flags=[(75, -14), (100, 12), (150, -20), (200, 14), (250, -6)]), putting=[(17.3, 381.1)], chipping=[(96.1, 242.5), (97, 276)]),
     drop=dict(building=[(144.9, 194.0)]),                         # mapped on the dam's bare concrete spillway
+    look=dict(stars=3.5),
     credits='Elevation and trees: USGS 3DEP. Course outlines, buildings and roads: © OpenStreetMap contributors, Overture Maps Foundation. Turf: Copernicus Sentinel-2 and a USGS aerial photograph. Horizon: Terrain Tiles, AWS.',
 )
 

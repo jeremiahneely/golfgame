@@ -70,7 +70,7 @@ export function createCliffs(course: Course, assets: Assets, uniforms: GroundUni
     for (let n = start; n < index.length; n++) list.push(index[n]);
   }
   boulders(course, sea, turf, pos, tone, (x, z, list) => { const key = Math.floor((x - x0) / BLOCK) * 4096 + Math.floor((z - z0) / BLOCK), to = blocks.get(key); if (to) for (const n of list) to.push(n); else blocks.set(key, list); });
-  const normal = normals(pos, [...blocks.values()]), material = rockMaterial(assets, uniforms, sea, course.data.look?.bareCoast === true), shade = new MeshDepthMaterial();
+  const normal = normals(pos, [...blocks.values()]), material = rockMaterial(assets, uniforms, sea, course.data.look?.bareCoast ? 1 : course.data.look?.basalt ? -1 : 0), shade = new MeshDepthMaterial();
   // What casts the shadow lies a little inside what is seen, or rock that the sun only grazes would be flecked with its own shade.
   shade.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed -= normal * 0.18;'); };
   for (const list of blocks.values()) {
@@ -129,10 +129,10 @@ function sphere(detail: number): { points: number[]; index: number[] } {
 }
 
 /** Dark shale and granite below, ochre soil and rotten rock above, scrub over the brow, and weed and wet at the foot. */
-function rockMaterial({ rock, tex }: Assets, ground: GroundUniforms, sea: number, bareCoast: boolean): MeshStandardMaterial {
+function rockMaterial({ rock, tex }: Assets, ground: GroundUniforms, sea: number, bareCoast: number): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 1, metalness: 0 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uBroad: { value: rock!.broad }, uClose: { value: rock!.close }, uTurf: { value: tex.rough }, uNoise: ground.uNoise, uSea: { value: sea }, uBareCoast: { value: bareCoast ? 1 : 0 } });
+    Object.assign(s.uniforms, { uBroad: { value: rock!.broad }, uClose: { value: rock!.close }, uTurf: { value: tex.rough }, uNoise: ground.uNoise, uSea: { value: sea }, uBareCoast: { value: bareCoast } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 tone; varying vec3 vRock, vOut; varying vec2 vTone;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = position; vOut = normal; vTone = tone.xy;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
@@ -163,8 +163,10 @@ hold = max(hold, smoothstep(0.93, 1.0, brow) * smoothstep(1.8, 3.0, over));
 vec3 leaf = mix(mix(tint(70., 76., 44.), tint(116., 112., 70.), n3.b), mix(tint(150., 132., 84.), tint(186., 166., 112.), n3.g), smoothstep(0.42, 0.62, n2.r * 0.6 + n3.r * 0.4)) * (0.55 + 0.6 * near_.w);
 if (hold > 0.0) leaf *= 2.0 * mix(texture2D(uTurf, q / 1.3).g, texture2D(uTurf, q.yx / 3.7).g, 0.4);
 // Exposed glacial rock is cooler grey, with low lichen instead of sheets of dry turf.
-c = mix(c, mix(tint(54., 58., 58.), tint(140., 144., 138.), smoothstep(0.15, 0.82, shade * 0.75 + n2.g * 0.25)), uBareCoast * 0.82);
-hold *= mix(1.0, 0.16, uBareCoast);
+c = mix(c, mix(tint(54., 58., 58.), tint(140., 144., 138.), smoothstep(0.15, 0.82, shade * 0.75 + n2.g * 0.25)), max(uBareCoast, 0.0) * 0.82);
+// Volcanic rock is near black, with moss rather than straw on its ledges.
+float basalt = max(-uBareCoast, 0.0); c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.42, 0.45, 0.48), basalt * 0.9); leaf *= mix(vec3(1.0), vec3(0.5, 0.66, 0.5), basalt);
+hold *= mix(1.0, 0.16, max(uBareCoast, 0.0));
 c = mix(c, leaf, hold);
 // The tide keeps the foot black and wet, with weed on the ledges.
 float wet = smoothstep(1.7, 0.4, over + (n3.a - 0.5) * 1.1), weed = wet * smoothstep(0.4, 0.62, n3.r) * smoothstep(0.35, 0.8, up);

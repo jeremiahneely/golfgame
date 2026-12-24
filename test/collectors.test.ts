@@ -14,7 +14,8 @@ describe.each(COURSES)('ball collectors at %s', (id) => {
   it('drive wherever there is a range, one on each side', () => { expect(routes.length).toBe(line ? 2 : 0); });
   it.runIf(line)('have a long clear route in front of the tee', () => {
     for (const r of routes) {
-      expect(r.length).toBeGreaterThan(250);
+      // A short range only has room for a short lap.
+      expect(r.length).toBeGreaterThan(Math.min(250, line!.reach * 2));
       for (let s = 0; s < r.length; s += 0.5) {
         const p = r.at(s), out = (p.x - line!.x) * line!.fx + (p.z - line!.z) * line!.fz;
         expect(drivable(course, p.x, p.z, 1.6), `${s.toFixed(1)} m round`).toBe(true); expect(out).toBeGreaterThan(44); expect(out).toBeLessThan(line!.reach);

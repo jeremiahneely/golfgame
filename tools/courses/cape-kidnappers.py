@@ -330,7 +330,7 @@ data=dict(id='cape-kidnappers',name='Cape Kidnappers',place='Hawke’s Bay, New 
     practice=practice,trees=tree,town=[],teeNames=['Blue','White','Green','Red','Yellow'],stimp=11,windFrom=55,
     species=[['magnolia','elm-a','elm-b'],['juniper-a','juniper-b','juniper-c'],['monterey-a','monterey-b']],
     treeSets=['trees','trees-georgia','trees-juniper','trees-cypress'],
-    look=dict(region='links',shore=True,fescue=True,revetted=False,native=True,reeds=False,sand='#d7c5a7',flag='#fbf8eb',stick='#f4f0df',birds=True,farTrees=['elm-a','elm-b','monterey-a']),
+    look=dict(tint=dict(mown=[0.68,0.95,0.62]),region='links',shore=True,fescue=True,revetted=False,native=True,reeds=False,sand='#d7c5a7',flag='#fbf8eb',stick='#f4f0df',birds=True,farTrees=['elm-a','elm-b','monterey-a']),
     credits='Terrain and canopy: Toitū Te Whenua Land Information New Zealand, national DEM and DSM 1m, NZVD2016 (CC BY 4.0). 2025–26 Hawke’s Bay 20cm orthophotos: Hawke’s Bay Regional Council, produced by Woolpert and hosted by LINZ (CC BY 4.0); used for verified geometry and cover. Course mapping: © OpenStreetMap contributors (ODbL). Scorecard: Rosewood 2024 fact sheet, GolfTraxx and Golfify. Regional horizon: Terrain Tiles on AWS.',
 )
 out=ROOT/'public/assets';out.mkdir(exist_ok=True,parents=True)

@@ -492,6 +492,9 @@ if 'aerial' in COURSE:
 if 'turf' in added:  # hand-drawn turf wins over the satellite
     lawn = shapely.union_all(added['turf']); cover = np.where(shapely.contains_xy(lawn, kx, kz), np.maximum(cover, .9), np.minimum(cover, .1))
 
+if 'grass' in added:
+    cover = np.where(shapely.contains_xy(shapely.union_all(added['grass']), kx, kz), np.maximum(cover, .9), cover)
+
 # ---------------------------------------------------------------- buildings
 def outline(p): return [[round(a, 2), round(b, 2)] for a, b in list(shapely.geometry.polygon.orient(p.simplify(.4)).exterior.coords)[:-1]]
 
@@ -609,3 +612,5 @@ print('base', base, 'heading', heading, {k: len(v) for k, v in shapes.items()}, 
 print('trees', len(trees), 'by kind', np.unique([t[4] for t in trees], return_counts=True), 'heights', np.percentile([t[2] for t in trees], [5, 50, 95]))
 print('buildings', len(buildings), {k: sum(b['roof'] == k for b in buildings) for k in ('flat', 'hip')}, 'unmapped', [(b['outline'][0], b['ridge']) for b in buildings if b['kind'] == 'shed'], 'town', len(town), 'paths', len(paths), 'decks', len(decks))
 print('heights', heights.min(), heights.max(), 'horizon', far.min(), far.max(), 'cover', np.percentile(cover, [5, 50, 95]))
+if COURSE.get('grade_greens'):
+    sys.path.insert(0, str(ROOT / 'tools')); import grade_greens; grade_greens.apply(ID)
