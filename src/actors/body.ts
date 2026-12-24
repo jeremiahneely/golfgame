@@ -74,7 +74,9 @@ function coarse(g: BufferGeometry, cell = 0.022): BufferGeometry {
   const known = COARSE.get(g); if (known) return known;
   const p = g.attributes.position, seen = new Map<string, number>(), to = Array.from({ length: p.count }, (_, i) => { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v / cell)).join(); if (!seen.has(k)) seen.set(k, i); return seen.get(k)!; });
   const index: number[] = [], from = g.index!.array; for (let i = 0; i < from.length; i += 3) { const a = to[from[i]], b = to[from[i + 1]], c = to[from[i + 2]]; if (a !== b && b !== c && c !== a) index.push(a, b, c); }
-  const out = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a); out.setIndex(index); COARSE.set(g, out); return out;
+  const out = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a); out.setIndex(index);
+  // The eyelid's movement comes along unused, because a shape without it would need a shader of its own.
+  out.morphAttributes = g.morphAttributes; out.morphTargetsRelative = g.morphTargetsRelative; COARSE.set(g, out); return out;
 }
 /** Colours of a golfer's clothes, for anyone who is not the player. */
 export interface Wear { shirt: number; cap: number; trousers: number; collar: number }

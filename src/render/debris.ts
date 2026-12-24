@@ -38,7 +38,8 @@ export class Debris {
     }), PUFFS);
     port(this.cloud.material as ShaderMaterial, 'puffs'); this.cloud.frustumCulled = false; this.cloud.instanceMatrix.setUsage(DynamicDrawUsage); this.cloud.count = 0; this.cloud.renderOrder = 4;
     for (const m of [this.mesh, this.cloud]) m.layers.set(1);
-    this.group.add(this.mesh, this.cloud);
+    // Never shown. It lets the renderer get ready for a divot before the first one flies.
+    const sod = new Mesh(this.sodShape, this.sodSkin); sod.visible = false; this.group.add(this.mesh, this.cloud, sod);
   }
 
   /** Throws `n` grains from a spot along `dx, dz`, at `speed`, rising by `up` and spreading by `spread`. */

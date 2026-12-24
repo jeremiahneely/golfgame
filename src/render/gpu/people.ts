@@ -426,9 +426,10 @@ makers({
     const d = data as unknown as { beard?: number; stubble?: Color; under?: number; woman?: number }, m = like() as Made;
     m.setupLightingModel = () => new SkinLight();
     if (d.beard !== undefined) {
-      const woman = float(d.woman!);
-      reshape(m, (p) => FACE_SHAPE({ position: p, under: float(d.under!), woman }));
-      m.colorNode = vec4(FACE_PAINT({ c0: materialColor.rgb, face: varying(positionGeometry, 'vFace'), beard: float(d.beard), woman, stubble: uniform(d.stubble!), own: reference('color', 'color', from as MeshStandardMaterial) }), 1);
+      // Values, not numbers written into the shader, or every new face would need a shader of its own.
+      const woman = uniform(d.woman!);
+      reshape(m, (p) => FACE_SHAPE({ position: p, under: uniform(d.under!), woman }));
+      m.colorNode = vec4(FACE_PAINT({ c0: materialColor.rgb, face: varying(positionGeometry, 'vFace'), beard: uniform(d.beard), woman, stubble: uniform(d.stubble!), own: reference('color', 'color', from as MeshStandardMaterial) }), 1);
     }
     return m;
   },
