@@ -142,6 +142,7 @@ land = some(table('land', 'base', 'land_use', ['class', 'geometry', 'source_tags
 water = some(table('water', 'base', 'water', ['class', 'geometry', 'source_tags'], REACH + 100))
 houses = some(table('houses', 'buildings', 'building', ['geometry', 'height', 'num_floors'], TOWN_RADIUS))
 ways = some(table('ways', 'transportation', 'segment', ['class', 'subclass', 'subtype', 'geometry', 'road_flags'], REACH + 100))
+if COURSE.get('mapped') is False: land, water, ways = [], [], []  # a course traced by hand says it all itself; only buildings come from the map
 extent = shapely.box(EXTENT[0], EXTENT[2], EXTENT[1], EXTENT[3]); window = extent.buffer(-4, join_style='mitre')
 
 # Hand-drawn outlines and corrections. Points are in the frame, or in degrees with lonlat=True.
@@ -338,6 +339,12 @@ if COURSE.get('lone_echoes'):
     high = np.flatnonzero(above > 2); cloud = np.c_[px_[high], pz_[high], above[high]]
     stray = high[~np.isfinite(cKDTree(cloud).query(cloud, k=6, distance_upper_bound=COURSE['lone_echoes'], workers=-1)[0][:, -1])]
     print('stray echoes', len(stray), 'of', len(high)); above[stray] = 0
+# Houses fitted to the survey by hand: their roofs are no trees, and the map's own outlines of them are not wanted.
+def roof_block(b):
+    t, _, u0, u1, v0, v1 = b[:6]; c, s = math.cos(t), math.sin(t); return shapely.Polygon([(u * c - v * s, u * s + v * c) for u, v in ((u0, v0), (u1, v0), (u1, v1), (u0, v1))])
+fitted = shapely.union_all([roof_block(b) for h in COURSE.get('homes', []) for b in h['blocks']] or [shapely.Point(1e6, 1e6)]).buffer(.5); shapely.prepare(fitted)
+if COURSE.get('homes'):
+    low = above < 11; low[low] = shapely.contains_xy(fitted, px_[low], pz_[low]); above[low] = 0
 CELL = .5
 shape = (int((EXTENT[3] - EXTENT[2]) / CELL) + 1, int((EXTENT[1] - EXTENT[0]) / CELL) + 1)
 canopy = np.zeros(shape); ij = (((pz_ - EXTENT[2]) / CELL).astype(int), ((px_ - EXTENT[0]) / CELL).astype(int))
@@ -348,7 +355,7 @@ peaks = (smooth == nd.maximum_filter(smooth, size=9)) & (smooth > min(1.8, COURS
 labels, count = nd.label(peaks)
 crowns = nd.distance_transform_edt(labels == 0, return_indices=True, return_distances=False)
 owner = labels[tuple(crowns)] * (smooth > 1.2)
-roofs = shapely.union_all([p.buffer(1.5) for r in houses for p in rings(r) if p.intersects(window)])
+roofs = shapely.union_all([p.buffer(1.5) for r in houses for p in rings(r) if p.intersects(window)] + [fitted])
 shapely.prepare(roofs)
 def clear_of_drives(x, z, r):
     """Moves a crown that leans over an opening drive back from it, and trims what is left."""
@@ -534,7 +541,7 @@ buildings, town, known = [], [], []
 def mapped_house(r):
     for p in rings(r):
         if p.area >= 12: yield p, r['height'] or (r['num_floors'] or 1) * 3.2 + 1
-found = [(p, h, True) for r in houses for p, h in mapped_house(r)]
+found = [(p, h, True) for r in houses for p, h in mapped_house(r) if not fitted.intersects(p)]
 # Buildings the map lacks: clusters of returns that the survey classed as roof, clear of every mapped footprint.
 m = roof_hit & (all_x > EXTENT[0]) & (all_x < EXTENT[1]) & (all_z > EXTENT[2]) & (all_z < EXTENT[3])
 hits = np.zeros((int(EXTENT[3] - EXTENT[2]) + 2, int(EXTENT[1] - EXTENT[0]) + 2), int); np.add.at(hits, ((all_z[m] - EXTENT[2]).astype(int), (all_x[m] - EXTENT[0]).astype(int)), 1)
@@ -547,7 +554,7 @@ for i in range(1, count + 1):
     if box.geom_type == 'Polygon' and box.area < 2.2 * r.size and not have.contains(spots.centroid): found.append((box.buffer(.3, join_style='mitre'), 4, False))
 for p, h, was_mapped in found:
     if not keep('building', p.convex_hull): continue
-    c = p.centroid; near = p.distance(extent) < 40
+    c = p.centroid; near = p.distance(property_) < COURSE['detail'] if 'detail' in COURSE else p.distance(extent) < 40
     box = p.minimum_rotated_rectangle
     if box.geom_type != 'Polygon': continue
     q = np.array(box.exterior.coords)[:4]; a, b = q[1] - q[0], q[2] - q[1]; la, lb = np.hypot(*a), np.hypot(*b)
@@ -560,7 +567,9 @@ for p, h, was_mapped in found:
         flat = even or ridge - eaves < .9
         buildings.append(dict(outline=outline(p), base=round(base_, 2), eaves=round(ridge if flat else eaves, 2), roof='flat' if flat else 'hip', ridge=round(ridge, 2), kind='house' if was_mapped else 'shed', **({'roofColour': tint} if tint else {})))
     elif box.area >= 40:
-        y = terrain(np.array([e]), np.array([n]), 14)[0] - base
+        on = extent.contains(c); y = (float(ground(np.array([e]), np.array([n]))[0]) if on else terrain(np.array([e]), np.array([n]), 14)[0]) - base
+        if on: h = (measure(p) or (0, 0))[1]
+        if on and h < 2.2: continue
         town.append([round(float(c.x), 1), round(float(c.y), 1), round(float(y), 1), round(float(la), 1), round(float(lb), 1), round(math.atan2(a[1], a[0]), 3), round(float(h), 1)])
 for spot_, coat in COURSE.get('paint', {}).items():
     near_, hit = min((shapely.Polygon(b['outline']).distance(shapely.Point(spot_)), i) for i, b in enumerate(buildings)); assert near_ < 15, ('no building at', spot_)
@@ -597,6 +606,7 @@ data = dict(
      **({'dryRough': loops('dryRough')} if 'dryRough' in added else {}),
     greens=out_shapes('green'), fairways=out_shapes('fairway'), bunkers=out_shapes('bunker'), tees=out_shapes('tee'),
     practice=practice(COURSE['practice']), water=ponds, washes=washes, straw=loops('straw'), waste=loops('waste'), paths=paths, buildings=buildings, decks=decks, trees=trees, town=town, **({'shrubs': shrubs} if shrubs else {}),
+    **({'homes': [{**h, 'base': round(h['base'] - base, 2)} for h in COURSE['homes']]} if 'homes' in COURSE else {}), **{k: COURSE[k] for k in ('fences', 'pools', 'paving', 'sleepers') if k in COURSE},
     **({'mini': mini(COURSE['mini'])} if 'mini' in COURSE else {}), **({'beach': loops('beach')} if 'beach' in added else {}),
     **({'prairie': dict(x=EXTENT[0], z=EXTENT[2], nx=prairie.shape[1], nz=prairie.shape[0], cell=TALL_CELL, scale=round(TALL / 255, 5))} if prairie is not None else {}),
     **({'lights': [[round(float(v), 2) for v in (*place([l[:2]])[0], l[2], *place([l[3:]])[0])] for l in COURSE['lights']]} if COURSE.get('lights') else {}),

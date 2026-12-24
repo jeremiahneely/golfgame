@@ -14,6 +14,8 @@ export class Flag {
   private readonly hole: Mesh[];
   private readonly time = { value: 0 };
   private readonly wind = { value: 0.5 };
+  /** 1 where the cloth is checkered in white. */
+  private readonly checks = { value: 0 };
 
   constructor() {
     const stick = this.stick = new Mesh(new CylinderGeometry(PIN_RADIUS, PIN_RADIUS, PIN_HEIGHT + HOLE_DEPTH, 12), new MeshStandardMaterial({ color: 0xf2efe2, roughness: 0.35 }));
@@ -21,7 +23,7 @@ export class Flag {
     const g = new PlaneGeometry(0.5, 0.34, 16, 8); g.translate(0.25, 0, 0);
     const m = new MeshStandardMaterial({ color: 0xc92f25, side: DoubleSide, roughness: 0.8 });
     m.onBeforeCompile = (s) => {
-      s.uniforms.uTime = this.time; s.uniforms.uWind = this.wind;
+      s.uniforms.uTime = this.time; s.uniforms.uWind = this.wind; s.uniforms.uChecks = this.checks;
       s.vertexShader = s.vertexShader.replace('#include <common>', /* glsl */`#include <common>
 uniform float uTime, uWind;
 varying vec2 vCloth;
@@ -36,14 +38,16 @@ vec3 clothAt(vec3 p) {
 vec3 clothPoint = clothAt(position);
 objectNormal = normalize(cross(clothAt(position + vec3(0.001,0.0,0.0))-clothPoint, clothAt(position + vec3(0.0,0.001,0.0))-clothPoint));`)
         .replace('#include <begin_vertex>', 'vec3 transformed = clothAt(position); vCloth = position.xy;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloth;')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloth; uniform float uChecks;')
         .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+vec2 square = floor(vCloth * vec2(10.0, 11.76) + 40.0);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86), uChecks * mod(square.x + square.y, 2.0));
 vec2 thread = vCloth * 1100.0;
 float weave = (sin(thread.x)*sin(thread.y))*exp(-max(fwidth(thread.x),fwidth(thread.y)));
 float hem = max(smoothstep(0.485,0.498,vCloth.x),smoothstep(0.155,0.167,abs(vCloth.y)));
 diffuseColor.rgb *= (0.96 + 0.045*weave)*(1.0-0.14*hem);`);
     };
-    port(m, 'flag', { time: this.time, wind: this.wind });
+    port(m, 'flag', { time: this.time, wind: this.wind, checks: this.checks });
     this.cloth = new Mesh(g, m); this.cloth.position.y = PIN_HEIGHT - 0.2; this.cloth.castShadow = true;
     const cup = new Mesh(new CylinderGeometry(HOLE_RADIUS, HOLE_RADIUS, HOLE_DEPTH, 32, 1, true), new MeshStandardMaterial({ color: 0xd9d6cc, side: DoubleSide, roughness: 0.6 }));
     cup.position.y = -HOLE_DEPTH / 2 - 0.018;
@@ -56,7 +60,7 @@ diffuseColor.rgb *= (0.96 + 0.045*weave)*(1.0-0.14*hem);`);
   }
   /** `colour` replaces the course's own flag. */
   place(course: Course, p: { x: number; z: number; bare?: boolean }, colour?: string): void {
-    const { flag = '#c92f25', stick = '#f2efe2' } = course.data.look ?? {};
+    const { flag = '#c92f25', stick = '#f2efe2', checks } = course.data.look ?? {}; this.checks.value = checks && !colour ? 1 : 0;
     (this.cloth.material as MeshStandardMaterial).color.set(colour ?? flag); (this.stick.material as MeshStandardMaterial).color.set(stick);
     this.group.position.set(p.x, course.height(p.x, p.z), p.z); this.group.visible = !p.bare;
   }

@@ -17,7 +17,7 @@ describe('the tiers of the globe', () => {
   it('names the place of every course by hand (if not, add its place to WORLD in src/menu/places.ts)', () => { expect(unnamed).toEqual([]); });
   it('files courses where people would look for them', () => {
     expect(trail('dam9')).toEqual(['North America', 'Southwest', 'Albuquerque']); expect(trail('cochiti')).toEqual(trail('dam9'));
-    expect(trail('southern-hills')).toEqual(['North America', 'Great Plains', 'Tulsa']);
+    expect(trail('southern-hills')).toEqual(['North America', 'Great Plains', 'Tulsa']); expect(trail('bailey-ranch')).toEqual(trail('southern-hills'));
     expect(trail('prairie-dunes')).toEqual(['North America', 'Great Plains', 'Wichita & Hutchinson']);
     expect(trail('st-andrews')).toEqual(['Europe', 'Scotland', 'St Andrews']);
   });

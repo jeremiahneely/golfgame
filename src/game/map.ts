@@ -100,6 +100,10 @@ export class YardageMap {
     ctx.putImageData(img, 0, 0); ctx.scale(dpr, dpr);
     const shape = (points: readonly Point[]) => { ctx.beginPath(); points.forEach(([x, z], i) => { const s = screen(v, { x, z }); if (i) ctx.lineTo(s.x, s.y); else ctx.moveTo(s.x, s.y); }); };
     for (const d of this.course.data.decks) { shape(d.line); ctx.lineWidth = d.width * v.k; ctx.strokeStyle = d.kind === 'grass' ? '#74985a' : d.kind === 'road' ? '#707072' : '#b7a98f'; ctx.stroke(); }
+    ctx.fillStyle = '#5d5148';
+    for (const h of this.course.data.homes ?? []) { ctx.fillStyle = h.roof; for (const [t, , u0, u1, v0, v1] of h.blocks) { const c = Math.cos(t), s = Math.sin(t); shape([[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, w]): Point => [u * c - w * s, u * s + w * c])); ctx.closePath(); ctx.fill(); } }
+    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(96,74,52,.7)'; ctx.beginPath(); for (const [ax, az, bx, bz] of this.course.data.fences ?? []) { const a = screen(v, { x: ax, z: az }), b = screen(v, { x: bx, z: bz }); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); } ctx.stroke();
+    for (const p of this.course.data.pools ?? []) { ctx.fillStyle = '#5fb4cf'; shape(p.outline); ctx.closePath(); ctx.fill(); }
     ctx.fillStyle = '#5d5148'; ctx.strokeStyle = 'rgba(20,24,20,.55)'; ctx.lineWidth = 1;
     for (const b of this.course.data.buildings) { shape(b.outline); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     for (const t of this.course.data.trees) {

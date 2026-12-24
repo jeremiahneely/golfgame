@@ -131,16 +131,37 @@ fn builtSurface(base: vec3f, q: vec2f, info: vec3f, at: vec3f, dist: f32, plaste
     if (kind == 1 || kind == 7 || kind == 0) { slopes = (pPlaster * 2.0 - 1.0) * 0.40 * detail; rough = 0.89; }
     else if (kind == 8) { slopes = (pStone * 2.0 - 1.0) * 0.35 * detail; }
     else if (kind == 2 || kind == 3 || kind == 5) { paint *= mix(1.0, 0.82 + 0.36 * pGround, detail); relief += (pGround - 0.5) * 0.0025 * detail; }
-    else if (kind == 4) { paint *= mix(1.0, 0.77 + 0.70 * pWood, detail); relief += (pWood - 0.48) * 0.002 * detail; rough = 0.75; }
+    else if (kind == 4 || kind == 14) { paint *= mix(1.0, 0.77 + 0.70 * pWood, detail); relief += (pWood - 0.48) * 0.002 * detail; rough = 0.75; }
   }
-  if (kind == 1 || kind == 7) {
+  let brick = kind >= 9 && kind <= 12;
+  if (brick) {
+    // Courses of brick, each a shade of its own, in pale mortar. From further off only the mix of the two is left.
+    let course = floor(q.y / 0.076); let c = vec2f(q.x / 0.215 + 0.5 * (course - 2.0 * floor(course / 2.0)), q.y / 0.076);
+    let joint = max(builtLine(fract(c.x) - 0.5, 0.028, fq.x / 0.215), builtLine(fract(c.y) - 0.5, 0.075, fq.y / 0.076));
+    paint *= mix(1.0, 0.74 + 0.5 * hashTwo(floor(c + vec2f(0.5, 0.0))), detail) * (0.94 + 0.12 * noiseTwo(q * 1.3));
+    paint = mix(paint, vec3f(0.50, 0.46, 0.40), 0.55 * joint * detail + 0.10 * (1.0 - detail)); relief -= 0.004 * detail * joint; rough = 0.9;
+  }
+  if (kind == 1 || kind == 7 || brick) {
     // Splash and dust along the foot of the wall, and shade under the eaves.
     paint *= mix(0.74, 1.0, smoothstep(-0.1, 0.55, q.y)) * mix(1.0, 0.78, smoothstep(info.z - 0.55, info.z, q.y));
     let bays = max(1.0, floor(info.y / 3.6)); let bay = info.y / bays; let storeys = max(1.0, floor(info.z / 2.7 + 0.2)); let tall = info.z / storeys;
     let id = floor(vec2f(q.x / bay, q.y / tall)); let r = vec2f(q.x - (id.x + 0.5) * bay, q.y - id.y * tall);
-    let entry = kind == 7 && id.y < 0.5 && abs(id.x - floor(bays * 0.5)) < 0.5;
+    let entry = (kind == 7 || kind == 10) && id.y < 0.5 && abs(id.x - floor(bays * 0.5)) < 0.5;
     let seed = hashTwo(id + info.yz); let wide = min(bay * 0.36, 0.55 + 0.5 * step(0.45, seed));
-    if (id.y >= 0.0 && id.y < storeys && info.y > 2.2 && (entry || seed > 0.16)) {
+    let mid = q.x - info.y * 0.5;
+    if ((kind == 11 || kind == 12) && q.y < tall) {
+      // Garage doors of four rows of panels, or glass doors that slide.
+      let wide2 = select(min(1.8, info.y * 0.4), select(min(1.35, info.y * 0.44), 2.45, info.y > 5.4), kind == 11); let high = min(2.15, info.z - 0.2); let r2 = vec2f(mid, q.y);
+      let frame = builtBox(r2, vec2f(-wide2 - 0.12, 0.0), vec2f(wide2 + 0.12, high + 0.12), fq); let pane = builtBox(r2, vec2f(-wide2, 0.03), vec2f(wide2, high), fq);
+      let trim = vec3f(0.70, 0.67, 0.60); paint = mix(paint, trim, frame); slopes *= 1.0 - frame; relief += detail * (0.009 * frame - 0.02 * pane);
+      if (kind == 11) {
+        let p2 = vec2f(mid / 0.61, q.y / (high / 4.0)); let f = abs(fract(p2) - 0.5); let groove = max(builtLine(fract(p2.y + 0.5) - 0.5, 0.02, fq.y / (high / 4.0)), 0.5 * (1.0 - smoothstep(0.0, 0.08, abs(max(f.x * 0.9, f.y) - 0.36))));
+        paint = mix(paint, vec3f(0.76, 0.73, 0.66) * (1.0 - 0.35 * groove * max(detail, 0.35)), pane); rough = mix(rough, 0.55, pane);
+      } else {
+        let bars = max(builtLine(mid, 0.05, fq.x), builtLine(abs(mid) - wide2, 0.05, fq.x)); let inside = mix(vec3f(0.025, 0.030, 0.034), vec3f(0.17, 0.16, 0.14), smoothstep(0.3, 0.95, noiseTwo(vec2f(q.x * 3.0, 2.0)))) * (1.0 - 0.5 * smoothstep(high - 0.3, high, q.y));
+        paint = mix(paint, mix(inside, trim, bars), pane); glass = pane * (1.0 - bars); rough = mix(rough, 0.1, glass);
+      }
+    } else if (id.y >= 0.0 && id.y < storeys && info.y > 1.9 && (entry || seed > 0.16)) {
       let lo = select(vec2f(-wide, 0.95), vec2f(-0.55, 0.0), entry); let hi = select(vec2f(wide, min(2.15, tall - 0.35)), vec2f(0.55, 2.1), entry);
       let frame = builtBox(r, lo - 0.1, hi + 0.1, fq); let pane = builtBox(r, lo, hi, fq);
       let trim = mix(vec3f(0.72, 0.69, 0.62), base * 0.6, step(0.5, hashTwo(info.yz)));
@@ -170,6 +191,15 @@ fn builtSurface(base: vec3f, q: vec2f, info: vec3f, at: vec3f, dist: f32, plaste
     let row = floor(q.y / 0.28); let shift = hashTwo(vec2f(row, 1.0)) * 0.5; let k = vec2f(q.x / 0.55 + shift, q.y / 0.28); let wx = fq.x / 0.55; let wy = fq.y / 0.28;
     relief -= 0.008 * detail * max(builtLine(fract(k.x) - 0.03, 0.04, wx), builtLine(fract(k.y) - 0.05, 0.06, wy));
     paint *= (0.75 + 0.45 * hashTwo(floor(k))) * (1.0 - 0.5 * max(builtLine(fract(k.x) - 0.03, 0.03, wx), builtLine(fract(k.y) - 0.05, 0.05, wy)));
+  }
+  else if (kind == 13) { let lap = fract(q.y / 0.19); paint *= 1.0 - 0.32 * builtLine(lap - 0.06, 0.09, fq.y / 0.19) * max(near, 0.2); relief += 0.006 * detail * (1.0 - lap); rough = 0.8; }
+  else if (kind == 14) {
+    // Upright boards, weathered each in its own way, with the cut tops and the shade between them.
+    let board = floor(q.x / 0.142); let f = fract(q.x / 0.142) - 0.5;
+    paint *= (0.74 + 0.5 * hashTwo(vec2f(board, info.y))) * (1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.05, 0.5 - abs(f))) * near) * mix(0.72, 1.0, smoothstep(0.0, 0.5, q.y)) * (1.0 - 0.25 * smoothstep(info.z - 0.06, info.z, q.y)); rough = 0.9;
+  } else if (kind == 15) {
+    // Pool water over a painted floor, with light playing on it.
+    let net = 1.0 - abs(noiseTwo(q * 2.3) * 2.0 - 1.0); paint = base * (0.82 + 0.45 * pow(net, 5.0) * near); glass = 0.7; rough = 0.09; relief += 0.012 * noiseTwo(q * 3.1) * detail;
   }
   return mat4x4f(vec4f(paint, rough), vec4f(relief, slopes, glass), vec4f(0.0), vec4f(0.0));
 }`, [NOISE2, BUILT_TOOLS, BUILT_LINE]);
@@ -332,7 +362,7 @@ type Live = Record<string, IUniform>;
 type Skylit = { setupEnvironment(builder: { environmentNode: never }): unknown };
 makers({
   flag: (_, data, { like }) => {
-    const { time, wind } = data as unknown as Live, m = like() as never as NaturalMaterial, t = live(time, 'float'), blow = live(wind, 'float');
+    const { time, wind, checks } = data as unknown as Live, m = like() as never as NaturalMaterial, t = live(time, 'float'), blow = live(wind, 'float');
     // A travelling fold with secondary diagonal creases; the hoist remains attached to the pole.
     const clothAt = Fn(([p]: Node[]) => {
       const k = p.x.div(0.5), w = blow.add(0.4), main = sin(p.x.mul(13).sub(t.mul(blow.mul(7).add(5))).add(p.y.mul(2.5))), wrinkle = sin(p.x.mul(24).add(p.y.mul(12)).sub(t.mul(blow.mul(2).add(3))));
@@ -344,7 +374,8 @@ makers({
       return at;
     })();
     const v = varying(positionGeometry.xy, 'vCloth'), thread = v.mul(1100), weave = sin(thread.x).mul(sin(thread.y)).mul(exp(max(fwidth(thread.x), fwidth(thread.y)).negate())), hem = max(smoothstep(0.485, 0.498, v.x), smoothstep(0.155, 0.167, abs(v.y)));
-    m.colorNode = vec4(materialColor.rgb.mul(weave.mul(0.045).add(0.96)).mul(oneMinus(hem.mul(0.14))), 1);
+    const square = v.mul(vec2(10, 11.76)).add(40).floor(), cloth = mix(materialColor.rgb, vec3(0.86), live(checks, 'float').mul(square.x.add(square.y).mod(2)));
+    m.colorNode = vec4(cloth.mul(weave.mul(0.045).add(0.96)).mul(oneMinus(hem.mul(0.14))), 1);
     return m;
   },
   tracer: (from, data) => {
