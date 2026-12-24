@@ -314,7 +314,7 @@ data=dict(id=ID,name='Westman Islands Golf Club',place='Heimaey, Iceland',openin
  greens=list(map(out,greens)),tees=list(map(out,pads.values())),fairways=list(map(out,fairways)),bunkers=list(map(out,bunkers)),holes=holes,
  practice=dict(range=practice_range,putting=[18],chipping=[19]),water=water,washes=[],straw=[],waste=waste,beach=[],
  paths=paths,buildings=buildings,decks=[],town=town,trees=[],species=[['elm-a']],treeSets=['trees'],
- look=dict(tint=dict(mown=[0.55,0.9,0.75],rough=[0.62,0.88,0.72]),basalt=True,region='links',shore=True,fescue=True,sand='#c2b49a',native=False,reeds=False,birds=True,farTrees=[]),
+ look=dict(tint=dict(mown=[0.55,0.9,0.75],rough=[0.62,0.88,0.72]),basalt=True,region='links',softTurf=True,shore=True,fescue=True,sand='#c2b49a',native=False,reeds=False,birds=True,farTrees=[]),
  teeNames=['White','Yellow','Blue','Red'],stimp=9.4,windFrom=245,
  credits='ArcticDEM v4.1, Polar Geospatial Center, CC BY 4.0, Porter et al. 2023 DOI 10.7910/DVN/3VDC4W; ÍslandsDEM v1.0 Iceland National Land Survey/Natural Science Institute, IMO and PGC, CC BY 4.0; © OpenStreetMap contributors ODbL, Dec 23 2026. Tee imagery checked against official Golfklúbbur Vestmannaeyja hole guide and Esri World Imagery (reference only). Horizon: Terrain Tiles, AWS where available.')
 assert np.max(np.abs(g-BASE))/scale<32767

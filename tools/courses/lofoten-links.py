@@ -105,7 +105,7 @@ COURSE=dict(name='Lofoten Links',place='Gimsøya, Lofoten, Norway',order=40,open
     epsg=25833,origin=(X0,Y0),toward=(X0,Y0+1),extent=EXTENT,cell=1.5,rings=150,sea=terrain.SEA,
     level_tees=False,lots=True,path_kind='dirt',roof_tint=False,min_tree=3.5,max_tree=15,clear_paths=True,
     bounds=MAP['bounds'],decks=decks,species=[['elm-b']],treeSets=['trees'],
-    look=dict(tint=dict(mown=[0.6,0.92,0.75],rough=[0.68,0.9,0.75]),region='links',fescue=True,shore=True,bareCoast=True,revetted=False,sand='#e2d5b6',native=False,reeds=False,birds=True,farTrees=['elm-b']),
+    look=dict(tint=dict(mown=[0.6,0.92,0.75],rough=[0.68,0.9,0.75]),region='links',softTurf=True,fescue=True,shore=True,bareCoast=True,revetted=False,sand='#e2d5b6',native=False,reeds=False,birds=True,farTrees=['elm-b']),
     teeNames=['61','55','48','42'],stimp=9.5,windFrom=320,water_classes=('pond','lake','water','reservoir'),
     add=dict(sea=sea,waste=rock,beach=EXPOSED['beach']),practice=MAP['practice'],
     paint={(-284,76):dict(wall='#837867',roofColour='#555655',kind='clubhouse')},
