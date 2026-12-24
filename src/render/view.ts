@@ -28,8 +28,11 @@ export interface View {
   addActor(o: Object3D, size: number, lift: number): void;
   /** Gets something that joins the scene later ready to be drawn. Where that takes more than a moment, what comes back settles when it is. */
   join(o: Object3D): void | Promise<void>;
-  /** Call once every actor is in. Settles when the first frame can be drawn without a stop. */
-  actorsReady(progress?: (f: number) => void): void | Promise<void>;
+  /**
+   * Call once every actor is in. Settles when the first frame can be drawn without a stop. Things in `later` are not needed yet: where shaders are slow to build,
+   * theirs are finished while the game runs.
+   */
+  actorsReady(progress?: (f: number) => void, later?: Object3D[]): void | Promise<void>;
   /** True while the graphics card is still busy with earlier frames, so that another would only queue behind them. */
   busy?(): boolean;
   /** Settles once everything asked of the graphics card is done. */

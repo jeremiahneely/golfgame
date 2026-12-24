@@ -158,17 +158,19 @@ export class GpuWorldView implements View {
    * Builds every shader ahead of time, which saves a stop at the first sight of each thing, and then draws the course once and looks at the
    * result. A phone's browser can accept all of this and still show nothing, and a black screen is worse than the WebGL picture.
    */
-  async actorsReady(progress: (f: number) => void = () => {}): Promise<void> {
-    const { health, crew } = this, all = samples(this.scene), LOT = 6, SHADERS = 0.75; this.scene.updateMatrixWorld(true);
+  async actorsReady(progress: (f: number) => void = () => {}, later: Object3D[] = []): Promise<void> {
+    // Only the helpers can build beside the game. Without them, a shader built in play would stop it.
+    const { health, crew } = this, rest = crew?.working ? later.flatMap((o) => samples(o)) : [], all = samples(this.scene, rest.length ? later : []), LOT = 6, SHADERS = 0.75; this.scene.updateMatrixWorld(true);
     let since = performance.now(); const lap = (): string => { const now = performance.now(), took = now - since; since = now; return `${(took / 1000).toFixed(1)} s`; }, slow: { took: number; name: string }[] = [];
     await health.within(this.finished(), 'preparing the course'); this.loading.push(`Course handed over in ${lap()}`);
     for (let i = 0; i < all.length;) {
-      // With helpers at work a lot is large, so that none of them has to wait for the next one.
-      const from = performance.now(), lot = all.slice(i, i + (crew?.working ? LOT * 3 : LOT)); let made = 0;
+      // With helpers at work a lot is large, so that they seldom run out of work at the end of one. Three has no more than 16 on the way at a time.
+      const from = performance.now(), many = !!crew?.working, lot = all.slice(i, i + (many ? LOT * 8 : LOT)); let made = 0;
       if (crew) crew.done = () => { progress((SHADERS * (i + Math.min(++made, lot.length - 1))) / all.length); };
-      await health.within(briskly(() => this.prepare(lot)), 'building shaders'); slow.push({ took: performance.now() - from, name: lot.slice(0, LOT).map(called).join(' ') }); i += lot.length; progress((SHADERS * i) / all.length);
+      await health.within(briskly(() => this.prepare(lot)), 'building shaders', many ? PATIENCE * 2 : PATIENCE); slow.push({ took: performance.now() - from, name: lot.slice(0, LOT).map(called).join(' ') }); i += lot.length; progress((SHADERS * i) / all.length);
     }
-    if (crew) { crew.done = () => {}; this.loading.push(crew.report()); if (!this.probe) crew.end(); }
+    if (crew) crew.done = () => {};
+    if (rest.length) for (const o of later) o.visible = false;
     health.check('building shaders'); this.loading.push(`${all.length} kinds of thing made ready in ${lap()}`, ...slow.sort((a, b) => b.took - a.took).slice(0, 4).map((s) => `${(s.took / 1000).toFixed(1)} s for ${s.name}`));
     const c = this.course, { centre } = c.hole, cam = this.camera, height = c.height(centre.x, centre.z);
     this.resize(innerWidth, innerHeight); cam.position.set(centre.x, height + 6, centre.z); cam.lookAt(c.pin.x, c.height(c.pin.x, c.pin.z) + 1, c.pin.z);
@@ -178,6 +180,12 @@ export class GpuWorldView implements View {
     const near = this.unseen(60); for (const m of near) this.given.add(m); for (let i = 0; i < near.length; i += LOT * 2) { await health.within(briskly(() => this.prepare(near.slice(i, i + LOT * 2))), 'sending the scenery'); }
     if (await health.within(this.post.dark(), 'reading the first picture')) throw new Unfit('WebGPU drew only a black picture here, so WebGL draws instead.');
     this.last.set(1e9, 0, 0); this.relight(); this.open = true;
+    if (crew) void this.finish(crew, rest);
+  }
+  /** Builds what the game could start without, a few things at a time, and sends the helpers home. */
+  private async finish(crew: Crew, rest: Object3D[]): Promise<void> {
+    const from = performance.now(); try { for (let i = 0; i < rest.length; i += 4) await this.prepare(rest.slice(i, i + 4)); } catch { /* then they are built when they are first seen */ }
+    this.loading.push(`${rest.length} more in ${((performance.now() - from) / 1000).toFixed(1)} s, beside the game`, crew.report()); if (!this.probe) crew.end();
   }
   private open = false;
   readonly loading: string[] = []; probe?: (step: (line: string) => void) => Promise<void>;
@@ -303,10 +311,11 @@ function keepNumbers(r: WebGPURenderer): () => void {
 /** A short name for a thing, for the loading times. */
 const called = (o: Object3D): string => { const m = [(o as Mesh).material].flat()[0]; return o.name || o.parent?.name || `${m.name || m.type.replace(/^Mesh|Material$/g, '')}${m.id}`; };
 
-/** One thing of each kind that needs a shader of its own: a material, on a mesh of a certain make. */
-function samples(scene: Object3D): Object3D[] {
-  const found = new Map<string, Object3D>();
+/** One thing of each kind that needs a shader of its own: a material, on a mesh of a certain make. Leaves out all that is in `but`. */
+function samples(scene: Object3D, but: Object3D[] = []): Object3D[] {
+  const found = new Map<string, Object3D>(), left = new Set<Object3D>(); for (const b of but) b.traverse((o) => { left.add(o); });
   scene.traverse((o) => {
+    if (left.has(o)) return;
     const { material, geometry } = o as Mesh; if (!material || !geometry) return;
     const { type, receiveShadow } = o, many = (o as { isInstancedMesh?: boolean }).isInstancedMesh, colours = !!(o as { instanceColor?: unknown }).instanceColor;
     const key = [type, many, colours, receiveShadow, [material].flat().map((m) => m.id), Object.entries(geometry.attributes).map(([n, a]) => n + a.itemSize)].join(); if (!found.has(key)) found.set(key, o);
@@ -346,8 +355,8 @@ class Health {
     console.warn(`WebGPU stopped. ${this.down}`); this.halt(new Unfit(this.down)); this.broke(this.down);
   }
   /** Waits for a step of opening the course, unless the device goes away or never answers. */
-  async within<T>(step: Promise<T>, doing: string): Promise<T> {
-    let timer = 0; const late = new Promise<never>((_, no) => { timer = window.setTimeout(() => no(new Unfit(`WebGPU got stuck while ${doing}.${this.errors[0] ? ` First error: ${this.errors[0]}` : ''}`)), PATIENCE); });
+  async within<T>(step: Promise<T>, doing: string, patience = PATIENCE): Promise<T> {
+    let timer = 0; const late = new Promise<never>((_, no) => { timer = window.setTimeout(() => no(new Unfit(`WebGPU got stuck while ${doing}.${this.errors[0] ? ` First error: ${this.errors[0]}` : ''}`)), patience); });
     try { return await Promise.race([step, late, this.stop]); } catch (e) { throw e instanceof Unfit ? new Unfit(`${e.message}${e.message.includes(doing) ? '' : ` It was ${doing}.`}`) : new Unfit(`WebGPU failed while ${doing}: ${e instanceof Error ? e.message : String(e)}`); } finally { clearTimeout(timer); }
   }
   check(doing: string): void { if (this.errors.length) throw new Unfit(`WebGPU reported ${this.errors.length} error${this.errors.length > 1 ? 's' : ''} while ${doing}. First error: ${this.errors[0]}`); }
