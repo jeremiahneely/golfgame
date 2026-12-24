@@ -41,6 +41,14 @@ describe('Lofoten Links permanent routing',()=>{
     }
     expect(c.areas.map(a=>a.kind)).toEqual(['range','putting','chipping']);
   },30000);
+  it('keeps Arholmen rocky around its actual green rather than filling the granite headland with grass', () => {
+    expect(c.data.look?.bareCoast).toBe(true);
+    for (const [x,z] of [[-350,-350],[-375,-315],[-335,-320]]) {
+      expect(c.crag(x,z), x+','+z).toBeGreaterThan(.5);
+      expect(c.tall(x,z), x+','+z).toBeLessThan(.13);
+    }
+    expect(c.surface(-354.52,-329.07)).toBe('green');
+  });
   it('has no surveyed tree trunks inside the mown fairways',()=>{
     const fairways=c.data.fairways.map(f=>closedCurve(f.outline));
     for(const [x,z] of c.data.trees)expect(fairways.some(f=>signedDistance(f,x,z)>1),x+','+z).toBe(false);
