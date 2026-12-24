@@ -50,7 +50,7 @@ fn prairieColor(deep: f32, n1: vec4f, n2: vec4f, n3: vec4f, flags: vec4f) -> vec
   return c * (0.82 + 0.36 * n3.r);
 }
 /** \`a\` holds signed distances to green, fairway, sand and water. \`b\` and \`g\` are the two layers of cover. */
-fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4f, flags: vec4f) -> Turf {
+fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4f, flags: vec4f, mownTint: vec4f, roughTint: vec4f) -> Turf {
   let links = flags.x; let fescue = flags.y; let shore = flags.w; let dune = links * fescue; let striped = (1.0 - links) * (1.0 - fescue);
   let wob = (n3.r - 0.5) * 0.35; var t: Turf;
   t.green = smoothstep(-0.04, 0.04, a.r + wob * 0.2);
@@ -88,6 +88,10 @@ fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4
   t.nap = mix(t.nap, vec2f(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.2 + vec2f(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.08, t.green) * (1.0 - t.sand) * striped;
   t.deep = g.a * ${TALL.toFixed(2)} * (1.0 - shore); t.prairie = smoothstep(0.1, 0.32, t.deep + wob * 0.22) * step(0.004, t.deep);
   if (t.prairie > 0.0) { c = mix(c, prairieColor(t.deep, n1, n2, n3, flags), t.prairie); }
+  let living = (1.0 - t.waste) * (1.0 - t.path) * (1.0 - t.sand); let mown = max(t.trim, t.green);
+  c *= mix(vec3f(1.0), mix(roughTint.rgb, mownTint.rgb, mown), living);
+  // Heather is dark stems under a haze of bloom, in clumps with ragged edges.
+  if (roughTint.a > 0.0) { c = mix(c, mix(mix(lin(58., 56., 40.), lin(84., 74., 58.), n3.a), lin(126., 92., 114.), smoothstep(0.42, 0.66, n3.g)), living * (1.0 - mown) * 0.88 * smoothstep(0.5, 0.6, n2.a * 0.45 + n1.b * 0.3 + n3.r * 0.25)); }
   // Even well-watered grass is more grey than paint, as photographs taken on a clear day show.
   t.color = mix(vec3f(dot(c, vec3f(0.3, 0.6, 0.1))), c, 0.84); return t;
 }
