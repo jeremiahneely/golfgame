@@ -4,7 +4,7 @@ import { MeshStandardMaterial } from 'three';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drawnBy } from '../src/game/graphicsMenu';
 import { obstacle, openView, wanted } from '../src/render/backend';
-import { loadGraphics as fresh } from '../src/render/graphics';
+import { loadGraphics as fresh, saveGraphics } from '../src/render/graphics';
 import { engine, port, portOf } from '../src/render/port';
 
 const gpu = vi.hoisted(() => ({ fail: false }));
@@ -13,9 +13,15 @@ vi.mock('../src/render/gpu/world', () => ({ GpuWorldView: { open: async () => { 
 
 const good = { maxStorageBuffersPerShaderStage: 8, maxSampledTexturesPerShaderStage: 16, maxTextureDimension2D: 8192 }, chip = (limits: object | null) => ({ requestAdapter: async () => limits && { limits } }) as unknown as GPU;
 
+const store = () => { const kept = new Map<string, string>(); vi.stubGlobal('localStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } }); return kept; };
+
 describe('choosing a renderer', () => {
-  it('draws with WebGL unless the player asks for WebGPU', () => {
-    expect(fresh().renderer).toBe('webgl'); expect(wanted(fresh(), '')).toBe('webgl'); expect(wanted({ renderer: 'webgpu' }, '')).toBe('webgpu');
+  it('draws with WebGPU unless the player chose WebGL', () => {
+    expect(fresh().renderer).toBe('webgpu'); expect(wanted(fresh(), '')).toBe('webgpu'); expect(wanted({ renderer: 'webgl' }, '')).toBe('webgl');
+  });
+  it('keeps a choice of WebGL, but not the one every save held before WebGPU was the default', () => {
+    const kept = store(); kept.set('veeter-graphics', JSON.stringify({ preset: 'low', renderer: 'webgl' })); expect(fresh()).toMatchObject({ preset: 'low', renderer: 'webgpu' });
+    saveGraphics({ ...fresh(), renderer: 'webgl' }); expect(fresh()).toMatchObject({ preset: 'low', renderer: 'webgl' }); vi.unstubAllGlobals();
   });
   it('lets the address decide, and ignores nonsense in it', () => {
     expect(wanted({ renderer: 'webgl' }, '?renderer=webgpu')).toBe('webgpu'); expect(wanted({ renderer: 'webgpu' }, '?q=low&renderer=webgl')).toBe('webgl'); expect(wanted({ renderer: 'webgl' }, '?renderer=vulkan')).toBe('webgl');
@@ -42,7 +48,14 @@ describe('opening a course', () => {
     expect(fresh_.givenUp()).toBe(false); view.lost('The graphics process stopped.'); expect(fresh_.givenUp()).toBe(true);
     const r = await fresh_.openView('webgpu', {} as never, {} as never, {} as never); expect(r.view.backend).toBe('webgl'); expect(r.why).toBe('The graphics process stopped.');
   });
-  it('never loads WebGPU for a player who did not ask', async () => { page(good); const r = await open('webgl'); expect(r.view.backend).toBe('webgl'); expect(r.why).toBeUndefined(); });
+  it('remembers a failure for a day, or until the player asks again', async () => {
+    page(good); store(); vi.useFakeTimers(); const again = async () => { vi.resetModules(); const b = await import('../src/render/backend'); return { b, r: await b.openView('webgpu', {} as never, {} as never, {} as never) }; };
+    gpu.fail = true; expect((await again()).r).toMatchObject({ news: true }); gpu.fail = false;
+    const next = await again(); expect(next.r.view.backend).toBe('webgl'); expect(next.r).toMatchObject({ news: false }); expect(next.r.why).toMatch(/within the last day.*could not start/);
+    next.b.tryAgain(); expect((await next.b.openView('webgpu', {} as never, {} as never, {} as never)).view.backend).toBe('webgpu');
+    gpu.fail = true; await again(); gpu.fail = false; vi.advanceTimersByTime(25 * 36e5); expect((await again()).r.view.backend).toBe('webgpu'); vi.useRealTimers();
+  });
+  it('never loads WebGPU for a player who chose WebGL', async () => { page(good); const r = await open('webgl'); expect(r.view.backend).toBe('webgl'); expect(r.why).toBeUndefined(); });
 });
 
 describe('the graphics page', () => {
