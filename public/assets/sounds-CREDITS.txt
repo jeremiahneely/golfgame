@@ -134,7 +134,7 @@ Two excerpts cut by Standard-of-Iron: https://github.com/djeada/Standard-of-Iron
 Cart motor: kentspublicdomain, "Electric motor engine start stop" — actual electric motor, not specifically a golf cart. https://freesound.org/people/kentspublicdomain/sounds/476943/ ; CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/.
 Acquired from Minetest power_generators: https://github.com/sfence/power_generators/blob/master/sounds/power_generators_electric_engine_running.ogg (edited existing loop; converted to mono and recrossfaded).
 
-Cash register: Dan_AudioFile, "Cash Register,Sale Sound, old shop.stereo.wav"; edited by GeneralCamo and then trimmed/normalized by Veeter Golf+. https://github.com/OpenRCT2/OpenSoundEffects/blob/master/openrct2.sound/samples/cash1.flac ; license CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ; credits https://github.com/OpenRCT2/OpenSoundEffects/blob/master/Credits.txt .
+Cash register: Dan_AudioFile, "Cash Register,Sale Sound, old shop.stereo.wav"; edited by GeneralCamo and then trimmed/normalized by Realm Golf+. https://github.com/OpenRCT2/OpenSoundEffects/blob/master/openrct2.sound/samples/cash1.flac ; license CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ; credits https://github.com/OpenRCT2/OpenSoundEffects/blob/master/Credits.txt .
 
 Crowd ambience: Ted John (IntelOrca), crowd recorded for OpenRCT2; CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ; https://github.com/OpenRCT2/OpenSoundEffects/blob/master/openrct2.sound/samples/crowd.flac ; credits https://github.com/OpenRCT2/OpenSoundEffects/blob/master/Credits.txt . Trimmed, crossfaded and leveled.
 
