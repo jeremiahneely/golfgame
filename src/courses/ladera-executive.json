@@ -1,0 +1,10 @@
+{
+  "id": "ladera-executive",
+  "name": "Ladera Executive",
+  "place": "Ladera Golf Course, Albuquerque",
+  "blurb": "A quick nine inside the big course: six par threes, two short par fours and one par five.",
+  "holes": 9,
+  "par": 31,
+  "yards": 2060,
+  "order": 2
+}

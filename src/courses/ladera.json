@@ -1,0 +1,10 @@
+{
+  "id": "ladera",
+  "name": "Ladera",
+  "place": "Ladera Golf Course, Albuquerque",
+  "blurb": "The city's long 18 on the west mesa: wide green corridors through pale desert, and four ponds by the clubhouse.",
+  "holes": 18,
+  "par": 72,
+  "yards": 7090,
+  "order": 2
+}
