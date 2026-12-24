@@ -7,7 +7,7 @@ import { YARD } from '../src/physics/types';
 import { COURSES, loadCourse, onFoot } from './helpers';
 
 /** The real course has nothing else to practise on. */
-const PUTTING_ONLY = ['unm-north'];
+const PUTTING_ONLY = ['unm-north', 'kawana-fuji'];
 /** Repeatable numbers from 0 to 1. */
 const dice = (seed = 7) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
