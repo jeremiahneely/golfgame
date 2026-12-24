@@ -4,8 +4,8 @@ import { fromDam9 } from './game/options';
 
 export const OLD_HOME: string = import.meta.env.VITE_MOVE_FROM ?? 'https://veeter-golf.jeremiah-neely.workers.dev';
 export const NEW_HOME: string = import.meta.env.VITE_MOVE_TO ?? 'https://realm-golf.jeremiah-neely.workers.dev';
-/** Sends everybody who opens the old address to the new one. Until it is on, only a link with `?move` does. */
-export const REDIRECT: boolean = import.meta.env.VITE_MOVE === 'on' || false;
+/** Sends everybody who opens the old address to the new one, with their saves. */
+export const REDIRECT: boolean = import.meta.env.VITE_MOVE !== 'off';
 export const HOME = REDIRECT ? NEW_HOME : OLD_HOME;
 
 export type Saves = Record<string, string>;

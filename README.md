@@ -134,10 +134,10 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 - **Sound.** Real recordings and Foley supply club impact, putts, walking, birds, wind, distant spectators, cheers and cart sounds. The sound engine varies recorded takes, timing, volume, direction and playback rate; ocean-facing holes hear a real coastal surf loop at a distance. See the credits for exact source objects and substitutions.
 
 ## The two addresses
-The game was Veeter Golf+ at `veeter-golf.jeremiah-neely.workers.dev` and is moving to `realm-golf.jeremiah-neely.workers.dev`.
+The game was Veeter Golf+ at `veeter-golf.jeremiah-neely.workers.dev` and is now at `realm-golf.jeremiah-neely.workers.dev`.
 
 - Two Workers build from this repository. `veeter-golf` (`wrangler.jsonc`) keeps the rooms, leaderboard and voice key. `realm-golf` (`wrangler.realm.jsonc`) serves the same files and passes `/api` to it.
-- A browser keeps saves apart for each address. `src/move.ts` hands them from the old one to the new one, after `#` so no server sees them. Opening the old address with `?move` does it now; `REDIRECT` does it for everybody.
+- A browser keeps saves apart for each address. `src/move.ts` hands them from the old one to the new one, after `#` so no server sees them. Every visit to the old address goes on to the new one (`REDIRECT`), keeping room codes and other parameters.
 - The saved items keep their `veeter` names. Renaming them, or removing the old Worker, would lose people's saves.
 
 ## Playing with friends
