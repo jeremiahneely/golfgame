@@ -121,7 +121,7 @@ export class WorldView implements View {
     this.ball = new BallView(course, this.sun);
     this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
     this.scene.add(this.trees.group, this.grass.group, this.prairie.group, ...this.water.meshes, this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
-    this.scrub = new Scrub(course, q.treeRange);
+    this.scrub = new Scrub(course, q.treeRange, assets.gorse);
     this.balloons = course.data.look?.balloons ? new Balloons(course, assets.course.horizon, this.sun, q.compact ? 220 : 340) : null; if (this.balloons) this.scene.add(this.balloons.group);
     this.scene.add(this.practice.group, this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
     this.mini = course.mini && new MiniGolfView(course.mini); if (this.mini) this.scene.add(this.mini.group);
@@ -218,7 +218,7 @@ export class WorldView implements View {
   dispose(): void {
     this.sea?.dispose();
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) m.dispose(); } });
-    for (const t of [...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {})]) t.dispose();
+    for (const t of [...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {}), ...(this.assets.gorse ? [this.assets.gorse] : [])]) t.dispose();
     this.trees.dispose(); this.marks.dispose(); this.post.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss();
   }
 
@@ -256,7 +256,7 @@ export class WorldView implements View {
     for (const f of this.others) f.update(this.time, wind.windX, wind.windZ, cam.position, pixel);
     this.terrain.update(cam, cam.position.distanceToSquared(this.last) > 400); this.last.copy(cam.position);
     const ahead = cam.getWorldDirection(AHEAD), flat = Math.hypot(ahead.x, ahead.z) || 1; this.marks.update(this.renderer, cam.position.x, cam.position.z, ahead.x / flat, ahead.z / flat);
-    this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position); this.balloons?.update(cam.position, this.time);
+    this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position, FOCUS); this.balloons?.update(cam.position, this.time);
     this.bakeShadows();
     this.trees.update(cam.position, this.time, cam, this.renderer.domElement.clientHeight);
     this.actorShadows.cloud.x = this.time * 3.1; this.actorShadows.cloud.y = this.time * 1.4;

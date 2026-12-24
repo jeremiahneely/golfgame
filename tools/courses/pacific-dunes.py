@@ -45,10 +45,10 @@ COURSE=dict(
     aerial=survey.AERIAL,
     path_kind='dirt',clear_paths=True,
     bounds=DATA['bounds'],add=DATA['add'],practice=DATA['practice'],
-    species=[['cypress-a','cypress-c'],['monterey-a','monterey-b','pine-a']],
+    species=[['cypress-c', 'pine-b'], ['pine-a', 'pine-b', 'pine-a', 'monterey-b']],
     treeSets=['trees','trees-cypress'],
-    look=dict(region='dunes',fescue=True,surf=(-657,900,-398,-850),sand='#dfd0b4',native=False,reeds=False,birds=True,
-              farTrees=['monterey-a','monterey-b','pine-a']),
+    look=dict(region='dunes',fescue=True, tint=dict(mown=[.8, .97, .78], rough=[.95, .98, .95]), leaf=[.66, .72, .66],surf=(-657,900,-398,-850),sand='#dfd0b4',native=False,reeds=False,birds=True,
+              farTrees=['pine-a', 'pine-b', 'monterey-b']),
     teeNames=['Black','Green','Gold','Orange','Royal Blue'],windFrom=340,stimp=10,
     credits='Elevation and surface heights: Oregon DOGAMI lidar mosaics (2020/2009). Aerial: USGS Bullards 2024. Course outlines and route ways: © OpenStreetMap contributors (ODbL). Scorecard and layout reference: Bandon Dunes Golf Resort. Horizon: Terrain Tiles, AWS.',
 )

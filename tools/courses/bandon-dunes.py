@@ -84,8 +84,8 @@ COURSE = dict(
     aerial='OR_Bullards_20240515', roof_tint=False,  # the metal roofs shine in the photograph
     drop=dict(path=[(-425.42, 171.53)]),  # a right of way along the beach, which the tide keeps clear
     bounds=BOUNDS, grounds=[[tuple(np.round(p, 1)) for p in list(shapely.LineString(ROAD).buffer(16).exterior.coords)[:-1]], CENTER],
-    species=[['cypress-c', 'cypress-a'], ['monterey-b', 'monterey-a', 'pine-a']], treeSets=['trees', 'trees-cypress'],
-    look=dict(region='dunes', fescue=True, surf=(-648, 670, -291, -780), sand='#dfd0b4', native=False, reeds=False, birds=True, farTrees=['monterey-a', 'monterey-b', 'pine-a']),
+    species=[['cypress-c', 'pine-b'], ['pine-a', 'pine-b', 'pine-a', 'monterey-b']], treeSets=['trees', 'trees-cypress'],
+    look=dict(region='dunes', fescue=True, tint=dict(mown=[.8, .97, .78], rough=[.95, .98, .95]), leaf=[.66, .72, .66], surf=(-648, 670, -291, -780), sand='#dfd0b4', native=False, reeds=False, birds=True, farTrees=['pine-a', 'pine-b', 'monterey-b']),
     teeNames=TEE_NAMES, stimp=10,
     windFrom=340,  # the summer wind comes down the coast from the north
     paint={LODGE: dict(hidden=True)},  # drawn by src/courses/bandon-dunes.ts

@@ -1,0 +1,143 @@
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Vector3, type Texture } from 'three';
+import type { Course } from '../course/course';
+import { rng } from '../physics/types';
+import { port } from './port';
+import { coverage, send } from './trees';
+
+/** How round a bush is seen: its clumps one by one, then the whole of it as one mound, then a plain mound with a ragged top. */
+const CLOSE = 0, WHOLE = 1, FAR = 2;
+/** Metres between the bushes of a thicket, and how deep the course's long grass is, in metres, where the ground belongs to gorse. */
+const STEP = 3.4, THICK = 0.8;
+interface Bush { x: number; z: number; r: number; wide: number; seed: number; tint: Color; matrix: Matrix4; clumps?: Matrix4[] }
+/** Bushes differ a little: older ones browner, young ones fresher. */
+const SHADES = ['#e2eee0', '#d8dcc4', '#c8d6bd', '#e6e2c4', '#c2ccba'].map((c) => new Color(c));
+
+/**
+ * Gorse: dense dark mounds that run together into thickets, bristling at the edge. Each is a solid body in a picture of massed
+ * shoots, which nobody can see through, with cards of single sprays standing out of it. The pictures are drawn by tools/bake-gorse.py.
+ * Balls and feet pass through; a ball in it lies in the deepest grass.
+ */
+export class Gorse {
+  readonly group = new Group();
+  private readonly bushes: Bush[] = [];
+  private readonly meshes: InstancedMesh[] = [];
+  private drawn = 0; private lastX = 0; private lastZ = 0;
+  private readonly focus = { value: new Vector3() };
+
+  /** `trees` is how far off trees are drawn in full, which tells a phone's settings from a computer's. */
+  constructor(private readonly course: Course, map: Texture, trees = 50) {
+    const random = rng(9173), heights = course.heights, taken = new Set<number>(), cell = (x: number, z: number) => Math.floor(x / STEP) * 65536 + Math.floor(z / STEP);
+    // Those the survey found, nudged off the even rows some of them were noted in, and never over mown grass, sand or a path.
+    const add = (x: number, z: number, r: number, least: number, shy: number): void => {
+      const room = -Math.max(...(['fairway', 'green', 'tee', 'sand', 'path'] as const).map((k) => course.fields[k].bilinear(x, z))); if (room < shy || course.fields.water.bilinear(x, z) > -r) return;
+      const wide = Math.max(r * least, Math.min(r * (3.7 + random() * 0.9), 2 * room)), tall = r * (1.35 + random() * 0.7), shade = 0.78 + random() * 0.36;
+      this.bushes.push({ x, z, r, wide, seed: (random() * 1e9) | 0, tint: SHADES[(random() * SHADES.length) | 0].clone().multiplyScalar(shade), matrix: this.stand(x, z, wide, tall, wide * (0.85 + random() * 0.3), random() * 6.283) });
+      for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (!i || !j) taken.add(cell(x + i * 1.2, z + j * 1.2));
+    };
+    for (const [x, z, r] of course.data.shrubs ?? []) { const a = x + (random() - 0.5) * 1.6, b = z + (random() - 0.5) * 1.6, moved = course.tall(a, b) > 0.6; add(moved ? a : x, moved ? b : z, r, 2.3, -9); }
+    // The survey marks the ground under a thicket as deep, but notes only some of its bushes. The rest close the gaps.
+    for (let z0 = heights.minZ + 6; z0 < heights.minZ + (heights.nz - 1) * heights.cell - 6; z0 += STEP) for (let x0 = heights.minX + 6; x0 < heights.minX + (heights.nx - 1) * heights.cell - 6; x0 += STEP) {
+      const x = x0 + random() * STEP * 0.8, z = z0 + random() * STEP * 0.8, deep = course.tall(x, z); if (deep < THICK || taken.has(cell(x, z)) || course.structures.near(x, z)) continue;
+      add(x, z, 0.7 + 0.35 * random() + 0.6 * (deep - THICK), 2.6, 1.2);
+    }
+    if (!this.bushes.length) return;
+    const bloom = course.dunes ? 0.03 : 0.2, material = gorseMaterial(map, this.focus), n = this.bushes.length, full = trees > 30;
+    // A bush close by is three to a dozen clumps.
+    [mound(random, 8, 4, full ? 64 : 34, full ? 0.36 : 0.4, bloom), mound(random, 8, 3, full ? 30 : 18, full ? 0.36 : 0.42, bloom * 0.6), mound(random, 6, 2, 4, 0.46, 0)].forEach((g, i) => {
+      const m = new InstancedMesh(g, material, i === CLOSE ? Math.min(6000, n * 14) : n); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, SHADES[0]); m.count = 0;
+      m.castShadow = i !== FAR; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m);
+    });
+  }
+
+  /** Stands a mound on the ground, leaning with the slope as a thicket does. */
+  private stand(x: number, z: number, wide: number, tall: number, deep: number, turn: number): Matrix4 {
+    const g = { x: 0, y: 0, z: 0 }; this.course.groundGradient(x, z, g); const c = Math.cos(turn), s = Math.sin(turn), l = Math.max(1, Math.hypot(g.x, g.z) / 0.9), gx = g.x / l, gz = g.z / l;
+    const ax = c * wide, az = -s * wide, bx = s * deep, bz = c * deep;
+    return new Matrix4().set(ax, 0, bx, x, ax * gx + az * gz, tall, bx * gx + bz * gz, this.course.height(x, z) - 0.05 * tall, az, 0, bz, z, 0, 0, 0, 1);
+  }
+
+  private clumps(b: Bush): Matrix4[] {
+    if (b.clumps) return b.clumps;
+    const random = rng(b.seed), n = Math.max(3, Math.min(14, Math.round(0.36 * b.wide ** 1.75))), out: Matrix4[] = [];
+    for (let i = 0; i < n; i++) {
+      // Spread by the golden angle: tallest in the middle, lower and smaller out to the edge.
+      const t = Math.sqrt((i + 0.3) / n), a = i * 2.4 + random() * 0.9 + b.seed, d = t * b.wide * 0.4, wide = Math.min(2.5, 1.15 + b.r * 0.55) * (0.85 + random() * 0.4), tall = Math.min(b.r, 0.8 + b.r * 0.35) * (1.95 - 0.75 * t) * (0.8 + random() * 0.45);
+      out.push(this.stand(b.x + Math.cos(a) * d, b.z + Math.sin(a) * d, wide, tall, wide * (0.85 + random() * 0.3), random() * 6.283));
+    }
+    return (b.clumps = out);
+  }
+
+  /** `reach` is how far off the smaller plants are drawn, which follows the graphics level. */
+  update(eye: { x: number; z: number }, reach: number): void {
+    if (!this.meshes.length || (this.drawn === reach && Math.hypot(eye.x - this.lastX, eye.z - this.lastZ) < 7)) return;
+    this.drawn = reach; this.lastX = eye.x; this.lastZ = eye.z;
+    const shown = [0, 0, 0], room = this.meshes[CLOSE].instanceMatrix.count, near = reach * 0.42, mid = reach * 1.35;
+    // Nearest first, so that what a bush hides is never worked out.
+    const seen: { b: Bush; d: number }[] = []; for (const b of this.bushes) { const d = Math.hypot(b.x - eye.x, b.z - eye.z); if (d < 200 + b.r * 200) seen.push({ b, d }); }
+    seen.sort((p, q) => p.d - q.d);
+    for (const { b, d } of seen) {
+      if (d < near && shown[CLOSE] < room - 14) { for (const c of this.clumps(b)) { this.meshes[CLOSE].setMatrixAt(shown[CLOSE], c); this.meshes[CLOSE].setColorAt(shown[CLOSE]++, b.tint); } continue; }
+      const k = d < mid ? WHOLE : FAR; this.meshes[k].setMatrixAt(shown[k], b.matrix); this.meshes[k].setColorAt(shown[k]++, b.tint);
+    }
+    this.meshes.forEach((m, i) => { m.count = shown[i]; m.visible = shown[i] > 0; send(m.instanceMatrix, shown[i]); send(m.instanceColor!, shown[i]); });
+  }
+  /** What the eye is on, which no bush in between may hide. */
+  look(at: Vector3): void { this.focus.value.copy(at); }
+}
+
+/**
+ * A mound a metre across and 0.6 high: a body of `round` by `rows` faces, then `cards` sprays of about `size` over it. Everything is lit
+ * as one rounded mass, and darkens toward the ground.
+ */
+function mound(random: () => number, round: number, rows: number, cards: number, size: number, bloom: number): BufferGeometry {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], ao: number[] = [], index: number[] = [], out = new Vector3(), up = new Vector3(), side = new Vector3();
+  const lump = Array.from({ length: (rows + 1) * round }, () => 0.84 + random() * 0.3), at = (i: number, k: number) => {
+    const e = (k / rows) * Math.PI * 0.5, a = (i / round) * 6.2832, l = k === rows ? 1 : lump[k * round + (i % round)]; return [Math.cos(a) * Math.cos(e) * 0.42 * l, Math.sin(e) * 0.47 * l - (k ? 0 : 0.12), Math.sin(a) * Math.cos(e) * 0.42 * l] as const;
+  };
+  // The solid mass is the bottom right quarter of the picture, folded back and forth on its way round so that it has no seam.
+  const fold = round % 4 ? [0.012, 0.988] : [0.012, 0.5, 0.988, 0.5];
+  for (let k = 0; k <= rows; k++) for (let i = 0; i <= round; i++) {
+    const [x, y, z] = at(i, k); out.set(x, y * 0.8 + 0.12, z).normalize(); pos.push(x, y, z); nor.push(out.x, out.y, out.z); uv.push(0.5 + 0.5 * fold[i % fold.length], 0.012 + 0.47 * (k / rows)); ao.push(0.34 + 0.4 * (k / rows));
+    if (k < rows && i < round) { const j = k * (round + 1) + i, u = j + round + 1; index.push(j, u, j + 1); if (k < rows - 1) index.push(j + 1, u, u + 1); }
+  }
+  for (let c = 0; c < cards; c++) {
+    const e = Math.asin(Math.min(1, ((c + random()) / cards) * 0.98)), a = c * 2.39996 + random() * 0.7, r = 0.8 + random() * 0.2, s = size * (0.75 + random() * 0.5), low = Math.sin(e);
+    out.set(Math.cos(a) * Math.cos(e), low, Math.sin(a) * Math.cos(e));
+    // Shoots reach up and out. Every other card stands on the bush and makes its edge; the rest lie over its face like thatch, or the middle of it would look bare.
+    if (c % 2) { up.copy(out).multiplyScalar(0.75).add(side.set((random() - 0.5) * 0.5, 0.55 + random() * 0.35, (random() - 0.5) * 0.5)).normalize(); side.set(random() - 0.5, (random() - 0.5) * 0.5, random() - 0.5).cross(up).normalize(); }
+    else { up.set((random() - 0.5) * 0.7, 1, (random() - 0.5) * 0.7).addScaledVector(out, 0.35 - low).normalize(); side.copy(out).cross(up).normalize(); up.addScaledVector(out, 0.25 + random() * 0.3).normalize(); }
+    const px = out.x * 0.47 * r - up.x * s * 0.52, py = Math.max(-0.02, low * 0.5 * r - up.y * s * 0.52), pz = out.z * 0.47 * r - up.z * s * 0.52, cell = random() < bloom ? 2 : random() < 0.5 ? 0 : 1, flip = random() < 0.5, j = pos.length / 3;
+    for (let k = 0; k < 4; k++) {
+      const u = k === 1 || k === 2 ? 1 : 0, v = k > 1 ? 1 : 0, w = (u - 0.5) * s; pos.push(px + side.x * w + up.x * v * s, py + side.y * w + up.y * v * s, pz + side.z * w + up.z * v * s);
+      const n = new Vector3(out.x + side.x * (u - 0.5) * 0.7, out.y * 0.8 + 0.3 + side.y * (u - 0.5) * 0.4, out.z + side.z * (u - 0.5) * 0.7).normalize(); nor.push(n.x, n.y, n.z);
+      uv.push(((cell & 1) + 0.006 + (flip ? 1 - u : u) * 0.988) / 2, 1 - ((cell >> 1) + 0.006 + (1 - v) * 0.988) / 2); ao.push(Math.min(1, (0.42 + 0.5 * low + 0.12 * random()) * (v ? 1.12 : rows > 3 ? 0.72 : 0.9)));
+    }
+    index.push(j, j + 1, j + 2, j, j + 2, j + 3);
+  }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('ao', new BufferAttribute(new Float32Array(ao), 1)); g.setIndex(index); return g;
+}
+
+function gorseMaterial(map: Texture, focus: { value: Vector3 }): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ map, side: DoubleSide, roughness: 0.85, alphaTest: 0.4, alphaToCoverage: true });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uFocus = focus;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ao; varying float vAo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAo = ao;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vAo; uniform vec3 uFocus;')
+      .replace('#include <map_fragment>', 'vec4 spray = texture2D(map, vMapUv, -0.5); diffuseColor *= vec4(spray.rgb * (0.3 + 0.95 * vAo), spray.a);')
+      .replace('#include <alphatest_fragment>', /* glsl */`${coverage('vMapUv * vec2(textureSize(map, 0))', '3.0', '1.6')}
+// Shoots thin out right in front of the lens, and wherever they would hide the golfer.
+vec3 here = -vViewPosition, goal = (viewMatrix * vec4(uFocus, 1.0)).xyz; float broad = smoothstep(0.08, 0.32, abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition)))); // a spray seen edge on would be a streak
+float along = clamp(dot(here, goal) / max(dot(goal, goal), 0.01), 0.0, 1.0);
+if (min(broad, min(smoothstep(0.5, 2.0, length(here)), smoothstep(0.55, 1.15, length(here - goal * along)))) < grit) discard;`)
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.4; material.specularF90 = 0.12;')
+      .replace('#include <aomap_fragment>', /* glsl */`
+reflectedLight.indirectDiffuse *= 0.4 + 0.75 * vAo;
+#if NUM_DIR_LIGHTS > 0
+float glow = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].direction)), 3.0);
+reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.05, 0.5) * directLight.color * (0.04 + glow * 0.4) * vAo * RECIPROCAL_PI;
+#endif`);
+  };
+  m.customProgramCacheKey = () => 'gorse'; return port(m, 'gorse', { map, focus });
+}

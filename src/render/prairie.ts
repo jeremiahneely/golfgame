@@ -37,7 +37,7 @@ export class Prairie {
     for (const band of [
       { from: 0, to: 15, patch: 2, tufts: Math.round(21 * k), blades: 30, levels: 4, width: 0.0036 },
       { from: 15, to: 46, patch: 4, tufts: Math.round(64 * k), blades: 10, levels: 2, width: 0.02 },
-      { from: 46, to: far, patch: 12, tufts: Math.round(260 * k), blades: 6, levels: 2, width: 0.075 },
+      { from: 46, to: far, patch: 12, tufts: Math.round(260 * k), blades: 10, levels: 2, width: 0.044 },
     ]) this.add(uniforms, band);
   }
 
@@ -91,7 +91,7 @@ vec3 objectNormal = vec3(0.0, 1.0, 0.0); vec2 sweep = vec2(0.0), across = vec2(0
 if (show > 0.0) {
 ground = texture2D(uHeight, fieldUv(spot)).r;
 vec4 n1, n2, n3; turfNoise(spot, n1, n2, n3);
-len = deep * (0.7 + 0.6 * n3.r) * aBlade.w * show * (1.0 - 0.75 * uLinks * smoothstep(0.72, 0.95, deep));  // gorse shades out the grass under it
+len = deep * (0.7 + 0.6 * n3.r) * aBlade.w * show * (1.0 - 0.5 * uLinks * smoothstep(0.8, 1.05, deep));  // gorse shades out the grass under it
 // Stems part round whoever stands in them, under the eye, and where they would hide the golfer.
 vec2 push = vec2(0.0);
 for (int i = 0; i < ${BODIES}; i++) { vec2 q = spot - uBodies[i].xy; float d = length(q), s = 1.0 - smoothstep(uBodies[i].z * 0.55, uBodies[i].z, d); push += q / max(d, 0.05) * s * 0.55; len *= 1.0 - 0.8 * s; }

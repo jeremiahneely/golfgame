@@ -103,7 +103,7 @@ export class GpuWorldView implements View {
     this.scene.add(this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
     this.water = new GpuPonds(course, this.uniforms, this.ground, this.sun, q.mirror); this.sea = course.data.sea === undefined ? null : new GpuSea(course, this.uniforms, this.ground, { x: 2, z: 1 }); for (const m of this.water.meshes) this.scene.add(m); if (this.sea) this.scene.add(this.sea.mesh);
     this.trees = new GpuTrees(r, course, assets, q.treeRange, q.card); this.grass = new GpuGrass(r, course, this.uniforms, this.ground, q.grass); this.scene.add(this.trees.group, this.grass.group);
-    this.scrub = new Scrub(course, q.treeRange);
+    this.scrub = new Scrub(course, q.treeRange, assets.gorse);
     this.balloons = course.data.look?.balloons ? new Balloons(course, assets.course.horizon, this.sun, q.compact ? 220 : 340) : null; if (this.balloons) this.scene.add(this.balloons.group);
     this.scene.add(this.practice.group, this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
     this.mini = course.mini && new MiniGolfView(course.mini); if (this.mini) this.scene.add(this.mini.group);
@@ -221,7 +221,7 @@ export class GpuWorldView implements View {
   dispose(): void {
     this.lost = () => {}; this.crew?.end(); this.health.end(); const seen = new Set<Material>();
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) seen.add(m); } }); for (const m of seen) m.dispose();
-    for (const t of [...this.pictures, ...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {})]) t.dispose();
+    for (const t of [...this.pictures, ...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {}), ...(this.assets.gorse ? [this.assets.gorse] : [])]) t.dispose();
     this.scene.environment?.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.trees.dispose(); this.grass.dispose(); this.water.dispose(); this.sea?.dispose(); this.post.dispose(); this.renderer.dispose(); this.restore();
   }
   set double(k: number) { this.post.double = k; }
@@ -270,7 +270,7 @@ export class GpuWorldView implements View {
     for (const f of this.others) f.update(this.time, wind.windX, wind.windZ, cam.position, pixel);
     this.terrain.update(cam, cam.position.distanceToSquared(this.last) > 400); this.last.copy(cam.position);
     const ahead = cam.getWorldDirection(AHEAD), flat = Math.hypot(ahead.x, ahead.z) || 1; this.marks.follow(r, cam.position.x, cam.position.z, ahead.x / flat, ahead.z / flat);
-    this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position); this.balloons?.update(cam.position, this.time);
+    this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position, FOCUS); this.balloons?.update(cam.position, this.time);
     this.part(cam.position, dt, wind); this.trees.update(cam.position, this.time, cam, this.post.size.y);
     this.sunlight.drift.value.set(this.time * 3.1, this.time * 1.4);
     this.sunlight.update(cam.position, ahead, this.course.height(cam.position.x, cam.position.z), this.parked, (map, at, half) => this.trees.cast(map, at, half, this.sun));

@@ -32,7 +32,7 @@ export const leafTint = (m: TreeModel): Color => (m.tint ? new Color(...m.tint) 
  * Cuts leaves out of a card. Close up the edge is crisp; once leaves shrink below a pixel, the share of the pixel they
  * cover decides how many of its samples are kept, so far crowns stay feathery instead of closing up into solid flakes.
  */
-const coverage = (texels: string, from: string, fill: string): string => /* glsl */`
+export const coverage = (texels: string, from: string, fill: string): string => /* glsl */`
 vec2 perPixel = fwidth(${texels}); float small = smoothstep(${from}, ${from} * 2.6, max(perPixel.x, perPixel.y));
 float grit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
 diffuseColor.a = mix(smoothstep(0.42, 0.42 + max(fwidth(diffuseColor.a), 0.02), diffuseColor.a), clamp(diffuseColor.a * ${fill} + (grit - 0.5) * 0.24, 0.0, 1.0), small);

@@ -126,9 +126,9 @@ COURSE=dict(
         dict(outline=[(119.25,1484.41),(132.33,1487.83),(130.37,1491.50),(118.03,1488.39)],above=3.22,kind='clubhouse',hidden=True),
         dict(outline=[(126.39,1493.20),(130.44,1494.15),(127.09,1504.73),(121.77,1503.03)],above=3.22,kind='clubhouse',hidden=True),
     ],
-    species=[['cypress-c','cypress-a'],['monterey-b','monterey-a','pine-a']],treeSets=['trees','trees-cypress'],
-    look=dict(region='dunes',fescue=True,surf=(-610,1710,-290,-790),sand='#e0ccaa',
-              native=False,reeds=False,birds=True,flag='#e6b830',farTrees=['monterey-a','monterey-b','pine-a']),
+    species=[['cypress-c', 'pine-b'], ['pine-a', 'pine-b', 'pine-a', 'monterey-b']],treeSets=['trees','trees-cypress'],
+    look=dict(region='dunes',fescue=True, tint=dict(mown=[.8, .97, .78], rough=[.95, .98, .95]), leaf=[.66, .72, .66],surf=(-610,1710,-290,-790),sand='#e0ccaa',
+              native=False,reeds=False,birds=True,flag='#e6b830',farTrees=['pine-a', 'pine-b', 'monterey-b']),
     teeNames=['Back','Middle','Front','Putting'],stimp=10,windFrom=340,
     credits='Elevation and surface: DOGAMI Oregon bare-earth and highest-return mosaics (pre-construction). Course outlines and routes: © OpenStreetMap contributors (ODbL). Aerial reference: Oregon Statewide Imagery Program (June-August 2024). Official Shorty’s scorecard. Horizon: Terrain Tiles, AWS.',
 )

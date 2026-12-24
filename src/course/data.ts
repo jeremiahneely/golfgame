@@ -97,6 +97,8 @@ export interface Look {
   fescue?: boolean;
   /** Multiplies the colour of the grass, where a course is greener or browner than its region: mown turf, and everything left long. */
   tint?: { mown?: [number, number, number]; rough?: [number, number, number] };
+  /** Multiplies the colour of the needles, where the woods are darker than the tree models are. */
+  leaf?: [number, number, number];
   /** True on heathland, where purple-brown heather grows in drifts through the rough. */
   heather?: boolean;
   /** True where the exposed rock is black volcanic basalt. */

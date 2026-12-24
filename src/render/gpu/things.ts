@@ -6,9 +6,9 @@ import { NaturalMaterial, live } from './material';
 import { makers } from './ports';
 import { skyAt } from './sky';
 import {
-  type Node, Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, cos, cross, diffuseColor, dot, exp, faceDirection, float, fwidth, instanceColor,
-  length, materialColor, max, mix, modelViewMatrix, modelWorldMatrix, normalGeometry, normalLocal, normalView, normalViewGeometry, normalize, oneMinus, output, positionGeometry, positionLocal, positionView, positionWorld,
-  referenceAttribute, sampler, screenSize, select, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4, wgslFn,
+  type Node, Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, cos, cross, dFdx, dFdy, diffuseColor, dot, exp, faceDirection, float, fwidth, instanceColor, interleavedGradientNoise,
+  length, materialColor, max, min, mix, modelViewMatrix, modelWorldMatrix, normalGeometry, normalLocal, normalView, normalViewGeometry, normalize, oneMinus, output, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld,
+  referenceAttribute, sampler, saturate, screenCoordinate, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, wgslFn,
 } from './tsl';
 import { TURF } from './turf';
 
@@ -352,6 +352,20 @@ makers({
     const m = natural(from);
     // Leaves are lit by the way their clump faces, from whichever side they are seen.
     m.normalNode = normalViewGeometry; m.specularNode = float(0.3); m.edgeNode = float(0.1); m.throughNode = diffuseColor.rgb.mul(0.35);
+    return m;
+  },
+  gorse: (from, data) => {
+    const { map, focus } = data as unknown as { map: Texture; focus: IUniform }, m = natural(from); m.map = null; m.alphaTest = 0;
+    const at = varying(uv(), 'vSpray'), pic = texture(map, at).bias(-0.5).toVar(), shrunk = length(fwidth(at.mul((map.image as ImageBitmap).width))).toVar(), grit = interleavedGradientNoise(screenCoordinate.xy);
+    // Crisp shoots close by. Smaller than a pixel, the picture's own blur stands for the share of light that gets through.
+    const cut = pic.a.sub(0.42).div(max(fwidth(pic.a), 0.02)).add(0.5), way = live(focus, 'vec3').sub(cameraPosition).toVar(), here = positionWorld.sub(cameraPosition).toVar(), along = saturate(dot(here, way).div(max(dot(way, way), 0.01)));
+    // Shoots thin out right in front of the lens, and wherever they would hide the golfer.
+    const open = min(smoothstep(0.5, 2, length(here)), smoothstep(0.55, 1.15, length(here.sub(way.mul(along)))));
+    // A spray seen edge on would be a streak, so it is left out.
+    const broad = smoothstep(0.08, 0.32, abs(dot(normalize(cross(dFdx(positionView), dFdy(positionView))), positionViewDirection)));
+    const cover = saturate(mix(cut, pic.a.mul(1.6), smoothstep(3, 8, shrunk))).mul(step(grit, min(open, broad).mul(1.001))).toVar(), ao = varying(attribute('ao', 'float'), 'vGorseAo');
+    m.maskNode = cover.greaterThan(0.06); m.maskShadowNode = pic.a.greaterThan(0.4); m.opacityNode = cover; m.colorNode = vec4(pic.rgb.mul(ao.mul(0.95).add(0.3)), 1);
+    m.normalNode = normalViewGeometry; m.specularNode = float(0.35); m.edgeNode = float(0.1); m.aoNode = mix(0.45, 1.1, ao); m.throughNode = diffuseColor.rgb.mul(vec3(0.5, 0.52, 0.24)).mul(ao);
     return m;
   },
   reeds: (_, data, { like }) => {
