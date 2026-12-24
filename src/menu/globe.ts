@@ -1,11 +1,16 @@
-import { kilometres, type Place } from './places';
+import { kilometres, type Part, type Place, type Region } from './places';
 import { box, el } from './parts';
 
 /**
- * The world, with a pin on every destination. It is drawn by one small shader over a satellite picture, so the menus
- * still load no 3D engine. Drag to turn it, pinch or scroll to come closer, tap a pin.
+ * The world, with its regions pinned from afar and the places in them from close by. It is drawn by one small shader over
+ * a satellite picture, so the menus still load no 3D engine. The bar below turns it to a part of the world; dragging,
+ * pinching and scrolling work too.
  */
-const RAD = Math.PI / 180, CLOSEST = 16;
+const RAD = Math.PI / 180;
+/** How far in the globe goes, where regions give way to places, and the most a whole part of the world fills. */
+const CLOSEST = 9, CLOSE = 2.7, FAR = 2.2;
+/** Pixels at the foot that the bar takes. The globe is centred in what is left. */
+const FOOT = 62;
 type View = { lat: number; lon: number; zoom: number };
 /** The earth twice over: a small one that is there at once, and the sharp one that takes its place. */
 let pictures: Promise<HTMLImageElement>[] | null = null;
@@ -46,43 +51,44 @@ export class Globe {
   readonly element = box('globe');
   private readonly canvas = el('canvas');
   private readonly pins = box('pins');
-  private readonly world: HTMLButtonElement;
+  private readonly bar = box('seg parts');
   private readonly watch = new ResizeObserver(() => this.draw());
   private gl: WebGL2RenderingContext | null = null;
   private uniforms: Record<string, WebGLUniformLocation | null> = {};
   private width = 0;
   private sized = '';
-  private home: View = view;
   private frame = 0;
   private flight = 0;
   private dead = false;
 
-  constructor(private readonly places: readonly Place[], private readonly choose: (p: Place) => void) {
-    this.world = el('button', 'Zoom out', 'world'); this.world.onclick = () => this.fly(this.home);
-    this.world.hidden = true;
+  constructor(private readonly parts: readonly Part[], private readonly choose: (p: Place) => void) {
+    this.bar.setAttribute('role', 'group'); this.bar.setAttribute('aria-label', 'Part of the world');
+    for (const part of parts) { const b = el('button', part.name); b.onclick = () => { left = true; this.fly(this.whole(part)); }; this.bar.append(b); }
     this.canvas.setAttribute('aria-hidden', 'true');
-    this.element.append(this.canvas, this.pins, this.world);
+    this.element.append(this.canvas, this.pins, this.bar);
     this.listen();
     this.start();
     this.watch.observe(this.element);
   }
 
-  /** The view that shows the most courses at once: everything within a continent's width of where they centre. */
-  private fit(places: readonly Place[]): View {
-    const mean = places.reduce((m, p) => { const a = p.lat * RAD, o = p.lon * RAD, n = p.ids.length; return [m[0] + n * Math.cos(a) * Math.cos(o), m[1] + n * Math.cos(a) * Math.sin(o), m[2] + n * Math.sin(a)]; }, [0, 0, 0]);
-    const to = { lat: Math.atan2(mean[2], Math.hypot(mean[0], mean[1])) / RAD, lon: Math.atan2(mean[1], mean[0]) / RAD, zoom: CLOSEST };
-    const w = this.element.clientWidth, h = this.element.clientHeight;
-    const inside = () => places.every((p) => { const [x, y, z] = project(p.lat, p.lon, to), r = this.size * to.zoom; return z > 0.3 && Math.abs(x * r) < w / 2 - 52 && Math.abs(y * r) < h / 2 - 48; });
+  /** The closest view, up to a limit, with all of these in it and room for their names. */
+  private fit(places: readonly Place[], limit: number): View {
+    const mean = places.reduce((m, p) => { const a = p.lat * RAD, o = p.lon * RAD; return [m[0] + Math.cos(a) * Math.cos(o), m[1] + Math.cos(a) * Math.sin(o), m[2] + Math.sin(a)]; }, [0, 0, 0]);
+    const to = { lat: Math.atan2(mean[2], Math.hypot(mean[0], mean[1])) / RAD, lon: Math.atan2(mean[1], mean[0]) / RAD, zoom: limit }, w = this.element.clientWidth, h = this.element.clientHeight;
+    const inside = () => places.every((p) => { const [x, y, z] = project(p.lat, p.lon, to), r = this.size * to.zoom; return z > 0.3 && Math.abs(x * r) < w / 2 - 58 && Math.abs(y * r) < (h - FOOT) / 2 - 46; });
     while (to.zoom > 1 && !inside()) to.zoom = Math.max(1, to.zoom / 1.05);
     return to;
   }
-
-  private settle(): void {
-    const all = this.fit(this.places), near = this.places.filter((p) => kilometres([p.lat, p.lon], [all.lat, all.lon]) < 3500);
-    // Never so close that the curve of the world is lost.
-    this.home = this.fit(near.length ? near : this.places); this.home.zoom = Math.min(this.home.zoom, 1.7);
-    if (!left) view = { ...this.home };
+  private whole(part: Part): View { return this.fit(part.regions, FAR); }
+  /** The part of the world in view. */
+  private get part(): Part {
+    const far = (p: Part) => Math.min(...p.regions.map((r) => kilometres([r.lat, r.lon], [view.lat, view.lon])));
+    return this.parts.reduce((a, b) => (far(b) < far(a) ? b : a));
   }
+  private get close(): boolean { return view.zoom >= CLOSE; }
+
+  /** Steps back from a region to the whole part of the world. False when there already. */
+  out(): boolean { if (!this.close || this.element.classList.contains('flat')) return false; this.fly(this.whole(this.part)); return true; }
 
   /** Gives the graphics memory back before a course needs it. */
   dispose(): void { this.dead = true; this.watch.disconnect(); cancelAnimationFrame(this.frame); cancelAnimationFrame(this.flight); this.gl?.getExtension('WEBGL_lose_context')?.loseContext(); this.gl = null; }
@@ -118,57 +124,42 @@ export class Globe {
     this.frame = requestAnimationFrame(() => {
       const { gl, canvas } = this, w = this.element.clientWidth, h = this.element.clientHeight;
       if (!w || !h) return;
-      if (this.sized !== `${w}x${h}`) { this.sized = `${w}x${h}`; this.settle(); }
+      if (this.sized !== `${w}x${h}`) { this.sized = `${w}x${h}`; if (!left) view = this.whole(this.parts[0]); }
       const radius = this.size * view.zoom;
       if (gl && this.width) {
         const dense = Math.min(devicePixelRatio, 2), cw = Math.round(w * dense), ch = Math.round(h * dense);
         if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; gl.viewport(0, 0, cw, ch); }
-        gl.uniform2f(this.uniforms.middle, cw / 2, ch / 2); gl.uniform1f(this.uniforms.radius, radius * dense);
+        gl.uniform2f(this.uniforms.middle, cw / 2, (ch + FOOT * dense) / 2); gl.uniform1f(this.uniforms.radius, radius * dense);
         gl.uniform1f(this.uniforms.lat, view.lat * RAD); gl.uniform1f(this.uniforms.lon, view.lon * RAD);
         gl.uniform1f(this.uniforms.detail, Math.max(0, Math.log2(this.width / (2 * Math.PI) / (radius * dense))));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       }
       this.pin(w, h, radius);
-      this.world.hidden = view.zoom < this.home.zoom * 1.3 && kilometres([view.lat, view.lon], [this.home.lat, this.home.lon]) < 2500;
+      const here = this.parts.indexOf(this.part); [...this.bar.children].forEach((b, n) => b.setAttribute('aria-pressed', String(n === here)));
     });
   }
 
-  /** Puts the pins where their places are now. One out of sight waits at the edge, and those too close to tell apart share a pin that leads in. */
+  /** Puts a pin on each region, or on each place once they are close enough to tell apart. */
   private pin(w: number, h: number, radius: number): void {
-    const flat = this.element.classList.contains('flat');
-    const all = this.places.map((p) => { const [x, y, z] = project(p.lat, p.lon, view); const sx = w / 2 + x * radius, sy = h / 2 - y * radius; return { p, x: sx, y: sy, out: !flat && !(z > 0.12 && sx > 8 && sx < w - 8 && sy > 8 && sy < h - 8), dx: x, dy: -y }; });
-    // A few far away are worth pointing to from the edge; a whole continent of them is what "Zoom out" is for.
-    const away = all.filter((s) => s.out), edges = away.length <= 2 && view.zoom < this.home.zoom * 1.3 ? away.map((s) => {
-      const right = s.dx >= 0, y = Math.max(40, Math.min(h - 80, h / 2 + s.dy / Math.max(1e-3, Math.hypot(s.dx, s.dy)) * h * 0.4));
-      return { members: [{ ...s, x: right ? w - 8 : 8, y }], side: (right ? 'edge-right' : 'edge-left') as Side };
-    }) : [];
-    const blocked = edges.map((e): Box => { const { x, y } = e.members[0], wide = width(e.members[0].p.name, 0) + 14; return e.side === 'edge-right' ? [x - wide, y - 16, x, y + 16] : [x, y - 16, x + wide, y + 16]; });
-    const groups = flat ? all.map((s) => ({ members: [s], side: 'top' as Side })) : [...arrange(all.filter((s) => !s.out), w, blocked), ...edges];
-    const shown = new Set<string>();
-    for (const { members: g, side } of groups) {
-      const one = g.length === 1 ? g[0].p : null, key = g.map((s) => s.p.name).join('|'), count = g.reduce((n, s) => n + s.p.ids.length, 0), more = g.length - 1;
-      shown.add(key);
-      let pin = [...this.pins.children].find((c) => (c as HTMLElement).dataset.key === key) as HTMLButtonElement | undefined;
+    const flat = this.element.classList.contains('flat'), regions = this.parts.flatMap((p) => p.regions), places: readonly (Region | Place)[] = flat || this.close ? regions.flatMap((r) => r.places) : regions;
+    // The region in the middle of the screen has the first call on space. Its neighbours show where there is room.
+    const off = (r: Region) => kilometres([r.lat, r.lon], [view.lat, view.lon]), here: readonly unknown[] = this.close ? regions.reduce((a, b) => (off(b) < off(a) ? b : a)).places : this.part.regions;
+    const spots = places.map((p) => { const [x, y, z] = project(p.lat, p.lon, view); return { p, x: w / 2 + x * radius, y: (h - FOOT) / 2 - y * radius, z, first: here.includes(p) }; })
+      .filter((s) => flat || ((s.first || this.close) && s.z > 0.2 && s.x > 8 && s.x < w - 8 && s.y > 8 && s.y < h - FOOT - 8));
+    const sides = flat ? [] : arrange(spots, w), seen = spots.filter((_, i) => flat || sides[i]), side = sides.filter(Boolean), old = new Map([...this.pins.children].map((c) => [(c as HTMLElement).dataset.key, c as HTMLButtonElement]));
+    seen.forEach(({ p, x, y }, i) => {
+      const inside = 'places' in p ? p.places : null, key = `${inside ? 'region' : 'place'} ${p.name}`, n = p.ids.length;
+      let pin = old.get(key); old.delete(key);
       if (!pin) {
-        pin = el('button'); pin.dataset.key = key;
-        const label = el('span', g[0].p.name);
-        if (more) label.append(el('i', `+${more}`)); else if (count > 1) label.append(el('b', String(count)));
-        pin.append(label);
-        pin.setAttribute('aria-label', one ? `${one.name}, ${count} ${count > 1 ? 'courses' : 'course'}` : `${count} courses: ${g.map((s) => s.p.name).join(', ')}. Come closer`);
+        pin = el('button'); pin.dataset.key = key; const label = el('span', p.name); if (n > 1) label.append(el('b', String(n))); pin.append(label);
+        pin.setAttribute('aria-label', `${p.name}, ${n} ${n > 1 ? 'courses' : 'course'}`);
+        // A region with one place in it has nothing to come closer for.
+        pin.onclick = () => { left = true; if (!inside) this.choose(p); else if (inside.length === 1) this.choose(inside[0]); else { const to = this.fit(inside, CLOSEST * 0.7); this.fly({ ...to, zoom: Math.max(CLOSE * 1.1, to.zoom) }); } };
         this.pins.append(pin);
       }
-      pin.className = `${one ? 'pin' : 'shared'} ${side}`;
-      pin.onclick = () => { if (one) { left = true; this.choose(one); } else this.closer(g.map((s) => s.p)); };
-      if (!flat) pin.style.transform = `translate(${Math.round(g.reduce((n, s) => n + s.x, 0) / g.length)}px, ${Math.round(g.reduce((n, s) => n + s.y, 0) / g.length)}px)`;
-    }
-    for (const c of [...this.pins.children] as HTMLElement[]) if (!shown.has(c.dataset.key!)) c.remove();
-  }
-
-  /** Flies in on destinations that share a pin, far enough for them to come apart. */
-  private closer(places: Place[]): void {
-    // Closer, but not so close that the picture of the ground turns to mush.
-    const to = this.fit(places); to.zoom = Math.max(Math.min(to.zoom, view.zoom * 2.6), Math.min(CLOSEST, view.zoom * 1.8));
-    this.fly(to);
+      pin.className = side[i] ?? ''; if (!flat) pin.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    });
+    for (const gone of old.values()) gone.remove();
   }
 
   private fly(to: View): void {
@@ -211,34 +202,20 @@ export class Globe {
   }
 }
 
-type Side = 'top' | 'bottom' | 'right' | 'left' | 'edge-left' | 'edge-right';
+type Side = 'top' | 'bottom' | 'right' | 'left';
 type Box = [number, number, number, number];
-const meets = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 
-/** About how wide a name is on screen, with room for the figure after it. */
-const width = (name: string, figures: number) => name.length * 7.6 + 22 + (figures ? 20 : 0);
-
-/**
- * Puts each name above, below or beside its dot, so that no two cover each other or anything in `blocked`. Destinations
- * whose dots all but touch, or whose name finds no room, share a pin with their nearest neighbour.
- */
-function arrange<T extends { p: Place; x: number; y: number }>(seen: T[], across: number, blocked: readonly Box[]): { members: T[]; side: Side }[] {
-  const middle = (g: T[]): [number, number] => [g.reduce((n, s) => n + s.x, 0) / g.length, g.reduce((n, s) => n + s.y, 0) / g.length];
-  const apart = (a: T[], b: T[]) => { const [x, y] = middle(a), [u, v] = middle(b); return Math.hypot(x - u, y - v); };
-  let groups = [...seen].sort((a, b) => b.p.ids.length - a.p.ids.length).map((s) => [s]);
-  // The one with more courses gives a shared pin its name.
-  const join = (g: T[]) => { const near = groups.filter((o) => o !== g).sort((a, b) => apart(g, a) - apart(g, b))[0]; near.push(...g); near.sort((a, b) => b.p.ids.length - a.p.ids.length); groups = groups.filter((o) => o !== g); };
-  for (let touching = true; touching;) { const g = groups.find((a) => groups.some((b) => a !== b && apart(a, b) < 24)); if (g) join(g); else touching = false; }
-  for (;;) {
-    const taken: Box[] = groups.map((g) => { const [x, y] = middle(g); return [x - 9, y - 9, x + 9, y + 9]; }), sides: Side[] = [];
-    const stuck = groups.find((g, i) => {
-      const [x, y] = middle(g), w = width(g[0].p.name, g.length > 1 || g[0].p.ids.length > 1 ? 1 : 0);
-      const choices: [Side, Box][] = [['top', [x - w / 2, y - 42, x + w / 2, y - 10]], ['bottom', [x - w / 2, y + 10, x + w / 2, y + 42]], ['right', [x + 11, y - 16, x + 11 + w, y + 16]], ['left', [x - 11 - w, y - 16, x - 11, y + 16]]];
-      const free = choices.find(([, b]) => b[0] > 2 && b[2] < across - 2 && !blocked.some((t) => meets(t, b)) && !taken.some((t, j) => j !== i && meets(t, b)));
-      if (!free) return true;
-      sides[i] = free[0]; taken.push(free[1]); return false;
-    });
-    if (!stuck || groups.length < 2) return groups.map((members, i) => ({ members, side: sides[i] ?? 'top' }));
-    join(stuck);
+/** Which side of its dot each name goes. Those that come first cover as little as they can; any other needs a free spot, or has no side. */
+function arrange(spots: readonly { p: Place; x: number; y: number; first: boolean }[], across: number): (Side | null)[] {
+  const taken: (Box | null)[] = spots.map(({ x, y, first }) => (first ? [x - 9, y - 9, x + 9, y + 9] : null)), sides: (Side | null)[] = spots.map(() => null);
+  for (const i of spots.map((_, n) => n).sort((a, b) => Number(spots[b].first) - Number(spots[a].first) || spots[b].p.ids.length - spots[a].p.ids.length)) {
+    const { p, x, y, first } = spots[i], w = p.name.length * 7.6 + 22 + (p.ids.length > 1 ? 22 : 0), dot: Box = [x - 9, y - 9, x + 9, y + 9];
+    const choices: [Side, Box][] = [['top', [x - w / 2, y - 42, x + w / 2, y - 10]], ['bottom', [x - w / 2, y + 10, x + w / 2, y + 42]], ['right', [x + 11, y - 16, x + 11 + w, y + 16]], ['left', [x - 11 - w, y - 16, x - 11, y + 16]]];
+    const covers = (b: Box) => taken.reduce((n, t, j) => n + (j === i || !t ? 0 : overlap(t, b)), 0), cost = (b: Box) => covers(b) + (Math.max(0, 4 - b[0]) + Math.max(0, b[2] - across + 4)) * 32 + Math.max(0, 2 - b[1]) * w;
+    const [side, area] = choices.reduce((a, b) => (cost(b[1]) < cost(a[1]) ? b : a));
+    if (!first && cost(area) + covers(dot) > 0) continue;
+    sides[i] = side; taken.push(area); taken[i] = dot;
   }
+  return sides;
 }

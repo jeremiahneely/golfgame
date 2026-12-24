@@ -16,13 +16,13 @@ import { leaderboard } from './board';
 import { courseMap, practiceMap } from './courseMap';
 import type { AreaInfo, CourseInfo, MenuData } from './data';
 import { Globe } from './globe';
-import { destinations, town, type Place } from './places';
+import { atlas, type Place } from './places';
 import json from './menu-data.json';
 import { arrows, box, buttons, el, segment, wordmark, type Choice } from './parts';
 import { Backdrop, thumb } from './pictures';
 
 const DATA = json as unknown as MenuData;
-const PLACES = destinations(CARDS.map((c) => ({ id: c.id, town: town(c.place), at: DATA.courses[c.id].at })));
+const { parts: PARTS } = atlas(CARDS.map((c) => ({ id: c.id, place: c.place, at: DATA.courses[c.id].at }))), PLACES = PARTS.flatMap((p) => p.regions.flatMap((r) => r.places));
 type Screen = 'home' | 'friends' | 'courses' | 'setup' | 'golfer' | 'records' | 'settings';
 /** Loads a course and starts play, reporting how far it has got from 0 to 1. */
 export type Launch = (course: string, start: Start, progress: (f: number) => void) => Promise<void>;
@@ -77,7 +77,7 @@ export class Menu {
   }
   /** Goes to the globe, to choose where to play. */
   private choose(mode: Menu['mode']): void { this.mode = mode; this.place = null; this.open('courses'); }
-  private back(): void { if (this.screen === 'courses' && this.place) { this.place = null; this.open('courses'); } else if (this.screen !== 'home' && this.screen !== 'loading') { if (this.screen === 'friends' && this.link) this.depart(); this.open(this.screen === 'setup' ? 'courses' : this.screen === 'courses' && this.mode === 'friends' ? 'friends' : 'home'); } }
+  private back(): void { if (this.root.dataset.screen === 'globe' && this.globe?.out()) return; if (this.screen === 'courses' && this.place) { this.place = null; this.open('courses'); } else if (this.screen !== 'home' && this.screen !== 'loading') { if (this.screen === 'friends' && this.link) this.depart(); this.open(this.screen === 'setup' ? 'courses' : this.screen === 'courses' && this.mode === 'friends' ? 'friends' : 'home'); } }
 
   async play(course: string, start: Start): Promise<void> {
     this.globe?.dispose(); this.globe = null;
@@ -199,7 +199,7 @@ export class Menu {
     if (!place) {
       // One course at a destination needs no list of one.
       // One globe serves every visit, so its picture is only put up once.
-      this.globe ??= new Globe(PLACES, (p) => { this.place = p; if (!p.ids.includes(this.card.id)) this.card = CARDS.find((c) => c.id === p.ids[0])!; this.open('courses'); });
+      this.globe ??= new Globe(PARTS, (p) => { this.place = p; if (!p.ids.includes(this.card.id)) this.card = CARDS.find((c) => c.id === p.ids[0])!; this.open('courses'); });
       return [head(), this.globe.element];
     }
     const about = box('about'), strip = box('strip'), act = box('foot');

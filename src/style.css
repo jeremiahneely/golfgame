@@ -253,13 +253,14 @@ header h1 { margin: 0; font: var(--wide); font-size: clamp(24px, 2.7vw, 40px); f
 .pins button > span { position: absolute; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 10px; border-radius: var(--r); background: rgba(10, 17, 14, .86); color: var(--ink); font-weight: 750; font-stretch: var(--narrow); font-size: 16px; white-space: nowrap; box-shadow: 0 2px 10px rgba(0, 0, 0, .4); }
 .pins span > b { color: var(--go); }
 .pins .top > span { left: 0; bottom: 10px; translate: -50% 0; } .pins .bottom > span { left: 0; top: 10px; translate: -50% 0; } .pins .right > span { left: 11px; top: -16px; } .pins .left > span { right: 11px; top: -16px; }
-.pins .edge-left > span { left: 0; top: -16px; } .pins .edge-left > span::before { content: '\2039'; color: var(--go); } .pins .edge-right > span { right: 0; top: -16px; } .pins .edge-right > span::after { content: '\203a'; color: var(--go); }
-.pins button::after { content: ''; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--go); border: 2px solid var(--ink); } .pins :is(.edge-left, .edge-right)::after { display: none; }
-.pins span > i { font-style: normal; color: var(--dim); }
+.pins button::after { content: ''; position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; border-radius: 50%; background: var(--go); border: 2px solid var(--ink); }
 .pins button:focus-visible > span { outline: 3px solid var(--go); outline-offset: 2px; }
-.world { position: absolute; right: var(--side); bottom: max(18px, env(safe-area-inset-bottom)); padding: 0 16px; background: rgba(10, 17, 14, .86); }
+.parts { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); translate: -50% 0; width: min(440px, 100% - 2 * var(--side)); padding: 4px; gap: 4px; border-radius: 8px; background: rgba(10, 17, 14, .86); }
+.parts { grid-auto-columns: auto; }
+.parts button { min-height: 44px; padding: 0 4px; font-size: 15px; white-space: nowrap; font-weight: 700; font-stretch: var(--narrow); background: none; }
+.parts button[aria-pressed=true] { background: var(--ink); color: var(--night); }
 .globe.flat { overflow: auto; cursor: auto; margin: 0; } .flat canvas { display: none; } .flat .pins { display: flex; flex-wrap: wrap; gap: 10px; align-content: flex-start; }
-.flat .pins button { position: static; width: auto; height: auto; } .flat .pins button > span { position: static; translate: none; height: 48px; } .flat .pins button::after { display: none; }
+.flat .pins button { position: static; width: auto; height: auto; } .flat .pins button > span { position: static; translate: none; height: 48px; } .flat .pins button::after, .flat .parts { display: none; }
 
 /* Setting up, and golfers */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 90px); align-items: start; }
