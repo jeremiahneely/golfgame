@@ -98,7 +98,7 @@ practice=dict(range=dict(tee=MAP['rangeTee'],toward=MAP['rangeToward'],width=50,
               putting=[(188.1,-426.5),(162.7,-340.7)],chipping=[(188.1,-426.5)])
 range_outline=next(r['points'] for r in ROWS if r['kind']=='driving_range')
 # The visual coastal sand is beach/waste, not a playable sand bunker.
-COURSE=dict(name='Sheep Ranch',place='Bandon, Oregon',
+COURSE=dict(felled=[(144.0, 453.5), (113.5, 466.5)],name='Sheep Ranch',place='Bandon, Oregon',
     blurb='Coore and Crenshaw’s windswept, bunkerless cliff-top links: broad fairways, grass hollows and a green shared on Five Mile Point.',
     order=21,grade_greens=True,opening=16,epsg=26910,origin=(X0,Y0),toward=(X0,Y0+1),extent=EXTENT,cell=1.45,rings=150,
     sea=ground_survey.SEA,level_tees=True,min_tree=4.2,max_tree=34,path_kind='dirt',lots=True,clear_paths=True,

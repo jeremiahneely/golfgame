@@ -36,7 +36,7 @@ CHIP_SAND = [at(*p) for p in ((10008.5, 6935.5), (10021, 6941), (10023, 6939.5),
 CHIP_GRASS = [at(*p) for p in ((9995, 6949), (10003, 6959), (10016, 6967), (10030, 6974), (10033, 6960), (10027, 6944), (10024, 6936), (10010, 6930), (9998, 6936))]
 def wide(p, by): return [(round(x, 1), round(z, 1)) for x, z in shapely.Polygon(p).buffer(by).simplify(.3).exterior.coords[:-1]]
 
-COURSE = dict(
+COURSE = dict(felled=[(475.5, -139.0)],
     name='Paako Ridge', place='Sandia Park, New Mexico',
     blurb='Ken Dye\'s fairways through juniper and granite on the high side of the Sandias, with a tee on top of a crag.',
     order=5, opening=17, epsg=26913, origin=(X0, Y0), toward=(X0, Y0 + 1),

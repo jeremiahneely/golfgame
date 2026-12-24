@@ -55,7 +55,7 @@ for r in ROWS:
         a,b=r['points'];top=[round(height(a)+.22,2),round(height(b)+.22,2)]
         decks.append(dict(line=r['points'],width=2.8,top=top,thick=.25,kind='wood',rail=.7))
 # Existing principal building uses its measured roof and visible pale facade.
-COURSE=dict(name='MacDonald Golf Course',place='Wichita, Kansas',order=65,opening=17,
+COURSE=dict(felled=[(731.5, 568.5), (1058.0, 720.5), (814.5, 1073.0)],name='MacDonald Golf Course',place='Wichita, Kansas',order=65,opening=17,
   blurb='Wichita’s historic 1913 municipal golf course, with mature cottonwoods, narrow tree-lined fairways and a network of parkland ponds.',
   epsg=26914,origin=(X0,Y0),toward=(X0,Y0+1),extent=survey.EXTENT,cell=1.25,
   aerial='USGSNAIPImagery',roof_tint=True,bounds=MAP['bounds'],practice=MAP['practice'],

@@ -111,7 +111,7 @@ cart=[
 club=[(1500,1524),(1510,1519),(1524,1521),(1546,1519),(1560,1511),(1571,1510),(1578,1518),(1577,1537),(1559,1544),(1551,1553),(1532,1553),(1523,1560),(1508,1552),(1500,1540)]
 buildings=[dict(outline=club,base=-19.1,eaves=3.0,ridge=5.6,roof='hip',kind='clubhouse',wall='#e4d6b8',roofColour='#9a5638',trim='#6b4a35')]+[dict(outline=p,above=6.4,kind='house',wall='#dbc7ad',roofColour='#a67b5d',trim='#735744') for p in manual]
 # The game has generic roof silhouettes; preserve the resort's cream limestone and warm earth tones.
-COURSE=dict(name='Tapatio Springs',place='Boerne, Texas',order=15,opening=17,
+COURSE=dict(felled=[(164.0, 997.5)],name='Tapatio Springs',place='Boerne, Texas',order=15,opening=17,
     blurb='A Texas Hill Country valley framed by spreading live oaks, limestone hills, spring-fed water and the resort clubhouse.',
     epsg=32614,origin=(X0,Y0),toward=(X0,Y0+1),extent=survey.EXTENT,cell=1.25,
     aerial='TX_Ranger_Creek_20220801',roof_tint=True,bounds=MAP['bounds'],practice=MAP['practice'],

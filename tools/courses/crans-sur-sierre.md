@@ -32,3 +32,5 @@ Use the December 23 2026 Swiss survey preparation archive, including checksum-ve
     COURSE=crans-sur-sierre npx vitest run test/crans-sur-sierre.test.ts test/practice.test.ts test/course.test.ts test/round.test.ts --maxWorkers=1
 
 Course does not alter shared engines or formats. The 1 m course package and all rings total 4.06 MB base64 plus 218 KiB metadata; lazily loaded skyline treatment is under 0.5 MB source and independent of physics.
+
+The spruce at (-12, -136), four metres from a forward tee of the 4th, is left out by hand: take it out again after a rebuild (`test/tees-clear.test.ts` guards the tees).
