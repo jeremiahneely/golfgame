@@ -22,7 +22,7 @@ describe('the Wichita heckler', () => {
     const random = rng(1); let rounds = 0;
     for (let i = 0; i < 1000; i++) { const v = visit(18, random); if (!v) continue; rounds++; expect(v.from).toBeGreaterThan(0); expect(v.from).toBeLessThan(17); expect([1, 2]).toContain(v.holes); }
     expect(rounds).toBeGreaterThan(750); expect(rounds).toBeLessThan(950); expect(visit(1, () => 0)!.from).toBe(0);
-    expect(CAST[HECKLER].name).toBe('Sleepless Dale');
+    expect(CAST[HECKLER].name).toBe('Sleepless Dave');
   });
   it('does not repeat himself until a set is used up', () => {
     const random = rng(2), four = new Set([line('aim', random), line('aim', random), line('aim', random), line('aim', random)]); expect(four.size).toBe(4);

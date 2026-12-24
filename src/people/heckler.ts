@@ -1,4 +1,4 @@
-/** Sleepless Dale, a rare visitor to the Wichita public courses. The joke is on him: whatever he blames on anybody is plainly his own doing. */
+/** Sleepless Dave, a rare visitor to the Wichita public courses. The joke is on him: whatever he blames on anybody is plainly his own doing. */
 export type Cue = 'idle' | 'arrive' | 'aim' | 'shot' | 'cart' | 'ball' | 'club' | 'leave';
 
 /** The courses he haunts. */
