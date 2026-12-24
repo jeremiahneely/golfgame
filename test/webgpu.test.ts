@@ -74,3 +74,11 @@ describe('shaders for both renderers', () => {
     engine.gpu = true; expect(a.customProgramCacheKey()).not.toBe(b.customProgramCacheKey()); engine.gpu = false;
   });
 });
+
+// Both renderers share the placement helper. Remote coastal links have no town to sample.
+it('keeps remote links without a mapped town treeless beyond the survey', async () => {
+  const { townTrees } = await import('../src/render/trees');
+  const data = { look: { region: 'links' }, town: [] };
+  const course = { links: true, dunes: false, data, heights: { minX: 0, minZ: 0, nx: 50, nz: 50, cell: 1 } };
+  expect(townTrees(course as never, { course: { data } } as never)).toEqual([]);
+});

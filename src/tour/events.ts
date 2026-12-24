@@ -20,6 +20,12 @@ const STATES = ['Kansas', 'Texas', 'Oklahoma', 'Missouri', 'Arizona', 'Californi
 const TOWNS = ['Albuquerque', 'Rio Rancho', 'Santa Fe', 'Corrales', 'Los Lunas', 'Belen', 'Taos', 'Las Cruces', 'Socorro', 'Placitas', 'Bernalillo', 'Farmington'];
 
 export const EVENTS: Record<string, TourEvent> = {
+  'crans-sur-sierre': { name: 'The Alpine European Championship', tier: 'tour', channel: 'Veeter Sports', main: '#8d263b', ink: '#fbf5ee', mark: '#cba05a', rounds: 4, field: 35, hard: 0.12, from: ['SUI', 'FRA', 'GER', 'ITA', 'ESP', 'ENG', 'SCO', 'SWE', 'NOR', 'AUT', 'IRL', 'USA', 'AUS', 'RSA', 'JPN'] },
+  'lofoten-links': { name: 'The Midnight Sun Open', tier: 'tour', channel: 'Veeter Sports', main: '#12344a', ink: '#f3f1e8', mark: '#facb67', rounds: 4, field: 35, hard: 0.12, from: WORLD },
+  'westman-islands': { name: 'The Vestmannaeyjar Open', tier: 'regional', channel: 'Iceland Golf TV', main: '#25485d', ink: '#f7f7f1', mark: '#b9dbe7', rounds: 2, field: 25, hard: .02, from: ['Vestmannaeyjar', 'Reykjavík', 'Kópavogur', 'Akureyri', 'Hafnarfjörður', 'Selfoss', 'Akranes', 'Reykjanesbær'] },
+  'sunningdale-old': { name: 'The Berkshire Heathland Championship', tier: 'tour', channel: 'Veeter Sports', main: '#35452e', ink: '#f5f0df', mark: '#bf9bb4', rounds: 4, field: 35, hard: 0.12, from: WORLD },
+  'kawana-fuji': { name: 'The Sagami Bay Classic', tier: 'tour', channel: 'Veeter Sports', main: '#174453', ink: '#f8f6ec', mark: '#eab45f', rounds: 4, field: 35, hard: 0.2, from: ['Itō', 'Tokyo', 'Yokohama', 'Shizuoka', 'Hamamatsu', 'Atami', 'Nagoya', 'Osaka'] },
+  'cape-kidnappers': { name: 'The Hawke’s Bay Open', tier: 'tour', channel: 'Veeter Sports', main: '#294548', ink: '#f6f2e6', mark: '#e4ca8c', rounds: 4, field: 35, hard: 0.2, from: ['Napier', 'Hastings', 'Havelock North', 'Wellington', 'Auckland', 'Taupō', 'Gisborne', 'Rotorua', 'Palmerston North', 'Christchurch'] },
   augusta: { name: 'The Masters', classic: true, tier: 'major', channel: 'Veeter Sports', main: '#0d4a2f', ink: '#f7f4e6', mark: '#f2c94c', rounds: 4, field: 39, hard: 0.22, from: WORLD },
   'tpc-sawgrass': { name: 'The Stadium Championship', tier: 'major', channel: 'Veeter Sports', main: '#0b2a55', ink: '#f7f4e8', mark: '#f0c53a', rounds: 4, field: 39, hard: 0.15, from: WORLD },
   'st-andrews': { name: 'The Auld Links Championship', tier: 'major', channel: 'Veeter Sports', main: '#14284b', ink: '#f6f3ea', mark: '#ffd34d', rounds: 4, field: 39, hard: 0.1, from: WORLD },
