@@ -7,8 +7,8 @@ import { makers } from './ports';
 import { skyAt } from './sky';
 import {
   type Node, Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, cos, cross, dFdx, dFdy, diffuseColor, dot, exp, faceDirection, float, fwidth, instanceColor, interleavedGradientNoise,
-  length, materialColor, max, min, mix, modelViewMatrix, modelWorldMatrix, normalGeometry, normalLocal, normalView, normalViewGeometry, normalize, oneMinus, output, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld,
-  referenceAttribute, sampler, saturate, screenCoordinate, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, wgslFn,
+  length, materialColor, max, min, mix, modelViewMatrix, modelWorldMatrix, normalGeometry, normalLocal, normalView, normalViewGeometry, normalize, oneMinus, output, positionGeometry, positionLocal, positionView, positionViewDirection,
+  positionWorld, referenceAttribute, sampler, saturate, screenCoordinate, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, wgslFn, floor, fract,
 } from './tsl';
 import { TURF } from './turf';
 
@@ -75,6 +75,22 @@ fn bagSkin(bag: vec3f, part: f32, style: vec4f, A: vec3f, B: vec3f, C: vec3f) ->
   } else if (part > 2.5) { colour = C * 0.5; }
   return mat4x4f(vec4f(colour, wide * gores), vec4f(fract(around) - 0.5, high, 0.0, 0.0), vec4f(0.0), vec4f(0.0));
 }`, [BAG_COLOUR]);
+
+/** The same as LIMP in balloons.ts: an envelope that hangs loose, lies on the ground or flutters. */
+const SLACK: Node = wgslFn(/* wgsl */`
+fn bagSlack(cut: vec3f, limp: vec4f, own: f32, time: f32) -> vec3f {
+  var p = cut; let r = length(p.xz); let up = smoothstep(0.27, 0.45, p.y); let a = atan2(p.z, p.x + 1e-6); let thin = 1.0 - limp.x;
+  let folds = sin(a * 9.0 + own * 20.0) * 0.5 + sin(a * 5.0 - p.y * 7.0 + own * 9.0) * 0.5; let k = mix(1.0, limp.x * (1.0 + 0.55 * thin * folds), up); p = vec3f(p.x * k, p.y, p.z * k);
+  let t = time * 7.0 + own * 30.0; let blow = limp.z * smoothstep(0.3, 1.3, p.y); p += blow * vec3f(0.05 * sin(t + p.y * 9.0 + a), 0.03 * sin(t * 1.3 + a * 3.0), 0.05 * cos(t * 0.83 + p.y * 11.0 - a));
+  let wide = r * limp.x; let lump = 0.10 + 0.09 * sin(p.y * 13.0 + own * 40.0) * sin(p.z * 15.0 + own * 11.0); p.x = mix(p.x, 0.045 - (wide - p.x) * lump, limp.y * up); p.z *= 1.0 + 0.55 * limp.y * up * thin;
+  return p;
+}`);
+const SLACK_NORMAL: Node = wgslFn(/* wgsl */`
+fn bagSlope(p: vec3f, n: vec3f, limp: vec4f, own: f32, time: f32, part: f32) -> vec3f {
+  if (part > 0.5 || (limp.x > 0.999 && limp.y <= 0.0 && limp.z <= 0.0)) { return n; }
+  let side = normalize(vec3f(-n.z + 1e-4, 0.0, n.x)); let rise = cross(n, side); let at = bagSlack(p, limp, own, time);
+  let bent = cross(bagSlack(p + rise * 0.02, limp, own, time) - at, bagSlack(p + side * 0.02, limp, own, time) - at); if (dot(bent, bent) < 1e-12) { return n; } return -normalize(bent);
+}`, [SLACK]);
 
 // ---------------------------------------------------------------- walls
 const STUCCO_WALL: Node = wgslFn(/* wgsl */`
@@ -379,15 +395,24 @@ makers({
     return m;
   },
   balloon: (from, data) => {
-    const { sun, time } = data as unknown as { sun: Vector3; time: IUniform }, m = natural(from);
+    const { sun, time, limp } = data as unknown as { sun: Vector3; time: IUniform; limp: boolean }, m = natural(from);
     const bag = varying(positionGeometry, 'vBag'), part = varying(attribute('aPart', 'float'), 'vPart'), style = flatly(attribute('aStyle', 'vec4'), 'vStyle');
-    const A = flatly(attribute('aDyeA', 'vec3'), 'vDyeA'), B = flatly(attribute('aDyeB', 'vec3'), 'vDyeB'), C = flatly(attribute('aDyeC', 'vec3'), 'vDyeC'), out = varying(normalLocal, 'vOut');
+    const [dyeA, dyeB, dyeC] = ['aDyeA', 'aDyeB', 'aDyeC'].map((name) => attribute(name, limp ? 'vec4' : 'vec3')), A = flatly(dyeA.xyz, 'vDyeA'), B = flatly(dyeB.xyz, 'vDyeB'), C = flatly(dyeC.xyz, 'vDyeC');
+    const slack = limp ? vec4(dyeA.w, dyeB.w, fract(dyeC.w).div(0.9), floor(dyeC.w.add(0.001)).div(20)) : vec4(1, 0, 0, 0), own = { limp: slack, own: attribute('aStyle', 'vec4').z, time: live(time, 'float') }, M = placed(), stood = limp ? select(attribute('aPart', 'float').lessThan(0.5), SLACK({ cut: positionGeometry, ...own }), positionGeometry) : null;
+    if (stood) m.positionNode = M.mul(vec4(stood, 1)).xyz;
+    // Every balloon is the same size each way, so its frame turns a slope without bending it.
+    const out = varying(limp ? normalize(M.mul(vec4(SLACK_NORMAL({ p: positionGeometry, n: normalGeometry, ...own, part: attribute('aPart', 'float') }), 0)).xyz) : normalLocal, 'vOut'), face = limp ? normalize(cameraViewMatrix.mul(vec4(out, 0)).xyz).mul(faceDirection) : normalView;
     const s = BAG({ bag, part, style, A, B, C }).toVar('bagSkinned'), colour = s.element(0).xyz, round = s.element(1).x, high = s.element(1).y, cloth = part.lessThan(0.5), flame = part.greaterThan(1.5).and(part.lessThan(2.5));
     const burning = live(time, 'float'), burn = step(0.72, sin(burning.mul(0.42).add(style.z.mul(40)))).mul(step(-0.4, sin(burning.mul(1.9).add(style.z.mul(9)))));
-    m.colorNode = vec4(colour, 1); m.maskNode = flame.and(burn.lessThan(0.5)).not();
+    m.colorNode = vec4(colour, 1); const gone = flame.and(burn.lessThan(0.5));
+    if (limp) {
+      // Ripped along a seam or two, from near the crown down.
+      const tear = varying(slack.w, 'vTear'), rip = abs(fract(atan(bag.z, bag.x).div(6.2831853).add(0.5).mul(2).add(style.z)).sub(0.5)).add(sin(high.mul(70)).mul(0.012)).add(sin(high.mul(23)).mul(0.02));
+      m.maskNode = gone.or(flame.and(tear.greaterThan(0))).or(cloth.and(tear.greaterThan(0)).and(rip.lessThan(tear.mul(0.11).mul(smoothstep(0.2, 0.55, high)).mul(oneMinus(smoothstep(0.9, 1, high)))))).not();
+    } else m.maskNode = gone.not();
     // Each gore bellies out between its tapes.
     const way = normalize(cross(vec3(0, 1, 0), out).add(1e-5)), belly = round.mul(-0.55).mul(oneMinus(smoothstep(0.1, 0.5, s.element(0).w))).mul(faceDirection);
-    m.normalNode = select(cloth, normalize(normalView.add(cameraViewMatrix.mul(vec4(way, 0)).xyz.mul(belly))), normalView);
+    m.normalNode = select(cloth, normalize(face.add(cameraViewMatrix.mul(vec4(way, 0)).xyz.mul(belly))), face);
     // Sunlight comes through the cloth, and more through the crown than the thicker mouth. The sun is stronger here than under WebGL.
     const through = max(0, dot(normalize(out), uniform(sun)).negate()).mul(0.95 * 1.3).add(0.1), flicker = vec3(1, 0.72, 0.4).mul(burn.mul(0.7).mul(oneMinus(smoothstep(0, 0.55, high))));
     m.emissiveNode = select(cloth, colour.mul(flicker.add(through)), select(flame, vec3(5, 2.6, 1), vec3(0)));

@@ -162,6 +162,12 @@ export class Sound {
     this.play('boom', { gain: 3.4, rate: 0.96 + Math.random() * 0.08, at }); this.play('glass', { gain: 0.9, rate: 0.9, delay: 0.12, at });
     this.play('rubble', { gain: 1.6, delay: 1.1, at }); this.play('fire', { gain: 1.6, delay: 0.6, at });
   }
+  /** A balloon giving way, loud enough to hear from the tee, and the crash when it comes down. */
+  pop(at: { x: number; z: number }): void { const far = this.reach(at, 60); this.play('pop', { gain: 2.6 * far, rate: 0.62 + Math.random() * 0.1, at }); this.play('boom', { gain: 0.5 * far, rate: 1.7, at }); this.play('leaves', { gain: 0.9 * far, rate: 0.7, delay: 0.15, at }); }
+  crash(at: { x: number; z: number }): void { const far = this.reach(at, 45); this.play('thud', { gain: 1.8 * far, rate: 0.7, at }); this.play('smash', { gain: 0.5 * far, rate: 0.8, at }); this.play('leaves', { gain: 1.1 * far, rate: 0.6, delay: 0.25, at }); }
+  burner(at: { x: number; z: number }): void { this.play('burner', { gain: 0.5 * this.reach(at, 40), rate: 0.92 + Math.random() * 0.14, at }); }
+  /** Makes up for the usual fading with distance, for things heard from `clear` metres as others are from a few. */
+  private reach(at: { x: number; z: number }, clear: number): number { const d = Math.hypot(at.x - this.ear.x, at.z - this.ear.z); return (1 + (d / 9) ** 1.25) / (1 + (d / clear) ** 1.6); }
   /** A piece of it landing. */
   scrap(at: { x: number; z: number }): void { this.play('metal', { gain: 0.8, rate: 0.75 + Math.random() * 0.5, at }); this.play('thud', { gain: 0.8, rate: 1.1 + Math.random() * 0.3, at }); }
   honk(at: { x: number; z: number }): void { this.play('horn', { gain: 1.1, delay: 0.55, at }); }

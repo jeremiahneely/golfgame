@@ -56,6 +56,9 @@ const HOUSES: Record<string, House> = {
     { kind: 'window', name: 'Halfway Hut', at: [-295.9, 693.1], toward: [-296.8, 727.4], menu: { bratwurst: 6, club: 7, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6 } },
   ] },
   'cape-kidnappers': { currency: 'NZ$', decor: { wall: '#e6e1d6', panel: '#8f7d65', wood: '#554335', floor: '#706352', seat: '#44534b', awning: '#394b4b', beams: true }, bars: [{ kind: 'room', name: 'Cape Kidnappers Clubhouse', at: [1026.05, 1466.64], toward: [1048, 1422], menu: { club: 22, burger: 26, soup: 15, crisps: 4, water: 4, coffee: 6, tea: 5, beer: 12, wine: 16 } }] },
+  'arroyo-del-oso': { currency: '$', decor: DESERT, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [92, 367], toward: [50, 350], menu: { burger: 12, burrito: 8, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },
+  ] },
   dam9: { currency: '$', decor: DESERT, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-411, -342], toward: [-400, -262], menu: { burger: 12, burrito: 8, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },
   ] },
@@ -66,8 +69,17 @@ const HOUSES: Record<string, House> = {
   'unm-north': { currency: '$', decor: DESERT, apron: [[-12, 484], [42, 476], [26, 496], [1, 502], [-13, 505]], bars: [
     { kind: 'room', name: 'Clubhouse', at: [5, 503], toward: [15, 460], menu: { burrito: 7, ...TURN, seltzer: 6 } },
   ] },
+  'puerto-del-sol': { currency: '$', decor: { ...DESERT, seat: '#2f5a74', awning: '#2f5a74' }, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [-146, 242], toward: [-112, 228], menu: { burger: 9, burrito: 7, ...TURN } },
+  ] },
   'tpc-scottsdale': { currency: '$', decor: { ...DESERT, wall: '#d9c29c', panel: '#8a6a4a' }, bars: [
     { kind: 'room', name: 'Clubhouse grill', stand: 0.5, at: [653, -32], toward: [545, -41], menu: { burger: 18, burrito: 12, hotdog: 8, club: 17, water: 4, sports: 5, coffee: 4, beer: 9, seltzer: 10, margarita: 14, transfusion: 14 } },
+  ] },
+  'los-altos': { currency: '$', decor: DESERT, bars: [
+    { kind: 'room', name: 'Los Altos grill', at: [276, -117], toward: [262, -85], menu: { burger: 11, burrito: 8, fritopie: 8, ...TURN, seltzer: 6 } },
+  ] },
+  'los-altos-short': { currency: '$', decor: DESERT, bars: [
+    { kind: 'room', name: 'Los Altos grill', at: [276, -117], toward: [262, -85], menu: { burger: 11, burrito: 8, fritopie: 8, ...TURN, seltzer: 6 } },
   ] },
   'unm-championship': { currency: '$', decor: { ...DESERT, seat: '#8c1f33', awning: '#8c1f33' }, bars: [
     { kind: 'room', name: 'Lobo Grill', at: [222, 476], toward: [200, 455], menu: { burger: 13, burrito: 9, fritopie: 9, club: 12, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 6, margarita: 9, transfusion: 9 } },
@@ -97,6 +109,9 @@ const HOUSES: Record<string, House> = {
   ] },
   'bad-little-nine': { currency: '$', decor: DESERT, bars: [
     { kind: 'room', name: 'Clubhouse', at: [85, 245], toward: [117, 224], menu: { burger: 18, club: 16, ...TURN, margarita: 12, transfusion: 12 } },
+  ] },
+  'balloon-fiesta-park': { currency: '$', decor: DESERT, bars: [
+    { kind: 'room', name: 'Golf center', at: [26, 211], toward: [40, 175], menu: { burrito: 7, ...TURN, seltzer: 6 } },
   ] },
   'little-miami': { currency: '$', decor: { ...PRAIRIE, wall: '#dfe3dc', seat: '#2f4d6b', awning: '#2f4d6b' }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-1, -7], toward: [40, 20], menu: { ...TURN, bratwurst: 7, seltzer: 6 } },

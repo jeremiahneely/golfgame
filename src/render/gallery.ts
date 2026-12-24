@@ -95,17 +95,19 @@ export class Gallery {
   get shown(): number { return this.far.geometry.instanceCount + this.near.geometry.instanceCount; }
   get out(): boolean { return this.group.visible; }
 
+  /** People who are about whatever is being played. They are drawn with the crowd but are not part of it. */
+  visitors: readonly Fan[] = []; private strangers = new Set<Fan>();
   /** Takes down whatever was up and puts up a hole's. */
   set(ground: Ground | null, course: Course, event: TourEvent): void {
     if (this.built) { this.group.remove(this.built); this.built.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); if (o.material !== this.sign) (o.material as MeshStandardMaterial).dispose(); } }); this.built = null; }
-    this.fans = ground ? [...ground.fans].sort((a, b) => a.first - b.first) : []; this.hits.clear(); this.gone.clear(); this.group.visible = !!ground; this.due = 0; this.mood.x = this.duck.w = -99; if (!ground) return;
+    this.strangers = new Set(this.visitors); this.fans = [...ground?.fans ?? [], ...this.visitors].sort((a, b) => a.first - b.first); this.hits.clear(); this.gone.clear(); this.group.visible = this.fans.length > 0; this.due = 0; this.mood.x = this.duck.w = -99; if (!ground) { this.shadows(); return; }
     this.built = furnish(ground, course, event, this.sign); this.dress(this.built); this.group.add(this.built); this.shadows();
   }
   /** How many of those who might come are here, from 0 to 1. True when it changed enough to show. */
   fill(k: number): boolean { if (Math.abs(k - this.keen) < 0.06) return false; this.keen = k; this.due = 0; this.shadows(); return true; }
   private here(f: Fan): boolean { return f.first <= this.keen && !this.gone.has(f); }
   /** Everybody who is here now. */
-  get crowd(): Fan[] { return this.fans.filter((f) => this.here(f)); }
+  get crowd(): Fan[] { return this.fans.filter((f) => this.here(f) && !this.strangers.has(f)); }
   /** Makes room round a ball for a swing, a view from behind and a way through ahead: people step to the edges, and empty chairs are left behind. True when anybody moved. */
   part(x: number, z: number, aim: number, height: (x: number, z: number) => number): boolean {
     const fx = Math.sin(aim), fz = -Math.cos(aim); let moved = false;

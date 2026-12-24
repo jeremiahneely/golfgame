@@ -7,6 +7,7 @@ import type { Course } from '../../course/course';
 import type { Pin } from '../../course/data';
 import type { Hole } from '../../course/hole';
 import type { Assets } from '../assets';
+import { AscentView } from '../ascent';
 import { Balloons } from '../balloons';
 import { createBars } from '../bars';
 import { createBuildings } from '../buildings';
@@ -21,7 +22,7 @@ import { createReeds } from '../reeds';
 import type { Room } from '../room';
 import { createHorizon, createTown } from '../scenery';
 import { Scrub } from '../scrub';
-import { HAZE, HAZE_DENSITY, SUN_COLOR, sunDirection } from '../sun';
+import { HAZE_DENSITY, lightOf, sunDirection } from '../sun';
 import { Terrain } from '../terrain';
 import type { Painter, View } from '../view';
 import './cliffs';
@@ -53,7 +54,7 @@ export class GpuWorldView implements View {
   private readonly terrain: Terrain;
   readonly ball: BallView; readonly tracer = new Tracer(); readonly guide: AimGuide; readonly beads: SlopeBeads; readonly practice: PracticeGround; readonly debris: Debris;
   readonly water: GpuPonds; private readonly sea: GpuSea | null; private frame = 0;
-  private readonly marks: GpuMarks; private readonly mini: MiniGolfView | null; private readonly scrub: Scrub; private readonly trees: GpuTrees; private grass: GpuGrass; private readonly balloons: Balloons | null;
+  private readonly marks: GpuMarks; private readonly mini: MiniGolfView | null; private readonly scrub: Scrub; private readonly trees: GpuTrees; private grass: GpuGrass; private readonly balloons: Balloons | null; readonly ascent: AscentView | null;
   private readonly actors: Object3D[] = [];
   private readonly uniforms: GroundUniforms; private readonly ground: GroundNodes; private readonly sun: Vector3; private readonly sunlight: Sunlight; readonly post: Film;
   private readonly pictures: Texture[] = [];
@@ -87,12 +88,12 @@ export class GpuWorldView implements View {
     this.restore = keepNumbers(r); sendWhole(r); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
     this.post = new Film(r, 4, q.occlusion);
     this.sun = sunDirection(course.data);
-    const sky = createSky(assets.tex.sky, course.data, this.sun); this.scene.environment = skyLight(r, sky); this.scene.environmentIntensity = SKY; this.scene.add(sky.mesh);
+    const sky = createSky(assets.tex.sky, course.data, this.sun); this.scene.environment = skyLight(r, sky); const day = lightOf(course.data); this.scene.environmentIntensity = SKY * day.ambient; this.scene.add(sky.mesh);
     // Shared scenery asks for the haze's colour; the air itself is worked out in sky.ts.
-    this.scene.fog = new FogExp2(HAZE.getHex(), HAZE_DENSITY); this.scene.fog.color.copy(HAZE); (this.scene as { fogNode?: unknown }).fogNode = airFog(this.sun, course.height(course.pin.x, course.pin.z));
+    this.scene.fog = new FogExp2(day.haze.getHex(), HAZE_DENSITY); this.scene.fog.color.copy(day.haze); (this.scene as { fogNode?: unknown }).fogNode = airFog(this.sun, course.height(course.pin.x, course.pin.z));
 
     this.uniforms = groundUniforms(course, this.sun); (this.uniforms.uNoise.value as Texture).dispose(); this.uniforms.uNoise.value = evenNoise(q.compact ? 256 : 512); this.pictures.push(this.uniforms.uNoise.value as Texture); this.marks = new GpuMarks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms); this.ground = groundNodes(this.uniforms);
-    this.sunlight = new Sunlight(this.scene, this.sun, SUN_COLOR, SUN, q.shadow / 2, q.actor, taps(q), q.compact, treeShade(this.ground)); if (course.data.look?.balloons) this.sunlight.cloud.value = 0;
+    this.sunlight = new Sunlight(this.scene, this.sun, day.color, SUN * day.sun, q.shadow / 2, q.actor, taps(q), q.compact, treeShade(this.ground)); if (course.data.look?.balloons) this.sunlight.cloud.value = 0;
     const near = this.post.shadeAt(positionWorld).toVar('nearShade'); r.contextNode = context({ ...builtinAOContext(near.x).value, ...builtinShadowContext(near.y, this.sunlight.light).value });
 
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag()); this.debris = new Debris(course, 700);
@@ -104,7 +105,8 @@ export class GpuWorldView implements View {
     this.water = new GpuPonds(course, this.uniforms, this.ground, this.sun, q.mirror); this.sea = course.data.sea === undefined ? null : new GpuSea(course, this.uniforms, this.ground, { x: 2, z: 1 }); for (const m of this.water.meshes) this.scene.add(m); if (this.sea) this.scene.add(this.sea.mesh);
     this.trees = new GpuTrees(r, course, assets, q.treeRange, q.card); this.grass = new GpuGrass(r, course, this.uniforms, this.ground, q.grass); this.scene.add(this.trees.group, this.grass.group);
     this.scrub = new Scrub(course, q.treeRange, assets.gorse);
-    this.balloons = course.data.look?.balloons ? new Balloons(course, assets.course.horizon, this.sun, q.compact ? 220 : 340) : null; if (this.balloons) this.scene.add(this.balloons.group);
+    this.balloons = course.data.look?.balloons === true ? new Balloons(course, assets.course.horizon, this.sun, q.compact ? 220 : 340) : null; if (this.balloons) this.scene.add(this.balloons.group);
+    this.ascent = course.data.look?.balloons === 'ascent' ? new AscentView(course, assets.course.horizon, this.sun) : null; if (this.ascent) this.scene.add(this.ascent.group);
     this.scene.add(this.practice.group, this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
     this.mini = course.mini && new MiniGolfView(course.mini); if (this.mini) this.scene.add(this.mini.group);
     this.camera.layers.enable(1); this.guide.group.visible = false; this.beads.mesh.visible = false; this.movePin();
@@ -271,7 +273,7 @@ export class GpuWorldView implements View {
     for (const f of this.others) f.update(this.time, wind.windX, wind.windZ, cam.position, pixel);
     this.terrain.update(cam, cam.position.distanceToSquared(this.last) > 400); this.last.copy(cam.position);
     const ahead = cam.getWorldDirection(AHEAD), flat = Math.hypot(ahead.x, ahead.z) || 1; this.marks.follow(r, cam.position.x, cam.position.z, ahead.x / flat, ahead.z / flat);
-    this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position, FOCUS); this.balloons?.update(cam.position, this.time);
+    this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position, FOCUS); this.balloons?.update(cam.position, this.time); this.ascent?.update(cam, this.time);
     this.part(cam.position, dt, wind); this.trees.update(cam.position, this.time, cam, this.post.size.y);
     this.sunlight.drift.value.set(this.time * 3.1, this.time * 1.4);
     this.sunlight.update(cam.position, ahead, this.course.height(cam.position.x, cam.position.z), this.parked, (map, at, half) => this.trees.cast(map, at, half, this.sun));

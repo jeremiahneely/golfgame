@@ -1,6 +1,7 @@
 import {
   BufferAttribute, BufferGeometry, LoadingManager, NoColorSpace, RepeatWrapping, SRGBColorSpace, Texture, TextureLoader,
 } from 'three';
+import { lightOf } from './sun';
 import type { GolferAssets, GolferData } from '../actors/body';
 import type { SoundFile } from '../game/audio';
 import { parseCourse, type CourseAsset, type CourseData } from '../course/data';
@@ -146,7 +147,7 @@ export async function loadCourse(id: string, progress: Progress): Promise<Pick<A
   const track = tracker(progress), texture = textures(track), pictures = new Map<string, Promise<Texture>>();
   const picture = (name: string) => { let p = pictures.get(name); if (!p) pictures.set(name, p = texture(`${name}.webp`, true, false)); return p; };
   const [data, bin] = await Promise.all([track(get(`${id}.json`).then((r) => r.json() as Promise<CourseData>)), track(binary(id))]);
-  const sky = data.look?.balloons ? texture('sky-clear.webp', false, false) : undefined;
+  const sky = data.look?.balloons ? texture(lightOf(data).sky, false, false) : undefined;
   const rock = data.look?.shore ? { broad: texture('rock-broad.webp', false), close: texture('rock-close.webp', false) } : undefined;
   const gorse = data.shrubs?.length && data.look?.region === 'dunes' ? texture('gorse.webp', true, false) : undefined;
   const trees: (TreeModel | undefined)[] = TREE_SPECS.map(() => undefined);
