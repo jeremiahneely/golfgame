@@ -60,6 +60,9 @@ const HOUSES: Record<string, House> = {
   'unm-north': { currency: '$', decor: DESERT, apron: [[-12, 484], [42, 476], [26, 496], [1, 502], [-13, 505]], bars: [
     { kind: 'room', name: 'Clubhouse', at: [5, 503], toward: [15, 460], menu: { burrito: 7, ...TURN, seltzer: 6 } },
   ] },
+  'puerto-del-sol': { currency: '$', decor: { ...DESERT, seat: '#2f5a74', awning: '#2f5a74' }, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [-146, 242], toward: [-112, 228], menu: { burger: 9, burrito: 7, ...TURN } },
+  ] },
   'tpc-scottsdale': { currency: '$', decor: { ...DESERT, wall: '#d9c29c', panel: '#8a6a4a' }, bars: [
     { kind: 'room', name: 'Clubhouse grill', stand: 0.5, at: [653, -32], toward: [545, -41], menu: { burger: 18, burrito: 12, hotdog: 8, club: 17, water: 4, sports: 5, coffee: 4, beer: 9, seltzer: 10, margarita: 14, transfusion: 14 } },
   ] },
