@@ -83,11 +83,11 @@ export class GpuWorldView implements View {
     this.scene.fog = new FogExp2(HAZE.getHex(), HAZE_DENSITY); this.scene.fog.color.copy(HAZE); (this.scene as { fogNode?: unknown }).fogNode = airFog(this.sun, course.height(course.pin.x, course.pin.z));
 
     this.uniforms = groundUniforms(course, this.sun); (this.uniforms.uNoise.value as Texture).dispose(); this.uniforms.uNoise.value = evenNoise(q.compact ? 256 : 512); this.pictures.push(this.uniforms.uNoise.value as Texture); this.marks = new GpuMarks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms); this.ground = groundNodes(this.uniforms);
-    this.sunlight = new Sunlight(this.scene, this.sun, SUN_COLOR, SUN, q.shadow / 2, q.actor, taps(q), treeShade(this.ground)); if (course.data.look?.balloons) this.sunlight.cloud.value = 0;
+    this.sunlight = new Sunlight(this.scene, this.sun, SUN_COLOR, SUN, q.shadow / 2, q.actor, taps(q), q.compact, treeShade(this.ground)); if (course.data.look?.balloons) this.sunlight.cloud.value = 0;
     const near = this.post.shadeAt(positionWorld).toVar('nearShade'); r.contextNode = context({ ...builtinAOContext(near.x).value, ...builtinShadowContext(near.y, this.sunlight.light).value });
 
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag()); this.debris = new Debris(course, 700);
-    const soil = terrainMaterial(assets, course, this.uniforms, this.ground, q.compact ? 512 : 1024); this.pictures.push(...soil.pictures);
+    const soil = terrainMaterial(assets, course, this.uniforms, this.ground, q.compact ? 512 : 1024, q.compact); this.pictures.push(...soil.pictures);
     this.terrain = new Terrain(course, soil.material as never, q.terrain); this.scene.add(this.terrain.group);
     this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course, assets), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
     this.ball = new BallView(course, this.sun); this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
@@ -151,19 +151,21 @@ export class GpuWorldView implements View {
    */
   async actorsReady(progress: (f: number) => void = () => {}): Promise<void> {
     const { health } = this, all = samples(this.scene), LOT = 6, SHADERS = 0.75; this.scene.updateMatrixWorld(true);
-    await health.within(this.finished(), 'preparing the course');
-    for (let i = 0; i < all.length; i += LOT) { await health.within(briskly(() => this.prepare(all.slice(i, i + LOT))), 'building shaders'); progress(SHADERS * Math.min(1, (i + LOT) / all.length)); }
-    health.check('building shaders');
+    let since = performance.now(); const lap = (): string => { const now = performance.now(), took = now - since; since = now; return `${(took / 1000).toFixed(1)} s`; }, slow: { took: number; name: string }[] = [];
+    await health.within(this.finished(), 'preparing the course'); this.loading.push(`Course handed over in ${lap()}`);
+    for (let i = 0; i < all.length; i += LOT) { const from = performance.now(), lot = all.slice(i, i + LOT); await health.within(briskly(() => this.prepare(lot)), 'building shaders'); slow.push({ took: performance.now() - from, name: lot.map(called).join(' ') }); progress(SHADERS * Math.min(1, (i + LOT) / all.length)); }
+    health.check('building shaders'); this.loading.push(`${all.length} kinds of thing made ready in ${lap()}`, ...slow.sort((a, b) => b.took - a.took).slice(0, 4).map((s) => `${(s.took / 1000).toFixed(1)} s for ${s.name}`));
     const c = this.course, { centre } = c.hole, cam = this.camera, height = c.height(centre.x, centre.z);
     this.resize(innerWidth, innerHeight); cam.position.set(centre.x, height + 6, centre.z); cam.lookAt(c.pin.x, c.height(c.pin.x, c.pin.z) + 1, c.pin.z);
     for (let i = 0; i < 2; i++) { this.render(0.016, { windX: 2, windZ: 1 }); await health.within(this.finished(), 'drawing the first picture'); progress(SHADERS + (i + 1) * 0.12); }
-    health.check('drawing the first picture');
+    health.check('drawing the first picture'); this.loading.push(`First pictures drawn in ${lap()}`);
     // What stands along the hole goes over now, and the rest while the game runs.
     const near = this.unseen(60); for (const m of near) this.given.add(m); for (let i = 0; i < near.length; i += LOT * 2) { await health.within(briskly(() => this.prepare(near.slice(i, i + LOT * 2))), 'sending the scenery'); }
     if (await health.within(this.post.dark(), 'reading the first picture')) throw new Unfit('WebGPU drew only a black picture here, so WebGL draws instead.');
     this.last.set(1e9, 0, 0); this.relight(); this.open = true;
   }
   private open = false;
+  readonly loading: string[] = [];
   roomLight(stage: Scene): { texture: Texture; dispose(): void } { const p = new PMREMGenerator(this.renderer), t = p.fromScene(stage, 0.04); p.dispose(); return t; }
 
   private room: Room | null = null;
@@ -175,7 +177,7 @@ export class GpuWorldView implements View {
     this.flag.place(c, c.pin, colour(c.hole, c.pin)); this.beads.place(); this.practice.setPin(c.pin);
     const rest = [...c.holes, ...range].filter((h) => Math.hypot(h.centre.x - c.hole.centre.x, h.centre.z - c.hole.centre.z) > 4);
     this.others.forEach((f, i) => { f.group.visible = i < rest.length; if (rest[i]) { const pin = rest[i].pins[1] ?? rest[i].pins[0]; f.place(c, pin, colour(rest[i], pin)); } });
-    this.uniforms.uPin.value.set(c.pin.x, c.pin.z); this.relight();
+    this.terrain.pierce(c.pin.x, c.pin.z); this.relight();
   }
   relight(): void { this.sunlight.stale(); }
 
@@ -282,6 +284,9 @@ function keepNumbers(r: WebGPURenderer): () => void {
   };
   return () => { for (const [own, was] of before) Object.assign(own, was); before.clear(); };
 }
+
+/** A short name for a thing, for the loading times. */
+const called = (o: Object3D): string => { const m = [(o as Mesh).material].flat()[0]; return o.name || o.parent?.name || `${m.name || m.type.replace(/^Mesh|Material$/g, '')}${m.id}`; };
 
 /** One thing of each kind that needs a shader of its own: a material, on a mesh of a certain make. */
 function samples(scene: Object3D): Object3D[] {

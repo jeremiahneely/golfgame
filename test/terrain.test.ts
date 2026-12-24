@@ -20,4 +20,25 @@ describe('the ground in tiles', () => {
     look(h.minX + 5, h.minZ + 5); look(c.pin.x, c.pin.z); const near = drawn().filter((m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox!.containsPoint(camera.position.clone().setY(m.geometry.boundingBox!.min.y)); });
     expect(near.length).toBe(1); const { w } = flat(near[0]); expect(w).toBeLessThan(90); expect(near[0].geometry.attributes.position.count).toBeGreaterThan(1500);
   });
+  it('opens over the cup without a gap round it, also where tiles meet', () => {
+    const u = new Terrain(c, new MeshStandardMaterial(), 1), seam = (u as unknown as { tiles: { x: number }[] }).tiles.map((q) => q.x).filter((x) => x > c.pin.x).sort((p, q) => p - q)[0];
+    // The ground within a few strides of a spot, seen from above: how much there is, and whether any of it lies over the spot.
+    const above = (x: number, z: number) => {
+      camera.position.set(x, c.height(x, z) + 2, z); camera.updateMatrixWorld(); u.update(camera, true); let area = 0, over = 0, least = 0;
+      for (const m of (u.group.children as Mesh[]).filter((o) => o.visible && o.geometry.attributes.position.count > 1500)) {
+        const p = m.geometry.attributes.position.array, i = m.geometry.index!.array;
+        for (let k = 0; k < i.length; k += 3) {
+          const [ax, az, bx, bz, ex, ez] = [i[k], i[k + 1], i[k + 2]].flatMap((v) => [p[v * 3] - x, p[v * 3 + 2] - z]); if (Math.max(Math.abs(ax), Math.abs(az)) > 6) continue;
+          const turn = (px: number, pz: number, qx: number, qz: number) => pz * qx - px * qz, size = turn(ax - ex, az - ez, bx - ex, bz - ez) / 2; area += size; least = Math.min(least, size);
+          const s = [turn(ax, az, bx, bz), turn(bx, bz, ex, ez), turn(ex, ez, ax, az)]; if (Math.abs(size) > 1e-5 && (s.every((v) => v > 0) || s.every((v) => v < 0))) over++;
+        }
+      }
+      return { area, over, least };
+    };
+    for (const [x, z] of [[c.pin.x, c.pin.z], [seam + 0.02, c.pin.z], [seam - 0.03, c.pin.z + 0.4], [seam - 20, c.pin.z + 0.4]]) {
+      u.pierce(1e6, 1e6); const whole = above(x, z); u.pierce(x, z); const cut = above(x, z);
+      expect(whole.over).toBeGreaterThan(0); expect(cut.over).toBe(0); expect(cut.least).toBeGreaterThan(-1e-3);
+      expect(whole.area - cut.area).toBeGreaterThan(0.008); expect(whole.area - cut.area).toBeLessThan(0.01);
+    }
+  });
 });
