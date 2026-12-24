@@ -90,7 +90,7 @@ def plant(turf,built,hard,edge):
     print('measured scrub clumps',len(spots))
     return nd.gaussian_filter(depth.astype(np.float32),.6),spots
 
-COURSE=dict(
+COURSE=dict(felled=[(-22.0, 656.5), (-7.5, 656.5)],
     name='Bandon Preserve', place='Bandon, Oregon',
     blurb='Thirteen seaside one-shot holes by Coore & Crenshaw, winding over rolling dunes through fescue and gorse. Take the ground route on the last.',
     order=22,grade_greens=True, opening=9, epsg=26910, origin=(X0,Y0), toward=(X0,Y0+1),

@@ -395,6 +395,11 @@ for x, z, h, r, kind, *turn in COURSE.get('trees', []):
     if not window.contains(shapely.Point(x, z)) or shapely.contains_xy(taken, x, z): continue
     x, z, r = clear_of_drives(x, z, r); trees.append([round(x, 1), round(z, 1), h, round(r, 1), kind])
 
+# No trunk stands in the mown turf of a tee, and `felled` takes out others that a look from each tee shows to be in the way.
+mown, felled = shapely.union_all([s_['poly'].buffer(-.3) for s_ in shapes['tee']]), COURSE.get('felled', [])
+shapely.prepare(mown)
+trees = [t for t in trees if not shapely.contains_xy(mown, t[0], t[1]) and not any(math.hypot(t[0] - x, t[1] - z) < 1.5 for x, z in felled)]
+
 shrubs = [list(t) for t in [*COURSE.get('shrubs', []), *thickets] if window.contains(shapely.Point(t[:2])) and not shapely.contains_xy(taken, *t[:2])]
 
 # ---------------------------------------------------------------- horizon

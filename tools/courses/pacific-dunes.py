@@ -35,7 +35,7 @@ def species(x,z,height,radius,solid):
     if away>20 and np.random.default_rng(int(abs(x)*7919+abs(z)*104729)).random()>(.65 if away<100 else .35):return None
     return 0 if height<9.5 or e<386720 else 1
 
-COURSE=dict(
+COURSE=dict(felled=[(8.5, 640.5)],
     name='Pacific Dunes',place='Bandon, Oregon',
     blurb='Tom Doak’s coastal links: rolling duneland, natural sand blowouts and four back-nine par threes, with the Pacific just beyond the fescue.',
     order=18,grade_greens=True,opening=4,epsg=26910,

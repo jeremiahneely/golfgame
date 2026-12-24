@@ -115,7 +115,7 @@ for labid in np.unique(lab[:,0]):
 sea=polygons(ocean,2,100)
 _add={**MAP['add'],'straw':straw,'waste':waste,'sea':sea}
 HOLES=MAP['holes']
-COURSE=dict(
+COURSE=dict(felled=[(547.5, 879.0), (283.5, 1111.5), (542.0, 872.5)],
     name='Bandon Trails',place='Bandon, Oregon',order=19,opening=14,
     blurb='From open coastal dunes through secluded evergreen corridors, then down the spectacular fourteenth from the ridge.',
     epsg=26910,origin=(X0,Y0),toward=(X0,Y0+1),

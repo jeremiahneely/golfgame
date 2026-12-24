@@ -54,6 +54,7 @@ Heights are metres above the ground at `toward`.
 | `clear` | `{hole: metres}`: keeps tree crowns that far off the opening drive |
 | `min_tree` | Shortest tree planted, 2.5 m unless given |
 | `lone_echoes` | Metres within which an echo above 2 m needs five others to count, for surveys full of strays. Off unless given |
+| `felled` | Spots, as (x, z), of trees to leave out because they hang over a tee or stand square in front of one |
 | `max_tree` | Tallest tree believed, 32 m unless given. Higher returns are birds and noise |
 | `teeNames` | Names of the tee sets, longest first. Any number; every hole needs that many tees |
 | `species`, `treeSets` | Which trees grow here, below |
