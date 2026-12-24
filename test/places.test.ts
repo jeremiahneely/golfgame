@@ -15,7 +15,7 @@ describe('the destinations on the globe', () => {
   });
   it('gathers the courses of one trip together', () => {
     expect(at('dam9').name).toBe('New Mexico'); expect(at('cochiti')).toBe(at('dam9'));
-    expect(at('southern-hills')).toBe(at('blackjack-ridge'));
+    expect(at('southern-hills')).toBe(at('blackjack-ridge')); expect(at('bailey-ranch')).toBe(at('southern-hills')); expect(at('bailey-ranch').name).toBe('Tulsa');
     expect(at('st-andrews').name).toBe('St Andrews');
   });
   it('gives a new course beside an old one the same pin, and one elsewhere its own', () => {

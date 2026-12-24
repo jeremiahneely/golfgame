@@ -1,46 +1,13 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, ShapeUtils, Vector2 } from 'three';
+import { Color, DoubleSide, Group, Mesh, MeshStandardMaterial, ShapeUtils, Vector2 } from 'three';
 import type { Course } from '../course/course';
 import type { Shared } from './assets';
 import type { BuildingData, DeckData } from '../course/data';
 import { signedDistance, type Point } from '../course/shapes';
 import { Deck } from '../course/structures';
 import { rng } from '../physics/types';
+import { ASPHALT, DOOR, Faces, GRAVEL, LAWN, PLAIN, PLANKS, SHINGLE, STONE, WALL, clip, unit, type P3 } from './faces';
+import { raiseFence, raiseHome, raiseSleepers, sinkPool } from './homes';
 import { port } from './port';
-
-/** What a face is made of. The shader draws each from its size in metres. */
-const PLAIN = 0, WALL = 1, SHINGLE = 2, GRAVEL = 3, PLANKS = 4, ASPHALT = 5, LAWN = 6, DOOR = 7, STONE = 8;
-type P3 = [number, number, number];
-
-/** Collects faces of every material into one mesh. */
-class Faces {
-  readonly pos: number[] = []; readonly nor: number[] = []; readonly col: number[] = []; readonly uv: number[] = []; readonly info: number[] = [];
-  tri(a: P3, b: P3, c: P3, n: P3, color: Color, style: number, uv: [number, number][], length = 0, height = 0): void {
-    // Wound to face the way the normal does, or the far side of a double-sided face is lit from below.
-    if (dot(cross(sub(b, a), sub(c, a)), n) < 0) { [b, c] = [c, b]; uv = [uv[0], uv[2], uv[1]]; }
-    for (const [i, p] of [a, b, c].entries()) { this.pos.push(...p); this.nor.push(...n); this.col.push(color.r, color.g, color.b); this.uv.push(...uv[i]); this.info.push(style, length, height); }
-  }
-  /** Corners run round the face; `u` metres along the first edge and `v` metres up the second. */
-  quad(a: P3, b: P3, c: P3, d: P3, color: Color, style = PLAIN, length = 0, height = 0, v0 = 0): void {
-    const e = sub(b, a), f = sub(d, a), n = unit(cross(e, f)), u = len(e), v = len(f), k = dot(f, unit(e));
-    this.tri(a, b, c, n, color, style, [[0, v0], [u, v0], [k + len(sub(c, d)), v0 + v]], length, height);
-    this.tri(a, c, d, n, color, style, [[0, v0], [k + len(sub(c, d)), v0 + v], [k, v0 + v]], length, height);
-  }
-  /** A post, rail or kerb: a box `w` wide and `h` tall along a line. */
-  beam(a: P3, b: P3, w: number, h: number, color: Color, style = PLAIN): void {
-    const e = unit(sub(b, a)), s: P3 = Math.abs(e[1]) > 0.9 ? [w / 2, 0, 0] : scale(unit(cross(e, [0, 1, 0])), w / 2), t: P3 = Math.abs(e[1]) > 0.9 ? [0, 0, h / 2] : scale(unit(cross(s, e)), h / 2);
-    const at = (p: P3, i: number, j: number): P3 => [p[0] + s[0] * i + t[0] * j, p[1] + s[1] * i + t[1] * j, p[2] + s[2] * i + t[2] * j];
-    for (const [i, j, k, l] of [[-1, 1, 1, 1], [1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1]]) this.quad(at(a, i, j), at(b, i, j), at(b, k, l), at(a, k, l), color, style);
-    this.quad(at(a, -1, -1), at(a, -1, 1), at(a, 1, 1), at(a, 1, -1), color, style); this.quad(at(b, -1, 1), at(b, -1, -1), at(b, 1, -1), at(b, 1, 1), color, style);
-  }
-  geometry(): BufferGeometry {
-    const g = new BufferGeometry(), put = (name: string, data: number[], n: number) => g.setAttribute(name, new BufferAttribute(new Float32Array(data), n));
-    put('position', this.pos, 3); put('normal', this.nor, 3); put('color', this.col, 3); put('aUv', this.uv, 2); put('aInfo', this.info, 3);
-    return g;
-  }
-}
-const sub = (a: P3, b: P3): P3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], scale = (a: P3, k: number): P3 => [a[0] * k, a[1] * k, a[2] * k];
-const cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const dot = (a: P3, b: P3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a: P3): number => Math.hypot(...a), unit = (a: P3): P3 => scale(a, 1 / (len(a) || 1));
 
 const WALLS = { desert: ['#cbb391', '#c2a27c', '#d6c6a8', '#b8946f', '#d9cdb8', '#c7ab8c', '#bfa58a'], prairie: ['#ece9e0', '#dcd8cc', '#cfc7b4', '#b4b3a6', '#a7805f'], woods: ['#e9e6dc', '#d8d4c6', '#c9bfa8', '#a9a493', '#8d8577'], links: ['#b5a98f', '#a89c85', '#c2b699', '#9b9180', '#cfc7b2', '#e2ddd0'], dunes: ['#a8a294', '#b9b3a4', '#8f897c', '#c8c2b3'] };
 const ROOFS = { desert: ['#8a6a55', '#7b6a5e', '#94765c', '#6f6259', '#9a6a50'], prairie: ['#5d5751', '#4e4c4a', '#6b5f54', '#7a7468'], woods: ['#5a5550', '#4b4a49', '#6a5d50', '#59605f'], links: ['#565b63', '#4d525a', '#61656a', '#5a5a5c', '#70493b'], dunes: ['#4b4b4a', '#55534f', '#5f5b55'] };
@@ -56,6 +23,10 @@ export function createBuildings(course: Course, { tex }: Shared): Group {
     if (!b.hidden) raise(block(b.outline[0]), course, b, wall, roof, trim, random);
   }
   for (const d of course.data.decks) if (!d.hidden) span(block(d.line[0]), course, d);
+  for (const h of course.data.homes ?? []) { const b = h.blocks[0], c = Math.cos(b[0]), s = Math.sin(b[0]); raiseHome(block([b[2] * c - b[4] * s, b[2] * s + b[4] * c]), course, h); }
+  for (const f of course.data.fences ?? []) raiseFence(block([f[0], f[1]]), course, f);
+  for (const w of course.data.sleepers ?? []) raiseSleepers(block([w[0][0], w[0][1]]), course, w);
+  for (const p of course.data.pools ?? []) sinkPool(block(p.outline[0]), course, p);
   const group = new Group(), material = builtMaterial(tex);
   for (const f of blocks.values()) if (f.pos.length) { const mesh = new Mesh(f.geometry(), material); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh); }
   return group;
@@ -142,17 +113,6 @@ function inset(p: readonly Point[], w: number): Point[] {
     return [b[0] + (u[0] + v[0]) * k, b[1] + (u[1] + v[1]) * k];
   });
 }
-/** Keeps the part of a polygon where `side` is positive. */
-function clip(p: readonly Point[], side: (q: Point) => number): Point[] {
-  const out: Point[] = [];
-  p.forEach((a, i) => {
-    const b = p[(i + 1) % p.length], s = side(a), t = side(b);
-    if (s >= 0) out.push(a);
-    if (s * t < 0) { const k = s / (s - t); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); }
-  });
-  return out;
-}
-
 const TOPS: Record<DeckData['kind'], [string, number]> = { road: ['#5d5d5f', ASPHALT], grass: ['#5f7738', LAWN], cart: ['#b3a78f', PLAIN], wood: ['#9a7a58', PLANKS], stone: ['#a79c8a', STONE] };
 
 /** A bridge, or a road over a tunnel: top, sides, underside and railings, with walls down to the ground on either hand of a passage. */
@@ -231,7 +191,7 @@ float bBox(vec2 p, vec2 a, vec2 b) { vec2 w = max(fwidth(p), 1e-4), q = smoothst
 float bLine(float v, float half_) { float w = fwidth(v); return (1.0 - smoothstep(half_, half_ + w, abs(v))) * clamp(half_ * 3.0 / max(w, 1e-5), 0.0, 1.0); }`)
       .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
 bRough = 0.92; bGlass = 0.0; bRelief = 0.0; bMap = vec2(0.0);
-int kind = int(vInfo.x + 0.5);
+int kind = int(vInfo.x + 0.5); bool brick = kind >= 9 && kind <= 12;
 vec2 q = vFace; float near_ = 1.0 - smoothstep(25.0, 90.0, length(vViewPosition));
 vec3 at = vSpot; float grit = mix(1.0, 0.9 + 0.2 * bNoise((at.xz + at.y * 1.7) * 9.0), near_), stain = 0.92 + 0.14 * bNoise((at.xz + at.y) * 0.5);
 vec3 paint = diffuseColor.rgb * grit * stain;
@@ -248,21 +208,41 @@ if (detail > 0.0) {
     float gritPhoto = texture2D(bGround, q / 0.65).b;
     paint *= mix(1.0, 0.82 + 0.36 * gritPhoto, detail);
     bRelief += (gritPhoto-0.5) * 0.0025 * detail;
-  } else if (kind == 4) {
+  } else if (kind == 4 || kind == 14) {
     float wood = dot(texture2D(bWood, vec2(q.y/1.8,q.x/0.55)).rgb,vec3(0.2126,0.7152,0.0722));
     paint *= mix(1.0,0.77+0.70*wood,detail);
     bRelief += (wood-0.48)*0.002*detail;
     bRough = 0.75;
   }
 }
-if (kind == 1 || kind == 7) {
+if (brick) {
+  // Courses of brick, each a shade of its own, in pale mortar. From further off only the mix of the two is left.
+  float course = floor(q.y / 0.076); vec2 c = vec2(q.x / 0.215 + 0.5 * mod(course, 2.0), q.y / 0.076);
+  float joint = max(bLine(fract(c.x) - 0.5, 0.028), bLine(fract(c.y) - 0.5, 0.075));
+  paint *= mix(1.0, 0.74 + 0.5 * bHash(floor(c + vec2(0.5, 0.0))), detail) * (0.94 + 0.12 * bNoise(q * 1.3));
+  paint = mix(paint, vec3(0.50, 0.46, 0.40), 0.55 * joint * detail + 0.10 * (1.0 - detail)); bRelief -= 0.004 * detail * joint; bRough = 0.9;
+}
+if (kind == 1 || kind == 7 || brick) {
   // Splash and dust along the foot of the wall, and shade under the eaves.
   paint *= mix(0.74, 1.0, smoothstep(-0.1, 0.55, q.y)) * mix(1.0, 0.78, smoothstep(vInfo.z - 0.55, vInfo.z, q.y));
   float bays = max(1.0, floor(vInfo.y / 3.6)), bay = vInfo.y / bays, storeys = max(1.0, floor(vInfo.z / 2.7 + 0.2)), tall = vInfo.z / storeys;
   vec2 id = floor(vec2(q.x / bay, q.y / tall)), r = vec2(q.x - (id.x + 0.5) * bay, q.y - id.y * tall);
-  bool entry = kind == 7 && id.y < 0.5 && abs(id.x - floor(bays * 0.5)) < 0.5;
+  bool entry = (kind == 7 || kind == 10) && id.y < 0.5 && abs(id.x - floor(bays * 0.5)) < 0.5;
   float seed = bHash(id + vInfo.yz), wide = min(bay * 0.36, 0.55 + 0.5 * step(0.45, seed));
-  if (id.y >= 0.0 && id.y < storeys && vInfo.y > 2.2 && (entry || seed > 0.16)) {
+  float mid = q.x - vInfo.y * 0.5;
+  if ((kind == 11 || kind == 12) && q.y < tall) {
+    // Garage doors of four rows of panels, or glass doors that slide.
+    float half_ = kind == 11 ? (vInfo.y > 5.4 ? 2.45 : min(1.35, vInfo.y * 0.44)) : min(1.8, vInfo.y * 0.4), high = min(2.15, vInfo.z - 0.2);
+    vec2 r2 = vec2(mid, q.y); float frame = bBox(r2, vec2(-half_ - 0.12, 0.0), vec2(half_ + 0.12, high + 0.12)), pane = bBox(r2, vec2(-half_, 0.03), vec2(half_, high));
+    vec3 trim = vec3(0.70, 0.67, 0.60); paint = mix(paint, trim, frame); bMap *= 1.0 - frame; bRelief += detail * (0.009 * frame - 0.02 * pane);
+    if (kind == 11) {
+      vec2 p2 = vec2(mid / 0.61, q.y / (high / 4.0)), f = abs(fract(p2) - 0.5); float groove = max(bLine(fract(p2.y + 0.5) - 0.5, 0.02), 0.5 * (1.0 - smoothstep(0.0, 0.08, abs(max(f.x * 0.9, f.y) - 0.36))));
+      paint = mix(paint, vec3(0.76, 0.73, 0.66) * (1.0 - 0.35 * groove * max(detail, 0.35)), pane); bRough = mix(bRough, 0.55, pane);
+    } else {
+      float bars = max(bLine(mid, 0.05), bLine(abs(mid) - half_, 0.05)); vec3 inside = mix(vec3(0.025, 0.030, 0.034), vec3(0.17, 0.16, 0.14), smoothstep(0.3, 0.95, bNoise(vec2(q.x * 3.0, 2.0)))) * (1.0 - 0.5 * smoothstep(high - 0.3, high, q.y));
+      paint = mix(paint, mix(inside, trim, bars), pane); bGlass = pane * (1.0 - bars); bRough = mix(bRough, 0.1, bGlass);
+    }
+  } else if (id.y >= 0.0 && id.y < storeys && vInfo.y > 1.9 && (entry || seed > 0.16)) {
     vec2 lo = entry ? vec2(-0.55, 0.0) : vec2(-wide, 0.95), hi = entry ? vec2(0.55, 2.1) : vec2(wide, min(2.15, tall - 0.35));
     float frame = bBox(r, lo - 0.1, hi + 0.1), pane = bBox(r, lo, hi);
     vec3 trim = mix(vec3(0.72, 0.69, 0.62), diffuseColor.rgb * 0.6, step(0.5, bHash(vInfo.yz)));
@@ -292,6 +272,15 @@ else if (kind == 8) {
   float row = floor(q.y / 0.28), shift = bHash(vec2(row, 1.0)) * 0.5; vec2 c = vec2(q.x / 0.55 + shift, q.y / 0.28);
   bRelief -= 0.008*detail*max(bLine(fract(c.x)-0.03,0.04),bLine(fract(c.y)-0.05,0.06));
   paint *= (0.75 + 0.45 * bHash(floor(c))) * (1.0 - 0.5 * max(bLine(fract(c.x) - 0.03, 0.03), bLine(fract(c.y) - 0.05, 0.05)));
+}
+else if (kind == 13) { float lap = fract(q.y / 0.19); paint *= 1.0 - 0.32 * bLine(lap - 0.06, 0.09) * max(near_, 0.2); bRelief += 0.006 * detail * (1.0 - lap); bRough = 0.8; }
+else if (kind == 14) {
+  // Upright boards, weathered each in its own way, with the cut tops and the shade between them.
+  float board = floor(q.x / 0.142), f = fract(q.x / 0.142) - 0.5;
+  paint *= (0.74 + 0.5 * bHash(vec2(board, vInfo.y))) * (1.0 - 0.6 * (1.0 - smoothstep(0.0, 0.05, 0.5 - abs(f))) * near_) * mix(0.72, 1.0, smoothstep(0.0, 0.5, q.y)) * (1.0 - 0.25 * smoothstep(vInfo.z - 0.06, vInfo.z, q.y)); bRough = 0.9;
+} else if (kind == 15) {
+  // Pool water over a painted floor, with light playing on it.
+  float net = 1.0 - abs(bNoise(q * 2.3) * 2.0 - 1.0); paint = diffuseColor.rgb * (0.82 + 0.45 * pow(net, 5.0) * near_); bGlass = 0.7; bRough = 0.09; bRelief += 0.012 * bNoise(q * 3.1) * detail;
 }
 diffuseColor.rgb = paint;`)
       .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
