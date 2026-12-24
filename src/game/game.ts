@@ -1355,7 +1355,7 @@ export class Game {
   /** Without carts or drinks carts, says before a tee shot what there is to carry and how far the next food and drink is. */
   private remind(): void {
     const r = this.round; if (!r || !this.explorer.walkingOnly || this.options.stockUp === 'off' || this.state !== 'plan' || this.strokes || this.practice || this.mini || this.hud.modalOpen || this.fare.showing) return;
-    const n = r.scores.length, holes = holesOf(this.course.holes, r.part); if (n >= holes.length || (this.told?.[0] === r && this.told[1] === n)) return;
+    const n = r.scores.length, holes = holesOf(this.course.holes, r.part); if (n >= holes.length || holes.length <= 6 || (this.told?.[0] === r && this.told[1] === n)) return; // six short holes need no packing
     const at = stops(holes.map((h) => ({ tee: h.tee(r.tee), green: h.centre })), this.course.bars);
     // Said on the first tee, and after that wherever there is a chance to do something about it.
     if (n && !at.has(n)) return; this.told = [r, n];
