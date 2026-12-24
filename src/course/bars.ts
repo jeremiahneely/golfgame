@@ -63,6 +63,12 @@ const HOUSES: Record<string, House> = {
   'tpc-scottsdale': { currency: '$', decor: { ...DESERT, wall: '#d9c29c', panel: '#8a6a4a' }, bars: [
     { kind: 'room', name: 'Clubhouse grill', stand: 0.5, at: [653, -32], toward: [545, -41], menu: { burger: 18, burrito: 12, hotdog: 8, club: 17, water: 4, sports: 5, coffee: 4, beer: 9, seltzer: 10, margarita: 14, transfusion: 14 } },
   ] },
+  'los-altos': { currency: '$', decor: DESERT, bars: [
+    { kind: 'room', name: 'Los Altos grill', at: [276, -117], toward: [262, -85], menu: { burger: 11, burrito: 8, fritopie: 8, ...TURN, seltzer: 6 } },
+  ] },
+  'los-altos-short': { currency: '$', decor: DESERT, bars: [
+    { kind: 'room', name: 'Los Altos grill', at: [276, -117], toward: [262, -85], menu: { burger: 11, burrito: 8, fritopie: 8, ...TURN, seltzer: 6 } },
+  ] },
   'unm-championship': { currency: '$', decor: { ...DESERT, seat: '#8c1f33', awning: '#8c1f33' }, bars: [
     { kind: 'room', name: 'Lobo Grill', at: [222, 476], toward: [200, 455], menu: { burger: 13, burrito: 9, fritopie: 9, club: 12, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 6, margarita: 9, transfusion: 9 } },
   ] },
