@@ -18,7 +18,7 @@ const BODIES = 3, ROOM = 60000;
  * Column 2: which way it is pushed, how tall the prairie is here (0 for lawn) and how close it was mown. Column 3: 1 to keep it.
  */
 const SOW = wgslFn(/* wgsl */`
-fn sow(cell: vec2f, gap: f32, ring: vec4f, eye: vec3f, look: mat4x4f, focus: vec3f, b0: vec4f, b1: vec4f, b2: vec4f, area: vec4f, flags: vec4f, window: vec4f,
+fn sow(cell: vec2f, gap: f32, ring: vec4f, eye: vec3f, look: mat4x4f, focus: vec3f, b0: vec4f, b1: vec4f, b2: vec4f, area: vec4f, flags: vec4f, mownTint: vec4f, roughTint: vec4f, window: vec4f,
   shapes: texture_2d<f32>, shapesS: sampler, cover: texture_2d_array<f32>, coverS: sampler, noise: texture_2d<f32>, noiseS: sampler, height: texture_2d<f32>, heightS: sampler, marks: texture_2d_array<f32>, marksS: sampler) -> mat4x4f {
   let none = mat4x4f(); let near = cell - floor(cell / 4096.0) * 4096.0; let h = hash21(near + 0.37); let h2 = hash21(near.yx + 17.71); let h3 = hash21(near + 91.13);
   let p = (cell + vec2f(h, h2)) * gap; let off = eye.xz - p; let d = length(off);
@@ -29,7 +29,9 @@ fn sow(cell: vec2f, gap: f32, ring: vec4f, eye: vec3f, look: mat4x4f, focus: vec
   let wide = length(vec3f(look[0].x, look[1].x, look[2].x));
   if (d > 1.5 && (q.w < -slack || abs(q.x) > q.w * 1.03 + slack * wide * 1.2 || q.y < -q.w * 1.03 - slack * 2.0 - 0.6)) { return none; }
   let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let b = textureSampleLevel(cover, coverS, uv, 0, 0.0); let g = textureSampleLevel(cover, coverS, uv, 1, 0.0);
-  let n1 = noiseAt(noise, noiseS, p, 0); let n2 = noiseAt(noise, noiseS, p, 1); let n3 = noiseAt(noise, noiseS, p, 2); let t = turfOf(p, a, b, g, n1, n2, n3, flags);
+  let n1 = noiseAt(noise, noiseS, p, 0); let n2 = noiseAt(noise, noiseS, p, 1); let n3 = noiseAt(noise, noiseS, p, 2); 
+  var broad = vec4f(0.5); var close = vec4f(0.5); if (mownTint.w > 0.0) { broad = wearAt(noise, noiseS, p, 0, 0.0); close = wearAt(noise, noiseS, p, 1, 0.0); }
+  let t = turfOf(p, a, b, g, n1, n2, n3, broad, close, flags, mownTint, roughTint);
   if (a.a > -0.35 || t.green > 0.4 || t.sand > 0.4 || t.path > 0.4) { return none; }
   let clump = textureSampleLevel(noise, noiseS, turned(p, 0.88, 0.47) / 1.71, 0.0); var push = vec2f(0.0); var len = 0.0; var deep = 0.0; var color = t.color;
   let outer = smoothstep(ring.z, ring.z * 0.7, d);
@@ -43,9 +45,9 @@ fn sow(cell: vec2f, gap: f32, ring: vec4f, eye: vec3f, look: mat4x4f, focus: vec
   } else {
     if (ring.x > 50.0) { return none; }
     // Rough stands in clumps, longest where no mower comes. Close-cut turf is only a nap, and is drawn no further than it can be made out.
-    let wild = 0.030 + 0.085 * clump.r * n2.g * 1.7 + 0.02 * h3; len = mix(wild, 0.012, t.trim); len = mix(len, 0.09 + 0.14 * clump.g, t.dry * 0.75); len += 0.05 * smoothstep(-0.6, -0.05, a.b) * (1.0 - t.sand) * (1.0 - t.trim);
+    let wild = 0.030 + 0.085 * clump.r * n2.g * 1.7 + 0.02 * h3; len = mix(wild * (1.0 + 0.5 * mownTint.w * clump.g), 0.012 + 0.010 * mownTint.w * clump.g, t.trim); len = mix(len, 0.09 + 0.14 * clump.g, t.dry * 0.75); len += 0.05 * smoothstep(-0.6, -0.05, a.b) * (1.0 - t.sand) * (1.0 - t.trim);
     let scrap = t.waste * max(flags.x * flags.y, step(0.07, clump.a * clump.a));
-    if (h3 < max(max(t.duff * 0.85, scrap), max(t.rock * t.waste, t.tee * 0.5))) { return none; }
+    if (h3 < max(max(max(t.duff * 0.85, t.bald * 0.92), scrap), max(t.rock * t.waste, t.tee * 0.5))) { return none; }
     if (t.trim > 0.5 && (d > 7.0 || (t.tee > 0.6 && d > 5.0))) { return none; }
     len *= mix(outer, smoothstep(7.0, 3.5, d), t.trim); push = (vec2f(n2.a, n3.a) - 0.5) * 1.3 + (clump.gb - 0.5) * 0.9;
     for (var i = 0; i < 3; i++) { let body = select(select(b2, b1, i == 1), b0, i == 0); if (body.w > 0.5) { let r = p - body.xy; let s = smoothstep(0.075, 0.02, length(r)); push += r * 12.0 * s; len *= 1.0 - 0.6 * s; } }
@@ -99,7 +101,7 @@ class Ring {
     const height = texture(g3.height.value).level(0);
     const sow = Fn(() => {
       const i = instanceIndex, cell = vec2(float(i.mod(uint(side))), float(i.div(uint(side)))).add(corner);
-      const s = SOW({ cell, gap: float(gap), ring: vec4(from, to, grass.reach, belt.tall), eye: grass.eye, look: grass.look, focus: grass.focus, b0: grass.bodies.element(int(0)), b1: grass.bodies.element(int(1)), b2: grass.bodies.element(int(2)), area: g3.area, flags: g3.flags, window: g3.window, ...g3.maps, height, heightS: sampler(height) }).toVar('tuft');
+      const s = SOW({ cell, gap: float(gap), ring: vec4(from, to, grass.reach, belt.tall), eye: grass.eye, look: grass.look, focus: grass.focus, b0: grass.bodies.element(int(0)), b1: grass.bodies.element(int(1)), b2: grass.bodies.element(int(2)), area: g3.area, flags: g3.flags, mownTint: g3.mownTint, roughTint: g3.roughTint, window: g3.window, ...g3.maps, height, heightS: sampler(height) }).toVar('tuft');
       If(s.element(3).x.greaterThan(0.5), () => { const n = atomicAdd(count.element(uint(1)), uint(1)).toVar(); If(n.lessThan(uint(room)), () => { const k = n.mul(3).toVar(); out.element(k).assign(s.element(0)); out.element(k.add(1)).assign(s.element(1)); out.element(k.add(2)).assign(s.element(2)); }); });
     })().compute(side * side, [8, 8, 1] as never);
     const reset = Fn(() => { atomicStore(count.element(uint(1)), uint(0)); })().compute(1); this.jobs = [reset, sow] as ComputeNode[];

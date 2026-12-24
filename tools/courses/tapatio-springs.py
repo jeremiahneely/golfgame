@@ -107,8 +107,9 @@ cart=[
 ]
 # Clubhouse opened after the survey; keep the current public aerial footprint instead of an older
 # automatically inferred roof. Its limestone facade and standing-seam pale roof are approximations.
-club=[(1500,1518),(1512,1512),(1519,1507),(1541,1505),(1551,1512),(1560,1510),(1569,1518),(1573,1537),(1559,1544),(1551,1553),(1532,1553),(1523,1560),(1508,1552),(1500,1540)]
-buildings=[dict(outline=club,above=5.4,kind='clubhouse',wall='#d2bf9e',roofColour='#cecbc0',trim='#5f5142')]+[dict(outline=p,above=6.4,kind='house',wall='#dbc7ad',roofColour='#a67b5d',trim='#735744') for p in manual]
+# The north walls follow the edge of the level pad in the survey, clear of the practice green.
+club=[(1500,1524),(1510,1519),(1524,1521),(1546,1519),(1560,1511),(1571,1510),(1578,1518),(1577,1537),(1559,1544),(1551,1553),(1532,1553),(1523,1560),(1508,1552),(1500,1540)]
+buildings=[dict(outline=club,base=-19.1,eaves=3.0,ridge=5.6,roof='hip',kind='clubhouse',wall='#e4d6b8',roofColour='#9a5638',trim='#6b4a35')]+[dict(outline=p,above=6.4,kind='house',wall='#dbc7ad',roofColour='#a67b5d',trim='#735744') for p in manual]
 # The game has generic roof silhouettes; preserve the resort's cream limestone and warm earth tones.
 COURSE=dict(name='Tapatio Springs',place='Boerne, Texas',order=15,opening=17,
     blurb='A Texas Hill Country valley framed by spreading live oaks, limestone hills, spring-fed water and the resort clubhouse.',
@@ -118,6 +119,6 @@ COURSE=dict(name='Tapatio Springs',place='Boerne, Texas',order=15,opening=17,
     add=dict(fairway=[]),water_classes=('pond',),clear_paths=True,level_tees=True,
     strict=False,drop=dict(building=[(1533,1532)]),buildings=buildings,
     species=[['live-oak','live-oak','hardwood-b','elm-b'],['juniper-a','juniper-b']],treeSets=['trees','trees-georgia','trees-juniper'],
-    min_tree=3.1,max_tree=24,look=dict(region='woods',forest=True,sand='#e5d8b9',flag='#1b5575',stick='#f6eee0',birds=True,farTrees=['elm-a','elm-b','juniper-b']),
+    min_tree=3.1,max_tree=24,look=dict(stars=4, region='woods',forest=True,sand='#e5d8b9',flag='#1b5575',stick='#f6eee0',birds=True,farTrees=['elm-a','elm-b','juniper-b']),
     teeNames=['Black','Gold','White','Green'],stimp=10,windFrom=165,
     credits='Terrain and canopy: USGS 3DEP Texas Hurricane B2 (2018–19) classified laser data and 3DEP bare-earth terrain. Aerial tracing and cover: USGS NAIP imagery. OpenStreetMap contributors (ODbL), snapshot 23 Dec 2026. Routing and tee lengths checked against Tapatio Springs June 2025 scorecard and official 2019 map. Horizon: Terrain Tiles, AWS. No proprietary photographs or map artwork reproduced.')

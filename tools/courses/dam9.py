@@ -10,7 +10,7 @@ COURSE = dict(
          '1m/Projects/NM_MRCOG_2018_C20/TIFF/USGS_1M_13_x35y389_NM_MRCOG_2018_C20'],
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_MRCOG_B1_2018/'],
     sentinel='13/S/CU', aerial='NM_Alameda_20230714',
-    lots=True,
+    lots=True, look=dict(stars=4),
     # The practice ground by the clubhouse, traced from the 2023 aerial photograph.
     add=dict(
         tee=[[(-356.2, -425.4), (-360.9, -422.5), (-361.9, -419.2), (-359, -402), (-354.3, -384.5), (-351.2, -378.9), (-336.7, -365.5), (-326, -358.8), (-311.1, -353.3), (-261.3, -342),

@@ -33,3 +33,7 @@ COURSE=tex-consolver npm test -- test/tex-consolver.test.ts test/round.test.ts t
 ```
 
 The optional `TEX_COARSE_HORIZON=1` reproduces the coarser near horizon used here; leave it out to fetch native close-range terrain tiles. Attribution is in the generated course metadata. No reference photos are supplied as game texture assets.
+
+## Clubhouse roof
+
+The 2018 lidar shows three hipped wings, about 3.3 m at the eaves and 6.6 m at the ridges, meeting under a small raised roof 9.5 m up. Wall colours are estimates.

@@ -118,7 +118,7 @@ COURSE=dict(name='Auburn Hills',place='Wichita, Kansas',order=40,opening=16,
     species=[['elm-a','elm-b','hardwood-a','hardwood-b'],['juniper-a','juniper-b'],['cottonwood','elm-a']],
     treeSets=['trees','trees-georgia','trees-juniper'],
     min_tree=3.5,max_tree=29,
-    look=dict(region='woods',native=True,birds=True,sand='#e9d7b7',stillWater=True,farTrees=['elm-a','elm-b','cottonwood']),
+    look=dict(stars=2, region='woods',native=True,birds=True,sand='#e9d7b7',stillWater=True,farTrees=['elm-a','elm-b','cottonwood']),
     paint={(1376,1302):dict(kind='clubhouse',wall='#d4c3ac',roofColour='#8f8f87',trim='#55483e')},
     teeNames=['Black','Blue','White','Gold','Red'],stimp=10,windFrom=180,
     credits='Ground: USGS National Map 3DEP 1m lidar-derived elevation; canopy and roofs: USGS 3DEP KS Statewide B5 2018 EPT. Hole geometry, paths and surveyed buildings: © OpenStreetMap contributors (ODbL). Layout checked against USGS NAIP aerial imagery and City of Wichita official scorecard. Horizon: Terrain Tiles, AWS. See auburn-hills.md for tee and crossing limitations.')

@@ -1,6 +1,6 @@
 import {
   ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RGBAFormat,
-  Color, RedFormat, RepeatWrapping, UnsignedByteType, Vector2, Vector4, type IUniform, type Texture, type Vector3,
+  Color, RedFormat, RepeatWrapping, UnsignedByteType, Vector2, Vector4, type IUniform, type Texture, Vector3,
 } from 'three';
 import type { Course } from '../course/course';
 import { TREE_SPECS } from '../course/treeSpecs';
@@ -10,6 +10,9 @@ import { MARKS_GLSL } from './marks';
 
 /** Height in metres of the tallest prairie grass the shaders can be told of. */
 export const TALL = 1.6;
+
+/** How worn a course of so many stars looks, from 0 for five stars to 1 for one. */
+export const wornBy = (stars = 5): number => Math.max(0, Math.min(1, (5 - stars) / 4));
 
 /** Shared by the terrain and the grass blades, so blades grow out of matching turf. */
 export const GROUND_GLSL = /* glsl */`
@@ -25,8 +28,16 @@ uniform float uFescue;
 uniform float uForest;
 // 1 on a rocky ocean coast, where the last channel of the second layer says how far bare ground is rock.
 uniform float uShore;
+// The course's own colour for mown turf, and for long grass with its share of heather.
+uniform vec3 uTintMown;
+uniform vec4 uTintRough;
+uniform float uBasalt;
+// How far the course is from tournament condition: 0 pristine, 1 hardly looked after.
+uniform float uWorn;
+// 1 on the links of St Andrews, with their turf-walled bunkers and paths of trodden grit.
+uniform float uRevet;
 vec2 fieldUv(vec2 p) { return (p - uArea.xy) * uArea.zw; }
-struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie, rock; };
+struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie, rock, bald; };
 vec3 lin(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
 // Prairie: metres at full scale, how far gusts have travelled with where the tufts end, and the wind's direction and strength.
 const float PRAIRIE_TALL = ${TALL.toFixed(2)}; uniform vec4 uGust, uWind;
@@ -53,17 +64,40 @@ vec3 prairieColor(float deep, vec4 n1, vec4 n2, vec4 n3) {
   c = mix(c, mix(lin(40., 54., 28.), lin(66., 80., 42.), n2.g), dune * smoothstep(0.82, 1.02, deep)); c *= 1.0 - 0.10 * dune;
   return c * (0.82 + 0.36 * n3.r);
 }
+/** Lays thirst, weeds and foot traffic over mown and long grass, and says in t.bald where nothing grows. The path is metres in from a path's edge. */
+vec3 wornTurf(vec3 c, inout Turf t, float worn, float path, vec4 n1, vec4 n2, vec4 n3, vec4 wide, vec4 near) {
+  // Sprinklers miss some places, so dry turf lies in broad drifts with ragged edges. Greens are watered by hand and suffer least.
+  float cared = 1.0 - 0.45 * t.green, drift = n1.g * 0.20 + wide.b * 0.30 + n2.b * 0.30 + near.r * 0.20, need = 0.70 - 0.28 * worn;
+  float thirst = smoothstep(need, need + 0.16, drift) * cared;
+  c = mix(c, mix(lin(132., 126., 70.), lin(172., 154., 98.), n3.g), thirst * (0.25 + 0.55 * worn));
+  // Clover and crabgrass come up darker and coarser than the grass around them.
+  float weeds = smoothstep(0.62 - 0.14 * worn, 0.72 - 0.14 * worn, n2.a * 0.3 + near.b * 0.4 + n3.b * 0.3) * (1.0 - thirst) * (1.0 - 0.8 * t.green);
+  c = mix(c, mix(lin(46., 76., 32.), lin(74., 104., 46.), n3.a), weeds * 0.75 * worn);
+  c *= mix(1.0, 0.84 + 0.32 * (near.a * 0.5 + n3.b * 0.5), t.green * worn);
+  c = mix(c, lin(124., 128., 74.), t.green * worn * (0.15 + 0.4 * smoothstep(0.4, 0.6, wide.g * 0.5 + near.r * 0.5)));  // thin, pale greens
+  // Bare soil: the heart of the driest places, beside paths where carts leave them, and where everyone tees off.
+  float bare = smoothstep(0.74 - 0.18 * worn, 0.84 - 0.18 * worn, drift * 0.6 + near.a * 0.25 + n3.a * 0.15);
+  float verge = smoothstep(-0.4 - 2.2 * worn, -0.1, path) * smoothstep(0.60 - 0.25 * worn, 0.78 - 0.25 * worn, n2.g * 0.4 + near.a * 0.35 + n3.a * 0.25);
+  float divots = t.tee * smoothstep(0.64 - 0.15 * worn, 0.78 - 0.15 * worn, near.g * 0.45 + n3.b * 0.3 + wide.r * 0.25);
+  t.bald = clamp(max(max(bare, verge), divots) * smoothstep(0.1, 0.6, worn), 0.0, 1.0) * (1.0 - t.green);
+  return mix(c, mix(lin(128., 106., 78.), lin(168., 144., 110.), n3.r), t.bald * 0.85);
+}
 Turf turfAt(vec2 p) {
   vec2 uv = fieldUv(p);
   vec4 a = texture2D(uFieldA, uv), b = texture(uFieldB, vec3(uv, 0.0)), g = texture(uFieldB, vec3(uv, 1.0));
   vec4 n1, n2, n3; turfNoise(p, n1, n2, n3);
   float wob = (n3.r - 0.5) * 0.35;
-  Turf t;
-  t.green = smoothstep(-0.05, 0.05, a.r + wob * 0.25);
-  float fringe = smoothstep(-0.05, 0.05, a.r + 1.4 + wob * 0.5);
-  float fair = smoothstep(-0.12, 0.12, a.g + wob);
-  t.tee = smoothstep(-0.05, 0.05, (b.r - 0.5) * 8.0 + wob * 0.3);
-  t.sand = smoothstep(-0.03, 0.05, a.b + wob * 0.45);
+  Turf t; float worn = uWorn, soft = worn * worn;
+  // Tired mowers and fewer of them: one cut runs into the next, and edges wander.
+  t.green = smoothstep(-0.05 - 0.3 * soft, 0.05 + 0.3 * soft, a.r + wob * (0.25 + worn));
+  float fringe = smoothstep(-0.05 - 0.5 * soft, 0.05 + 0.5 * soft, a.r + 1.4 + wob * (0.5 + 2.0 * worn));
+  float fair = smoothstep(-0.12 - 2.4 * soft, 0.12 + 2.4 * soft, a.g + wob * (1.0 + 2.0 * worn) + (n2.r - 0.5) * 4.0 * soft);
+  t.tee = smoothstep(-0.05 - 0.3 * soft, 0.05 + 0.3 * soft, (b.r - 0.5) * 8.0 + wob * (0.3 + 1.5 * worn));
+  t.sand = smoothstep(-0.03, 0.05, a.b + wob * (0.45 + 0.9 * worn));
+  // Two more octaves, at periods of their own, keep bare patches from repeating.
+  vec4 wide = vec4(0.5), near = vec4(0.5);
+  if (worn > 0.0) { wide = texture2D(uNoise, mat2(0.28, 0.96, -0.96, 0.28) * p / 37.3 + vec2(0.55, 0.08)); near = texture2D(uNoise, mat2(-0.52, 0.85, -0.85, -0.52) * p / 5.87 + vec2(0.23, 0.91)); }
+  if (worn > 0.3) { t.sand *= 1.0 - 0.9 * smoothstep(0.3, 0.8, worn) * smoothstep(0.50, 0.58, near.b * 0.55 + n3.g * 0.45) * smoothstep(1.6, 0.2, a.b); }  // weeds creep in from the lip
   t.duff = b.b * smoothstep(0.25, 0.6, n2.g * 0.6 + n3.g * 0.4 + b.b * 0.35);
   t.dry = clamp(b.g * 1.25 + (n2.b - 0.5) * 0.5 * step(0.05, b.g), 0.0, 1.0);
   // Desert breaks into the turf in ragged tongues, and paths have crumbling edges.
@@ -81,7 +115,7 @@ Turf turfAt(vec2 p) {
   rough = mix(rough, lin(125., 119., 72.), smoothstep(0.65, 0.85, n2.a * 0.6 + n1.g * 0.4) * 0.22);
   // Links and native fescue fairways have no artificial mowing bands. Keep
   // the traditional alternating nap only on ordinary maintained parkland.
-  float striped = (1.0 - uLinks) * (1.0 - uFescue);
+  float striped = (1.0 - uLinks) * (1.0 - uFescue) * (1.0 - smoothstep(0.13, 0.24, worn));  // only courses above four stars are striped
   float stripe = smoothstep(-0.12, 0.12, sin(p.x * 3.14159 / 2.6));
   // Mowers lay the grass over, one way then the other, so a stripe is mostly a difference in how it catches the light.
   float weave = sin(dot(p, vec2(0.819, 0.574)) * 3.14159 / 2.6);
@@ -102,6 +136,7 @@ Turf turfAt(vec2 p) {
     rough = mix(rough, mix(lin(106., 108., 52.), lin(160., 140., 86.), clamp(0.5 + turfTone * 0.80, 0.0, 1.0)), 0.72) * (0.94 + 0.12 * n3.r);
   }
 
+  fairway = mix(fairway, rough, 0.6 * soft); collar = mix(collar, fairway, 0.7 * worn); teeC = mix(teeC, fairway, 0.7 * worn);
   t.short_ = max(max(fair, fringe), t.tee);
   t.path *= 1.0 - max(max(t.short_ * (1.0 - t.tarmac * uLinks), t.green), t.sand); t.waste *= 1.0 - max(max(t.short_, t.green), t.path);
   t.dry *= (1.0 - max(t.short_, t.green)) * (1.0 - t.waste) * (1.0 - t.path);
@@ -111,6 +146,8 @@ Turf turfAt(vec2 p) {
   c = mix(c, teeC, t.tee);
   c = mix(c, green, t.green);
   t.duff *= 1.0 - max(t.short_, t.green);
+  t.bald = 0.0;
+  if (worn > 0.0) { c = wornTurf(c, t, worn, (g.g - 0.5) * 6.0, n1, n2, n3, wide, near); t.bald *= (1.0 - t.sand) * (1.0 - t.path); }
   vec3 dirt = mix(lin(176., 150., 118.), lin(203., 178., 144.), clamp(0.5 + macro * 1.3, 0.0, 1.0));
   dirt = mix(dirt, mix(lin(112., 90., 66.), lin(160., 134., 102.), clamp(0.5 + macro * 1.5, 0.0, 1.0)), uForest);
   c = mix(c, mix(dirt, mix(lin(206., 190., 154.), lin(222., 208., 176.), n2.r), uLinks), t.waste);
@@ -118,10 +155,13 @@ Turf turfAt(vec2 p) {
     // Pale granite sand, and tawny rock mottled with darker seams.
     vec3 stone = mix(lin(70., 62., 50.), lin(122., 108., 86.), smoothstep(0.3, 0.72, n2.g * 0.55 + n3.b * 0.45)) * (0.82 + 0.36 * n1.r);
     stone = mix(stone, lin(120., 116., 68.), smoothstep(0.62, 0.8, n2.b) * 0.45);
+    stone = mix(stone, vec3(dot(stone, vec3(0.3, 0.6, 0.1))) * vec3(0.42, 0.45, 0.48), uBasalt * 0.9);
     c = mix(c, mix(mix(lin(146., 135., 114.), lin(176., 164., 140.), n2.r), stone, smoothstep(0.2, 0.52, t.rock + (n3.r - 0.5) * 0.4)), t.waste);
   }
   // Paths are concrete, except the tracks of sand and earth that run through fescue.
-  c = mix(c, mix(mix(lin(168., 158., 142.), lin(178., 156., 116.), uFescue) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
+  c = mix(c, mix(mix(mix(mix(lin(168., 158., 142.), lin(178., 156., 116.), uFescue), lin(104., 101., 98.), uBasalt), lin(136., 127., 108.), uRevet) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
+  // Old paths are stained and cracked.
+  if (worn > 0.0) c *= 1.0 - t.path * worn * (0.25 * smoothstep(0.42, 0.65, n2.g) + 0.30 * (1.0 - smoothstep(0.0, 0.010, abs(n2.a - 0.5))));
   t.duff *= 1.0 - max(t.path, t.waste * 0.6);
   t.nap = vec2(0.0, 1.0) * (stripe * 2.0 - 1.0) * 0.8 + vec2(0.574, -0.819) * smoothstep(-0.15, 0.15, weave) * 0.45;
   t.nap = mix(t.nap * fair * striped, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
@@ -129,6 +169,10 @@ Turf turfAt(vec2 p) {
   t.nap *= striped;
   float deep = g.a * PRAIRIE_TALL * (1.0 - uShore); t.prairie = smoothstep(0.1, 0.32, deep + wob * 0.22) * step(0.004, deep);
   if (t.prairie > 0.0) c = mix(c, prairieColor(deep, n1, n2, n3), t.prairie);
+  float living = (1.0 - t.waste) * (1.0 - t.path) * (1.0 - t.sand), mown = max(t.short_, t.green);
+  c *= mix(vec3(1.0), mix(uTintRough.rgb, uTintMown, mown), living);
+  // Heather is dark stems under a haze of bloom, in clumps with ragged edges.
+  if (uTintRough.a > 0.0) c = mix(c, mix(mix(lin(58., 56., 40.), lin(84., 74., 58.), n3.a), lin(126., 92., 114.), smoothstep(0.42, 0.66, n3.g)), living * (1.0 - mown) * 0.88 * smoothstep(0.42, 0.52, n2.a * 0.45 + n1.b * 0.3 + n3.r * 0.25));
   t.color = c;
   return t;
 }
@@ -170,6 +214,9 @@ vec3 coastalColor(vec2 p, float y, vec3 ordinary) {
 }
 `;
 
+/** How slowly fairway turns to rough on a course with soft edges: the blend and its ragged line then cover about two metres either way. */
+const SOFT_EDGE = 0.09;
+
 export interface GroundUniforms { [name: string]: IUniform }
 
 /** Uploads the course's distance fields and heights for shaders to read. */
@@ -181,7 +228,9 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     return t;
   };
   const shapes = new Uint16Array(n * 4);
-  [f.green, f.fairway, f.sand, f.water].forEach((g, c) => { for (let i = 0; i < n; i++) shapes[i * 4 + c] = DataUtils.toHalfFloat(g.get(i)); });
+  // Both renderers blend the mown edge over a fixed step in this distance, so a gentler slope there spreads the same step over some metres.
+  const mown = course.data.look?.softEdge ? SOFT_EDGE : 1;
+  [f.green, f.fairway, f.sand, f.water].forEach((g, c) => { const k = c === 1 ? mown : 1; for (let i = 0; i < n; i++) shapes[i * 4 + c] = DataUtils.toHalfFloat(g.get(i) * k); });
   // Tee distance to four metres either side, dry grass, needles, and tree shade for ground too far off for the shadow map.
   const cover = new Uint8Array(n * 8), shade = distantShade(course, sun);
   for (let i = 0; i < n; i++) {
@@ -204,6 +253,9 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uNoise: { value: noiseTexture() },
     uArea: { value: new Vector4(h.minX - h.cell / 2, h.minZ - h.cell / 2, sx, sz) },
     uPin: { value: new Vector2(course.pin.x, course.pin.z) },
+    uTintMown: { value: new Vector3(...(course.data.look?.tint?.mown ?? [1, 1, 1])) },
+    uTintRough: { value: new Vector4(...(course.data.look?.tint?.rough ?? [1, 1, 1]), course.data.look?.heather ? 1 : 0) },
+    uBasalt: { value: course.data.look?.basalt ? 1 : 0 }, uWorn: { value: wornBy(course.data.look?.stars) },
     uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
     uOcean: { value: course.data.sea === undefined ? 0 : 1 }, uCoastAxis: { value: coastAxis }, uSeaTime: { value: 0 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
@@ -270,7 +322,7 @@ export function terrainMaterial(assets: Assets, uniforms: GroundUniforms, lean =
 varying vec3 vGround;
 uniform sampler2D uMown, uMownN, uRough, uRoughN, uSand, uSandN, uEarth;
 uniform vec3 uSandColor;
-uniform vec2 uPin; uniform float uGrid, uPlain, uRevet, uTide;
+uniform vec2 uPin; uniform float uGrid, uPlain, uTide;
 vec2 gX, gY; float gMip;
 #ifdef LEAN
 // On a phone each spot reads only the textures it shows, once each. The mip level leans toward the sharp side of the
@@ -403,7 +455,7 @@ float furrow = 0.0, raked = 0.0, rakeResolve = 0.0;
 if (WHEN(turf.sand > 0.0)) {
 vec3 sandC = uSandColor * mix(read(uSand, texP, 0.9).rgb, readTurned(uSand, texP2, 3.83).rgb, 0.24 + 0.38 * t2.g) * 2.0;
 // Rake lines follow the bunker's edge.
-furrow = fa.b * 118.0 + read(uNoise, p, 5.0).r * 14.0; raked = turf.sand * smoothstep(0.12, 0.5, fa.b) * smoothstep(0.35, 0.6, read(uNoise, p, 7.3).b + 0.25);
+furrow = fa.b * 118.0 + read(uNoise, p, 5.0).r * 14.0; raked = turf.sand * smoothstep(0.12, 0.5, fa.b) * smoothstep(0.35, 0.6, read(uNoise, p, 7.3).b + 0.25) * (1.0 - uWorn);
 rakeResolve = 1.0 - smoothstep(0.45, 2.7, fwidth(furrow));
 sandC *= 1.0 + 0.058 * sin(furrow) * (1.0 - mid) * raked * rakeResolve;
 // Sand gathers in the hollows and along the heeled rake passes. Coarser
@@ -414,6 +466,8 @@ float sandTone = smoothstep(0.18, 0.82, streaks.r * 0.50 + t2.g * 0.30 + t1.a * 
 float packed = smoothstep(0.35, 2.3, fa.b) * smoothstep(0.31, 0.69, streaks.b * 0.6 + t2.r * 0.4);
 float skim = smoothstep(0.48, 0.73, streaks.g * 0.54 + t1.b * 0.46);
 sandC *= mix(vec3(0.80, 0.83, 0.83), vec3(1.12, 1.08, 1.01), sandTone) * (1.0 - 0.13 * packed);
+// Sand that is seldom raked or topped up goes grey-brown, with earth washed in.
+sandC *= mix(vec3(1.0), mix(vec3(0.42, 0.36, 0.28), vec3(0.78, 0.70, 0.58), sandTone), uWorn);
 sandC *= 0.89 + 0.16 * read(uNoise, texP, 3.1).a + 0.08 * skim;
 c = mix(c, sandC, turf.sand);
 }

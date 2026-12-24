@@ -5,6 +5,8 @@ import { rangeLine } from './practice';
 const CELL = 2, ROOM = 2.5, NEAR = 46, FAR = 205;
 /** Up and down the range in this order, so every turn is wide enough to drive. */
 const LANES = [0, 2, 1, 3];
+/** Metres of depth under which a range is short. */
+const SHORT = 80;
 
 /** A closed route over the range, driven for ever. */
 export class Lap {
@@ -23,31 +25,48 @@ export class Lap {
 }
 
 /** True where a ball collector can stand: mown or bare ground, clear of trees, flags, boards, bunkers, water, greens and steep banks. */
-export function drivable(course: Course, x: number, z: number, room = ROOM): boolean {
+export function drivable(course: Course, x: number, z: number, room = ROOM, tall = 0.25, steep = 0.3): boolean {
   const c = course, f = c.fields, s = c.surface(x, z); if (!['fairway', 'rough', 'waste', 'native', 'fringe'].includes(s) || c.outOfBounds(x, z)) return false;
-  if (f.water.bilinear(x, z) > -room - 0.5 || f.sand.bilinear(x, z) > -room || f.green.bilinear(x, z) > -room + 1 || f.tee.bilinear(x, z) > -room - 1 || c.tall(x, z) > 0.25 || c.structures.near(x, z)) return false;
-  c.gradient(x, z, SLOPE); if (Math.hypot(SLOPE.x, SLOPE.z) > 0.3 || c.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.trunkRadius + room)) return false;
+  if (f.water.bilinear(x, z) > -room - 0.5 || f.sand.bilinear(x, z) > -room || f.green.bilinear(x, z) > -room + 1 || f.tee.bilinear(x, z) > -room - 1 || c.tall(x, z) > tall || c.structures.near(x, z)) return false;
+  c.gradient(x, z, SLOPE); if (Math.hypot(SLOPE.x, SLOPE.z) > steep || c.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.trunkRadius + room)) return false;
   const l = rangeLine(c)!;
   return !c.data.practice.range!.targets.some((t) => Math.hypot(t.x - x, t.z - z) < room || (t.green === undefined && Math.hypot(t.x - l.fz * 4.5 - x, t.z + l.fx * 4.5 - z) < room + 0.8));
 }
 const SLOPE = { x: 0, y: 0, z: 0 };
 
+/** How much long grass and slope a route is planned round. The later, warier pairs are tried only where the first leaves a bad spot. */
+const PLANS: [number, number][] = [[0.25, 0.3], [0.2, 0.27], [0.15, 0.24]];
+
 /** The routes of the range's ball collectors, one to each side. Courses without a range have none. */
 export function laps(course: Course): Lap[] {
-  const l = rangeLine(course); if (!l) return [];
+  if (!rangeLine(course)) return [];
+  const clean = (lap: Lap) => { for (let s = 0; s < lap.length; s += 0.5) { const p = lap.at(s); if (!drivable(course, p.x, p.z, 1.6)) return false; } return true; };
+  // A lap is planned square by square, and can still clip a tuft or a bank between two of them.
+  const plans: (Lap | null)[][] = [];
+  return [0, 1].flatMap((side) => {
+    let first: Lap | null = null;
+    for (let i = 0; i < PLANS.length; i++) { const lap = (plans[i] ??= plan(course, ...PLANS[i]))[side]; if (lap && clean(lap)) return [lap]; first ??= lap; }
+    return first ? [first] : [];
+  });
+}
+
+function plan(course: Course, tall: number, steep: number): (Lap | null)[] {
+  const l = rangeLine(course)!;
   const half = Math.max(14, l.width / 2), far = Math.min(FAR, l.reach - 10), nx = Math.floor((half * 2 + 16) / CELL), nz = Math.floor((far - NEAR) / CELL) + 1;
   const place = (i: number, j: number): [number, number] => { const a = NEAR + j * CELL, b = -half - 8 + i * CELL; return [l.x + l.fx * a - l.fz * b, l.z + l.fz * a + l.fx * b]; };
-  const open = new Uint8Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) open[j * nx + i] = drivable(course, ...place(i, j)) ? 1 : 0;
+  const open = new Uint8Array(nx * nz); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) open[j * nx + i] = drivable(course, ...place(i, j), ROOM, tall, steep) ? 1 : 0;
   keepLargest(open, nx, nz);
-  const column = (across: number) => Math.round((across + half + 8) / CELL), out: Lap[] = [];
+  const column = (across: number) => Math.round((across + half + 8) / CELL), out: (Lap | null)[] = [];
   for (const side of [-1, 1]) {
     // Each keeps to its own side of the middle, so the two never meet.
     const mine = open.slice(); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) if ((i - column(0)) * side < 2) mine[j * nx + i] = 0;
     keepLargest(mine, nx, nz);
     const stops: number[] = [], gap = (half - 3) / 3;
     LANES.forEach((lane, k) => { const i = column(side * (4 + lane * gap)), ends = [0, nz - 1]; if (k % 2) ends.reverse(); for (const j of ends) { const at = nearest(mine, nx, nz, i, j); if (at >= 0 && at !== stops[stops.length - 1]) stops.push(at); } });
-    const cells: number[] = []; stops.forEach((s, k) => cells.push(...path(mine, nx, nz, s, stops[(k + 1) % stops.length]).slice(0, -1)));
-    const corners = straighten(cells, mine, nx); if (corners.length > 2) out.push(new Lap(rounded(corners.map((k) => place(k % nx, Math.floor(k / nx))))));
+    const legs = stops.map((s, k) => path(mine, nx, nz, s, stops[(k + 1) % stops.length]));
+    // On a short range one straight line can skip a whole lane, so there each leg is straightened by itself.
+    const corners = far - NEAR < SHORT ? legs.flatMap((leg) => straighten(leg, mine, nx).slice(0, -1)) : straighten(legs.flatMap((leg) => leg.slice(0, -1)), mine, nx);
+    out.push(corners.length > 2 ? new Lap(rounded(corners.map((k) => place(k % nx, Math.floor(k / nx))))) : null);
   }
   return out;
 }

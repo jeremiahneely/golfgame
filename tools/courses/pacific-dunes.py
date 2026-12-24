@@ -38,7 +38,7 @@ def species(x,z,height,radius,solid):
 COURSE=dict(
     name='Pacific Dunes',place='Bandon, Oregon',
     blurb='Tom Doak’s coastal links: rolling duneland, natural sand blowouts and four back-nine par threes, with the Pacific just beyond the fescue.',
-    order=18,opening=4,epsg=26910,
+    order=18,grade_greens=True,opening=4,epsg=26910,
     origin=(386900,4784000),toward=(386900,4784001),
     extent=(-1150,1000,-850,900),cell=1.7,rings=120,sea=elevation.SEA,
     level_tees=True,min_tree=3.8,max_tree=34,roof_tint=False,lots=True,

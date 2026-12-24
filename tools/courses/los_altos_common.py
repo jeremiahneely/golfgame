@@ -47,7 +47,7 @@ FRAME = dict(
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_MRCOG_B1_2018/'],
     sentinel='13/S/CU', aerial='NM_Albuquerque_East_20230714', water_classes=('pond',),
     species=[['elm-a', 'elm-b', 'cottonwood'], ['pine-a', 'pine-b']],
-    look=dict(region='desert', bareEdge=True, reeds=False, sand='#cfae95'), lots=True,
+    look=dict(stars=3, region='desert', bareEdge=True, reeds=False, sand='#cfae95'), lots=True,
     credits='Elevation and trees: USGS 3DEP. Turf: Copernicus Sentinel-2 and a USGS aerial photograph (2023). Outlines, buildings and roads: © OpenStreetMap contributors, Overture Maps Foundation. Horizon: Terrain Tiles, AWS.',
 )
 
