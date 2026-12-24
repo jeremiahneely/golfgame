@@ -430,6 +430,8 @@ export function townTrees(course: Course, assets: Assets): PlacedTree[] {
   const houses = assets.course.data.town;
   // A links has no trees beside it, only in the gardens of the town.
   const links = course.links && !course.dunes, surf = course.data.look?.surf;
+  // Remote links may have no mapped town at all (Cape Kidnappers, Lofoten, Westman Islands).
+  if (links && !houses.length) return out;
   for (let i = 0; i < (links ? 700 : 2600); i++) {
     const near = !links && (random() < 0.35 || !houses.length);
     let x: number, z: number, y: number;
