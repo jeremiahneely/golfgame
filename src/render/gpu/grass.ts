@@ -104,7 +104,7 @@ class Ring {
 
     const m = new NaturalMaterial(), k = instanceIndex.mul(3), read = storage(cells, 'vec4', room * 3).toReadOnly(), noise = g3.noise;
     // The counter may run past the end when the whole belt is in view from above. What was not written is drawn as nothing.
-    const b = BLADE({ root: read.element(k), tone: read.element(k.add(1)), state: read.element(k.add(2)), blade: attribute('aBlade', 'vec4'), kind: attribute('aKind', 'vec2'), eye: cameraPosition, time: grass.time, width: float(width), spread: float(gap), gust: g3.gust, wind: g3.wind, flags: g3.flags, noise, noiseS: sampler(noise) }).toVar('bent');
+    const b = BLADE({ root: read.element(k), tone: read.element(k.add(1)), state: read.element(k.add(2)), blade: attribute('aBlade', 'vec4'), kind: attribute('aKind', 'vec2'), eye: cameraPosition, time: grass.time, width: uniform(width), spread: uniform(gap), gust: g3.gust, wind: g3.wind, flags: g3.flags, noise, noiseS: sampler(noise) }).toVar('bent');
     m.side = DoubleSide; m.positionNode = Fn(() => b.element(0).xyz)(); const tint = varying(b.element(2), 'vBlade'), n = varying(b.element(1).xyz, 'vLean'), up = tint.w;
     m.colorNode = vec4(tint.xyz.mul(up.sqrt().mul(1.02).add(0.3)), 1); m.normalNode = transformNormalToView(n.normalize()); m.roughnessNode = float(0.62); m.metalnessNode = float(0); m.specularNode = up.mul(0.75); m.edgeNode = float(0.3); m.aoNode = up.mul(0.6).add(0.45);
     m.throughNode = tint.xyz.mul(vec4(1.1, 1.2, 0.42, 1).xyz).mul(up.mul(0.9).add(0.1));

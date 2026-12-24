@@ -172,12 +172,16 @@ export class Film {
 
   private draw(m: NodeMaterial, to: RenderTarget | null): void { this.quad.material = m; this.renderer.setRenderTarget(to); this.quad.render(this.renderer); }
 
+  /** Leaves out everything after the scene but the film itself, to see what it costs. */
+  plain = false;
+
   render(scene: Scene, camera: PerspectiveCamera, sun: Vector3, time: number): void {
     const r = this.renderer, u = this.u, j = this.jobs;
     r.setRenderTarget(this.scene); r.render(scene, camera);
     const e = camera.projectionMatrix.elements;
     // Distance is k / (z + j) for the projection three makes.
     u.clip.value.set(e[10], e[14]); u.unproject.value.copy(camera.projectionMatrixInverse); u.project.value.copy(camera.projectionMatrix); u.aspect.value = this.size.x / this.size.y; u.time.value = (time * 60) % 97; u.sunView.value.copy(sun).transformDirection(camera.matrixWorldInverse);
+    if (this.plain) { this.draw(j.grade, null); return; }
     const lens = this.lens.y > 0;
     if (this.steps || lens) this.draw(j.flat, this.flat);
     if (this.steps) { this.draw(j.occlude, this.rawShade); this.draw(j.smooth, this.shade); this.before.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.eyeBefore.value.copy(camera.position); this.shadeOn.value = 1; }

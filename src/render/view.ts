@@ -1,5 +1,6 @@
 import type { Object3D, PerspectiveCamera, Scene, Texture, WebGLRenderer } from 'three';
 import type { Bar } from '../course/bars';
+import type { Trial } from './bench';
 import type { Debris } from './debris';
 import type { Settings } from './graphics';
 import type { PracticeGround } from './practice';
@@ -25,12 +26,18 @@ export interface View {
   set double(k: number); set grid(v: number);
   /** Adds something that moves. `size` is the width in metres its shadow map covers, centred `lift` above its origin. */
   addActor(o: Object3D, size: number, lift: number): void;
-  /** Lets something that joins the scene later read the golfer's and the cart's shadows. */
-  join(o: Object3D): void;
+  /** Gets something that joins the scene later ready to be drawn. Where that takes more than a moment, what comes back settles when it is. */
+  join(o: Object3D): void | Promise<void>;
   /** Call once every actor is in. Settles when the first frame can be drawn without a stop. */
   actorsReady(progress?: (f: number) => void): void | Promise<void>;
   /** True while the graphics card is still busy with earlier frames, so that another would only queue behind them. */
   busy?(): boolean;
+  /** Settles once everything asked of the graphics card is done. */
+  finished?(): Promise<void>;
+  /** Where the time went while loading, for `?bench`. */
+  loading?: string[];
+  /** The parts of the picture that `?bench` leaves out in turn, and the size it is drawn at. */
+  trials?(): Trial[]; drawn?(): { x: number; y: number };
   /** Stops a picture that has gone wrong, and says what happened. */
   fail?(why: string): void;
   /** Light for the inside of a room, from a small lit stage. */

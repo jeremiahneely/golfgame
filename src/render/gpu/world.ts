@@ -1,6 +1,7 @@
 import { FogExp2, Group, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, setConsoleFunction, type BufferAttribute, type Material, type Object3D, type Texture } from 'three';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { Unfit } from '../backend';
+import type { Trial } from '../bench';
 import type { Bar } from '../../course/bars';
 import type { Course } from '../../course/course';
 import type { Pin } from '../../course/data';
@@ -82,11 +83,11 @@ export class GpuWorldView implements View {
     this.scene.fog = new FogExp2(HAZE.getHex(), HAZE_DENSITY); this.scene.fog.color.copy(HAZE); (this.scene as { fogNode?: unknown }).fogNode = airFog(this.sun, course.height(course.pin.x, course.pin.z));
 
     this.uniforms = groundUniforms(course, this.sun); (this.uniforms.uNoise.value as Texture).dispose(); this.uniforms.uNoise.value = evenNoise(q.compact ? 256 : 512); this.pictures.push(this.uniforms.uNoise.value as Texture); this.marks = new GpuMarks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms); this.ground = groundNodes(this.uniforms);
-    this.sunlight = new Sunlight(this.scene, this.sun, SUN_COLOR, SUN, q.shadow / 2, q.actor, taps(q), treeShade(this.ground)); if (course.data.look?.balloons) this.sunlight.cloud.value = 0;
+    this.sunlight = new Sunlight(this.scene, this.sun, SUN_COLOR, SUN, q.shadow / 2, q.actor, taps(q), q.compact, treeShade(this.ground)); if (course.data.look?.balloons) this.sunlight.cloud.value = 0;
     const near = this.post.shadeAt(positionWorld).toVar('nearShade'); r.contextNode = context({ ...builtinAOContext(near.x).value, ...builtinShadowContext(near.y, this.sunlight.light).value });
 
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag()); this.debris = new Debris(course, 700);
-    const soil = terrainMaterial(assets, course, this.uniforms, this.ground, q.compact ? 512 : 1024); this.pictures.push(...soil.pictures);
+    const soil = terrainMaterial(assets, course, this.uniforms, this.ground, q.compact ? 512 : 1024, q.compact); this.pictures.push(...soil.pictures);
     this.terrain = new Terrain(course, soil.material as never, q.terrain); this.scene.add(this.terrain.group);
     this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course, assets), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
     this.ball = new BallView(course, this.sun); this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
@@ -105,33 +106,66 @@ export class GpuWorldView implements View {
   addActor(o: Object3D, size: number, lift: number): void { this.scene.add(o); this.actors.push(o); this.sunlight.add(o, size, lift); }
   parked: (o: Object3D) => boolean = () => false;
   before: ((r: Painter) => void) | null = null;
-  join(): void {}
+  /** Builds what a newcomer needs beside the running game, a piece at a time. */
+  async join(o: Object3D): Promise<void> { o.updateMatrixWorld(true); const all = samples(o); for (let i = 0; i < all.length; i += 2) await this.prepare(all.slice(i, i + 2)); }
+
+  /**
+   * Hands a few things to the graphics card before they are first drawn: their shaders, shapes and pictures. Keep the lots small, so that a phone is
+   * never asked to hold hundreds of half-built shaders at once.
+   */
+  private prepare(some: Object3D[]): Promise<void> {
+    // A stand-in parent that the real ones never hear of. Things out of sight or not shown yet are built too, or they would stop the game when they come.
+    const r = this.renderer, lot = new Group(), were = some.map((o) => [o.visible, o.frustumCulled]), depth = r.depth, target = r.getRenderTarget(); lot.children = some; lot.matrixWorldAutoUpdate = false; lot.layers.enableAll();
+    for (const o of some) { o.visible = true; o.frustumCulled = false; }
+    // Three takes "has a depth buffer" from the canvas here, not from the target. Left at that, it would build every shader again for the first frame.
+    // It lists what there is to do before it first pauses, so everything can go straight back.
+    r.depth = true; r.setRenderTarget(this.post.target);
+    try { return r.compileAsync(lot, this.camera, this.scene); } finally { r.setRenderTarget(target); r.depth = depth; some.forEach((o, k) => { [o.visible, o.frustumCulled] = were[k]; }); }
+  }
+
+  /** Scenery within `reach` metres of the hole that the graphics card has not been given yet, the nearest last. */
+  private unseen(reach: number): Mesh[] {
+    const { hole } = this.course, play = Array.from({ length: 9 }, (_, i) => hole.point((hole.total * i) / 8)), far = new Map<Mesh, number>(), at = new Vector3();
+    this.scene.traverseVisible((o) => {
+      const m = o as Mesh; if (!m.isMesh || !m.frustumCulled || this.given.has(m)) return; if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      const { center, radius } = m.geometry.boundingSphere!; at.copy(center).applyMatrix4(m.matrixWorld); const d = Math.min(...play.map((p) => Math.hypot(p.x - at.x, p.z - at.z))) - radius; if (d < reach) far.set(m, d);
+    });
+    return [...far.keys()].sort((a, b) => far.get(b)! - far.get(a)!);
+  }
+  /** Scenery that the graphics card has not been given yet, and what it has been given. */
+  private ahead: Mesh[] = []; private readonly given = new WeakSet<Object3D>(); private wait = 20; private giving = false;
+  /**
+   * Sends the scenery ahead of its first sight, a little at a time and the nearest to the hole first. All that comes into view when the camera follows a ball can be
+   * twenty megabytes, and a phone stops for a second or two to take that in at once.
+   */
+  private send(): void {
+    if (this.giving || --this.wait > 0) return; this.wait = 2;
+    if (!this.ahead.length) { this.ahead = this.unseen(1500); if (!this.ahead.length) { this.wait = 90; return; } }
+    const lot: Mesh[] = []; let bytes = 0;
+    while (lot.length < 4 && bytes < 4e5) { const m = this.ahead.pop(); if (!m) break; if (!m.parent || this.given.has(m)) continue; this.given.add(m); lot.push(m); for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) bytes += a?.array.byteLength ?? 0; }
+    if (!lot.length) return; const done = () => { this.giving = false; }; this.giving = true; this.prepare(lot).then(done, done);
+  }
   /**
    * Builds every shader ahead of time, which saves a stop at the first sight of each thing, and then draws the course once and looks at the
    * result. A phone's browser can accept all of this and still show nothing, and a black screen is worse than the WebGL picture.
    */
   async actorsReady(progress: (f: number) => void = () => {}): Promise<void> {
-    const r = this.renderer, { health } = this, all = samples(this.scene), LOT = 6, SHADERS = 0.75; this.scene.updateMatrixWorld(true);
-    await health.within(this.finished(), 'preparing the course');
-    // A few at a time, so that a phone is never asked to hold hundreds of half-built shaders at once.
-    for (let i = 0; i < all.length; i += LOT) {
-      // A stand-in parent that the real ones never hear of. Things out of sight or not shown yet are built too, or they would stop the game when they come.
-      const some = all.slice(i, i + LOT), lot = new Group(), were = some.map((o) => [o.visible, o.frustumCulled]); lot.children = some; lot.matrixWorldAutoUpdate = false; lot.layers.enableAll();
-      for (const o of some) { o.visible = true; o.frustumCulled = false; }
-      // Three takes "has a depth buffer" from the canvas here, not from the target. Left at that, it would build every shader again for the first frame.
-      const depth = r.depth; r.depth = true; r.setRenderTarget(this.post.target);
-      try { const built = briskly(() => r.compileAsync(lot, this.camera, this.scene)); r.setRenderTarget(null); r.depth = depth; await health.within(built, 'building shaders'); }
-      finally { r.setRenderTarget(null); r.depth = depth; some.forEach((o, k) => { [o.visible, o.frustumCulled] = were[k]; }); }
-      progress(SHADERS * Math.min(1, (i + LOT) / all.length));
-    }
-    health.check('building shaders');
+    const { health } = this, all = samples(this.scene), LOT = 6, SHADERS = 0.75; this.scene.updateMatrixWorld(true);
+    let since = performance.now(); const lap = (): string => { const now = performance.now(), took = now - since; since = now; return `${(took / 1000).toFixed(1)} s`; }, slow: { took: number; name: string }[] = [];
+    await health.within(this.finished(), 'preparing the course'); this.loading.push(`Course handed over in ${lap()}`);
+    for (let i = 0; i < all.length; i += LOT) { const from = performance.now(), lot = all.slice(i, i + LOT); await health.within(briskly(() => this.prepare(lot)), 'building shaders'); slow.push({ took: performance.now() - from, name: lot.map(called).join(' ') }); progress(SHADERS * Math.min(1, (i + LOT) / all.length)); }
+    health.check('building shaders'); this.loading.push(`${all.length} kinds of thing made ready in ${lap()}`, ...slow.sort((a, b) => b.took - a.took).slice(0, 4).map((s) => `${(s.took / 1000).toFixed(1)} s for ${s.name}`));
     const c = this.course, { centre } = c.hole, cam = this.camera, height = c.height(centre.x, centre.z);
     this.resize(innerWidth, innerHeight); cam.position.set(centre.x, height + 6, centre.z); cam.lookAt(c.pin.x, c.height(c.pin.x, c.pin.z) + 1, c.pin.z);
     for (let i = 0; i < 2; i++) { this.render(0.016, { windX: 2, windZ: 1 }); await health.within(this.finished(), 'drawing the first picture'); progress(SHADERS + (i + 1) * 0.12); }
-    health.check('drawing the first picture');
+    health.check('drawing the first picture'); this.loading.push(`First pictures drawn in ${lap()}`);
+    // What stands along the hole goes over now, and the rest while the game runs.
+    const near = this.unseen(60); for (const m of near) this.given.add(m); for (let i = 0; i < near.length; i += LOT * 2) { await health.within(briskly(() => this.prepare(near.slice(i, i + LOT * 2))), 'sending the scenery'); }
     if (await health.within(this.post.dark(), 'reading the first picture')) throw new Unfit('WebGPU drew only a black picture here, so WebGL draws instead.');
-    this.last.set(1e9, 0, 0); this.relight();
+    this.last.set(1e9, 0, 0); this.relight(); this.open = true;
   }
+  private open = false;
+  readonly loading: string[] = [];
   roomLight(stage: Scene): { texture: Texture; dispose(): void } { const p = new PMREMGenerator(this.renderer), t = p.fromScene(stage, 0.04); p.dispose(); return t; }
 
   private room: Room | null = null;
@@ -143,7 +177,7 @@ export class GpuWorldView implements View {
     this.flag.place(c, c.pin, colour(c.hole, c.pin)); this.beads.place(); this.practice.setPin(c.pin);
     const rest = [...c.holes, ...range].filter((h) => Math.hypot(h.centre.x - c.hole.centre.x, h.centre.z - c.hole.centre.z) > 4);
     this.others.forEach((f, i) => { f.group.visible = i < rest.length; if (rest[i]) { const pin = rest[i].pins[1] ?? rest[i].pins[0]; f.place(c, pin, colour(rest[i], pin)); } });
-    this.uniforms.uPin.value.set(c.pin.x, c.pin.z); this.relight();
+    this.terrain.pierce(c.pin.x, c.pin.z); this.relight();
   }
   relight(): void { this.sunlight.stale(); }
 
@@ -178,6 +212,19 @@ export class GpuWorldView implements View {
   stats(): ReturnType<View['stats']> { const { render: i, memory: m } = this.renderer.info as unknown as { render: { drawCalls: number; triangles: number }; memory: { geometries: number; textures: number; total: number } }; return { calls: i.drawCalls, triangles: i.triangles, geometries: m.geometries, textures: m.textures, bytes: m.total }; }
   /** Settles once the graphics card has done everything asked of it. */
   finished(): Promise<void> { return (this.renderer.backend as unknown as { device: GPUDevice }).device.queue.onSubmittedWorkDone().then(() => undefined); }
+  drawn(): { x: number; y: number } { return this.post.size; }
+  trials(): Trial[] {
+    const hide = (name: string, things: Object3D[]): Trial => { let was: boolean[] = []; return { name, off: () => { was = things.map((o) => o.visible); for (const o of things) o.visible = false; }, on: () => { things.forEach((o, i) => { o.visible = was[i]; }); } }; };
+    // Grass, water and trees set their own visibility every frame, so they leave the scene instead.
+    const take = (name: string, things: Object3D[]): Trial => ({ name, off: () => { this.scene.remove(...things); }, on: () => { this.scene.add(...things); } });
+    const known = new Set<Object3D>([this.trees.group, this.grass.group, this.terrain.group, ...this.actors, ...this.water.meshes, ...(this.sea ? [this.sea.mesh] : [])]);
+    const { x, y } = this.post.size, size = (name: string, k: number): Trial => ({ name, off: () => { this.post.resize(x * k, y * k); }, on: () => { this.post.resize(x, y); } }), nothing = this.scene.children.filter((o) => (o as Mesh).isMesh || (o as Group).isGroup);
+    return [
+      take('trees', [this.trees.group]), take('grass', [this.grass.group]), take('the ground', [this.terrain.group]), take('golfer and cart', this.actors), take('water', [...this.water.meshes, ...(this.sea ? [this.sea.mesh] : [])]),
+      { name: 'reflections', off: () => { this.water.off = true; }, on: () => { this.water.off = false; } }, hide('everything else', nothing.filter((o) => !known.has(o))),
+      { name: 'effects', off: () => { this.post.plain = true; }, on: () => { this.post.plain = false; } }, size('half the pixels', Math.SQRT1_2), size('nine tenths of the pixels', Math.sqrt(0.1)), take('anything at all', nothing),
+    ];
+  }
   /** Frames handed over and not yet drawn. Safari ends the whole graphics process when work has waited for three seconds. */
   private waiting = 0;
   busy(): boolean { return this.waiting >= 3; }
@@ -206,7 +253,7 @@ export class GpuWorldView implements View {
     this.sunlight.update(cam.position, ahead, this.course.height(cam.position.x, cam.position.z), this.parked, (map, at, half) => this.trees.cast(map, at, half, this.sun));
     this.sea?.update(cam.position); this.water.update(r, this.scene, cam, this.time, wind, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
     this.before?.(r as unknown as Painter);
-    this.post.render(this.scene, cam, this.sun, this.time); this.waiting++; const done = () => { this.waiting--; }; this.finished().then(done, done);
+    this.post.render(this.scene, cam, this.sun, this.time); if (this.open) this.send(); this.waiting++; const done = () => { this.waiting--; }; this.finished().then(done, done);
   }
 }
 /** How finely shadows are softened: the lower the level, the fewer looks. */
@@ -238,8 +285,11 @@ function keepNumbers(r: WebGPURenderer): () => void {
   return () => { for (const [own, was] of before) Object.assign(own, was); before.clear(); };
 }
 
+/** A short name for a thing, for the loading times. */
+const called = (o: Object3D): string => { const m = [(o as Mesh).material].flat()[0]; return o.name || o.parent?.name || `${m.name || m.type.replace(/^Mesh|Material$/g, '')}${m.id}`; };
+
 /** One thing of each kind that needs a shader of its own: a material, on a mesh of a certain make. */
-function samples(scene: Scene): Object3D[] {
+function samples(scene: Object3D): Object3D[] {
   const found = new Map<string, Object3D>();
   scene.traverse((o) => {
     const { material, geometry } = o as Mesh; if (!material || !geometry) return;

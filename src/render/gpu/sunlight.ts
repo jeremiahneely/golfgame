@@ -16,13 +16,13 @@ class Map {
   /** Set while there is anything in it. */
   readonly on = uniform(1);
   readonly width: Node; private readonly depth: Node;
-  constructor(light: DirectionalLight, pixels: number, public half: number, private readonly range: number, taps: Node, soft: number, bias: number) {
+  constructor(light: DirectionalLight, pixels: number, public half: number, private readonly range: number, taps: Node, soft: number, bias: number, lean: boolean) {
     const s = this.lamp.shadow = light.shadow.clone() as unknown as DirectionalLightShadow, eye = s.camera as OrthographicCamera;
     s.mapSize = new Vector2(pixels, pixels); s.autoUpdate = false; s.needsUpdate = true; s.bias = -bias / range; s.normalBias = bias * 0.8;
     eye.left = eye.bottom = -half; eye.right = eye.top = half; eye.near = 0.5; eye.far = range; eye.updateProjectionMatrix();
     this.width = uniform(half * 2); this.depth = uniform(range);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (s as any).filterNode = filter(this.width, this.depth, taps, soft);
+    (s as any).filterNode = filter(this.width, this.depth, taps, soft, lean);
     this.node = shadow(this.lamp, s);
   }
   get eye(): OrthographicCamera { return this.lamp.shadow.camera as OrthographicCamera; }
@@ -37,8 +37,20 @@ class Map {
 }
 const ACROSS = new Vector3(), UP = new Vector3(), AT = new Vector3();
 
-/** The sun is a disc, so a shadow is crisp where it touches what casts it and spreads the further it falls. */
-const filter = (width: Node, depth: Node, taps: Node, soft: number): Node => Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: Node; shadowCoord: Node; shadow: DirectionalLightShadow }) => {
+/** Marks the material whose shadows are looked at closest, the ground's, which keeps the full filter on phones too. */
+export const GROUND = 'ground';
+type Seen = { material: { userData: Record<string, unknown>; receivedShadowPositionNode?: Node } };
+
+/**
+ * The sun is a disc, so a shadow is crisp where it touches what casts it and spreads the further it falls. This is written out anew for every map in every material,
+ * and a phone took the best part of a minute to build them all. So there (`lean`) only the ground near by works out how far each shadow fell; the rest have an even, narrow edge.
+ */
+const filter = (width: Node, depth: Node, taps: Node, soft: number, lean: boolean): Node => Fn(({ depthTexture, shadowCoord, shadow: s }: { depthTexture: Node; shadowCoord: Node; shadow: DirectionalLightShadow }, builder: Seen) => {
+  if (lean && !(builder.material.userData[GROUND] && soft < 0.08)) {
+    const here = shadowCoord.toVar(), a = interleavedGradientNoise(screenCoordinate.xy).mul(6.2832).toVar(), r = max(float(0.02).div(width), float(0.75).div(float(s.mapSize.x)));
+    const d = vec2(cos(a), sin(a)).mul(r).toVar(), e = vec2(d.y, d.x.negate()).mul(0.55).toVar(), look = (o: Node): Node => texture(depthTexture, here.xy.add(o)).compare(here.z);
+    return look(d).add(look(d.negate())).add(look(e)).add(look(e.negate())).mul(0.25);
+  }
   const size = float(s.mapSize.x).toVar(), here = shadowCoord.toVar(), spin = interleavedGradientNoise(screenCoordinate.xy).mul(6.2832).toVar();
   const reach = min(float(soft * 9).div(width), 0.02), found = float(0).toVar(), gap = float(0).toVar();
   Loop(5, ({ i }: { i: Node }) => {
@@ -74,19 +86,19 @@ export class Sunlight {
   private readonly taps = uniform(9, 'int'); private readonly tapsFar = uniform(6, 'int');
   private readonly spot = new Vector3(1e9, 0, 0); private readonly far = new Vector3(1e9, 0, 0);
 
-  constructor(private readonly scene: Object3D, private readonly sun: Vector3, color: DirectionalLight['color'], power: number, pixels: number, actor: number, taps: number, distant: (p: Node) => Node) {
+  constructor(private readonly scene: Object3D, private readonly sun: Vector3, color: DirectionalLight['color'], power: number, pixels: number, actor: number, taps: number, lean: boolean, distant: (p: Node) => Node) {
     this.soften(taps); const l = this.light = new DirectionalLight(color, power); l.castShadow = true; l.layers.enableAll(); l.position.copy(sun).multiplyScalar(200);
-    this.near = new Map(l, pixels, 34, 170, this.taps, 0.03, 0.05); this.wide = new Map(l, pixels, 150, 460, this.tapsFar, 0.08, 0.16);
+    this.near = new Map(l, pixels, 34, 170, this.taps, 0.03, 0.05, lean); this.wide = new Map(l, pixels, 150, 460, this.tapsFar, 0.08, 0.16, lean);
     this.near.eye.layers.set(STILL); this.wide.eye.layers.set(STILL); this.near.eye.layers.enable(CASTS.near); this.wide.eye.layers.enable(CASTS.wide);
     // Shaders are built once, so the maps of things that join later exist from the start.
-    this.spare = [0, 1].map((i) => { const m = new Map(l, actor, 2.4, 14, this.taps, 0.012, 0.012); m.eye.layers.set(ACTOR + i); m.on.value = 0; m.lamp.shadow.needsUpdate = false; return m; });
+    this.spare = [0, 1].map((i) => { const m = new Map(l, actor, 2.4, 14, this.taps, 0.012, 0.012, lean); m.eye.layers.set(ACTOR + i); m.on.value = 0; m.lamp.shadow.needsUpdate = false; return m; });
     scene.add(l, l.target); for (const m of [this.near, this.wide, ...this.spare]) scene.add(m.lamp, m.lamp.target);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (l.shadow as any).shadowNode = this.shade(distant);
+    (l.shadow as any).shadowNode = this.shade(distant, lean);
   }
 
-  private shade(distant: (p: Node) => Node): Node {
-    return Fn((builder: { material: { receivedShadowPositionNode?: Node } }) => {
+  private shade(distant: (p: Node) => Node, lean: boolean): Node {
+    return Fn((builder: Seen) => {
       // A flat picture of a tree says where in the crown each leaf really is.
       const p = builder.material.receivedShadowPositionNode ?? positionWorld, off = (m: Map): Node => { const c = uniform(new Vector3()).onRenderUpdate(() => m.lamp.target.position); return p.sub(c); };
       const x = uniform(ACROSS.set(this.sun.z, 0, -this.sun.x).normalize().clone()), y = uniform(new Vector3().crossVectors(this.sun, ACROSS).normalize());
@@ -95,7 +107,8 @@ export class Sunlight {
       If(n.lessThan(0.97), () => { lit.assign(this.near.node); });
       If(n.greaterThan(0.86).and(w.lessThan(0.99)), () => { lit.assign(mix(lit, this.wide.node, smoothstep(0.86, 0.97, n))); });
       If(w.greaterThan(0.9), () => { lit.assign(mix(lit, distant(p), smoothstep(0.9, 0.99, w))); });
-      for (const m of this.spare) If(m.on.greaterThan(0.5).and(inside(m).lessThan(0.98)), () => { lit.assign(min(lit, m.node)); });
+      // Golfers and carts cast none into the crowns of trees that anyone would notice.
+      if (!(lean && builder.material.receivedShadowPositionNode)) for (const m of this.spare) If(m.on.greaterThan(0.5).and(inside(m).lessThan(0.98)), () => { lit.assign(min(lit, m.node)); });
       const away = smoothstep(90, 320, p.xz.distance(cameraPosition.xz)).toVar();
       If(away.greaterThan(0), () => { lit.mulAssign(float(1).sub(clouds(p.xz.add(this.drift).div(190)).mul(this.cloud).mul(away))); });
       return lit;
@@ -134,10 +147,11 @@ export class Sunlight {
   dispose(): void { for (const m of [this.near, this.wide, ...this.spare]) m.lamp.shadow.dispose(); }
 }
 
-const hash2 = (p: Node): Node => { const q = p.mul(vec2(0.1031, 0.103)).fract().toVar(); q.addAssign(q.dot(q.yx.add(33.33))); return q.x.add(q.y).mul(q.x).fract(); };
+// Given a layout, each of these is written into a shader once and called, instead of being spelled out at every use.
+const hash2 = Fn(([p]: Node[]) => { const q = p.mul(vec2(0.1031, 0.103)).fract().toVar(); q.addAssign(q.dot(q.yx.add(33.33))); return q.x.add(q.y).mul(q.x).fract(); }).setLayout({ name: 'cloudHash', type: 'float', inputs: [{ name: 'p', type: 'vec2' }] });
 const soft2 = Fn(([p]: Node[]) => {
   const i = floor(p), f = p.fract().toVar(), u = f.mul(f).mul(float(3).sub(f.mul(2)));
   return mix(mix(hash2(i), hash2(i.add(vec2(1, 0))), u.x), mix(hash2(i.add(vec2(0, 1))), hash2(i.add(1)), u.x), u.y);
-});
+}).setLayout({ name: 'cloudNoise', type: 'float', inputs: [{ name: 'p', type: 'vec2' }] });
 /** 1 under the middle of a cloud. */
 const clouds = Fn(([p]: Node[]) => smoothstep(0.5, 0.64, soft2(p).mul(0.6).add(soft2(p.mul(2.3).add(7)).mul(0.27)).add(soft2(p.mul(5.1).add(3)).mul(0.13))));

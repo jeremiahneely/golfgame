@@ -9,7 +9,7 @@ npm test         # ball flight, course and caddie tests
 npm run build    # type check, then a static site in dist/
 ```
 
-Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the graphics quality; otherwise the game uses the choice in Settings, Graphics. `?course=<id>` opens the menus at a course. `?manual` stops the frame loop and exposes `window.golf` for scripted play; with a course it goes straight to the 1st tee, or to one hole with `&hole=<n>`.
+Add `?q=low`, `?q=medium`, `?q=high` or `?q=ultra` to the address to fix the graphics quality; otherwise the game uses the choice in Settings, Graphics. `?course=<id>` opens the menus at a course. `?bench` times each part of the WebGPU picture, and the loading, nine seconds into a hole and leaves the answer on the screen. `?manual` stops the frame loop and exposes `window.golf` for scripted play; with a course it goes straight to the 1st tee, or to one hole with `&hole=<n>`.
 
 ## Hosting
 
@@ -192,6 +192,8 @@ Both renderers fill the same `View` (`src/render/view.ts`), and neither touches 
 
 How it fits together:
 
+- **No stops in play.** Every shader is built while the course loads (`actorsReady` in `src/render/gpu/world.ts`), scenery goes to the graphics card a few pieces at a time before it is seen, and a golfer who comes close is prepared beside the running game while the simple figure stands in. A number that differs from one person to the next belongs in a uniform: written into the shader, it makes a new shader, and a phone stops for a second to build it.
+- **Lighter shaders on phones.** There (`compact` in the settings) only the ground near by works out how soft each shadow is, and the ground's close-up pictures are read once each. What never changes on a course is written into the ground's shader as a constant. The opening over the cup is cut out of the mesh (`Terrain.pierce`), because a shader that can leave pixels out stops a phone's chip from skipping ground that is hidden.
 - **Shared scenery** (cliffs, buildings, scrub, people, clothes) is built once. A material with a shader of its own calls `port(material, name, data)`, which does nothing under WebGL and swaps in the version named in `gpu/things.ts`, `gpu/people.ts` or `gpu/cliffs.ts` under WebGPU. `test/webgpu.test.ts` fails when a shader has no such version.
 - **Trees** (`gpu/trees.ts`) shed leaf sprays as they get smaller on screen, in three bands, then fade to pictures taken from eight sides. A budget of triangles for each graphics level holds however dense the wood is.
 - **Grass** (`gpu/grass.ts`) is planted on the graphics chip around the camera and, except in Safari, drawn without the processor counting it.

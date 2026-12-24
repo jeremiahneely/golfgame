@@ -23,7 +23,7 @@ const LEVELS: Record<Quality, { most: number; near: number }> = { low: { most: 1
 /** Closer than this a person is worth a full golfer. Further than `FAR` they are not drawn. */
 const CLOSE = 24, FAR = 420;
 
-interface Actor { golfer: Golfer; who: Person | null; look: number; used: number; act: Act; t: number; body: Ragdoll | null; fresh: boolean; /** What a friend is having, and what drink does to how they stand. */ sip: Sip; item: string; stagger: Stagger }
+interface Actor { golfer: Golfer; who: Person | null; look: number; used: number; act: Act; t: number; body: Ragdoll | null; fresh: boolean; /** What a friend is having, and what drink does to how they stand. */ sip: Sip; item: string; stagger: Stagger; /** False while a new golfer's shaders and shapes are on their way to the graphics card. */ ready: boolean }
 
 /** The other golfers as they are seen: plain figures in the distance, real golfers beside you. */
 export class Others {
@@ -42,6 +42,7 @@ export class Others {
     const s = Object.fromEntries(Object.entries(STROKES).map(([k, v]) => { const hit = Golfer.impact(k === 'putt', v.length, v.short); return [k, [hit, hit + (k === 'putt' ? 1.9 : k === 'chip' ? 2.2 : 3.1)]]; })) as unknown as Record<Stroke, [number, number]>;
     this.field = new Field(course, (k, b, a) => model.stance(STROKES[k].id, STROKES[k].loft, b, (a * 180) / Math.PI, STROKES[k].short), (k) => s[k]); this.field.tumble = Math.abs(this.poses.fell.z);
     this.crowd = new Crowd(assets, model.figure.body, this.poses, CAST, sunDirection(course.data)); this.round = new Surroundings(course); this.gallery = new Gallery(assets, model.figure.body, this.poses, this.field.tumble); model.group.position.y = -500; this.group.add(this.crowd.group, model.group);
+    this.crowd.show([{ x: 0, y: -500, z: 0, yaw: 0, tall: 1, look: 0, rows: [0, 0, 0], gx: 0, gz: 0, near: false }]);
   }
   /** Leaves only friends on the course, in the group that comes back. */
   befriend(): Group { this.star = null; for (const a of this.actors) a.who = null; return this.field.befriend(); }
@@ -49,8 +50,8 @@ export class Others {
   readonly seats = new Map<Person, { frame: Matrix4; steer: number; speed: number }>();
   /** Friends' balls. */
   balls: () => readonly { x: number; y: number; z: number }[] = () => [];
-  /** Once the shaders are built the model has done its work. */
-  ready(): void { this.model.group.visible = false; }
+  /** Once the shaders are built the model has done its work. Its last is to have the simpler shapes for golfers further off made before play. */
+  ready(): void { this.model.group.visible = false; this.model.far(true); this.crowd.show([]); }
   set quality(q: Quality) { this.level = LEVELS[q]; this.gallery.quality = q; }
   populate(hole: number | null, keep = false): void { this.field.populate(hole, this.level.most, keep); this.star = null; for (const a of this.actors) a.who = null; }
   clear(): void { this.field.clear(); this.star = null; this.group.visible = false; }
@@ -67,7 +68,7 @@ export class Others {
     const lens = (camera.fov * Math.PI) / 180 / 0.87, full = seen.filter((s, i) => i < this.level.near && s.d * lens < CLOSE).map((s) => s.p);
     this.cast(full, dt);
     this.crowd.show(seen.map(({ p }): Figure => {
-      const rows: Figure['rows'] = [0, 0, 0], a = this.actors.find((q) => q.who === p); this.poses.frame(p.act, isStroke(p.act) ? Math.max(0, p.t) : p.t, rows); this.course.gradient(p.x, p.z, this.slope);
+      const rows: Figure['rows'] = [0, 0, 0], a = this.actors.find((q) => q.who === p && q.ready); this.poses.frame(p.act, isStroke(p.act) ? Math.max(0, p.t) : p.t, rows); this.course.gradient(p.x, p.z, this.slope);
       return { x: p.x, y: p.y, z: p.z, yaw: p.yaw, tall: p.look.tall, look: p.who, rows, gx: this.slope.x, gz: this.slope.z, near: !!a };
     }));
     const balls: { x: number; y: number; z: number }[] = [...field.shots, ...this.balls()]; for (const p of field.people) if (p.ball && !p.flying && Math.hypot(p.x - eye.x, p.z - eye.z) < 60 && !field.shots.some((s) => s.by === p && s.spare)) balls.push({ x: p.ball.x, y: this.course.height(p.ball.x, p.ball.z) + 0.021, z: p.ball.z });
@@ -83,19 +84,20 @@ export class Others {
         a = this.actors.find((q) => !q.who && q.look === p.who);
         if (!a) {
           if (made) continue; made = true;
-          if (this.actors.length > this.level.near + 3) { const old = this.actors.filter((q) => !q.who).sort((x, y) => x.used - y.used)[0]; if (old) { old.sip.drop(); this.group.remove(old.golfer.group); old.golfer.dispose(); this.actors.splice(this.actors.indexOf(old), 1); } }
-          const golfer: Golfer = new Golfer(this.assets, { height: (x, z) => this.course.stand(x, z, a!.who?.y ?? 0) }, this.like, p.look); golfer.group.scale.setScalar(p.look.tall); a = { golfer, who: p, look: p.who, used: 0, act: 'stand', t: 0, body: null, fresh: true, sip: new Sip(golfer.group), item: '', stagger: new Stagger() }; this.actors.push(a); this.group.add(golfer.group); this.dress(golfer); for (const s of Object.values(STROKES)) golfer.setup(s.id, s.loft);
+          if (this.actors.length > this.level.near + 3) { const old = this.actors.filter((q) => !q.who && q.ready).sort((x, y) => x.used - y.used)[0]; if (old) { old.sip.drop(); this.group.remove(old.golfer.group); old.golfer.dispose(); this.actors.splice(this.actors.indexOf(old), 1); } }
+          const golfer: Golfer = new Golfer(this.assets, { height: (x, z) => this.course.stand(x, z, a!.who?.y ?? 0) }, this.like, p.look); golfer.group.scale.setScalar(p.look.tall); a = { golfer, who: p, look: p.who, used: 0, act: 'stand', t: 0, body: null, fresh: true, sip: new Sip(golfer.group), item: '', stagger: new Stagger(), ready: true }; this.actors.push(a); this.group.add(golfer.group); for (const s of Object.values(STROKES)) golfer.setup(s.id, s.loft);
+          const b = a, wait = this.dress(golfer); if (wait) { b.ready = false; const done = () => { b.ready = true; }; wait.then(done, done); }
           golfer.gesture = (pose, rig) => { gesture(pose, rig, a!.act, a!.t); if (!isStroke(a!.act) && a!.act !== 'swipe') a!.sip.pose(pose, rig); };
         }
-        a.who = p; a.body = null; a.fresh = true; a.golfer.group.visible = true; a.golfer.cut(); a.golfer.gait.phase = this.poses.phase(p.act, p.t);
+        a.who = p; a.body = null; a.fresh = true; a.golfer.cut(); a.golfer.gait.phase = this.poses.phase(p.act, p.t);
       }
-      a.used = this.clock; a.golfer.far(p !== this.star && Math.hypot(p.x - this.eye.x, p.z - this.eye.z) > 15); this.pose(a, p, dt);
+      a.used = this.clock; a.golfer.group.visible = a.ready; a.golfer.far(p !== this.star && Math.hypot(p.x - this.eye.x, p.z - this.eye.z) > 15); this.pose(a, p, dt);
     }
   }
   /** A golfer of somebody else's, for a part that is not out on the course. */
   person(look: Look): Golfer { const g: Golfer = new Golfer(this.assets, { height: (x, z) => this.course.stand(x, z, g.group.position.y) }, this.like, look); g.group.scale.setScalar(look.tall); this.dress(g); return g; }
-  /** Set by the scene: lets a new golfer read the same light as everything else. */
-  dress: (g: Golfer) => void = () => {};
+  /** Set by the scene: lets a new golfer read the same light as everything else. Where that takes a while, the simple figure stands in until it settles. */
+  dress: (g: Golfer) => void | Promise<void> = () => {};
   private pose(a: Actor, p: Person, dt: number): void {
     const g = a.golfer; a.act = p.act; a.t = p.t; a.stagger.sway = p.tipsy; a.stagger.update(dt); a.sip.update(dt);
     if (p.item !== a.item) { a.item = p.item; if (ITEMS.has(p.item)) a.sip.take(p.item); }

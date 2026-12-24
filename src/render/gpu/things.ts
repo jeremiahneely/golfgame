@@ -196,7 +196,7 @@ fn horizonLand(land: vec3f, lie: vec4f, up0: f32, eye: vec3f, window: vec4f, fla
   let drift = (n3.rg - 0.5) * 680.0;
   let n2 = textureSample(noise, noiseS, turned(p + drift, 0.67, -0.74) / 473.0 + vec2f(0.31, 0.63));
   let local = p + drift * 0.44 + (n2.gb - 0.5) * 63.0;
-  let q1 = turned(local, 0.80, 0.60) / 59.7; let n1 = freely(noise, noiseS, q1, dpdx(q1), dpdy(q1)); let q4 = (local + (n1.ba - 0.5) * 13.0) / 9.71 + vec2f(0.71, 0.23); let n4 = freely(noise, noiseS, q4, dpdx(q4), dpdy(q4));
+  let q1 = turned(local, 0.80, 0.60) / 59.7; let n1 = freely(noise, noiseS, q1, max(length(dpdx(q1)), length(dpdy(q1)))); let q4 = (local + (n1.ba - 0.5) * 13.0) / 9.71 + vec2f(0.71, 0.23); let n4 = freely(noise, noiseS, q4, max(length(dpdx(q4)), length(dpdy(q4))));
   let fineG = textureSample(noise, noiseS, p / 3.7).g;
   if (inside) { discard; }
   let turf = mix(lin(82., 108., 44.), lin(118., 132., 62.), n1.r);

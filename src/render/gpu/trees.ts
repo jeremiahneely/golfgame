@@ -99,7 +99,7 @@ export class GpuTrees {
     const sawn = this.sawn(); k.maskNode = sawn ? cover.greaterThan(0.06).and(sawn.not()) : cover.greaterThan(0.06); k.opacityNode = cover;
     // Leaves of one tree differ: new growth at the ends is paler, inner ones are older and darker, and here and there one has dried.
     const ao = varying(attribute('ao', 'float'), 'vAo'), own = varying(fract(attribute('centre', 'vec4').w.mul(57.31)), 'vOwn'), tint = varying(form.w.fract(), 'vTint'), hue = sin(tint.mul(42.73)), base = leafTint(m), needles = spec.evergreen && m.kind !== 'oak';
-    const vein = dot(pic.rgb, vec3(0.3, 0.6, 0.1)).mul(1 / brightness(map)), tone = float(0.8).add(tint.mul(0.4));
+    const vein = dot(pic.rgb, vec3(0.3, 0.6, 0.1)).mul(uniform(1 / brightness(map))), tone = float(0.8).add(tint.mul(0.4));
     let c: Node = pic.rgb.mul(clamp(mix(float(0.8), vein, 0.62), 0.5, 1.5)).mul(uniform(base)).mul(vec3(hue.mul(0.045).add(1.04), 1, hue.mul(-0.055).add(0.92))).mul(tone);
     const fresh = smoothstep(0.55, 1, ao).mul(own); c = mix(c, c.mul(needles ? vec3(1.12, 1.1, 0.92) : vec3(1.28, 1.18, 0.78)), fresh.mul(0.6)); c = c.mul(mix(vec3(0.84, 0.95, needles ? 1.16 : 1.0), vec3(1), smoothstep(0.2, 0.75, ao)));
     if (!needles) c = mix(c, c.mul(vec3(1.5, 1.04, 0.7)), step(0.975, own).mul(0.55));
@@ -140,9 +140,11 @@ export class GpuTrees {
     const sheet = new Mesh(new PlaneGeometry(2, 2), print), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new Scene(), eye = new OrthographicCamera(-0.5, 0.5, 1, 0, 0.1, 200); sheet.frustumCulled = false; flat.position.z = 0.5;
     const paint = (mode: number, map: Texture, leaf: boolean, tint: Color): NodeMaterial => {
       const k = new NodeMaterial(), t = texture(map, uv()).bias(-0.7), ao = varying(attribute('ao', 'float')); k.side = DoubleSide; k.blending = NoBlending; if (leaf) k.maskNode = t.a.greaterThan(0.4);
-      const vein = leaf ? clamp(mix(float(0.8), dot(t.rgb, vec3(0.3, 0.6, 0.1)).mul(1 / brightness(map)), 0.62), 0.5, 1.5) : float(1);
+      const vein = leaf ? clamp(mix(float(0.8), dot(t.rgb, vec3(0.3, 0.6, 0.1)).mul(uniform(1 / brightness(map))), 0.62), 0.5, 1.5) : float(1);
       k.fragmentNode = mode ? vec4(normalize(varying(attribute('normal', 'vec3'))).mul(0.5).add(0.5), 1) : vec4(t.rgb.mul(uniform(tint)).mul(vein).mul(leaf ? mix(0.68, 1.06, ao) : float(0.75)).sqrt(), 1); return k;
     };
+    // Kept until all are taken, because a shader lasts only as long as something uses it, and every species is painted by the same few.
+    const done: NodeMaterial[] = [];
     const was = renderer.getRenderTarget(), clear = renderer.getClearColor(new Color()) as unknown as Color, alpha = renderer.getClearAlpha(), auto = renderer.autoClear;
     [colour, shape].forEach((to, mode) => this.rows.forEach((k, row) => {
       const m = assets.trees[k]!, pine = m.trunk === 'pine', s = frame(m), t = assets.tex;
@@ -153,9 +155,9 @@ export class GpuTrees {
         renderer.autoClear = true; renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(film); renderer.render(scene, eye);
         to.texture.generateMipmaps = row === this.rows.length - 1 && v === VIEWS - 1; to.viewport.set(v * cell, row * cell, cell, cell); renderer.autoClear = row + v === 0; renderer.setRenderTarget(to); renderer.render(sheet, flat);
       }
-      scene.remove(...parts); for (const p of parts) (p.material as NodeMaterial).dispose();
+      scene.remove(...parts); done.push(...parts.map((p) => p.material as NodeMaterial));
     }));
-    renderer.autoClear = auto; renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha); film.dispose(); print.dispose(); sheet.geometry.dispose();
+    renderer.autoClear = auto; renderer.setRenderTarget(was); renderer.setClearColor(clear, alpha); film.dispose(); for (const k of [print, ...done]) k.dispose(); sheet.geometry.dispose();
     return { colour: colour.texture, shape: shape.texture };
   }
 

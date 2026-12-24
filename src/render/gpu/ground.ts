@@ -2,6 +2,7 @@ import { Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColo
 import type { Course } from '../../course/course';
 import type { Assets } from '../assets';
 import type { GroundUniforms } from '../ground';
+import { GROUND } from './sunlight';
 import { NaturalMaterial, live } from './material';
 import { type Node, cameraPosition, dFdx, dFdy, float, normalLocal, normalize, positionWorld, sampler, smoothstep, texture, transformNormalToView, uniform, varying, vec3, vec4, wgslFn } from './tsl';
 import { TURF } from './turf';
@@ -30,22 +31,25 @@ function detail(assets: Assets, size: number): DataArrayTexture {
   const m = new DataArrayTexture(out, size, size, LAYERS); m.wrapS = m.wrapT = RepeatWrapping; m.magFilter = LinearFilter; m.minFilter = LinearMipmapLinearFilter; m.generateMipmaps = true; m.anisotropy = size > 600 ? 8 : 2; m.colorSpace = NoColorSpace; m.needsUpdate = true; return m;
 }
 
-const SURFACE = wgslFn(/* wgsl */`
+const constant = (v: Vector4): string => `vec4f(${v.toArray().map((x) => x.toFixed(5)).join(', ')})`;
+/** What never changes on a course goes in as constants, so that the code for shores, links and cliffs is not even built where there are none. */
+const surface = (flags: Vector4, sea: Vector4, lean: boolean): Node => wgslFn(/* wgsl */`
 fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: texture_2d<f32>, shapesS: sampler, cover: texture_2d_array<f32>, coverS: sampler, noise: texture_2d<f32>, noiseS: sampler, fine: texture_2d_array<f32>, fineS: sampler, marks: texture_2d_array<f32>, marksS: sampler,
-  area: vec4f, flags: vec4f, sea: vec4f, marksWindow: vec4f, sandColor: vec3f, gust: vec4f, extra: vec4f, coast: vec2f) -> mat4x4f {
-  let p = w.xz; let uv = (p - area.xy) * area.zw; let toEye = eye - w; let dist = length(toEye); let v = toEye / max(dist, 0.001);
+  area: vec4f, marksWindow: vec4f, sandColor: vec3f, gust: vec4f, extra: vec4f, coast: vec2f) -> mat4x4f {
+  const flags = ${constant(flags)}; const sea = ${constant(sea)};
+  let p = w.xz; let uv = (p - area.xy) * area.zw; let toEye = eye - w; let dist = length(toEye); let v = toEye / max(dist, 0.001); let foot = max(length(dx), length(dy));
   let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let b = textureSampleLevel(cover, coverS, uv, 0, 0.0); let g = textureSampleLevel(cover, coverS, uv, 1, 0.0);
   // The finest octave fades to its mean where a pixel covers several of its spots, or the sum of the two would draw stripes of its own.
-  let n1 = noiseAt(noise, noiseS, p, 0); let n2 = freely(noise, noiseS, turned(p, 0.62, -0.78) / 23.1 + vec2f(0.37, 0.82), turned(dx, 0.62, -0.78) / 23.1, turned(dy, 0.62, -0.78) / 23.1); let n3 = textureSampleGrad(noise, noiseS, turned(p, 0.80, 0.60) / 2.97 + vec2f(0.71, 0.23), turned(dx, 0.80, 0.60) / 2.97, turned(dy, 0.80, 0.60) / 2.97);
+  let n1 = noiseAt(noise, noiseS, p, 0); let n2 = freely(noise, noiseS, turned(p, 0.62, -0.78) / 23.1 + vec2f(0.37, 0.82), foot / 23.1); let n3 = textureSampleLevel(noise, noiseS, turned(p, 0.80, 0.60) / 2.97 + vec2f(0.71, 0.23), levelOf(noise, foot / 2.97));
   var t = turfOf(p, a, b, g, n1, n2, n3, flags);
-  let foot = max(length(dx), length(dy)); let plain = extra.x > 0.5;
+  let plain = extra.x > 0.5;
   // The upright face of a revetted bunker is stacked turf, not sand.
   let wall = sea.z * smoothstep(-0.3, -0.05, a.b) * smoothstep(1.35, 0.95, a.b) * smoothstep(0.9, 0.74, up.y); t.sand *= 1.0 - wall;
   let trim = max(t.trim, t.green); let bare = max(t.waste, t.path); let loose = max(t.sand, t.waste);
   let mid = smoothstep(6.0, 30.0, dist); let far = smoothstep(30.0, 140.0, dist);
   // Tufts a hand across, patches a stride across, and grit, each at a slant of its own and each fading as it shrinks below a pixel.
-  let t1 = freely(noise, noiseS, turned(p, 0.36, 0.93) / 9.7 + vec2f(0.19, 0.57), turned(dx, 0.36, 0.93) / 9.7, turned(dy, 0.36, 0.93) / 9.7);
-  var t2 = vec4f(0.5); if (foot < 0.8) { t2 = freely(noise, noiseS, turned(p, -0.74, 0.67) / 1.63 + vec2f(0.48, 0.17), turned(dx, -0.74, 0.67) / 1.63, turned(dy, -0.74, 0.67) / 1.63); }
+  let t1 = freely(noise, noiseS, turned(p, 0.36, 0.93) / 9.7 + vec2f(0.19, 0.57), foot / 9.7);
+  var t2 = vec4f(0.5); if (foot < 0.8) { t2 = freely(noise, noiseS, turned(p, -0.74, 0.67) / 1.63 + vec2f(0.48, 0.17), foot / 1.63); }
   let pick = t1.a * 0.7 + n3.a * 0.3;
 
   // Grass. Rough is a mat of leaves with dark gaps, and gets paler where leaf tips catch the light; mown turf is short, dense and even.
@@ -157,7 +161,15 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   if (extra.y > 0.0 && a.r > -1.4) { let q = abs(fract(p - 0.5) - 0.5) / max(abs(dx) + abs(dy), vec2f(1e-4)); c = mix(c, vec3f(0.85, 0.95, 0.9), (1.0 - min(min(q.x, q.y) / 1.3, 1.0)) * 0.17 * extra.y * smoothstep(40.0, 20.0, dist)); }
   rough = mix(rough, 0.16, wet); shine = mix(shine, 1.0, wet); edge = mix(edge, 1.0, wet); tilt *= 1.0 - 0.7 * wet;
   return mat4x4f(vec4f(max(c, vec3f(0.0)), rough), vec4f(tilt, shine, edge), vec4f(max(glow, vec3f(0.0)) * (1.0 - wet), hollow * (1.0 - 0.35 * t.duff)), vec4f(t.prairie, t.sand, wet, grassy));
-}`, [TURF, wgslFn(/* wgsl */`
+}`, [TURF, wgslFn(lean ? /* wgsl */`
+// On a phone one look each, at a level between what the long and the short side of the stretched pixel ask for. Two looks along the slope cost it several times more.
+fn detail(t: texture_2d_array<f32>, s: sampler, layer: i32, p: vec2f, size: f32, dx: vec2f, dy: vec2f, pick: f32) -> vec4f {
+  let l = pick * 13.0; let i = floor(l); let f = fract(l); let u = p / size; let wide = max(max(length(dx), length(dy)), 1e-6); let thin = max(abs(dx.x * dy.y - dx.y * dy.x) / wide, wide / 8.0);
+  let level = log2(max(pow(wide, 0.6) * pow(thin, 0.4) * f32(textureDimensions(t).x) / size, 1.0)); let a = textureSampleLevel(t, s, u + fract(sin(i * vec2f(12.9898, 78.233)) * 437.58), layer, level);
+  // Shrunk to a few spots, the picture is the same wherever it is read.
+  if (level > f32(textureNumLevels(t)) - 3.5) { return a; }
+  return mix(a, textureSampleLevel(t, s, u + fract(sin((i + 1.0) * vec2f(12.9898, 78.233)) * 437.58), layer, level), smoothstep(0.2, 0.8, f - 0.4 * (a.r - 0.5)));
+}` : /* wgsl */`
 // Two looks at the picture, each slid by an amount that changes every few strides, so no square of it repeats next to itself.
 fn detail(t: texture_2d_array<f32>, s: sampler, layer: i32, p: vec2f, size: f32, dx: vec2f, dy: vec2f, pick: f32) -> vec4f {
   let l = pick * 13.0; let i = floor(l); let f = fract(l); let u = p / size;
@@ -185,15 +197,15 @@ export const treeShade = (g: GroundNodes) => (p: Node): Node => {
   return float(1).sub(texture(g.cover.value, at).depth(0).level(0).a.mul(0.9).mul(smoothstep(3.5, 0.4, over)));
 };
 
-export function terrainMaterial(assets: Assets, course: Course, u: GroundUniforms, g: GroundNodes, size: number): { material: NaturalMaterial; pictures: Texture[] } {
+export function terrainMaterial(assets: Assets, course: Course, u: GroundUniforms, g: GroundNodes, size: number, lean: boolean): { material: NaturalMaterial; pictures: Texture[] } {
   const m = new NaturalMaterial(), fine = detail(assets, size), pic = texture(fine), grid = u.uGrid ?? (u.uGrid = { value: 0 });
   const at = varying(positionWorld, 'vGround'), up = normalize(varying(normalLocal, 'vUpward')), extra = uniform(new Vector4()).onRenderUpdate(() => EXTRA.set(u.uPlain.value as number, grid.value as number, u.uSeaTime.value as number, 0));
-  const s = SURFACE({
-    w: at, up, eye: cameraPosition, dx: dFdx(at.xz), dy: dFdy(at.xz), ...g.maps, fine: pic, fineS: sampler(pic), area: g.area, flags: g.flags, sea: g.sea, marksWindow: g.window,
+  const s = surface(g.flags.value, g.sea.value, lean)({
+    w: at, up, eye: cameraPosition, dx: dFdx(at.xz), dy: dFdy(at.xz), ...g.maps, fine: pic, fineS: sampler(pic), area: g.area, marksWindow: g.window,
     sandColor: uniform(new Color(course.data.look?.sand ?? '#c4ae8a')), gust: g.gust, extra, coast: uniform(u.uCoastAxis.value as Vector2),
   }).toVar('surface');
   const e = (i: number): Node => s.element(i);
-  m.maskNode = at.xz.distance(live(u.uPin, 'vec2')).greaterThan(0.054);
+  m.userData[GROUND] = true;
   m.colorNode = vec4(e(0).xyz, 1); m.roughnessNode = e(0).w; m.metalnessNode = float(0);
   m.normalNode = transformNormalToView(normalize(up.add(vec3(e(1).x, 0, e(1).y))));
   m.specularNode = e(1).z; m.edgeNode = e(1).w; m.throughNode = e(2).xyz; m.aoNode = e(2).w;

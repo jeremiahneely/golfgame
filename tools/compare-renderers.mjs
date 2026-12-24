@@ -5,6 +5,7 @@
  *     node tools/compare-renderers.mjs <playwright module> <folder> <webgl|webgpu> [name ...]
  *
  * SITE, WIDTH, HEIGHT and QUALITY change where the game is and how it is drawn. FRAMES=<n> also times that many frames.
+ * PHONE=1 draws as a phone does, with its smaller pictures and simpler shaders.
  * Weather, time of day, pins and wind are fixed, so two runs differ only in how they are drawn.
  */
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -12,7 +13,7 @@ import { createRequire } from 'node:module';
 
 const [, , playwright, out, renderer = 'webgl', ...only] = process.argv;
 const { chromium } = createRequire(import.meta.url)(playwright);
-const { SITE = 'http://localhost:4173', WIDTH = 1600, HEIGHT = 900, QUALITY = 'high', FRAMES = 0 } = process.env;
+const { SITE = 'http://localhost:4173', WIDTH = 1600, HEIGHT = 900, QUALITY = 'high', FRAMES = 0, PHONE = '' } = process.env;
 
 /** Metres right, up and forward of a spot on a hole, looking down the hole. `from` is the tee, the green, or a share of the way along. */
 const GOLFER = { from: 'tee', at: [-0.9, 1.0, -4.4], look: [-7, 0, 30], fov: 40, swing: 1.75 };
@@ -79,7 +80,7 @@ const args = renderer === 'webgpu' ? ['--enable-unsafe-webgpu', '--use-webgpu-ad
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: process.env.REAL_GPU ? [] : args });
 const wanted = Object.entries(SHOTS).filter(([n]) => !only.length || only.some((o) => n.startsWith(o))), courses = [...new Set(wanted.map(([, s]) => s.course))];
 for (const id of courses) {
-  const page = await browser.newPage({ viewport: { width: Number(WIDTH), height: Number(HEIGHT) } });
+  const page = await browser.newPage({ viewport: { width: Number(WIDTH), height: Number(HEIGHT) }, hasTouch: !!PHONE, isMobile: !!PHONE });
   // The clock seeds the wind and the other golfers.
   await page.addInitScript(() => { const at = 1797900000000; Date.now = () => at; });
   page.on('pageerror', (e) => console.error(id, e.message)); page.on('console', (m) => { if (m.type() === 'error' || process.env.VERBOSE) console.error(id, m.text().slice(0, 1500)); if (process.env.VERBOSE && /GPUValidationError|parsing WGSL/.test(m.text())) process.exit(1); });
