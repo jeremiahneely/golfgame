@@ -55,7 +55,7 @@ COURSE = dict(
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_MRCOG_B1_2018/'],
     sentinel='13/S/CU', aerial='NM_Albuquerque_East_20230714',
     teeNames=['Championship', 'Regulation', 'Forward'],
-    look=dict(bareEdge=True, reeds=False),
+    look=dict(bareEdge=True, reeds=False, stars=2),              # upkeep, as rated by Jeremiah
     lots=True,
     water_classes=('pond',),                                       # the irrigation pond on the west side
     practice=dict(
