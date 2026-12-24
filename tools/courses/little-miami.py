@@ -74,7 +74,7 @@ COURSE = dict(
     dem=['1m/Projects/OH_Statewide_Phase3_2021_B21/TIFF/USGS_1M_16_x72y434_OH_Statewide_Phase3_2021_B21'],
     ept=['https://usgs-lidar-public.s3.amazonaws.com/OH_StatewideP3_6_B21/'], lots=True, min_tree=3,
     species=[['elm-a', 'elm-b'], ['pine-a', 'pine-b'], ['cottonwood', 'cottonwood', 'elm-a']],
-    look=dict(region='woods', native=False, reeds=False),
+    look=dict(stars=1, region='woods', native=False, reeds=False),
     teeNames=['Blue', 'White'], stimp=9.5, windFrom=225,
     add=dict(tee=[[at(*p) for p in ((303, 443.5), (301.4, 446.6), (328.6, 432.1), (352, 422), (371.4, 416.8), (370.6, 413.6), (351, 418.8), (327.4, 428.8))]]),  # hitting bays along the open front of the range
     paths=[dict(line=[yard(-4, -3.1), yard(56, -3.1)], width=6.4, kind='road')],  # the edge of the car park

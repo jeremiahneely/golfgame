@@ -97,6 +97,8 @@ export interface Look {
   fescue?: boolean;
   /** Multiplies the colour of the grass, where a course is greener or browner than its region: mown turf, and everything left long. */
   tint?: { mown?: [number, number, number]; rough?: [number, number, number] };
+  /** How well kept the course looks, from 1 (thin, weedy, bare in places) to 5 (tournament condition, and the value when left out). Looks only: the ball plays the same. */
+  stars?: number;
   /** True on heathland, where purple-brown heather grows in drifts through the rough. */
   heather?: boolean;
   /** True where the exposed rock is black volcanic basalt. */

@@ -52,6 +52,6 @@ COURSE=dict(name='Tex Consolver',place='Wichita, Kansas',order=38,opening=9,
  buildings=[dict(outline=club['points'],above=4.2,kind='clubhouse',wall='#bdad98',roofColour='#797b79',trim='#59564e')],
  species=[['elm-a','elm-b','cottonwood'],['juniper-a','juniper-b'],['cottonwood','cottonwood-broad','cottonwood-vase']],
  treeSets=['trees','trees-juniper','trees-cottonwood'],min_tree=3.5,max_tree=30,
- look=dict(region='prairie',sand='#dbd0b0',native=False,reeds=True,birds=True,farTrees=['elm-a','elm-b','cottonwood'],flag='#f3eee6',stick='#fff5dc'),
+ look=dict(stars=2, region='prairie',sand='#dbd0b0',native=False,reeds=True,birds=True,farTrees=['elm-a','elm-b','cottonwood'],flag='#f3eee6',stick='#fff5dc'),
  teeNames=['Blue','White','Gold','Red'],stimp=9.5,windFrom=180,
  credits='Elevation: USGS 3DEP Kansas Statewide 2018 A18, sampled canopy: KS Statewide B5 2018 Entwine Point Tile data. NAIP aerial and OpenStreetMap contributors (ODbL, snapshot 23 Dec 2026). Yardage and pars checked against the City of Wichita scorecard. Horizon: Terrain Tiles, AWS. No photographs incorporated.')

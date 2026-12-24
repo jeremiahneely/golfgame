@@ -118,6 +118,6 @@ COURSE=dict(name='Tapatio Springs',place='Boerne, Texas',order=15,opening=17,
     add=dict(fairway=[]),water_classes=('pond',),clear_paths=True,level_tees=True,
     strict=False,drop=dict(building=[(1533,1532)]),buildings=buildings,
     species=[['live-oak','live-oak','hardwood-b','elm-b'],['juniper-a','juniper-b']],treeSets=['trees','trees-georgia','trees-juniper'],
-    min_tree=3.1,max_tree=24,look=dict(region='woods',forest=True,sand='#e5d8b9',flag='#1b5575',stick='#f6eee0',birds=True,farTrees=['elm-a','elm-b','juniper-b']),
+    min_tree=3.1,max_tree=24,look=dict(stars=4, region='woods',forest=True,sand='#e5d8b9',flag='#1b5575',stick='#f6eee0',birds=True,farTrees=['elm-a','elm-b','juniper-b']),
     teeNames=['Black','Gold','White','Green'],stimp=10,windFrom=165,
     credits='Terrain and canopy: USGS 3DEP Texas Hurricane B2 (2018–19) classified laser data and 3DEP bare-earth terrain. Aerial tracing and cover: USGS NAIP imagery. OpenStreetMap contributors (ODbL), snapshot 23 Dec 2026. Routing and tee lengths checked against Tapatio Springs June 2025 scorecard and official 2019 map. Horizon: Terrain Tiles, AWS. No proprietary photographs or map artwork reproduced.')

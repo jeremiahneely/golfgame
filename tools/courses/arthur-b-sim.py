@@ -67,5 +67,5 @@ COURSE=dict(name='Arthur B. Sim', place='Wichita, Kansas',order=27,opening=4,
  buildings=[dict(outline=M['club'],above=4.8,kind='clubhouse',wall='#a38d78',roofColour='#706554',trim='#ece4d2')],
  species=[['elm-a','elm-b','hardwood-b','hardwood-a'],['juniper-a','juniper-b'],['cottonwood','cottonwood-broad','cottonwood-vase']],
  treeSets=['trees','trees-georgia','trees-juniper','trees-cottonwood'],
- min_tree=3,max_tree=34,look=dict(region='woods',sand='#dfd0af',flag='#e1b227',stick='#f4efe3',birds=True,farTrees=['elm-a','elm-b','cottonwood']),teeNames=['Blue','White','Gold','Red'],stimp=9,windFrom=180,
+ min_tree=3,max_tree=34,look=dict(stars=2, region='woods',sand='#dfd0af',flag='#e1b227',stick='#f4efe3',birds=True,farTrees=['elm-a','elm-b','cottonwood']),teeNames=['Blue','White','Gold','Red'],stimp=9,windFrom=180,
  credits='Elevation: USGS 3DEP Kansas Statewide 2018 A18 1m DEM; canopy: KS_Statewide_B5_2018 lidar. Turf/roof/shoreline tracing: USGS NAIP imagery. Routing and footprint outlines: OpenStreetMap contributors (ODbL), 23 Dec 2026. Scorecard and design checked against City of Wichita official 2026 guide. Horizon: Terrain Tiles, AWS.')
