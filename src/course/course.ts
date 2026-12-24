@@ -8,6 +8,7 @@ import { mix, closedCurve, openCurve, fbm, smoothstep, type Point } from './shap
 import { bayOf, houseOf, placeBars, type Bar } from './bars';
 import { practiceAreas, type Area } from './practice';
 import { Wear } from './wear';
+import { Fence, Home } from './homes';
 import { Structures } from './structures';
 import { Coliseum } from './coliseum';
 import { TREE_SPECS } from './treeSpecs';
@@ -86,6 +87,8 @@ export class Course implements World {
     this.plant();
     this.bars = placeBars(this);
     this.structures = new Structures([...d.buildings, ...this.bars.filter((b) => b.kind === 'window').map(bayOf)], d.decks, this.mini);
+    for (const h of d.homes ?? []) this.structures.add(new Home(h));
+    for (const [ax, az, bx, bz, tall] of d.fences ?? []) this.structures.add(new Fence(ax, az, bx, bz, tall, (x, z) => this.height(x, z)));
     if (d.stadium) { this.coliseum = new Coliseum(d.stadium, (x, z) => this.height(x, z)); for (const s of this.coliseum.solids) this.structures.add(s); }
     this.holes = d.holes.map((h) => new Hole(this, h, d.greens[h.green].outline));
     this.areas = practiceAreas(this);
@@ -111,7 +114,7 @@ export class Course implements World {
     this.rasterise(f.tee, d.tees.map((o) => o.outline));
     this.rasterise(f.water, d.water.map((o) => o.outline), this.pond);
     this.rasterise(this.inside, [d.bounds, ...[houseOf(d.id)?.apron ?? []].filter((o) => o.length)]);
-    this.strips(f.path, d.paths); this.strips(f.tarmac, d.paths.filter((p) => p.kind === 'road'), true);
+    this.strips(f.path, d.paths); if (d.paving) this.rasterise(f.path, d.paving, undefined, true); this.strips(f.tarmac, d.paths.filter((p) => p.kind === 'road'), true);
     if (d.straw.length) { this.rasterise(f.duff, d.straw); for (let i = 0; i < f.duff.data.length; i++) f.duff.data[i] = smoothstep(-0.5, 0.8, f.duff.get(i)) / FINE; }
   }
 
@@ -132,12 +135,12 @@ export class Course implements World {
     }
   }
 
-  /** Writes the signed distance to the nearest outline into every cell close to one. */
-  private rasterise(grid: Grid, outlines: readonly (readonly Point[])[], owner?: Int8Array | Int16Array): void {
+  /** Writes the signed distance to the nearest outline into every cell close to one. With `more`, on top of what is there, and with corners kept square. */
+  private rasterise(grid: Grid, outlines: readonly (readonly Point[])[], owner?: Int8Array | Int16Array, more = false): void {
     const { cell, nx, nz, minX, minZ } = grid;
-    const unit = 1 / grid.scale; grid.data.fill(-FAR * unit);
+    const unit = 1 / grid.scale; if (!more) grid.data.fill(-FAR * unit);
     outlines.forEach((outline, index) => {
-      const poly = outline.length > 200 ? Float64Array.from(outline.flat()) : closedCurve(outline, 3), n = poly.length;
+      const poly = more || outline.length > 200 ? Float64Array.from(outline.flat()) : closedCurve(outline, 3), n = poly.length;
       const span = (axis: 0 | 1, min: number, count: number): [number, number] => {
         let lo = Infinity, hi = -Infinity;
         for (let i = axis; i < n; i += 2) { lo = Math.min(lo, poly[i]); hi = Math.max(hi, poly[i]); }

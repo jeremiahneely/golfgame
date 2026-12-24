@@ -37,6 +37,14 @@ export interface DeckData {
   passage?: { line: [Point, Point]; width: number };
   hidden?: boolean;
 }
+/** Turn in radians, which sides slope down to an eave (bits 1, 2, 4 and 8 for the least and greatest across and along), the four edges of the roof, the height of its eave above `base`, and its pitch. */
+export type HomeBlock = [number, number, number, number, number, number, number, number];
+/** A house whose roof was fitted to the survey: blocks with hipped, gabled, lean-to or flat tops that run into each other. `src/render/homes.ts` draws it. */
+export interface HomeData {
+  base: number; blocks: HomeBlock[]; wall: string; roof: string; trim: string; kind?: 'shed' | 'clubhouse';
+  /** A point on the wall that has each: garage doors, the front door, and glass doors to the garden. */
+  garage?: Point[]; door?: Point; glass?: Point[];
+}
 /** One mini golf hole. Heights are in the frame, distances run from the tee straight toward the cup. */
 export interface MiniHoleData {
   par: number; name?: string;
@@ -77,6 +85,8 @@ export interface Look {
   softEdge?: boolean;
   /** Colours of the cloth and the stick in the hole, as #rrggbb. */
   flag?: string; stick?: string;
+  /** True where the cloth is checkered in white. */
+  checks?: boolean;
   /** Colours of the cloth for a front, middle and back pin, where the club tells them apart that way. */
   flags?: [string, string, string];
   /** True for a shaded creek, dark and hardly rippled. */
@@ -157,6 +167,10 @@ export interface CourseData {
   /** Dry, grassed hazards (not sand); only named outlines, never the greens. */
   dryRough?: Point[][];
   paths: PathData[]; buildings: BuildingData[]; decks: DeckData[];
+  /** Walls of stacked railway sleepers at the water's edge: x, z and height of the top along each. */
+  sleepers?: [number, number, number][][];
+  /** Beside a residential course: its houses, garden fences as x, z, x, z and height (low ones are post and rail, the rest boards), swimming pools, and concrete too broad to be a path. */
+  homes?: HomeData[]; fences?: [number, number, number, number, number][]; pools?: Outline[]; paving?: Point[][];
   /** Names of the sets of tees, longest first. */
   teeNames?: string[];
   /** Lists of tree species ids; the last number of each tree picks a list. */
