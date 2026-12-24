@@ -93,7 +93,7 @@ def plant(turf,built,hard,edge):
 COURSE=dict(
     name='Bandon Preserve', place='Bandon, Oregon',
     blurb='Thirteen seaside one-shot holes by Coore & Crenshaw, winding over rolling dunes through fescue and gorse. Take the ground route on the last.',
-    order=22, opening=9, epsg=26910, origin=(X0,Y0), toward=(X0,Y0+1),
+    order=22,grade_greens=True, opening=9, epsg=26910, origin=(X0,Y0), toward=(X0,Y0+1),
     extent=EXTENT,cell=1.7,rings=124,sea=resort.SEA,level_tees=True,strict=True, min_tree=3.7,max_tree=34,
     clear_paths=True,path_kind='dirt',lots=True,
     bounds=M['bounds'],add=M['add'],drop=M['drop'],practice=M['practice'],buildings=[STARTER],

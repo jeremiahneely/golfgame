@@ -162,7 +162,7 @@ export class GpuTrees {
   }
 
   private cardMaterial(colour: Texture, shape: Texture, autumn: boolean): NaturalMaterial {
-    const k = new NaturalMaterial(), rows = this.rows.length, root = attribute('iRoot', 'vec4'), form = attribute('iForm', 'vec4'), q = positionGeometry;
+    const k = new NaturalMaterial(), rows = Math.max(1, this.rows.length), root = attribute('iRoot', 'vec4'), form = attribute('iForm', 'vec4'), q = positionGeometry;
     const to = normalize(vec3(cameraPosition.x.sub(root.x), 0, cameraPosition.z.sub(root.z))), side = vec3(to.z, 0, to.x.negate()), wide = form.x, high = form.y;
     k.positionNode = root.xyz.add(side.mul(wide).mul(q.x)).add(vec3(0, q.y.mul(high), 0)); k.alphaToCoverage = true; k.metalnessNode = float(0);
     // Between two of the photographs the tree shows a mix of both.

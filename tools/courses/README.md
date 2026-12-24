@@ -149,3 +149,9 @@ The script prints each hole's length beside the card's; check they agree.
 
 A bridge with arches, a sign or anything else that belongs to one course goes in `src/courses/<id>.ts`, which exports `build(course): Object3D`. It is only downloaded with that course.
 Use `course.height(x, z)` for the ground. Give anything solid a matching `hidden` building or deck in the config.
+
+## Greens older than their course
+`grade_greens=True` in `COURSE` runs `tools/grade_greens.py` after the build. Some Bandon lidar was flown before the course was built. Greens there take the heights of a 2014 survey where it reaches them, and only a green that is still raw dune (over 11% on average) is eased. Steep greens that a survey flown after opening confirms, such as those of the Bad Little Nine, are real: leave them.
+
+## Look
+`look` also takes `tint` (multipliers for the colour of mown and long grass), `heather` (purple drifts in the rough) and `basalt` (black volcanic rock).
