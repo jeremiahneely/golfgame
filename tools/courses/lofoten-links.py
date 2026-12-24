@@ -11,6 +11,7 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE))
 import lofoten_links_survey as terrain
 MAP=json.loads((HERE/'lofoten-links-map.json').read_text())
+EXPOSED=json.loads((HERE/'lofoten-links-rock.json').read_text())
 X0,Y0=MAP['frame']
 EXTENT=tuple(MAP['extent'])
 BOX=(X0+EXTENT[0]-5,Y0-EXTENT[3]-5,X0+EXTENT[1]+5,Y0-EXTENT[2]+5)
@@ -65,15 +66,15 @@ def rings(a,area=8,slack=.9,small_holes=0):
 home=shapely.Polygon(MAP['bounds'])
 playpolys=[poly(r) for r in ROWS if r['kind'] in ('fairway','green','tee','driving_range','bunker')]
 play=mask(playpolys); mown=shapely.union_all(playpolys); shapely.prepare(mown)
-beach=mask([shapely.Polygon(p) for p in MAP['beach']])
+beach=mask([shapely.Polygon(p) for p in EXPOSED['beach']])
 pond=mask([poly(r) for r in ROWS if r['kind']=='water'])
 wet=survey.wet & ~play & ~pond
 sea=rings(wet,area=60,slack=1,small_holes=12)
 g=survey.raw; slope=np.hypot(*np.gradient(nd.gaussian_filter(np.nan_to_num(g),.7)))
 near=nd.distance_transform_edt(~wet)
 bare=(near<85)&~beach & ~play & ~pond & ~wet & (g>terrain.SEA-.2)&((slope>.46)|(g<terrain.SEA+1.8))
-bare=nd.binary_closing(bare,iterations=2)&~play&~beach&~pond&~wet
-rock=rings(bare,area=16,slack=1.2)+MAP['beach']
+bare=mask([shapely.Polygon(p) for p in EXPOSED['rock']])&~play&~beach&~pond&~wet
+rock=EXPOSED['rock']+EXPOSED['beach']
 def plant(turf,built,hard,edge):
     clear=nd.distance_transform_edt(~turf)
     forest=nd.uniform_filter((survey.up>3.6).astype(np.float32),7)>.3
@@ -104,8 +105,8 @@ COURSE=dict(name='Lofoten Links',place='Gimsøya, Lofoten, Norway',order=40,open
     epsg=25833,origin=(X0,Y0),toward=(X0,Y0+1),extent=EXTENT,cell=1.5,rings=150,sea=terrain.SEA,
     level_tees=False,lots=True,path_kind='dirt',roof_tint=False,min_tree=3.5,max_tree=15,clear_paths=True,
     bounds=MAP['bounds'],decks=decks,species=[['elm-b']],treeSets=['trees'],
-    look=dict(region='links',fescue=True,shore=True,revetted=False,sand='#e2d5b6',native=False,reeds=False,birds=True,farTrees=['elm-b']),
+    look=dict(region='links',fescue=True,shore=True,bareCoast=True,revetted=False,sand='#e2d5b6',native=False,reeds=False,birds=True,farTrees=['elm-b']),
     teeNames=['61','55','48','42'],stimp=9.5,windFrom=320,water_classes=('pond','lake','water','reservoir'),
-    add=dict(sea=sea,waste=rock,beach=MAP['beach']),practice=MAP['practice'],
+    add=dict(sea=sea,waste=rock,beach=EXPOSED['beach']),practice=MAP['practice'],
     paint={(-284,76):dict(wall='#837867',roofColour='#555655',kind='clubhouse')},
     credits='Terrain: © Kartverket, modified for Veeter Golf+, CC BY 4.0 (https://www.kartverket.no/en/api-and-data/terms-of-use). Mapped geometry: © OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright). 2025 Lofoten Links scorecard. Horizon: Terrain Tiles, AWS.')
