@@ -124,7 +124,7 @@ New species: bake them into their own `public/assets/<set>.json` and `.b64.txt`,
 ## A map that sits off the ground
 
 Outlines traced from a poorly placed photograph can miss the survey by several metres, and a tee then lies on the slope beside its pad. Check with the slope under each tee. A config may define `settle(e, n)`, which moves eastings and northings from the map onto the ground: outlines of turf and sand, paths and every point the config gives are passed through it, and buildings, roads and trees are not. `prairie_dunes_survey.py` shows how to measure the shift.
-`level_tees=True` slides each tee up to 4 m onto the flattest ground and levels it.
+`level_tees=True` slides each tee up to 4 m onto the flattest ground and levels it. `tee_slide` changes that distance; 0 keeps them where mapped.
 
 ## Tall grass
 

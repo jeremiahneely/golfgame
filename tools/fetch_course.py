@@ -253,14 +253,15 @@ for h, given in zip(holes, HOLES):
     if sum(o['green'] == h['green'] for o in holes) > 1 and COURSE.get('lonlat') is None and any(o is not given and o['green'] != given['green'] for o, p in zip(HOLES, holes) if p['green'] == h['green']): h['at'] = [round(v, 1) for v in given['green']]
 
 # ---------------------------------------------------------------- level tees
-# Each teeing ground slides up to 4 m onto the flat of its own pad. A metre of survey also rounds off a small pad, so the ground
-# under it is then made as level as a real one: a plane that drains at no more than 1 in 80, run out into the slope around it over 3 m.
+# Each teeing ground slides up to 4 m (`tee_slide`) onto the flat of its own pad. A metre of survey also rounds off a small pad, so
+# the ground under it is then made as level as a real one: a plane that drains at no more than 1 in 80, run out into the slope around
+# it over 3 m.
 if COURSE.get('level_tees'):
-    steep = np.hypot(*np.gradient(nd.gaussian_filter(heights, .7), CELL_))
+    steep = np.hypot(*np.gradient(nd.gaussian_filter(heights, .7), CELL_)); slide = COURSE.get('tee_slide', 4)
     for i, t in enumerate(shapes['tee']):
         p = t['poly']; x0, z0, x1, z1 = p.bounds; X, Z = np.meshgrid(np.arange(x0, x1, .5), np.arange(z0, z1, .5)); k = shapely.contains_xy(p, X, Z); X, Z = X[k], Z[k]
         def slope(dx, dz): return nd.map_coordinates(steep, [(Z + dz - EXTENT[2]) / CELL_, (X + dx - EXTENT[0]) / CELL_], order=1, mode='nearest').mean() + .004 * math.hypot(dx, dz)
-        dx, dz = min(((x, z) for x in np.arange(-4, 4.5, .5) for z in np.arange(-4, 4.5, .5) if math.hypot(x, z) <= 4), key=lambda d: slope(*d))
+        dx, dz = min(((x, z) for x in np.arange(-slide, slide + .5, .5) for z in np.arange(-slide, slide + .5, .5) if math.hypot(x, z) <= slide), key=lambda d: slope(*d))
         p = t['poly'] = shapely.affinity.translate(p, dx, dz)
         for h, own in zip(holes, teeing): h['tees'] = [[round(x + float(dx), 2), round(z + float(dz), 2)] if o == i else [x, z] for (x, z), o in zip(h['tees'], own)]
         x0, z0, x1, z1 = p.bounds; k = (gx > x0 - 6) & (gx < x1 + 6) & (gz > z0 - 6) & (gz < z1 + 6)
