@@ -18,7 +18,7 @@ export function segment<T extends string>(label: string, options: readonly (read
   return row;
 }
 /** The name of the game as it is always written. */
-export function wordmark(tag: 'h1' | 'div' = 'div'): HTMLElement { const w = el(tag, '', 'wordmark'), golf = el('span', 'Golf'); golf.append(el('i', '+')); w.append(el('span', 'Veeter'), ' ', golf); return w; }
+export function wordmark(tag: 'h1' | 'div' = 'div'): HTMLElement { const w = el(tag, '', 'wordmark'), golf = el('span', 'Golf'); golf.append(el('i', '+')); w.append(el('span', 'Realm'), ' ', golf); return w; }
 
 /** Arrow keys move between the buttons on screen, to the nearest one that way. True when the key was used. */
 export function arrows(root: HTMLElement, e: KeyboardEvent): boolean {

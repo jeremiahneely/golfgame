@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardFrom, type Card } from '../src/net/card';
-import { recap } from '../src/game/recap';
+import { HOME, recap } from '../src/game/recap';
 import { holesOf } from '../src/game/round';
 import { loadCourse } from './helpers';
 
@@ -18,6 +18,6 @@ describe('the pitch and putt at Balloon Fiesta Park', () => {
     expect(holesOf(course.holes, 'all')).toHaveLength(6);
     const card: Card = { id: 'abcdefgh-6666', name: 'Ann', course: 'balloon-fiesta-park', part: 'all', holes: 6, tee: 'middle', day: 'fair', golfer: 'ten', help: 'numbers', strokes: 20, par: 18, spent: 0, money: '$', at: 1000 };
     expect(cardFrom(card, 5000)).toEqual(card);
-    expect(recap(card, 'Balloon Fiesta Park', scores, pars).split('\n').slice(3, 5)).toEqual(['🟩🐦🟩🟨🟩🟥', 'https://veeter-golf.jeremiah-neely.workers.dev']);
+    expect(recap(card, 'Balloon Fiesta Park', scores, pars).split('\n').slice(3, 5)).toEqual(['🟩🐦🟩🟨🟩🟥', HOME]);
   });
 });

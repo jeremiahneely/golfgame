@@ -176,13 +176,33 @@ fn clothPuff(p: vec3f) -> f32 {
 const CREASE: Node = wgslFn(/* wgsl */`
 fn clothRidge(p0: vec3f) -> f32 { let p = p0 + (clothPuff(p0 * 0.45) - 0.5) * 1.6; let a = 1.0 - abs(clothPuff(p) * 2.0 - 1.0); let b = 1.0 - abs(clothPuff(p * 2.1 + 9.0) * 2.0 - 1.0); return smoothstep(0.1, 1.05, a) * 0.72 + smoothstep(0.1, 1.05, b) * 0.28; }`, [RIDGE]);
 const seamLine: Node = wgslFn(/* wgsl */`fn creaseLine(d: f32, w: f32) -> f32 { return 1.0 - smoothstep(0.0, w, abs(d)); }`);
+/** The same ridges with their slope in xyz and height in w. See SHIRT_CREASES in actors/body.ts for why the shirt needs it. */
+const PUFF_SLOPE: Node = wgslFn(/* wgsl */`
+fn puffSlope(p: vec3f) -> vec4f {
+  let i = floor(p); let f = fract(p); let u = f * f * (3.0 - 2.0 * f); let a = fract(i * 0.3183099 + 0.1) * 17.0; let b = fract((i + 1.0) * 0.3183099 + 0.1) * 17.0;
+  let x = vec4f(a.x, b.x, a.x, b.x); let y = vec4f(a.y, a.y, b.y, b.y); let near = fract(x * y * a.z * (x + y + a.z)); let deep = fract(x * y * b.z * (x + y + b.z)) - near;
+  let h = near + deep * u.z; let k = mix(h.xy, h.zw, u.y); let d = mix(deep.xy, deep.zw, u.y);
+  return vec4f(vec3f(k.y - k.x, mix(h.z - h.x, h.w - h.y, u.x), mix(d.x, d.y, u.x)) * 6.0 * f * (1.0 - f), mix(k.x, k.y, u.x));
+}`);
+const RIDGE_SLOPE: Node = wgslFn(/* wgsl */`
+fn crestSlope(n: vec4f) -> vec4f { let m = n.w * 2.0 - 1.0; let t = clamp((0.9 - abs(m)) / 0.95, 0.0, 1.0); return vec4f(n.xyz * sign(m) * -12.0 * t * (1.0 - t) / 0.95, t * t * (3.0 - 2.0 * t)); }
+fn ridgeSlope(p0: vec3f) -> vec4f {
+  let bend = puffSlope(p0 * 0.45); let p = p0 + (bend.w - 0.5) * 1.6;
+  let r = crestSlope(puffSlope(p)) * 0.72 + crestSlope(puffSlope(p * 2.1 + 9.0)) * vec4f(vec3f(2.1), 1.0) * 0.28;
+  return vec4f(r.xyz + bend.xyz * 0.72 * (r.x + r.y + r.z), r.w);
+}`, [PUFF_SLOPE]);
 const SHIRT_FOLDS: Node = wgslFn(/* wgsl */`
-fn shirtFolds(p: vec3f) -> f32 {
-  let side = abs(p.x) + (clothPuff(p * vec3f(5.0, 4.0, 5.0)) - 0.5) * 0.16; let waist = 1.0 - smoothstep(1.06, 1.26, p.y); let arm = smoothstep(0.19, 0.25, side);
-  // Gathered across the waist, pulled from chest to shoulder, bunched in the sleeve.
-  let low = clothRidge(vec3f(p.x * 6.0, p.y * 17.0 + side * 9.0, p.z * 6.0)); let pull = clothRidge(vec3f(p.x * 7.0 + p.y * 6.0, p.y * 6.0 - side * 13.0, p.z * 7.0));
-  return mix(low * waist + pull * 0.55 * (1.0 - waist), clothRidge(vec3f(side * 14.0 - p.y * 9.0, p.y * 9.0, p.z * 9.0)) * 0.8, arm);
-}`, [CREASE]);
+fn shirtFolds(p: vec3f) -> vec4f {
+  let n = puffSlope(p * vec3f(5.0, 4.0, 5.0)); let side = abs(p.x) + (n.w - 0.5) * 0.16; let away = vec3f(sign(p.x), 0.0, 0.0) + n.xyz * vec3f(0.8, 0.64, 0.8);
+  let w = clamp((p.y - 1.06) / 0.2, 0.0, 1.0); let waist = 1.0 - w * w * (3.0 - 2.0 * w); let a = clamp((side - 0.19) / 0.06, 0.0, 1.0); let arm = a * a * (3.0 - 2.0 * a);
+  // Gathered across the waist, pulled from chest to shoulder, bunched in the sleeve. Each is worked out only where it shows.
+  var low = vec4f(0.0); var pull = vec4f(0.0); var bunch = vec4f(0.0);
+  if (arm < 1.0 && waist > 0.0) { let r = ridgeSlope(vec3f(p.x * 6.0, p.y * 17.0 + side * 9.0, p.z * 6.0)); low = vec4f(r.xyz * vec3f(6.0, 17.0, 6.0) + away * 9.0 * r.y, r.w); }
+  if (arm < 1.0 && waist < 1.0) { let r = ridgeSlope(vec3f(p.x * 7.0 + p.y * 6.0, p.y * 6.0 - side * 13.0, p.z * 7.0)); pull = vec4f(r.x * 7.0, (r.x + r.y) * 6.0, r.z * 7.0, r.w) - vec4f(away * 13.0 * r.y, 0.0); pull *= 0.55; }
+  if (arm > 0.0) { let r = ridgeSlope(vec3f(side * 14.0 - p.y * 9.0, p.y * 9.0, p.z * 9.0)); bunch = vec4f(vec3f(0.0, r.y - r.x, r.z) * 9.0 + away * 14.0 * r.x, r.w) * 0.8; }
+  var body = mix(pull, low, waist); body.y -= 30.0 * w * (1.0 - w) * (low.w - pull.w);
+  return mix(body, bunch, arm) + vec4f(away * 100.0 * a * (1.0 - a) * (bunch.w - body.w), 0.0);
+}`, [RIDGE_SLOPE]);
 const TROUSER_FOLDS: Node = wgslFn(/* wgsl */`
 fn trousersFolds(p: vec3f) -> f32 {
   let knee = 1.0 - smoothstep(0.0, 0.2, abs(p.y - 0.56)); let hem = 1.0 - smoothstep(0.1, 0.32, p.y); let seat = smoothstep(0.75, 0.95, p.y);
@@ -193,8 +213,7 @@ const CAP_SEAM: Node = wgslFn(/* wgsl */`
 fn capSeam(p: vec3f) -> f32 { let c = p.xz - vec2f(0.0, 0.056); let a = atan2(c.x, c.y) / 1.0471976; return creaseLine(fract(a + 0.5) - 0.5, 0.0022 / max(length(c), 0.012)) * step(length(c), 0.112) * step(1.752, p.y); }`, [seamLine]);
 type Kind = 'shirt' | 'trousers' | 'cap' | 'plain';
 /** How far the cloth stands proud, and how it darkens the bottoms of folds and the stitching. */
-const HEIGHT: Record<Exclude<Kind, 'plain'>, Node> = {
-  shirt: wgslFn(/* wgsl */`fn shirtHeight(p: vec3f, folds: f32) -> f32 { return folds * 0.0085 - 0.0011 * creaseLine(p.y - 1.05, 0.004); }`, [seamLine]),
+const HEIGHT: Record<'trousers' | 'cap', Node> = {
   trousers: wgslFn(/* wgsl */`fn trousersHeight(p: vec3f, folds: f32) -> f32 { return folds * 0.0085 + 0.0012 * creaseLine(abs(p.x) - 0.112, 0.004) * step(0.02, p.z) * step(p.y, 0.86); }`, [seamLine]),
   cap: wgslFn(/* wgsl */`fn capHeight(p: vec3f, folds: f32) -> f32 { return -0.0009 * capSeam(p); }`, [CAP_SEAM]),
 };
@@ -388,7 +407,7 @@ makers({
     if (u) reshape(m, (p) => SHAPED({ p0: p, b: live(u.uBuild as IUniform, 'vec2') }));
     // Worked out once, for the colour and the slope alike.
     const folds: Node = d.kind === 'shirt' ? SHIRT_FOLDS({ p: rest }).toVar('folds') : d.kind === 'trousers' ? TROUSER_FOLDS({ p: rest }).toVar('folds') : float(0);
-    let c: Node = materialColor.rgb; if (d.kind !== 'plain') c = c.mul(SHADE[d.kind]({ p: rest, folds }));
+    let c: Node = materialColor.rgb; if (d.kind !== 'plain') c = c.mul(SHADE[d.kind]({ p: rest, folds: d.kind === 'shirt' ? folds.w : folds }));
     if (u) {
       if (d.kind === 'shirt') c = THEIR_SHIRT({ c, p: rest, dye0: v('uDye', 'color'), trim: v('uTrim', 'color'), sleeves: v('uArm', 'color'), cut: v('uCut', 'float'), bare: v('uBare', 'float') });
       else if (d.kind === 'trousers') c = THEIR_TROUSERS({ c0: c, p: rest, dye: v('uDye', 'color'), trim: v('uTrim', 'color'), plaid: v('uPlaid', 'float') });
@@ -404,11 +423,14 @@ makers({
       const threads = max(fwidth(woven.x), fwidth(woven.y)).mul(d.weave * 8);
       const n = normalize(materialNormal.add(vec3(slopes.mul(0.11).mul(oneMinus(smoothstep(0.14, 0.5, threads))), 0))).toVar();
       if (d.kind !== 'plain') {
-        let fold: Node = HEIGHT[d.kind]({ p: rest, folds });
-        // Bare skin has no folds.
-        if (u && d.kind === 'shirt') { const arm = abs(rest.x), hem = dot(vec2(arm, rest.y.negate()).sub(vec2(0.215, -1.492)), vec2(0.65, 0.76)); fold = fold.mul(oneMinus(smoothstep(0.162, 0.166, hem).mul(smoothstep(0.231, 0.257, arm)).mul(v('uBare', 'float')))); }
+        const across = (f: Node): Node => {
+          if (d.kind !== 'shirt') return f(HEIGHT[d.kind as 'trousers' | 'cap']({ p: rest, folds }));
+          // Bare skin has no folds.
+          let deep: Node = float(0.0085); if (u) { const arm = abs(rest.x), hem = dot(vec2(arm, rest.y.negate()).sub(vec2(0.215, -1.492)), vec2(0.65, 0.76)); deep = deep.mul(oneMinus(smoothstep(0.162, 0.166, hem).mul(smoothstep(0.231, 0.257, arm)).mul(v('uBare', 'float')))); }
+          return dot(folds.xyz, f(rest)).mul(deep);
+        };
         const px = dFdx(positionView), py = dFdy(positionView), rx = cross(py, n), ry = cross(n, px), area = dot(px, rx);
-        const slope = sign(area).mul(rx.mul(dFdx(fold)).add(ry.mul(dFdy(fold))));
+        const slope = sign(area).mul(rx.mul(across(dFdx)).add(ry.mul(across(dFdy))));
         n.assign(normalize(n.mul(abs(area)).sub(slope)));
       }
       return n;

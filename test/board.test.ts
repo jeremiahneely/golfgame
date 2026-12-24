@@ -16,7 +16,7 @@ describe('the leaderboard', () => {
   it('writes a recap with a row for each nine and the link to the game', () => {
     const scores = [4, 3, 4, 5, 6, 1, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 8];
     const text = recap({ ...card, holes: 18, strokes: 75, par: 72 }, 'Sandia', scores, Array(18).fill(4), [17]).split('\n');
-    expect(text[0]).toBe('Veeter Golf+ ⛳ Sandia'); expect(text[1]).toBe('75 (+3) · 10 handicap'); expect(text[2]).toBe('Fair conditions · Caddie: Numbers · Spent $12');
+    expect(text[0]).toBe('Realm Golf+ ⛳ Sandia'); expect(text[1]).toBe('75 (+3) · 10 handicap'); expect(text[2]).toBe('Fair conditions · Caddie: Numbers · Spent $12');
     expect(text.slice(3, 5)).toEqual(['🟩🐦🟩🟨🟥🦅🟩🟩🟩', '🟩🟩🟩🟩🟩🟩🟩🟩⬛']); expect(text[5]).toMatch(/^https:\/\//);
   });
 });

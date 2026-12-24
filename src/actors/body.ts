@@ -163,14 +163,6 @@ float puff(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f
 // Ridges with soft crests, bent out of line by slower noise.
 float ridge(vec3 p) { p += (puff(p * 0.45) - 0.5) * 1.6; float a = 1.0 - abs(puff(p) * 2.0 - 1.0), b = 1.0 - abs(puff(p * 2.1 + 9.0) * 2.0 - 1.0); return smoothstep(0.1, 1.05, a) * 0.72 + smoothstep(0.1, 1.05, b) * 0.28; }
 float line(float d, float w) { return 1.0 - smoothstep(0.0, w, abs(d)); }
-float shirtFolds(vec3 p) {
-  float side = abs(p.x) + (puff(p * vec3(5.0, 4.0, 5.0)) - 0.5) * 0.16, waist = 1.0 - smoothstep(1.06, 1.26, p.y), arm = smoothstep(0.19, 0.25, side);
-  // Gathered across the waist, pulled from chest to shoulder, bunched in the sleeve.
-  float low = ridge(vec3(p.x * 6.0, p.y * 17.0 + side * 9.0, p.z * 6.0)), pull = ridge(vec3(p.x * 7.0 + p.y * 6.0, p.y * 6.0 - side * 13.0, p.z * 7.0));
-  return mix(low * waist + pull * 0.55 * (1.0 - waist), ridge(vec3(side * 14.0 - p.y * 9.0, p.y * 9.0, p.z * 9.0)) * 0.8, arm);
-}
-float shirtHeight(vec3 p) { return shirtFolds(p) * 0.0085 - 0.0011 * line(p.y - 1.05, 0.004); }
-float shirtShade(vec3 p) { return 0.69 + 0.49 * shirtFolds(p) - 0.12 * line(p.y - 1.05, 0.0025); }
 float trousersFolds(vec3 p) {
   float leg = abs(p.x), knee = 1.0 - smoothstep(0.0, 0.2, abs(p.y - 0.56)), hem = 1.0 - smoothstep(0.1, 0.32, p.y), seat = smoothstep(0.75, 0.95, p.y);
   float down = ridge(vec3(p.x * 16.0, p.y * 3.2, p.z * 16.0)), across = ridge(vec3(p.x * 7.0, p.y * 21.0 + p.z * 13.0, p.z * 7.0));
@@ -181,6 +173,32 @@ float trousersShade(vec3 p) { return 0.76 + 0.32 * trousersFolds(p) - 0.14 * lin
 float capSeam(vec3 p) { vec2 c = p.xz - vec2(0.0, 0.056); float a = atan(c.x, c.y) / 1.0471976; return line(fract(a + 0.5) - 0.5, 0.0022 / max(length(c), 0.012)) * step(length(c), 0.112) * step(1.752, p.y); }
 float capHeight(vec3 p) { return -0.0009 * capSeam(p); }
 float capShade(vec3 p) { return 1.0 - 0.22 * capSeam(p) - 0.12 * (1.0 - smoothstep(0.0, 0.004, abs(p.y - 1.75))); }`;
+
+/**
+ * The shirt's creases, with their slope in xyz and height in w. The slope is worked out from the noise itself instead of
+ * from neighbouring pixels: on an iPhone's graphics chip those neighbours are wrong along the edge of every triangle,
+ * which drew the mesh over the shirt in dark dots. Each kind of crease is worked out only where it shows.
+ */
+const SHIRT_CREASES = /* glsl */`
+vec4 puffSlope(vec3 p) { vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), a = fract(i * 0.3183099 + 0.1) * 17.0, b = fract((i + 1.0) * 0.3183099 + 0.1) * 17.0;
+  vec4 x = vec4(a.x, b.x, a.x, b.x), y = vec4(a.y, a.y, b.y, b.y), near = fract(x * y * a.z * (x + y + a.z)), deep = fract(x * y * b.z * (x + y + b.z)) - near, h = near + deep * u.z;
+  vec2 k = mix(h.xy, h.zw, u.y), d = mix(deep.xy, deep.zw, u.y);
+  return vec4(vec3(k.y - k.x, mix(h.z - h.x, h.w - h.y, u.x), mix(d.x, d.y, u.x)) * 6.0 * f * (1.0 - f), mix(k.x, k.y, u.x)); }
+vec4 crestSlope(vec4 n) { float m = n.w * 2.0 - 1.0, t = clamp((0.9 - abs(m)) / 0.95, 0.0, 1.0); return vec4(n.xyz * sign(m) * -12.0 * t * (1.0 - t) / 0.95, t * t * (3.0 - 2.0 * t)); }
+vec4 ridgeSlope(vec3 p0) { vec4 bend = puffSlope(p0 * 0.45); vec3 p = p0 + (bend.w - 0.5) * 1.6;
+  vec4 r = crestSlope(puffSlope(p)) * 0.72 + crestSlope(puffSlope(p * 2.1 + 9.0)) * vec4(vec3(2.1), 1.0) * 0.28;
+  return vec4(r.xyz + bend.xyz * 0.72 * (r.x + r.y + r.z), r.w); }
+vec4 shirtFolds(vec3 p) {
+  vec4 n = puffSlope(p * vec3(5.0, 4.0, 5.0)), low = vec4(0.0), pull = low, bunch = low, r; float side = abs(p.x) + (n.w - 0.5) * 0.16; vec3 away = vec3(sign(p.x), 0.0, 0.0) + n.xyz * vec3(0.8, 0.64, 0.8);
+  float w = clamp((p.y - 1.06) / 0.2, 0.0, 1.0), waist = 1.0 - w * w * (3.0 - 2.0 * w), a = clamp((side - 0.19) / 0.06, 0.0, 1.0), arm = a * a * (3.0 - 2.0 * a);
+  // Gathered across the waist, pulled from chest to shoulder, bunched in the sleeve.
+  if (arm < 1.0 && waist > 0.0) { r = ridgeSlope(vec3(p.x * 6.0, p.y * 17.0 + side * 9.0, p.z * 6.0)); low = vec4(r.xyz * vec3(6.0, 17.0, 6.0) + away * 9.0 * r.y, r.w); }
+  if (arm < 1.0 && waist < 1.0) { r = ridgeSlope(vec3(p.x * 7.0 + p.y * 6.0, p.y * 6.0 - side * 13.0, p.z * 7.0)); pull = (vec4(r.x * 7.0, (r.x + r.y) * 6.0, r.z * 7.0, r.w) - vec4(away * 13.0 * r.y, 0.0)) * 0.55; }
+  if (arm > 0.0) { r = ridgeSlope(vec3(side * 14.0 - p.y * 9.0, p.y * 9.0, p.z * 9.0)); bunch = vec4(vec3(0.0, r.y - r.x, r.z) * 9.0 + away * 14.0 * r.x, r.w) * 0.8; }
+  vec4 body = mix(pull, low, waist); body.y -= 30.0 * w * (1.0 - w) * (low.w - pull.w);
+  return mix(body, bunch, arm) + vec4(away * 100.0 * a * (1.0 - a) * (bunch.w - body.w), 0.0);
+}
+float shirtShade(vec3 p, float folds) { return 0.69 + 0.49 * folds - 0.12 * line(p.y - 1.05, 0.0025); }`;
 
 /** Fine cloth weave over the baked folds, plus the soft edge light that cotton has. */
 function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: number, folds = true, kind: 'shirt' | 'trousers' | 'cap' | 'plain' = 'plain', panel: keyof typeof PANELS = kind, look?: Look): MeshPhysicalMaterial {
@@ -193,16 +211,16 @@ function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: nu
     s.uniforms.uKnit = { value: tex.knit }; if (look) Object.assign(s.uniforms, own);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloth; varying vec3 vRest;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvCloth = uv; vRest = position;');
     if (look) s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec2 uBuild;\n${BUILD}`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = shaped(transformed, uBuild);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth; varying vec3 vRest; uniform sampler2D uKnit;\n${look ? OTHERS.head : ''}${STITCH}\n${CREASES}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth; varying vec3 vRest; uniform sampler2D uKnit;\n${look ? OTHERS.head : ''}${STITCH}\n${CREASES}${kind === 'shirt' ? SHIRT_CREASES : ''}`)
       .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
 vec2 knit = (texture2D(uKnit, vCloth * ${weave.toFixed(1)}).xy * 2.0 - 1.0) * (1.0 - smoothstep(1.0, 5.0, length(vViewPosition)));
 float threads = max(fwidth(vCloth.x), fwidth(vCloth.y)) * ${weave.toFixed(1)} * 8.0;
 normal = normalize(normal + vec3(knit * 0.11 * (1.0 - smoothstep(0.14, 0.5, threads)), 0.0));
-${kind === 'plain' ? '' : `float fold = ${kind}Height(vRest)${look ? ' * clothed' : ''};
+${kind === 'plain' ? '' : `${kind === 'shirt' ? `vec2 rise = vec2(dot(creases.xyz, dFdx(vRest)), dot(creases.xyz, dFdy(vRest))) * 0.0085${look ? ' * clothed' : ''};` : `float fold = ${kind}Height(vRest); vec2 rise = vec2(dFdx(fold), dFdy(fold));`}
 vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), rx = cross(py, normal), ry = cross(normal, px); float area = dot(px, rx);
-vec3 slope = sign(area) * (dFdx(fold) * rx + dFdy(fold) * ry);
+vec3 slope = sign(area) * (rise.x * rx + rise.y * ry);
 normal = normalize(abs(area) * normal - slope);`}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${kind === 'plain' ? '' : `diffuseColor.rgb *= ${kind}Shade(vRest);`}\n{ vec3 p = vRest; ${pattern} }`);
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${kind === 'plain' ? '' : kind === 'shirt' ? 'vec4 creases = shirtFolds(vRest); diffuseColor.rgb *= shirtShade(vRest, creases.w);' : `diffuseColor.rgb *= ${kind}Shade(vRest);`}\n{ vec3 p = vRest; ${pattern} }`);
   };
   m.customProgramCacheKey = () => `cloth${weave}${folds}${panel}${look ? 'other' : ''}`;
   return port(m, 'cloth', { kind, panel, weave, knit: tex.knit, own });

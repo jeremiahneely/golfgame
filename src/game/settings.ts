@@ -30,7 +30,7 @@ export function settingsPages(shell: { options: Options; display: Display }, cou
       ...pick('sound', 'Sound', [['on', 'On'], ['off', 'Off']]),
     ] : p === 'graphics' ? [graphicsMenu(shell.display)] : [
       el('p', courseCredits), el('p', 'Golfer: MakeHuman. Swing: MultiSenseGolf motion capture.'), el('p', 'Sky, leaves, sand, rock and dry grass: Poly Haven. Tree shapes: EZ-Tree.'), el('p', 'Birdsong: National Park Service and U.S. Fish and Wildlife Service. Other recorded sounds: see the full audio credits.'), audioCredits(),
-      el('p', 'Courses are drawn from public surveys and maps. Veeter Golf+ is not connected with the clubs shown.'), relayCheck(),
+      el('p', 'Courses are drawn from public surveys and maps. Realm Golf+ is not connected with the clubs shown.'), relayCheck(),
     ]));
   };
   const tabs = segment('Settings', PAGES, last, show); tabs.classList.add('tabs'); root.append(tabs, page); show(last);
