@@ -1690,6 +1690,11 @@ export class Game {
 
   // -------------------------------------------------------------- frame loop
 
+  /** A dialog, the map or a card is up, over a dimmed course. */
+  get covered(): boolean { return this.hud.modalOpen; }
+  /** Standing over the ball with the camera at rest and no friends to watch. */
+  get calm(): boolean { return this.state === 'plan' && this.settle <= 0 && !this.party && !this.fallen; }
+
   update(dt: number): void {
     this.now += dt; this.digest(dt);
     this.pad.update();

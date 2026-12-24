@@ -43,6 +43,8 @@ export function graphicsMenu(display: Display): HTMLElement {
       ...(g.preset === 'custom' ? PARTS.map((p) => segment(PART_NAMES[p], quality, now[p], (v) => { g.parts[p] = v; change(false); })) : []),
       segment<Sharp>('Sharpness', [['auto', 'Auto'], ['soft', 'Soft'], ['normal', 'Normal'], ['sharp', 'Sharpest']], g.sharp, (v) => { g.sharp = v; change(false); }),
       segment<Backend>('Renderer', [['webgpu', 'WebGPU'], ['webgl', 'WebGL']], g.renderer, (v) => { g.renderer = v; if (v === 'webgpu') tryAgain(); change(true); }), el('p', drawnBy(display)),
+      segment('Battery saver', [['off', 'Off'], ['on', 'On']], g.saver ? 'on' : 'off', (v) => { g.saver = v === 'on'; change(true); }),
+      ...(g.saver ? [el('p', 'Draws half as often while you wait over the ball.')] : []),
       segment('Show frame rate', [['off', 'Off'], ['on', 'On']], g.meter ? 'on' : 'off', (v) => { g.meter = v === 'on'; change(false); }), rate);
   };
   const change = (redraw: boolean) => { display.apply(); if (redraw) draw(); };
