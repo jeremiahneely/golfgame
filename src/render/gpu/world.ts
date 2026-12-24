@@ -74,7 +74,7 @@ export class GpuWorldView implements View {
     const r = renderer, q = settings;
     this.health = health; health.broke = (why) => this.lost(why);
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false;
-    this.restore = keepNumbers(r); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
+    this.restore = keepNumbers(r); sendWhole(r); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
     this.post = new Film(r, 4, q.occlusion);
     this.sun = sunDirection(course.data);
     const sky = createSky(assets.tex.sky, course.data, this.sun); this.scene.environment = skyLight(r, sky); this.scene.environmentIntensity = SKY; this.scene.add(sky.mesh);
@@ -175,7 +175,7 @@ export class GpuWorldView implements View {
   finished(): Promise<void> { return (this.renderer.backend as unknown as { device: GPUDevice }).device.queue.onSubmittedWorkDone().then(() => undefined); }
   /** Frames handed over and not yet drawn. Safari ends the whole graphics process when work has waited for three seconds. */
   private waiting = 0;
-  busy(): boolean { return this.waiting >= 2; }
+  busy(): boolean { return this.waiting >= 3; }
 
   /** Tall grass gives way to the golfer, the cart and a ball lying in it, and never stands between the eye and the golfer. */
   private part(eye: Vector3, dt: number, wind: { windX: number; windZ: number }): void {
@@ -209,6 +209,15 @@ const taps = (q: Settings): number => (q.shadow <= 1536 ? 4 : q.shadow <= 2048 ?
 const AHEAD = new Vector3(), FOCUS = new Vector3();
 const FLAGS = ['#c92f25', '#f2efe2', '#2456a8', '#f2c81a', '#1d1e22', '#e8762c'];
 const rangeFlags = (c: Course): readonly Hole[] => c.areas.find((a) => a.kind === 'range')?.holes ?? [];
+
+/**
+ * Three sends each changed number of a uniform buffer by itself. The buffers are small and every upload costs far more than its bytes, above all in
+ * Safari, so a buffer with more than one change goes in one piece.
+ */
+function sendWhole(r: WebGPURenderer): void {
+  const backend = r.backend as unknown as { updateBinding(b: { updateRanges: unknown[]; clearUpdateRanges(): void }): void }, send = backend.updateBinding.bind(backend);
+  backend.updateBinding = (b) => { if (b.updateRanges.length > 1) b.clearUpdateRanges(); send(b); };
+}
 
 /**
  * WebGPU has no 8 or 16 bit whole numbers in a vertex, so Three widens them in place, in models that every course and both renderers share.

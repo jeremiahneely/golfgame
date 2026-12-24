@@ -12,12 +12,16 @@ const BEND = 0.012, SPLIT = 4;
 /** Vertical curtain round each tile that hides hairline gaps where spacings meet. */
 const SKIRT = 0.7;
 
-interface Tile { x: number; z: number; sphere: Sphere; meshes: (Mesh | null)[]; used: number }
+/** Tiles along one side of a block. Where all of a block is far away it is drawn as one mesh, which saves most of the ground's draw calls. */
+const BLOCK = 4;
+
+interface Block { tiles: Tile[]; mesh: Mesh | null }
+interface Tile { x: number; z: number; sphere: Sphere; meshes: (Mesh | null)[]; used: number; level: number }
 
 /** The ground in square tiles, finely meshed near the eye and coarser further off. Fine tiles are built as they are needed. */
 export class Terrain {
   readonly group = new Group();
-  private readonly tiles: Tile[] = [];
+  private readonly tiles: Tile[] = []; private readonly blocks: Block[] = [];
   private readonly steps: number[];
   private readonly size: number;
   private readonly frustum = new Frustum();
@@ -29,10 +33,21 @@ export class Terrain {
     this.steps = [detail, ...COARSE.map((c) => c.step)];
     const h = course.heights; this.far.x = h.minX + (h.nx - 1) * h.cell; this.far.z = h.minZ + (h.nz - 1) * h.cell;
     this.size = Math.min(88, Math.max(TILE, Math.sqrt(((this.far.x - h.minX) * (this.far.z - h.minZ)) / MOST)));
-    for (let z = h.minZ; z < this.far.z - 1e-6; z += this.size) for (let x = h.minX; x < this.far.x - 1e-6; x += this.size) {
-      const tile: Tile = { x, z, sphere: new Sphere(), meshes: [null, null, null], used: 0 };
-      this.build(tile, 2); this.tiles.push(tile);
+    const across = Math.ceil((this.far.x - 1e-6 - h.minX) / this.size / BLOCK), blocks: Block[] = [];
+    for (let z = h.minZ, j = 0; z < this.far.z - 1e-6; z += this.size, j++) for (let x = h.minX, i = 0; x < this.far.x - 1e-6; x += this.size, i++) {
+      const tile: Tile = { x, z, sphere: new Sphere(), meshes: [null, null, null], used: 0, level: 2 };
+      this.build(tile, 2); this.tiles.push(tile); (blocks[((j / BLOCK) | 0) * (across + 1) + ((i / BLOCK) | 0)] ??= { tiles: [], mesh: null }).tiles.push(tile);
     }
+    this.blocks.push(...blocks.filter(Boolean));
+  }
+
+  /** The far meshes of a block's tiles as one. Made the first time it is needed. */
+  private join(b: Block): Mesh {
+    const parts = b.tiles.map((t) => t.meshes[2]!.geometry), sum = (f: (g: BufferGeometry) => number) => parts.reduce((n, g) => n + f(g), 0), total = sum((g) => g.attributes.position.count);
+    const pos = new Float32Array(total * 3), nor = new Int8Array(total * 4), index = new (total > 65535 ? Uint32Array : Uint16Array)(sum((g) => g.index!.count)); let at = 0, k = 0;
+    for (const g of parts) { pos.set(g.attributes.position.array, at * 3); nor.set(g.attributes.normal.array, at * 4); for (const i of g.index!.array) index[k++] = i + at; at += g.attributes.position.count; }
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setIndex(new BufferAttribute(index, 1)); g.computeBoundingSphere();
+    const mesh = b.mesh = new Mesh(g, this.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; this.group.add(mesh); return mesh;
   }
 
   private build(tile: Tile, level: number): Mesh {
@@ -106,11 +121,14 @@ export class Terrain {
         if (budget > 0 && (d < 30 || this.frustum.intersectsSphere(t.sphere))) { this.build(t, level); budget--; }
         while (!t.meshes[level]) level = level === 0 && t.meshes[1] ? 1 : 2;
       }
-      if (level === 0) t.used = this.frame;
-      t.meshes.forEach((m, i) => { if (m) m.visible = i === level; });
+      if (level === 0) t.used = this.frame; t.level = level;
       // Fine meshes left far behind give their memory back.
       const fine = t.meshes[0];
       if (fine && d > 260 && this.frame - t.used > 600) { this.group.remove(fine); fine.geometry.dispose(); t.meshes[0] = null; }
+    }
+    for (const b of this.blocks) {
+      const whole = b.tiles.length > 1 && b.tiles.every((t) => t.level === 2); if (whole && !b.mesh) this.join(b); if (b.mesh) b.mesh.visible = whole;
+      for (const t of b.tiles) t.meshes.forEach((m, i) => { if (m) m.visible = !whole && i === t.level; });
     }
   }
 }
