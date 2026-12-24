@@ -54,7 +54,7 @@ COURSE = dict(
     dem=['1m/Projects/OK_Woodward_UTM15_B6_2016/TIFF/USGS_one_meter_x22y401_OK_Woodward_UTM15_B6_2016', '1m/Projects/OK_Woodward_UTM15_B3_2016/TIFF/USGS_one_meter_x22y401_OK_Woodward_UTM15_B3_2016'],
     ept=[survey.LIDAR % f for f in reversed(survey.FLIGHTS)], lots=True, min_tree=3, max_tree=20, lone_echoes=1.2,
     species=[['elm-a', 'elm-b', 'elm-a'], ['juniper-b', 'juniper-a'], ['pine-a', 'pine-b']], treeSets=['trees', 'trees-juniper'],
-    look=dict(region='woods', forest=True, sand='#efeae0', flag='#c4242b', flags=['#c4242b', '#e8c51f', '#1f4fc0'], stick='#e2c02c', native=False, reeds=False, birds=True, farTrees=['elm-a', 'elm-b']),
+    look=dict(stars=3.5, region='woods', forest=True, sand='#efeae0', flag='#c4242b', flags=['#c4242b', '#e8c51f', '#1f4fc0'], stick='#e2c02c', native=False, reeds=False, birds=True, farTrees=['elm-a', 'elm-b']),
     teeNames=['Black', 'Gold', 'Silver', 'Red'], stimp=9.5, windFrom=180,
     paint={at(521, 955): dict(kind='clubhouse', wall='#776d60', roofColour='#4f4841', trim='#4b3527')},
     bounds=PROPERTY, paths_in=True, clear={8: 5, 11: 10, 12: 9, 18: 6},

@@ -37,12 +37,14 @@ const surface = (flags: Vector4, sea: Vector4, mownTint: Vector4, roughTint: Vec
 fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: texture_2d<f32>, shapesS: sampler, cover: texture_2d_array<f32>, coverS: sampler, noise: texture_2d<f32>, noiseS: sampler, fine: texture_2d_array<f32>, fineS: sampler, marks: texture_2d_array<f32>, marksS: sampler,
   area: vec4f, marksWindow: vec4f, sandColor: vec3f, gust: vec4f, extra: vec4f, coast: vec2f) -> mat4x4f {
   const flags = ${constant(flags)}; const sea = ${constant(sea)};
-  const mownTint = ${constant(mownTint)}; const roughTint = ${constant(roughTint)};
+  // Wear stays a number sent along, so that courses of every condition share one shader.
+  let worn = extra.w; let mownTint = vec4f(${constant(mownTint)}.rgb, worn); const roughTint = ${constant(roughTint)};
   let p = w.xz; let uv = (p - area.xy) * area.zw; let toEye = eye - w; let dist = length(toEye); let v = toEye / max(dist, 0.001); let foot = max(length(dx), length(dy));
   let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let b = textureSampleLevel(cover, coverS, uv, 0, 0.0); let g = textureSampleLevel(cover, coverS, uv, 1, 0.0);
   // The finest octave fades to its mean where a pixel covers several of its spots, or the sum of the two would draw stripes of its own.
   let n1 = noiseAt(noise, noiseS, p, 0); let n2 = freely(noise, noiseS, turned(p, 0.62, -0.78) / 23.1 + vec2f(0.37, 0.82), foot / 23.1); let n3 = textureSampleLevel(noise, noiseS, turned(p, 0.80, 0.60) / 2.97 + vec2f(0.71, 0.23), levelOf(noise, foot / 2.97));
-  var t = turfOf(p, a, b, g, n1, n2, n3, flags, mownTint, roughTint);
+  var wide = vec4f(0.5); var near = vec4f(0.5); if (worn > 0.0) { wide = wearAt(noise, noiseS, p, 0, foot); near = wearAt(noise, noiseS, p, 1, foot); }
+  var t = turfOf(p, a, b, g, n1, n2, n3, wide, near, flags, mownTint, roughTint);
   let plain = extra.x > 0.5;
   // The upright face of a revetted bunker is stacked turf, not sand.
   let wall = sea.z * smoothstep(-0.3, -0.05, a.b) * smoothstep(1.35, 0.95, a.b) * smoothstep(0.9, 0.74, up.y); t.sand *= 1.0 - wall;
@@ -83,6 +85,7 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
 
   // Bare ground: needles under trees, dry grass, paths, and desert of gravel over sand with darker crust.
   if (t.duff > 0.01) { let d = detail(fine, fineS, 3, p, 1.5, dx, dy, pick); c = mix(c, lin(128., 94., 62.) * d.r * d.r * 3.6 * (0.75 + 0.5 * t1.g), t.duff * 0.85); tilt = mix(tilt, d.ba * 2.0 - 1.0, t.duff * 0.6); }
+  if (t.bald > 0.01) { let d = detail(fine, fineS, 4, p, 1.9, dx, dy, pick); c = mix(c, c * d.r * 2.0, t.bald * 0.7); tilt *= 1.0 - 0.5 * t.bald; glow *= 1.0 - t.bald; }
   if (t.dry > 0.01) { let d = detail(fine, fineS, 4, p, 2.9, dx, dy, pick); c = mix(c, c * mix(1.0, d.r * 2.0, 0.8), t.dry * 0.8); }
   if (t.waste > 0.01 || t.path > 0.01) {
     var earth = mix(lin(168., 140., 108.), lin(208., 184., 150.), clamp(0.5 + (n1.r - 0.5) * 0.9 + (n2.r - 0.5) * 0.7 + (t1.b - 0.5) * 0.5, 0.0, 1.0));
@@ -109,7 +112,9 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
     }
     c = mix(c, earth, t.waste); tilt = mix(tilt, stoneTilt, t.waste);
     let paved = mix(mix(mix(mix(lin(166., 157., 142.), lin(176., 153., 115.), flags.y), lin(104., 101., 98.), sea.w), lin(136., 127., 108.), sea.z), lin(92., 91., 92.), t.tarmac) * mix(1.0, crust.r * 2.0, 0.3) * (0.92 + 0.16 * t1.g);
-    c = mix(c, paved, t.path); tilt = mix(tilt, (stone.ba * 2.0 - 1.0) * 0.18, t.path);
+    // Old paths are stained and cracked.
+    let cracks = 0.25 * smoothstep(0.42, 0.65, n2.g) + 0.30 * (1.0 - smoothstep(0.0, 0.010, abs(n2.a - 0.5)));
+    c = mix(c, paved * (1.0 - worn * cracks), t.path); tilt = mix(tilt, (stone.ba * 2.0 - 1.0) * 0.18, t.path);
     rough = mix(rough, 0.95, bare); shine = mix(shine, 0.55, bare); edge = mix(edge, 0.3, bare);
   }
 
@@ -137,9 +142,11 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   if (t.sand > 0.005) {
     let s = detail(fine, fineS, 2, p, 0.95, dx, dy, pick); let coarse = detail(fine, fineS, 2, turned(p, 0.8, 0.6), 3.7, dx, dy, t1.g);
     // Rake lines follow the bunker's edge, and are lost where the sand has slumped or been stood on.
-    let line = a.b * 118.0 + n3.r * 14.0 + t1.r * 3.0; let raked = smoothstep(0.12, 0.5, a.b) * smoothstep(0.3, 0.55, t1.b * 0.7 + 0.25) * (1.0 - smoothstep(0.02, 0.055, foot));
+    let line = a.b * 118.0 + n3.r * 14.0 + t1.r * 3.0; let raked = smoothstep(0.12, 0.5, a.b) * smoothstep(0.3, 0.55, t1.b * 0.7 + 0.25) * (1.0 - worn) * (1.0 - smoothstep(0.02, 0.055, foot));
     var sc = sandColor * mix(1.0, s.r * 2.0, 0.85) * mix(1.0, coarse.r * 2.0, 0.4) * (0.86 + 0.28 * t1.g) * (1.0 + 0.09 * sin(line) * raked);
     sc *= mix(vec3f(0.86, 0.87, 0.88), vec3f(1.06, 1.04, 1.0), smoothstep(0.2, 0.8, t2.r * 0.4 + t1.a * 0.6));
+    // Sand that is seldom raked or topped up goes grey-brown, with earth washed in.
+    sc *= mix(vec3f(1.0), mix(vec3f(0.42, 0.36, 0.28), vec3f(0.78, 0.70, 0.58), t1.g), worn);
     let area2 = dx.x * dy.y - dx.y * dy.x; let gx = textureSampleLevel(shapes, shapesS, uv + vec2f(0.4 * area.z, 0.0), 0.0).b - a.b; let gz = textureSampleLevel(shapes, shapesS, uv + vec2f(0.0, 0.4 * area.w), 0.0).b - a.b; let away = vec2f(gx, gz) / max(length(vec2f(gx, gz)), 1e-3);
     var st = (s.ba * 2.0 - 1.0) * 0.8 * (1.0 - mid) + (coarse.ba * 2.0 - 1.0) * 0.5 * (1.0 - far) + (t2.rg - 0.5) * 0.28; st -= away * cos(line) * 0.42 * raked;
     c = mix(c, sc, t.sand); tilt = mix(tilt, st, t.sand); rough = mix(rough, 0.97, t.sand); shine = mix(shine, 0.5, t.sand); edge = mix(edge, 0.25, t.sand); glow *= 1.0 - t.sand; hollow = mix(hollow, 1.0, t.sand);
@@ -183,7 +190,7 @@ fn detail(t: texture_2d_array<f32>, s: sampler, layer: i32, p: vec2f, size: f32,
 /** The textures and numbers every ground shader reads, as nodes. */
 export function groundNodes(u: GroundUniforms) {
   const flags = uniform(new Vector4(u.uLinks.value as number, u.uFescue.value as number, u.uForest.value as number, u.uShore.value as number)), sea = uniform(new Vector4(u.uTide.value as number, u.uOcean.value as number, u.uRevet.value as number, u.uBasalt.value as number));
-  const mownTint = uniform(new Vector4(...(u.uTintMown.value as Vector3).toArray(), 0)), roughTint = uniform((u.uTintRough.value as Vector4).clone());
+  const mownTint = uniform(new Vector4(...(u.uTintMown.value as Vector3).toArray(), u.uWorn.value as number)), roughTint = uniform((u.uTintRough.value as Vector4).clone());
   const shapes = texture(u.uFieldA.value as Texture), cover = texture(u.uFieldB.value as Texture), noise = texture(u.uNoise.value as Texture), height = texture(u.uHeight.value as Texture), marks = texture(u.uMarks.value as Texture);
   const area = live(u.uArea, 'vec4');
   return {
@@ -203,7 +210,7 @@ export const treeShade = (g: GroundNodes) => (p: Node): Node => {
 
 export function terrainMaterial(assets: Assets, course: Course, u: GroundUniforms, g: GroundNodes, size: number, lean: boolean): { material: NaturalMaterial; pictures: Texture[] } {
   const m = new NaturalMaterial(), fine = detail(assets, size), pic = texture(fine), grid = u.uGrid ?? (u.uGrid = { value: 0 });
-  const at = varying(positionWorld, 'vGround'), up = normalize(varying(normalLocal, 'vUpward')), extra = uniform(new Vector4()).onRenderUpdate(() => EXTRA.set(u.uPlain.value as number, grid.value as number, u.uSeaTime.value as number, 0));
+  const at = varying(positionWorld, 'vGround'), up = normalize(varying(normalLocal, 'vUpward')), extra = uniform(new Vector4()).onRenderUpdate(() => EXTRA.set(u.uPlain.value as number, grid.value as number, u.uSeaTime.value as number, u.uWorn.value as number));
   const s = surface(g.flags.value, g.sea.value, g.mownTint.value, g.roughTint.value, lean)({
     w: at, up, eye: cameraPosition, dx: dFdx(at.xz), dy: dFdy(at.xz), ...g.maps, fine: pic, fineS: sampler(pic), area: g.area, marksWindow: g.window,
     sandColor: uniform(new Color(course.data.look?.sand ?? '#c4ae8a')), gust: g.gust, extra, coast: uniform(u.uCoastAxis.value as Vector2),
