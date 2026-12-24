@@ -17,12 +17,13 @@ export function createSky(texture: Texture, course: CourseData): Mesh {
   texture.wrapS = RepeatWrapping; texture.wrapT = ClampToEdgeWrapping;
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false, depthTest: false, toneMapped: true,
-    uniforms: { uSky: { value: texture }, uHeading: { value: skyTurn(course) }, uSun: { value: sunDirection(course) } },
+    uniforms: { uSky: { value: texture }, uHeading: { value: skyTurn(course) }, uSun: { value: sunDirection(course) }, uNight: { value: 0 } },
     vertexShader: /* glsl */`
       varying vec3 vDir;
       void main() { vDir = (modelMatrix * vec4(position, 0.0)).xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * vDir, 1.0); gl_Position.z = gl_Position.w; }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D uSky; uniform float uHeading; uniform vec3 uSun; varying vec3 vDir;
+      const vec2 WEST = vec2(-1.0, 0.0);
+      uniform sampler2D uSky; uniform float uHeading, uNight; uniform vec3 uSun; varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
         float az = atan(d.x, -d.z) / 6.2831853 + uHeading;
@@ -42,6 +43,15 @@ export function createSky(texture: Texture, course: CourseData): Mesh {
         float below = smoothstep(0.0, 0.075, -d.y);
         vec3 bounce = mix(vec3(0.20, 0.23, 0.13), vec3(0.10, 0.13, 0.069), smoothstep(0.05, 0.85, -d.y));
         c = mix(c, bounce, below);
+        // The blue hour: deep blue overhead, a last warmth low in the west, and the first stars.
+        if (uNight > 0.5 && d.y > -0.02) {
+          float h = max(d.y, 0.0), west = max(dot(normalize(d.xz + 1e-5), WEST), 0.0);
+          vec3 dusk = mix(vec3(0.055, 0.12, 0.36), vec3(0.006, 0.022, 0.13), pow(h, 0.5));
+          dusk += vec3(0.55, 0.17, 0.05) * pow(west, 2.5) * exp(-h * 13.0) + vec3(0.05, 0.04, 0.03) * exp(-h * 22.0);
+          vec2 at = vec2(atan(d.x, -d.z), d.y) * 170.0, cell = floor(at);
+          float pick = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453), star = step(0.996, pick) * smoothstep(0.32, 0.08, distance(fract(at), vec2(0.5)));
+          c = dusk + vec3(0.8, 0.88, 1.0) * star * (0.3 + 175.0 * (pick - 0.996)) * smoothstep(0.1, 0.5, h);
+        }
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

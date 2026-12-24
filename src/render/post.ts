@@ -1,7 +1,8 @@
 import {
-  DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, RGBFormat, ShaderMaterial, UnsignedByteType, UnsignedInt101111Type, Vector2, Vector3,
+  DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, RGBFormat, ShaderMaterial, UnsignedByteType, UnsignedInt101111Type, Vector2, Vector3, Vector4,
   WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Scene, type PixelFormat, type Texture, type TextureDataType, type WebGLRenderer,
 } from 'three';
+import { GLARE, LIT, NIGHT_AIR, UNLIT, type NightLight } from './lamps';
 
 const VERTEX = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const LEVELS = 5;
@@ -98,7 +99,8 @@ export class Post {
       }`, { uScene: { value: this.scene.texture }, uDepth: { value: depth }, uPixel: { value: new Vector2() }, uLens: { value: new Vector2(10, 0) }, uReversed: { value: 0 }, uAspect: { value: 1 }, uClip: { value: new Vector2() } });
 
     this.grade = pass(/* glsl */`
-      uniform sampler2D uScene, uGlow, uShade, uDepth, uBlur; uniform vec2 uShadePixel; uniform vec3 uSunAt, uSun; uniform mat4 uUnproject, uView; uniform float uAspect, uExposure, uReversed, uSoft, uGlowAmount, uShaded, uPainted;
+      uniform sampler2D uScene, uGlow, uShade, uDepth, uBlur; uniform vec2 uShadePixel; uniform vec3 uSunAt, uSun; uniform mat4 uUnproject, uView; uniform float uAspect, uExposure, uReversed, uSoft, uGlowAmount, uShaded, uPainted, uNight;
+      uniform sampler2D uLamps; uniform vec4 uLampArea;
       ${DISTANCE}
       // Film response after Troy Sobotka's AgX: bright colours ease toward white instead of clipping to a garish primary.
       vec3 film(vec3 c) {
@@ -146,14 +148,26 @@ export class Post {
         float surface = step(0.0000003, mix(1.0 - texture2D(uDepth, vUv).r, texture2D(uDepth, vUv).r, uReversed));
         // Mountains a course paints itself, from uPainted metres out, already carry their own air.
         float haze = (1.0 - exp(-optical * 0.00031)) * surface * 0.87 * (1.0 - smoothstep(uPainted, uPainted * 2.2, dist));
-        c = mix(c, air, haze);
-        if (uSoft > 0.0) { vec4 b = texture2D(uBlur, vUv); c = mix(c, mix(b.rgb, air, haze), b.a); }
+        // Floodlit night: each point gets the light that reaches its spot on the ground.
+        vec3 lamps = vec3(1.0);
+        if (uNight > 0.5) {
+          air = vec3(${NIGHT_AIR.join(', ')});
+          if (surface > 0.5 && max(c.r, max(c.g, c.b)) < ${GLARE.toFixed(1)}) {
+            vec4 p = uUnproject * vec4(vUv * 2.0 - 1.0, mix(texture2D(uDepth, vUv).r * 2.0 - 1.0, texture2D(uDepth, vUv).r, uReversed), 1.0);
+            vec2 spot = (uView * vec4(p.xyz / p.w, 1.0)).xz;
+            float lit = texture2D(uLamps, (spot - uLampArea.xy) * uLampArea.zw).r;
+            lamps = mix(vec3(${UNLIT.join(', ')}), vec3(${LIT.map((v) => v.toFixed(3)).join(', ')}), lit);
+          }
+        }
+        c = mix(c * lamps, air, haze);
+        // At night the lens leaves the sky sharp: what it spreads there from the trees has not been dimmed, and would ring them with light.
+        if (uSoft > 0.0 && (uNight < 0.5 || surface > 0.5)) { vec4 b = texture2D(uBlur, vUv); c = mix(c, mix(b.rgb * lamps, air, haze), b.a); }
         c += texture2D(uGlow, vUv).rgb * uGlowAmount;
         // A veil of light when looking toward the sun.
         if (uSunAt.z > 0.0) { vec2 d = (vUv - uSunAt.xy) * vec2(uAspect, 1.0); c += vec3(1.0, 0.90, 0.77) * 0.058 * uSunAt.z * exp(-dot(d, d) * 2.4); }
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.23;
         gl_FragColor = vec4(clamp(film(c * uExposure), 0.0, 1.0), 1.0);
-      }`, { uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uPainted: { value: 1e9 }, uGlowAmount: { value: 0.05 } });
+      }`, { uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uPainted: { value: 1e9 }, uNight: { value: 0 }, uLamps: { value: null }, uLampArea: { value: new Vector4() }, uGlowAmount: { value: 0.05 } });
 
     this.finish = pass(/* glsl */`
       uniform sampler2D uFrom; uniform vec2 uPixel; uniform float uTime, uDouble;
@@ -171,6 +185,9 @@ export class Post {
     this.quad.frustumCulled = false;
   }
 
+  /** Sets the floodlights' picture for a night course. */
+  night(light: NightLight): void { const g = this.grade.uniforms; g.uNight.value = 1; g.uLamps.value = light.map; g.uLampArea.value.copy(light.area); this.lamps = light; }
+  private lamps: NightLight | null = null;
   /** How badly the eyes have come apart, from 0. */
   /** From how many metres out the course paints its own distance; see src/courses/crans-sur-sierre.ts. */
   set painted(metres: number) { this.grade.uniforms.uPainted.value = metres; }
@@ -178,7 +195,7 @@ export class Post {
   private steps = 0;
   /** Samples of soft shading a pixel; 0 leaves it out. */
   set occlusion(n: number) { this.steps = n; if (n) { this.occlude.defines = { STEPS: n }; this.occlude.needsUpdate = true; } }
-  dispose(): void { for (const t of [this.scene, this.shade, this.graded, this.soft, ...this.glow, ...this.spares.values()]) t.dispose(); }
+  dispose(): void { this.lamps?.map.dispose(); for (const t of [this.scene, this.shade, this.graded, this.soft, ...this.glow, ...this.spares.values()]) t.dispose(); }
 
   /** Size of the drawn scene in pixels; the canvas may be larger. */
   resize(width: number, height: number): void {
@@ -218,7 +235,7 @@ export class Post {
     if (this.lens.y > 0) { const b = this.blur.uniforms; b.uLens.value.copy(this.lens); b.uReversed.value = reversed; b.uClip.value.set(e[10], e[14]); b.uAspect.value = this.size.x / this.size.y; this.draw(this.blur, this.soft); }
     const g = this.grade.uniforms; g.uReversed.value = reversed; g.uClip.value.set(e[10], e[14]); g.uUnproject.value.copy(camera.projectionMatrixInverse); g.uView.value.copy(camera.matrixWorld); g.uSun.value.copy(sun); g.uSoft.value = this.lens.y; g.uShaded.value = this.steps ? 1 : 0;
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = at.clone().sub(camera.position).normalize().dot(camera.getWorldDirection(SCRATCH2));
-    at.project(camera); g.uSunAt.value.set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5, Math.max(0, facing)); g.uAspect.value = this.size.x / this.size.y;
+    at.project(camera); g.uSunAt.value.set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5, this.lamps ? 0 : Math.max(0, facing)); g.uAspect.value = this.size.x / this.size.y;
     g.uGlow.value = this.glow[0].texture; g.uShadePixel.value.set(1 / this.shade.width, 1 / this.shade.height);
     this.draw(this.grade, this.graded);
     this.finish.uniforms.uPixel.value.set(1 / this.size.x, 1 / this.size.y); this.finish.uniforms.uTime.value = (time * 60) % 97;
