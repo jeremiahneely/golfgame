@@ -37,11 +37,12 @@ const haze = (d: Node, sun: Node): Node => mix(vec3(0.36, 0.47, 0.62), vec3(0.92
 
 /** Air between the eye and every surface, thicker near the ground. It is part of each surface's own colour, so the edges of leaves stay clean. */
 export function airFog(sun: Vector3, ground: number): Node {
-  const toSun = uniform(sun);
+  // Numbers from outside: written into the shader, the height would make every shader in the game a new one on each course and hole.
+  const toSun = uniform(sun), low = uniform(ground);
   const amount = Fn(() => {
     const to = positionWorld.sub(cameraPosition).toVar(), far = to.length().toVar(), rise = to.y.div(max(far, 0.01)).toVar();
     // Density falls away with height, over about 160 metres.
-    const deep = rise.mul(far).div(160).toVar(), mean = exp(max(cameraPosition.y.sub(ground), 0).div(-160)).mul(deep.abs().lessThan(0.01).select(float(1), float(1).sub(exp(deep.negate())).div(deep)));
+    const deep = rise.mul(far).div(160).toVar(), mean = exp(max(cameraPosition.y.sub(low), 0).div(-160)).mul(deep.abs().lessThan(0.01).select(float(1), float(1).sub(exp(deep.negate())).div(deep)));
     return float(1).sub(exp(max(far.sub(15), 0).mul(-0.0003).mul(clamp(mean, 0, 1.6)))).mul(0.93);
   })();
   return fog(haze(normalize(positionWorld.sub(cameraPosition)), toSun), amount);

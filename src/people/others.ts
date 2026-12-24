@@ -1,5 +1,5 @@
 import type { Look } from './look';
-import { Group as Scene3, type Matrix4, PerspectiveCamera, Vector3 } from 'three';
+import { Group as Scene3, type Matrix4, type Object3D, PerspectiveCamera, Vector3 } from 'three';
 import type { GolferAssets } from '../actors/body';
 import { Golfer } from '../actors/golfer';
 import type { Ragdoll } from '../actors/ragdoll';
@@ -50,6 +50,8 @@ export class Others {
   readonly seats = new Map<Person, { frame: Matrix4; steer: number; speed: number }>();
   /** Friends' balls. */
   balls: () => readonly { x: number; y: number; z: number }[] = () => [];
+  /** The golfer who is there for the shaders. Its own are first needed when somebody else comes close, and the simple figure stands in until then. */
+  get stand(): Object3D { return this.model.group; }
   /** Once the shaders are built the model has done its work. Its last is to have the simpler shapes for golfers further off made before play. */
   ready(): void { this.model.group.visible = false; this.model.far(true); this.crowd.show([]); }
   set quality(q: Quality) { this.level = LEVELS[q]; this.gallery.quality = q; }
