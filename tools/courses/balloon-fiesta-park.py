@@ -71,13 +71,13 @@ SOUTH_EDGE = [(354535, 3895567), (354500, 3895560), (354455, 3895560), (354420, 
 
 COURSE = dict(
     name='Balloon Fiesta Park', place='Balloon Fiesta Park, Albuquerque',
-    blurb='A six-hole pitch and putt on the edge of the balloon launch field, with water on the last two.',
-    order=5, opening=5, epsg=26913, origin=(E0, N0), toward=(E0, N0 + 100),
+    blurb='A six-hole pitch and putt beside the launch field, at sunrise on a mass ascension morning. Mind the balloons.',
+    order=5, opening=3, epsg=26913, origin=(E0, N0), toward=(E0, N0 + 100),
     extent=(-160, 510, -660, 280), cell=1,
     dem=['1m/Projects/NM_MRCOG_2018_C20/TIFF/USGS_1M_13_x35y390_NM_MRCOG_2018_C20'],
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_MRCOG_B1_2018/'],
     teeNames=['White'], level_tees=True, stimp=9, lots=True,
-    look=dict(region='desert', bareEdge=True, reeds=False, stars=1),
+    look=dict(region='desert', bareEdge=True, reeds=False, stars=1, season='autumn', balloons='ascent'),
     bounds=[at(*p) for p in EDGE + SOUTH_EDGE], grounds=[[at(*p) for p in ((354362, 3895590), (354390, 3895515), (354440, 3895505), (354480, 3895545), (354420, 3895567))]],
     add=dict(
         turf=[[at(*p) for p in EDGE[:8] + FIELD + SOUTH_EDGE]],

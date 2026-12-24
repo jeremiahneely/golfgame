@@ -5,7 +5,7 @@ import {
 import type { Course } from '../course/course';
 import { closedCurve } from '../course/shapes';
 import type { GroundUniforms } from './ground';
-import { SUN_COLOR, SUN_INTENSITY } from './sun';
+import { SUN_INTENSITY, lightOf } from './sun';
 
 /** Ponds with a mirrored view of the scene, ripples, and murk that clears at the edge. */
 export class Water {
@@ -30,7 +30,7 @@ export class Water {
     this.target = new WebGLRenderTarget(size, size, { type: HalfFloatType, samples: 0 });
     const material = this.material = new ShaderMaterial({
       transparent: true, fog: true, lights: false,
-      uniforms: UniformsUtils.merge([UniformsLib.fog, { uSun: { value: sun }, uSunColor: { value: new Color().copy(SUN_COLOR) }, uSunLux: { value: SUN_INTENSITY }, uDeep: { value: new Color(0.017, 0.039, 0.031) }, uMud: { value: new Color(0.19, 0.145, 0.095) } }]),
+      uniforms: UniformsUtils.merge([UniformsLib.fog, { uSun: { value: sun }, uSunColor: { value: lightOf(course.data).color.clone() }, uSunLux: { value: SUN_INTENSITY * lightOf(course.data).sun }, uDeep: { value: new Color(0.017, 0.039, 0.031) }, uMud: { value: new Color(0.19, 0.145, 0.095) } }]),
       vertexShader: /* glsl */`
         uniform mat4 uMirror; varying vec4 vMirror; varying vec3 vWorld;
         #include <fog_pars_vertex>

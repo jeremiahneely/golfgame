@@ -1,6 +1,7 @@
 import type { Object3D, PerspectiveCamera, Scene, Texture, WebGLRenderer } from 'three';
 import type { Bar } from '../course/bars';
 import type { Trial } from './bench';
+import type { AscentView } from './ascent';
 import type { Debris } from './debris';
 import type { Settings } from './graphics';
 import type { PracticeGround } from './practice';
@@ -16,6 +17,8 @@ export interface View {
   readonly backend: Backend;
   readonly scene: Scene; readonly camera: PerspectiveCamera;
   readonly ball: BallView; readonly tracer: Tracer; readonly guide: AimGuide; readonly beads: SlopeBeads; readonly practice: PracticeGround; readonly debris: Debris;
+  /** The balloons going up from the field beside the course, where they do. */
+  readonly ascent: AscentView | null;
   readonly water: { splash(x: number, z: number, time: number): void };
   time: number;
   /** Tells which of the moving things are standing still in one shape. */
