@@ -97,6 +97,8 @@ export interface Look {
   revetted?: boolean;
   /** True on a rocky ocean coast: bare ground is beach where `beach` says so and rock elsewhere, and surf breaks along it. */
   shore?: boolean;
+  /** Exposed glacial bedrock and tight boulder fields, rather than turf-draped sedimentary cliff brows. */
+  bareCoast?: boolean;
 }
 
 /** A course as written by tools/fetch_course.py, in metres in one frame that every hole shares. */
