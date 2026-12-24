@@ -1,0 +1,10 @@
+{
+  "id": "los-altos",
+  "name": "Los Altos",
+  "place": "Los Altos Golf Course, Albuquerque",
+  "blurb": "Albuquerque's busy city course by the interstate: wide fairways between bare desert and old trees.",
+  "holes": 18,
+  "par": 71,
+  "yards": 6310,
+  "order": 2.6
+}

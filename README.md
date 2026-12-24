@@ -123,8 +123,8 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge, Ladera | A few dozen people, one small stand | A local sports channel |
-| Local event, one round | Dam 9, UNM North, Little Miami, Ladera Executive | Friends in folding chairs, a tent and a cooler | Somebody's phone |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso | A few dozen people, one small stand | A local sports channel |
+| Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
 - **Rivals.** `src/tour/tournament.ts` decides every score of every rival from one seed, with no drawing, so the leaderboard moves as the day goes on and is the same after a reload. Their averages come from letting the caddie play each course as each golfer, so they are as good as whoever you play as; `Rivals` makes them better or worse. A course with a changed yardage or a new course needs its `hard` in `src/tour/events.ts` measured again.
@@ -367,6 +367,11 @@ The six-hole pitch and putt at the Golf Center at Balloon Fiesta Park, Albuquerq
 `look=dict(balloons='ascent')` sets it a little after eight on a morning early in October, with the sun just over the Sandias (`lightOf` in `src/render/sun.ts`) and the mass ascension under way. `src/course/ascent.ts` works it all out from the clock, so friends see the same balloons: 142 places on the lawn, clear of the golf, each sending up three balloons in turn. A balloon is filled lying down, stood up, held, and let go. It drifts south on the low air, some of them right down over the greens, then climbs into the wind that carries it back north. `src/render/ascent.ts` draws all of them in three calls, their long shadows in one more, and `src/render/gallery.ts` draws the people about.
 
 A ball that meets a balloon bursts it. The ball loses over half its speed and drops, the cloth rips and hangs loose, and the balloon comes down trailing it and falls over. The eye follows it down. It lies there for 40 seconds and does not fly again until its next turn. There is no penalty. On line, each game works out for itself which balloons the others' balls have met, so nothing more is sent. The other Albuquerque courses keep their distant balloons (`balloons=True`), which no shot can reach.
+
+### Arroyo del Oso
+
+- **Measured:** ground, trees, watered grass and the concrete storm channel from the 2018 USGS survey and 2023 aerial photograph; every hole and most tees from OpenStreetMap. From the Blue tees 17 holes measure within 4 yards of the scorecard. The 8th's mapped back tee is 29 yards short of it. The Dam 9 next door is a course of its own and is scenery here.
+- **Guesses:** Gold tee spots, which bare trees are cottonwoods, the clubhouse's colours (from one photograph), its menu, range flags and the tournament's name. The brush is every dark spot on bare ground in the photograph (`tools/courses/arroyo_del_oso_brush.py`).
 
 ## International courses
 
