@@ -33,7 +33,7 @@ function scotsHouse(name: string, at: Point, toward: Point, apron?: Point[]): Ho
 const HOUSES: Record<string, House> = {
   'auburn-hills': { currency: '$', decor: PRAIRIE, bars: [{ kind: 'room', name: 'Auburn Hills clubhouse', at: [1376, 1302], toward: [1348, 1275], menu: { ...TURN, burger: 12, club: 11, bratwurst: 7, seltzer: 5 } }] },
   'arthur-b-sim': { currency: '$', decor: PRAIRIE, bars: [{ kind: 'room', name: 'Arthur B. Sim clubhouse', at: [726, 886], toward: [697, 903], menu: { ...TURN, burger: 12, club: 11, bratwurst: 7, seltzer: 5 } }] },
-  'macdonald': { currency: '$', decor: PRAIRIE, bars: [{ kind: 'room', name: 'MacDonald clubhouse', at: [577.5, 1260.5], toward: [599, 1253], menu: { ...TURN, burger: 12, club: 11, bratwurst: 7, seltzer: 5 } }] },
+  'macdonald': { currency: '$', decor: PRAIRIE, apron: [[550,1224],[595,1224],[602,1230],[604,1268],[567,1292],[552,1274],[549,1254],[558,1244],[550,1235]], bars: [{ kind: 'room', name: 'MacDonald clubhouse', at: [577.5, 1260.5], toward: [599, 1253], menu: { ...TURN, burger: 12, club: 11, bratwurst: 7, seltzer: 5 } }] },
   'tex-consolver': { currency: '$', decor: PRAIRIE, bars: [{ kind: 'room', name: 'Tex Consolver clubhouse', at: [889.7, 975.4], toward: [850, 954], menu: { ...TURN, burger: 12, club: 11, bratwurst: 7, seltzer: 5 } }] },
   'crans-sur-sierre': { currency: 'CHF ', decor: { wall: '#e6dbc8', panel: '#80634e', wood: '#523a2d', floor: '#956f50', seat: '#7d2935', awning: '#8c2b37', beams: true }, bars: [
     { kind: 'room', name: 'Le Sporting', at: [255,-25], toward: [220,-32], menu: { club: 19, bratwurst: 12, soup: 11, crisps: 4, water: 4, sports: 5, coffee: 5, tea: 5, beer: 7, wine: 9 } },
