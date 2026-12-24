@@ -25,7 +25,9 @@ fn sow(cell: vec2f, gap: f32, ring: vec4f, eye: vec3f, look: mat4x4f, focus: vec
   if (d > ring.y * (1.0 - 0.16 * h3) || d < ring.x * (1.0 - 0.16 * h3)) { return none; }
   let uv = (p - area.xy) * area.zw; if (any(uv < vec2f(0.002)) || any(uv > vec2f(0.998))) { return none; }
   let y = textureSampleLevel(height, heightS, uv, 0.0).r; let q = look * vec4f(p.x, y + 0.1, p.y, 1.0); let slack = 0.9 + ring.w * 1.3;
-  if (d > 1.5 && (q.w < -slack || abs(q.x) > q.w * 1.03 + slack * look[0].x * 1.2 + slack || q.y < -q.w * 1.03 - slack * 2.0 - 0.6)) { return none; }
+  // A tuft reaches some way (slack) past its foot. The first row's length turns that into widths of the picture, whichever way the eye faces.
+  let wide = length(vec3f(look[0].x, look[1].x, look[2].x));
+  if (d > 1.5 && (q.w < -slack || abs(q.x) > q.w * 1.03 + slack * wide * 1.2 || q.y < -q.w * 1.03 - slack * 2.0 - 0.6)) { return none; }
   let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let b = textureSampleLevel(cover, coverS, uv, 0, 0.0); let g = textureSampleLevel(cover, coverS, uv, 1, 0.0);
   let n1 = noiseAt(noise, noiseS, p, 0); let n2 = noiseAt(noise, noiseS, p, 1); let n3 = noiseAt(noise, noiseS, p, 2); let t = turfOf(p, a, b, g, n1, n2, n3, flags);
   if (a.a > -0.35 || t.green > 0.4 || t.sand > 0.4 || t.path > 0.4) { return none; }

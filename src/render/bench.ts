@@ -20,4 +20,5 @@ export async function bench(view: View, wind: { windX: number; windZ: number }, 
   step(`${size ? `${size.x} by ${size.y}, ` : ''}${s.calls} draws, ${Math.round(s.triangles / 1000)}k triangles`);
   for (const t of view.trials!()) { t.off(); let n; try { n = await time(); } finally { t.on(); } step(`Without ${t.name}: ${n.all.toFixed(1)} ms`); }
   const again = await time(24); step(`Whole picture again: ${again.all.toFixed(1)} ms`);
+  await view.probe?.(step);
 }

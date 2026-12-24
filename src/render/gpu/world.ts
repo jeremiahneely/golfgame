@@ -28,6 +28,7 @@ import './cliffs';
 import './ports-all';
 import { GpuGrass } from './grass';
 import { Film } from './film';
+import { watch } from './probe';
 import { groundNodes, terrainMaterial, treeShade, type GroundNodes } from './ground';
 import { GpuMarks } from './marks';
 import { evenNoise } from './noise';
@@ -68,7 +69,8 @@ export class GpuWorldView implements View {
     await r.init();
     // Three quietly falls back to a WebGL of its own. This game has a better one.
     if (!(r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) { r.dispose(); throw new Error('no WebGPU device'); }
-    const health = new Health(r); try { return new GpuWorldView(r, course, assets, settings, health); } catch (e) { health.end(); r.dispose(); throw e; }
+    const probe = new URLSearchParams(location.search).has('bench') ? watch((r.backend as unknown as { device: GPUDevice }).device) : undefined;
+    const health = new Health(r); try { const v = new GpuWorldView(r, course, assets, settings, health); v.probe = probe && ((step) => probe.run(step)); return v; } catch (e) { health.end(); r.dispose(); throw e; }
   }
 
   private constructor(readonly renderer: WebGPURenderer, private readonly course: Course, private readonly assets: Assets, private settings: Settings, health: Health) {
@@ -165,7 +167,7 @@ export class GpuWorldView implements View {
     this.last.set(1e9, 0, 0); this.relight(); this.open = true;
   }
   private open = false;
-  readonly loading: string[] = [];
+  readonly loading: string[] = []; probe?: (step: (line: string) => void) => Promise<void>;
   roomLight(stage: Scene): { texture: Texture; dispose(): void } { const p = new PMREMGenerator(this.renderer), t = p.fromScene(stage, 0.04); p.dispose(); return t; }
 
   private room: Room | null = null;
