@@ -53,5 +53,8 @@ export const CREW_COLOURS = [0xff5a33, 0x3f9ae0, 0xf2c230, 0x9a6be0] as const;
 const CREW: readonly Look[] = ([['cap', 0xf3f1e9, 0x2a3140, 1, 0x6a4a33], ['bucket', 0xf3f1e9, 0xe9e5da, 3, 0x3b2a20], ['straw', 0xdcc48c, 0x1f2024, 0, 0xe6cf9e], ['cap', 0x26262a, 0xc9b58e, 4, 0x2a2320]] as const).map(([hat, hatColour, trousers, pattern, hair], i) => ({
   name: `Player ${i + 1}`, woman: false, tall: 1, belly: 0, skin: SKIN[[1, 3, 0, 5][i]], hair, beard: i === 2 ? 0.7 : 0, hat, hatColour, glasses: i === 1 || i === 3, shirt: CREW_COLOURS[i], trim: 0xf6f4ee, pattern, sleeve: null, trousers, plaid: false, shoes: 0xffffff,
 }));
-/** The regulars, then the crew from `REGULARS` on. */
-export const CAST: readonly Look[] = [...Array.from({ length: REGULARS }, (_, i) => lookFor(i + 1)), ...CREW];
+/** The man in `heckler.ts`. */
+const DALE: Look = { name: 'Sleepless Dale', woman: false, bare: true, tall: 1.02, belly: 0, skin: 0xd9a88c, hair: 0x7a6a52, beard: 0.55, hat: 'cap', hatColour: 0x6b7a4a, glasses: false, shirt: 0xb9b39a, trim: 0x8a7f63, pattern: 0, sleeve: null, trousers: 0x5d6470, plaid: false, shoes: 0xd8d2c4 };
+/** The regulars, then the crew from `REGULARS` on, then the heckler. */
+export const CAST: readonly Look[] = [...Array.from({ length: REGULARS }, (_, i) => lookFor(i + 1)), ...CREW, DALE];
+export const HECKLER = CAST.length - 1;

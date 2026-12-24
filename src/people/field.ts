@@ -3,7 +3,8 @@ import type { Hole } from '../course/hole';
 import { rangeLine } from '../course/practice';
 import { BALL_RADIUS } from '../physics/types';
 import { FALL, JOG, RISE, WALK, isStroke, type Act, type Stroke } from './acts';
-import { CAST, REGULARS, type Look } from './look';
+import { CAST, HECKLER, REGULARS, type Look } from './look';
+import type { Cue } from './heckler';
 import type { Short } from '../actors/finesse';
 import { walkable, way, type Spot } from './way';
 
@@ -20,6 +21,7 @@ export interface You {
   cart: { x: number; z: number; vx: number; vz: number } | null;
 }
 export type News =
+  | { kind: 'yell'; by: Person; cue: Cue }
   | { kind: 'fore' | 'hey' | 'ow' | 'step'; by: Person } | { kind: 'swing'; by: Person; stroke: Stroke } | { kind: 'cup'; at: Spot } | { kind: 'land'; at: Spot }
   /** A ball has hit the player, or the roof of the cart they are in. */
   | { kind: 'struck'; by: Person; vx: number; vz: number; speed: number; meant: boolean };
@@ -60,7 +62,7 @@ export class Person {
 export class Group {
   readonly people: Person[] = [];
   /** `friends` are real people, whose own games decide what they do. */
-  phase: 'walk' | 'tee' | 'play' | 'practice' | 'friends' = 'walk';
+  phase: 'walk' | 'tee' | 'play' | 'practice' | 'friends' | 'heckle' = 'walk';
   turn = 0; putting: Person | null = null; wait = 0;
   /** From 0, furious, to 1. */
   mood = 1;
@@ -83,7 +85,7 @@ export class Field {
   constructor(private readonly course: Course, private readonly stance: Stance, private readonly contact: (s: Stroke) => [hit: number, end: number], private readonly random: () => number = Math.random) {}
 
   get people(): Person[] { return this.groups.flatMap((g) => g.people); }
-  clear(): void { this.groups = []; this.shots.length = 0; }
+  clear(): void { this.groups = []; this.shots.length = 0; this.haunt = null; }
   /** Has the course to itself but for the friends in the group that comes back, which starts empty. */
   befriend(): Group { this.clear(); const g = new Group(this.course, 0); g.phase = 'friends'; this.groups.push(g); return g; }
 
@@ -129,6 +131,48 @@ export class Field {
   }
   private practicePin(p: Person): Spot { const pins = p.green!.pins; return pins[p.who % pins.length]; }
 
+  // ---------------------------------------------------------------- the heckler
+
+  /** The one person who is not here to play: when he next shouts, and whether he is on his way off. */
+  private haunt: { p: Person; yell: number; path: number; met: boolean; aimed: boolean; shot: boolean; leaving: boolean } | null = null;
+  /** Brings him out beside the tee at `tee`, for a hole that is played toward `heading`. */
+  heckle(tee: Spot, heading: number): Person {
+    this.unheckle(); const g = new Group(this.course, Math.max(0, this.course.holes.indexOf(this.course.hole))), p = new Person(HECKLER, g); g.phase = 'heckle'; g.patience = Infinity; g.people.push(p); this.groups.push(g);
+    const s = Math.sin(heading), c = -Math.cos(heading); this.put(p, this.dryNear({ x: tee.x + s * 12 - c * 9, z: tee.z + c * 12 + s * 9 }));
+    this.haunt = { p, yell: 5.5, path: 0, met: false, aimed: false, shot: false, leaving: false }; return p;
+  }
+  get haunted(): boolean { return !!this.haunt; }
+  /** Sends him off, with a parting word. */
+  dismiss(): void {
+    const h = this.haunt; if (!h || h.leaving) return; h.leaving = true; h.path = 0; this.onNews({ kind: 'yell', by: h.p, cue: 'leave' });
+  }
+  private unheckle(): void { this.groups = this.groups.filter((g) => g.phase !== 'heckle'); this.haunt = null; }
+  /** He keeps close, stands where he can be seen but not in the way, and has something to say. */
+  private pester(dt: number, you: You): void {
+    const h = this.haunt; if (!h) return; const p = h.p, a = you.aiming, d = gap(p, you); h.yell -= dt; h.path -= dt;
+    // A shot just hit is worth remarking on almost at once.
+    if (h.aimed && !a && !you.cart) { h.shot = true; h.yell = Math.min(h.yell, 0.8); }
+    if (a || you.cart) h.shot = false; h.aimed = !!a;
+    if (p.over || p.stroke) return;
+    if (h.leaving) {
+      if (d > 70) { this.unheckle(); return; }
+      if (h.path <= 0) { h.path = 1; const k = (d || 1); this.go(p, this.dryNear({ x: p.x + ((p.x - you.x) / k) * 15, z: p.z + ((p.z - you.z) / k) * 15 }), JOG); } return;
+    }
+    // Left far behind, as by a skipped walk, he simply turns up again.
+    if (d > 90) { const t = this.course.hole.tee('middle'), k = gap(you, t) || 1; this.put(p, this.dryNear({ x: you.x + ((t.x - you.x) / k) * 18 + 6, z: you.z + ((t.z - you.z) / k) * 18 })); p.path = []; }
+    let to: Spot | null = null;
+    if (a) {
+      // Up the line and off to the side away from the golfer, where the camera cannot miss him.
+      const [, off] = along(a, a.aim, you), s = Math.sin(a.aim), c = -Math.cos(a.aim), at = (side: number) => ({ x: a.x + s * 11 - c * side * 2.8, z: a.z + c * 11 + s * side * 2.8 }), side = off >= 0 ? -1 : 1;
+      to = walkable(this.course, at(side).x, at(side).z) ? at(side) : this.dryNear(at(-side));
+    } else if (d > 5.5) to = { x: you.x + ((p.x - you.x) / d) * 3.5, z: you.z + ((p.z - you.z) / d) * 3.5 };
+    if (to && h.path <= 0 && gap(p, to) > 1) { h.path = 1; this.go(p, to, gap(p, to) > 4 ? JOG : WALK); }
+    if (!p.path.length) p.face = Math.atan2(you.x - p.x, you.z - p.z);
+    if (h.yell > 0 || d > 45) return;
+    const cue: Cue = !h.met ? 'arrive' : you.cart ? 'cart' : h.shot ? 'shot' : a && this.random() < 0.4 ? 'aim' : 'idle';
+    h.met = true; h.shot = false; h.yell = 7 + 4 * this.random(); if (!p.path.length) this.act(p, 'rant', 2.8); this.onNews({ kind: 'yell', by: p, cue });
+  }
+
   // ------------------------------------------------------------ odds and ends
 
   private stanceAt(kind: Stroke, b: Spot, heading: number): { x: number; z: number; yaw: number } { return this.stance(kind, { x: b.x, y: this.course.height(b.x, b.z) + BALL_RADIUS, z: b.z }, heading); }
@@ -157,7 +201,7 @@ export class Field {
       if (g.phase === 'friends') continue; let near = Infinity; for (const p of g.people) near = Math.min(near, gap(p, you));
       const quick = g.phase === 'practice' ? 1 : near > 260 ? 3 : near > 190 ? 2 : 1;
       for (let k = 0; k < quick; k++) {
-        if (g.aside !== null) this.standAside(g, dt, you); else if (g.phase === 'practice') g.people.forEach((p) => this.rehearse(p, dt)); else if (g.phase === 'play') this.playHole(g, dt, you); else this.teeOff(g, dt, you);
+        if (g.aside !== null) this.standAside(g, dt, you); else if (g.phase === 'practice') g.people.forEach((p) => this.rehearse(p, dt)); else if (g.phase === 'heckle') this.pester(dt, you); else if (g.phase === 'play') this.playHole(g, dt, you); else this.teeOff(g, dt, you);
         for (const p of g.people) this.move(p, dt, you);
       }
       g.mood = Math.min(1, g.mood + dt * 0.0012);
@@ -223,7 +267,7 @@ export class Field {
   private blocked(g: Group, p: Person, plan: ReturnType<Field['plan']>, you: You): 'you' | 'group' | 'mate' | null {
     const b = p.ball!, reach = gap(b, plan.rest), inLine = (q: Spot, wide: number, extra: number) => { const [on, off] = along(b, plan.heading, q); return on > 2.5 && on < reach + extra && Math.abs(off) < wide + on * 0.06; };
     if (you.hole === g.hole.number && inLine(you, 9, 25)) return 'you';
-    if (this.groups.some((o) => o !== g && o.phase !== 'practice' && o.hole === g.hole && o.aside === null && o.people.some((q) => inLine(q, 9, 25)))) return 'group';
+    if (this.groups.some((o) => o !== g && o.phase !== 'practice' && o.phase !== 'heckle' && o.hole === g.hole && o.aside === null && o.people.some((q) => inLine(q, 9, 25)))) return 'group';
     return g.people.some((q) => q !== p && ((inLine(q, 2.5, 0) && gap(q, b) < 55) || gap(q, plan.to) < 9)) ? 'mate' : null;
   }
   /** Counts the seconds a group is held up. True when it has had enough and somebody is about to do something they will not regret. */
@@ -278,7 +322,7 @@ export class Field {
   /** The group ahead of a ball that the player could reach from here, if there is one. */
   ahead(you: Spot, hole: number, heading: number, reach: number): Group | null {
     let best: Group | null = null, near = Infinity;
-    for (const g of this.groups) if (g.phase !== 'practice' && g.phase !== 'friends' && g.aside === null && g.hole.number === hole && !(g.phase === 'walk')) for (const p of g.people) { const [on, off] = along(you, heading, p); if (on > 4 && on < reach + 22 && Math.abs(off) < 16 + on * 0.12 && on < near) { near = on; best = g; } }
+    for (const g of this.groups) if (g.phase !== 'practice' && g.phase !== 'friends' && g.phase !== 'heckle' && g.aside === null && g.hole.number === hole && !(g.phase === 'walk')) for (const p of g.people) { const [on, off] = along(you, heading, p); if (on > 4 && on < reach + 22 && Math.abs(off) < 16 + on * 0.12 && on < near) { near = on; best = g; } }
     return best;
   }
   /** Asks to be let through. */
@@ -317,7 +361,7 @@ export class Field {
       if (d < 0.3 && up > -0.1 && up < 1.84 * p.look.tall) {
         const hard = speed > 11; p.group.mood = Math.max(0, p.group.mood - (hard ? 0.6 : 0.3)); if (hard) this.knock(p, v.x, v.z); else this.act(p, 'rant', 2.6); this.onNews({ kind: 'ow', by: p }); if (hard) this.answer(p.group); this.scared.add(p.group); return { who: p, x, y, z, speed, hard };
       }
-      if (d < 7 && up < 4 && speed > 9 && !this.scared.has(p.group)) { this.scared.add(p.group); p.group.mood = Math.max(0, p.group.mood - 0.28); for (const q of p.group.people) if (gap(q, p) < 12 && !q.over && !q.stroke) this.act(q, 'duck', 1.1 + this.random() * 0.5); this.close = p; this.answer(p.group); }
+      if (d < 7 && up < 4 && speed > 9 && !this.scared.has(p.group)) { this.scared.add(p.group); p.group.mood = Math.max(0, p.group.mood - 0.28); for (const q of p.group.people) if (gap(q, p) < 12 && !q.over && !q.stroke) this.act(q, 'duck', 1.1 + this.random() * 0.5); if (p.group.phase !== 'heckle') this.close = p; this.answer(p.group); }
     }
     return null;
   }
@@ -326,7 +370,7 @@ export class Field {
   close: Person | null = null;
   freshBall(): void { this.scared.clear(); this.close = null; }
   /** An angry group sends one back. */
-  private answer(g: Group): void { if (g.mood > 0.42 || g.phase === 'practice') return; const p = g.people.find((q) => !q.over || q.over.what === 'duck'); if (p && p.revenge < 0) p.revenge = 5 + this.random() * 4; }
+  private answer(g: Group): void { if (g.mood > 0.42 || g.phase === 'practice' || g.phase === 'heckle') return; const p = g.people.find((q) => !q.over || q.over.what === 'duck'); if (p && p.revenge < 0) p.revenge = 5 + this.random() * 4; }
 
   /** Knocks somebody off their feet, the way `vx, vz` was going. */
   knock(p: Person, vx: number, vz: number): void { p.stroke = null; p.path = []; p.revenge = -1; p.yaw = Math.atan2(-vx, -vz); p.over = { what: 'fall', t: 0, until: FALL, dx: vx, dz: vz }; }

@@ -28,6 +28,7 @@ import { MiniGame, loadMini, miniRecord, saveMini } from './minigolf';
 import { STROKES } from '../people/acts';
 import type { Group, News, Person, You } from '../people/field';
 import type { Others } from '../people/others';
+import { HAUNTS, SAYS, visit } from '../people/heckler';
 import { Link, REASONS } from '../net/link';
 import { DEATH, pickedUp, standing, type Blow, type Member } from '../net/protocol';
 import * as words from '../people/words';
@@ -572,7 +573,7 @@ export class Game {
     this.outside = { start: this.start, back: practice ? 'Back to practice' : round ? 'Back to your round' : 'Back to the hole', leave: () => {
       Object.assign(this, kept); this.caddie.cond = this.cond; c.practise(hole, pin); this.view.movePin();
       this.mini = this.outside = null; this.swung = null; this.again = null; this.hud.mini(false); this.hud.close(); this.hud.hideToast();
-      this.explorer.leave = false; this.explorer.restore(place); this.feel(); if (!this.others.field.groups.some((g) => g.phase !== 'practice')) this.gather(); this.hud.find(null); this.state = 'walk'; this.hud.show('walk'); this.refreshHeader(); this.lookX = this.lookY = 0; this.golfer.cut(); this.rig.cut();
+      this.explorer.leave = false; this.explorer.restore(place); this.feel(); if (!this.others.field.groups.some((g) => g.phase !== 'practice' && g.phase !== 'heckle')) this.gather(); this.hud.find(null); this.state = 'walk'; this.hud.show('walk'); this.refreshHeader(); this.lookX = this.lookY = 0; this.golfer.cut(); this.rig.cut();
     } };
     this.hud.ahead(null); this.rush = null; this.practice = this.waiting = null; this.startMini(loadMini(c.data.id, c.mini!.holes.length)?.mini ?? []);
   }
@@ -1130,18 +1131,28 @@ export class Game {
     if (this.party) return; this.gathered = this.practice ? 'practice' : 'course'; this.rush = null; this.hud.ahead(null); this.floored = null;
     if (this.options.others === 'off' || this.live) this.others.clear(); else this.others.populate(this.practice || this.mini ? null : this.course.hole.number, keep);
   }
+  /** When, if at all, the heckler turns up in each round. */
+  private readonly visits = new WeakMap<Round, ReturnType<typeof visit>>();
+  /** Brings him out once the player is on a tee that is his, and sends him home when they move on past the last of them. */
+  private haunting(): void {
+    const r = this.round, { field } = this.others; if (!r || this.practice || this.mini || this.live || this.options.others === 'off' || !HAUNTS.has(this.course.data.id)) return;
+    const holes = holesOf(this.course.holes, r.part); let v = this.visits.get(r); if (v === undefined) { v = visit(holes.length); this.visits.set(r, v); }
+    const at = v ? holes.indexOf(this.course.hole) - v.from : -1;
+    if (!v || at < 0 || at >= v.holes) field.dismiss(); else if (!field.haunted && this.state === 'plan') this.heckle();
+  }
+  private heckle(): void { this.others.field.heckle(this.ball.pos, this.course.hole.heading(this.ball.pos)); }
   private get you(): You {
     const e = this.explorer, walking = this.state === 'walk' || this.state === 'dead' || this.state === 'inside', b = this.ball.pos, play = this.state === 'plan' || this.state === 'swing' || this.state === 'strike', at = walking ? e.at : play ? this.golfer.group.position : this.shotStart;
     return { x: at.x, y: at.y, z: at.z, hole: this.practice || this.mini ? null : this.course.hole.number, open: !this.mini && !this.rush && !this.hud.modalOpen && (this.state === 'plan' || (this.state === 'walk' && !e.crashing)), aiming: play && !this.mini ? { x: b.x, z: b.z, aim: this.aim } : null, cart: walking && e.driving && this.state !== 'inside' ? { x: e.at.x, z: e.at.z, ...e.velocity } : null };
   }
   /** Moves everyone else on, and says what comes of it. */
   private company(dt: number): void {
-    const o = this.others; if (!o.out) { if (!this.beside) this.hud.ahead(null); return; }
+    const o = this.others; if (!this.party) this.haunting(); if (!o.out) { if (!this.beside) this.hud.ahead(null); return; }
     if (this.party) { if (this.state !== 'inside') o.update(dt, this.you, this.view.camera); return; }
     const you = this.you, quick = this.state === 'flight' && this.fast ? 4 : 1; this.lookout -= dt;
     if (this.state === 'inside') { o.field.update(dt, you); return; }
     if (this.rush) { this.rush.t += dt; for (let k = 0; k < 5; k++) o.field.update(dt * 5, you); o.update(0, you, this.view.camera); for (const g of o.field.groups) g.held = 0; } else for (let k = 0; k < quick; k++) { if (k < quick - 1) o.field.update(dt, you); else o.update(dt, you, this.view.camera); }
-    const ran = o.field.ran; if (ran) { o.field.ran = null; const s = words.RAN(ran.look.name); this.sound.crunch(5, { x: ran.x, z: ran.z }, 'ground', false); this.hud.toast(s.title, s.body); this.toastUntil = this.now + 4; }
+    const ran = o.field.ran; if (ran) { o.field.ran = null; const s = ran.group.phase === 'heckle' ? SAYS(ran.look.name, 'club') : words.RAN(ran.look.name); this.sound.crunch(5, { x: ran.x, z: ran.z }, 'ground', false); this.hud.toast(s.title, s.body); this.toastUntil = this.now + 4; }
     if (this.lookout > 0) return; this.lookout = 0.4; this.lookAhead();
   }
   private lookout = 0;
@@ -1175,7 +1186,7 @@ export class Game {
     const hit = field.meet(was, b.pos, b.vel);
     if (hit && this.party) { this.found(hit); return; }
     if (field.close && !this.floored) { const s = words.CLOSE(field.close.look.name); field.close = null; if (!hit) { this.hud.toast(s.title, s.body, true); } }
-    if (!hit) return; const v = Math.hypot(b.vel.x, b.vel.z) || 1, n = { x: -b.vel.x / v, y: 0.15, z: -b.vel.z / v }, { who } = hit, s = (hit.hard ? words.HIT : words.BONK)(who.look.name);
+    if (!hit) return; const v = Math.hypot(b.vel.x, b.vel.z) || 1, n = { x: -b.vel.x / v, y: 0.15, z: -b.vel.z / v }, { who } = hit, s = who.group.phase === 'heckle' ? SAYS(who.look.name, 'ball') : (hit.hard ? words.HIT : words.BONK)(who.look.name);
     b.pos.x = hit.x + n.x * 0.05; b.pos.y = hit.y; b.pos.z = hit.z + n.z * 0.05; b.ricochet(n, 0.02, 0.12); this.sound.smack(hit.speed, { x: hit.x, z: hit.z });
     if (this.floored) return; this.hud.toast(s.title, s.body, true); if (!hit.hard) return;
     // From the player's side, with nobody else in the way.
@@ -1205,6 +1216,11 @@ export class Game {
       case 'hey': s.shout(p.group.mood < 0.35 ? 1 : 0, p, voice); break;
       case 'fore': { s.fore(p, voice); const w = words.FORE(p.group.mood < 0.35); this.hud.toast(w.title, w.body); if (this.state === 'walk') this.toastUntil = this.now + 4.5; else this.restAt = this.now + 4.5; break; }
       case 'struck': this.takeOne(n); break;
+      case 'yell': {
+        // Never over the swing, a result or anything else still being read.
+        if (this.hud.modalOpen || this.rush || this.state === 'swing' || this.state === 'strike' || this.state === 'rest' || this.state === 'dead' || this.now < Math.max(this.restAt, this.toastUntil)) break;
+        const w = SAYS(p.look.name, n.cue); s.shout(2, p, 1.12); this.hud.toast(w.title, w.body); this.linger(4); break;
+      }
     }
   }
   /** A ball has found the player. In the cart it is only noisy. */
@@ -1432,7 +1448,7 @@ export class Game {
       // The club travels from right to left.
       const vx = (fx * 0.75 + fz * 0.65) * 12, vz = (fz * 0.75 - fx * 0.65) * 12, seat = this.party?.seatOf(who) ?? null; this.sound.smack(26, who); this.sound.ow(who, who.look.woman ? 1.3 : 0.95);
       if (seat !== null) this.party!.hurt(seat, 'club', vx, vz, 12); else field.clout(who, vx, vz);
-      const s = seat !== null ? words.FRIEND('club', who.look.name) : words.CLOUTED(who.look.name); this.hud.toast(s.title, s.body, true); this.toastUntil = this.now + 3.5; return;
+      const s = seat !== null ? words.FRIEND('club', who.look.name) : who.group.phase === 'heckle' ? SAYS(who.look.name, 'club') : words.CLOUTED(who.look.name); this.hud.toast(s.title, s.body, true); this.toastUntil = this.now + 3.5; return;
     }
     const fan = this.live?.near({ x: e.at.x + fx * 0.9, z: e.at.z + fz * 0.9 }, 0.8).find((f) => f.how !== 'seat'); if (fan) { this.sound.smack(26, fan); this.show!.knock(fan, (fx * 0.75 + fz * 0.65) * 12, (fz * 0.75 - fx * 0.65) * 12); this.conduct(fan, words.CLOUTED(this.show!.nameOf(fan))); return; }
     const van = this.drinks.all.map((s) => ({ s, person: s.at.out && Math.hypot(s.stand.x - e.at.x - fx, s.stand.z - e.at.z - fz) < 0.95, cart: s.covers({ x: e.at.x + fx * 1.15, z: e.at.z + fz * 1.15 }, 0.35) })).find((q) => q.person || q.cart); if (van) { this.spite(van.s, van.person, 26, false); return; }
@@ -1797,7 +1813,7 @@ export class Game {
   get debug() {
     return {
       fare: this.fare, drinks: this.drinks, call: () => this.callCart(), visit: this.visit, staff: this.staff, room: this.room, goTo: (i: number) => this.goTo(this.course.bars[i]), take: () => this.take(),
-      explorer: this.explorer, options: this.options,
+      explorer: this.explorer, options: this.options, heckle: () => this.heckle(), others: this.others,
       state: this.state, strokes: this.strokes, ball: { ...this.ball.pos, mode: this.ball.mode }, lie: this.lie, decision: this.decision, wind: this.cond, distance: this.distance,
       decide: (c: Partial<Decision>) => this.decide(c), stepUp: () => this.stepUp(), swing: (r: SwingResult) => { this.pad.stop(); this.swing(r); }, target: () => this.meterTarget(), pattern: this.pattern,
       place: (x: number, z: number) => { this.ball.place(x, z); this.lie = judgeLie(this.course.surface(x, z), 0, () => 0.6); this.startPlan(true); this.rig.cut(); this.golfer.cut(); },
