@@ -103,7 +103,7 @@ Every clubhouse has a door you can walk through, and the courses with a halfway 
 - **The cooler** in the cart holds eight things, opened with the food button at the top of the screen or `B`. It is lost with a sunk or wrecked cart.
 - **Sharing.** `src/game/fare.ts` keeps all of it: `state` is plain data and is saved with the round, `tipsy` is how drunk somebody looks from 0 to 1, and `Sip.id` is what they have in hand. The clock never stops for a menu.
 
-Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge, and the university names the Lobo Grill at UNM Championship. The city says Ladera's clubhouse has a cantina with a patio, and LaFortune names its LaFortune Grill. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
+Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge, and the university names the Lobo Grill at UNM Championship. The city says Ladera's clubhouse has a cantina with a patio, LaFortune names its LaFortune Grill, and listings say South Lakes has a restaurant. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
 
 ### The drinks cart
 
@@ -123,7 +123,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso | A few dozen people, one small stand | A local sports channel |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso, South Lakes | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
@@ -288,6 +288,13 @@ What a links adds, on any course whose `look` asks for it:
 
 
 The other seven St Andrews Links courses share surveyed Scottish terrain, real golf outlines, mapped tees, estate and coastal scenery, practice grounds and clubhouses. The full eight-course resort includes Craigtoun, added in 2026. See [St Andrews resort course notes](tools/courses/st-andrews-resort.md) for sources, reproduction, and limitations.
+
+### South Lakes
+
+- **Measured:** ground and trees from the USGS survey of winter 2016 to 2017; greens, fairways, tees, bunkers, ponds, paths and buildings from OpenStreetMap. The map lacks three greens, traced from the survey's picture of the ground.
+- **From the scorecard (TheGrint, GolfLink and GolfPass agree):** pars, yardages and stroke indexes.
+- **Deduced:** which hole is which. No course map was found and the map numbers no holes. The order was worked out from the card: the four short greens are the par 3s, each green leads to the next tees, and every hole then measures within 17 yards of the card.
+- **Guessed:** the chipping green, the teeing grounds the map lacks, the range's flags, lines of play, pins, bunker depth, green speed, the clubhouse's colours and windows, and tree species.
 
 ### The Canyons at Blackjack Ridge
 
