@@ -334,6 +334,19 @@ The nine par threes at Scottsdale National: 2020 USGS 1 m survey and lidar, a da
 
 The Tripp Davis-renovated Texas Hill Country resort course: eighteen holes, surveyed oak/juniper canopies, the resort grounds, spring-fed hazards and the actual practice facilities. Bare-earth terrain and individual ground-height corrections are from USGS 3DEP Texas Hurricane B2 (2018–19), supplemented by public NAIP and OpenStreetMap. Routing and tees were checked against the June 2025 official card and the club's map. See [course notes](tools/courses/tapatio-springs.md) for measured versus estimated details.
 
+## International courses
+
+Six additional 18-hole courses use measured elevation and mapped playing surfaces. The course-specific source notes distinguish surveyed terrain, actual course routing and landmarks from inferred details, approximate tee yardages and the game's fictional event and clubhouse menus.
+
+- [Lofoten Links](tools/courses/lofoten-links.md): Norwegian coastal links and the surveyed mountain horizon.
+- [Cape Kidnappers](tools/courses/cape-kidnappers.md): New Zealand's dramatic coastal ridges, ravines and bridges.
+- [Kawana Fuji Course](tools/courses/kawana-fuji.md): Japanese coastal woodland, the lighthouse and terrain-derived Mount Fuji skyline.
+- [Crans-sur-Sierre](tools/courses/crans-sur-sierre.md): the playable 2026 Ballesteros tournament layout and surveyed Alpine peaks.
+- [Sunningdale Old](tools/courses/sunningdale-old.md): measured English heathland, pines, heather, clubhouse and the halfway hut.
+- [Westman Islands](tools/courses/westman-islands.md): Iceland's basalt coastline, volcanic hills and the island's extraordinary golf setting.
+
+All six keep the existing physics, course selection and renderer choice. New course landmarks use materials supported by both renderers. Remote links with no mapped town do not generate imaginary trees from an empty town list.
+
 ## Credits
 
 Elevation and lidar: USGS 3DEP; for St Andrews, © Crown copyright Scottish Government and Fugro (2021), Open Government Licence v3.0. Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Swing: MultiSenseGolf, Harvard Dataverse, doi:10.7910/DVN/LCCLLW (CC0). Sky, leaves, stone, sand and dry grass: Poly Haven (CC0). Audio: the project owner’s filmed club strikes plus recorded Foley and field recordings from Freesound (CC0 and CC BY), OpenRCT2 (CC BY 4.0), TDC FOOTSTEPS (CC0), public-domain U.S. wildlife audio, and other credited sources. Full attribution and adaptation notes: [audio recording sources and licenses](public/assets/sounds-CREDITS.txt). The earlier synthesized Wyzowl kit sounds are no longer used. Ball collectors: recordings by Gammelsmurfen778, qubodup, pickanothername, soundofsong, FartMuffin and Sadiquecat (all CC0; links in `tools/recordings/collector/SOURCES.md`). Cart crashes: golf bag by Aaron Port (Cornwallis89), and recordings by Pól, qubodup, egomassive, F3ather, unfa, loganzsound, craigsmith, Wigglesworth, Rvgerxini and rubberduck (all CC0; sources in `public/assets/sounds-CREDITS.txt`). Club strikes: recorded by the game's owner. Robin: National Park Service. Red-winged blackbird: U.S. Fish and Wildlife Service (both public domain). Font: Archivo (OFL).
