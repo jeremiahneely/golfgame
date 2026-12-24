@@ -51,6 +51,9 @@ const HOUSES: Record<string, House> = {
     { kind: 'window', name: 'Halfway Hut', at: [-295.9, 693.1], toward: [-296.8, 727.4], menu: { bratwurst: 6, club: 7, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6 } },
   ] },
   'cape-kidnappers': { currency: 'NZ$', decor: { wall: '#e6e1d6', panel: '#8f7d65', wood: '#554335', floor: '#706352', seat: '#44534b', awning: '#394b4b', beams: true }, bars: [{ kind: 'room', name: 'Cape Kidnappers Clubhouse', at: [1026.05, 1466.64], toward: [1048, 1422], menu: { club: 22, burger: 26, soup: 15, crisps: 4, water: 4, coffee: 6, tea: 5, beer: 12, wine: 16 } }] },
+  'arroyo-del-oso': { currency: '$', decor: DESERT, bars: [
+    { kind: 'room', name: 'Clubhouse', at: [92, 367], toward: [50, 350], menu: { burger: 12, burrito: 8, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },
+  ] },
   dam9: { currency: '$', decor: DESERT, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-411, -342], toward: [-400, -262], menu: { burger: 12, burrito: 8, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },
   ] },
