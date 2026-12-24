@@ -11,7 +11,7 @@ export interface Graphics {
   /** `auto` lowers the size of the drawn picture when frames run slow. */
   sharp: Sharp;
   meter: boolean;
-  /** Which renderer draws the course from the next one loaded. WebGPU is asked for by choice, and falls back to WebGL where it cannot run. */
+  /** Which renderer draws the course from the next one loaded. WebGPU falls back to WebGL where it cannot run. */
   renderer: Backend;
 }
 
@@ -74,16 +74,19 @@ export function resolve(g: Graphics, auto: Quality): Settings {
   return phone ? { ...s, ...PHONE[p.shadows], card: Math.min(s.card, p.trees === 'low' ? 256 : 352), mirror: s.mirror * 0.66 | 0, grass: s.grass * 0.75 } : s;
 }
 
-const KEY = 'veeter-graphics';
+/** Marks what was saved since WebGPU became the default. */
+const KEY = 'veeter-graphics', SINCE = 2;
 export function loadGraphics(): Graphics {
-  const g: Graphics = { preset: 'auto', parts: every('high'), sharp: 'auto', meter: false, renderer: 'webgl' };
+  const g: Graphics = { preset: 'auto', parts: every('high'), sharp: 'auto', meter: false, renderer: 'webgpu' };
   try {
-    const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Graphics>;
+    const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Graphics> & { since?: number };
     if (s.preset && ['auto', 'custom', ...QUALITIES].includes(s.preset)) g.preset = s.preset;
     if (s.sharp && ['auto', 'soft', 'normal', 'sharp'].includes(s.sharp)) g.sharp = s.sharp;
     for (const p of PARTS) if (s.parts && QUALITIES.includes(s.parts[p])) g.parts[p] = s.parts[p];
-    g.meter = s.meter === true; if (s.renderer === 'webgpu') g.renderer = 'webgpu';
+    g.meter = s.meter === true; 
+    // Saves from before WebGPU was the default hold `webgl` whether or not anybody chose it.
+    if (s.renderer === 'webgl' && s.since === SINCE) g.renderer = 'webgl';
   } catch { /* private windows, or an older save */ }
   return g;
 }
-export function saveGraphics(g: Graphics): void { try { localStorage.setItem(KEY, JSON.stringify(g)); } catch { /* private windows */ } }
+export function saveGraphics(g: Graphics): void { try { localStorage.setItem(KEY, JSON.stringify({ ...g, since: SINCE })); } catch { /* private windows */ } }

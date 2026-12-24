@@ -11,7 +11,7 @@ import { Others } from './people/others';
 import { CLUBS } from './physics/shot';
 import { loadCourse, loadShared, type Shared } from './render/assets';
 import { QUALITIES, levels, resolve, saveGraphics } from './render/graphics';
-import { Unfit, giveUp, givenUp, openView, wanted } from './render/backend';
+import { Unfit, asksSoFar, giveUp, givenUp, hindrance, openView, wanted } from './render/backend';
 import { Sharpness } from './render/sharpness';
 
 export { loadSounds } from './render/assets';
@@ -21,13 +21,13 @@ export { loadSounds } from './render/assets';
 const query = new URLSearchParams(location.search);
 const paint = () => new Promise((r) => setTimeout(r, 30));
 const meter = document.createElement('div'); meter.id = 'meter'; meter.hidden = true; document.body.append(meter);
-/** Says that WebGPU was asked for and is not what is drawing, and why. A tap puts it away. */
+/** Says that WebGPU went wrong and is not what is drawing, and why. A device that never had it only says so in Settings. A tap puts it away. */
 const notice = document.createElement('button'); notice.id = 'notice'; notice.type = 'button'; notice.hidden = true; notice.onclick = () => { notice.hidden = true; }; document.body.append(notice);
 let told = '';
 function tell(why?: string): void { if (!why || why === told) return; told = why; notice.textContent = `Drawing with WebGL. ${why}`; notice.hidden = false; }
 let shared: Promise<Shared> | null = null, heard = (_: number): void => {};
 /** The course in memory. It stays there behind the menus, so another round on it starts at once. */
-let open: { id: string; asked: Backend; begin(start: Start): void; pause(): void; close(): void } | null = null;
+let open: { id: string; asked: Backend; asks: number; begin(start: Start): void; pause(): void; close(): void } | null = null;
 
 /** Fetches what every course needs, ahead of time. */
 export function prepare(): Promise<Shared> {
@@ -38,7 +38,7 @@ export function pause(): void { open?.pause(); }
 
 /** Loads a course unless it is already in memory, and starts play on it. */
 export async function play(id: string, start: Start, shell: Omit<Shell, 'signal'>, sound: Sound, progress: (f: number) => void): Promise<void> {
-  if (open?.id !== id || open.asked !== wanted(shell.display.graphics)) { open?.close(); open = null; await paint();
+  if (open?.id !== id || open.asked !== wanted(shell.display.graphics) || open.asks !== asksSoFar()) { open?.close(); open = null; await paint();
     // A device that cannot carry the WebGPU picture says so before play starts, and the course opens once more with WebGL.
     try { open = await load(id, shell, sound, progress); } catch (e) { if (!(e instanceof Unfit)) throw e; giveUp(e.message); await paint(); open = await load(id, shell, sound, progress); }
   }
@@ -47,7 +47,7 @@ export async function play(id: string, start: Start, shell: Omit<Shell, 'signal'
 
 async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, progress: (f: number) => void): Promise<NonNullable<typeof open>> {
   const began = performance.now(), stages: string[] = [], stage = (name: string) => { stages.push(`${name} ${((performance.now() - began) / 1000).toFixed(1)} s`); };
-  const { display } = shell, { graphics } = display, share = wanted(graphics) === 'webgpu' && !givenUp() ? 0.5 : 0.96;
+  const { display } = shell, { graphics } = display, asks = asksSoFar(), share = wanted(graphics) === 'webgpu' && !(await hindrance()) ? 0.5 : 0.96;
   const parts = [0, 0], show = (i: number) => (f: number) => { parts[i] = Math.max(parts[i], f); progress((parts[0] * 0.6 + parts[1] * 0.4) * share * 0.84); };
   heard = show(0); if (shared) void shared.then(() => heard(1), () => {});
   const [base, own] = await Promise.all([prepare(), loadCourse(id, show(1))]), assets = { ...base, ...own, tex: { ...base.tex, sky: own.sky ?? base.tex.sky } };
@@ -55,7 +55,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const course = new Course(assets.course);
   progress(share * 0.92); await paint();
 
-  const asked = wanted(graphics), { view, canvas, why } = await openView(asked, course, assets, resolve(graphics, display.auto)); display.drawn = { backend: view.backend, why };
+  const asked = wanted(graphics), { view, canvas, why, news } = await openView(asked, course, assets, resolve(graphics, display.auto)); display.drawn = { backend: view.backend, why };
   for (const o of await scenery(id, course)) { view.scene.add(o); if (typeof o.userData.painted === 'number') view.painted = o.userData.painted; }
   // Building shaders is most of the wait with WebGPU, and next to none of it with WebGL. The bar is shared out to match.
   stage('course built'); progress(share); await paint();
@@ -115,9 +115,9 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   };
   const manual = query.has('manual'); if (manual) Object.assign(window, { golf: { game, view, course, tick } });
   return {
-    id, asked,
+    id, asked, asks,
     begin: (start) => {
-      game.begin(start); tell(why); resize(); meter.hidden = !graphics.meter; tick(0.016);
+      game.begin(start); tell(news || query.get('renderer') === 'webgpu' ? why : undefined); resize(); meter.hidden = !graphics.meter; tick(0.016);
       if (!running) { running = true; last = performance.now(); if (!manual) next = requestAnimationFrame(loop); if (query.has('bench') && view.trials) setTimeout(() => { if (running) void measure(); }, 9000); }
     },
     pause: () => { running = false; cancelAnimationFrame(next); meter.hidden = true; sound.engine(null); sound.pause(); },

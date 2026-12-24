@@ -17,7 +17,19 @@ export class Unfit extends Error {}
 let gaveUp: string | null = null;
 /** Whether WebGPU has been given up on this visit. */
 export const givenUp = (): boolean => gaveUp !== null;
-export function giveUp(why: string): void { gaveUp = why; console.warn(`WebGL takes over. ${why}`); }
+export function giveUp(why: string): void { gaveUp = why; remember(why); console.warn(`WebGL takes over. ${why}`); }
+
+const KEY = 'veeter-webgpu-failed', DAY = 864e5;
+/** Keeps a failure for a day, so that a device which cannot carry WebGPU does not go through a long load and a restart on every visit. */
+function remember(why: string): void { try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), why })); } catch { /* private windows */ } }
+function remembered(): string | null {
+  try { const { at, why } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as { at?: number; why?: string }; return at && why && Date.now() - at < DAY ? `WebGPU failed here within the last day. ${why} Choose WebGPU again to give it another try.` : null; } catch { return null; }
+}
+/** How often the player has asked for WebGPU afresh, so that a course opened without it is not kept. */
+let asks = 0;
+export const asksSoFar = (): number => asks;
+/** The player wants WebGPU, whatever happened before. */
+export function tryAgain(): void { asks++; gaveUp = null; losses = 0; try { localStorage.removeItem(KEY); } catch { /* private windows */ } }
 
 /** Losing the graphics device this often in one visit means it cannot carry WebGPU. */
 const TRIES = 2;
@@ -37,24 +49,29 @@ export async function obstacle(gpu: Pick<GPU, 'requestAdapter'> | undefined = na
   return null;
 }
 
+/** The same, and whether WebGPU let this device down lately. An address that names WebGPU overrides that. */
+export async function hindrance(): Promise<string | null> {
+  return (await obstacle()) ?? (new URLSearchParams(globalThis.location?.search).get('renderer') === 'webgpu' ? null : remembered());
+}
+
 /** A canvas can only ever hold one kind of context, so each attempt gets a fresh one. */
 function freshCanvas(): HTMLCanvasElement { const old = document.getElementById('view')!, canvas = document.createElement('canvas'); canvas.id = 'view'; old.replaceWith(canvas); return canvas; }
 
-/** Opens the course with the renderer asked for. Where WebGPU cannot run it opens with WebGL instead, and says why. */
-export async function openView(asked: Backend, course: Course, assets: Assets, settings: Settings): Promise<{ view: View; canvas: HTMLCanvasElement; why?: string }> {
-  let why: string | undefined;
+/** Opens the course with the renderer asked for. Where WebGPU cannot run it opens with WebGL instead, and says why. `news` is true when something went wrong just now, not when this device simply has no WebGPU. */
+export async function openView(asked: Backend, course: Course, assets: Assets, settings: Settings): Promise<{ view: View; canvas: HTMLCanvasElement; why?: string; news?: boolean }> {
+  let why: string | undefined, news = gaveUp !== null || losses > 0;
   if (asked === 'webgpu') {
-    why = (await obstacle()) ?? undefined;
+    why = (await hindrance()) ?? undefined;
     if (!why) {
       const canvas = freshCanvas();
       try {
         engine.gpu = true; const { GpuWorldView } = await import('./gpu/world'), view = await GpuWorldView.open(canvas, course, assets, settings);
         const since = performance.now(); view.lost = (what) => { losses++; if (performance.now() - since < SOON) giveUp(what); canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true })); };
         return { view, canvas };
-      } catch (e) { console.warn('WebGPU could not start, so WebGL draws instead.', e); why = `WebGPU could not start (${e instanceof Error ? e.message : 'unknown reason'}).`; }
+      } catch (e) { console.warn('WebGPU could not start, so WebGL draws instead.', e); why = `WebGPU could not start (${e instanceof Error ? e.message : 'unknown reason'}).`; news = true; remember(why); }
     } else console.info(`WebGL draws instead of WebGPU. ${why}`);
   }
   engine.gpu = false;
   const canvas = freshCanvas(), { WorldView } = await import('./world');
-  return { view: new WorldView(canvas, course, assets, settings), canvas, why };
+  return { view: new WorldView(canvas, course, assets, settings), canvas, why, news };
 }
