@@ -178,6 +178,10 @@ const HOUSES: Record<string, House> = {
   // The menu and prices are guesses. The house stands east of the range, stone under a metal roof.
   'canyon-springs': { currency: '$', decor: { ...PRAIRIE, wall: '#d8ccb0', seat: '#5a2f20', awning: '#5a2f20' }, bars: [
     { kind: 'room', name: 'Clubhouse grill', at: [780, 221], toward: [752, 228], menu: { burger: 13, club: 12, barbecue: 14, hotdog: 6, crisps: 2, water: 2, sports: 4, coffee: 3, beer: 6, seltzer: 7, transfusion: 10 } },
+    ] },
+  // The restaurant's name is from the local paper; its menu and prices here are guesses.
+  'carroll-national': { currency: '$', decor: { ...PRAIRIE, seat: '#7a1f24', awning: '#7a1f24' }, bars: [
+    { kind: 'room', name: 'Mac & Rita’s', at: [373, -392], toward: [340, -390], menu: { burger: 11, club: 10, bratwurst: 6, hotdog: 4, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 4, seltzer: 6, transfusion: 9 } },
   ] },
   // The course has a restaurant; its menu and prices here are guesses.
   'south-lakes': { currency: '$', decor: { ...PRAIRIE, seat: '#2f4a3a', awning: '#2f4a3a' }, bars: [

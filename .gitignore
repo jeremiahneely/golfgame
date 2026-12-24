@@ -3,3 +3,9 @@ dist
 *.log
 __pycache__/
 .wrangler
+
+# Local environment credentials (never commit)
+.env*
+.dev.vars*
+!.env.example
+!.dev.vars.example

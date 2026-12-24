@@ -35,6 +35,8 @@ COURSE = dict(
     # The tournament practice ground of 2010, which the map outlines in full.
     practice=dict(range=dict(tee=(243, -512), toward=(75, -643), width=60, greens=[(196, -541), (134, -567), (102, -619), (148, -633)]), putting=[(210, -455)], chipping=[(162, -490), (111, -518)]),
     teeNames=['Masters', 'Members'], stimp=12.5,
+    # The survey (2018) is older than the back tees on 11, 13 and 15, so their pads are still slope in it. Tees stay where mapped.
+    level_tees=True, tee_slide=0,
     species=[['loblolly-a', 'loblolly-b'], ['loblolly-c'], ['magnolia'], ['hardwood-a', 'hardwood-b'], ['live-oak'], ['dogwood'], ['azalea-pink'], ['azalea-magenta'], ['azalea-white']],
     treeSets=['trees-georgia'],
     look=dict(region='woods', sand='#f4f1ea', native=False, reeds=False, flag='#f2c81a', stick='#f0cf3a', stillWater=True, farTrees=['loblolly-a', 'loblolly-b', 'hardwood-a', 'loblolly-c']),
