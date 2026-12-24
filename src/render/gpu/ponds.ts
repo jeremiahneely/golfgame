@@ -49,9 +49,10 @@ export class GpuPonds {
   resize(size: number): void { this.size = size; this.age = 99; this.seen.elements[0] = 9; }
   splash(x: number, z: number, time: number): void { this.ring.value.set(x, z, time, 1); }
 
+  off = false;
   /** Draws the mirrored scene if a pond is in view. Things on layer 1 are left out. */
   update(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, time: number, wind: { windX: number; windZ: number }, skip: boolean): void {
-    this.time.value = time; this.wind.value.set(wind.windX, wind.windZ); if (skip || !this.meshes.length) return;
+    this.time.value = time; this.wind.value.set(wind.windX, wind.windZ); if (skip || this.off || !this.meshes.length) return;
     const still = this.seen.equals(camera.matrixWorld); if (still && ++this.age < 5) return;
     this.frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); let near = 260;
     for (const w of this.meshes) { if (!this.frustum.intersectsObject(w)) continue; const s = w.geometry.boundingSphere!, d = Math.hypot(s.center.x - camera.position.x, s.center.z - camera.position.z) - s.radius; if (d < near) { near = d; this.level = w.position.y; } }
