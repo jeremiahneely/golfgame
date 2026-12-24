@@ -12,6 +12,7 @@ import { PLAYERS, playerBy } from '../physics/player';
 import { Link, REASONS, lastRoom, openRoom, type Why } from '../net/link';
 import { CODE, NAME, SEATS, standing, tidyCode, tidyName, type View } from '../net/protocol';
 import { CREW_COLOURS } from '../people/look';
+import { leaderboard } from './board';
 import { courseMap, practiceMap } from './courseMap';
 import type { AreaInfo, CourseInfo, MenuData } from './data';
 import { Globe } from './globe';
@@ -290,7 +291,11 @@ export class Menu {
     return [this.header('Golfer'), box('split', list, about), box('foot', buttons([{ label: 'Done', go: true, act: () => this.back() }]))];
   }
 
+  /** The player's own bests, or the board everybody is on. */
+  private recordsTab: 'mine' | 'board' = 'mine';
   private records(): Node[] {
+    const tabs = segment<Menu['recordsTab']>('Records', [['mine', 'Your records'], ['board', 'Leaderboard']], this.recordsTab, (v) => { this.recordsTab = v; this.open('records'); }); tabs.classList.add('tabs');
+    if (this.recordsTab === 'board') return [this.header('Records', tabs), leaderboard(DATA, (name) => { this.shell.options.name = name; saveOptions(this.shell.options); })];
     const { bests } = this.shell.options, list = box('records');
     for (const c of CARDS) {
       const d = DATA.courses[c.id], r = this.saved(c), rows = Object.entries(bests).map(([k, over]) => ({ k: k.split('|'), over })).filter((x) => x.k[0] === c.id && x.k.length > 2).sort((a, b) => a.over - b.over);
@@ -304,7 +309,7 @@ export class Menu {
       list.append(box('course-record', thumb(c.id), side));
     }
     if (!list.childElementCount) list.append(box('empty', el('h2', 'No rounds yet'), el('p', 'Finish a round and your best score for that course, golfer and set of tees is kept here.'), buttons([{ label: 'Play a round', go: true, act: () => this.choose('round') }])));
-    return [this.header('Records'), list];
+    return [this.header('Records', tabs), list];
   }
 
   private settings(): Node[] {

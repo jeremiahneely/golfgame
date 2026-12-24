@@ -32,10 +32,12 @@ import { Link, REASONS } from '../net/link';
 import { DEATH, pickedUp, standing, type Blow, type Member } from '../net/protocol';
 import * as words from '../people/words';
 import { grumble, mood, uproar } from './operators';
-import { DRILLS, record, saveOptions, type Options } from './options';
+import { DRILLS, record, saveOptions, type Options, type Help } from './options';
 import { Party, cartMove, colourOf, shade, teeSpots, SHEET, type Doing } from './party';
 import { Practice } from './practice';
 import { holesOf, overPar, saveRound, scorecard, type Round } from './round';
+import { finishSlip } from './finish';
+import { HELP_NAMES } from '../net/board';
 import { settingsPages } from './settings';
 import { voicePanel } from './voicePanel';
 import { box, buttons, el, segment, type Choice } from '../menu/parts';
@@ -193,6 +195,24 @@ export class Game {
 
   /** True while the menus are up and the keys belong to them. */
   private away = true;
+  /** The round whose card the player is on, not a warm-up or a game of mini golf. */
+  private get playing18(): Round | null { return this.practice || this.mini ? null : this.round; }
+  /** How much the caddie says: what the round was started with, once a shot has been played. */
+  private get help(): Help { return this.playing18?.help ?? this.options.help; }
+  /** Fixes the caddie's help for the rest of the round. With friends it is also kept for coming back to the room. */
+  private lockHelp(): void {
+    const r = this.playing18; if (!r || r.help) return; r.help = this.options.help;
+    if (this.party) try { localStorage.setItem(LOCKED, JSON.stringify({ room: `${this.party.link.code} ${this.party.round}`, help: r.help })); } catch { /* private windows */ }
+  }
+  /** What goes on the leaderboard for a card with every hole filled in. */
+  private slipFor(r: Round, scores: readonly number[], id: string, counts = true, name?: string): HTMLElement {
+    const c = this.course, holes = holesOf(c.holes, r.part), pars = holes.map((h) => h.par);
+    return finishSlip({ card: { id, name: name ?? this.options.name, course: c.data.id, part: r.part, holes: holes.length, tee: r.tee, day: r.day, golfer: r.player, help: r.help ?? this.options.help, strokes: scores.reduce((a, b) => a + b, 0), par: pars.reduce((a, b) => a + b, 0), spent: this.fare.state.tab, money: houseOf(c.data.id)?.currency ?? '$', at: Date.now() },
+      course: c.data.name, scores, pars, counts, named: (n) => { this.options.name = n; saveOptions(this.options); } });
+  }
+  /** The same slip for as long as the group's card is on screen, which is redrawn as friends finish. */
+  private slip: { id: string; node: HTMLElement } | null = null;
+
   /** What would bring play back to the tee of this hole. */
   get start(): Start { if (this.party) return this.party.link; if (this.show && this.state !== 'dead') return this.show.tour; if (this.state === 'dead') return this.after; if (this.outside) return this.outside.start; if (this.practice) { this.options.area = this.practice.kind; return this.waiting ?? 'practice'; } return this.round ? (this.round.scores.length < this.round.pins.length ? this.round : 'round') : 'hole'; }
   /** Starts play from the menus. */
@@ -250,23 +270,24 @@ export class Game {
       saveTour(c.data.id, t); content.push(el('p', `You made ${strokes}. ${and(made)}. Nobody has won it yet, so you go back to the ${nth(hole.number)} tee.`), buttons([leave, { label: 'Play it again', go: true, act: () => again(t) }])); this.hud.dialog(content); return;
     }
     r.scores.push(strokes); const left = r.scores.length < c.holes.length; content.push(el('p', `${strokes} ${strokes === 1 ? 'stroke' : 'strokes'}.`), ...this.recover(left));
+    const slip = left ? [] : [this.slipFor(r, r.scores, crypto.randomUUID())];
     if (left) {
       const was = s.place; s.post(); saveTour(c.data.id, t); const me = s.place, tee = this.holeAt(r).tee(r.tee), stop = this.closest(r.scores.length === 9 ? 600 : 130, this.ball.pos, tee), moved = was.place - me.place;
       content.push(el('p', `${s.summary}${moved > 0 ? ` Up ${moved}.` : moved < 0 ? ` Down ${-moved}.` : ''}`, 'standing'), s.table(5), this.card(r), this.shots());
       content.push(buttons([leave, ...(stop ? [{ label: `Eat at ${called(stop.bar)}`, act: () => this.nextHole(stop.bar) }] : []), { label: `On to the ${nth(this.holeAt(r).number)}`, go: true, act: () => this.nextHole() }])); this.hud.dialog(content); return;
     }
     const day = t.day, o = endDay(t, s.field, e), me = o.place, stands = `You are ${me.tied ? 'tied for' : ''} ${nth(me.place)}, on ${against(me.total)}.`.replace('  ', ' '); this.keepBest(r);
-    if (o.what === 'won' || o.what === 'over') { this.crowned(o.what === 'won', { place: me.place, winner: o.winner, rows: o.rows, detail: `You finished on ${against(me.total)}${o.what === 'over' ? `, ${me.tied ? 'tied for ' : ''}${nth(me.place)}` : ''}.` }); return; }
-    if (o.what === 'cut') { saveTour(c.data.id, null); this.count(false, me.place); this.hud.dialog([el('h1', 'Missed the cut'), el('p', `The cut fell at ${against(o.line!)}, and you are on ${against(me.total)}. Your week ends here.`), s.table(10, o.line, o.rows), this.card(r), buttons([{ label: 'Leave', act: () => this.quit() }, { label: 'Enter again', go: true, act: () => again(s.again(fate())) }])]).classList.add('wide'); return; }
+    if (o.what === 'won' || o.what === 'over') { this.crowned(o.what === 'won', { place: me.place, winner: o.winner, rows: o.rows, detail: `You finished on ${against(me.total)}${o.what === 'over' ? `, ${me.tied ? 'tied for ' : ''}${nth(me.place)}` : ''}.` }, slip); return; }
+    if (o.what === 'cut') { saveTour(c.data.id, null); this.count(false, me.place); this.hud.dialog([el('h1', 'Missed the cut'), el('p', `The cut fell at ${against(o.line!)}, and you are on ${against(me.total)}. Your week ends here.`), s.table(10, o.line, o.rows), this.card(r), ...slip, buttons([{ label: 'Leave', act: () => this.quit() }, { label: 'Enter again', go: true, act: () => again(s.again(fate())) }])]).classList.add('wide'); return; }
     saveTour(c.data.id, t);
-    if (o.what === 'playoff') { this.hud.dialog([el('h1', 'Playoff'), el('p', `You are level with ${and(o.rows.filter((q) => q.place === 1 && !q.you).map((q) => q.name))}. Sudden death: the ${nth(hole.number)} again, until somebody wins it.`), s.table(8, null, o.rows), buttons([leave, { label: `Back to the ${nth(hole.number)} tee`, go: true, act: () => again(t) }])]).classList.add('wide'); return; }
-    this.hud.dialog([el('h1', `Round ${day + 1} is in`), el('p', `${stands}${o.line !== undefined ? ` You made the cut, which fell at ${against(o.line)}.` : ''}`), s.table(10, o.line ?? null, o.rows), this.card(r), buttons([leave, { label: t.day === e.rounds - 1 ? 'On to the final round' : `On to round ${t.day + 1}`, go: true, act: () => again(t) }])]).classList.add('wide');
+    if (o.what === 'playoff') { this.hud.dialog([el('h1', 'Playoff'), el('p', `You are level with ${and(o.rows.filter((q) => q.place === 1 && !q.you).map((q) => q.name))}. Sudden death: the ${nth(hole.number)} again, until somebody wins it.`), s.table(8, null, o.rows), ...slip, buttons([leave, { label: `Back to the ${nth(hole.number)} tee`, go: true, act: () => again(t) }])]).classList.add('wide'); return; }
+    this.hud.dialog([el('h1', `Round ${day + 1} is in`), el('p', `${stands}${o.line !== undefined ? ` You made the cut, which fell at ${against(o.line)}.` : ''}`), s.table(10, o.line ?? null, o.rows), this.card(r), ...slip, buttons([leave, { label: t.day === e.rounds - 1 ? 'On to the final round' : `On to round ${t.day + 1}`, go: true, act: () => again(t) }])]).classList.add('wide');
   }
   /** The end of a tournament, one way or the other. */
-  private crowned(won: boolean, o: { place: number; winner: string; rows: Outcome['rows']; detail: string }): void {
+  private crowned(won: boolean, o: { place: number; winner: string; rows: Outcome['rows']; detail: string }, slip: Node[] = []): void {
     const s = this.show!, e = s.event, r = this.round!; saveTour(this.course.data.id, null); this.count(won, o.place); if (won) { this.sound.applause(1, 1); this.others.gallery.applaud(1, 0.7, 14); }
     const cup = box('cup'); cup.innerHTML = CUP; cup.style.setProperty('--mark', e.mark);
-    this.hud.dialog([...(won ? [cup] : []), el('h1', won ? 'You win' : o.place <= 3 ? `${nth(o.place)} place` : `Finished ${nth(o.place)}`), el('p', `${o.detail} ${won ? `${e.name} is yours.` : `${o.winner} wins ${e.name.replace(/^The/, 'the')}.`}`), s.table(10, null, o.rows), this.card(r), buttons([{ label: 'Done', act: () => this.quit() }, { label: won ? 'Defend it' : 'Enter again', go: true, act: () => { this.hud.close(); this.begin(s.again(fate())); } }])]).classList.add('wide', ...(won ? ['won'] : []));
+    this.hud.dialog([...(won ? [cup] : []), el('h1', won ? 'You win' : o.place <= 3 ? `${nth(o.place)} place` : `Finished ${nth(o.place)}`), el('p', `${o.detail} ${won ? `${e.name} is yours.` : `${o.winner} wins ${e.name.replace(/^The/, 'the')}.`}`), s.table(10, null, o.rows), this.card(r), ...slip, buttons([{ label: 'Done', act: () => this.quit() }, { label: won ? 'Defend it' : 'Enter again', go: true, act: () => { this.hud.close(); this.begin(s.again(fate())); } }])]).classList.add('wide', ...(won ? ['won'] : []));
   }
   /** Keeps how tournaments on this course have gone. */
   private count(won: boolean, place: number): void { const id = this.course.data.id, old = this.options.cups[id]; this.options.cups = { ...this.options.cups, [id]: { played: (old?.played ?? 0) + 1, wins: (old?.wins ?? 0) + (won ? 1 : 0), best: Math.min(old?.best ?? 999, place) } }; saveOptions(this.options); }
@@ -368,6 +389,7 @@ export class Game {
     party.onDeath = (name) => { if (this.hud.modalOpen || this.state === 'dead' || this.state === 'swing' || this.state === 'strike') return; const w = words.DEAD(name); this.hud.toast(w.title, w.body); if (this.state === 'plan') this.restAt = this.now + 3.5; else this.toastUntil = this.now + 3.5; };
     this.round = { player: me.golfer, part: s.part, tee: s.tee, day: s.day as Round['day'], scores: known(me, n), ...dealRound(s.day as Round['day'], s.pars.length, this.course.data, rng(s.seed)) };
     try { const k = JSON.parse(localStorage.getItem(PACKED) ?? 'null') as { room: string; fare: unknown } | null; if (k?.room === `${link.code} ${party.round}`) this.fare.set(conditionFrom(k.fare)); } catch { /* nothing kept */ }
+    try { const k = JSON.parse(localStorage.getItem(LOCKED) ?? 'null') as { room: string; help: Help } | null; if (k?.room === `${link.code} ${party.round}` && k.help in HELP_NAMES) this.round.help = k.help; } catch { /* nothing kept */ }
     this.setWind(this.round, this.stimp(day.stimp), day.firmness); this.feel(); this.startHole(this.holeAt(this.round).number, this.round.pins[n]); party.fresh();
     // Back from a lost connection: the ball is where it was left.
     if (me.scores.length > n) { this.round.scores = known(me, n + 1); this.ball.place(this.course.pin.x, this.course.pin.z); this.startWalk(); this.finished = true; this.hud.hideToast(); }
@@ -436,12 +458,20 @@ export class Game {
     else if (this.finished) content.push(el('h1', this.gaveUp ? 'Picked up' : scoreName(s, par)), el('p', `${this.fatal ? `${this.fatal} ` : ''}${s} ${s === 1 ? 'stroke' : 'strokes'}. ${on ? 'Everyone is in.' : out.length ? `Waiting for ${names}.` : 'Adding up the scores.'}`));
     else content.push(el('h2', 'The group'));
     const next = holesOf(this.course.holes, r.part)[at + 1], stop = this.finished && !over && next ? this.closest(at === 8 ? 600 : 130, this.ball.pos, next.tee(r.tee)) : null;
-    content.push(this.groupCard()); const choices: Choice[] = [], slow = this.finished && !on && !over ? out : [];
+    content.push(this.groupCard()); const mine = over ? this.groupSlip() : null; if (mine) content.push(mine); const choices: Choice[] = [], slow = this.finished && !on && !over ? out : [];
     if (over) { choices.push({ label: 'Leave', act: () => this.part() }, link.host ? { label: 'Play again', go: true, act: () => { link.send({ k: 'setup', setup: { ...v.setup!, seed: (Math.random() * 2 ** 32) >>> 0 } }); link.send({ k: 'start' }); } } : { label: 'Back to the room', go: true, act: () => this.quit('room') }); if (link.host) choices.splice(1, 0, { label: 'Change course', act: () => this.quit('room') }); }
     else if (on) { if (stop) choices.push({ label: `Eat at ${called(stop.bar)}`, act: () => { this.nextUp(); this.planned = -1; this.goTo(stop.bar); } }); choices.push({ label: `On to the ${nth(holesOf(this.course.holes, r.part)[v.hole].number)}`, go: true, act: () => { if (this.state === 'walk') { this.hud.close(); this.together(); } else this.onward(); } }); }
     else { if (stop) choices.push({ label: `Eat at ${called(stop.bar)}`, act: () => this.goTo(stop.bar) }); choices.push({ label: this.finished ? 'Walk about' : 'Resume', hint: this.finished ? 'Watch them finish, or get in their way.' : undefined, go: true, act: () => { this.hud.close(); if (this.finished && this.state !== 'walk') this.stroll(); } }); }
     for (const m of slow) choices.push({ label: `Go on without ${m.name}`, hint: 'They pick up on this hole.', act: () => { link.send({ k: 'without', seat: m.seat, hole: v.hole }); } });
     content.push(buttons(choices, slow.length ? 'stack' : 'buttons')); this.hud.dialog(content).classList.add('group'); this.board = this.boardKey;
+  }
+  /** The player's own card from a round with friends. Holes picked up are shown, and keep it off the leaderboard. */
+  private groupSlip(): HTMLElement | null {
+    const { link } = this.party!, me = link.mine!, v = link.view!, pars = v.setup!.pars, r = this.round!;
+    if (me.scores.length < pars.length || me.scores.some((s) => s === null)) return null;
+    const id = `${link.code}-${this.party!.round}-${v.setup!.seed}-${me.seat}`;
+    if (this.slip?.id !== id) this.slip = { id, node: this.slipFor(r, me.scores as number[], id, !me.picked.length, me.name) };
+    return this.slip.node;
   }
   /** Keeps the player's best score when they played every hole out. */
   private myRecord(): string {
@@ -746,21 +776,21 @@ export class Game {
   private decide(change: Partial<Decision>): void {
     Object.assign(this.decision, change);
     const d = this.decision, putt = d.club === PUTTER;
-    const touch = this.setup ? this.caddie.touch(d, this.lie) : null, arc = touch && this.options.help !== 'off' ? this.caddie.arc(d, this.ball.pos, this.lie, this.options.help === 'full' ? this.caddie.cond : this.caddie.still) : null;
+    const touch = this.setup ? this.caddie.touch(d, this.lie) : null, arc = touch && this.help !== 'off' ? this.caddie.arc(d, this.ball.pos, this.lie, this.help === 'full' ? this.caddie.cond : this.caddie.still) : null;
     const target = arc ? arc[arc.length - 1] : this.target();
     const carry = putt ? d.pace : this.caddie.stockCarry(d.club, d.type, d.power, this.lie, d.setup);
-    const facts = this.options.help === 'off' ? [] : putt ? this.puttFacts() : this.caddie.numbers(this.ball.pos, d, this.lie).filter((f) => (touch ? f.label === 'Green' : f.label !== 'Pin'));
-    if (touch && this.options.help !== 'off') facts.unshift({ label: 'Launch', value: `${Math.round(touch.launch)}°` }, { label: 'Spin', value: (Math.round(touch.spin / 100) * 100).toLocaleString('en-US') });
-    else if (this.options.help === 'full' && !putt) {
+    const facts = this.help === 'off' ? [] : putt ? this.puttFacts() : this.caddie.numbers(this.ball.pos, d, this.lie).filter((f) => (touch ? f.label === 'Green' : f.label !== 'Pin'));
+    if (touch && this.help !== 'off') facts.unshift({ label: 'Launch', value: `${Math.round(touch.launch)}°` }, { label: 'Spin', value: (Math.round(touch.spin / 100) * 100).toLocaleString('en-US') });
+    else if (this.help === 'full' && !putt) {
       const near = this.caddie.reaches(this.ball.pos, this.lie), m = near ? this.caddie.playsLike(d, this.ball.pos, this.lie) : this.caddie.carryToday(d, this.ball.pos, this.lie);
       facts.unshift({ label: near ? 'Plays' : 'Carries today', value: `${Math.round(m / YARD)}` });
     }
-    this.hud.plan(d, this.lie, this.caddie.allowedTypes(d.club, this.lie), carry, facts, this.paceRange(), touch, this.options.help === 'off' ? '' : this.caddie.advice(d, this.lie));
+    this.hud.plan(d, this.lie, this.caddie.allowedTypes(d.club, this.lie), carry, facts, this.paceRange(), touch, this.help === 'off' ? '' : this.caddie.advice(d, this.lie));
     this.view.guide.aim(this.ball.pos, target, putt ? 0.09 : touch ? 0.35 + this.shotLength() * 0.008 : Math.max(0.7, this.shotLength() * 0.012), putt ? 0.0022 : 0.0016);
-    this.path = putt && this.options.help === 'full' ? this.caddie.puttPath(d, this.ball.pos, this.lie) : null;
+    this.path = putt && this.help === 'full' ? this.caddie.puttPath(d, this.ball.pos, this.lie) : null;
     this.view.guide.roll(this.path); this.view.guide.arc(arc);
     this.pattern = []; this.view.guide.clearDots();
-    this.patternNext = putt || this.options.help === 'off' ? SAMPLES : 0;
+    this.patternNext = putt || this.help === 'off' ? SAMPLES : 0;
     this.patternDue = this.now + 0.12;
     this.refreshHeader();
     this.drawBook();
@@ -789,7 +819,7 @@ export class Game {
     if (this.state !== 'plan' || this.patternNext >= SAMPLES || this.now < this.patternDue) return;
     const until = performance.now() + 5;
     while (this.patternNext < SAMPLES && performance.now() < until) {
-      const o = this.caddie.sample(this.decision, this.ball.pos, this.lie, this.options.help === 'full', ++this.patternNext);
+      const o = this.caddie.sample(this.decision, this.ball.pos, this.lie, this.help === 'full', ++this.patternNext);
       const dot = { x: o.end.x, z: o.end.z, wet: o.mode === 'water' };
       this.pattern.push(dot); this.view.guide.addDot(dot, dot.wet);
     }
@@ -802,8 +832,8 @@ export class Game {
     if (this.hud.modalOpen || this.state === 'flight') return;
     this.bookOpen = true;
     const shade = el('div', '', 'book'), sheet = el('div', '', 'sheet'), facts = el('div', '', 'facts num');
-    if (this.options.help !== 'off') for (const f of this.putting ? this.puttFacts() : this.caddie.numbers(this.ball.pos, this.decision, this.lie)) { const s = el('span', `${f.label} `); s.append(el('b', f.value)); facts.append(s); }
-    const note = el('div', this.putting ? 'Contour lines are two inches of height apart. Tap to aim.' : this.options.help === 'off' ? 'Tap the map to aim there.' : this.options.help === 'full' ? 'Dots show where a normal swing finishes, wind included. Tap to aim.' : 'Dots show where a normal swing finishes with no wind. Tap to aim.', 'facts');
+    if (this.help !== 'off') for (const f of this.putting ? this.puttFacts() : this.caddie.numbers(this.ball.pos, this.decision, this.lie)) { const s = el('span', `${f.label} `); s.append(el('b', f.value)); facts.append(s); }
+    const note = el('div', this.putting ? 'Contour lines are two inches of height apart. Tap to aim.' : this.help === 'off' ? 'Tap the map to aim there.' : this.help === 'full' ? 'Dots show where a normal swing finishes, wind included. Tap to aim.' : 'Dots show where a normal swing finishes with no wind. Tap to aim.', 'facts');
     sheet.append(this.map.canvas, facts, note, buttons([{ label: 'Close', go: true, act: () => this.closeBook() }]));
     shade.append(sheet); shade.addEventListener('pointerdown', (e) => { if (e.target === shade) this.closeBook(); });
     this.hud.overlay(shade);
@@ -839,6 +869,7 @@ export class Game {
   }
 
   private swing(r: SwingResult): void {
+    this.lockHelp();
     const planned = this.meterTarget(), putt = this.putting;
     const miss = (v: number, slack: number) => Math.sign(v) * Math.max(0, Math.abs(v) - slack);
     const natural = this.caddie.naturalError(this.decision, this.ball.pos, this.lie, this.random, 0.55);
@@ -1469,7 +1500,7 @@ export class Game {
         content.splice(2, 0, el('p', `You played ${c.data.name} in ${r.scores.reduce((a, b) => a + b)}, ${total === 0 ? 'level par' : total > 0 ? `${total} over par` : `${-total} under par`}. ${best ? (old === undefined ? '' : 'Your best yet with this golfer and these tees.') : `Your best with this golfer and these tees is ${toPar(old)}.`}`));
         const { tab, had } = this.fare.state; if (tab) content.splice(3, 0, el('p', `Your tab came to ${this.fare.price(tab)}${had ? `, with ${had === 1 ? 'one drink' : `${had} drinks`} on it` : ''}.`));
         if (this.carts) content.splice(3, 0, el('p', this.carts === 1 ? 'You wrote off one cart.' : `You wrote off ${this.carts} carts.`));
-        content.push(buttons([{ label: 'Done', act: () => this.quit() }, { label: 'Play again', go: true, act: () => this.startRound() }]));
+        content.push(this.slipFor(r, r.scores, crypto.randomUUID()), buttons([{ label: 'Done', act: () => this.quit() }, { label: 'Play again', go: true, act: () => this.startRound() }]));
       }
     } else content.push(table, buttons([{ label: 'Change setup', act: () => this.quit('setup') }, { label: 'Play it again', go: true, act: () => this.startSingle() }]));
     this.hud.dialog(content);
@@ -1509,7 +1540,7 @@ export class Game {
       if (k === 'sound') this.sound.setMuted(this.options.sound === 'off');
       if (k === 'others') this.gather(); if (k === 'tv' && this.show) this.view.tracer.colour = this.options.tv === 'off' ? null : this.show.event.mark;
       if (k === 'help' && this.state === 'plan') this.decide({});
-    }), buttons([{ label: 'Done', go: true, act: () => this.showPause() }])]);
+    }, !!this.playing18?.help), buttons([{ label: 'Done', go: true, act: () => this.showPause() }])]);
   }
 
   // ------------------------------------------------------------------- input
@@ -1681,7 +1712,7 @@ export class Game {
     v.guide.group.visible = planning;
     // A putt gets a shallow lens once the eye is down on the green.
     v.focus(onGreen ? this.distance + 9 : null, 0.005);
-    const read = (onGreen || (this.state === 'walk' && !this.door && (this.lie.surface === 'green' || this.lie.surface === 'carpet'))) && this.options.help !== 'off';
+    const read = (onGreen || (this.state === 'walk' && !this.door && (this.lie.surface === 'green' || this.lie.surface === 'carpet'))) && this.help !== 'off';
     v.beads.mesh.visible = read; v.grid = read ? 1 : 0;
     const step = dt > 0 ? 1 / dt : 0;
     v.ball.update(this.live?.staged ?? b.pos, { x: (b.pos.x - before.x) * step, z: (b.pos.z - before.z) * step }, dt, cam.position, cam.fov, innerHeight);
@@ -1707,7 +1738,7 @@ export class Game {
     const visible = this.ndc.z < 1 && this.ndc.z > 0 && Math.abs(this.ndc.x) < 0.95 && this.ndc.y < 0.95 && this.ndc.y > -0.9;
     const tagged = planning || (this.state === 'walk' && this.strokes > 0);
     const from = this.state === 'walk' ? this.explorer.at : b.pos, d = Math.hypot(pin.x - from.x, pin.z - from.z);
-    this.hud.tag(((this.ndc.x + 1) / 2) * innerWidth, ((1 - this.ndc.y) / 2) * innerHeight, visible && tagged && this.ndc.y < 1 - 190 / innerHeight && this.options.help !== 'off' ? (d < 25 ? `${(d / FOOT).toFixed(0)} ft` : `${Math.round(d / YARD)} yd`) : null);
+    this.hud.tag(((this.ndc.x + 1) / 2) * innerWidth, ((1 - this.ndc.y) / 2) * innerHeight, visible && tagged && this.ndc.y < 1 - 190 / innerHeight && this.help !== 'off' ? (d < 25 ? `${(d / FOOT).toFixed(0)} ft` : `${Math.round(d / YARD)} yd`) : null);
     this.pointTheWay(); if (this.party) this.nameThem();
     const talk = this.party?.link.voice; this.hud.mic(!talk ? null : talk.asking ? 'asking' : talk.mode === 'off' ? 'off' : talk.mode === 'listen' ? 'muted' : talk.talking() ? 'talking' : 'open'); if (talk && talk.mode !== 'off') { const m = cam.matrixWorld.elements; this.party!.voices(this.you, this.state === 'inside', { x: m[0], z: m[2] }, this.options.voices === 'all'); }
     const e = cam.matrixWorld.elements; if (this.state === 'inside') this.sound.listen(1e6, 1e6, 1, 0); else this.sound.listen(cam.position.x, cam.position.z, e[0], e[2]); const beach = this.course.data.look?.surf; let shore = 0;
@@ -1746,6 +1777,8 @@ const CUP = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28v14c0 
 
 /** Where what a player has eaten in an online round is kept. */
 const PACKED = 'veeter-packed';
+/** Where the caddie help fixed for a round with friends is kept. */
+const LOCKED = 'veeter-help';
 /** A bar's name in the middle of a sentence. */
 const called = (b: Bar): string => b.name.replace(/^The /, 'the ').replace(/^C/, 'the c');
 /** People who have asked their device for less movement get a quieter sort of drunk. */

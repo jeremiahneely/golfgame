@@ -285,6 +285,16 @@ header h1 { margin: 0; font: var(--wide); font-size: clamp(24px, 2.7vw, 40px); f
 
 /* Records */
 .records { display: grid; gap: 28px; max-width: 860px; } .course-record { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: start; } .course-record img { width: 100%; height: auto; border-radius: var(--r); }
+/* The leaderboard, and the slip at the end of a round */
+.leaders { display: grid; gap: 16px; width: min(860px, 100%); align-content: start; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; } .filters label { display: grid; gap: 4px; font-size: 14px; color: var(--dim); }
+select { font: inherit; font-size: 16px; font-weight: 650; color: var(--ink); background: #1d2a23; border: 0; border-radius: var(--r); min-height: 44px; padding: 0 10px; width: 100%; min-width: 0; }
+.ranks { display: grid; } .rank { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.rank .place { font-size: 20px; } .rank b { overflow-wrap: anywhere; } .rank .who { display: grid; gap: 2px; } .rank small { color: var(--dim); font-size: 13px; }
+.rank .total { display: grid; justify-items: end; } .rank .total b { font-size: 24px; } .rank .total .under { color: var(--go); }
+.slip { display: grid; gap: 8px; } .slip p { margin: 0; } .slipname { display: flex; gap: 8px; } .slipname input:not([type=range]) { min-height: 44px; font-size: 16px; min-width: 0; } .slipname button { min-height: 44px; padding: 0 18px; white-space: nowrap; }
+.slipbuttons { display: flex; gap: 8px; } .slipbuttons button { min-height: 44px; padding: 0 24px; }
+.slip textarea { font: inherit; font-size: 14px; color: var(--ink); background: rgba(244, 243, 236, .12); border: 0; border-radius: var(--r); padding: 8px; width: 100%; resize: none; -webkit-user-select: text; user-select: text; }
 .entry { display: grid; gap: 12px; } .entry td:last-child { font-weight: 750; } .entry .under { color: var(--go); } .empty { display: grid; gap: 14px; justify-items: start; }
 
 /* On the way to the tee */

@@ -23,7 +23,7 @@ export function wordmark(tag: 'h1' | 'div' = 'div'): HTMLElement { const w = el(
 /** Arrow keys move between the buttons on screen, to the nearest one that way. True when the key was used. */
 export function arrows(root: HTMLElement, e: KeyboardEvent): boolean {
   const way = ({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] } as Record<string, [number, number]>)[e.code];
-  if (!way || (e.target as HTMLElement).tagName === 'INPUT') return false;
+  if (!way || ['INPUT', 'SELECT'].includes((e.target as HTMLElement).tagName)) return false;
   const all = [...root.querySelectorAll<HTMLElement>('button:not(:disabled)')].filter((b) => b.offsetParent), from = document.activeElement as HTMLElement | null;
   if (!all.length) return false;
   e.preventDefault();

@@ -1,5 +1,5 @@
 {
-  // The game is a static site, and those requests are free. Only /api runs a script: the rooms where friends play together.
+  // The game is a static site, and those requests are free. Only /api runs a script: the rooms where friends play together, and their leaderboard.
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "veeter-golf",
   "main": "worker/index.ts",
@@ -7,6 +7,6 @@
   "workers_dev": true,
   "preview_urls": false,
   "assets": { "directory": "./dist", "run_worker_first": ["/api/*"] },
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }]
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "GameRoom" }, { "name": "BOARD", "class_name": "Board" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }, { "tag": "v2", "new_sqlite_classes": ["Board"] }]
 }

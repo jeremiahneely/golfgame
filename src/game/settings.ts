@@ -12,7 +12,7 @@ const SWING: Record<Options['swing'], string> = { drag: 'Pull back to the mark, 
 let last: Page = 'game';
 
 /** Settings, the same from the menus and during play. `changed` hears which option was set. */
-export function settingsPages(shell: { options: Options; display: Display }, courseCredits: string, changed: (k: keyof Options) => void): HTMLElement {
+export function settingsPages(shell: { options: Options; display: Display }, courseCredits: string, changed: (k: keyof Options) => void, locked = false): HTMLElement {
   const o = shell.options, page = box('page'), root = box('settings');
   const pick = <K extends 'help' | 'swing' | 'between' | 'sound' | 'others' | 'stockUp' | 'tv'>(k: K, label: string, choices: [Options[K], string][], hints?: Record<Options[K], string>) => {
     const hint = el('p', hints?.[o[k]] ?? '');
@@ -21,7 +21,7 @@ export function settingsPages(shell: { options: Options; display: Display }, cou
   const show = (p: Page) => {
     last = p;
     page.replaceChildren(...(p === 'game' ? [
-      ...pick('help', 'Help from the caddie', [['full', 'Full'], ['numbers', 'Numbers'], ['off', 'None']], HELP),
+      ...(locked ? [el('p', 'Help from the caddie is locked until this round ends.')] : pick('help', 'Help from the caddie', [['full', 'Full'], ['numbers', 'Numbers'], ['off', 'None']], HELP)),
       ...pick('swing', 'Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], SWING),
       ...pick('between', 'Between shots', [['walk', 'Walk or drive'], ['skip', 'Skip to the ball']]),
       ...pick('others', 'Other golfers', [['on', 'On'], ['off', 'Off']], { on: 'Groups play ahead of you and behind you. Ask to play through, or hit into them.', off: 'You have the course to yourself.' }),

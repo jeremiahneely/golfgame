@@ -38,6 +38,12 @@ The title screen stays short: Continue when there is something to continue, Play
 
 Each course is a small Python file in `tools/courses`, described in `tools/courses/README.md`. `tools/fetch_course.py <id>` reads it, downloads the survey data and writes its ground, its data and the card the course picker finds. `src/courses/<id>.ts` can add landmarks. `COURSE=<id> npx vitest run` tests one course alone.
 
+## Leaderboard
+
+Every finished round goes on one board for all friends, under Records. A card has the name typed on that device, the course, holes, tees, golfer (handicap), conditions, caddie help, score, and what was spent on food and drink. The caddie's help is fixed from the first shot of a round to its last. Rounds with a hole picked up, single holes, practice and mini golf stay off. The last screen of a round also has `Share`, which gives a few lines of squares and a link to the game.
+
+The board is a second Durable Object (`worker/board.ts`); `src/net/card.ts` holds the card's rules for both ends, and `src/net/board.ts` keeps rounds on the device until they can be sent. Scores come from each player's own game, so it trusts friends. Nothing removes an entry.
+
 ## Practice
 
 Every course includes its real driving range, putting green and chipping area, or the parts of them it really has: UNM North has only a putting green. A course file must say where they are under `practice`, and the fetch script and `test/practice.test.ts` fail without it. Players get there from Play now, Practice on the menus, from Warm up first in the pause menu before the first shot of a round, or on foot.
