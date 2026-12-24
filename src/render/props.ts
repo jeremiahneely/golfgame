@@ -88,6 +88,8 @@ export class BallView {
     this.shadow = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: new CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
     this.shadow.rotation.order = 'YXZ'; this.shadow.renderOrder = 1;
     this.mesh.layers.set(1); this.shadow.layers.set(1);
+    // After dark a ball keeps a little light of its own, to be followed by.
+    if (course.data.look?.night) (this.mesh.material as MeshStandardMaterial).emissive.setScalar(0.3);
     this.group.add(this.mesh, this.shadow);
   }
   update(pos: { x: number; y: number; z: number }, vel: { x: number; z: number }, dt: number, camera: Vector3, fov: number, viewHeight: number): void {

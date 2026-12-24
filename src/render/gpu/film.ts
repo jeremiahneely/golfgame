@@ -1,6 +1,7 @@
-import { DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, NearestFilter, NoBlending, RedFormat, RGBAFormat, Vector2, Vector3, type PerspectiveCamera, type Scene } from 'three';
+import { DataTexture, DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, NearestFilter, NoBlending, RedFormat, RGBAFormat, Vector2, Vector3, Vector4, type PerspectiveCamera, type Scene } from 'three';
 import { NodeMaterial, QuadMesh, RenderTarget, type WebGPURenderer } from 'three/webgpu';
 import { type Node, Fn, If, Loop, abs, clamp, cos, cross, dot, exp, float, fract, interleavedGradientNoise, ivec2, length, log2, mat3, max, min, mix, normalize, pow, saturate, screenCoordinate, select, sin, smoothstep, sqrt, step, texture, textureLoad, uniform, uv, vec2, vec3, vec4 } from './tsl';
+import { GLARE, LIT, UNLIT, type NightLight } from '../lamps';
 
 const LEVELS = 5;
 
@@ -29,6 +30,11 @@ export class Film {
   readonly lens = new Vector2(10, 0);
   readonly size = new Vector2(1, 1);
   readonly exposure = uniform(1.1);
+  /** The floodlights' picture, for a night course. */
+  private readonly lamps = texture(new DataTexture(new Uint8Array([255, 0, 0, 0]), 1, 1));
+  private readonly lamp = { on: uniform(0), area: uniform(new Vector4()), world: uniform(new Matrix4()) };
+  private nightMap: DataTexture | null = null;
+  night(light: NightLight): void { this.nightMap = light.map; this.lamps.value = light.map; this.lamp.on.value = 1; this.lamp.area.value.copy(light.area); }
   private readonly quad = new QuadMesh(undefined as never); private readonly jobs: Record<'flat' | 'occlude' | 'smooth' | 'blur' | 'grade' | 'finish', NodeMaterial>; private readonly downs: NodeMaterial[] = []; private readonly ups: NodeMaterial[] = [];
   private readonly u = { unproject: uniform(new Matrix4()), project: uniform(new Matrix4()), sunView: uniform(new Vector3()), clip: uniform(new Vector2()), lens: uniform(this.lens), aspect: uniform(1), sunAt: uniform(new Vector3()), time: uniform(0), double: uniform(0), steps: uniform(8), sharp: uniform(1) };
   /** The view the shade was made for, to find each point again a frame later. */
@@ -118,7 +124,17 @@ export class Film {
 
     const grade = pass(Fn(() => {
       const at = uv(), c = clamp(texture(this.scene.texture, at).rgb, 0, 60).toVar();
-      If(u.lens.y.greaterThan(0), () => { const b = texture(this.soft.texture, at); c.assign(mix(c, b.rgb, b.a)); });
+      const raw = float(1).toVar(), sky = raw.lessThanEqual(0.0000003); If(this.lamp.on.greaterThan(0.5), () => { raw.assign(textureLoad(depth, ivec2(screenCoordinate.xy)).r); });
+      // At night the lens leaves the sky sharp: what it spreads there from the trees has not been dimmed yet, and would ring them with light.
+      If(u.lens.y.greaterThan(0).and(this.lamp.on.lessThan(0.5).or(sky.not())), () => { const b = texture(this.soft.texture, at); c.assign(mix(c, b.rgb, b.a)); });
+      // Floodlit night: each point gets the light that reaches its spot on the ground. The sky and the lamps themselves are left alone.
+      If(this.lamp.on.greaterThan(0.5), () => {
+        If(sky.not().and(max(c.r, max(c.g, c.b)).lessThan(GLARE)), () => {
+          const spot = this.lamp.world.mul(vec4(point(at, distanceOf(raw)), 1)).xz;
+          const lit = this.lamps.sample(spot.sub(this.lamp.area.xy).mul(this.lamp.area.zw)).level(0).r;
+          c.mulAssign(mix(vec3(...UNLIT), vec3(...LIT), lit));
+        });
+      });
       c.addAssign(texture(this.glowUp[0].texture, at).rgb.mul(0.045));
       const d = at.sub(u.sunAt.xy).mul(vec2(u.aspect, 1)); c.addAssign(vec3(1, 0.9, 0.77).mul(u.sunAt.z).mul(0.05).mul(exp(dot(d, d).mul(-2.4))));
       const q = at.sub(0.5); c.mulAssign(float(1).sub(dot(q, q).mul(0.2)));
@@ -187,7 +203,7 @@ export class Film {
     if (this.steps) { this.draw(j.occlude, this.rawShade); this.draw(j.smooth, this.shade); this.before.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.eyeBefore.value.copy(camera.position); this.shadeOn.value = 1; }
     this.downs.forEach((m, i) => this.draw(m, this.glow[i])); for (let i = LEVELS - 2; i >= 0; i--) this.draw(this.ups[i], this.glowUp[i]);
     if (lens) this.draw(j.blur, this.soft);
-    const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = sun.dot(camera.getWorldDirection(AHEAD)); at.project(camera); u.sunAt.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, Math.max(0, facing));
+    const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = sun.dot(camera.getWorldDirection(AHEAD)); at.project(camera); u.sunAt.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, this.nightMap ? 0 : Math.max(0, facing)); this.lamp.world.value.copy(camera.matrixWorld);
     this.draw(j.grade, this.graded); this.draw(j.finish, null);
   }
   /** Whether the sky or the ground of the last picture came out black. Both are looked at along one line across it. */
@@ -197,6 +213,6 @@ export class Film {
     };
     return !(await lit(0.15) && await lit(0.85));
   }
-  dispose(): void { for (const t of [this.scene, this.flat, this.rawShade, this.shade, this.graded, this.soft, ...this.glow, ...this.glowUp]) t.dispose(); }
+  dispose(): void { this.nightMap?.dispose(); for (const t of [this.scene, this.flat, this.rawShade, this.shade, this.graded, this.soft, ...this.glow, ...this.glowUp]) t.dispose(); }
 }
 const SCRATCH = new Vector3(), AHEAD = new Vector3(), PIXEL = new Vector2();

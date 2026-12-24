@@ -70,6 +70,8 @@ export interface PracticeData {
 export interface PathData { line: Point[]; width: number; kind: 'cart' | 'dirt' | 'road' }
 /** What a region looks like. Everything left out is New Mexico. */
 export interface Look {
+  /** True where the course is played after dark under its own floodlights, `CourseData.lights`. */
+  night?: boolean;
   /** Which desert plants grow in the sand: the high desert's when left out. */
   plants?: 'sonoran';
   /** `links` and `dunes` both roll like a links; `dunes` has American coastal dunes, marram and forest in place of Fife. */
@@ -178,6 +180,8 @@ export interface CourseData {
   /** Tree model files to load, without extension. */
   treeSets?: string[];
   look?: Look;
+  /** Floodlight poles: x, z, height of the lamps, and the x and z they are aimed at. Lit when `look.night`. */
+  lights?: [number, number, number, number, number][];
   /** Compass bearing the wind usually blows from. */
   windFrom?: number;
   /** Green speed on an ordinary day, in feet on the stimpmeter. */

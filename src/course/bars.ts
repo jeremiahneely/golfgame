@@ -34,6 +34,11 @@ const LADERA: House = { currency: '$', decor: { ...DESERT, wall: '#e3b9a6', pane
   { kind: 'room', name: 'The cantina', at: [373, -204], toward: [345, -200], menu: { burger: 12, burrito: 9, fritopie: 9, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, margarita: 9, transfusion: 9 } },
 ] };
 
+/** The LaFortune Grill, shared by the main 18 and the par 3 course; what it serves here, and for how much, is a guess. */
+const LAFORTUNE: House = { currency: '$', decor: { ...PRAIRIE, wall: '#d9cdb8', seat: '#2f4a36', awning: '#2f5a3c' }, bars: [
+  { kind: 'room', name: 'LaFortune Grill', at: [-193, 19], toward: [-180, 27], menu: { burger: 11, club: 10, barbecue: 10, hotdog: 5, crisps: 2, candy: 2, water: 2, sports: 3, soda: 2, coffee: 2, beer: 5, seltzer: 6, transfusion: 8 } },
+] };
+
 /** Where each course serves. The README says which of these are real and which are made up. */
 const HOUSES: Record<string, House> = {
   'auburn-hills': { currency: '$', decor: PRAIRIE, bars: [{ kind: 'room', name: 'Auburn Hills clubhouse', at: [1376, 1302], toward: [1348, 1275], menu: { ...TURN, burger: 12, club: 11, bratwurst: 7, seltzer: 5 } }] },
@@ -65,6 +70,7 @@ const HOUSES: Record<string, House> = {
   'tapatio-springs': { currency: '$', decor: { wall: '#e3d6bf', panel: '#8a684c', wood: '#6d4d32', floor: '#a6805d', seat: '#31596a', awning: '#31596a', beams: true }, bars: [
     { kind: 'room', name: 'La Cascada Table & Bar', at: [1535, 1533], toward: [1528, 1491], menu: { ...TURN, burger: 17, club: 16, barbecue: 15, margarita: 12, wine: 10, transfusion: 10 } },
   ] },
+  lafortune: LAFORTUNE, 'lafortune-par3': LAFORTUNE,
   ladera: LADERA, 'ladera-executive': LADERA,
   'unm-north': { currency: '$', decor: DESERT, apron: [[-12, 484], [42, 476], [26, 496], [1, 502], [-13, 505]], bars: [
     { kind: 'room', name: 'Clubhouse', at: [5, 503], toward: [15, 460], menu: { burrito: 7, ...TURN, seltzer: 6 } },
@@ -168,6 +174,10 @@ const HOUSES: Record<string, House> = {
   ] },
   'blackjack-ridge': { currency: '$', decor: { ...PRAIRIE, wall: '#d8cbb2', seat: '#7b2f26', awning: '#7b2f26' }, bars: [
     { kind: 'room', name: 'Clubhouse grill', at: [-384, -103], toward: [-377, -59], menu: { burger: 12, club: 12, bratwurst: 7, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },
+  ] },
+  // The course has a restaurant; its menu and prices here are guesses.
+  'south-lakes': { currency: '$', decor: { ...PRAIRIE, seat: '#2f4a3a', awning: '#2f4a3a' }, bars: [
+    { kind: 'room', name: 'Clubhouse grill', at: [-324, -354], toward: [-300, -328], menu: { burger: 10, club: 10, bratwurst: 6, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 4, seltzer: 6, transfusion: 9 } },
   ] },
 };
 /** What travels well on a cart, best sellers first. */
