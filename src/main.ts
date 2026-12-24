@@ -45,22 +45,23 @@ export async function play(id: string, start: Start, shell: Omit<Shell, 'signal'
 }
 
 async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, progress: (f: number) => void): Promise<NonNullable<typeof open>> {
-  const { display } = shell, { graphics } = display;
-  const parts = [0, 0], show = (i: number) => (f: number) => { parts[i] = Math.max(parts[i], f); progress((parts[0] * 0.6 + parts[1] * 0.4) * 0.8); };
+  const { display } = shell, { graphics } = display, share = wanted(graphics) === 'webgpu' && !givenUp() ? 0.5 : 0.96;
+  const parts = [0, 0], show = (i: number) => (f: number) => { parts[i] = Math.max(parts[i], f); progress((parts[0] * 0.6 + parts[1] * 0.4) * share * 0.84); };
   heard = show(0); if (shared) void shared.then(() => heard(1), () => {});
   const [base, own] = await Promise.all([prepare(), loadCourse(id, show(1))]), assets = { ...base, ...own, tex: { ...base.tex, sky: own.sky ?? base.tex.sky } };
   await paint();
   const course = new Course(assets.course);
-  progress(0.88); await paint();
+  progress(share * 0.92); await paint();
 
   const asked = wanted(graphics), { view, canvas, why } = await openView(asked, course, assets, resolve(graphics, display.auto)); display.drawn = { backend: view.backend, why };
   for (const o of await scenery(id, course)) view.scene.add(o);
-  progress(0.96); await paint();
+  // Building shaders is most of the wait with WebGPU, and next to none of it with WebGL. The bar is shared out to match.
+  progress(share); await paint();
   const golfer: Golfer = new Golfer(assets.golfer, { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), cart = new Cart();
   for (const c of CLUBS) golfer.setup(c.id, c.loft);
   const collectors = new Collectors(course, assets.golfer, golfer, view.debris); view.scene.add(collectors.group);
   const others = new Others(course, assets.golfer, golfer); others.quality = levels(graphics, display.auto).effects; others.dress = (g) => view.join(g.group); view.before = (r) => others.draw(r); view.scene.add(others.group, others.gallery.group); others.gallery.dress = (g) => view.join(g);
-  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); try { await view.actorsReady((f) => progress(0.96 + 0.04 * f)); } catch (e) { others.dispose(); view.dispose(); display.drawn = null; throw e; } others.ready(); view.parked = (o) => o === cart.group;
+  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); try { await view.actorsReady((f) => progress(share + (1 - share) * f)); } catch (e) { others.dispose(); view.dispose(); display.drawn = null; throw e; } others.ready(); view.parked = (o) => o === cart.group;
 
   const over = new AbortController(), { signal } = over;
   const game = new Game(course, view, canvas, golfer, cart, collectors, others, sound, { ...shell, signal });
