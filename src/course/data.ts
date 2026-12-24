@@ -73,6 +73,8 @@ export interface Look {
   /** False where the banks and far corners stay green. */
   native?: boolean;
   reeds?: boolean; birds?: boolean;
+  /** True where fairway fades into rough over some metres, as on a modest municipal course, not at a mown line. Only for looks. */
+  softEdge?: boolean;
   /** Colours of the cloth and the stick in the hole, as #rrggbb. */
   flag?: string; stick?: string;
   /** Colours of the cloth for a front, middle and back pin, where the club tells them apart that way. */
