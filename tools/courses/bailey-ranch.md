@@ -23,7 +23,7 @@ Opened 1993, designed by Bland Pittman. Par 72, 6,726 yards from the back. Every
 
 The survey is from 2016 and the photograph from 2021. A house built since is missing, and about 600 trees and echoes of wires that the photograph does not show were left out.
 
-One garden, left of the 2nd, was filled in by hand at the owner of the game's request: `cover` and `grill` on its house, and the last entries of `pools` and `paving`. A public sale listing confirms the pool and the covered patio; the photograph shows blue water where the pool stands, half hidden by trees, and the lidar shows the low roof. The pool's outline, the paving, the posts and the grill are guesses. Two short runs of fence that crossed the patio were left out.
+One garden, left of the 2nd, was filled in by hand at the owner of the game's request: `cover` and `grill` on its house, and the last entries of `pools` and `paving`. Its brick, slim patio posts, pool with cut corners, and the bushes and low hedges round it (`bushes`) follow the photographs of a public sale listing from 2022; the aerial photograph and the lidar place the pool and the patio roof. Distances between them are judged by eye, and the grill was asked for. Two short runs of fence that crossed the patio were left out.
 
 No names, addresses or owners are stored.
 

@@ -61,9 +61,11 @@ function raiseCover(f: Faces, course: Course, h: HomeData, b: Block): void {
   const c: [number, number][] = [[b.u0, b.v0], [b.u1, b.v0], [b.u1, b.v1], [b.u0, b.v1]], top = c.map(([u, v]) => at(u, v, y(u, v))), low = c.map(([u, v]) => at(u, v, y(u, v) - thick)), run = Math.hypot(1, b.pitch);
   for (const t of [[0, 1, 2], [0, 2, 3]]) { f.tri(...(t.map((i) => top[i]) as [P3, P3, P3]), n, roof, SHINGLE, t.map((i): [number, number] => [c[i][0], (c[i][1] - b.v0) * run])); f.tri(...(t.map((i) => low[i]) as [P3, P3, P3]), [-n[0], -n[1], -n[2]], trim, PLAIN, t.map((i): [number, number] => [...c[i]])); }
   c.forEach((_, i) => { const j = (i + 1) % 4; f.quad(low[j], low[i], top[i], top[j], trim); });
-  // Brick to the waist and a white post above, as on the houses round here.
-  const box = (u: number, v: number, half: number, from: number, to: number, colour: Color, style = PLAIN) => { const q: [number, number][] = [[u - half, v - half], [u + half, v - half], [u + half, v + half], [u - half, v + half]]; q.forEach((p, i) => { const e = q[(i + 1) % 4]; f.quad(at(...e, from), at(...p, from), at(...p, to), at(...e, to), colour, style, half * 2, to - from, 0); }); };
-  for (const k of [0, 0.5, 1]) { const u = b.u0 + 0.3 + (b.u1 - b.u0 - 0.6) * k, v = b.v0 + 0.3, [x, z] = b.out(u, v), foot = course.height(x, z) - 0.1, head = y(u, v) - thick - 0.2; box(u, v, 0.11, foot, head, trim); box(u, v, 0.2, foot, foot + 1, new Color(h.wall)); const cap = foot + 1; f.quad(at(u - 0.23, v - 0.23, cap), at(u - 0.23, v + 0.23, cap), at(u + 0.23, v + 0.23, cap), at(u + 0.23, v - 0.23, cap), trim); }
+  // Slim square posts straight up from the slab.
+  for (const k of [0, 1 / 3, 2 / 3, 1]) {
+    const u = b.u0 + 0.12 + (b.u1 - b.u0 - 0.24) * k, v = b.v0 + 0.3, [x, z] = b.out(u, v), foot = course.height(x, z) - 0.1, head = y(u, v) - thick - 0.2, r = 0.055, q: [number, number][] = [[u - r, v - r], [u + r, v - r], [u + r, v + r], [u - r, v + r]];
+    q.forEach((p, i) => { const e = q[(i + 1) % 4]; f.quad(at(...e, foot), at(...p, foot), at(...p, head), at(...e, head), trim); });
+  }
   const v = b.v0 + 0.3, up = y(b.u0, v) - thick, side = (off: number, a: number, e: number) => f.quad(at(e, v + off, up - 0.22), at(a, v + off, up - 0.22), at(a, v + off, up), at(e, v + off, up), trim); side(-0.08, b.u0 + 0.1, b.u1 - 0.1); side(0.08, b.u1 - 0.1, b.u0 + 0.1);
 }
 const STEEL = new Color('#b4b9bd'), DARK = new Color('#24272a'), KNOB = new Color('#0c0d0e');
