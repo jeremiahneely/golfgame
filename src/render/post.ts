@@ -98,7 +98,7 @@ export class Post {
       }`, { uScene: { value: this.scene.texture }, uDepth: { value: depth }, uPixel: { value: new Vector2() }, uLens: { value: new Vector2(10, 0) }, uReversed: { value: 0 }, uAspect: { value: 1 }, uClip: { value: new Vector2() } });
 
     this.grade = pass(/* glsl */`
-      uniform sampler2D uScene, uGlow, uShade, uDepth, uBlur; uniform vec2 uShadePixel; uniform vec3 uSunAt, uSun; uniform mat4 uUnproject, uView; uniform float uAspect, uExposure, uReversed, uSoft, uGlowAmount, uShaded;
+      uniform sampler2D uScene, uGlow, uShade, uDepth, uBlur; uniform vec2 uShadePixel; uniform vec3 uSunAt, uSun; uniform mat4 uUnproject, uView; uniform float uAspect, uExposure, uReversed, uSoft, uGlowAmount, uShaded, uPainted;
       ${DISTANCE}
       // Film response after Troy Sobotka's AgX: bright colours ease toward white instead of clipping to a garish primary.
       vec3 film(vec3 c) {
@@ -144,7 +144,8 @@ export class Post {
         vec3 air = mix(vec3(0.40, 0.50, 0.63), vec3(0.91, 0.83, 0.69), 0.56 * pow(toSun, 5.0));
         float optical = max(dist - 20.0, 0.0) * mix(1.0, 0.40, smoothstep(0.02, 0.30, ray.y));
         float surface = step(0.0000003, mix(1.0 - texture2D(uDepth, vUv).r, texture2D(uDepth, vUv).r, uReversed));
-        float haze = (1.0 - exp(-optical * 0.00031)) * surface * 0.87;
+        // Mountains a course paints itself, from uPainted metres out, already carry their own air.
+        float haze = (1.0 - exp(-optical * 0.00031)) * surface * 0.87 * (1.0 - smoothstep(uPainted, uPainted * 2.2, dist));
         c = mix(c, air, haze);
         if (uSoft > 0.0) { vec4 b = texture2D(uBlur, vUv); c = mix(c, mix(b.rgb, air, haze), b.a); }
         c += texture2D(uGlow, vUv).rgb * uGlowAmount;
@@ -152,7 +153,7 @@ export class Post {
         if (uSunAt.z > 0.0) { vec2 d = (vUv - uSunAt.xy) * vec2(uAspect, 1.0); c += vec3(1.0, 0.90, 0.77) * 0.058 * uSunAt.z * exp(-dot(d, d) * 2.4); }
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.23;
         gl_FragColor = vec4(clamp(film(c * uExposure), 0.0, 1.0), 1.0);
-      }`, { uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uGlowAmount: { value: 0.05 } });
+      }`, { uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uPainted: { value: 1e9 }, uGlowAmount: { value: 0.05 } });
 
     this.finish = pass(/* glsl */`
       uniform sampler2D uFrom; uniform vec2 uPixel; uniform float uTime, uDouble;
@@ -171,6 +172,8 @@ export class Post {
   }
 
   /** How badly the eyes have come apart, from 0. */
+  /** From how many metres out the course paints its own distance; see src/courses/crans-sur-sierre.ts. */
+  set painted(metres: number) { this.grade.uniforms.uPainted.value = metres; }
   set double(k: number) { this.finish.uniforms.uDouble.value = k; }
   private steps = 0;
   /** Samples of soft shading a pixel; 0 leaves it out. */

@@ -60,7 +60,10 @@ COURSE=dict(name='MacDonald Golf Course',place='Wichita, Kansas',order=65,openin
   epsg=26914,origin=(X0,Y0),toward=(X0,Y0+1),extent=survey.EXTENT,cell=1.25,
   aerial='USGSNAIPImagery',roof_tint=True,bounds=MAP['bounds'],practice=MAP['practice'],
   lots=True,water_classes=('pond',),clear_paths=True,level_tees=False,strict=False,
-  decks=decks,paint={(577.5,1260.5):dict(kind='clubhouse',wall='#c6bdb0',roofColour='#d9d6cc',trim='#746455')},
+  decks=decks,
+  # The raised north hall of the clubhouse, read from the 2018 lidar.
+  buildings=[dict(outline=[(579.5,1235),(591.4,1236.5),(589,1254.7),(577.1,1253.1)],base=-5.49,eaves=4.9,ridge=6.9,roof='hip',kind='house',wall='#c6bdb0',roofColour='#7d776d',trim='#746455')],
+ paint={(577.5,1260.5):dict(kind='clubhouse',wall='#c6bdb0',roofColour='#d9d6cc',trim='#746455')},
   species=[['cottonwood','cottonwood-broad','cottonwood-vase'],['elm-a','elm-b','hardwood-b'],['elm-a','elm-b','juniper-a']],
   treeSets=['trees','trees-cottonwood','trees-juniper','trees-georgia'],
   min_tree=3,max_tree=34,look=dict(region='woods',forest=True,sand='#ded2af',flag='#205238',stick='#f0f0df',birds=True,farTrees=['elm-a','elm-b','cottonwood']),

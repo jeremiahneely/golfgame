@@ -41,7 +41,7 @@ export class Gorse {
       add(x, z, 0.7 + 0.35 * random() + 0.6 * (deep - THICK), 2.6, 1.2);
     }
     if (!this.bushes.length) return;
-    const bloom = course.dunes ? 0.03 : 0.2, material = gorseMaterial(map, this.focus), n = this.bushes.length, full = trees > 30;
+    const bloom = 0.03, material = gorseMaterial(map, this.focus), n = this.bushes.length, full = trees > 30;
     // A bush close by is three to a dozen clumps.
     [mound(random, 8, 4, full ? 64 : 34, full ? 0.36 : 0.4, bloom), mound(random, 8, 3, full ? 30 : 18, full ? 0.36 : 0.42, bloom * 0.6), mound(random, 6, 2, 4, 0.46, 0)].forEach((g, i) => {
       const m = new InstancedMesh(g, material, i === CLOSE ? Math.min(6000, n * 14) : n); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, SHADES[0]); m.count = 0;

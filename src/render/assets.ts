@@ -29,7 +29,7 @@ export interface Shared {
 export interface Assets extends Shared { course: CourseAsset; trees: (TreeModel | undefined)[];
   /** Slope and shade of a rock face, seen whole and close to, for courses on a rocky coast. */
   rock?: { broad: Texture; close: Texture };
-  /** Sprays and massed shoots of gorse, for links and dunes. */
+  /** Sprays and massed shoots of gorse, for American dunes. */
   gorse?: Texture }
 
 const url = (name: string) => `./assets/${name}`;
@@ -148,7 +148,7 @@ export async function loadCourse(id: string, progress: Progress): Promise<Pick<A
   const [data, bin] = await Promise.all([track(get(`${id}.json`).then((r) => r.json() as Promise<CourseData>)), track(binary(id))]);
   const sky = data.look?.balloons ? texture('sky-clear.webp', false, false) : undefined;
   const rock = data.look?.shore ? { broad: texture('rock-broad.webp', false), close: texture('rock-close.webp', false) } : undefined;
-  const gorse = data.shrubs?.length && (data.look?.region === 'dunes' || (data.look?.region === 'links' && !data.look.shore)) ? texture('gorse.webp', true, false) : undefined;
+  const gorse = data.shrubs?.length && data.look?.region === 'dunes' ? texture('gorse.webp', true, false) : undefined;
   const trees: (TreeModel | undefined)[] = TREE_SPECS.map(() => undefined);
   await Promise.all((data.treeSets ?? ['trees']).map(async (set) => {
     const [list, models] = await Promise.all([track(get(`${set}.json`).then((r) => r.json() as Promise<TreeMeta[]>)), track(binary(set))]);

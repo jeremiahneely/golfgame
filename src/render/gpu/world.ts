@@ -224,6 +224,7 @@ export class GpuWorldView implements View {
     for (const t of [...this.pictures, ...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {}), ...(this.assets.gorse ? [this.assets.gorse] : [])]) t.dispose();
     this.scene.environment?.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.trees.dispose(); this.grass.dispose(); this.water.dispose(); this.sea?.dispose(); this.post.dispose(); this.renderer.dispose(); this.restore();
   }
+  set painted(_metres: number) { /* its haze belongs to each material, and painted scenery asks for none */ }
   set double(k: number) { this.post.double = k; }
   set grid(v: number) { this.uniforms.uGrid.value = v; }
 

@@ -9,7 +9,7 @@ import { bands, scale, packed, peaks } from './crans-sur-sierre-skyline';
  * Standard vertex colours rather than custom GLSL so WebGL and WebGPU both work.
  */
 export function build(course: Course): Group {
-  const group = new Group();
+  const group = new Group(); group.userData.painted = 2300;
   const d = course.data.horizon, n = (d.rings - bands) * d.spokes;
   const binary = Uint8Array.from(atob(packed), c => c.charCodeAt(0));
   const values = new Int16Array(binary.buffer);
@@ -25,17 +25,17 @@ export function build(course: Course): Group {
   const color = new Color();
   function paint(x: number, z: number, r: number, up: number, dx: number, dz: number): Color {
       const steep = Math.hypot(dx, dz), ny = 1 / Math.hypot(1, steep);
-      const aspect = clamp((-dx * -0.55 - dz * .68 + .64) * ny);
+      const aspect = clamp((-dx * -0.95 - dz * .75 + .5) * ny);
       const noise = .5 * Math.sin(x * .013 + Math.sin(z * .009) * 2.7) + .5 * Math.sin(z * .006 + x * .003);
       const cool = dz < 0 ? -105 : 100;
-      const snow = smooth(2800 + cool + 110 * noise, 3450 + cool + 150 * noise, up) * (1 - .8 * smooth(.9, 2.4, steep));
+      const snow = smooth(2550 + cool + 110 * noise, 2900 + cool + 150 * noise, up) * (1 - .5 * smooth(.9, 2.2, steep));
       const treeline = smooth(1950, 2450, up + noise * 75), exposed = smooth(.45, 1.5, steep);
-      const rock = [.43 + .09 * aspect, .45 + .09 * aspect, .49 + .09 * aspect];
-      const meadow = [.29 + .10 * aspect, .39 + .14 * aspect, .24 + .09 * aspect];
-      const fir = [.18 + .08 * aspect, .27 + .09 * aspect, .20 + .07 * aspect];
-      const ice = [.80 + .18 * aspect, .86 + .12 * aspect, .92 + .07 * aspect];
-      const haze = clamp(1 - Math.exp(-r / 44000), 0, .72);
-      const air = [.65, .75, .84];
+      const rock = [.34 + .30 * aspect, .35 + .29 * aspect, .38 + .26 * aspect];
+      const meadow = [.33 + .24 * aspect, .39 + .23 * aspect, .23 + .15 * aspect];
+      const fir = [.21 + .17 * aspect, .27 + .17 * aspect, .21 + .12 * aspect];
+      const ice = [.74 + .40 * aspect, .81 + .32 * aspect, .92 + .2 * aspect];
+      const haze = clamp(1 - Math.exp(-r / 42000), 0, .5);
+      const air = [.55, .68, .82];
       const surface = rock.map((v, k) => {
         const grass = fir[k] * (1 - treeline) + meadow[k] * treeline;
         const stone = grass * (1 - Math.max(exposed, treeline * .82)) + v * Math.max(exposed, treeline * .82);
@@ -49,13 +49,13 @@ export function build(course: Course): Group {
       const i = row * stride + j, t = (j / d.spokes) * Math.PI * 2, u = j % d.spokes;
       const x = d.x + Math.sin(t) * r, z = d.z - Math.cos(t) * r, up = alt(row, u), y = rel(row, u);
       // A small vertical offset accounts for the terrain quantization and prevents z-fighting.
-      positions.set([x, y + 1.15, z], i * 3);
+      positions.set([x, y + 1.15 + r * .0015, z], i * 3);
       const dyR = (rel(row + 1, u) - rel(row - 1, u)) / dr;
       const dyA = (rel(row, u + 1) - rel(row, u - 1)) / ds;
       const dx = dyR * Math.sin(t) + dyA * Math.cos(t), dz = -dyR * Math.cos(t) + dyA * Math.sin(t);
       paint(x, z, r, up, dx, dz);
-      // Match the foreground terrain before gradually covering only the real alpine slopes.
-      const a = smooth(2300, 6500, r) * smooth(1650, 2250, up);
+      // Match the foreground terrain before covering everything beyond it, valley floor and all, so that no fog bank shows below the peaks.
+      const a = smooth(2300, 5200, r);
       colours.set([color.r, color.g, color.b, a], i * 4);
       if (row < rows - 1 && j < d.spokes) {
         const k = i + stride;

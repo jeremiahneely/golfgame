@@ -27,6 +27,10 @@ table = curves()
 for f in sorted(Path(sys.argv[1]).glob('f-*.png')):
     name = f.stem[2:]
     im = Image.open(f).convert('RGB').point(table)
+    # Frames drawn large for smooth edges come down to the size the menus load.
+    size = (900, 1600) if name.endswith('-tall') else (1920, 1080)
+    if im.width > size[0]:
+        im = im.resize(size, Image.LANCZOS)
     im.save(OUT / f'{name}.webp', quality=80, method=6)
     if '--portrait-crops' in sys.argv[2:] and name.endswith(('-view', '-golfer')):
         portrait = f.with_name(f'{f.stem}-tall.png')

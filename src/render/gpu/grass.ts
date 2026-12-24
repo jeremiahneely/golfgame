@@ -36,7 +36,7 @@ fn sow(cell: vec2f, gap: f32, ring: vec4f, eye: vec3f, look: mat4x4f, focus: vec
   if (t.prairie > 0.3) {
     // Tall grass needs far fewer tufts than lawn, and they part round whoever stands in them, under the eye, and where they would hide the golfer.
     if (h3 > ring.w) { return none; }
-    deep = t.deep; len = deep * (0.55 + 0.75 * n3.r) * (0.8 + 0.45 * h) * (1.0 - 0.5 * flags.x * smoothstep(0.8, 1.05, deep));
+    deep = t.deep; len = deep * (0.55 + 0.75 * n3.r) * (0.8 + 0.45 * h) * (1.0 - flags.x * mix(0.75 * smoothstep(0.72, 0.95, deep), 0.5 * smoothstep(0.8, 1.05, deep), flags.y));
     for (var i = 0; i < 3; i++) { let body = select(select(b2, b1, i == 1), b0, i == 0); let r = p - body.xy; let l = length(r); let s = 1.0 - smoothstep(body.z * 0.55, body.z, l); push += r / max(l, 0.05) * s * 0.55; len *= 1.0 - 0.8 * s; }
     len *= 1.0 - 0.9 * (1.0 - smoothstep(0.8, 2.2, d)); let way = focus.xz - eye.xz; let along = clamp(dot(-off, way) / max(dot(way, way), 0.01), 0.0, 1.0); let side = length(-off - way * along);
     len = mix(min(len, max(0.1, mix(eye.y, focus.y, along) - y - 0.3)), len, smoothstep(0.7, 1.7, side)); len *= smoothstep(ring.y, ring.y * 0.72, d) * step(100.0, ring.y) + step(ring.y, 100.0);
