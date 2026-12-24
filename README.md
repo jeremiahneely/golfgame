@@ -123,7 +123,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge, Ladera | A few dozen people, one small stand | A local sports channel |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
@@ -355,6 +355,11 @@ The Tripp Davis-renovated Texas Hill Country resort course: eighteen holes, surv
 - **Measured:** ground, trees and watered grass from the 2018 USGS survey; the 18's greens, fairways, ponds and most tees from OpenStreetMap. The Executive Nine is on no map: its greens were traced from the 2023 aerial photograph.
 - **Worked out:** the 18's order of play, from its scorecard. Blue tees measure within about 20 yards of the card. A regular confirmed the nine's order, drew its par 3 fairways and says its bunkers are gone. The tree on its 4th can hide a back pin but never the green.
 - **Guesses:** exact tee spots, the clubhouse's plan, the cantina's menu and prices, range flags and tournament names.
+
+### Arroyo del Oso
+
+- **Measured:** ground, trees, watered grass and the concrete storm channel from the 2018 USGS survey and 2023 aerial photograph; every hole and most tees from OpenStreetMap. From the Blue tees 17 holes measure within 4 yards of the scorecard. The 8th's mapped back tee is 29 yards short of it. The Dam 9 next door is a course of its own and is scenery here.
+- **Guesses:** Gold tee spots, which bare trees are cottonwoods, the clubhouse's colours (from one photograph), its menu, range flags and the tournament's name. The brush is every dark spot on bare ground in the photograph (`tools/courses/arroyo_del_oso_brush.py`).
 
 ## International courses
 
