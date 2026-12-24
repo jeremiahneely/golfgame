@@ -61,6 +61,17 @@ describe('Kawana – Fuji Course',()=>{
       }
     }
   },30000);
+  it('uses only aerial-identified palms along the 11th and adjacent 12th',()=>{
+    const palms=c.data.trees.filter(t=>t[4]>=2);
+    expect(palms.length).toBe(21);
+    expect(c.data.treeSets).toContain('trees-florida');
+    expect(c.data.species?.slice(2)).toEqual([['palm-a'],['palm-b'],['palm-c']]);
+    expect(palms.some(t=>Math.hypot(t[0]-1289,t[1]-150)<.2)).toBe(true);
+    for (const [x,z] of palms) {
+      expect(c.surface(x,z)).not.toMatch(/fairway|tee|green|sand|water/);
+      expect(c.treesNear(x,z).some(t=>Math.hypot(t.x-x,t.z-z)<.15 && t.trunkRadius<.5 && t.canopyRadius<3.5)).toBe(true);
+    }
+  });
   it('keeps trunks outside all mapped fairways and all surfaces',()=>{
     const fairways=c.data.fairways.map(f=>closedCurve(f.outline));
     for(const [x,z] of c.data.trees) expect(fairways.some(f=>signedDistance(f,x,z)>1),`tree ${x},${z}`).toBe(false);
