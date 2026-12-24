@@ -124,7 +124,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso | A few dozen people, one small stand | A local sports channel |
-| Local event, one round | Dam 9, UNM North, Little Miami, Ladera Executive | Friends in folding chairs, a tent and a cooler | Somebody's phone |
+| Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
 - **Rivals.** `src/tour/tournament.ts` decides every score of every rival from one seed, with no drawing, so the leaderboard moves as the day goes on and is the same after a reload. Their averages come from letting the caddie play each course as each golfer, so they are as good as whoever you play as; `Rivals` makes them better or worse. A course with a changed yardage or a new course needs its `hard` in `src/tour/events.ts` measured again.

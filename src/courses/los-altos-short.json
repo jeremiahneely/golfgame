@@ -1,0 +1,10 @@
+{
+  "id": "los-altos-short",
+  "name": "Los Altos Short Course",
+  "place": "Los Altos Golf Course, Albuquerque",
+  "blurb": "Nine short holes in the middle of Los Altos: wedges and short irons, with two longer par fours.",
+  "holes": 9,
+  "par": 29,
+  "yards": 1180,
+  "order": 2.65
+}
