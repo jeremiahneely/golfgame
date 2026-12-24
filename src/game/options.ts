@@ -16,12 +16,12 @@ export type Help = 'full' | 'numbers' | 'off';
 export interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; others: 'on' | 'off'; /** The reminder to pack food and drink on courses without carts. */ stockUp: 'on' | 'off'; /** Which friends are heard on the course. */ voices: 'near' | 'all'; name: string; player: string; part: Part; tee: string; day: DayId; hole: number; pin: string; wind: WindPreset; area: AreaKind; drill: Drill; bests: Record<string, number>; tv: Coverage; format: Format; rivals: Rivals; /** Tournaments finished, by course. */ cups: Record<string, Cup> }
 const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', others: 'on', stockUp: 'on', voices: 'near', name: '', player: 'scratch', part: 'all', tee: 'middle', day: 'fair', hole: 1, pin: 'middle', wind: 'breezy', area: 'range', drill: 'mixed', bests: {}, tv: 'full', format: 'final', rivals: 'level', cups: {} };
 
+/** Settings from when the Dam 9 was the only course, with best scores kept by tee alone. */
+export const fromDam9 = (old: Partial<Options>): Partial<Options> => ({ ...old, bests: Object.fromEntries(Object.entries(old.bests ?? {}).map(([tee, n]) => [`dam9|all|${tee}|scratch`, n])) });
 export function loadOptions(): Options {
   try {
     const now = localStorage.getItem('veeter'); if (now) return { ...DEFAULTS, ...(JSON.parse(now) as Partial<Options>) };
-    // Settings from when the Dam 9 was the only course, with best scores kept by tee alone.
-    const old = JSON.parse(localStorage.getItem('dam9') ?? '{}') as Partial<Options>;
-    return { ...DEFAULTS, ...old, bests: Object.fromEntries(Object.entries(old.bests ?? {}).map(([tee, n]) => [`dam9|all|${tee}|scratch`, n])) };
+    return { ...DEFAULTS, ...fromDam9(JSON.parse(localStorage.getItem('dam9') ?? '{}') as Partial<Options>) };
   } catch { return { ...DEFAULTS }; }
 }
 export function saveOptions(o: Options): void { try { localStorage.setItem('veeter', JSON.stringify(o)); } catch { /* private windows */ } }

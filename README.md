@@ -1,4 +1,4 @@
-# Veeter Golf+
+# Realm Golf+
 
 A realistic 3D golf game for the browser. It plays real courses, each one a continuous course built from public elevation, lidar and map data.
 
@@ -132,6 +132,13 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 - **Hitting them.** A ball knocks people down and costs nothing. Running one over or swinging a club at one costs two strokes. A ball that stops on or against a grandstand gets a free drop.
 - **Television.** `src/tour/show.ts` runs the cameras: a flight up the hole, a rival holing out on the green for the score on their card, a raised camera behind the shot, one by the landing spot or up the tower, one low behind the hole for a putt, and the crowd after a birdie. `src/tour/broadcast.ts` lays the graphics over it. A tap, a click or the space bar skips anything between shots, and `Tournaments on television` in the settings turns some or all of it off.
 - **Sound.** Real recordings and Foley supply club impact, putts, walking, birds, wind, distant spectators, cheers and cart sounds. The sound engine varies recorded takes, timing, volume, direction and playback rate; ocean-facing holes hear a real coastal surf loop at a distance. See the credits for exact source objects and substitutions.
+
+## The two addresses
+The game was Veeter Golf+ at `veeter-golf.jeremiah-neely.workers.dev` and is moving to `realm-golf.jeremiah-neely.workers.dev`.
+
+- Two Workers build from this repository. `veeter-golf` (`wrangler.jsonc`) keeps the rooms, leaderboard and voice key. `realm-golf` (`wrangler.realm.jsonc`) serves the same files and passes `/api` to it.
+- A browser keeps saves apart for each address. `src/move.ts` hands them from the old one to the new one, after `#` so no server sees them. Opening the old address with `?move` does it now; `REDIRECT` does it for everybody.
+- The saved items keep their `veeter` names. Renaming them, or removing the old Worker, would lose people's saves.
 
 ## Playing with friends
 Up to four people play the same course at the same time from `Multiplayer`. One opens a room and sends the link or the five-letter code. Everybody plays their own ball at once, and nobody goes on to the next hole until all are in.

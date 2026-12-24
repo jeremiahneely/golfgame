@@ -109,4 +109,4 @@ COURSE=dict(name='Lofoten Links',place='Gimsøya, Lofoten, Norway',order=40,open
     teeNames=['61','55','48','42'],stimp=9.5,windFrom=320,water_classes=('pond','lake','water','reservoir'),
     add=dict(sea=sea,waste=rock,beach=EXPOSED['beach']),practice=MAP['practice'],
     paint={(-284,76):dict(wall='#837867',roofColour='#555655',kind='clubhouse')},
-    credits='Terrain: © Kartverket, modified for Veeter Golf+, CC BY 4.0 (https://www.kartverket.no/en/api-and-data/terms-of-use). Mapped geometry: © OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright). 2025 Lofoten Links scorecard. Horizon: Terrain Tiles, AWS.')
+    credits='Terrain: © Kartverket, modified for Realm Golf+, CC BY 4.0 (https://www.kartverket.no/en/api-and-data/terms-of-use). Mapped geometry: © OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright). 2025 Lofoten Links scorecard. Horizon: Terrain Tiles, AWS.')

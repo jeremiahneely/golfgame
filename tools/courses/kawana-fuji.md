@@ -1,6 +1,6 @@
 # Kawana Hotel — Fuji Course (Itō, Shizuoka, Japan)
 
-18 holes, par 72; course-local build for Veeter Golf+ in the current WebGPU/WebGL renderer. The Fuji routing is distinct from the neighboring Oshima and Southern Cross courses.
+18 holes, par 72; course-local build for Realm Golf+ in the current WebGPU/WebGL renderer. The Fuji routing is distinct from the neighboring Oshima and Southern Cross courses.
 
 ## Survey and attribution
 

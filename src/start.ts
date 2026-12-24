@@ -1,3 +1,5 @@
+// First, so that saves brought from the old address are in place before anything reads them.
+import { leaving } from './move';
 import './style.css';
 import type { Start } from './game/game';
 import type { Display } from './game/graphicsMenu';
@@ -29,7 +31,9 @@ const menu = new Menu({ options, display }, async (id, start, progress) => {
 }, (muted) => sound.setMuted(muted));
 
 const code = tidyCode(query.get('join') ?? '');
-if (code.length === CODE) menu.invited(code);
+// On the way to the new address there is nothing to open here.
+if (leaving) { /* gone */ }
+else if (code.length === CODE) menu.invited(code);
 else if (course && query.has('manual')) {
   // Straight to a tee, for scripted play.
   const hole = Number(query.get('hole')); if (hole) options.hole = hole;

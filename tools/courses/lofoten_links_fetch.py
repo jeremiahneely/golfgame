@@ -1,6 +1,6 @@
 import urllib.request, urllib.parse, subprocess, pathlib, concurrent.futures, json, time
 D=pathlib.Path(__import__('sys').argv[1]); D.mkdir(parents=True,exist_ok=True)
-ua='Veeter Golf course geographic research'
+ua='Realm Golf course geographic research'
 def get(url,name):
  print(name,flush=True)
  for n in range(3):
