@@ -15,7 +15,8 @@ OUT = Path(__file__).resolve().parent.parent / 'public/assets'
 SITE = 'https://dl.polyhaven.org/file/ph-assets/'
 SKY = 'kloofendal_48d_partly_cloudy_puresky'
 CLEAR_SKY = 'kloofendal_43d_clear_puresky'       # for courses with look.balloons
-SUN_AZIMUTH, SUN_ELEVATION = 214, 38           # must match src/render/sun.ts
+DAWN_SKY = 'mpumalanga_veld_puresky'             # for courses with look.balloons = 'ascent'
+SUN_AZIMUTH, SUN_ELEVATION, DAWN_ELEVATION = 214, 38, 11           # must match src/render/sun.ts
 
 
 def fetch(path):
@@ -49,18 +50,21 @@ def read_hdr(path):
     return out[..., :3] * np.exp2(out[..., 3:].astype(np.float32) - 136)
 
 
-def sky(slug=SKY, size='8k', sizes=((8192, 'sky-hd.webp'), (6144, 'sky.webp')), grade=0):
+def sky(slug=SKY, size='8k', sizes=((8192, 'sky-hd.webp'), (6144, 'sky.webp')), grade=0, elevation=SUN_ELEVATION, glow=0):
     a = read_hdr(fetch(f'HDRIs/hdr/{size}/{slug}_{size}.hdr'))
     h, w = a.shape[:2]
     y, x = np.unravel_index(nd.gaussian_filter(a.sum(2), 6).argmax(), (h, w))
     photographed = 1 - y / h
     # Lower the sun for longer shadows by squeezing the sky toward the horizon, most of all where clouds are flattest anyway.
-    squeeze = np.log(photographed) / np.log(SUN_ELEVATION / 90)
-    print('sun elevation', 90 * photographed, 'drawn at', SUN_ELEVATION)
+    squeeze = np.log(photographed) / np.log(elevation / 90)
+    print('sun elevation', 90 * photographed, 'drawn at', elevation)
     a = np.roll(a, int(w * SUN_AZIMUTH / 360) - x, 1)
     a *= .4 / np.median(a[h // 4:])
     if grade:  # the deep blue of dry air a mile up, where the photograph was taken low and hazy
         light = a.mean(-1, keepdims=True); grade = grade * np.clip(.3 + 2.4 * (1 - np.arange(h) / h), 0, 1)[:, None, None]; a = np.maximum(light + (a - light) * (1 + grade), light * .12) * np.concatenate([1 - .4 * grade, 1 - .05 * grade, 1 + .2 * grade], -1)
+    if glow:  # the band of peach along the horizon just after sunrise, strongest round the sun but there all the way about
+        up = 90 * (1 - np.arange(h) / h)[:, None]; away = np.abs((np.arange(w) - w * SUN_AZIMUTH / 360 + w / 2) % w - w / 2) / w * 360
+        k = glow * (np.exp(-up / 11) * (.55 + .45 * np.exp(-(away / 70) ** 2)) + .5 * np.exp(-((up - elevation) ** 2 + away ** 2) / 900))[..., None]; a = a * (1 + np.clip(k, 0, 1) * (np.array([1.12, .8, .5], np.float32) - 1))
     # The game draws its own sun, so soften the one in the photograph.
     a = np.minimum(a, 14)
     for width, name in sizes:
@@ -98,6 +102,7 @@ def rock(slug, name, sigma):
 
 sky()
 sky(CLEAR_SKY, '4k', ((4096, 'sky-clear.webp'),), grade=.75)
+sky(DAWN_SKY, '4k', ((4096, 'sky-dawn.webp'),), grade=.35, elevation=DAWN_ELEVATION, glow=1)
 detail('gravelly_sand', 'sand.webp', 60, .8, .3)
 Image.fromarray(np.uint8(texture('park_sand', 'nor_gl') * 255)).save(OUT / 'sand-normal.webp', quality=88)
 detail('withered_grass', 'dry.webp', 140, .8, .5)

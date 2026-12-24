@@ -1,0 +1,10 @@
+{
+  "id": "balloon-fiesta-park",
+  "name": "Balloon Fiesta Park",
+  "place": "Balloon Fiesta Park, Albuquerque",
+  "blurb": "A six-hole pitch and putt beside the launch field, at sunrise on a mass ascension morning. Mind the balloons.",
+  "holes": 6,
+  "par": 18,
+  "yards": 710,
+  "order": 5
+}

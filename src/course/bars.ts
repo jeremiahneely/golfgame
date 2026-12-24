@@ -110,6 +110,9 @@ const HOUSES: Record<string, House> = {
   'bad-little-nine': { currency: '$', decor: DESERT, bars: [
     { kind: 'room', name: 'Clubhouse', at: [85, 245], toward: [117, 224], menu: { burger: 18, club: 16, ...TURN, margarita: 12, transfusion: 12 } },
   ] },
+  'balloon-fiesta-park': { currency: '$', decor: DESERT, bars: [
+    { kind: 'room', name: 'Golf center', at: [26, 211], toward: [40, 175], menu: { burrito: 7, ...TURN, seltzer: 6 } },
+  ] },
   'little-miami': { currency: '$', decor: { ...PRAIRIE, wall: '#dfe3dc', seat: '#2f4d6b', awning: '#2f4d6b' }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-1, -7], toward: [40, 20], menu: { ...TURN, bratwurst: 7, seltzer: 6 } },
   ] },
