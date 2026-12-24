@@ -27,6 +27,7 @@ import type { Painter, View } from '../view';
 import './cliffs';
 import './ports-all';
 import { GpuGrass } from './grass';
+import { Crew, crewAsked, crewFailed, crewSize } from './crew';
 import { Film } from './film';
 import { watch } from './probe';
 import { groundNodes, terrainMaterial, treeShade, type GroundNodes } from './ground';
@@ -61,6 +62,8 @@ export class GpuWorldView implements View {
   /** Called if the graphics device goes away. */
   lost: (why: string) => void = () => {};
   private readonly health: Health;
+  /** Background helpers that build shaders while the course opens, where they are of use. */
+  private crew: Crew | null = null;
   private readonly restore: () => void;
 
   /** Starts the device before building anything, so that a browser without a working one costs no more than the attempt. */
@@ -69,13 +72,17 @@ export class GpuWorldView implements View {
     await r.init();
     // Three quietly falls back to a WebGL of its own. This game has a better one.
     if (!(r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) { r.dispose(); throw new Error('no WebGPU device'); }
-    const probe = new URLSearchParams(location.search).has('bench') ? watch((r.backend as unknown as { device: GPUDevice }).device) : undefined;
-    const health = new Health(r); try { const v = new GpuWorldView(r, course, assets, settings, health); v.probe = probe && ((step) => probe.run(step)); return v; } catch (e) { health.end(); r.dispose(); throw e; }
+    const { device } = r.backend as unknown as { device: GPUDevice }, probe = new URLSearchParams(location.search).has('bench') ? watch(device) : undefined, size = crewSize(), crew = size ? new Crew(device, size, crewAsked() !== null) : null;
+    const health = new Health(r);
+    try {
+      const v = new GpuWorldView(r, course, assets, settings, health); v.crew = crew;
+      v.probe = probe && (async (step) => { await probe.run(step, crew?.working); crew?.end(); }); return v;
+    } catch (e) { crew?.end(); health.end(); r.dispose(); throw e; }
   }
 
   private constructor(readonly renderer: WebGPURenderer, private readonly course: Course, private readonly assets: Assets, private settings: Settings, health: Health) {
     const r = renderer, q = settings;
-    this.health = health; health.broke = (why) => this.lost(why);
+    this.health = health; health.broke = (why) => { if (this.crew?.working) crewFailed(); this.lost(why); };
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false;
     this.restore = keepNumbers(r); sendWhole(r); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
     this.post = new Film(r, 4, q.occlusion);
@@ -152,10 +159,16 @@ export class GpuWorldView implements View {
    * result. A phone's browser can accept all of this and still show nothing, and a black screen is worse than the WebGL picture.
    */
   async actorsReady(progress: (f: number) => void = () => {}): Promise<void> {
-    const { health } = this, all = samples(this.scene), LOT = 6, SHADERS = 0.75; this.scene.updateMatrixWorld(true);
+    const { health, crew } = this, all = samples(this.scene), LOT = 6, SHADERS = 0.75; this.scene.updateMatrixWorld(true);
     let since = performance.now(); const lap = (): string => { const now = performance.now(), took = now - since; since = now; return `${(took / 1000).toFixed(1)} s`; }, slow: { took: number; name: string }[] = [];
     await health.within(this.finished(), 'preparing the course'); this.loading.push(`Course handed over in ${lap()}`);
-    for (let i = 0; i < all.length; i += LOT) { const from = performance.now(), lot = all.slice(i, i + LOT); await health.within(briskly(() => this.prepare(lot)), 'building shaders'); slow.push({ took: performance.now() - from, name: lot.map(called).join(' ') }); progress(SHADERS * Math.min(1, (i + LOT) / all.length)); }
+    for (let i = 0; i < all.length;) {
+      // With helpers at work a lot is large, so that none of them has to wait for the next one.
+      const from = performance.now(), lot = all.slice(i, i + (crew?.working ? LOT * 3 : LOT)); let made = 0;
+      if (crew) crew.done = () => { progress((SHADERS * (i + Math.min(++made, lot.length - 1))) / all.length); };
+      await health.within(briskly(() => this.prepare(lot)), 'building shaders'); slow.push({ took: performance.now() - from, name: lot.slice(0, LOT).map(called).join(' ') }); i += lot.length; progress((SHADERS * i) / all.length);
+    }
+    if (crew) { crew.done = () => {}; this.loading.push(crew.report()); if (!this.probe) crew.end(); }
     health.check('building shaders'); this.loading.push(`${all.length} kinds of thing made ready in ${lap()}`, ...slow.sort((a, b) => b.took - a.took).slice(0, 4).map((s) => `${(s.took / 1000).toFixed(1)} s for ${s.name}`));
     const c = this.course, { centre } = c.hole, cam = this.camera, height = c.height(centre.x, centre.z);
     this.resize(innerWidth, innerHeight); cam.position.set(centre.x, height + 6, centre.z); cam.lookAt(c.pin.x, c.height(c.pin.x, c.pin.z) + 1, c.pin.z);
@@ -198,7 +211,7 @@ export class GpuWorldView implements View {
   }
   fail(why: string): void { this.health.fail(why); }
   dispose(): void {
-    this.lost = () => {}; this.health.end(); const seen = new Set<Material>();
+    this.lost = () => {}; this.crew?.end(); this.health.end(); const seen = new Set<Material>();
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) seen.add(m); } }); for (const m of seen) m.dispose();
     for (const t of [...this.pictures, ...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {})]) t.dispose();
     this.scene.environment?.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.trees.dispose(); this.grass.dispose(); this.water.dispose(); this.sea?.dispose(); this.post.dispose(); this.renderer.dispose(); this.restore();
