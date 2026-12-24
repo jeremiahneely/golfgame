@@ -1,8 +1,12 @@
 import { DurableObject } from 'cloudflare:workers';
 import { CODE, LETTERS, type Down, type Ice, type Up } from '../src/net/protocol';
 import { Room, type RoomData } from './room';
+import { Board } from './board';
+import { cardFrom } from '../src/net/card';
 
-interface Env { ROOMS: DurableObjectNamespace<GameRoom>;
+export { Board };
+
+interface Env { ROOMS: DurableObjectNamespace<GameRoom>; BOARD: DurableObjectNamespace<Board>;
   /** A Cloudflare Realtime TURN key, kept as secrets. Without it voices only go straight between devices. */
   TURN_KEY_ID?: string; TURN_KEY_API_TOKEN?: string }
 
@@ -30,10 +34,26 @@ async function relayStatus({ TURN_KEY_ID: id, TURN_KEY_API_TOKEN: key }: Env): P
   const said = await mint(id, key, 60).then(() => 'Voice relay: ready. Cloudflare accepts the key.', (e: unknown) => `Voice relay: not working. ${e instanceof Error && e.message.startsWith('Cloudflare') ? e.message : 'Cloudflare could not be reached'}.`); known = { at: Date.now(), said }; return said;
 }
 
+/** The friends' leaderboard: reading it, and adding a finished round. */
+async function rounds(request: Request, url: URL, env: Env): Promise<Response> {
+  const board = env.BOARD.getByName('all'), fresh = { headers: { 'Cache-Control': 'no-store' } };
+  if (request.method === 'GET') {
+    const course = url.searchParams.get('course');
+    return course ? Response.json({ rounds: await board.list(course.slice(0, 24)) }, fresh) : Response.json({ courses: await board.courses() }, fresh);
+  }
+  if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+  const from = request.headers.get('Origin'); if (from && new URL(from).host !== url.host) return new Response('Forbidden', { status: 403 });
+  if (Number(request.headers.get('Content-Length') ?? 0) > LONGEST) return new Response('Too long', { status: 413 });
+  const text = await request.text(); let card = null; if (text.length <= LONGEST) try { card = cardFrom(JSON.parse(text), Date.now()); } catch { /* not a card */ }
+  if (!card) return new Response('Not a round', { status: 400 });
+  const got = await board.add(card); return got === 'kept' ? new Response('Kept', { status: 201 }) : new Response(got === 'busy' ? 'Try again shortly' : 'The board is full', { status: got === 'busy' ? 429 : 507 });
+}
+
 /** Only /api comes here. Everything else is a file, which costs no request. */
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url); if (url.pathname === '/api/voice' && request.method === 'GET') return new Response(await relayStatus(env), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+    if (url.pathname === '/api/rounds') return rounds(request, url, env);
     const path = /^\/api\/rooms(?:\/([A-Z]{5}))?$/.exec(url.pathname); if (!path) return new Response('Not found', { status: 404 });
     // Other sites have no business opening rooms here.
     const from = request.headers.get('Origin'); if (from && new URL(from).host !== url.host) return new Response('Forbidden', { status: 403 });
