@@ -81,6 +81,7 @@ COURSE = dict(
     mapped=False, detail=135, bounds=MAP['bounds'],
     add=dict(green=list(MAP['greens'].values()), fairway=MAP['fairways'], tee=MAP['tees'], bunker=MAP['bunkers'], water=MAP['water'], dryRough=MAP['dry']),
     paths=[dict(line=l, width=2.5) for l in MAP['paths']],
+    trees=[(x, z, h, r, 1, 0) for x, z, h, r in MAP['bushes']],
     homes=MAP['homes'], fences=MAP['fences'], pools=MAP['pools'], paving=MAP['paving'],
     sleepers=[[[x, z, round(h - 194.82217, 2)] for x, z, h in MAP['sleepers']]],
     buildings=[dict(outline=MAP['clubhouse'], base=6.14, eaves=3.1, ridge=3.1, roof='flat', kind='clubhouse', hidden=True)],
