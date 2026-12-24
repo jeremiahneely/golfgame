@@ -362,6 +362,15 @@ Six additional 18-hole courses use measured elevation and mapped playing surface
 
 All six keep the existing physics, course selection and renderer choice. New course landmarks use materials supported by both renderers. Remote links with no mapped town do not generate imaginary trees from an empty town list.
 
+## Wichita municipal golf
+
+The four city courses use surveyed terrain, aerial-checked outlines, official cards and mapped landscaping. Clubhouse menus and tournament names are fictional; course source notes distinguish survey geometry from approximation.
+
+- [Auburn Hills](tools/courses/auburn-hills.md)
+- [Arthur B. Sim](tools/courses/arthur-b-sim.md)
+- [MacDonald Golf Course](tools/courses/macdonald.md)
+- [Tex Consolver](tools/courses/tex-consolver.md)
+
 ## Credits
 
 Elevation and lidar: USGS 3DEP; for St Andrews, © Crown copyright Scottish Government and Fugro (2021), Open Government Licence v3.0. Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Swing: MultiSenseGolf, Harvard Dataverse, doi:10.7910/DVN/LCCLLW (CC0). Sky, leaves, stone, sand and dry grass: Poly Haven (CC0). Audio: the project owner’s filmed club strikes plus recorded Foley and field recordings from Freesound (CC0 and CC BY), OpenRCT2 (CC BY 4.0), TDC FOOTSTEPS (CC0), public-domain U.S. wildlife audio, and other credited sources. Full attribution and adaptation notes: [audio recording sources and licenses](public/assets/sounds-CREDITS.txt). The earlier synthesized Wyzowl kit sounds are no longer used. Ball collectors: recordings by Gammelsmurfen778, qubodup, pickanothername, soundofsong, FartMuffin and Sadiquecat (all CC0; links in `tools/recordings/collector/SOURCES.md`). Cart crashes: golf bag by Aaron Port (Cornwallis89), and recordings by Pól, qubodup, egomassive, F3ather, unfa, loganzsound, craigsmith, Wigglesworth, Rvgerxini and rubberduck (all CC0; sources in `public/assets/sounds-CREDITS.txt`). Club strikes: recorded by the game's owner. Robin: National Park Service. Red-winged blackbird: U.S. Fish and Wildlife Service (both public domain). Font: Archivo (OFL).
