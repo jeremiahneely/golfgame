@@ -62,7 +62,8 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   for (const c of CLUBS) golfer.setup(c.id, c.loft);
   const collectors = new Collectors(course, assets.golfer, golfer, view.debris); view.scene.add(collectors.group);
   const others = new Others(course, assets.golfer, golfer); others.quality = levels(graphics, display.auto).effects; others.dress = (g) => view.join(g.group); view.before = (r) => others.draw(r); view.scene.add(others.group, others.gallery.group); others.gallery.dress = (g) => view.join(g);
-  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); try { await view.actorsReady((f) => progress(share + (1 - share) * f)); } catch (e) { others.dispose(); view.dispose(); display.drawn = null; throw e; } others.ready(); stage('shaders and first pictures'); view.parked = (o) => o === cart.group;
+  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95);
+  try { await view.actorsReady((f) => progress(share + (1 - share) * f), [others.stand]); } catch (e) { others.dispose(); view.dispose(); display.drawn = null; throw e; } others.ready(); stage('shaders and first pictures'); view.parked = (o) => o === cart.group;
 
   const over = new AbortController(), { signal } = over;
   const game = new Game(course, view, canvas, golfer, cart, collectors, others, sound, { ...shell, signal });
