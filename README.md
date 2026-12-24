@@ -214,6 +214,7 @@ Safari, and so every browser on an iPhone, has faults of its own:
 - When its graphics process crashes it calls the loss `destroyed`, which Three takes for its own doing and says nothing about. `Health` in `gpu/world.ts` listens to the device directly.
 - It ends that process when work has waited for three seconds, so the game never lets more than two frames queue.
 - Before Safari 27.3, drawing with a count written by the graphics chip could hang it, so there the grass count is read back.
+- On an iPhone 17, `dFdx` and `dFdy` of the shirt's crease noise went wrong along the edge of every triangle and drew the mesh on the cloth in dark dots. The pictures here never show it. So a long calculation should return its own slope, as `shirtFolds` does, and take screen derivatives only of plain varyings.
 
 Traps: keep numbers small inside `tanh`, `exp` and the like, because they overflow on graphics chips. Three widens small whole numbers in shared models in place, so `keepNumbers` puts them back when the view closes. Render targets are stored top down, the other way from WebGL.
 
