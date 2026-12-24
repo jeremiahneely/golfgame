@@ -1,0 +1,10 @@
+{
+  "id": "lafortune-par3",
+  "name": "LaFortune Par 3",
+  "place": "LaFortune Park, Tulsa",
+  "blurb": "Eighteen short holes under the floodlights, a creek and a lake at the far end.",
+  "holes": 18,
+  "par": 54,
+  "yards": 2400,
+  "order": 16.5
+}

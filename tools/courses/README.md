@@ -59,6 +59,7 @@ Heights are metres above the ground at `toward`.
 | `teeNames` | Names of the tee sets, longest first. Any number; every hole needs that many tees |
 | `species`, `treeSets` | Which trees grow here, below |
 | `look` | `region` (`desert`, `woods`, `prairie`, `links`, or `dunes`, a links on American coastal dunes; `links` and `dunes` both give fairways links roll), `surf` (two points on the water's edge of an open beach, sea on the left, for rows of breakers), `revetted` (true for bunkers walled in stacked turf), `sand` (#rrggbb), `native`, `reeds`, `birds` (false turns each off), `plants` (`sonoran` for Sonoran desert brush and prickly pear), `flag` and `stick` (#rrggbb), `flags` (three colours, for a front, middle and back pin), `softEdge` (true where fairway fades gradually into rough), `stillWater` (dark, hardly rippled), `bareEdge` (true where the land just past `extent` is dry), `season` (`autumn` turns part of the cottonwoods and other broadleaf trees gold, in early October), `balloons` (true during the Balloon Fiesta: a clear mid-morning sky and hot air balloons, placed by the course's own latitude and longitude), `farTrees` (species for trees beyond the ground), `fescue` (golden fescue rough, with woods, shore and town to the horizon), `forest` (woods to the horizon, with leaves and bare ground in the names of lies; `'pine'` keeps the pine straw name), `pinon` (brown soil, hills thick with juniper, forest up the mountains) |
+| `lights` | Floodlight poles, each `(x, z, height, aim_x, aim_z)`. Drawn and solid on any course; they shine when `look.night` is true, and ground they miss is nearly black. The lighting is one picture worked out at load (`src/course/lamps.ts`), so their number costs no frame time |
 | `mini` | A mini golf course, below |
 | `stimp` | Green speed on an ordinary day, 10 unless given |
 | `credits` | Replaces the credit line when the sources differ |
@@ -156,6 +157,8 @@ Use `course.height(x, z)` for the ground. Give anything solid a matching `hidden
 `grade_greens=True` in `COURSE` runs `tools/grade_greens.py` after the build. Some Bandon lidar was flown before the course was built. Greens there take the heights of a 2014 survey where it reaches them, and only a green that is still raw dune (over 11% on average) is eased. Steep greens that a survey flown after opening confirms, such as those of the Bad Little Nine, are real: leave them.
 
 ## Look
+`look.night` plays the course after dark under its `lights`.
+
 `look` takes `stars`, how well kept the course looks, from 1 (thin, weedy, bare in places) to 5 (tournament condition, and the value when left out). Halves are fine. It changes only the picture, never how the ball plays; `wornBy` in `src/render/ground.ts` turns it into the shaders' wear.
 
 `look` also takes `tint` (multipliers for the colour of mown and long grass), `leaf` (the same for needles), `heather` (purple drifts in the rough), `gorse` (flowering gorse where the survey found shrubs beside the holes of a wooded course) and `basalt` (black volcanic rock).

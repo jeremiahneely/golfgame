@@ -244,7 +244,7 @@ for number, h in enumerate(HOLES, 1):
     # One long teeing ground can serve several sets of tees, so a tee on a shared outline stays where the config puts it.
     at = [mapped('tee', t) for t in place(h['tees'])]
     tees = [shapes['tee'][i]['poly'].centroid if at.count(i) == 1 and not h.get('exact') else shapely.Point(t) for i, t in zip(at, place(h['tees']))]
-    assert all(property_.contains(t) for t in tees)
+    assert all(property_.contains(t) for t in tees), (number, [(round(t.x, 1), round(t.y, 1)) for t in tees], property_.bounds)
     own = mapped('green', place([h['green']])[0]); teeing.append(at)
     holes.append(dict(number=number, par=h['par'], index=h['index'], green=own, tees=[[round(t.x, 2), round(t.y, 2)] for t in tees], line=[[round(a, 1), round(b, 1)] for a, b in place(h['line'])] if h['line'] else [], **{k: h[k] for k in ('name', 'flag') if k in h}))
 # Two holes on one green each keep to their own part of it.
@@ -566,7 +566,9 @@ for spot_, coat in COURSE.get('paint', {}).items():
     near_, hit = min((shapely.Polygon(b['outline']).distance(shapely.Point(spot_)), i) for i, b in enumerate(buildings)); assert near_ < 15, ('no building at', spot_)
     buildings[hit].update(coat)
 buildings = [b for b in buildings if not b.pop('drop', False)]
-for b in COURSE.get('buildings', []):
+# A floodlight pole stands as solid as a wall to a ball or a cart; src/render/lamps.ts draws it.
+POLES = [dict(outline=[(x - .18, z - .18), (x + .18, z - .18), (x + .18, z + .18), (x - .18, z + .18)], above=h, kind='wall', hidden=True) for x, z, h, _, _ in COURSE.get('lights', [])]
+for b in [*COURSE.get('buildings', []), *POLES]:
     b = {**b, 'outline': [[round(x, 2), round(z, 2)] for x, z in place(b['outline'])]}
     if 'above' in b:  # a flat top this far over the highest ground it stands on
         foot = ground(*to_utm(*np.array(b['outline']).T)) - base; b |= dict(base=round(float(foot.min()), 2), roof='flat', kind=b.get('kind', 'house')); b['eaves'] = b['ridge'] = round(float(foot.max() - foot.min()) + b.pop('above'), 2)
@@ -597,6 +599,7 @@ data = dict(
     practice=practice(COURSE['practice']), water=ponds, washes=washes, straw=loops('straw'), waste=loops('waste'), paths=paths, buildings=buildings, decks=decks, trees=trees, town=town, **({'shrubs': shrubs} if shrubs else {}),
     **({'mini': mini(COURSE['mini'])} if 'mini' in COURSE else {}), **({'beach': loops('beach')} if 'beach' in added else {}),
     **({'prairie': dict(x=EXTENT[0], z=EXTENT[2], nx=prairie.shape[1], nz=prairie.shape[0], cell=TALL_CELL, scale=round(TALL / 255, 5))} if prairie is not None else {}),
+    **({'lights': [[round(float(v), 2) for v in (*place([l[:2]])[0], l[2], *place([l[3:]])[0])] for l in COURSE['lights']]} if COURSE.get('lights') else {}),
     **{k: COURSE[k] for k in ('teeNames', 'species', 'treeSets', 'look', 'stimp', 'opening', 'windFrom', 'stadium') if k in COURSE},
     **({'lie': lie, 'sea': round(COURSE['sea'] - base, 2)} if lie else {}),
     credits=COURSE.get('credits', 'Elevation and trees: USGS 3DEP. Course outlines, paths and buildings: © OpenStreetMap contributors, Overture Maps Foundation. Turf: contains modified Copernicus Sentinel data 2025-2026. Horizon: Terrain Tiles, AWS.'),
