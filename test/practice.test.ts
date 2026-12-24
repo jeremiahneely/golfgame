@@ -22,8 +22,8 @@ describe.each(COURSES)('practice at %s', (id) => {
   }, 30_000);
   it.runIf(kinds.includes('range'))('has a range to hit from and flags in the open', () => {
     const l = rangeLine(course)!, session = new Practice(course, 'range', () => 'mixed', dice());
-    // Westman Islands has a physically short, surveyed range (about 112 yd).
-    expect(l.reach / YARD).toBeGreaterThan(id === 'westman-islands' ? 95 : 200);
+    // Westman Islands (about 112 yd) and Carroll National (about 120 yd) have physically short ranges.
+    expect(l.reach / YARD).toBeGreaterThan(id === 'westman-islands' || id === 'carroll-national' ? 95 : 200);
     for (let i = 0; i < 40; i++) {
       const s = session.spot(); expect(course.surface(s.x, s.z)).toBe('tee');
       session.finish({ club: CLUBS[0].name, from: s, carry: s, end: s, aim: 0, holed: false, lost: false });
