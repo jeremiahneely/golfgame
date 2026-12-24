@@ -106,7 +106,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const close = () => { running = false; cancelAnimationFrame(next); over.abort(); sound.engine(null); others.dispose(); view.dispose(); display.apply = () => saveGraphics(graphics); display.fps = 0; display.drawn = null; };
   // `?bench` times the parts of the picture a few seconds into play and leaves the answer on the screen.
   const measure = async () => {
-    const { bench } = await import('./render/bench'), lines = [`${course.data.name}, hole ${course.hole.number}`, `Loading: ${stages.join(', ')}`]; running = false; cancelAnimationFrame(next); notice.hidden = false; notice.style.whiteSpace = 'pre-line';
+    const { bench } = await import('./render/bench'), lines = [`${course.data.name}, hole ${course.hole.number}`, `Loading: ${stages.join(', ')}`, ...view.loading ?? []]; running = false; cancelAnimationFrame(next); notice.hidden = false; notice.style.whiteSpace = 'pre-line';
     const say = (line: string) => { lines.push(line); notice.textContent = lines.join('\n'); };
     try { await bench(view, game.wind, say); say('Done.'); } catch (e) { say(e instanceof Error ? e.message : String(e)); }
     running = true; last = performance.now(); next = requestAnimationFrame(loop);

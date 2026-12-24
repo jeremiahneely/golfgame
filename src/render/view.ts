@@ -34,6 +34,8 @@ export interface View {
   busy?(): boolean;
   /** Settles once everything asked of the graphics card is done. */
   finished?(): Promise<void>;
+  /** Where the time went while loading, for `?bench`. */
+  loading?: string[];
   /** The parts of the picture that `?bench` leaves out in turn, and the size it is drawn at. */
   trials?(): Trial[]; drawn?(): { x: number; y: number };
   /** Stops a picture that has gone wrong, and says what happened. */

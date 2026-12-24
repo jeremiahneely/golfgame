@@ -9,6 +9,8 @@ const TILE = 48, MOST = 420;
 const COARSE = [{ from: 90, step: 1.5 }, { from: 230, step: 4 }];
 /** Near the eye, bunker cells whose flat triangles would sit this far off the real ground are split, so the bowl can't cover the ball. */
 const BEND = 0.012, SPLIT = 4;
+/** The opening over the cup, in metres from its middle, and the corners its rim is drawn with. */
+const CUT = 0.054, RIM = 24;
 /** Vertical curtain round each tile that hides hairline gaps where spacings meet. */
 const SKIRT = 0.7;
 
@@ -50,11 +52,26 @@ export class Terrain {
     const mesh = b.mesh = new Mesh(g, this.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; this.group.add(mesh); return mesh;
   }
 
+  private hole: { x: number; z: number } | null = null;
+  /**
+   * Opens the ground over the cup, in the finest mesh only; from further off nobody sees it. The WebGL picture leaves the opening out pixel by pixel instead, but a
+   * surface that may leave pixels out can hide nothing behind it from a phone's graphics chip until each of its pixels has been worked out.
+   */
+  pierce(x: number, z: number): void {
+    const old = this.hole; this.hole = { x, z };
+    for (const t of this.tiles) if (t.meshes[0] && ((old && this.over(t, old)) || this.over(t, this.hole))) { this.group.remove(t.meshes[0]); t.meshes[0].geometry.dispose(); t.meshes[0] = null; }
+  }
+  private over(t: Tile, p: { x: number; z: number }): boolean { return p.x + CUT > t.x && p.x - CUT < t.x + this.size && p.z + CUT > t.z && p.z - CUT < t.z + this.size; }
+
   private build(tile: Tile, level: number): Mesh {
     const c = this.course, step = this.steps[level], w = Math.min(this.size, this.far.x - tile.x), d = Math.min(this.size, this.far.z - tile.z);
     // One extra row all round hangs down as the skirt.
     const cols = Math.max(1, Math.round(w / step)) + 3, rows = Math.max(1, Math.round(d / step)) + 3, g = { x: 0, y: 0, z: 0 };
-    const bent = level ? [] : this.bends(tile, cols - 3, rows - 3, w, d), wide = cols - 1, side = SPLIT + 1, total = cols * rows + bent.length * side * side, split = new Set(bent);
+    const wide = cols - 1, side = SPLIT + 1, o = !level && this.hole && this.over(tile, this.hole) ? this.hole : null, dx = w / (cols - 3), dz = d / (rows - 3);
+    // The cells the cup reaches into, counted as the index buffer counts them. They give way to a ring of triangles.
+    const cut = o && { left: Math.floor((o.x - CUT - tile.x) / dx) + 1, right: Math.floor((o.x + CUT - tile.x) / dx) + 1, top: Math.floor((o.z - CUT - tile.z) / dz) + 1, bottom: Math.floor((o.z + CUT - tile.z) / dz) + 1 };
+    const open = (i: number, j: number) => !!cut && i >= cut.left && i <= cut.right && j >= cut.top && j <= cut.bottom;
+    const bent = level ? [] : this.bends(tile, cols - 3, rows - 3, w, d).filter((cell) => !open(cell % wide, Math.floor(cell / wide))), rim = cols * rows + bent.length * side * side, total = rim + (o ? RIM : 0), split = new Set(bent);
     const pos = new Float32Array(total * 3), nor = new Int8Array(total * 4);
     for (let j = 0, k = 0, n = 0; j < rows; j++) for (let i = 0; i < cols; i++, k += 3, n += 4) {
       const u = Math.max(0, Math.min(cols - 3, i - 1)), v = Math.max(0, Math.min(rows - 3, j - 1)), skirt = u !== i - 1 || v !== j - 1;
@@ -64,9 +81,11 @@ export class Terrain {
       pos[k] = x; pos[k + 1] = c.ground(x, z) - (skirt ? SKIRT : 0) - (c.shore ? LET_DOWN * Math.hypot(g.x, 1, g.z) * smoothstep(0.45, 0.95, c.crag(x, z)) : 0); pos[k + 2] = z;
       nor[n] = -g.x * l; nor[n + 1] = l; nor[n + 2] = -g.z * l;
     }
-    const index = new (total > 65535 ? Uint32Array : Uint16Array)(((cols - 1) * (rows - 1) - bent.length + bent.length * SPLIT * SPLIT) * 6); let k = 0;
+    const ring = o ? this.ring(tile, o, cut!, cols, rows, rim, pos, nor, w, d) : [];
+    let gone = 0; if (cut) for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) if (open(i, j)) gone++;
+    const index = new (total > 65535 ? Uint32Array : Uint16Array)(((cols - 1) * (rows - 1) - gone - bent.length + bent.length * SPLIT * SPLIT) * 6 + ring.length); index.set(ring); let k = ring.length;
     for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
-      if (split.has(j * wide + i)) continue;
+      if (split.has(j * wide + i) || open(i, j)) continue;
       const a = j * cols + i, b = a + 1, e = a + cols, f = e + 1;
       index[k++] = a; index[k++] = e; index[k++] = b; index[k++] = b; index[k++] = e; index[k++] = f;
     }
@@ -89,6 +108,29 @@ export class Terrain {
     const mesh = new Mesh(geometry, this.material); mesh.receiveShadow = true; mesh.visible = false; mesh.matrixAutoUpdate = false;
     tile.meshes[level] = mesh; this.group.add(mesh);
     return mesh;
+  }
+
+  /** Triangles from the rim of the cup out to the corners of the cells it lies in. Puts the rim's own corners into `pos` and `nor` from `rim` on. */
+  private ring(tile: Tile, o: { x: number; z: number }, cut: { left: number; right: number; top: number; bottom: number }, cols: number, rows: number, rim: number, pos: Float32Array, nor: Int8Array, w: number, d: number): number[] {
+    const c = this.course, g = { x: 0, y: 0, z: 0 }, left = Math.max(1, cut.left), right = Math.min(cols - 3, cut.right) + 1, top = Math.max(1, cut.top), bottom = Math.min(rows - 3, cut.bottom) + 1;
+    const inner: number[] = [], outer: number[] = [];
+    // Both loops run anticlockwise as seen from above. A cup on the seam between two tiles is cut in two along it.
+    for (let i = 0; i < RIM; i++) {
+      const a = (-i / RIM) * Math.PI * 2, x = Math.min(tile.x + w, Math.max(tile.x, o.x + Math.cos(a) * CUT)), z = Math.min(tile.z + d, Math.max(tile.z, o.z + Math.sin(a) * CUT)), n = rim + i; c.groundGradient(x, z, g);
+      const l = 127 / Math.hypot(g.x, 1, g.z); pos[n * 3] = x; pos[n * 3 + 1] = c.ground(x, z); pos[n * 3 + 2] = z; nor[n * 4] = -g.x * l; nor[n * 4 + 1] = l; nor[n * 4 + 2] = -g.z * l; inner.push(n);
+    }
+    for (let j = bottom; j > top; j--) outer.push(j * cols + right); for (let i = right; i > left; i--) outer.push(top * cols + i); for (let j = top; j < bottom; j++) outer.push(j * cols + left); for (let i = left; i < right; i++) outer.push(bottom * cols + i);
+    // Each side of the rim is joined to whichever corner lies furthest out from it, so no triangle ever faces down, wherever in its cell the cup is.
+    const out: number[] = [], all = outer.length, at = (n: number, part: number) => pos[n * 3 + part]; let a = 0, steps = 0, first = -1;
+    for (let b = 0; b < RIM; b++) {
+      const B = inner[b], Bn = inner[(b + 1) % RIM], ox = at(Bn, 2) - at(B, 2), oz = at(B, 0) - at(Bn, 0), far = (i: number) => (at(outer[i % all], 0) - at(B, 0)) * -ox + (at(outer[i % all], 2) - at(B, 2)) * -oz;
+      if (Math.hypot(ox, oz) < 1e-5) continue;
+      if (first < 0) { for (let i = 1; i < all; i++) if (far(i) > far(a)) a = i; first = b; }
+      while (steps < all && far(a + 1) > far(a) + 1e-7) { out.push(outer[a % all], outer[(a + 1) % all], B); a++; steps++; }
+      out.push(outer[a % all], Bn, B);
+    }
+    for (; steps < all; a++, steps++) out.push(outer[a % all], outer[(a + 1) % all], inner[first]);
+    return out;
   }
 
   /** The bunker cells of a fine tile that curve too much to be drawn as two flat triangles, numbered as the index buffer counts them. */
