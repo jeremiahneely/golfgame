@@ -90,7 +90,8 @@ fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4
   if (t.prairie > 0.0) { c = mix(c, prairieColor(t.deep, n1, n2, n3, flags), t.prairie); }
   let living = (1.0 - t.waste) * (1.0 - t.path) * (1.0 - t.sand); let mown = max(t.trim, t.green);
   c *= mix(vec3f(1.0), mix(roughTint.rgb, mownTint.rgb, mown), living);
-  c = mix(c, mix(lin(74., 48., 60.), lin(138., 92., 98.), n3.g), roughTint.a * living * (1.0 - mown) * 0.7 * smoothstep(0.52, 0.68, n2.a * 0.6 + n1.b * 0.4));
+  // Heather is dark stems under a haze of bloom, in clumps with ragged edges.
+  if (roughTint.a > 0.0) { c = mix(c, mix(mix(lin(58., 56., 40.), lin(84., 74., 58.), n3.a), lin(126., 92., 114.), smoothstep(0.42, 0.66, n3.g)), living * (1.0 - mown) * 0.88 * smoothstep(0.5, 0.6, n2.a * 0.45 + n1.b * 0.3 + n3.r * 0.25)); }
   // Even well-watered grass is more grey than paint, as photographs taken on a clear day show.
   t.color = mix(vec3f(dot(c, vec3f(0.3, 0.6, 0.1))), c, 0.84); return t;
 }

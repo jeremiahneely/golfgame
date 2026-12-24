@@ -150,7 +150,8 @@ The script prints each hole's length beside the card's; check they agree.
 A bridge with arches, a sign or anything else that belongs to one course goes in `src/courses/<id>.ts`, which exports `build(course): Object3D`. It is only downloaded with that course.
 Use `course.height(x, z)` for the ground. Give anything solid a matching `hidden` building or deck in the config.
 
-## Greens too steep to putt
-`grade_greens=True` in `COURSE` lays any green whose slope averages over 6% to a gentle tilt, keeping a share of its relief (`tools/grade_greens.py`). Some Bandon surveys were flown before the course was built, so their greens are raw dune. Greens already puttable are left as surveyed.
+## Greens older than their course
+`grade_greens=True` in `COURSE` runs `tools/grade_greens.py` after the build. Some Bandon lidar was flown before the course was built. Greens there take the heights of a 2014 survey where it reaches them, and only a green that is still raw dune (over 11% on average) is eased. Steep greens that a survey flown after opening confirms, such as those of the Bad Little Nine, are real: leave them.
 
-`look` also takes `tint` (multipliers for the colour of mown and long grass), `heather` (purple drifts in the rough) and `basalt` (black volcanic rock). `softTurf` gives links country the ball roll of any other course; only St Andrews and coastal Bandon run on.
+## Look
+`look` also takes `tint` (multipliers for the colour of mown and long grass), `heather` (purple drifts in the rough) and `basalt` (black volcanic rock).

@@ -165,7 +165,7 @@ if (hold > 0.0) leaf *= 2.0 * mix(texture2D(uTurf, q / 1.3).g, texture2D(uTurf, 
 // Exposed glacial rock is cooler grey, with low lichen instead of sheets of dry turf.
 c = mix(c, mix(tint(54., 58., 58.), tint(140., 144., 138.), smoothstep(0.15, 0.82, shade * 0.75 + n2.g * 0.25)), max(uBareCoast, 0.0) * 0.82);
 // Volcanic rock is near black, with moss rather than straw on its ledges.
-float basalt = max(-uBareCoast, 0.0); c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.42, 0.45, 0.48), basalt * 0.9); leaf *= mix(vec3(1.0), vec3(0.55, 0.85, 0.6), basalt);
+float basalt = max(-uBareCoast, 0.0); c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.42, 0.45, 0.48), basalt * 0.9); leaf *= mix(vec3(1.0), vec3(0.5, 0.66, 0.5), basalt);
 hold *= mix(1.0, 0.16, max(uBareCoast, 0.0));
 c = mix(c, leaf, hold);
 // The tide keeps the foot black and wet, with weed on the ledges.

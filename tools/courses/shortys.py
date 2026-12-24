@@ -117,7 +117,7 @@ def plant(turf,built,hard,edge):
 COURSE=dict(
     name="Shorty's",place='Bandon, Oregon',
     blurb="Nineteen one-shot holes tucked into dramatic natural dunes by Whitman, Axland and Cutten. Two shared greens and a putting tee on every hole.",
-    order=23,grade_greens=True,opening=13,epsg=26910,origin=(X0,Y0),toward=(X0,Y0+1),
+    order=23,opening=13,epsg=26910,origin=(X0,Y0),toward=(X0,Y0+1),
     extent=EXTENT,cell=1.65,rings=124,sea=resort.SEA,min_tree=3.2,max_tree=34,
     level_tees=True,strict=True,clear_paths=True,path_kind='dirt',lots=True,
     bounds=M['bounds'],add=M['add'],practice=M['practice'],

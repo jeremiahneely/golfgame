@@ -66,8 +66,6 @@ export interface Look {
   plants?: 'sonoran';
   /** `links` and `dunes` both roll like a links; `dunes` has American coastal dunes, marram and forest in place of Fife. */
   region?: 'desert' | 'woods' | 'prairie' | 'links' | 'dunes';
-  /** Links country whose turf stops a ball as any other course's does: only St Andrews and coastal Bandon run on. */
-  softTurf?: boolean;
   /** Where the water's edge runs on an open beach, as x and z of two points with the sea on the left going from one to the other: rows of breakers roll in to it. */
   surf?: [number, number, number, number];
   /** Sand in the bunkers, as #rrggbb. */

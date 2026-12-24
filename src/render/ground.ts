@@ -126,7 +126,7 @@ Turf turfAt(vec2 p) {
     c = mix(c, mix(mix(lin(146., 135., 114.), lin(176., 164., 140.), n2.r), stone, smoothstep(0.2, 0.52, t.rock + (n3.r - 0.5) * 0.4)), t.waste);
   }
   // Paths are concrete, except the tracks of sand and earth that run through fescue.
-  c = mix(c, mix(mix(lin(168., 158., 142.), lin(178., 156., 116.), uFescue) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
+  c = mix(c, mix(mix(mix(lin(168., 158., 142.), lin(178., 156., 116.), uFescue), lin(104., 101., 98.), uBasalt) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
   t.duff *= 1.0 - max(t.path, t.waste * 0.6);
   t.nap = vec2(0.0, 1.0) * (stripe * 2.0 - 1.0) * 0.8 + vec2(0.574, -0.819) * smoothstep(-0.15, 0.15, weave) * 0.45;
   t.nap = mix(t.nap * fair * striped, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
@@ -136,7 +136,8 @@ Turf turfAt(vec2 p) {
   if (t.prairie > 0.0) c = mix(c, prairieColor(deep, n1, n2, n3), t.prairie);
   float living = (1.0 - t.waste) * (1.0 - t.path) * (1.0 - t.sand), mown = max(t.short_, t.green);
   c *= mix(vec3(1.0), mix(uTintRough.rgb, uTintMown, mown), living);
-  c = mix(c, mix(lin(74., 48., 60.), lin(138., 92., 98.), n3.g), uTintRough.a * living * (1.0 - mown) * 0.85 * smoothstep(0.4, 0.55, n2.a * 0.6 + n1.b * 0.4));
+  // Heather is dark stems under a haze of bloom, in clumps with ragged edges.
+  if (uTintRough.a > 0.0) c = mix(c, mix(mix(lin(58., 56., 40.), lin(84., 74., 58.), n3.a), lin(126., 92., 114.), smoothstep(0.42, 0.66, n3.g)), living * (1.0 - mown) * 0.88 * smoothstep(0.42, 0.52, n2.a * 0.45 + n1.b * 0.3 + n3.r * 0.25));
   t.color = c;
   return t;
 }
@@ -215,7 +216,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uTintMown: { value: new Vector3(...(course.data.look?.tint?.mown ?? [1, 1, 1])) },
     uTintRough: { value: new Vector4(...(course.data.look?.tint?.rough ?? [1, 1, 1]), course.data.look?.heather ? 1 : 0) },
     uBasalt: { value: course.data.look?.basalt ? 1 : 0 },
-    uPlain: { value: 0 }, uLinks: { value: course.linksLand ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
+    uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
     uOcean: { value: course.data.sea === undefined ? 0 : 1 }, uCoastAxis: { value: coastAxis }, uSeaTime: { value: 0 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
   };

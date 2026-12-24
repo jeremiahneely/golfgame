@@ -159,7 +159,7 @@ const STUCCO = [0xcbb391, 0xc2a27c, 0xd6c6a8, 0xb8946f, 0xd9cdb8, 0xc7ab8c];
 
 /** The neighbourhood, from mapped building footprints. */
 export function createTown(assets: Assets, course: Course): Group {
-  const links = course.linksLand || course.shore, group = new Group();
+  const links = course.links || course.shore, group = new Group();
   const box = links ? cottage() : new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const material = new MeshStandardMaterial({ roughness: 0.95 }); if (links) material.defines = { ...material.defines, PITCHED: '' };
   material.onBeforeCompile = (s) => {
@@ -181,7 +181,7 @@ else {
   };
   port(material, 'town', { eaves: links ? EAVES : 1 });
   const h = course.heights, inside = (x: number, z: number) => x > h.minX && z > h.minZ && x < h.minX + (h.nx - 1) * h.cell && z < h.minZ + (h.nz - 1) * h.cell;
-  const random = rng(5), walls = course.shore ? STUCCO : course.linksLand && !course.dunes ? SANDSTONE : course.data.look?.region === 'prairie' || course.data.look?.fescue ? BOARDS : STUCCO, q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
+  const random = rng(5), walls = course.shore ? STUCCO : course.links && !course.dunes ? SANDSTONE : course.data.look?.region === 'prairie' || course.data.look?.fescue ? BOARDS : STUCCO, q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
   // A large town is kept in blocks, so that streets out of view cost nothing.
   const blocks = new Map<string, CourseData['town']>(), size = links ? 420 : Infinity;
   for (const b of course.data.town) { const k = `${Math.floor(b[0] / size)},${Math.floor(b[1] / size)}`, l = blocks.get(k); if (l) l.push(b); else blocks.set(k, [b]); }

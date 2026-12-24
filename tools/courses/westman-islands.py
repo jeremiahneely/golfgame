@@ -236,8 +236,9 @@ for id,(t,ps) in ways.items():
  vv[ins]=b;g[slx]=vv
  color=['#e3ddd0','#eae8df','#c9c5b8','#a5b1b9','#b4aaa0','#e8dfd1'][int(id)%6]
  roof=['#a2a5a2','#3c444d','#adaba7','#8a453d','#cecac3','#596269'][int(id)%6]
- if gg=='clubhouse':color='#3b2e25';roof='#2f7a62'
- buildings.append(dict(outline=rings(p,.25),base=round(b-BASE,2),eaves=round(height*.75,2),roof='hip',ridge=round(height,2),kind='clubhouse' if gg=='clubhouse' else 'house',wall=color,roofColour=roof))
+ if gg=='clubhouse':color='#3b2e25';roof='#2a5f4f'
+ club=gg=='clubhouse'
+ buildings.append(dict(outline=rings(p,.25),base=round(b-BASE,2),eaves=3.4 if club else round(height*.75,2),roof='hip',ridge=7.4 if club else round(height,2),kind='clubhouse' if gg=='clubhouse' else 'house',wall=color,roofColour=roof,**(dict(hidden=True) if club else {})))
 # Slope-based exposed basalt, not fake shrub/tree scatter. The six crater and
 # coastal rock outcrops are truly rocky. For near coastline mark only exposed
 # non-playing slopes. Use masks derived from source DSM and mapped hard geology.
@@ -314,7 +315,7 @@ data=dict(id=ID,name='Westman Islands Golf Club',place='Heimaey, Iceland',openin
  greens=list(map(out,greens)),tees=list(map(out,pads.values())),fairways=list(map(out,fairways)),bunkers=list(map(out,bunkers)),holes=holes,
  practice=dict(range=practice_range,putting=[18],chipping=[19]),water=water,washes=[],straw=[],waste=waste,beach=[],
  paths=paths,buildings=buildings,decks=[],town=town,trees=[],species=[['elm-a']],treeSets=['trees'],
- look=dict(tint=dict(mown=[0.55,0.9,0.75],rough=[0.62,0.88,0.72]),basalt=True,region='links',softTurf=True,shore=True,fescue=True,sand='#c2b49a',native=False,reeds=False,birds=True,farTrees=[]),
+ look=dict(tint=dict(mown=[0.7,0.92,0.72],rough=[0.62,0.88,0.72]),basalt=True,region='links',shore=True,fescue=True,sand='#c2b49a',native=False,reeds=False,birds=True,farTrees=[]),
  teeNames=['White','Yellow','Blue','Red'],stimp=9.4,windFrom=245,
  credits='ArcticDEM v4.1, Polar Geospatial Center, CC BY 4.0, Porter et al. 2023 DOI 10.7910/DVN/3VDC4W; ÍslandsDEM v1.0 Iceland National Land Survey/Natural Science Institute, IMO and PGC, CC BY 4.0; © OpenStreetMap contributors ODbL, Dec 23 2026. Tee imagery checked against official Golfklúbbur Vestmannaeyja hole guide and Esri World Imagery (reference only). Horizon: Terrain Tiles, AWS where available.')
 assert np.max(np.abs(g-BASE))/scale<32767
@@ -327,4 +328,3 @@ total=sum(LineString([h['tees'][0],*h['line'],greens[h['green']].centroid.coords
 card=dict(id=ID,name=data['name'],place=data['place'],blurb='Eighteen windswept Icelandic holes between the Herjólfsdalur volcanic crater and the Atlantic’s basalt cliffs. The signature seventeenth skirts the Mormónapollur sea lagoon.',holes=18,par=70,yards=round(total/.9144/10)*10,order=45)
 (ROOT/f'src/courses/{ID}.json').write_text(json.dumps(card,indent=2,ensure_ascii=False)+'\n')
 print('wrote',card,'pads',len(pads),'greens',len(greens),'bunkers',len(bunkers),'fairways',len(fairways),'buildings',len(buildings),'paths',len(paths),'rock',len(waste))
-import sys; sys.path.insert(0,str(Path(__file__).resolve().parent.parent)); import grade_greens; grade_greens.apply(ID)
