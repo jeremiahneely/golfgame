@@ -64,7 +64,10 @@ COURSE=dict(name='Arthur B. Sim', place='Wichita, Kansas',order=27,opening=4,
  aerial='USGS_NAIP_Kansas',roof_tint=True,bounds=bounds,practice=M['practice'],
  add=dict(waste=[r['points'] for r in ROWS if r['kind']=='waste']),
  water_classes=('river','pond','lake','wastewater'),level_ponds=True,clear_paths=True,lots=True,strict=False,level_tees=False,
- buildings=[dict(outline=M['club'],above=4.8,kind='clubhouse',wall='#a38d78',roofColour='#706554',trim='#ece4d2')],
+ # The clubhouse's walls and hipped roof are read from the lidar. The shelters are drawn in src/courses/arthur-b-sim.ts: see the notes in arthur-b-sim.md.
+ buildings=[dict(outline=[(709,884),(738.8,884),(738.8,900.5),(709,900.5)],base=-1.01,eaves=3.0,ridge=6.4,roof='hip',kind='clubhouse',wall='#a38d78',roofColour='#706554',trim='#ece4d2')]
+  +[dict(outline=o,base=b,eaves=1.98,ridge=2.86,roof='hip',kind='shed',hidden=True) for o,b in (
+   ([(595.49,381.81),(599.85,381.21),(600.11,383.09),(595.75,383.69)],1.77),([(443.95,435.8),(443.95,440.2),(442.05,440.2),(442.05,435.8)],0),([(401.45,783.8),(401.45,788.2),(399.55,788.2),(399.55,783.8)],-.08))],
  species=[['elm-a','elm-b','hardwood-b','hardwood-a'],['juniper-a','juniper-b'],['cottonwood','cottonwood-broad','cottonwood-vase']],
  treeSets=['trees','trees-georgia','trees-juniper','trees-cottonwood'],
  min_tree=3,max_tree=34,look=dict(stars=2, region='woods',sand='#dfd0af',flag='#e1b227',stick='#f4efe3',birds=True,farTrees=['elm-a','elm-b','cottonwood']),teeNames=['Blue','White','Gold','Red'],stimp=9,windFrom=180,

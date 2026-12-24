@@ -49,7 +49,8 @@ COURSE=dict(name='Tex Consolver',place='Wichita, Kansas',order=38,opening=9,
  water_classes=('pond',),clear_paths=True,level_tees=False,strict=False,
  # The surveyed clubhouse roof is broad and low. The traced footprint is real;
  # exterior colours and exact roof profile are approximations.
- buildings=[dict(outline=club['points'],above=4.2,kind='clubhouse',wall='#bdad98',roofColour='#797b79',trim='#59564e')],
+ buildings=[dict(outline=club['points'],base=5.47,eaves=3.3,ridge=7.0,roof='hip',kind='clubhouse',wall='#bdad98',roofColour='#797b79',trim='#59564e'),
+  dict(outline=[(889.5,973),(895.5,973),(895.5,979),(889.5,979)],base=5.47,eaves=7.4,ridge=9.5,roof='hip',kind='shed',wall='#bdad98',roofColour='#797b79',trim='#59564e')],
  species=[['elm-a','elm-b','cottonwood'],['juniper-a','juniper-b'],['cottonwood','cottonwood-broad','cottonwood-vase']],
  treeSets=['trees','trees-juniper','trees-cottonwood'],min_tree=3.5,max_tree=30,
  look=dict(stars=2, region='prairie',sand='#dbd0b0',native=False,reeds=True,birds=True,farTrees=['elm-a','elm-b','cottonwood'],flag='#f3eee6',stick='#fff5dc'),

@@ -34,6 +34,8 @@ uniform vec4 uTintRough;
 uniform float uBasalt;
 // How far the course is from tournament condition: 0 pristine, 1 hardly looked after.
 uniform float uWorn;
+// 1 on the links of St Andrews, with their turf-walled bunkers and paths of trodden grit.
+uniform float uRevet;
 vec2 fieldUv(vec2 p) { return (p - uArea.xy) * uArea.zw; }
 struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie, rock, bald; };
 vec3 lin(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
@@ -157,7 +159,7 @@ Turf turfAt(vec2 p) {
     c = mix(c, mix(mix(lin(146., 135., 114.), lin(176., 164., 140.), n2.r), stone, smoothstep(0.2, 0.52, t.rock + (n3.r - 0.5) * 0.4)), t.waste);
   }
   // Paths are concrete, except the tracks of sand and earth that run through fescue.
-  c = mix(c, mix(mix(mix(lin(168., 158., 142.), lin(178., 156., 116.), uFescue), lin(104., 101., 98.), uBasalt) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
+  c = mix(c, mix(mix(mix(mix(lin(168., 158., 142.), lin(178., 156., 116.), uFescue), lin(104., 101., 98.), uBasalt), lin(136., 127., 108.), uRevet) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
   // Old paths are stained and cracked.
   if (worn > 0.0) c *= 1.0 - t.path * worn * (0.25 * smoothstep(0.42, 0.65, n2.g) + 0.30 * (1.0 - smoothstep(0.0, 0.010, abs(n2.a - 0.5))));
   t.duff *= 1.0 - max(t.path, t.waste * 0.6);
@@ -320,7 +322,7 @@ export function terrainMaterial(assets: Assets, uniforms: GroundUniforms, lean =
 varying vec3 vGround;
 uniform sampler2D uMown, uMownN, uRough, uRoughN, uSand, uSandN, uEarth;
 uniform vec3 uSandColor;
-uniform vec2 uPin; uniform float uGrid, uPlain, uRevet, uTide;
+uniform vec2 uPin; uniform float uGrid, uPlain, uTide;
 vec2 gX, gY; float gMip;
 #ifdef LEAN
 // On a phone each spot reads only the textures it shows, once each. The mip level leans toward the sharp side of the

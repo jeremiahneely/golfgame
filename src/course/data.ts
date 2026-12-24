@@ -101,6 +101,8 @@ export interface Look {
   stars?: number;
   /** True on heathland, where purple-brown heather grows in drifts through the rough. */
   heather?: boolean;
+  /** Wooded country with gorse beside its holes, where the survey found shrubs. */
+  gorse?: boolean;
   /** True where the exposed rock is black volcanic basalt. */
   basalt?: boolean;
   /** True where bunkers have upright faces of stacked turf. */
