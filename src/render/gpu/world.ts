@@ -1,4 +1,4 @@
-import { FogExp2, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, setConsoleFunction, type BufferAttribute, type Material, type Object3D, type Texture } from 'three';
+import { FogExp2, Group, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, setConsoleFunction, type BufferAttribute, type Material, type Object3D, type Texture } from 'three';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { Unfit } from '../backend';
 import type { Bar } from '../../course/bars';
@@ -111,18 +111,23 @@ export class GpuWorldView implements View {
    * result. A phone's browser can accept all of this and still show nothing, and a black screen is worse than the WebGL picture.
    */
   async actorsReady(progress: (f: number) => void = () => {}): Promise<void> {
-    const r = this.renderer, { health } = this, things = [...this.scene.children]; this.scene.updateMatrixWorld(true);
+    const r = this.renderer, { health } = this, all = samples(this.scene), LOT = 6, SHADERS = 0.75; this.scene.updateMatrixWorld(true);
     await health.within(this.finished(), 'preparing the course');
-    // A few things at a time, so that a phone is never asked to hold hundreds of half-built shaders at once.
-    for (let i = 0; i < things.length; i++) {
-      const o = things[i]; if (!o.visible) continue;
-      r.setRenderTarget(this.post.target); let built: Promise<void>; try { built = briskly(() => r.compileAsync(o, this.camera, this.scene)); } finally { r.setRenderTarget(null); }
-      await health.within(built, 'building shaders'); progress((i + 1) / things.length);
+    // A few at a time, so that a phone is never asked to hold hundreds of half-built shaders at once.
+    for (let i = 0; i < all.length; i += LOT) {
+      // A stand-in parent that the real ones never hear of. Things out of sight or not shown yet are built too, or they would stop the game when they come.
+      const some = all.slice(i, i + LOT), lot = new Group(), were = some.map((o) => [o.visible, o.frustumCulled]); lot.children = some; lot.matrixWorldAutoUpdate = false; lot.layers.enableAll();
+      for (const o of some) { o.visible = true; o.frustumCulled = false; }
+      // Three takes "has a depth buffer" from the canvas here, not from the target. Left at that, it would build every shader again for the first frame.
+      const depth = r.depth; r.depth = true; r.setRenderTarget(this.post.target);
+      try { const built = briskly(() => r.compileAsync(lot, this.camera, this.scene)); r.setRenderTarget(null); r.depth = depth; await health.within(built, 'building shaders'); }
+      finally { r.setRenderTarget(null); r.depth = depth; some.forEach((o, k) => { [o.visible, o.frustumCulled] = were[k]; }); }
+      progress(SHADERS * Math.min(1, (i + LOT) / all.length));
     }
     health.check('building shaders');
     const c = this.course, { centre } = c.hole, cam = this.camera, height = c.height(centre.x, centre.z);
     this.resize(innerWidth, innerHeight); cam.position.set(centre.x, height + 6, centre.z); cam.lookAt(c.pin.x, c.height(c.pin.x, c.pin.z) + 1, c.pin.z);
-    for (let i = 0; i < 2; i++) { this.render(0.016, { windX: 2, windZ: 1 }); await health.within(this.finished(), 'drawing the first picture'); }
+    for (let i = 0; i < 2; i++) { this.render(0.016, { windX: 2, windZ: 1 }); await health.within(this.finished(), 'drawing the first picture'); progress(SHADERS + (i + 1) * 0.12); }
     health.check('drawing the first picture');
     if (await health.within(this.post.dark(), 'reading the first picture')) throw new Unfit('WebGPU drew only a black picture here, so WebGL draws instead.');
     this.last.set(1e9, 0, 0); this.relight();
@@ -231,6 +236,17 @@ function keepNumbers(r: WebGPURenderer): () => void {
     if (own.array !== array && !before.has(own)) before.set(own, { array, itemSize });
   };
   return () => { for (const [own, was] of before) Object.assign(own, was); before.clear(); };
+}
+
+/** One thing of each kind that needs a shader of its own: a material, on a mesh of a certain make. */
+function samples(scene: Scene): Object3D[] {
+  const found = new Map<string, Object3D>();
+  scene.traverse((o) => {
+    const { material, geometry } = o as Mesh; if (!material || !geometry) return;
+    const { type, receiveShadow } = o, many = (o as { isInstancedMesh?: boolean }).isInstancedMesh, colours = !!(o as { instanceColor?: unknown }).instanceColor;
+    const key = [type, many, colours, receiveShadow, [material].flat().map((m) => m.id), Object.entries(geometry.attributes).map(([n, a]) => n + a.itemSize)].join(); if (!found.has(key)) found.set(key, o);
+  });
+  return [...found.values()];
 }
 
 /**

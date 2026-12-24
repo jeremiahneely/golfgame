@@ -40,7 +40,8 @@ export class GpuPonds {
   private readonly ripple: Texture; private level = 0; private readonly seen = new Matrix4(); private age = 0; private readonly frustum = new Frustum(); private readonly plain: { value: number };
 
   constructor(course: Course, u: GroundUniforms, g: GroundNodes, sun: Vector3, private size: number) {
-    this.plain = u.uPlain as { value: number }; const t = this.target = new RenderTarget(16, 16, { type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }), r = this.ripple = rippleNormals(); r.wrapS = r.wrapT = RepeatWrapping;
+    // With as many samples as the scene, a phone's small mirror can use the shaders already built for it instead of a second set.
+    this.plain = u.uPlain as { value: number }; const t = this.target = new RenderTarget(16, 16, { samples: size < 700 ? 4 : 0, type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }), r = this.ripple = rippleNormals(); r.wrapS = r.wrapT = RepeatWrapping;
     const m = new NodeMaterial(), mirror = texture(t.texture), ripple = texture(r); m.transparent = true;
     const c = Fn(() => POND({ w: positionWorld, eye: cameraPosition, sun: uniform(sun), sunColor: uniform(vec3Of(SUN_COLOR)), dx: dFdx(positionWorld.xz), dy: dFdy(positionWorld.xz), t: this.time, wind: this.wind, still: uniform(course.data.look?.stillWater ? 1 : 0), ring: this.ring, seen: this.into.mul(vec4(positionWorld, 1)), area: g.area, mirror, mirrorS: sampler(mirror), ripple, rippleS: sampler(ripple), shapes: g.shapes, shapesS: sampler(g.shapes), cover: g.cover, coverS: sampler(g.cover), height: g.height, heightS: sampler(g.height), noise: g.noise, noiseS: sampler(g.noise) }).toVar('pond'))();
     m.colorNode = vec4(vec3(c.xyz), 1); m.opacityNode = c.w; this.meshes = pondSheets(course, m);
