@@ -80,7 +80,7 @@ A course file lists its holes: par, stroke index, where to find each tee and gre
 
 ## Walking-only courses
 
-Augusta National, the Old Course and Bandon Dunes are walked. `src/course/walking.ts` names them; add a course id there, with the caddie's clothes, to make it walking only. On these there is no cart and no drinks cart. A caddie (`src/game/looper.ts`) follows with the clubs and carries whatever is bought at the clubhouse or a turn window. Before the first tee, and again at each tee beside a place to buy, a reminder says how far the next one is. It can be dismissed, or turned off in Settings.
+Augusta National, the Old Course, Bandon Dunes and the pitch and putt at Balloon Fiesta Park are walked. `src/course/walking.ts` names them; add a course id there, with the caddie's clothes, to make it walking only. On these there is no cart and no drinks cart. A caddie (`src/game/looper.ts`) follows with the clubs and carries whatever is bought at the clubhouse or a turn window. Before the first tee, and again at each tee beside a place to buy, a reminder says how far the next one is. It can be dismissed, or turned off in Settings.
 
 ## Other golfers
 Two to four at a time, other people play the course ahead of you and behind you, and some practise on the range and the putting green. They are in `src/people`, and `Other golfers` in the settings turns them off.
@@ -123,8 +123,8 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge, Ladera | A few dozen people, one small stand | A local sports channel |
-| Local event, one round | Dam 9, UNM North, Little Miami, Ladera Executive | Friends in folding chairs, a tent and a cooler | Somebody's phone |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso | A few dozen people, one small stand | A local sports channel |
+| Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
 - **Rivals.** `src/tour/tournament.ts` decides every score of every rival from one seed, with no drawing, so the leaderboard moves as the day goes on and is the same after a reload. Their averages come from letting the caddie play each course as each golfer, so they are as good as whoever you play as; `Rivals` makes them better or worse. A course with a changed yardage or a new course needs its `hard` in `src/tour/events.ts` measured again.
@@ -311,6 +311,7 @@ The resort's first course, by David McLay Kidd (1999): eighteen holes, the resor
 - **Measured:** ground, bluff and beach from Oregon's coastal lidar of 2008 (NOAA Digital Coast), with trees and the lodge's height from the same flight; greens, fairways, tees, bunkers, paths and buildings from OpenStreetMap; open sand and gorse from a USGS aerial photograph of 2024 (`tools/courses/bandon_dunes_shore.py`, `bandon_dunes_survey.py`).
 - **From the published card:** pars, yardages and the men's stroke indexes. The map numbers no holes, so greens and tees were matched to the card by length. Every hole measures within 20 yards of it; the 16th is the furthest off (345 against 363).
 - **`look.region: 'dunes'`** is a links in dry fescue, marram, gorse and pale sand. Its fairways have the same links roll as St Andrews, and no other course does.
+- **Gorse** (`src/render/gorse.ts`, the `dunes` region only; St Andrews' is in `src/render/scrub.ts`): solid mounds in a picture of massed shoots with sprays standing out of them, drawn by `tools/bake-gorse.py`. Each course's `shrubs` give the bushes the survey found, and more are planted wherever its long grass is over 0.8 m deep, which marks a thicket. They only change the picture; the ball still plays from the depth of the grass. `look.leaf` darkens the pines, as Oregon's shore pine and spruce are darker than the models.
 - **The sea** is a penalty area. `look.surf` gives the line of the water's edge, and `src/render/sea.ts` rolls breakers in to it. The beach and the blowouts play as bare sand. A ball lost in the sea is dropped on top of the bluff.
 - **Landmarks** (`src/courses/bandon-dunes.ts`): the lodge behind the 18th green, drawn from a photograph on its surveyed footprint, the driftwood bench at the 17th tee, and the sea stacks off the town.
 - **Guessed:** the sea bed, how high the gorse has grown since 2008, tree species, the back of the lodge, the size of the sea stacks, seven or so tees the map lacks, the two short-game greens and range flags, lines of play, pins, bunker depth, green speed (10), the menus, how hard its tournament's field finds it, and the tournament's name.
@@ -355,6 +356,29 @@ The Tripp Davis-renovated Texas Hill Country resort course: eighteen holes, surv
 - **Measured:** ground, trees and watered grass from the 2018 USGS survey; the 18's greens, fairways, ponds and most tees from OpenStreetMap. The Executive Nine is on no map: its greens were traced from the 2023 aerial photograph.
 - **Worked out:** the 18's order of play, from its scorecard. Blue tees measure within about 20 yards of the card. A regular confirmed the nine's order, drew its par 3 fairways and says its bunkers are gone. The tree on its 4th can hide a back pin but never the green.
 - **Guesses:** exact tee spots, the clubhouse's plan, the cantina's menu and prices, range flags and tournament names.
+
+### Puerto del Sol
+
+- **Measured:** ground, trees, the water tank's size and the range's light masts from the 2018 USGS survey; greens, fairways, bunkers and numbered tees from OpenStreetMap. The putting green, range tee, bare ground and cart paths were traced from the 2023 aerial photograph.
+- **Off the card:** the 8th plays about 464 yards from the back, not 495, because the rest would lie outside the property. The 2nd's back tee was added to match the card. Yardages are GolfPass's; the city quotes slightly longer totals.
+- **Guesses:** the direction of play on the range, the tank's paint, the lamps, the clubhouse menu, flags, pins and lines of play.
+
+### Balloon Fiesta Park
+
+The six-hole pitch and putt at the Golf Center at Balloon Fiesta Park, Albuquerque.
+
+- **Measured:** ground and trees from the 2018 USGS survey, green shapes, bunkers, the stream, the lanes and the range from the 2020 aerial photograph. No map has them. The holes play 185, 145, 65, 85, 120 and 105 yards, as on the card.
+- **Guesses:** which green each hole plays to, every tee, the stream's outline and depth, the light poles, the menu, the caddie and the tournament's name. The only clue to the layout is a review that says the last two holes have water.
+- **Not real:** the golf center closes for the Fiesta. Here it is open.
+
+`look=dict(balloons='ascent')` sets it a little after eight on a morning early in October, with the sun just over the Sandias (`lightOf` in `src/render/sun.ts`) and the mass ascension under way. `src/course/ascent.ts` works it all out from the clock, so friends see the same balloons: 142 places on the lawn, clear of the golf, each sending up three balloons in turn. A balloon is filled lying down, stood up, held, and let go. It drifts south on the low air, some of them right down over the greens, then climbs into the wind that carries it back north. `src/render/ascent.ts` draws all of them in three calls, their long shadows in one more, and `src/render/gallery.ts` draws the people about.
+
+A ball that meets a balloon bursts it. The ball loses over half its speed and drops, the cloth rips and hangs loose, and the balloon comes down trailing it and falls over. The eye follows it down. It lies there for 40 seconds and does not fly again until its next turn. There is no penalty. On line, each game works out for itself which balloons the others' balls have met, so nothing more is sent. The other Albuquerque courses keep their distant balloons (`balloons=True`), which no shot can reach.
+
+### Arroyo del Oso
+
+- **Measured:** ground, trees, watered grass and the concrete storm channel from the 2018 USGS survey and 2023 aerial photograph; every hole and most tees from OpenStreetMap. From the Blue tees 17 holes measure within 4 yards of the scorecard. The 8th's mapped back tee is 29 yards short of it. The Dam 9 next door is a course of its own and is scenery here.
+- **Guesses:** Gold tee spots, which bare trees are cottonwoods, the clubhouse's colours (from one photograph), its menu, range flags and the tournament's name. The brush is every dark spot on bare ground in the photograph (`tools/courses/arroyo_del_oso_brush.py`).
 
 ## International courses
 

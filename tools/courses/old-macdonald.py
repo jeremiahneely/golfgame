@@ -109,8 +109,8 @@ COURSE = dict(
     bounds=MAP['bounds'],
     # Hidden trunk collider; renderable branch geometry is the landmark.
     buildings=[dict(outline=[(ghost[0]+.36*math.cos(a),ghost[1]+.36*math.sin(a)) for a in np.linspace(0,2*math.pi,10,endpoint=False)], above=13.8,kind='wall',hidden=True)],
-    species=[['cypress-c','cypress-a'],['monterey-b','monterey-a','pine-a']],treeSets=['trees','trees-cypress'],
-    look=dict(region='dunes',fescue=True,surf=(-900,1510,-900,-1100),sand='#dfd0b4',native=False,reeds=False,birds=True,farTrees=['monterey-a','monterey-b','pine-a']),
+    species=[['cypress-c', 'pine-b'], ['pine-a', 'pine-b', 'pine-a', 'monterey-b']],treeSets=['trees','trees-cypress'],
+    look=dict(region='dunes',fescue=True, tint=dict(mown=[.8, .97, .78], rough=[.95, .98, .95]), leaf=[.66, .72, .66],surf=(-900,1510,-900,-1100),sand='#dfd0b4',native=False,reeds=False,birds=True,farTrees=['pine-a', 'pine-b', 'monterey-b']),
     teeNames=['Black','Green','Gold','Orange','Royal Blue'],stimp=10,windFrom=340,
     add=dict(tee=[*MAP['laid'],RANGE_TEE],green=CHIP,fairway=[RANGE_TURF],bunker=PRACTICE_BUNKERS,sea=sea_outline()),
     practice=dict(range=dict(tee=at(1547,1468),toward=at(1612,1200),width=60,flags=[(75,-10),(110,14),(150,-16),(200,10),(250,-6)]),putting=[(359,243),at(1473,1510)],chipping=[at(1464,1413),at(1435,1350)]),

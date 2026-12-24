@@ -87,8 +87,11 @@ export interface Look {
   forest?: boolean | 'pine';
   /** Autumn is early October: cottonwoods and other broadleaf trees turning gold, flowering chamisa, and gold along the Rio Grande. */
   season?: 'autumn';
-  /** True during the Albuquerque International Balloon Fiesta, early in October: a clear mid-morning sky, and hot air balloons where they fly from Balloon Fiesta Park. */
-  balloons?: boolean;
+  /**
+   * True during the Albuquerque International Balloon Fiesta, early in October: a clear mid-morning sky, and hot air balloons where they fly from Balloon Fiesta Park.
+   * `ascent` is on the launch field itself, just after sunrise, with the mass ascension going up all round (src/course/ascent.ts).
+   */
+  balloons?: boolean | 'ascent';
   /** True on the high side of the desert: brown soil, juniper and pinon thick on the hills, and dark forest up the mountains. */
   pinon?: boolean;
   /** Species ids for trees beyond the surveyed ground. */
@@ -97,6 +100,8 @@ export interface Look {
   fescue?: boolean;
   /** Multiplies the colour of the grass, where a course is greener or browner than its region: mown turf, and everything left long. */
   tint?: { mown?: [number, number, number]; rough?: [number, number, number] };
+  /** Multiplies the colour of the needles, where the woods are darker than the tree models are. */
+  leaf?: [number, number, number];
   /** How well kept the course looks, from 1 (thin, weedy, bare in places) to 5 (tournament condition, and the value when left out). Looks only: the ball plays the same. */
   stars?: number;
   /** True on heathland, where purple-brown heather grows in drifts through the rough. */

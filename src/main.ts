@@ -6,6 +6,7 @@ import { Course } from './course/course';
 import type { Sound } from './game/audio';
 import { Collectors } from './game/collectors';
 import { Game, type Shell, type Start } from './game/game';
+import { eventOf } from './tour/events';
 import { Others } from './people/others';
 import { CLUBS } from './physics/shot';
 import { loadCourse, loadShared, type Shared } from './render/assets';
@@ -61,7 +62,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const golfer: Golfer = new Golfer(assets.golfer, { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), cart = new Cart();
   for (const c of CLUBS) golfer.setup(c.id, c.loft);
   const collectors = new Collectors(course, assets.golfer, golfer, view.debris); view.scene.add(collectors.group);
-  const others = new Others(course, assets.golfer, golfer); others.quality = levels(graphics, display.auto).effects; others.dress = (g) => view.join(g.group); view.before = (r) => others.draw(r); view.scene.add(others.group, others.gallery.group); others.gallery.dress = (g) => view.join(g);
+  const others = new Others(course, assets.golfer, golfer); others.quality = levels(graphics, display.auto).effects; others.dress = (g) => view.join(g.group); view.before = (r) => others.draw(r); view.scene.add(others.group, others.gallery.group); others.gallery.dress = (g) => view.join(g); if (others.gallery.visitors.length) others.gallery.set(null, course, eventOf(course.data.id));
   view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95);
   try { await view.actorsReady((f) => progress(share + (1 - share) * f), [others.stand]); } catch (e) { others.dispose(); view.dispose(); display.drawn = null; throw e; } others.ready(); stage('shaders and first pictures'); view.parked = (o) => o === cart.group;
 

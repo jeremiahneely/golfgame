@@ -3,6 +3,7 @@ import {
   SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { OUTLINE } from '../course/ascent';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 import { port } from './port';
@@ -64,9 +65,27 @@ export function fly(f: Flight, seconds: number, out: Spot): Spot {
   out.up = f.low * smooth(0.05, 0.16, p) + (f.high - f.low) * smooth(0.38, 0.6, p) - f.high * smooth(0.72, 0.97, p); return out;
 }
 
+/** Height of the land out past the course, read from the survey rings that draw it. */
+export function landHeight(c: Course, land: ArrayLike<number>, x: number, z: number): number {
+  const h = c.heights; if (x > h.minX && z > h.minZ && x < h.minX + (h.nx - 1) * h.cell && z < h.minZ + (h.nz - 1) * h.cell) return c.height(x, z);
+  const { rings, spokes, r0, r1, x: cx, z: cz, scale } = c.data.horizon, r = Math.hypot(x - cx, z - cz);
+  const i = Math.max(0, Math.min(rings - 1.001, (Math.log(r / r0) / Math.log(r1 / r0)) * (rings - 1))), j = ((Math.atan2(x - cx, cz - z) / (2 * Math.PI) + 1) % 1) * spokes, a = i | 0, b = j | 0, u = i - a, v = j - b;
+  const at = (p: number, q: number) => land[p * spokes + (q % spokes)];
+  return ((at(a, b) * (1 - v) + at(a, b + 1) * v) * (1 - u) + (at(a + 1, b) * (1 - v) + at(a + 1, b + 1) * v) * u) * scale;
+}
+
 /** Nylon colours, as sRGB. */
 const DYES = ['#d3202b', '#f2c21b', '#1f4ea8', '#f4f1ea', '#ee6a1f', '#6a2a8c', '#148a4a', '#17191f', '#e2458c', '#27a5c9', '#8c1530', '#f7dc6a'];
 const PATTERNS = 8;
+
+/** What one balloon looks like: three colours, then its pattern, how many gores it is sewn from, a number of its own and which way it twists. */
+export function livery(random: () => number): { dyes: Color[]; style: number[] } {
+  const pick = () => new Color(DYES[(random() * DYES.length) | 0]), a = pick(); let b = pick(), c = pick();
+  while (b.equals(a)) b = pick(); while (c.equals(a) || c.equals(b)) c = pick();
+  // One in a while flies New Mexico's flag: a red sun on yellow.
+  const flag = random() < 0.03, dyes = flag ? [new Color('#f6c419'), new Color('#c4202c'), new Color('#f6c419')] : [a, b, c];
+  return { dyes, style: [flag ? PATTERNS : (random() * PATTERNS) | 0, 2 * Math.round(6 + random() * 6), random(), random() < 0.5 ? 1 : -1] };
+}
 
 /** Hot air balloons over the valley. Each kind of envelope is drawn in one go; far ones are plainer. */
 export class Balloons {
@@ -81,13 +100,7 @@ export class Balloons {
   constructor(private readonly course: Course, private readonly land: ArrayLike<number>, sun: Vector3, count: number) {
     const random = rng(2026), h = (course.data.heading * Math.PI) / 180; this.sin = Math.sin(h); this.cos = Math.cos(h);
     this.flights = flights(course.data, count);
-    for (let i = 0; i < count; i++) {
-      const pick = () => new Color(DYES[(random() * DYES.length) | 0]), a = pick(); let b = pick(), c = pick();
-      while (b.equals(a)) b = pick(); while (c.equals(a) || c.equals(b)) c = pick();
-      // One in a while flies New Mexico's flag: a red sun on yellow.
-      const flag = random() < 0.03; this.dyes.push(flag ? [new Color('#f6c419'), new Color('#c4202c'), new Color('#f6c419')] : [a, b, c]);
-      this.styles.push([flag ? PATTERNS : (random() * PATTERNS) | 0, 2 * Math.round(6 + random() * 6), random(), random() < 0.5 ? 1 : -1]);
-    }
+    for (let i = 0; i < count; i++) { const l = livery(random); this.dyes.push(l.dyes); this.styles.push(l.style); }
     const cloth = fabric(sun, this.time), mesh = (g: BufferGeometry) => {
       const m = new InstancedMesh(g, cloth, count); m.instanceMatrix.setUsage(DynamicDrawUsage); m.count = 0; m.frustumCulled = false;
       for (const [name, size] of [['aDyeA', 3], ['aDyeB', 3], ['aDyeC', 3], ['aStyle', 4]] as const) { const a = new InstancedBufferAttribute(new Float32Array(count * size), size); a.setUsage(DynamicDrawUsage); g.setAttribute(name, a); }
@@ -98,22 +111,13 @@ export class Balloons {
     this.shapes = [chile(), saguaro(), bee()].map((g) => { const m = new InstancedMesh(g, painted, 3); m.count = 0; m.instanceMatrix.setUsage(DynamicDrawUsage); m.frustumCulled = false; this.group.add(m); return m; });
   }
 
-  /** Height of the land out past the course, read from the survey rings that draw it. */
-  private ground(x: number, z: number): number {
-    const c = this.course, h = c.heights; if (x > h.minX && z > h.minZ && x < h.minX + (h.nx - 1) * h.cell && z < h.minZ + (h.nz - 1) * h.cell) return c.height(x, z);
-    const { rings, spokes, r0, r1, x: cx, z: cz, scale } = c.data.horizon, r = Math.hypot(x - cx, z - cz);
-    const i = Math.max(0, Math.min(rings - 1.001, (Math.log(r / r0) / Math.log(r1 / r0)) * (rings - 1))), j = ((Math.atan2(x - cx, cz - z) / (2 * Math.PI) + 1) % 1) * spokes, a = i | 0, b = j | 0, u = i - a, v = j - b;
-    const at = (p: number, q: number) => this.land[p * spokes + (q % spokes)];
-    return ((at(a, b) * (1 - v) + at(a, b + 1) * v) * (1 - u) + (at(a + 1, b) * (1 - v) + at(a + 1, b + 1) * v) * u) * scale;
-  }
-
   update(eye: Vector3, time: number): void {
     this.time.value = time;
     // By the clock on the wall, so that friends on one course see the same balloons.
     const now = (Date.now() / 1000) % 1e6, s = this.spot; let n = 0, f = 0; const shown = [0, 0, 0];
     for (let i = 0; i < this.flights.length; i++) {
       const flight = this.flights[i]; fly(flight, now, s); if (s.full < 0.03) continue;
-      const x = s.east * this.cos - s.north * this.sin, z = -(s.east * this.sin + s.north * this.cos), y = this.ground(x, z) + s.up;
+      const x = s.east * this.cos - s.north * this.sin, z = -(s.east * this.sin + s.north * this.cos), y = landHeight(this.course, this.land, x, z) + s.up;
       const special = i % 24 === 5 ? ((i / 24) | 0) : -1, wide = flight.size, turn = this.styles[i][2] * 6.28 + now * 0.004 * this.styles[i][3];
       M.makeRotationY(turn).scale(S.set(wide, wide * (0.15 + 0.85 * s.full), wide)).setPosition(x, y, z);
       if (special >= 0 && special < 9) { const m = this.shapes[special % 3]; if (shown[special % 3] < 3) { M.scale(S.setScalar(1.25)); m.setMatrixAt(shown[special % 3]++, M); } continue; }
@@ -129,29 +133,45 @@ export class Balloons {
 }
 const M = new Matrix4(), S = new Vector3();
 
-/** Half the envelope's outline, from the mouth to the crown, for one a metre across: radius and height above the basket's floor. */
-const OUTLINE: readonly [number, number][] = [[0.085, 0.27], [0.15, 0.34], [0.25, 0.455], [0.35, 0.595], [0.435, 0.745], [0.485, 0.88], [0.5, 0.99], [0.485, 1.1], [0.43, 1.205], [0.335, 1.29], [0.2, 1.345], [0.07, 1.366], [0.001, 1.368]];
-/** An envelope a metre across with its basket. `aPart` is 0 for cloth, 1 for the basket and its lines, 2 for the flame, 3 for the skirt. */
-function envelope(round: number, rows: number, full: boolean): BufferGeometry {
+/** An envelope a metre across with its basket. A `full` one has lines, burner and people, which a `plain` one leaves out but for the skirt and flame. `aPart` is 0 for cloth, 1 for the basket and its lines, 2 for the flame, 3 for the skirt. */
+export function envelope(round: number, rows: number, full: boolean, plain = false): BufferGeometry {
   const curve = new CatmullRomCurve3(OUTLINE.map(([r, y]) => new Vector3(r, y, 0))), parts: BufferGeometry[] = [];
   const add = (g: BufferGeometry, part: number) => { const p = g.index ? g.toNonIndexed() : g; p.deleteAttribute('uv'); p.setAttribute('aPart', new BufferAttribute(new Float32Array(p.attributes.position.count).fill(part), 1)); parts.push(p); };
   add(new LatheGeometry(curve.getPoints(rows).map((p) => new Vector2(Math.max(0, p.x), p.y)), round), 0);
   add(new BoxGeometry(0.085, 0.066, 0.07).translate(0, 0.033, 0), 1);
   if (full) {
     add(new CylinderGeometry(0.086, 0.062, 0.06, 16, 1, true).translate(0, 0.245, 0), 3);
-    for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    if (!plain) for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const from = new Vector3(x * 0.04, 0.06, z * 0.033), to = new Vector3(x * 0.058, 0.275, z * 0.058), long = from.distanceTo(to);
       const g = new CylinderGeometry(0.0016, 0.0016, long, 4, 1, true).translate(0, long / 2, 0), dir = to.sub(from).normalize(); g.applyMatrix4(new Matrix4().makeRotationAxis(new Vector3(dir.z, 0, -dir.x).normalize(), Math.acos(dir.y)).setPosition(from)); add(g, 1);
     }
     // Two or three heads show over the rim, and the burner hangs above them.
-    for (const [x, z, y] of [[-0.018, 0.008, 0.088], [0.02, -0.01, 0.084], [0.004, 0.018, 0.08]]) add(new SphereGeometry(0.008, 8, 6).translate(x, y, z), 1);
+    if (!plain) for (const [x, z, y] of [[-0.018, 0.008, 0.088], [0.02, -0.01, 0.084], [0.004, 0.018, 0.08]]) add(new SphereGeometry(0.008, 8, 6).translate(x, y, z), 1);
     add(new BoxGeometry(0.03, 0.02, 0.016).translate(0, 0.145, 0), 1); add(new ConeGeometry(0.014, 0.17, 8, 1, true).translate(0, 0.24, 0), 2);
   }
   return mergeGeometries(parts);
 }
 
-/** Sewn nylon that the sun shines through, cut and coloured by each balloon's own pattern. */
-function fabric(sun: Vector3, time: { value: number }): MeshStandardMaterial {
+/** The third colour's spare number holds two things: how much the cloth flutters, and how far it is ripped, in twentieths. */
+export const packed = (flap: number, tear: number): number => Math.round(tear * 20) + flap * 0.9;
+/**
+ * Bends an envelope that is not standing full. `limp` is how wide it is, how flat it lies, how much it flutters and how far it is ripped, sent along with the three colours
+ * because WebGPU takes no more than eight lists a shape. It lies along +y with the ground on its +x side. gpu/things.ts has the same in WGSL.
+ */
+const LIMP = /* glsl */`
+varying float vTear; uniform float uBurn;
+vec3 slack(vec3 p, float own, vec4 limp) {
+  float r = length(p.xz), up = smoothstep(0.27, 0.45, p.y), a = atan(p.z, p.x), thin = 1.0 - limp.x;
+  // Loose cloth hangs in folds from the crown to the mouth.
+  float folds = sin(a * 9.0 + own * 20.0) * 0.5 + sin(a * 5.0 - p.y * 7.0 + own * 9.0) * 0.5; p.xz *= mix(1.0, limp.x * (1.0 + 0.55 * thin * folds), up);
+  float t = uBurn * 7.0 + own * 30.0, blow = limp.z * smoothstep(0.3, 1.3, p.y); p.xz += blow * 0.05 * vec2(sin(t + p.y * 9.0 + a), cos(t * 0.83 + p.y * 11.0 - a)); p.y += blow * 0.03 * sin(t * 1.3 + a * 3.0);
+  // Flat on the ground, with a few bubbles of air left in it.
+  float wide = r * limp.x, lump = 0.10 + 0.09 * sin(p.y * 13.0 + own * 40.0) * sin(p.z * 15.0 + own * 11.0); p.x = mix(p.x, 0.045 - (wide - p.x) * lump, limp.y * up); p.z *= 1.0 + 0.55 * limp.y * up * thin;
+  return p;
+}`;
+
+/** Sewn nylon that the sun shines through, cut and coloured by each balloon's own pattern. With `limp`, it can also hang loose, lie on the ground and rip. */
+export function fabric(sun: Vector3, time: { value: number }, limp = false): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ roughness: 0.6, side: DoubleSide });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uSunward: { value: sun }, uBurn: time });
@@ -200,8 +220,20 @@ float burn = step(0.72, sin(uBurn * 0.42 + vStyle.z * 40.0)) * step(-0.4, sin(uB
 if (cloth) totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.72, 0.4) * burn * 0.7 * (1.0 - smoothstep(0.0, 0.55, high));
 if (vPart > 1.5 && vPart < 2.5) { if (burn < 0.5) discard; totalEmissiveRadiance += vec3(5.0, 2.6, 1.0); }`)
       .replace('float gores = vStyle.y', 'float blurOf = length(fwidth(vBag)) * vStyle.y;\nfloat gores = vStyle.y');
+    if (!limp) return;
+    s.vertexShader = s.vertexShader.replace('attribute vec3 aDyeA', 'attribute vec4 aDyeA').replace('varying vec3 vBag', `${LIMP}\nvarying vec3 vBag`)
+      .replace('#include <beginnormal_vertex>', /* glsl */`vec4 limp = vec4(aDyeA.w, aDyeB.w, fract(aDyeC.w) / 0.9, floor(aDyeC.w + 0.001) / 20.0); vec3 bagAt = position, objectNormal = normal; vTear = limp.w;
+if (aPart < 0.5 && (limp.x < 0.999 || limp.y > 0.0 || limp.z > 0.0)) {
+  // The cloth's new slope, from two spots beside this one.
+  vec3 side = normalize(vec3(-normal.z, 0.0, normal.x) + vec3(1e-4, 0.0, 0.0)), rise = cross(normal, side); bagAt = slack(position, aStyle.z, limp);
+  vec3 bent = cross(slack(position + rise * 0.02, aStyle.z, limp) - bagAt, slack(position + side * 0.02, aStyle.z, limp) - bagAt); if (dot(bent, bent) > 1e-12) objectNormal = -normalize(bent);
+}`)
+      .replace('#include <begin_vertex>', 'vec3 transformed = bagAt;').replace('vOut = mat3(instanceMatrix) * normal;', 'vOut = mat3(instanceMatrix) * objectNormal;').replace('vDyeA = aDyeA; vDyeB = aDyeB; vDyeC = aDyeC;', 'vDyeA = aDyeA.rgb; vDyeB = aDyeB.rgb; vDyeC = aDyeC.rgb;');
+    s.fragmentShader = s.fragmentShader.replace('varying vec3 vBag', 'varying float vTear; varying vec3 vBag')
+      // Ripped along a seam or two, from near the crown down.
+      .replace('if (cloth) {', `if (cloth && vTear > 0.0) { float rip = abs(fract(spin * 2.0 + vStyle.z) - 0.5) + 0.012 * sin(high * 70.0) + 0.02 * sin(high * 23.0); if (rip < 0.11 * vTear * smoothstep(0.2, 0.55, high) * smoothstep(1.0, 0.9, high)) discard; }\nif (vPart > 1.5 && vPart < 2.5 && vTear > 0.0) discard;\nif (cloth) {`);
   };
-  m.customProgramCacheKey = () => 'balloon'; return port(m, 'balloon', { sun, time });
+  m.customProgramCacheKey = () => (limp ? 'balloon-limp' : 'balloon'); return port(m, 'balloon', { sun, time, limp });
 }
 
 // ------------------------------------------------------------------ special shapes, each about a metre and a half tall over its basket

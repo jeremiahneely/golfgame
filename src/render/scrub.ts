@@ -1,10 +1,11 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { type Texture, BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { send } from './trees';
 import type { Course } from '../course/course';
 import { noise } from '../course/coast';
 import { smoothstep } from '../course/shapes';
 import { rng } from '../physics/types';
 import { face } from './cliffs';
+import { Gorse } from './gorse';
 import { port } from './port';
 
 /** Sandhill plum and sumac: green below, reddening leaves at the top. */
@@ -26,11 +27,14 @@ export class Scrub {
   /** The larger brush, standing where the aerial photograph shows it, and its meshes from full to sparse. */
   private readonly mapped: { x: number; z: number; far: number; matrix: Matrix4; tint: Color }[] = [];
   private readonly brush: InstancedMesh[] = [];
+  /** The thickets of the American dunes, which have a class of their own. */
+  private readonly thickets: Gorse | null = null;
   private lastX = 1e9; private lastZ = 1e9;
 
-  constructor(private readonly course: Course, trees: number) {
+  constructor(private readonly course: Course, trees: number, gorse?: Texture) {
     this.range = trees;
     const heath = course.data.look?.gorse; if (course.data.look?.region === 'woods' && !course.shore && !heath) return;
+    if (course.dunes) { if (gorse) this.group.add((this.thickets = new Gorse(course, gorse, trees)).group); return; }
     const leafy = leafMaterial(); if (heath) { this.map(course, leafy); return; } if (course.shore) { this.map(course, leafy, brow(course)); return; }
     if (course.links) { this.map(course, leafy); return; }
     const random = rng(90), most = 2600, stone = new MeshStandardMaterial({ roughness: 1, flatShading: true });
@@ -43,7 +47,7 @@ export class Scrub {
   }
 
   private map(course: Course, leafy: MeshStandardMaterial, more: readonly V[] = []): void {
-    const random = rng(9173), heath = !!course.data.look?.gorse, links = course.links || heath, gorse = heath || (links && !course.dunes && !course.shore), f = course.fields;
+    const random = rng(9173), heath = !!course.data.look?.gorse, links = course.links || heath, gorse = heath || (links && !course.shore), f = course.fields;
     for (const [x, z, r] of course.data.shrubs ?? []) {
       // In a wood, what grows far from the holes is only undergrowth.
       if (f.water.bilinear(x, z) > -r || (heath && !beside(course, x, z, 60))) continue;
@@ -55,7 +59,7 @@ export class Scrub {
       this.mapped.push({ x, z, far: 260 + r * 330, matrix, tint: new Color(BROWS[(random() * BROWS.length) | 0]).multiplyScalar(0.75 + random() * 0.45) });
     }
     if (!this.mapped.length) return;
-    const leaves = course.shore ? COASTAL : links ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = links ? (course.dunes ? 0.05 : gorse ? 0.5 : 0.2) : course.data.look?.season === 'autumn' ? 0.16 : 0;
+    const leaves = course.shore ? COASTAL : links ? GORSE : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = links ? (gorse ? 0.5 : 0.2) : course.data.look?.season === 'autumn' ? 0.16 : 0;
     (gorse ? [bush(random, leaves, 1, 2600, 0.8, bloom, 3), bush(random, leaves, 1, 620, 1.5, bloom, 2), bush(random, leaves, 1, 56, 4.6, bloom, 0.5)]
       : [bush(random, leaves, 1, 1100, 0.62, bloom), bush(random, leaves, 1, 260, 1.35, bloom), course.shore ? bush(random, leaves, 1, 64, 5.2) : bush(random, leaves, 1, 36, 4.2, bloom * 0.5)]).forEach((g, i) => {
       const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
@@ -86,9 +90,10 @@ export class Scrub {
     return out;
   }
 
-  update(eye: { x: number; z: number }): void {
-    if ((!this.meshes.length && !this.brush.length) || Math.hypot(eye.x - this.lastX, eye.z - this.lastZ) < 4) return;
-    this.lastX = eye.x; this.lastZ = eye.z;
+  update(eye: { x: number; z: number }, focus?: Vector3): void {
+    if (focus) this.thickets?.look(focus);
+    if ((!this.meshes.length && !this.brush.length && !this.thickets) || Math.hypot(eye.x - this.lastX, eye.z - this.lastZ) < 4) return;
+    this.lastX = eye.x; this.lastZ = eye.z; this.thickets?.update(eye, this.reach);
     const counts = [0, 0, 0, 0], r = this.reach, most = this.meshes[0]?.instanceMatrix.count ?? 0;
     if (most) for (let cx = Math.floor((eye.x - r) / CELL); cx <= (eye.x + r) / CELL; cx++) for (let cz = Math.floor((eye.z - r) / CELL); cz <= (eye.z + r) / CELL; cz++) {
       const far = Math.hypot((cx + 0.5) * CELL - eye.x, (cz + 0.5) * CELL - eye.z); if (far > r) continue;

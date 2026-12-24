@@ -31,6 +31,7 @@ import type { Others } from '../people/others';
 import { Link, REASONS } from '../net/link';
 import { DEATH, pickedUp, standing, type Blow, type Member } from '../net/protocol';
 import * as words from '../people/words';
+import { DOWN, popped } from './ballooning';
 import { grumble, mood, uproar } from './operators';
 import { DRILLS, record, saveOptions, type Options, type Help } from './options';
 import { Party, cartMove, colourOf, shade, teeSpots, SHEET, type Doing } from './party';
@@ -57,6 +58,7 @@ import { Scars } from './scars';
 import { SwingPad, type SwingResult } from './swing';
 import { Show } from '../tour/show';
 import { endDay, saveTour, suddenDeath, type Outcome, type Tour } from '../tour/tournament';
+import type { Ascent, Burst } from '../course/ascent';
 import type { Fan } from '../tour/gallery';
 
 /** `tv` is something the television is showing before a tee shot. */
@@ -153,7 +155,7 @@ export class Game {
     this.explorer.onKnock = (v, at, solid) => this.wreckage(v, at, solid);
     this.explorer.onSplash = (x, y, z, v) => this.plunge(x, y, z, v);
     this.explorer.onFume = (x, y, z, wet) => { if (wet) { this.sound.bubble({ x, z }); view.debris.spray('water', { x, y, z }, Math.random() - 0.5, Math.random() - 0.5, 4, 0.3, 0.8, 3, 0.012); view.water.splash(x, z, view.time); } else view.debris.puff('smoke', { x, y, z }, (Math.random() - 0.5) * 0.3, 1.1, (Math.random() - 0.5) * 0.3, 0.3, 0.3, 2.2); };
-    this.explorer.others = () => [...collectors.solids, ...(this.party?.solids() ?? []), ...this.drinks.solids((s) => this.hunted(s), (s, v) => { if (v > 1.5 && this.explorer.cartSpeed > 1.5) this.spite(s, false, v, true); })]; this.explorer.onSwipe = (yaw) => this.clout(yaw);
+    this.explorer.others = () => [...collectors.solids, ...(others.gallery.visitors.length ? others.gallery.about(this.explorer.at.x, this.explorer.at.z, 3).map((f) => ({ x: f.x, z: f.z, r: 0.3 })) : []), ...(this.party?.solids() ?? []), ...this.drinks.solids((s) => this.hunted(s), (s, v) => { if (v > 1.5 && this.explorer.cartSpeed > 1.5) this.spite(s, false, v, true); })]; this.explorer.onSwipe = (yaw) => this.clout(yaw);
     collectors.onNoise = (n, at, c) => { this.unheard.push([n, at, c]); }; collectors.onSweep = (...a) => { view.practice.sweep(...a); };
     this.explorer.folk = () => { const about: readonly Spot[] = this.party ? this.others.field.people.filter((p) => p.act !== 'ride' && p.act !== 'fall') : this.show ? this.show.near(this.explorer.at, 3) : this.others.field.people; return this.looper?.person.group.visible ? [...about, this.looper.at] : about; }; others.field.onNews = (n) => this.news(n);
     this.explorer.onDown = (c) => this.injure(c);
@@ -896,7 +898,7 @@ export class Game {
     this.landing = preview.firstLanding ?? { ...preview.pos };
     this.ball = start();
     this.ball.onEvent = (e) => this.onBallEvent(e);
-    this.launch = this.ball.speed; this.smack = null; this.floored = null; this.others.field.freshBall(); this.hud.ahead(null); this.rush = null;
+    this.launch = this.ball.speed; this.smack = null; this.fallen = null; this.floored = null; this.others.field.freshBall(); this.hud.ahead(null); this.rush = null;
     this.state = 'flight'; this.flightTime = 0; this.reverse = false; this.fast = false; this.hud.show(); this.hud.hideToast();
     this.view.tracer.reset();
     this.view.guide.group.visible = false;
@@ -922,7 +924,7 @@ export class Game {
   /** All that swing, and nothing in the way of it. */
   private missed(): void {
     const p = this.ball.pos, surface = this.lie.surface, at = this.golfer.group.position; this.fate = null; this.whiff = false;
-    this.shotStart = { x: p.x, y: p.y - BALL_RADIUS, z: p.z, surface, expected: expectedStrokes(surface, this.playing(p)), tee: this.strokes === 0 }; this.strokes++; this.landing = { x: p.x, z: p.z }; this.flightTime = 0; this.reverse = false; this.floored = null; this.smack = null;
+    this.shotStart = { x: p.x, y: p.y - BALL_RADIUS, z: p.z, surface, expected: expectedStrokes(surface, this.playing(p)), tee: this.strokes === 0 }; this.strokes++; this.landing = { x: p.x, z: p.z }; this.flightTime = 0; this.reverse = false; this.floored = null; this.smack = null; this.fallen = null;
     if (!this.practice) this.records.push({ club: this.decision.club.name, from: SURFACE_NAMES[surface], result: 'air shot' });
     const falls = this.random() < 0.65, said = whiffed(); this.state = 'rest'; this.restAt = this.now + (falls ? 5.4 : 2.8); this.fresh = false; this.hud.show(); this.hud.toast(said.title, said.body, true); this.view.guide.group.visible = false;
     if (falls) { const yaw = this.golfer.group.rotation.y; this.tumble = { body: this.golfer.fling(this.explorer.round, new Vector3(Math.sin(this.aim) * 1.5, 1.1, -Math.cos(this.aim) * 1.5), new Vector3(Math.cos(this.aim) * 1.2, 3.2, Math.sin(this.aim) * 1.2)), up: this.restAt - 1.1 }; this.fell = { x: at.x, y: at.y, z: at.z, yaw }; }
@@ -985,9 +987,9 @@ export class Game {
   private readonly unheard: [Noise, Spot, Collector][] = [];
   /** Moves the ball in steps too short to pass through a collector. */
   private fly(dt: number): void {
-    const b = this.ball, picking = this.collectors.list.length > 0 && this.collectors.group.visible; if ((!picking && !this.drinks.all.length) || this.putting) { this.among(() => b.advance(dt)); return; }
+    const b = this.ball, picking = this.collectors.list.length > 0 && this.collectors.group.visible; if ((!picking && !this.drinks.all.length && !this.morning) || this.putting) { this.among(() => b.advance(dt)); return; }
     this.among(() => { for (let left = dt; left > 1e-6 && b.moving; left -= 1 / 240) {
-      b.advance(Math.min(left, 1 / 240)); const met = this.drinks.strike(b, !this.spat); if (met) this.spite(met.stall, met.person, met.speed, false); const hit = picking ? this.collectors.strike(b, this.launch, !this.smack) : null; if (!hit) continue;
+      b.advance(Math.min(left, 1 / 240)); const met = this.drinks.strike(b, !this.spat); if (met) this.spite(met.stall, met.person, met.speed, false); const cloth = this.morning?.strike(b); if (cloth) this.pop(cloth); const hit = picking ? this.collectors.strike(b, this.launch, !this.smack) : null; if (!hit) continue;
       const c = hit.collector, said = hit.boom ? uproar() : grumble(c.hits), long = hit.boom ? 9.5 : [3.4, 5, 7.6][mood(c.hits)], s = this.shotStart, cross = mood(c.hits);
       // From the tee's side, unless that would show only the back of a driver who stays in the seat.
       const tee = Math.atan2(s.x - c.at.x, s.z - c.at.z), off = Math.atan2(Math.sin(tee - c.yaw), Math.cos(tee - c.yaw)), from = hit.boom || cross === 2 ? tee : c.yaw + Math.max(-0.95, Math.min(0.95, off));
@@ -1001,6 +1003,40 @@ export class Game {
     const tall = innerWidth < innerHeight, t = this.now - k.at, c = k.collector, a = k.aside + t * 0.02, back = k.boom ? 15 - 6.5 * Math.min(1, Math.max(0, (t - 3.4) / 2.2)) : tall ? 9.4 : 7.4, dx = k.eye.x * Math.cos(a) - k.eye.z * Math.sin(a), dz = k.eye.x * Math.sin(a) + k.eye.z * Math.cos(a);
     const face = c.face, lean = tall ? 0.6 : 0.3, close = k.boom && t > 3.4, look = close ? face : { x: c.at.x + (face.x - c.at.x) * lean, y: c.at.y + (k.boom ? Math.max(1.1, 1 + (face.y - c.at.y) * 0.45) : 1.1), z: c.at.z + (face.z - c.at.z) * lean }, from = close ? face : c.at;
     this.rig.want(from.x + dx * back, k.boom ? 2 : 1.7, from.z + dz * back, look, tall ? 38 : 40); this.rig.update(dt, 2.2, 5); return true;
+  }
+
+  // --------------------------------------------------------------- balloons
+
+  private get morning(): Ascent | null { return this.view.ascent?.morning ?? null; }
+  /** The balloon this shot has burst, while the eye is on it, and how many the player has burst since they came. */
+  private fallen: { burst: Burst; at: number; until: number; eye: Spot; told: boolean } | null = null; private pops = 0;
+  /** Burst balloons that have not come down yet, whoever hit them. */
+  private falling: Burst[] = []; private burnt = 0;
+  private pop(b: Burst): void {
+    this.sound.pop(b); this.falling.push(b); this.pops++; const said = popped(b, this.pops); this.hud.toast(said.title, said.body, true); this.others.gallery.scatter(b.x + b.vx * 1.6, b.z + b.vz * 1.6, 24);
+    if (this.fallen || this.smack || this.floored) return;
+    // From the ground on the player's side, wherever the fewest other balloons stand in the way.
+    const x = b.x + b.vx * 1.6, z = b.z + b.vz * 1.6, s = this.shotStart, to = Math.atan2(s.x - x, s.z - z), back = 34 + b.from * 0.42, eye = (t: number) => ({ x: x + Math.sin(to + t) * back, z: z + Math.cos(to + t) * back }), m = this.morning!, seen = (t: number) => { const e = eye(t); return m.between(e, { x, z }, b.launch) + (this.course.structures.near(e.x, e.z) ? 3 : 0) + this.course.treesNear(e.x, e.z).length * 0.5 + Math.abs(t) * 0.3; };
+    const a = [0.25, -0.25, 0.6, -0.6, 1, -1, 1.5, -1.5, 2.1, -2.1, 2.8].reduce((best, t) => (seen(t) < seen(best) - 0.01 ? t : best));
+    this.fallen = { burst: b, at: this.now, until: this.now + b.lands - b.at + 4.2, eye: eye(a), told: false }; this.view.tracer.reset(); this.rig.cut();
+  }
+  /** Follows a burst balloon down. */
+  private mourn(dt: number): boolean {
+    const k = this.fallen; if (!k || this.now > k.until) return false; const h = this.morning!.heart(k.burst), tall = innerWidth < innerHeight; if (!k.told && this.now > k.at + k.burst.lands - k.burst.at + 0.5) { k.told = true; this.hud.toast(DOWN.title, DOWN.body, true); }
+    const near = Math.min(1, (this.now - k.at) / 6) * 6, dx = h.x - k.eye.x, dz = h.z - k.eye.z, l = Math.hypot(dx, dz) || 1; this.rig.want(k.eye.x + (dx / l) * near, 2.1, k.eye.z + (dz / l) * near, h, tall ? 58 : 48); this.rig.update(dt, 2.2, 5); return true;
+  }
+  /** Noises off, crashes, and balloons that friends have hit. */
+  private skies(): void {
+    const m = this.morning; if (!m) return; const now = m.clock(), cam = this.view.camera.position;
+    for (const mate of this.party?.mates.values() ?? []) { const b = mate.shown?.ball; if (!b || b.y - this.course.height(b.x, b.z) < 1) continue; const i = m.touching(b, now); if (i === null) continue; const it = m.burst(i, now); this.sound.pop(it); this.falling.push(it); }
+    this.falling = this.falling.filter((b) => {
+      if (now < b.lands) return true; const p = m.heart(b, now), at = { x: p.x, y: b.ground + 0.4, z: p.z }; if (b.from > 2) { this.sound.crash(at); for (let i = 0; i < 16; i++) { const a = i * 0.393, r = 1 + Math.random() * 2; this.view.debris.puff('dust', { x: at.x + Math.cos(a) * r, y: at.y, z: at.z + Math.sin(a) * r }, Math.cos(a) * 5, 0.8 + Math.random(), Math.sin(a) * 5, 0.9 + Math.random() * 0.8, 0.5, 2.2); } } return false;
+    });
+    if (now > this.burnt || this.burnt - now > 10) { this.burnt = now + 1.6 + Math.random() * 3.6; if (this.state !== 'inside' && !this.away) { const at = m.burner(cam, 170, Math.random(), now); if (at) this.sound.burner(at); } }
+  }
+  /** People about on the launch field, who look up at the balloons. */
+  private onlookers(dt: number): void {
+    const { gallery } = this.others; if (this.live || !gallery.visitors.length) return; const b = this.fallen && this.now < this.fallen.until ? this.morning!.heart(this.fallen.burst) : this.ball.pos; gallery.update(dt, b, !!this.fallen, this.view.camera);
   }
 
   // ---------------------------------------------------------- the drinks cart
@@ -1233,6 +1269,7 @@ export class Game {
     this.arena({ holed: false, lost: false, onGreen: !free && surface === 'green', left, over: 0 });
     const title = free ? `Free drop ${stand ? 'from the grandstand' : 'off the path'}, ${away} left` : surface === 'green' ? `${away} left` : `${this.lie.label}, ${away} left`;
     if (this.smack && this.now < this.smack.until) { this.restAt = this.smack.until; return; }
+    if (this.fallen && this.now < this.fallen.until) return;
     if (this.floored && this.now < this.floored.until) { this.restAt = this.floored.until; return; }
     this.hud.toast(title, this.comment);
   }
@@ -1259,6 +1296,7 @@ export class Game {
   private practised(): void {
     const p = this.practice!, b = this.ball, lost = b.mode === 'water' || b.mode === 'ob';
     if (this.smack) { p.smacked(this.smack.boom); this.fresh = false; this.restAt = Math.max(this.now + 0.4, this.smack.until); return; }
+    if (this.fallen) { p.popped(); this.fresh = false; this.restAt = Math.max(this.now + 0.4, this.fallen.until); return; }
     if (this.floored) { this.fresh = false; this.restAt = Math.max(this.now + 0.4, this.floored.until); return; }
     const said = p.finish({ club: this.decision.club.name, from: this.shotStart, carry: this.landing, end: b.pos, aim: this.decision.aim, holed: b.mode === 'holed', lost });
     if (!lost && b.mode !== 'holed' && p.kind === 'range') this.view.practice.leave(b.pos);
@@ -1355,7 +1393,7 @@ export class Game {
   /** Without carts or drinks carts, says before a tee shot what there is to carry and how far the next food and drink is. */
   private remind(): void {
     const r = this.round; if (!r || !this.explorer.walkingOnly || this.options.stockUp === 'off' || this.state !== 'plan' || this.strokes || this.practice || this.mini || this.hud.modalOpen || this.fare.showing) return;
-    const n = r.scores.length, holes = holesOf(this.course.holes, r.part); if (n >= holes.length || (this.told?.[0] === r && this.told[1] === n)) return;
+    const n = r.scores.length, holes = holesOf(this.course.holes, r.part); if (n >= holes.length || holes.length <= 6 || (this.told?.[0] === r && this.told[1] === n)) return; // six short holes need no packing
     const at = stops(holes.map((h) => ({ tee: h.tee(r.tee), green: h.centre })), this.course.bars);
     // Said on the first tee, and after that wherever there is a chance to do something about it.
     if (n && !at.has(n)) return; this.told = [r, n];
@@ -1617,7 +1655,7 @@ export class Game {
         this.fly(dt * speed); if (b.mode === 'ground') this.scars.roll(b.pos, b.resting);
         this.flightTime += dt * speed; this.showGolfer(dt);
         this.follow(dt);
-        if (!b.moving) this.finishShot();
+        if (!b.moving) { this.finishShot(); if (this.fallen) this.restAt = Math.max(this.restAt, this.fallen.until); }
         break;
       }
       case 'rest':
@@ -1632,7 +1670,7 @@ export class Game {
     }
     if (this.state !== 'walk' && this.state !== 'dead') this.explorer.rest(dt);
     const e = this.explorer; this.collectors.update(dt * (this.state === 'flight' && this.fast ? 4 : 1), this.state === 'walk' ? e.at : b.pos, this.state === 'walk' ? [e.at, e.cartAt] : [e.cartAt]);
-    this.tend(dt); this.remind(); this.party?.update(dt); this.frame(dt, before); this.company(dt); if (this.show) { const live = this.live; this.show.air.root.hidden = !live || this.state === 'inside' || this.state === 'dead'; if (live) live.update(this.state === 'flight' && this.fast ? dt * 2 : dt, this.state === 'walk' ? this.golfer.group.position : b.pos, this.state === 'flight', this.state === 'flight' && !this.putting ? this.landing : null); } if (!this.away) this.attend(dt); if (this.party) this.keepUp();
+    this.tend(dt); this.remind(); this.party?.update(dt); this.frame(dt, before); this.company(dt); this.skies(); this.onlookers(dt); if (this.show) { const live = this.live; this.show.air.root.hidden = !live || this.state === 'inside' || this.state === 'dead'; if (live) live.update(this.state === 'flight' && this.fast ? dt * 2 : dt, this.state === 'walk' ? this.golfer.group.position : b.pos, this.state === 'flight', this.state === 'flight' && !this.putting ? this.landing : null); } if (!this.away) this.attend(dt); if (this.party) this.keepUp();
     // After the tournament's own crowd, so the stadium's is the one heard from inside it.
     if (this.course.coliseum) { const there = this.inArena && this.state !== 'inside'; if (there || !this.live) this.sound.crowd(there ? 0.7 : 0, this.now); }
   }
@@ -1667,7 +1705,7 @@ export class Game {
   private distanceAtAddress = 5;
 
   private follow(dt: number): void {
-    if (this.watch(dt) || this.gloat(dt) || this.gape(dt)) return;
+    if (this.watch(dt) || this.mourn(dt) || this.gloat(dt) || this.gape(dt)) return;
     const b = this.ball, s = this.shotStart, p = b.pos; if (this.live?.film(dt, { ball: p, from: s, landing: this.landing, putting: this.putting, time: this.flightTime, resting: this.state !== 'flight', moving: b.moving })) return;
     const total = Math.hypot(this.landing.x - s.x, this.landing.z - s.z), gone = Math.hypot(p.x - s.x, p.z - s.z);
     const dir = total > 0.5 ? { x: (this.landing.x - s.x) / total, z: (this.landing.z - s.z) / total } : { x: 0, z: -1 };
@@ -1717,7 +1755,7 @@ export class Game {
     const step = dt > 0 ? 1 / dt : 0;
     v.ball.update(this.live?.staged ?? b.pos, { x: (b.pos.x - before.x) * step, z: (b.pos.z - before.z) * step }, dt, cam.position, cam.fov, innerHeight);
     this.collectors.seenFrom(cam);
-    if (this.state === 'flight' && !this.putting && !this.smack && !this.floored) v.tracer.add(b.pos);
+    if (this.state === 'flight' && !this.putting && !this.smack && !this.floored && !this.fallen) v.tracer.add(b.pos);
     if ((this.state === 'flight' || this.state === 'rest') && !this.putting) { v.tracer.opacity = this.state === 'rest' ? Math.max(0, (this.restAt - this.now) / 2.6) : 1; v.tracer.update(cam.position, 0.0011); }
     else v.tracer.reset();
 

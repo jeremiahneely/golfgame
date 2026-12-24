@@ -10,6 +10,8 @@ const caddie = (name: string, shirt: number, trousers: number, hatColour: number
 });
 
 const WALKING: Readonly<Record<string, Look>> = {
+  // A pitch and putt: nobody drives it.
+  'balloon-fiesta-park': caddie('Rudy', 0xc8452c, 0x6b6350, 0xf4f2ea, 0xc8452c),
   'kawana-fuji': { ...caddie('Aki', 0xf1eee4, 0x526168, 0x405260, 0x48635c), skin: 0xc8a183, hair: 0x272728 },
   'sunningdale-old': caddie('Edward', 0x314132, 0x69655c, 0x314132, 0x314132),
   // Augusta's caddies wear white coveralls and a green cap.
