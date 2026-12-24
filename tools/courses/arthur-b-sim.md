@@ -24,3 +24,7 @@ Tee markers are fitted to actual tee platform interiors using published lengths 
     COURSE=arthur-b-sim npm test -- test/arthur-b-sim.test.ts test/practice.test.ts
 
 The checked-in map is sufficient for rebuilding. No proprietary imagery or map artwork is distributed. Real photos may be consulted for reference only.
+
+## Landmarks
+
+`src/courses/arthur-b-sim.ts` draws the three stone tee shelters the National Youth Administration built in the 1930s, from the [National Register nomination](https://npgallery.nps.gov/GetAsset/e635fd76-ddbd-4d9b-b741-23f3acdb4ac2): size, tapering limestone posts, side-gabled roof pierced by stone, bench between. The one north of the 18th tee stands where the 2018 lidar shows its gable. Those by the 13th tee (east side) and the 15th tee (in the grove) are under trees in the survey, so their exact spots are estimates. The clubhouse's walls and hipped roof are also read from the lidar.

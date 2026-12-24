@@ -73,6 +73,8 @@ export interface Look {
   /** False where the banks and far corners stay green. */
   native?: boolean;
   reeds?: boolean; birds?: boolean;
+  /** True where fairway fades into rough over some metres, as on a modest municipal course, not at a mown line. Only for looks. */
+  softEdge?: boolean;
   /** Colours of the cloth and the stick in the hole, as #rrggbb. */
   flag?: string; stick?: string;
   /** Colours of the cloth for a front, middle and back pin, where the club tells them apart that way. */
@@ -93,6 +95,16 @@ export interface Look {
   farTrees?: string[];
   /** True where the long grass is golden fescue, with woods, shore and town out to the horizon. */
   fescue?: boolean;
+  /** Multiplies the colour of the grass, where a course is greener or browner than its region: mown turf, and everything left long. */
+  tint?: { mown?: [number, number, number]; rough?: [number, number, number] };
+  /** How well kept the course looks, from 1 (thin, weedy, bare in places) to 5 (tournament condition, and the value when left out). Looks only: the ball plays the same. */
+  stars?: number;
+  /** True on heathland, where purple-brown heather grows in drifts through the rough. */
+  heather?: boolean;
+  /** Wooded country with gorse beside its holes, where the survey found shrubs. */
+  gorse?: boolean;
+  /** True where the exposed rock is black volcanic basalt. */
+  basalt?: boolean;
   /** True where bunkers have upright faces of stacked turf. */
   revetted?: boolean;
   /** True on a rocky ocean coast: bare ground is beach where `beach` says so and rock elsewhere, and surf breaks along it. */

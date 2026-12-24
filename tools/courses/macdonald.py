@@ -60,9 +60,12 @@ COURSE=dict(name='MacDonald Golf Course',place='Wichita, Kansas',order=65,openin
   epsg=26914,origin=(X0,Y0),toward=(X0,Y0+1),extent=survey.EXTENT,cell=1.25,
   aerial='USGSNAIPImagery',roof_tint=True,bounds=MAP['bounds'],practice=MAP['practice'],
   lots=True,water_classes=('pond',),clear_paths=True,level_tees=False,strict=False,
-  decks=decks,paint={(577.5,1260.5):dict(kind='clubhouse',wall='#c6bdb0',roofColour='#d9d6cc',trim='#746455')},
+  decks=decks,
+  # The raised north hall of the clubhouse, read from the 2018 lidar.
+  buildings=[dict(outline=[(579.5,1235),(591.4,1236.5),(589,1254.7),(577.1,1253.1)],base=-5.49,eaves=4.9,ridge=6.9,roof='hip',kind='house',wall='#c6bdb0',roofColour='#7d776d',trim='#746455')],
+ paint={(577.5,1260.5):dict(kind='clubhouse',wall='#c6bdb0',roofColour='#d9d6cc',trim='#746455')},
   species=[['cottonwood','cottonwood-broad','cottonwood-vase'],['elm-a','elm-b','hardwood-b'],['elm-a','elm-b','juniper-a']],
   treeSets=['trees','trees-cottonwood','trees-juniper','trees-georgia'],
-  min_tree=3,max_tree=34,look=dict(region='woods',forest=True,sand='#ded2af',flag='#205238',stick='#f0f0df',birds=True,farTrees=['elm-a','elm-b','cottonwood']),
+  min_tree=3,max_tree=34,look=dict(stars=2, region='woods',forest=True,sand='#ded2af',flag='#205238',stick='#f0f0df',birds=True,farTrees=['elm-a','elm-b','cottonwood']),
   teeNames=['Blue','White','Gold','Red','Silver'],stimp=10,windFrom=180,
   credits='Terrain: USGS 3DEP Kansas Statewide 2018 1 m lidar DTM. Canopy: Meta & WRI High Resolution Canopy Height Maps v2 (CC BY 4.0, model-estimated from Maxar imagery; 23 Dec 2026). Turf, tee and range tracing: USGS NAIP public-domain imagery. OpenStreetMap contributors (ODbL), snapshot 23 Dec 2026. Official City of Wichita card and First Tee Greater Wichita public facility description. Horizon: Terrain Tiles, AWS. No proprietary photos redistributed.')
