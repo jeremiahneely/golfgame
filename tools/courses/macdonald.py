@@ -66,6 +66,6 @@ COURSE=dict(name='MacDonald Golf Course',place='Wichita, Kansas',order=65,openin
  paint={(577.5,1260.5):dict(kind='clubhouse',wall='#c6bdb0',roofColour='#d9d6cc',trim='#746455')},
   species=[['cottonwood','cottonwood-broad','cottonwood-vase'],['elm-a','elm-b','hardwood-b'],['elm-a','elm-b','juniper-a']],
   treeSets=['trees','trees-cottonwood','trees-juniper','trees-georgia'],
-  min_tree=3,max_tree=34,look=dict(region='woods',forest=True,sand='#ded2af',flag='#205238',stick='#f0f0df',birds=True,farTrees=['elm-a','elm-b','cottonwood']),
+  min_tree=3,max_tree=34,look=dict(stars=2, region='woods',forest=True,sand='#ded2af',flag='#205238',stick='#f0f0df',birds=True,farTrees=['elm-a','elm-b','cottonwood']),
   teeNames=['Blue','White','Gold','Red','Silver'],stimp=10,windFrom=180,
   credits='Terrain: USGS 3DEP Kansas Statewide 2018 1 m lidar DTM. Canopy: Meta & WRI High Resolution Canopy Height Maps v2 (CC BY 4.0, model-estimated from Maxar imagery; 23 Dec 2026). Turf, tee and range tracing: USGS NAIP public-domain imagery. OpenStreetMap contributors (ODbL), snapshot 23 Dec 2026. Official City of Wichita card and First Tee Greater Wichita public facility description. Horizon: Terrain Tiles, AWS. No proprietary photos redistributed.')

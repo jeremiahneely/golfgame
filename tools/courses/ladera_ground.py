@@ -41,7 +41,7 @@ SHARED = dict(
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_MRCOG_B1_2018/'],
     sentinel='13/S/CU', aerial='NM_Albuquerque_West_20230714',
     lots=True, level_tees=True, clear_paths=True,
-    look=dict(flag='#c4202b'), drop=dict(bunker=GONE),
+    look=dict(stars=3, flag='#c4202b'), drop=dict(bunker=GONE),
     paint={(373.6, -206.3): STUCCO, (386.6, -163.5): STUCCO, (425.9, -227.8): CANOPY, (432.8, -208.9): CANOPY, (440.5, -190.9): CANOPY},
     # The taller entrance block between the two wings.
     buildings=[dict(outline=[(366, -168), (369, -179), (381, -176), (378, -165)], base=1.82, eaves=5.6, ridge=5.6, **STUCCO)],
