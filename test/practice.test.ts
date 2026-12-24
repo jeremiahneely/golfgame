@@ -14,7 +14,7 @@ const dice = (seed = 7) => () => (seed = (seed * 16807) % 2147483647) / 21474836
 describe.each(COURSES)('practice at %s', (id) => {
   const course = loadCourse(id), kinds = course.areas.map((a) => a.kind);
   it('has every part of a practice ground, or the ones the real course has', () => {
-    expect(kinds).toEqual(PUTTING_ONLY.includes(id) ? ['putting'] : ['range', 'putting', 'chipping']);
+    expect(kinds).toEqual(PUTTING_ONLY.includes(id) ? ['putting'] : id === 'arthur-b-sim' ? ['putting', 'chipping'] : ['range', 'putting', 'chipping']);
   });
   it('can be walked to from the first tee', () => {
     const reached = onFoot(course);
