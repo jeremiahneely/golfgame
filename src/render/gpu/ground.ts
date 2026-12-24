@@ -108,7 +108,7 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
       }
     }
     c = mix(c, earth, t.waste); tilt = mix(tilt, stoneTilt, t.waste);
-    let paved = mix(mix(mix(lin(166., 157., 142.), lin(176., 153., 115.), flags.y), lin(104., 101., 98.), sea.w), lin(92., 91., 92.), t.tarmac) * mix(1.0, crust.r * 2.0, 0.3) * (0.92 + 0.16 * t1.g);
+    let paved = mix(mix(mix(mix(lin(166., 157., 142.), lin(176., 153., 115.), flags.y), lin(104., 101., 98.), sea.w), lin(136., 127., 108.), sea.z), lin(92., 91., 92.), t.tarmac) * mix(1.0, crust.r * 2.0, 0.3) * (0.92 + 0.16 * t1.g);
     c = mix(c, paved, t.path); tilt = mix(tilt, (stone.ba * 2.0 - 1.0) * 0.18, t.path);
     rough = mix(rough, 0.95, bare); shine = mix(shine, 0.55, bare); edge = mix(edge, 0.3, bare);
   }

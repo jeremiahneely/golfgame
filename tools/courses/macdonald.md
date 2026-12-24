@@ -23,3 +23,7 @@ The raw data (NAIP image mosaic, DEM and canopy array) remains outside the repos
 
 ### Silver tee recheck
 The 14th's original estimated forward tee at (928.75, 322.42) admitted a safe intentional wedge layup, but its direct approach was unnecessarily obstructed around the inside of the dogleg by existing trees. Aerial imagery confirms the mown fairway continues north. The estimated forward tee is shifted just 3m north within that same mown strip, preserving the genuine tree line, contours and remaining markers. Its modeled yardage is 262 against the City's published 260. The four seeded ordinary opening drives from the revised marker all finished at rest 219–246m from the tee. All 90 tees were rechecked using ordinary caddie opening samples.
+
+## Clubhouse roof
+
+The 2018 lidar shows a flat roof about 4.2 m up with a raised, pitched hall 6.9 m high at the north end. Wall colours are estimates.
