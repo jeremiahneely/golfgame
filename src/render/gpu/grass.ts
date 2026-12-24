@@ -81,7 +81,14 @@ fn blade(root: vec4f, tone: vec4f, state: vec4f, blade: vec4f, kind: vec2f, eye:
   return mat4x4f(vec4f(at, 1.0), vec4f(n, 0.0), vec4f(c, mix(u, 0.5 + 0.5 * u, state.w)), vec4f(0.0));
 }`, [TURF]);
 
+/**
+ * Apple's browser engine, which every browser on an iPhone uses. Before Safari 27.3, drawing again and again with a count that the graphics card
+ * wrote itself could hang it. There the count is read back and the draw is an ordinary one, a frame or two behind.
+ */
+const APPLE = typeof navigator !== 'undefined' && !!navigator.vendor?.startsWith('Apple');
+
 class Ring {
+  private readonly counter: IndirectStorageBufferAttribute; private readonly room: number; private asking = false; private again = false;
   readonly mesh: Mesh; readonly jobs: ComputeNode[]; private readonly corner = uniform(new Vector2()); readonly side: number;
   constructor(readonly belt: Belt, grass: GpuGrass) {
     const { from, to, gap, blades, rows, width } = belt, side = this.side = Math.ceil((to * 2) / gap / 16) * 16, room = Math.min(ROOM, Math.ceil(side * side * 0.42)), g = tuft(blades, rows, gap), g3 = grass.nodes;
@@ -101,7 +108,14 @@ class Ring {
     m.side = DoubleSide; m.positionNode = Fn(() => b.element(0).xyz)(); const tint = varying(b.element(2), 'vBlade'), n = varying(b.element(1).xyz, 'vLean'), up = tint.w;
     m.colorNode = vec4(tint.xyz.mul(up.sqrt().mul(1.02).add(0.3)), 1); m.normalNode = transformNormalToView(n.normalize()); m.roughnessNode = float(0.62); m.metalnessNode = float(0); m.specularNode = up.mul(0.75); m.edgeNode = float(0.3); m.aoNode = up.mul(0.6).add(0.45);
     m.throughNode = tint.xyz.mul(vec4(1.1, 1.2, 0.42, 1).xyz).mul(up.mul(0.9).add(0.1));
-    g.setIndirect(draw); this.mesh = new Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.layers.set(1); this.mesh.matrixAutoUpdate = false;
+    this.counter = draw; this.room = room; if (APPLE) g.instanceCount = 0; else g.setIndirect(draw);
+    this.mesh = new Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.layers.set(1); this.mesh.matrixAutoUpdate = false;
+  }
+  /** Asks how many tufts were planted. Those left over from the frame before stand where grass stood then, so a late answer shows only as a blade or two. */
+  recount(r: WebGPURenderer): void {
+    if (!APPLE) return; if (this.asking) { this.again = true; return; }
+    this.asking = true; this.again = false;
+    r.getArrayBufferAsync(this.counter).then((b) => { (this.mesh.geometry as InstancedBufferGeometry).instanceCount = Math.min(this.room, new Uint32Array(b as ArrayBuffer)[1]); }, () => {}).finally(() => { this.asking = false; if (this.again) this.recount(r); });
   }
   aim(eye: Vector3): void { const g = this.belt.gap; this.corner.value.set(Math.floor(eye.x / g) - this.side / 2, Math.floor(eye.z / g) - this.side / 2); }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as NaturalMaterial).dispose(); for (const j of this.jobs) (j as unknown as { dispose(): void }).dispose(); }
@@ -141,7 +155,7 @@ export class GpuGrass {
     this.focus.value.copy(focus); this.eye.value.copy(eye); this.look.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     // Only a change of view, or of who stands in the grass, plants it afresh.
     const now = [...this.look.value.elements.map((v: number) => v.toFixed(3)), ...bodies.flatMap((b) => [b.x.toFixed(2), b.z.toFixed(2)]), (this.uniforms.uMarksAt.value as Vector4).x].join(); if (now === this.seen) return; this.seen = now;
-    for (const r of this.rings) { r.aim(eye); this.renderer.compute(r.jobs as never); }
+    for (const r of this.rings) { r.aim(eye); this.renderer.compute(r.jobs as never); r.recount(this.renderer); }
   }
   dispose(): void { for (const r of this.rings) r.dispose(); }
 }

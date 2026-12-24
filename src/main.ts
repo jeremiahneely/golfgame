@@ -10,7 +10,7 @@ import { Others } from './people/others';
 import { CLUBS } from './physics/shot';
 import { loadCourse, loadShared, type Shared } from './render/assets';
 import { QUALITIES, levels, resolve, saveGraphics } from './render/graphics';
-import { openView, wanted } from './render/backend';
+import { Unfit, giveUp, givenUp, openView, wanted } from './render/backend';
 import { Sharpness } from './render/sharpness';
 
 export { loadSounds } from './render/assets';
@@ -20,6 +20,10 @@ export { loadSounds } from './render/assets';
 const query = new URLSearchParams(location.search);
 const paint = () => new Promise((r) => setTimeout(r, 30));
 const meter = document.createElement('div'); meter.id = 'meter'; meter.hidden = true; document.body.append(meter);
+/** Says that WebGPU was asked for and is not what is drawing, and why. A tap puts it away. */
+const notice = document.createElement('button'); notice.id = 'notice'; notice.type = 'button'; notice.hidden = true; notice.onclick = () => { notice.hidden = true; }; document.body.append(notice);
+let told = '';
+function tell(why?: string): void { if (!why || why === told) return; told = why; notice.textContent = `Drawing with WebGL. ${why}`; notice.hidden = false; }
 let shared: Promise<Shared> | null = null, heard = (_: number): void => {};
 /** The course in memory. It stays there behind the menus, so another round on it starts at once. */
 let open: { id: string; asked: Backend; begin(start: Start): void; pause(): void; close(): void } | null = null;
@@ -33,7 +37,10 @@ export function pause(): void { open?.pause(); }
 
 /** Loads a course unless it is already in memory, and starts play on it. */
 export async function play(id: string, start: Start, shell: Omit<Shell, 'signal'>, sound: Sound, progress: (f: number) => void): Promise<void> {
-  if (open?.id !== id || open.asked !== wanted(shell.display.graphics)) { open?.close(); open = null; await paint(); open = await load(id, shell, sound, progress); }
+  if (open?.id !== id || open.asked !== wanted(shell.display.graphics)) { open?.close(); open = null; await paint();
+    // A device that cannot carry the WebGPU picture says so before play starts, and the course opens once more with WebGL.
+    try { open = await load(id, shell, sound, progress); } catch (e) { if (!(e instanceof Unfit)) throw e; giveUp(e.message); await paint(); open = await load(id, shell, sound, progress); }
+  }
   open.begin(start);
 }
 
@@ -53,7 +60,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   for (const c of CLUBS) golfer.setup(c.id, c.loft);
   const collectors = new Collectors(course, assets.golfer, golfer, view.debris); view.scene.add(collectors.group);
   const others = new Others(course, assets.golfer, golfer); others.quality = levels(graphics, display.auto).effects; others.dress = (g) => view.join(g.group); view.before = (r) => others.draw(r); view.scene.add(others.group, others.gallery.group); others.gallery.dress = (g) => view.join(g);
-  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); await view.actorsReady(); others.ready(); view.parked = (o) => o === cart.group;
+  view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95); try { await view.actorsReady((f) => progress(0.96 + 0.04 * f)); } catch (e) { others.dispose(); view.dispose(); display.drawn = null; throw e; } others.ready(); view.parked = (o) => o === cart.group;
 
   const over = new AbortController(), { signal } = over;
   const game = new Game(course, view, canvas, golfer, cart, collectors, others, sound, { ...shell, signal });
@@ -68,7 +75,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   let lost = false;
   const again = () => {
     if (!lost || document.hidden) return;
-    lost = false; if (graphics.preset === 'auto') display.auto = 'low';
+    lost = false; if (graphics.preset === 'auto' && !givenUp()) display.auto = 'low';
     const playing = running, start = game.start; close(); open = null; if (playing) shell.restart(id, start);
   };
   // Three passes the loss of a WebGPU device on as the same event.
@@ -77,9 +84,14 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const tick = (dt: number) => { game.update(dt); view.render(dt, game.wind); };
   const loop = (t: number) => {
     if (signal.aborted || lost || !running) return;
+    // A frame that would only wait behind others is left out, so what is counted below is what is really drawn.
+    if (view.busy?.()) { next = requestAnimationFrame(loop); return; }
     const raw = (t - last) / 1000; last = t;
-    tick(Math.min(0.05, Math.max(0.001, raw)));
-    if (raw < 0.25) {
+    try { tick(Math.min(0.05, Math.max(0.001, raw))); } catch (e) {
+      if (!view.fail) throw e;
+      view.fail(`Drawing stopped with an error (${e instanceof Error ? e.message : String(e)}).`); return;
+    }
+    if (raw < 0.25 && raw > 0.002) {
       if (graphics.sharp === 'auto') sharpness.frame(raw * 1000);
       display.fps = display.fps ? display.fps * 0.96 + 0.04 / Math.max(raw, 1e-3) : 1 / Math.max(raw, 1e-3);
       // Left to choose for itself, the game drops a level when a smaller picture was not enough. Phones saving power run at 30 on purpose.
@@ -94,7 +106,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   return {
     id, asked,
     begin: (start) => {
-      game.begin(start); resize(); meter.hidden = !graphics.meter; tick(0.016);
+      game.begin(start); tell(why); resize(); meter.hidden = !graphics.meter; tick(0.016);
       if (!running) { running = true; last = performance.now(); if (!manual) next = requestAnimationFrame(loop); }
     },
     pause: () => { running = false; cancelAnimationFrame(next); meter.hidden = true; sound.engine(null); sound.pause(); },

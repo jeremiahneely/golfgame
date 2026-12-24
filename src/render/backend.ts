@@ -10,12 +10,24 @@ export function wanted(graphics: Pick<Graphics, 'renderer'>, search = location.s
   return asked === 'webgpu' || asked === 'webgl' ? asked : graphics.renderer;
 }
 
+/** Thrown when WebGPU started but could not carry the course. Its message is for the player. */
+export class Unfit extends Error {}
+
+/** What went wrong with WebGPU on this visit. While this is set the game draws with WebGL. */
+let gaveUp: string | null = null;
+/** Whether WebGPU has been given up on this visit. */
+export const givenUp = (): boolean => gaveUp !== null;
+export function giveUp(why: string): void { gaveUp = why; console.warn(`WebGL takes over. ${why}`); }
+
 /** Losing the graphics device this often in one visit means it cannot carry WebGPU. */
 const TRIES = 2;
+/** Losing it this soon after a course starts to load, in milliseconds, means it was never up to the job. */
+const SOON = 60000;
 let losses = 0;
 
 /** What stands in the way of WebGPU before anything is built, or null. */
 export async function obstacle(gpu: Pick<GPU, 'requestAdapter'> | undefined = navigator.gpu, secure = isSecureContext, lost = losses): Promise<string | null> {
+  if (gaveUp) return gaveUp;
   if (lost >= TRIES) return 'WebGPU stopped twice on this device, so the game went back to WebGL.';
   if (!secure) return 'WebGPU needs a secure (https) page.';
   if (!gpu) return 'This browser does not have WebGPU.';
@@ -37,7 +49,7 @@ export async function openView(asked: Backend, course: Course, assets: Assets, s
       const canvas = freshCanvas();
       try {
         engine.gpu = true; const { GpuWorldView } = await import('./gpu/world'), view = await GpuWorldView.open(canvas, course, assets, settings);
-        view.lost = () => { losses++; canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true })); };
+        const since = performance.now(); view.lost = (what) => { losses++; if (performance.now() - since < SOON) giveUp(what); canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true })); };
         return { view, canvas };
       } catch (e) { console.warn('WebGPU could not start, so WebGL draws instead.', e); why = `WebGPU could not start (${e instanceof Error ? e.message : 'unknown reason'}).`; }
     } else console.info(`WebGL draws instead of WebGPU. ${why}`);

@@ -49,8 +49,8 @@ fn waterAt(p: vec2f, t: f32, bed: vec3f, foot: f32, surf: vec4f, wind: vec2f, no
     let k = 1.08 * 0.5 / run; let rise = select(crest * 22.0, -crest * 7.0, f < 0.5) * high * k;
     let e = 1.5; w.slope += surf.xy * surf.w * clamp(rise, -0.5, 0.6);
     // It breaks where it is as high as the water is deep, and leaves lace that fades until the next one comes.
-    let breaks = smoothstep(2.6, 1.1, deep) * on * smoothstep(75.0, 40.0, bed.y);
-    w.foam = max(w.foam, breaks * (smoothstep(0.95, 0.99, f) + exp(-f * 8.5) * 0.72)); w.steep += crest * high;
+    let breaks = smoothstep(2.6, 1.1, deep) * on * smoothstep(75.0, 40.0, bed.y); let tiny = 1.0 - smoothstep(0.12, 0.6, foot); // A crest narrower than a pixel would be a row of dots.
+    w.foam = max(w.foam, breaks * tiny * (smoothstep(0.95, 0.99, f) + exp(-f * 8.5) * 0.72)); w.steep += crest * high;
   }
   return w;
 }`, [TURF]);

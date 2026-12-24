@@ -13,10 +13,24 @@ struct Turf { color: vec3f, nap: vec2f, green: f32, fair: f32, trim: f32, sand: 
 fn lin(r: f32, g: f32, b: f32) -> vec3f { return pow(vec3f(r, g, b) / 255.0, vec3f(2.2)); }
 fn turned(p: vec2f, c: f32, s: f32) -> vec2f { return vec2f(c * p.x - s * p.y, s * p.x + c * p.y); }
 fn hash21(p: vec2f) -> f32 { var q = fract(p * vec2f(0.1031, 0.1030)); q += dot(q, q.yx + 33.33); return fract((q.x + q.y) * q.x); }
+// Soft noise that never comes round again. The plain laid out in triangles: each corner takes its own piece of the picture, and the three are blended by nearness.
+// Blending evens out the contrast, so it is put back.
+fn freely(t: texture_2d<f32>, s: sampler, q: vec2f, dx: vec2f, dy: vec2f) -> vec4f {
+  let k = q * 1.7; let skew = vec2f(k.x + k.y * 0.57735, k.y * 1.1547); let cell = floor(skew); let f = fract(skew); let up = step(1.0, f.x + f.y); let side = 1.0 - 2.0 * up;
+  let near = vec3f(side * (1.0 - f.x - f.y), select(f.x, 1.0 - f.y, up > 0.5), select(f.y, 1.0 - f.x, up > 0.5));
+  let c0 = cell + up; let c1 = cell + vec2f(1.0, 0.0); let c2 = cell + vec2f(0.0, 1.0); var b = max(near, vec3f(0.0)); b = b * b; b /= max(b.x + b.y + b.z, 1e-5);
+  // A corner that hardly counts is not looked up: over much of a triangle one or two carry it all.
+  b = max(b - 0.03, vec3f(0.0)); b /= b.x + b.y + b.z; var sum = vec4f(0.0);
+  if (b.x > 0.0) { sum += b.x * (textureSampleGrad(t, s, q + strew(c0), dx, dy) - 0.5); }
+  if (b.y > 0.0) { sum += b.y * (textureSampleGrad(t, s, q + strew(c1), dx, dy) - 0.5); }
+  if (b.z > 0.0) { sum += b.z * (textureSampleGrad(t, s, q + strew(c2), dx, dy) - 0.5); }
+  return clamp(sum / sqrt(dot(b, b)) + 0.5, vec4f(0.0), vec4f(1.0));
+}
+fn strew(c: vec2f) -> vec2f { return vec2f(hash21(c + 17.31), hash21(c.yx + 91.77)); }
 // Three octaves whose directions and periods share no common step, so their sum never comes round again on a course.
 fn noiseAt(t: texture_2d<f32>, s: sampler, p: vec2f, octave: i32) -> vec4f {
-  if (octave == 0) { return textureSampleLevel(t, s, turned(p, 0.91, 0.41) / 163.7 + vec2f(0.17, 0.63), 0.0); }
-  if (octave == 1) { return textureSampleLevel(t, s, turned(p, 0.62, -0.78) / 23.1 + vec2f(0.37, 0.82), 0.0); }
+  if (octave == 0) { return freely(t, s, turned(p, 0.91, 0.41) / 163.7 + vec2f(0.17, 0.63), vec2f(0.0), vec2f(0.0)); }
+  if (octave == 1) { return freely(t, s, turned(p, 0.62, -0.78) / 23.1 + vec2f(0.37, 0.82), vec2f(0.0), vec2f(0.0)); }
   return textureSampleLevel(t, s, turned(p, 0.80, 0.60) / 2.97 + vec2f(0.71, 0.23), 0.0);
 }
 /** Drifts of straw, rust and olive, greener where the grass is lush. */

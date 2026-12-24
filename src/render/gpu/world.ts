@@ -1,5 +1,6 @@
-import { FogExp2, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, type BufferAttribute, type Material, type Object3D, type Texture } from 'three';
+import { FogExp2, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, setConsoleFunction, type BufferAttribute, type Material, type Object3D, type Texture } from 'three';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
+import { Unfit } from '../backend';
 import type { Bar } from '../../course/bars';
 import type { Course } from '../../course/course';
 import type { Pin } from '../../course/data';
@@ -56,7 +57,8 @@ export class GpuWorldView implements View {
   private scale = 1; private readonly reedTime = { value: 0 }; time = 0;
   private readonly last = new Vector3(1e9, 0, 0);
   /** Called if the graphics device goes away. */
-  lost: () => void = () => {};
+  lost: (why: string) => void = () => {};
+  private readonly health: Health;
   private readonly restore: () => void;
 
   /** Starts the device before building anything, so that a browser without a working one costs no more than the attempt. */
@@ -65,12 +67,12 @@ export class GpuWorldView implements View {
     await r.init();
     // Three quietly falls back to a WebGL of its own. This game has a better one.
     if (!(r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) { r.dispose(); throw new Error('no WebGPU device'); }
-    return new GpuWorldView(r, course, assets, settings);
+    const health = new Health(r); try { return new GpuWorldView(r, course, assets, settings, health); } catch (e) { health.end(); r.dispose(); throw e; }
   }
 
-  private constructor(readonly renderer: WebGPURenderer, private readonly course: Course, private readonly assets: Assets, private settings: Settings) {
+  private constructor(readonly renderer: WebGPURenderer, private readonly course: Course, private readonly assets: Assets, private settings: Settings, health: Health) {
     const r = renderer, q = settings;
-    r.onDeviceLost = (info: { message: string }) => { console.warn(`The WebGPU device was lost: ${info.message}`); this.lost(); };
+    this.health = health; health.broke = (why) => this.lost(why);
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false;
     this.restore = keepNumbers(r); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
     this.post = new Film(r, 4, q.occlusion);
@@ -104,9 +106,26 @@ export class GpuWorldView implements View {
   parked: (o: Object3D) => boolean = () => false;
   before: ((r: Painter) => void) | null = null;
   join(): void {}
-  async actorsReady(): Promise<void> {
-    // Building every shader ahead of time saves a stop at the first sight of each thing.
-    const r = this.renderer; r.setRenderTarget(this.post.target); try { await r.compileAsync(this.scene, this.camera); } finally { r.setRenderTarget(null); }
+  /**
+   * Builds every shader ahead of time, which saves a stop at the first sight of each thing, and then draws the course once and looks at the
+   * result. A phone's browser can accept all of this and still show nothing, and a black screen is worse than the WebGL picture.
+   */
+  async actorsReady(progress: (f: number) => void = () => {}): Promise<void> {
+    const r = this.renderer, { health } = this, things = [...this.scene.children]; this.scene.updateMatrixWorld(true);
+    await health.within(this.finished(), 'preparing the course');
+    // A few things at a time, so that a phone is never asked to hold hundreds of half-built shaders at once.
+    for (let i = 0; i < things.length; i++) {
+      const o = things[i]; if (!o.visible) continue;
+      r.setRenderTarget(this.post.target); let built: Promise<void>; try { built = briskly(() => r.compileAsync(o, this.camera, this.scene)); } finally { r.setRenderTarget(null); }
+      await health.within(built, 'building shaders'); progress((i + 1) / things.length);
+    }
+    health.check('building shaders');
+    const c = this.course, { centre } = c.hole, cam = this.camera, height = c.height(centre.x, centre.z);
+    this.resize(innerWidth, innerHeight); cam.position.set(centre.x, height + 6, centre.z); cam.lookAt(c.pin.x, c.height(c.pin.x, c.pin.z) + 1, c.pin.z);
+    for (let i = 0; i < 2; i++) { this.render(0.016, { windX: 2, windZ: 1 }); await health.within(this.finished(), 'drawing the first picture'); }
+    health.check('drawing the first picture');
+    if (await health.within(this.post.dark(), 'reading the first picture')) throw new Unfit('WebGPU drew only a black picture here, so WebGL draws instead.');
+    this.last.set(1e9, 0, 0); this.relight();
   }
   roomLight(stage: Scene): { texture: Texture; dispose(): void } { const p = new PMREMGenerator(this.renderer), t = p.fromScene(stage, 0.04); p.dispose(); return t; }
 
@@ -136,8 +155,9 @@ export class GpuWorldView implements View {
     const l = this.post.lens; if (distance === null || !this.settings.lens) { l.y = Math.max(0, l.y - 0.0008); return; }
     l.x = l.y ? l.x + (distance - l.x) * 0.15 : distance; l.y = Math.min(blur, l.y + 0.0008);
   }
+  fail(why: string): void { this.health.fail(why); }
   dispose(): void {
-    this.lost = () => {}; const seen = new Set<Material>();
+    this.lost = () => {}; this.health.end(); const seen = new Set<Material>();
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) seen.add(m); } }); for (const m of seen) m.dispose();
     for (const t of [...this.pictures, ...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {})]) t.dispose();
     this.scene.environment?.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.trees.dispose(); this.grass.dispose(); this.water.dispose(); this.sea?.dispose(); this.post.dispose(); this.renderer.dispose(); this.restore();
@@ -152,7 +172,10 @@ export class GpuWorldView implements View {
   scaleResolution(k: number): void { this.scale = k; }
   stats(): ReturnType<View['stats']> { const { render: i, memory: m } = this.renderer.info as unknown as { render: { drawCalls: number; triangles: number }; memory: { geometries: number; textures: number; total: number } }; return { calls: i.drawCalls, triangles: i.triangles, geometries: m.geometries, textures: m.textures, bytes: m.total }; }
   /** Settles once the graphics card has done everything asked of it. */
-  finished(): Promise<void> { return (this.renderer.backend as unknown as { device: GPUDevice }).device.queue.onSubmittedWorkDone(); }
+  finished(): Promise<void> { return (this.renderer.backend as unknown as { device: GPUDevice }).device.queue.onSubmittedWorkDone().then(() => undefined); }
+  /** Frames handed over and not yet drawn. Safari ends the whole graphics process when work has waited for three seconds. */
+  private waiting = 0;
+  busy(): boolean { return this.waiting >= 2; }
 
   /** Tall grass gives way to the golfer, the cart and a ball lying in it, and never stands between the eye and the golfer. */
   private part(eye: Vector3, dt: number, wind: { windX: number; windZ: number }): void {
@@ -178,7 +201,7 @@ export class GpuWorldView implements View {
     this.sunlight.update(cam.position, ahead, this.course.height(cam.position.x, cam.position.z), this.parked, (map, at, half) => this.trees.cast(map, at, half, this.sun));
     this.sea?.update(cam.position); this.water.update(r, this.scene, cam, this.time, wind, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
     this.before?.(r as unknown as Painter);
-    this.post.render(this.scene, cam, this.sun, this.time);
+    this.post.render(this.scene, cam, this.sun, this.time); this.waiting++; const done = () => { this.waiting--; }; this.finished().then(done, done);
   }
 }
 /** How finely shadows are softened: the lower the level, the fewer looks. */
@@ -199,4 +222,44 @@ function keepNumbers(r: WebGPURenderer): () => void {
     if (own.array !== array && !before.has(own)) before.set(own, { array, itemSize });
   };
   return () => { for (const [own, was] of before) Object.assign(own, was); before.clear(); };
+}
+
+/**
+ * Runs a build with a quick way to let the browser breathe. Three pauses often while it builds shaders, and where a browser has no `scheduler.yield`,
+ * Safari for one, each pause waits for a whole frame.
+ */
+async function briskly<T>(build: () => Promise<T>): Promise<T> {
+  const g = globalThis as { scheduler?: unknown }; if (g.scheduler) return build();
+  const { port1, port2 } = new MessageChannel(), turns: (() => void)[] = []; port1.onmessage = () => turns.shift()?.();
+  g.scheduler = { yield: () => new Promise<void>((done) => { turns.push(done); port2.postMessage(0); }) };
+  try { return await build(); } finally { delete g.scheduler; port1.close(); }
+}
+
+/** Longest that any one step of opening a course may take before the graphics card counts as stuck. */
+const PATIENCE = 60000;
+
+/** Watches the graphics device: whether it is still there, and what it has complained about. */
+class Health {
+  broke: (why: string) => void = () => {};
+  private down: string | null = null; private over = false; private readonly errors: string[] = [];
+  private readonly stop: Promise<never>; private halt: (e: Error) => void = () => {};
+  constructor(r: WebGPURenderer) {
+    this.stop = new Promise<never>((_, no) => { this.halt = no; }); this.stop.catch(() => {});
+    // Three passes over a loss that is called "destroyed", which is what Safari calls it when its graphics process crashes. So this asks the device itself.
+    const { device } = r.backend as unknown as { device: GPUDevice };
+    void device.lost.then((i) => this.fail(`The browser's graphics process stopped (${[i.reason, i.message].filter(Boolean).join(': ') || 'no reason given'}).`));
+    setConsoleFunction((type, message, ...rest) => { if (type === 'error') this.note(message); console[type](message, ...rest); });
+  }
+  private note(text: string): void { if (this.errors.length < 8) this.errors.push(text.replace(/^THREE\.(WebGPURenderer: )?/, '').slice(0, 220)); }
+  fail(why: string): void {
+    if (this.over || this.down) return; this.down = `${why}${this.errors.length ? ` First error: ${this.errors[0]}` : ''}`;
+    console.warn(`WebGPU stopped. ${this.down}`); this.halt(new Unfit(this.down)); this.broke(this.down);
+  }
+  /** Waits for a step of opening the course, unless the device goes away or never answers. */
+  async within<T>(step: Promise<T>, doing: string): Promise<T> {
+    let timer = 0; const late = new Promise<never>((_, no) => { timer = window.setTimeout(() => no(new Unfit(`WebGPU got stuck while ${doing}.${this.errors[0] ? ` First error: ${this.errors[0]}` : ''}`)), PATIENCE); });
+    try { return await Promise.race([step, late, this.stop]); } catch (e) { throw e instanceof Unfit ? new Unfit(`${e.message}${e.message.includes(doing) ? '' : ` It was ${doing}.`}`) : new Unfit(`WebGPU failed while ${doing}: ${e instanceof Error ? e.message : String(e)}`); } finally { clearTimeout(timer); }
+  }
+  check(doing: string): void { if (this.errors.length) throw new Unfit(`WebGPU reported ${this.errors.length} error${this.errors.length > 1 ? 's' : ''} while ${doing}. First error: ${this.errors[0]}`); }
+  end(): void { this.over = true; setConsoleFunction(null as never); }
 }

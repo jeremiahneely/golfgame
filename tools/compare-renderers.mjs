@@ -27,6 +27,12 @@ const SHOTS = {
   'southern-green': { course: 'southern-hills', hole: 18, from: 'green', at: [3, 9, -48], look: [0, 7, 60], fov: 44 },
   'paako-tee': { course: 'paako-ridge', hole: 17, ...GOLFER },
   'paako-desert': { course: 'paako-ridge', hole: 17, from: 0.5, at: [34, 1.7, 0], look: [46, 1, 34], fov: 50 },
+  // From high up, where anything that repeats over the ground shows.
+  'castle-far': { course: 'st-andrews-castle', hole: 17, from: 'green', at: [10, 32, -150], look: [-10, -6, 60], fov: 40 },
+  'southern-far': { course: 'southern-hills', hole: 18, from: 'green', at: [0, 34, -190], look: [0, -4, 40], fov: 40 },
+  'castle-above': { course: 'st-andrews-castle', hole: 17, from: 'green', at: [-150, 420, -60], look: [-150, 0, 0], fov: 50 },
+  'southern-above': { course: 'southern-hills', hole: 18, from: 'green', at: [0, 420, -160], look: [0, 0, -100], fov: 50 },
+  'paako-far': { course: 'paako-ridge', hole: 17, from: 'green', at: [0, 40, -200], look: [0, -4, 40], fov: 40 },
   'paako-green': { course: 'paako-ridge', hole: 17, from: 'green', at: [2, 1.6, -16], look: [0, 0.4, 0], fov: 45 },
 };
 
