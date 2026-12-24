@@ -70,7 +70,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const steady = () => new Sharpness((k) => { view.scaleResolution(k); resize(); });
   let sharpness = steady();
   display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, display.auto)); others.quality = levels(graphics, display.auto).effects; view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter || !running; };
-  let shown = 0, last = 0, slow = 0, running = false, next = 0;
+  let shown = 0, last = 0, slow = 0, work = 0, running = false, next = 0;
   // Phones take the graphics memory back when they run short, or while the game is in the background. Start again, lighter.
   let lost = false;
   const again = () => {
@@ -87,7 +87,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
     // A frame that would only wait behind others is left out, so what is counted below is what is really drawn.
     if (view.busy?.()) { next = requestAnimationFrame(loop); return; }
     const raw = (t - last) / 1000; last = t;
-    try { tick(Math.min(0.05, Math.max(0.001, raw))); } catch (e) {
+    const from = performance.now(); try { tick(Math.min(0.05, Math.max(0.001, raw))); work += (performance.now() - from - work) * 0.06; } catch (e) {
       if (!view.fail) throw e;
       view.fail(`Drawing stopped with an error (${e instanceof Error ? e.message : String(e)}).`); return;
     }
@@ -97,7 +97,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
       // Left to choose for itself, the game drops a level when a smaller picture was not enough. Phones saving power run at 30 on purpose.
       slow = display.fps < 27 ? slow + raw : 0;
       if (slow > 6 && graphics.preset === 'auto' && display.auto !== 'low') { slow = 0; display.auto = QUALITIES[QUALITIES.indexOf(display.auto) - 1]; display.apply(); }
-      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${BACKENDS[view.backend]}`; }
+      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms, ${BACKENDS[view.backend]}`; }
     }
     next = requestAnimationFrame(loop);
   };

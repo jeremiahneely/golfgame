@@ -10,6 +10,8 @@ export class Flag {
   readonly group = new Group();
   private readonly cloth: Mesh;
   private readonly stick: Mesh;
+  /** The lined hole. Not drawn where it would be a speck smaller than half a pixel. */
+  private readonly hole: Mesh[];
   private readonly time = { value: 0 };
   private readonly wind = { value: 0.5 };
 
@@ -50,7 +52,7 @@ diffuseColor.rgb *= (0.96 + 0.045*weave)*(1.0-0.14*hem);`);
     // Soil showing between the liner and the turf.
     const lip = new Mesh(new CylinderGeometry(HOLE_RADIUS, HOLE_RADIUS, 0.03, 32, 1, true), new MeshStandardMaterial({ color: 0x4a3826, side: DoubleSide, roughness: 1 }));
     lip.position.y = -0.012;
-    this.group.add(stick, this.cloth, cup, base, lip);
+    this.hole = [cup, base, lip]; this.group.add(stick, this.cloth, ...this.hole);
   }
   /** `colour` replaces the course's own flag. */
   place(course: Course, p: { x: number; z: number; bare?: boolean }, colour?: string): void {
@@ -61,7 +63,7 @@ diffuseColor.rgb *= (0.96 + 0.045*weave)*(1.0-0.14*hem);`);
   /** `pixel` is the size of a screen pixel at one metre, used to keep the flag visible from the tee. */
   update(time: number, windX: number, windZ: number, eye: Vector3, pixel: number): void {
     const d = eye.distanceTo(this.group.position);
-    const thick = Math.max(1, (0.8 * pixel * d) / PIN_RADIUS);
+    const thick = Math.max(1, (0.8 * pixel * d) / PIN_RADIUS), seen = HOLE_RADIUS * 2 > pixel * d * 0.5; for (const m of this.hole) m.visible = seen;
     this.stick.scale.set(thick, 1, thick);
     this.cloth.scale.setScalar(Math.min(1.9, Math.max(1, d / 55)));
     this.time.value = time; this.wind.value = Math.min(1, 0.15 + Math.hypot(windX, windZ) / 7);

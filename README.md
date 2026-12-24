@@ -178,7 +178,7 @@ The game has two renderers. **WebGL** (`src/render/world.ts`) is the default and
 
 - **Turn it on:** Settings, Graphics, Renderer, WebGPU (beta), or add `?renderer=webgpu` to the address.
 - **Turn it off:** choose WebGL there, or add `?renderer=webgl`. The address wins over the setting, for that visit only.
-- **See which is drawing:** the same page names the renderer that is really in use and, after a fallback, says why. The frame rate counter names it too, as in `60 fps, WebGL`.
+- **See which is drawing:** the same page names the renderer that is really in use and, after a fallback, says why. The frame rate counter names it too, as in `60 fps, 9 ms, WebGL`, where the milliseconds are what the processor spends on a frame. Close to 16 or more means the processor holds the frame rate back, and much less means the graphics chip does.
 
 `src/render/backend.ts` makes the choice. Without WebGPU, a graphics chip or a secure page, or when anything throws on the way up, it opens WebGL on a fresh canvas and keeps the reason. While the course loads, the WebGPU view draws it once and looks at the result. A device that goes away, a shader that is refused or a black picture sends the course to WebGL, with the reason on screen. So does losing the device within a minute of loading; later on, the hole restarts, and after two losses in one visit the game stays on WebGL. The WebGPU code is a chunk of its own, so nobody else downloads it.
 

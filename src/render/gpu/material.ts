@@ -1,9 +1,9 @@
 import type { IUniform } from 'three';
 import { MeshStandardNodeMaterial, PhysicalLightingModel } from 'three/webgpu';
-import { type Node, dot, normalView, positionViewDirection, pow, reference, saturate, specularColor, specularColorBlended, specularF90 } from './tsl';
+import { type Node, dot, normalView, positionViewDirection, pow, reference, renderGroup, saturate, specularColor, specularColorBlended, specularF90 } from './tsl';
 
 /** Reads a uniform that the shared scene code keeps, whatever it holds at the moment of drawing. */
-export const live = (u: IUniform, type: string): Node => reference('value', type, u as object);
+export const live = (u: IUniform, type: string): Node => { const n = reference('value', type, u as object).setGroup(renderGroup); n.updateType = 'render'; return n; };
 
 /** Light that comes through a thin leaf from behind, on top of three's own surface model. */
 class LeafLight extends PhysicalLightingModel {
