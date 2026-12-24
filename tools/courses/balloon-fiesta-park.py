@@ -77,7 +77,7 @@ COURSE = dict(
     dem=['1m/Projects/NM_MRCOG_2018_C20/TIFF/USGS_1M_13_x35y390_NM_MRCOG_2018_C20'],
     ept=['https://usgs-lidar-public.s3.amazonaws.com/NM_MRCOG_B1_2018/'],
     teeNames=['White'], level_tees=True, stimp=9, lots=True,
-    look=dict(region='desert', bareEdge=True, reeds=False),
+    look=dict(region='desert', bareEdge=True, reeds=False, stars=1),
     bounds=[at(*p) for p in EDGE + SOUTH_EDGE], grounds=[[at(*p) for p in ((354362, 3895590), (354390, 3895515), (354440, 3895505), (354480, 3895545), (354420, 3895567))]],
     add=dict(
         turf=[[at(*p) for p in EDGE[:8] + FIELD + SOUTH_EDGE]],
