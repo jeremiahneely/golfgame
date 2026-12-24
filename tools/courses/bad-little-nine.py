@@ -108,7 +108,7 @@ def dem(W,S,E,N):
 COURSE=dict(
     name='The Bad Little Nine',place='Scottsdale National, Arizona',
     blurb='Nine wicked par threes: rolling greens, trench bunkers, desert ridges and a final green scarcely a thousand square feet.',
-    order=14,opening=5,epsg=26912,origin=(X0,Y0),toward=(X0,Y0+1),extent=EXTENT,cell=1,
+    order=14,grade_greens=True,opening=5,epsg=26912,origin=(X0,Y0),toward=(X0,Y0+1),extent=EXTENT,cell=1,
     dem=['1m/Projects/AZ_MaricopaPinal_2020_B20/TIFF/USGS_1M_12_x42y374_AZ_MaricopaPinal_2020_B20'],
     ept=['https://usgs-lidar-public.s3.amazonaws.com/AZ_MaricopaPinal_1_2020/'],
     add=dict(turf=turf, fairway=[range_],green=[rings(scaled),rings(five_cut)],bunker=trenches,dryRough=[rings(m) for m in mounds]),

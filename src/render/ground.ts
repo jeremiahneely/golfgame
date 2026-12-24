@@ -1,6 +1,6 @@
 import {
   ClampToEdgeWrapping, DataArrayTexture, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, NoColorSpace, RGBAFormat,
-  Color, RedFormat, RepeatWrapping, UnsignedByteType, Vector2, Vector4, type IUniform, type Texture, type Vector3,
+  Color, RedFormat, RepeatWrapping, UnsignedByteType, Vector2, Vector4, type IUniform, type Texture, Vector3,
 } from 'three';
 import type { Course } from '../course/course';
 import { TREE_SPECS } from '../course/treeSpecs';
@@ -25,6 +25,10 @@ uniform float uFescue;
 uniform float uForest;
 // 1 on a rocky ocean coast, where the last channel of the second layer says how far bare ground is rock.
 uniform float uShore;
+// The course's own colour for mown turf, and for long grass with its share of heather.
+uniform vec3 uTintMown;
+uniform vec4 uTintRough;
+uniform float uBasalt;
 vec2 fieldUv(vec2 p) { return (p - uArea.xy) * uArea.zw; }
 struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie, rock; };
 vec3 lin(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
@@ -118,6 +122,7 @@ Turf turfAt(vec2 p) {
     // Pale granite sand, and tawny rock mottled with darker seams.
     vec3 stone = mix(lin(70., 62., 50.), lin(122., 108., 86.), smoothstep(0.3, 0.72, n2.g * 0.55 + n3.b * 0.45)) * (0.82 + 0.36 * n1.r);
     stone = mix(stone, lin(120., 116., 68.), smoothstep(0.62, 0.8, n2.b) * 0.45);
+    stone = mix(stone, vec3(dot(stone, vec3(0.3, 0.6, 0.1))) * vec3(0.42, 0.45, 0.48), uBasalt * 0.9);
     c = mix(c, mix(mix(lin(146., 135., 114.), lin(176., 164., 140.), n2.r), stone, smoothstep(0.2, 0.52, t.rock + (n3.r - 0.5) * 0.4)), t.waste);
   }
   // Paths are concrete, except the tracks of sand and earth that run through fescue.
@@ -129,6 +134,9 @@ Turf turfAt(vec2 p) {
   t.nap *= striped;
   float deep = g.a * PRAIRIE_TALL * (1.0 - uShore); t.prairie = smoothstep(0.1, 0.32, deep + wob * 0.22) * step(0.004, deep);
   if (t.prairie > 0.0) c = mix(c, prairieColor(deep, n1, n2, n3), t.prairie);
+  float living = (1.0 - t.waste) * (1.0 - t.path) * (1.0 - t.sand), mown = max(t.short_, t.green);
+  c *= mix(vec3(1.0), mix(uTintRough.rgb, uTintMown, mown), living);
+  c = mix(c, mix(lin(74., 48., 60.), lin(138., 92., 98.), n3.g), uTintRough.a * living * (1.0 - mown) * 0.85 * smoothstep(0.4, 0.55, n2.a * 0.6 + n1.b * 0.4));
   t.color = c;
   return t;
 }
@@ -204,6 +212,9 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uNoise: { value: noiseTexture() },
     uArea: { value: new Vector4(h.minX - h.cell / 2, h.minZ - h.cell / 2, sx, sz) },
     uPin: { value: new Vector2(course.pin.x, course.pin.z) },
+    uTintMown: { value: new Vector3(...(course.data.look?.tint?.mown ?? [1, 1, 1])) },
+    uTintRough: { value: new Vector4(...(course.data.look?.tint?.rough ?? [1, 1, 1]), course.data.look?.heather ? 1 : 0) },
+    uBasalt: { value: course.data.look?.basalt ? 1 : 0 },
     uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
     uOcean: { value: course.data.sea === undefined ? 0 : 1 }, uCoastAxis: { value: coastAxis }, uSeaTime: { value: 0 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },

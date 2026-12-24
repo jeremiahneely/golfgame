@@ -1,4 +1,4 @@
-import { Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, Vector2, Vector4, type Texture } from 'three';
+import { Color, DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RepeatWrapping, Vector2, Vector4, type Texture, Vector3 } from 'three';
 import type { Course } from '../../course/course';
 import type { Assets } from '../assets';
 import type { GroundUniforms } from '../ground';
@@ -33,15 +33,16 @@ function detail(assets: Assets, size: number): DataArrayTexture {
 
 const constant = (v: Vector4): string => `vec4f(${v.toArray().map((x) => x.toFixed(5)).join(', ')})`;
 /** What never changes on a course goes in as constants, so that the code for shores, links and cliffs is not even built where there are none. */
-const surface = (flags: Vector4, sea: Vector4, lean: boolean): Node => wgslFn(/* wgsl */`
+const surface = (flags: Vector4, sea: Vector4, mownTint: Vector4, roughTint: Vector4, lean: boolean): Node => wgslFn(/* wgsl */`
 fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: texture_2d<f32>, shapesS: sampler, cover: texture_2d_array<f32>, coverS: sampler, noise: texture_2d<f32>, noiseS: sampler, fine: texture_2d_array<f32>, fineS: sampler, marks: texture_2d_array<f32>, marksS: sampler,
   area: vec4f, marksWindow: vec4f, sandColor: vec3f, gust: vec4f, extra: vec4f, coast: vec2f) -> mat4x4f {
   const flags = ${constant(flags)}; const sea = ${constant(sea)};
+  const mownTint = ${constant(mownTint)}; const roughTint = ${constant(roughTint)};
   let p = w.xz; let uv = (p - area.xy) * area.zw; let toEye = eye - w; let dist = length(toEye); let v = toEye / max(dist, 0.001); let foot = max(length(dx), length(dy));
   let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let b = textureSampleLevel(cover, coverS, uv, 0, 0.0); let g = textureSampleLevel(cover, coverS, uv, 1, 0.0);
   // The finest octave fades to its mean where a pixel covers several of its spots, or the sum of the two would draw stripes of its own.
   let n1 = noiseAt(noise, noiseS, p, 0); let n2 = freely(noise, noiseS, turned(p, 0.62, -0.78) / 23.1 + vec2f(0.37, 0.82), foot / 23.1); let n3 = textureSampleLevel(noise, noiseS, turned(p, 0.80, 0.60) / 2.97 + vec2f(0.71, 0.23), levelOf(noise, foot / 2.97));
-  var t = turfOf(p, a, b, g, n1, n2, n3, flags);
+  var t = turfOf(p, a, b, g, n1, n2, n3, flags, mownTint, roughTint);
   let plain = extra.x > 0.5;
   // The upright face of a revetted bunker is stacked turf, not sand.
   let wall = sea.z * smoothstep(-0.3, -0.05, a.b) * smoothstep(1.35, 0.95, a.b) * smoothstep(0.9, 0.74, up.y); t.sand *= 1.0 - wall;
@@ -95,13 +96,15 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
     let stoneTilt = (stone.ba * 2.0 - 1.0) * 0.95 * (1.0 - far) + (t2.gb - 0.5) * 0.5;
     if (flags.w > 0.5) {
       var rock = mix(lin(64., 57., 47.), lin(132., 118., 94.), smoothstep(0.3, 0.72, n2.g * 0.4 + t1.b * 0.6)) * (0.7 + 0.6 * stone.r); rock = mix(rock, lin(108., 110., 60.) * (0.6 + 0.8 * stone.r), smoothstep(0.58, 0.76, t1.b) * 0.5);
+      rock = mix(rock, vec3f(dot(rock, vec3f(0.3, 0.6, 0.1))) * vec3f(0.42, 0.45, 0.48), sea.w * 0.9);
       earth = mix(mix(lin(150., 138., 116.), lin(184., 170., 145.), n2.r) * (0.7 + 0.6 * stone.r), rock, smoothstep(0.2, 0.52, t.rock + (n3.r - 0.5) * 0.4));
       // Cliffs stand upright, so their beds and cracks are read down the face, not from above.
       let upright = 1.0 - smoothstep(0.6, 0.9, up.y);
       if (upright > 0.01) {
         let q = vec2f((p.x + p.y) * 0.7, w.y * 2.6); let face = textureSampleLevel(noise, noiseS, q / 11.0, 0.0); let crack = textureSampleLevel(noise, noiseS, q.yx / vec2f(3.1, 9.7), 0.0);
         let bed = smoothstep(0.35, 0.65, fract(w.y * 0.55 + face.r * 1.7)); let cliff = mix(lin(48., 41., 34.), lin(142., 124., 98.), smoothstep(0.25, 0.75, face.g * 0.6 + crack.r * 0.4)) * mix(0.7, 1.08, bed) * mix(0.45, 1.1, smoothstep(0.28, 0.5, crack.b));
-        earth = mix(earth, cliff, upright * t.rock);
+        let face_ = mix(cliff, vec3f(dot(cliff, vec3f(0.3, 0.6, 0.1))) * vec3f(0.42, 0.45, 0.48), sea.w * 0.9);
+        earth = mix(earth, face_, upright * t.rock);
       }
     }
     c = mix(c, earth, t.waste); tilt = mix(tilt, stoneTilt, t.waste);
@@ -179,11 +182,12 @@ fn detail(t: texture_2d_array<f32>, s: sampler, layer: i32, p: vec2f, size: f32,
 
 /** The textures and numbers every ground shader reads, as nodes. */
 export function groundNodes(u: GroundUniforms) {
-  const flags = uniform(new Vector4(u.uLinks.value as number, u.uFescue.value as number, u.uForest.value as number, u.uShore.value as number)), sea = uniform(new Vector4(u.uTide.value as number, u.uOcean.value as number, u.uRevet.value as number, 0));
+  const flags = uniform(new Vector4(u.uLinks.value as number, u.uFescue.value as number, u.uForest.value as number, u.uShore.value as number)), sea = uniform(new Vector4(u.uTide.value as number, u.uOcean.value as number, u.uRevet.value as number, u.uBasalt.value as number));
+  const mownTint = uniform(new Vector4(...(u.uTintMown.value as Vector3).toArray(), 0)), roughTint = uniform((u.uTintRough.value as Vector4).clone());
   const shapes = texture(u.uFieldA.value as Texture), cover = texture(u.uFieldB.value as Texture), noise = texture(u.uNoise.value as Texture), height = texture(u.uHeight.value as Texture), marks = texture(u.uMarks.value as Texture);
   const area = live(u.uArea, 'vec4');
   return {
-    flags, sea, shapes, cover, noise, height, marks, area, window: live(u.uMarksAt, 'vec4'), gust: live(u.uGust, 'vec4'), wind: live(u.uWind, 'vec4'), uv: (p: Node): Node => p.sub(area.xy).mul(area.zw),
+    flags, sea, mownTint, roughTint, shapes, cover, noise, height, marks, area, window: live(u.uMarksAt, 'vec4'), gust: live(u.uGust, 'vec4'), wind: live(u.uWind, 'vec4'), uv: (p: Node): Node => p.sub(area.xy).mul(area.zw),
     /** Everything `turfOf` needs from textures, in the order WGSL functions here take them. */
     maps: { shapes, shapesS: sampler(shapes), cover, coverS: sampler(cover), noise, noiseS: sampler(noise), marks, marksS: sampler(marks) },
   };
@@ -200,7 +204,7 @@ export const treeShade = (g: GroundNodes) => (p: Node): Node => {
 export function terrainMaterial(assets: Assets, course: Course, u: GroundUniforms, g: GroundNodes, size: number, lean: boolean): { material: NaturalMaterial; pictures: Texture[] } {
   const m = new NaturalMaterial(), fine = detail(assets, size), pic = texture(fine), grid = u.uGrid ?? (u.uGrid = { value: 0 });
   const at = varying(positionWorld, 'vGround'), up = normalize(varying(normalLocal, 'vUpward')), extra = uniform(new Vector4()).onRenderUpdate(() => EXTRA.set(u.uPlain.value as number, grid.value as number, u.uSeaTime.value as number, 0));
-  const s = surface(g.flags.value, g.sea.value, lean)({
+  const s = surface(g.flags.value, g.sea.value, g.mownTint.value, g.roughTint.value, lean)({
     w: at, up, eye: cameraPosition, dx: dFdx(at.xz), dy: dFdy(at.xz), ...g.maps, fine: pic, fineS: sampler(pic), area: g.area, marksWindow: g.window,
     sandColor: uniform(new Color(course.data.look?.sand ?? '#c4ae8a')), gust: g.gust, extra, coast: uniform(u.uCoastAxis.value as Vector2),
   }).toVar('surface');

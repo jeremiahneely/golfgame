@@ -149,3 +149,8 @@ The script prints each hole's length beside the card's; check they agree.
 
 A bridge with arches, a sign or anything else that belongs to one course goes in `src/courses/<id>.ts`, which exports `build(course): Object3D`. It is only downloaded with that course.
 Use `course.height(x, z)` for the ground. Give anything solid a matching `hidden` building or deck in the config.
+
+## Greens too steep to putt
+`grade_greens=True` in `COURSE` lays any green whose slope averages over 6% to a gentle tilt, keeping a share of its relief (`tools/grade_greens.py`). Some Bandon surveys were flown before the course was built, so their greens are raw dune. Greens already puttable are left as surveyed.
+
+`look` also takes `tint` (multipliers for the colour of mown and long grass), `heather` (purple drifts in the rough) and `basalt` (black volcanic rock).

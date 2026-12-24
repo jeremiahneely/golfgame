@@ -102,7 +102,7 @@ def sea_outline():
 COURSE = dict(
     name='Old Macdonald',place='Bandon, Oregon',
     blurb='Immense fescue greens, classic template holes and deep sand among rolling Oregon dunes. Find the line over Sahara’s ridge beneath the ghost tree.',
-    order=20,opening=3,epsg=26910,origin=ORIGIN,toward=(ORIGIN[0],ORIGIN[1]+1),
+    order=20,grade_greens=True,opening=3,epsg=26910,origin=ORIGIN,toward=(ORIGIN[0],ORIGIN[1]+1),
     extent=EXTENT,cell=1.8,rings=140,sea=SEA,
     level_tees=True,min_tree=4.5,max_tree=35,strict=False,lots=True,path_kind='dirt',
     aerial='OR_Bullards_20240515',roof_tint=False,
