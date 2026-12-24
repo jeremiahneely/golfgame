@@ -124,7 +124,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso | A few dozen people, one small stand | A local sports channel |
-| Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive | Friends in folding chairs, a tent and a cooler | Somebody's phone |
+| Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
 - **Rivals.** `src/tour/tournament.ts` decides every score of every rival from one seed, with no drawing, so the leaderboard moves as the day goes on and is the same after a reload. Their averages come from letting the caddie play each course as each golfer, so they are as good as whoever you play as; `Rivals` makes them better or worse. A course with a changed yardage or a new course needs its `hard` in `src/tour/events.ts` measured again.
@@ -355,6 +355,12 @@ The Tripp Davis-renovated Texas Hill Country resort course: eighteen holes, surv
 - **Measured:** ground, trees and watered grass from the 2018 USGS survey; the 18's greens, fairways, ponds and most tees from OpenStreetMap. The Executive Nine is on no map: its greens were traced from the 2023 aerial photograph.
 - **Worked out:** the 18's order of play, from its scorecard. Blue tees measure within about 20 yards of the card. A regular confirmed the nine's order, drew its par 3 fairways and says its bunkers are gone. The tree on its 4th can hide a back pin but never the green.
 - **Guesses:** exact tee spots, the clubhouse's plan, the cantina's menu and prices, range flags and tournament names.
+
+### Puerto del Sol
+
+- **Measured:** ground, trees, the water tank's size and the range's light masts from the 2018 USGS survey; greens, fairways, bunkers and numbered tees from OpenStreetMap. The putting green, range tee, bare ground and cart paths were traced from the 2023 aerial photograph.
+- **Off the card:** the 8th plays about 464 yards from the back, not 495, because the rest would lie outside the property. The 2nd's back tee was added to match the card. Yardages are GolfPass's; the city quotes slightly longer totals.
+- **Guesses:** the direction of play on the range, the tank's paint, the lamps, the clubhouse menu, flags, pins and lines of play.
 
 ### Balloon Fiesta Park
 
