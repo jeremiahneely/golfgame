@@ -1,0 +1,10 @@
+{
+  "id": "westman-islands",
+  "name": "Westman Islands Golf Club",
+  "place": "Heimaey, Iceland",
+  "blurb": "Eighteen windswept Icelandic holes between the Herjólfsdalur volcanic crater and the Atlantic’s basalt cliffs. The signature seventeenth skirts the Mormónapollur sea lagoon.",
+  "holes": 18,
+  "par": 70,
+  "yards": 5970,
+  "order": 45
+}
