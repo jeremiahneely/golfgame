@@ -180,7 +180,7 @@ The game has two renderers. **WebGL** (`src/render/world.ts`) is the default and
 - **Turn it off:** choose WebGL there, or add `?renderer=webgl`. The address wins over the setting, for that visit only.
 - **See which is drawing:** the same page names the renderer that is really in use and, after a fallback, says why. The frame rate counter names it too, as in `60 fps, WebGL`.
 
-`src/render/backend.ts` makes the choice. Without WebGPU, a graphics chip or a secure page, or when anything throws on the way up, it opens WebGL on a fresh canvas and keeps the reason. A lost graphics device restarts the hole; after two in one visit the game stays on WebGL. The WebGPU code is a chunk of its own, so nobody else downloads it.
+`src/render/backend.ts` makes the choice. Without WebGPU, a graphics chip or a secure page, or when anything throws on the way up, it opens WebGL on a fresh canvas and keeps the reason. While the course loads, the WebGPU view draws it once and looks at the result. A device that goes away, a shader that is refused or a black picture sends the course to WebGL, with the reason on screen. So does losing the device within a minute of loading; later on, the hole restarts, and after two losses in one visit the game stays on WebGL. The WebGPU code is a chunk of its own, so nobody else downloads it.
 
 Both renderers fill the same `View` (`src/render/view.ts`), and neither touches the ball, the rules or the friends' rooms. Players in one room can use different renderers.
 
@@ -188,9 +188,15 @@ How it fits together:
 
 - **Shared scenery** (cliffs, buildings, scrub, people, clothes) is built once. A material with a shader of its own calls `port(material, name, data)`, which does nothing under WebGL and swaps in the version named in `gpu/things.ts`, `gpu/people.ts` or `gpu/cliffs.ts` under WebGPU. `test/webgpu.test.ts` fails when a shader has no such version.
 - **Trees** (`gpu/trees.ts`) shed leaf sprays as they get smaller on screen, in three bands, then fade to pictures taken from eight sides. A budget of triangles for each graphics level holds however dense the wood is.
-- **Grass** (`gpu/grass.ts`) is planted on the graphics chip around the camera and drawn without the processor counting it.
+- **Grass** (`gpu/grass.ts`) is planted on the graphics chip around the camera and, except in Safari, drawn without the processor counting it.
 - **Sea and ponds** (`gpu/sea.ts`, `gpu/ponds.ts`): fourteen trains of waves, breakers and foam near the shore, and colour from depth; ponds mirror what is around them.
 - **Light** (`gpu/sunlight.ts`, `gpu/film.ts`): sun and sky at believable strengths, soft shadows, shade where surfaces meet, haze, and a film response.
+
+Safari, and so every browser on an iPhone, has faults of its own:
+
+- When its graphics process crashes it calls the loss `destroyed`, which Three takes for its own doing and says nothing about. `Health` in `gpu/world.ts` listens to the device directly.
+- It ends that process when work has waited for three seconds, so the game never lets more than two frames queue.
+- Before Safari 27.3, drawing with a count written by the graphics chip could hang it, so there the grass count is read back.
 
 Traps: keep numbers small inside `tanh`, `exp` and the like, because they overflow on graphics chips. Three widens small whole numbers in shared models in place, so `keepNumbers` puts them back when the view closes. Render targets are stored top down, the other way from WebGL.
 

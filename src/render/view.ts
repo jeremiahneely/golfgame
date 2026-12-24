@@ -28,7 +28,11 @@ export interface View {
   /** Lets something that joins the scene later read the golfer's and the cart's shadows. */
   join(o: Object3D): void;
   /** Call once every actor is in. Settles when the first frame can be drawn without a stop. */
-  actorsReady(): void | Promise<void>;
+  actorsReady(progress?: (f: number) => void): void | Promise<void>;
+  /** True while the graphics card is still busy with earlier frames, so that another would only queue behind them. */
+  busy?(): boolean;
+  /** Stops a picture that has gone wrong, and says what happened. */
+  fail?(why: string): void;
   /** Light for the inside of a room, from a small lit stage. */
   roomLight(stage: Scene): { texture: Texture; dispose(): void };
   goIn(r: Room | null, who: Object3D): void; lookOut(r: Room, bar: Bar): void;

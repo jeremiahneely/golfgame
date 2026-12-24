@@ -36,7 +36,7 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   let p = w.xz; let uv = (p - area.xy) * area.zw; let toEye = eye - w; let dist = length(toEye); let v = toEye / max(dist, 0.001);
   let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let b = textureSampleLevel(cover, coverS, uv, 0, 0.0); let g = textureSampleLevel(cover, coverS, uv, 1, 0.0);
   // The finest octave fades to its mean where a pixel covers several of its spots, or the sum of the two would draw stripes of its own.
-  let n1 = noiseAt(noise, noiseS, p, 0); let n2 = textureSampleGrad(noise, noiseS, turned(p, 0.62, -0.78) / 23.1 + vec2f(0.37, 0.82), turned(dx, 0.62, -0.78) / 23.1, turned(dy, 0.62, -0.78) / 23.1); let n3 = textureSampleGrad(noise, noiseS, turned(p, 0.80, 0.60) / 2.97 + vec2f(0.71, 0.23), turned(dx, 0.80, 0.60) / 2.97, turned(dy, 0.80, 0.60) / 2.97);
+  let n1 = noiseAt(noise, noiseS, p, 0); let n2 = freely(noise, noiseS, turned(p, 0.62, -0.78) / 23.1 + vec2f(0.37, 0.82), turned(dx, 0.62, -0.78) / 23.1, turned(dy, 0.62, -0.78) / 23.1); let n3 = textureSampleGrad(noise, noiseS, turned(p, 0.80, 0.60) / 2.97 + vec2f(0.71, 0.23), turned(dx, 0.80, 0.60) / 2.97, turned(dy, 0.80, 0.60) / 2.97);
   var t = turfOf(p, a, b, g, n1, n2, n3, flags);
   let foot = max(length(dx), length(dy)); let plain = extra.x > 0.5;
   // The upright face of a revetted bunker is stacked turf, not sand.
@@ -44,8 +44,8 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   let trim = max(t.trim, t.green); let bare = max(t.waste, t.path); let loose = max(t.sand, t.waste);
   let mid = smoothstep(6.0, 30.0, dist); let far = smoothstep(30.0, 140.0, dist);
   // Tufts a hand across, patches a stride across, and grit, each at a slant of its own and each fading as it shrinks below a pixel.
-  let t1 = textureSampleGrad(noise, noiseS, turned(p, 0.36, 0.93) / 9.7 + vec2f(0.19, 0.57), turned(dx, 0.36, 0.93) / 9.7, turned(dy, 0.36, 0.93) / 9.7);
-  let t2 = textureSampleGrad(noise, noiseS, turned(p, -0.74, 0.67) / 1.63 + vec2f(0.48, 0.17), turned(dx, -0.74, 0.67) / 1.63, turned(dy, -0.74, 0.67) / 1.63);
+  let t1 = freely(noise, noiseS, turned(p, 0.36, 0.93) / 9.7 + vec2f(0.19, 0.57), turned(dx, 0.36, 0.93) / 9.7, turned(dy, 0.36, 0.93) / 9.7);
+  var t2 = vec4f(0.5); if (foot < 0.8) { t2 = freely(noise, noiseS, turned(p, -0.74, 0.67) / 1.63 + vec2f(0.48, 0.17), turned(dx, -0.74, 0.67) / 1.63, turned(dy, -0.74, 0.67) / 1.63); }
   let pick = t1.a * 0.7 + n3.a * 0.3;
 
   // Grass. Rough is a mat of leaves with dark gaps, and gets paler where leaf tips catch the light; mown turf is short, dense and even.

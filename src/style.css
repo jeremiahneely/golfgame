@@ -407,3 +407,5 @@ input:not([type=range]) { font: inherit; font-size: 20px; font-weight: 650; colo
 .dialog.wide { width: min(600px, 100%); } .dialog .standing { color: var(--ink); font-weight: 700; } .dialog .cup svg { width: 84px; height: 84px; fill: var(--mark); } .dialog .cup .arm { fill: none; stroke: var(--mark); stroke-width: 4; }
 .cupline { margin: 0; font-weight: 650; } .cupline.won { color: #f2c94c; }
 @media (max-width: 480px) { .leaderboard { font-size: 14px; } .leaderboard small { display: none; } .leaderboard td, .leaderboard th { padding-inline: 4px !important; } }
+#notice { position: fixed; z-index: 40; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 64px); transform: translateX(-50%); width: min(520px, calc(100vw - 24px)); padding: 10px 14px; border: 0; border-radius: 10px; background: rgba(13, 20, 18, .92); color: #f4f3ec; font: inherit; font-size: 13px; line-height: 1.4; text-align: left; overflow-wrap: anywhere; }
+#notice[hidden] { display: none; }

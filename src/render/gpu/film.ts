@@ -186,6 +186,13 @@ export class Film {
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = sun.dot(camera.getWorldDirection(AHEAD)); at.project(camera); u.sunAt.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, Math.max(0, facing));
     this.draw(j.grade, this.graded); this.draw(j.finish, null);
   }
+  /** Whether the sky or the ground of the last picture came out black. Both are looked at along one line across it. */
+  async dark(): Promise<boolean> {
+    const { x: w, y: h } = this.size, lit = async (y: number): Promise<boolean> => {
+      const p = await this.renderer.readRenderTargetPixelsAsync(this.graded, 0, Math.floor(h * y), w, 1); let n = 0; for (let i = 0; i < w * 4; i++) if (i % 4 < 3 && p[i]) n++; return n > w * 0.1;
+    };
+    return !(await lit(0.15) && await lit(0.85));
+  }
   dispose(): void { for (const t of [this.scene, this.flat, this.rawShade, this.shade, this.graded, this.soft, ...this.glow, ...this.glowUp]) t.dispose(); }
 }
 const SCRATCH = new Vector3(), AHEAD = new Vector3(), PIXEL = new Vector2();

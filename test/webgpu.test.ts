@@ -37,6 +37,11 @@ describe('opening a course', () => {
   it('uses WebGPU where it works', async () => { page(good); const r = await open('webgpu'); expect(r.view.backend).toBe('webgpu'); expect(r.why).toBeUndefined(); expect(engine.gpu).toBe(true); });
   it('falls back to WebGL without a graphics chip, and admits it', async () => { page(null); const r = await open('webgpu'); expect(r.view.backend).toBe('webgl'); expect(r.why).toMatch(/no graphics chip/); expect(engine.gpu).toBe(false); });
   it('falls back to WebGL when WebGPU fails to start', async () => { page(good); gpu.fail = true; const r = await open('webgpu'); expect(r.view.backend).toBe('webgl'); expect(r.why).toMatch(/could not start/); expect(engine.gpu).toBe(false); });
+  it('stays with WebGL, and says why, once WebGPU has let the player down', async () => {
+    page(good); vi.resetModules(); const fresh_ = await import('../src/render/backend'), view = (await fresh_.openView('webgpu', {} as never, {} as never, {} as never)).view as unknown as { lost(why: string): void };
+    expect(fresh_.givenUp()).toBe(false); view.lost('The graphics process stopped.'); expect(fresh_.givenUp()).toBe(true);
+    const r = await fresh_.openView('webgpu', {} as never, {} as never, {} as never); expect(r.view.backend).toBe('webgl'); expect(r.why).toBe('The graphics process stopped.');
+  });
   it('never loads WebGPU for a player who did not ask', async () => { page(good); const r = await open('webgl'); expect(r.view.backend).toBe('webgl'); expect(r.why).toBeUndefined(); });
 });
 
