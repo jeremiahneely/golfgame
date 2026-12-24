@@ -87,8 +87,11 @@ export interface Look {
   forest?: boolean | 'pine';
   /** Autumn is early October: cottonwoods and other broadleaf trees turning gold, flowering chamisa, and gold along the Rio Grande. */
   season?: 'autumn';
-  /** True during the Albuquerque International Balloon Fiesta, early in October: a clear mid-morning sky, and hot air balloons where they fly from Balloon Fiesta Park. */
-  balloons?: boolean;
+  /**
+   * True during the Albuquerque International Balloon Fiesta, early in October: a clear mid-morning sky, and hot air balloons where they fly from Balloon Fiesta Park.
+   * `ascent` is on the launch field itself, just after sunrise, with the mass ascension going up all round (src/course/ascent.ts).
+   */
+  balloons?: boolean | 'ascent';
   /** True on the high side of the desert: brown soil, juniper and pinon thick on the hills, and dark forest up the mountains. */
   pinon?: boolean;
   /** Species ids for trees beyond the surveyed ground. */

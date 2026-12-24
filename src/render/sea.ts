@@ -4,7 +4,7 @@ import type { Course } from '../course/course';
 import type { Assets } from './assets';
 import type { GroundUniforms } from './ground';
 import { rippleNormals } from './sky';
-import { SUN_COLOR, skyTurn } from './sun';
+import { lightOf, skyTurn } from './sun';
 
 const RINGS = 44, SPOKES = 96, REACH = 45000;
 
@@ -98,7 +98,7 @@ export class Sea {
     this.owned = [ripple, foam, distance.map];
     const material = new ShaderMaterial({
       uniforms: {
-        uTime: this.time, uSurf: { value: out }, uSky: { value: assets.tex.sky }, uHeading: { value: skyTurn(course.data) }, uSun: { value: sun }, uSunColor: { value: SUN_COLOR }, uRipple: { value: ripple }, uFoam: { value: foam },
+        uTime: this.time, uSurf: { value: out }, uSky: { value: assets.tex.sky }, uHeading: { value: skyTurn(course.data) }, uSun: { value: sun }, uSunColor: { value: lightOf(course.data).color }, uRipple: { value: ripple }, uFoam: { value: foam },
         uNoise: ground.uNoise, uShore: ground.uShore, uHeight: ground.uHeight, uCoastDistance: { value: distance.map }, uCoastArea: { value: distance.area }, uArea: ground.uArea, uLevel: { value: course.data.sea! }, uEdge: { value: [h.minX + 2, h.minZ + 2, h.minX + (h.nx - 1) * h.cell - 2, h.minZ + (h.nz - 1) * h.cell - 2] },
       },
       vertexShader: 'varying vec3 vWorld; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',

@@ -198,3 +198,12 @@ The short original files retain their downloaded bytes. No paid assets.
 
 A verified exact shouted "Fore!" was not obtainable. The new recorded warning reuses the existing CC0 Sadiquecat "Hey" or "Ayy (Hey)" recording. It is a substitute, not the spoken word "fore".
 
+# Hot air balloons
+
+Both CC0 1.0, checked on each sound's own page on 2026-12-24, and taken from Freesound's high-quality MP3 previews.
+
+| Clips | Source and author | License | Notes |
+| --- | --- | --- | --- |
+| `burner-1`, `burner-2` | [Hot air balloon burner](https://freesound.org/people/YannSauvin/sounds/778358/) - YannSauvin | CC0 | 2.2 s from 8.4 s and 1.7 s from 13.0 s, louder, short fades, mono |
+| `pop-1` | [Balloon Pop](https://freesound.org/people/little_dog4000/sounds/478764/) - little_dog4000 | CC0 | 0.75 s from 0.58 s, mono |
+| `pop-2` | [192kHz Slowed Balloon Pop](https://freesound.org/people/modusmogulus/sounds/800740/) - modusmogulus | CC0 | First 0.9 s, mono |

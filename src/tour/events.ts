@@ -66,6 +66,7 @@ export const EVENTS: Record<string, TourEvent> = {
   'los-altos': { name: 'The Duke City Amateur', tier: 'local', channel: 'Duke City Live', main: '#141414', ink: '#ffffff', mark: '#ff5a5f', rounds: 1, field: 15, hard: -0.15, from: TOWNS },
   'los-altos-short': { name: 'The Copper Avenue Cup', tier: 'local', channel: 'Copper Avenue Live', main: '#141414', ink: '#ffffff', mark: '#ff5a5f', rounds: 1, field: 9, hard: 0, from: TOWNS },
   'bad-little-nine': { name: 'The Bad Little Nine Challenge', tier: 'local', channel: 'Sonoran Golf Live', main: '#302820', ink: '#fff5df', mark: '#c3d96d', rounds: 1, field: 9, hard: 0.3, from: ['Scottsdale', 'Phoenix', 'Carefree', 'Cave Creek', 'Fountain Hills', 'Mesa', 'Tempe', 'Glendale', 'Chandler'] },
+  'balloon-fiesta-park': { name: 'The Launch Field Six', tier: 'local', channel: 'Launch Field Live', main: '#141414', ink: '#ffffff', mark: '#ff5a5f', rounds: 1, field: 9, hard: -0.15, from: TOWNS },
   'little-miami': { name: 'The Riverside Par 3 Showdown', tier: 'local', channel: 'Par 3 Live', main: '#141414', ink: '#ffffff', mark: '#ff5a5f', rounds: 1, field: 9, hard: 0.02, from: ['Cincinnati', 'Milford', 'Loveland', 'Mason', 'Newtown', 'Batavia', 'Anderson', 'Covington', 'Dayton', 'Lebanon'] },
 };
 /** The serif, for signs that are painted on a canvas. */

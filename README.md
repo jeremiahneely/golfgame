@@ -80,7 +80,7 @@ A course file lists its holes: par, stroke index, where to find each tee and gre
 
 ## Walking-only courses
 
-Augusta National, the Old Course and Bandon Dunes are walked. `src/course/walking.ts` names them; add a course id there, with the caddie's clothes, to make it walking only. On these there is no cart and no drinks cart. A caddie (`src/game/looper.ts`) follows with the clubs and carries whatever is bought at the clubhouse or a turn window. Before the first tee, and again at each tee beside a place to buy, a reminder says how far the next one is. It can be dismissed, or turned off in Settings.
+Augusta National, the Old Course, Bandon Dunes and the pitch and putt at Balloon Fiesta Park are walked. `src/course/walking.ts` names them; add a course id there, with the caddie's clothes, to make it walking only. On these there is no cart and no drinks cart. A caddie (`src/game/looper.ts`) follows with the clubs and carries whatever is bought at the clubhouse or a turn window. Before the first tee, and again at each tee beside a place to buy, a reminder says how far the next one is. It can be dismissed, or turned off in Settings.
 
 ## Other golfers
 Two to four at a time, other people play the course ahead of you and behind you, and some practise on the range and the putting green. They are in `src/people`, and `Other golfers` in the settings turns them off.
@@ -355,6 +355,18 @@ The Tripp Davis-renovated Texas Hill Country resort course: eighteen holes, surv
 - **Measured:** ground, trees and watered grass from the 2018 USGS survey; the 18's greens, fairways, ponds and most tees from OpenStreetMap. The Executive Nine is on no map: its greens were traced from the 2023 aerial photograph.
 - **Worked out:** the 18's order of play, from its scorecard. Blue tees measure within about 20 yards of the card. A regular confirmed the nine's order, drew its par 3 fairways and says its bunkers are gone. The tree on its 4th can hide a back pin but never the green.
 - **Guesses:** exact tee spots, the clubhouse's plan, the cantina's menu and prices, range flags and tournament names.
+
+### Balloon Fiesta Park
+
+The six-hole pitch and putt at the Golf Center at Balloon Fiesta Park, Albuquerque.
+
+- **Measured:** ground and trees from the 2018 USGS survey, green shapes, bunkers, the stream, the lanes and the range from the 2020 aerial photograph. No map has them. The holes play 185, 145, 65, 85, 120 and 105 yards, as on the card.
+- **Guesses:** which green each hole plays to, every tee, the stream's outline and depth, the light poles, the menu, the caddie and the tournament's name. The only clue to the layout is a review that says the last two holes have water.
+- **Not real:** the golf center closes for the Fiesta. Here it is open.
+
+`look=dict(balloons='ascent')` sets it a little after eight on a morning early in October, with the sun just over the Sandias (`lightOf` in `src/render/sun.ts`) and the mass ascension under way. `src/course/ascent.ts` works it all out from the clock, so friends see the same balloons: 142 places on the lawn, clear of the golf, each sending up three balloons in turn. A balloon is filled lying down, stood up, held, and let go. It drifts south on the low air, some of them right down over the greens, then climbs into the wind that carries it back north. `src/render/ascent.ts` draws all of them in three calls, their long shadows in one more, and `src/render/gallery.ts` draws the people about.
+
+A ball that meets a balloon bursts it. The ball loses over half its speed and drops, the cloth rips and hangs loose, and the balloon comes down trailing it and falls over. The eye follows it down. It lies there for 40 seconds and does not fly again until its next turn. There is no penalty. On line, each game works out for itself which balloons the others' balls have met, so nothing more is sent. The other Albuquerque courses keep their distant balloons (`balloons=True`), which no shot can reach.
 
 ### Arroyo del Oso
 
