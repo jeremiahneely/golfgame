@@ -103,7 +103,7 @@ Every clubhouse has a door you can walk through, and the courses with a halfway 
 - **The cooler** in the cart holds eight things, opened with the food button at the top of the screen or `B`. It is lost with a sunk or wrecked cart.
 - **Sharing.** `src/game/fare.ts` keeps all of it: `state` is plain data and is saved with the round, `tipsy` is how drunk somebody looks from 0 to 1, and `Sip.id` is what they have in hand. The clock never stops for a menu.
 
-Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge, and the university names the Lobo Grill at UNM Championship. The city says Ladera's clubhouse has a cantina with a patio. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
+Real menus were found for Sandia's grille (prices too), the Masters concessions and the St Andrews halfway house. Travel sites confirm grills at Cochiti and Blackjack Ridge, and the university names the Lobo Grill at UNM Championship. The city says Ladera's clubhouse has a cantina with a patio, and LaFortune names its LaFortune Grill. All other menus and prices, and every interior and door position, are invented. So is a visitor being let into the clubhouse at St Andrews.
 
 ### The drinks cart
 
@@ -123,8 +123,8 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso | A few dozen people, one small stand | A local sports channel |
-| Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol | Friends in folding chairs, a tent and a cooler | Somebody's phone |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso | A few dozen people, one small stand | A local sports channel |
+| Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
 - **Rivals.** `src/tour/tournament.ts` decides every score of every rival from one seed, with no drawing, so the leaderboard moves as the day goes on and is the same after a reload. Their averages come from letting the caddie play each course as each golfer, so they are as good as whoever you play as; `Rivals` makes them better or worse. A course with a changed yardage or a new course needs its `hard` in `src/tour/events.ts` measured again.
@@ -184,6 +184,10 @@ These numbers are tuned by feel and by how well fairways hold drives, not measur
 ## How a frame is drawn
 
 `src/render/post.ts` draws the scene in high dynamic range, adds soft shading where surfaces meet, glow and a film grade, then sharpens onto a full-resolution canvas. Only the scene behind it drops resolution when the frame rate falls. It also adds haze from distance and the lens blur on putting views. `src/render/graphics.ts` holds the graphics levels and picks one for the device; `src/game/graphicsMenu.ts` is its page in the settings, and `world.apply()` makes a change take effect without reloading. The ground shader uses 15 of the 16 textures phones guarantee, so pack new ones into existing textures.
+
+### Playing under the lights
+
+`look=dict(night=True)` in a course file plays it after dusk, and `lights` lists its floodlight poles. LaFortune's par 3 is the first. The scene is drawn as if one white lamp hung high over everything, so no floodlight costs anything on its own. The last step of the picture (`post.ts`, or `gpu/film.ts` with WebGPU) finds where on the ground each pixel stands from its depth and multiplies its colour by a small map of how far the lamps reach (`src/course/lamps.ts`, worked out once as the course opens). That is one texture read a pixel, however many lamps there are, and no material needs a night version. The cost of this way is that everything has one soft shadow, not one from each pole. `src/render/lamps.ts` draws the poles and their glare, and the lit windows of the town, in four calls. The sky is worked out, not a photograph: the last blue of the evening, a glow in the west, and stars. The ball shines a little by itself so it can be followed above the lamps.
 
 ## The WebGPU picture
 
@@ -358,6 +362,15 @@ The nine par threes at Scottsdale National: 2020 USGS 1 m survey and lidar, a da
 ### Tapatio Springs
 
 The Tripp Davis-renovated Texas Hill Country resort course: eighteen holes, surveyed oak/juniper canopies, the resort grounds, spring-fed hazards and the actual practice facilities. Bare-earth terrain and individual ground-height corrections are from USGS 3DEP Texas Hurricane B2 (2018–19), supplemented by public NAIP and OpenStreetMap. Routing and tees were checked against the June 2025 official card and the club's map. See [course notes](tools/courses/tapatio-springs.md) for measured versus estimated details.
+
+### LaFortune and LaFortune Par 3
+
+Two 18-hole courses in LaFortune Park, Tulsa, sharing one clubhouse, range and short game area. The par 3 is played at night, as it can be there from April to October.
+
+- **Measured:** ground and trees from the USGS survey of the winter of 2016 to 2017; greens, tees, fairways, bunkers and water from OpenStreetMap, checked against the 2022 aerial photograph. The par 3's numbers come from the club's own drawing of its 2018 rebuild, and every hole measures within about 6 yards of its card.
+- **Worked out:** the main 18's order of play, from its card. No numbered map was found, but the four of its holes that show on the par 3 drawing agree. The back tees on the map are 17 to 55 yards short of the card's Black yardage on the 3rd to 6th, 8th, 9th, 14th, 17th and 18th, and were left where the map has them.
+- **Out of date:** the survey is older than the par 3's rebuild, so its newer greens have the older ground's slopes. Trees that stood in the way of the new holes were taken out by hand.
+- **Guesses:** where each floodlight pole stands and how high it is, from the club's night photographs; the grill's menu and prices, range flags, pins, lines of play and tournament names.
 
 ### Ladera and Ladera Executive
 
