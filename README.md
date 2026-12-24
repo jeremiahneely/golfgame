@@ -350,6 +350,12 @@ The nine par threes at Scottsdale National: 2020 USGS 1 m survey and lidar, a da
 
 The Tripp Davis-renovated Texas Hill Country resort course: eighteen holes, surveyed oak/juniper canopies, the resort grounds, spring-fed hazards and the actual practice facilities. Bare-earth terrain and individual ground-height corrections are from USGS 3DEP Texas Hurricane B2 (2018–19), supplemented by public NAIP and OpenStreetMap. Routing and tees were checked against the June 2025 official card and the club's map. See [course notes](tools/courses/tapatio-springs.md) for measured versus estimated details.
 
+### Ladera and Ladera Executive
+
+- **Measured:** ground, trees and watered grass from the 2018 USGS survey; the 18's greens, fairways, ponds and most tees from OpenStreetMap. The Executive Nine is on no map: its greens were traced from the 2023 aerial photograph.
+- **Worked out:** the 18's order of play, from its scorecard. Blue tees measure within about 20 yards of the card. A regular confirmed the nine's order, drew its par 3 fairways and says its bunkers are gone. The tree on its 4th can hide a back pin but never the green.
+- **Guesses:** exact tee spots, the clubhouse's plan, the cantina's menu and prices, range flags and tournament names.
+
 ## International courses
 
 Six additional 18-hole courses use measured elevation and mapped playing surfaces. The course-specific source notes distinguish surveyed terrain, actual course routing and landmarks from inferred details, approximate tee yardages and the game's fictional event and clubhouse menus.

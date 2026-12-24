@@ -492,6 +492,9 @@ if 'aerial' in COURSE:
 if 'turf' in added:  # hand-drawn turf wins over the satellite
     lawn = shapely.union_all(added['turf']); cover = np.where(shapely.contains_xy(lawn, kx, kz), np.maximum(cover, .9), np.minimum(cover, .1))
 
+if 'grass' in added:
+    cover = np.where(shapely.contains_xy(shapely.union_all(added['grass']), kx, kz), np.maximum(cover, .9), cover)
+
 # ---------------------------------------------------------------- buildings
 def outline(p): return [[round(a, 2), round(b, 2)] for a, b in list(shapely.geometry.polygon.orient(p.simplify(.4)).exterior.coords)[:-1]]
 

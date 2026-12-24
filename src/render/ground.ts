@@ -170,6 +170,9 @@ vec3 coastalColor(vec2 p, float y, vec3 ordinary) {
 }
 `;
 
+/** How slowly fairway turns to rough on a course with soft edges: the blend and its ragged line then cover about two metres either way. */
+const SOFT_EDGE = 0.09;
+
 export interface GroundUniforms { [name: string]: IUniform }
 
 /** Uploads the course's distance fields and heights for shaders to read. */
@@ -181,7 +184,9 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     return t;
   };
   const shapes = new Uint16Array(n * 4);
-  [f.green, f.fairway, f.sand, f.water].forEach((g, c) => { for (let i = 0; i < n; i++) shapes[i * 4 + c] = DataUtils.toHalfFloat(g.get(i)); });
+  // Both renderers blend the mown edge over a fixed step in this distance, so a gentler slope there spreads the same step over some metres.
+  const mown = course.data.look?.softEdge ? SOFT_EDGE : 1;
+  [f.green, f.fairway, f.sand, f.water].forEach((g, c) => { const k = c === 1 ? mown : 1; for (let i = 0; i < n; i++) shapes[i * 4 + c] = DataUtils.toHalfFloat(g.get(i) * k); });
   // Tee distance to four metres either side, dry grass, needles, and tree shade for ground too far off for the shadow map.
   const cover = new Uint8Array(n * 8), shade = distantShade(course, sun);
   for (let i = 0; i < n; i++) {
