@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GRACE, VERSION, standing, type Setup } from '../src/net/protocol';
 import { Room, setupFrom } from '../worker/room';
 
-const setup: Setup = { course: 'dam9', part: 'all', tee: 'middle', day: 'fair', seed: 7, pars: [4, 3, 5] };
+const setup: Setup = { course: 'dam9', part: 'all', tee: 'middle', time: 'morning', weather: 'forecast', pins: 'fair', ground: 'normal', seed: 7, pars: [4, 3, 5] };
 const join = (r: Room, name: string, now = 0) => r.join({ k: 'join', version: VERSION, token: `${name}-0123456789abcdef`, name, golfer: 'scratch' }, now);
 /** A room with these people in it, already on the first tee. */
 const playing = (...names: string[]) => { const r = Room.open('ABCDE', 0); for (const n of names) join(r, n); r.take(0, { k: 'setup', setup }, 0); r.take(0, { k: 'start' }, 0); return r; };

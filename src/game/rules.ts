@@ -1,5 +1,6 @@
-import type { SurfaceId } from '../physics/types';
-import { YARD, FOOT } from '../physics/types';
+import type { Hole } from '../course/hole';
+import { WEATHER, weatherName, type Weather, type WeatherId } from '../course/weather';
+import { FOOT, YARD, airDensity, type Conditions, type SurfaceId } from '../physics/types';
 
 /**
  * Average strokes to hole out for a tour player, by distance (yards, or feet
@@ -33,31 +34,47 @@ export function expectedStrokes(surface: SurfaceId, metres: number): number {
   return lookup(TABLES.rough, yards);
 }
 
-export type WindPreset = 'calm' | 'breezy' | 'windy';
-export type DayId = 'easy' | 'fair' | 'tough';
-export interface DaySetup { name: string; hint: string; wind: WindPreset; stimp: number; firmness: number; pins: readonly string[] }
-
-/** Course conditions for a round. Pins are dealt out over the holes from the list. */
-export const DAYS: Record<DayId, DaySetup> = {
-  easy: { name: 'Easy', hint: 'Little wind, soft greens, pins in the middle or at the front.', wind: 'calm', stimp: 9.5, firmness: 0.4, pins: ['middle', 'front', 'middle'] },
-  fair: { name: 'Fair', hint: 'A breeze, and pins all over the greens.', wind: 'breezy', stimp: 10, firmness: 0.5, pins: ['middle', 'left', 'front', 'right'] },
-  tough: { name: 'Tough', hint: 'Real wind, fast firm greens, pins tucked in the corners.', wind: 'windy', stimp: 11, firmness: 0.7, pins: ['left', 'right', 'left', 'right', 'front'] },
+/** How hard the pins are to get at. The four are also the four days of a tournament. */
+export type PinsId = 'easy' | 'fair' | 'hard' | 'sunday';
+export const PINS: Record<PinsId, { name: string; hint: string; hard: number }> = {
+  easy: { name: 'Easy', hint: 'The simplest spots on each green, like the first day of a tournament.', hard: -0.03 },
+  fair: { name: 'Fair', hint: 'All over the greens.', hard: 0 },
+  hard: { name: 'Hard', hint: 'Near the edges, with trouble on one side.', hard: 0.02 },
+  sunday: { name: 'Sunday', hint: 'Tucked by the sand and water, like the last day of a tournament.', hard: 0.045 },
 };
-const WIND_MPH: Record<WindPreset, [number, number]> = { calm: [0, 4], breezy: [6, 12], windy: [14, 21] };
+export const PIN_LEVELS = Object.keys(PINS) as PinsId[];
+/** How the course has been set up, whatever the weather then does to it. */
+export type GroundId = 'soft' | 'normal' | 'firm' | 'fast';
+export const GROUNDS: Record<GroundId, { name: string; hint: string; stimp: number; firmness: number; hard: number }> = {
+  soft: { name: 'Soft', hint: 'Slow greens that hold any shot, and little run on the fairways.', stimp: 9, firmness: 0.3, hard: -0.02 },
+  normal: { name: 'Normal', hint: 'An ordinary day.', stimp: 10, firmness: 0.5, hard: 0 },
+  firm: { name: 'Firm', hint: 'Quicker greens. Shots bounce on and run out.', stimp: 11, firmness: 0.7, hard: 0.02 },
+  fast: { name: 'Fast', hint: 'Baked hard and very quick, as for a major.', stimp: 12, firmness: 0.85, hard: 0.04 },
+};
 
-/** Picks a wind that comes from around the compass bearing `usual`. Albuquerque's is from the west and southwest. */
-export function rollWind(preset: WindPreset, heading: number, random: () => number, usual = 245): { mph: number; windX: number; windZ: number } {
-  const [lo, hi] = WIND_MPH[preset];
-  const mph = lo + (hi - lo) * random();
-  const from = usual + (random() + random() + random() - 1.5) * 130;
-  const toward = ((from + 180 - heading) * Math.PI) / 180, speed = mph * 0.44704;
-  return { mph, windX: speed * Math.sin(toward), windZ: -speed * Math.cos(toward) };
+/** Pins for each hole, by name. A hole has more spots than there are levels, so each hole draws which of its harder or easier ones it uses. The same numbers give the same pins, and the same draw on another level never gives the same pin twice. */
+export function dealPins(holes: readonly Pick<Hole, 'ranked'>[], level: PinsId, random: () => number): string[] {
+  return holes.map((h) => { const pins = h.ranked, spare = random() < 0.5 ? 0 : 1; return pins[Math.min(pins.length - 1, PIN_LEVELS.indexOf(level) + spare)].id; });
 }
 
-/** Everything about a round that is left to chance: its wind, and a pin for each hole. The same numbers always give the same round. */
-export function dealRound(id: DayId, holes: number, course: { heading: number; windFrom?: number }, random: () => number): { pins: string[]; mph: number; windX: number; windZ: number } {
-  const day = DAYS[id], turn = (random() * day.pins.length) | 0; return { pins: Array.from({ length: holes }, (_, i) => day.pins[(i + turn) % day.pins.length]), ...rollWind(day.wind, course.heading, random, course.windFrom) };
+/** Everything a shot meets on a course with this weather, ground and greens. */
+export function conditionsOn(course: { elevation: number; stimp?: number }, ground: GroundId, w: Weather): Conditions {
+  const g = GROUNDS[ground], k = WEATHER[w.id];
+  return { windX: w.windX, windZ: w.windZ, airDensity: airDensity(course.elevation, (w.f - 32) / 1.8), wet: w.id === 'frost' ? 0.35 * (1 - w.much) : (k.wet ?? 0) * w.much, snow: k.snow ?? 0,
+    stimp: Math.round(Math.max(7, Math.min(13, g.stimp + (course.stimp ?? 10) - 10 + (k.stimp ?? 0) * w.much)) * 10) / 10, firmness: Math.max(0.05, Math.min(0.95, g.firmness + (k.firm ?? 0) * w.much)) };
 }
+/** Strokes a hole that a day costs everybody, over an ordinary one with a breeze. */
+export const hardship = (pins: PinsId, ground: GroundId, w: Pick<Weather, 'id' | 'mph'>): number => PINS[pins].hard + GROUNDS[ground].hard + (WEATHER[w.id].hard ?? 0) + 0.006 * (Math.min(35, w.mph) - 9);
+
+/** The three levels there were before weather, pins and ground were set apart, for whatever was saved then. */
+const OLD_DAYS: Record<string, { pins: PinsId; ground: GroundId }> = { easy: { pins: 'easy', ground: 'soft' }, fair: { pins: 'fair', ground: 'normal' }, tough: { pins: 'hard', ground: 'firm' } };
+export const fromDay = (day: unknown): { pins: PinsId; ground: GroundId } | null => (typeof day === 'string' && Object.hasOwn(OLD_DAYS, day) ? OLD_DAYS[day] : null);
+/** The day a finished round was played on, in a few words. */
+export function dayWords(c: { course: string; weather?: WeatherId; pins?: PinsId; ground?: GroundId; day?: string }): string {
+  return c.weather && c.pins && c.ground ? `${weatherName(c.weather, c.course)} · ${PINS[c.pins].name} pins · ${GROUNDS[c.ground].name} course` : `${{ easy: 'Easy', tough: 'Tough' }[c.day ?? ''] ?? 'Fair'} conditions`;
+}
+export const isPins = (v: unknown): v is PinsId => PIN_LEVELS.includes(v as PinsId);
+export const isGround = (v: unknown): v is GroundId => typeof v === 'string' && Object.hasOwn(GROUNDS, v);
 
 export function scoreName(strokes: number, par: number): string {
   if (strokes === 1) return 'Hole in one';

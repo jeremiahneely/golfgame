@@ -1,5 +1,6 @@
 import { CARDS } from '../course/catalogue';
-import { DAYS, toPar, type DayId } from '../game/rules';
+import { WEATHER } from '../course/weather';
+import { GROUNDS, PINS, dayWords, toPar } from '../game/rules';
 import { HELP_NAMES, coursesPlayed, overOf, roundsOn, send, sign, waiting, type Card, type Played } from '../net/board';
 import { NAME, tidyName } from '../net/protocol';
 import { PLAYERS, playerBy } from '../physics/player';
@@ -7,7 +8,7 @@ import type { MenuData } from './data';
 import { box, el } from './parts';
 
 /** What is being looked at, kept while the game is open. */
-const chosen = { course: '', holes: '', golfer: '', day: '', help: '' };
+const chosen = { course: '', holes: '', golfer: '', weather: '', pins: '', ground: '', help: '' };
 const PARTS: Record<Card['part'], string> = { all: '', front: 'Front nine', back: 'Back nine' };
 /** 9 and 18 holes, and either nine of an 18, are never ranked against each other. */
 const lengthOf = (c: Card): string => PARTS[c.part] || `${c.holes} holes`;
@@ -22,24 +23,29 @@ export function leaderboard(data: MenuData, named: (name: string) => void): HTML
     s.value = chosen[key]; s.onchange = () => { chosen[key] = s.value; act(); }; wrap.append(el('span', label), s); return wrap;
   };
   const show = () => {
-    const rows = rounds.filter((c) => lengthOf(c) === chosen.holes && (!chosen.golfer || c.golfer === chosen.golfer) && (!chosen.day || c.day === chosen.day) && (!chosen.help || c.help === chosen.help));
+    const rows = rounds.filter((c) => lengthOf(c) === chosen.holes && (!chosen.golfer || c.golfer === chosen.golfer) && (!chosen.weather || c.weather === chosen.weather) && (!chosen.pins || c.pins === chosen.pins) && (!chosen.ground || c.ground === chosen.ground) && (!chosen.help || c.help === chosen.help));
     note.textContent = rows.length ? '' : 'No rounds match.';
     let rank = 0;
     list.replaceChildren(...rows.map((c, i) => {
       // Level scores share a place.
       if (!i || overOf(c) !== overOf(rows[i - 1])) rank = i + 1;
       const tee = data.courses[c.course]?.tees.find((t) => t.id === c.tee)?.name ?? c.tee;
-      const about = [playerBy(c.golfer).label, `${DAYS[c.day as DayId].name} conditions`, `Caddie: ${HELP_NAMES[c.help]}`, `Spent ${c.money}${c.spent % 1 ? c.spent.toFixed(2) : c.spent}`, `${tee} tees`, new Date(c.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })];
+      const about = [playerBy(c.golfer).label, dayWords(c), `Caddie: ${HELP_NAMES[c.help]}`, `Spent ${c.money}${c.spent % 1 ? c.spent.toFixed(2) : c.spent}`, `${tee} tees`, new Date(c.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })];
       const li = box('rank', el('b', String(rank), 'place num'), box('who', el('b', c.name), el('small', about.join(' · '))), box('total num', el('b', toPar(overOf(c)), overOf(c) < 0 ? 'under' : ''), el('small', String(c.strokes)))); li.setAttribute('role', 'listitem'); return li;
     }));
   };
   const layout = () => {
     const holes = [...new Set(rounds.map(lengthOf))];
+    // Only what tells the rounds here apart is worth a list to choose from.
+    const some = (label: string, key: 'weather' | 'pins' | 'ground', names: Record<string, { name: string }>) => {
+      const seen = Object.keys(names).filter((id) => rounds.some((c) => c[key] === id)); if (seen.length < 2) { chosen[key] = ''; return []; }
+      return [select(label, key, [['', 'Any'], ...seen.map((id): [string, string] => [id, names[id].name])], show)];
+    };
     filters.replaceChildren(
       select('Course', 'course', played.map((p) => [p.course, CARDS.find((c) => c.id === p.course)?.name ?? p.course]), () => { void open(); }),
       select('Holes', 'holes', holes.map((h) => [h, h]), show),
       select('Golfer', 'golfer', [['', 'Any'], ...PLAYERS.map((p): [string, string] => [p.id, p.label])], show),
-      select('Conditions', 'day', [['', 'Any'], ...Object.entries(DAYS).map(([id, d]): [string, string] => [id, d.name])], show),
+      ...some('Weather', 'weather', WEATHER), ...some('Pins', 'pins', PINS), ...some('Conditions', 'ground', GROUNDS),
       select('Caddie help', 'help', [['', 'Any'], ...Object.entries(HELP_NAMES)], show));
   };
   const open = async () => {

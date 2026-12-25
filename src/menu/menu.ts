@@ -5,7 +5,8 @@ import { Field, loadTour, newTour, placed, roundsOf, saveTour, type Format, type
 import type { Display } from '../game/graphicsMenu';
 import { DRILLS, record, saveOptions, type Options } from '../game/options';
 import { holesOf, loadRound, overPar, scorecard, type Part, type Round } from '../game/round';
-import { DAYS, nth, toPar, type DayId, type WindPreset } from '../game/rules';
+import { TIMES, choiceAt, isTime, timesAt, weatherHint, weatherName, weathersAt } from '../course/weather';
+import { GROUNDS, PINS, isGround, isPins, nth, toPar } from '../game/rules';
 import { settingsPages } from '../game/settings';
 import { MIC, voicePanel } from '../game/voicePanel';
 import { PLAYERS, playerBy } from '../physics/player';
@@ -160,7 +161,7 @@ export class Menu {
   /** The room has news. When play starts, everybody goes to the tee at once. */
   private heard(v: View): void { if (this.root.hidden || this.screen === 'loading') return; if (v.phase === 'play' && v.setup && CARDS.some((c) => c.id === v.setup!.course)) { void this.play(v.setup.course, this.link!); return; } this.refresh(); }
   /** Tells the room what the host has chosen to play. */
-  private propose(): void { const o = this.options(), d = this.info; this.link!.send({ k: 'setup', setup: { course: d.id, part: o.part, tee: o.tee, day: o.day, seed: (Math.random() * 2 ** 32) >>> 0, pars: holesOf(d.holes, o.part).map((h) => h.par) } }); }
+  private propose(): void { const o = this.options(), d = this.info; this.link!.send({ k: 'setup', setup: { course: d.id, part: o.part, tee: o.tee, time: o.time, weather: o.weather, pins: o.pins, ground: o.ground, seed: (Math.random() * 2 ** 32) >>> 0, pars: holesOf(d.holes, o.part).map((h) => h.par) } }); }
 
   private friends(): Node[] {
     const o = this.shell.options, { link } = this, v = link?.view, name = el('input') as HTMLInputElement; name.value = o.name; name.maxLength = NAME; name.placeholder = 'Your name'; name.setAttribute('autocomplete', 'nickname'); name.setAttribute('aria-label', 'Your name'); name.enterKeyHint = 'done';
@@ -183,7 +184,7 @@ export class Menu {
       const text = `Play golf with me. Room ${link.code}`; try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Realm Golf+', text, url: at.href }); else { await navigator.clipboard.writeText(at.href); send.textContent = 'Link copied'; } } catch (e) { if ((e as Error).name !== 'AbortError') send.textContent = at.href; }
     }, send = buttons([{ label: 'Send the link', act: () => { void share(); } }]).querySelector('button')!;
     const golfers = segment('You play as', PLAYERS.map((p) => [p.id, p.name] as const), playerBy(me.golfer).id, (id) => { o.player = id; saveOptions(o); link.me = { name: me.name, golfer: id }; link.send({ k: 'me', name: me.name, golfer: id }); }); golfers.classList.add('six');
-    const what: HTMLElement[] = card && d && s ? [el('h2', card.name), el('p', `${{ all: `${d.holes.length} holes`, front: 'Front nine', back: 'Back nine' }[s.part]}, ${(d.tees.find((t) => t.id === s.tee)?.name ?? s.tee).toLowerCase()} tees, ${DAYS[s.day as DayId]?.name.toLowerCase() ?? ''} conditions.`)] : [el('p', card || !s ? `${lead} is choosing a course.` : 'This course is not in your copy of the game. Reload the page.')];
+    const what: HTMLElement[] = card && d && s ? [el('h2', card.name), el('p', `${{ all: `${d.holes.length} holes`, front: 'Front nine', back: 'Back nine' }[s.part]}, ${(d.tees.find((t) => t.id === s.tee)?.name ?? s.tee).toLowerCase()} tees. ${((t, w) => `${timesAt(s.course).length ? `${TIMES[t]}, ` : ''}${w === 'forecast' ? 'weather as it comes' : weatherName(w, s.course).toLowerCase()}`)(isTime(s.time) ? s.time : 'morning', choiceAt(s.course, isTime(s.time) ? s.time : 'morning', s.weather))}, ${PINS[isPins(s.pins) ? s.pins : 'fair'].name.toLowerCase()} pins, ${GROUNDS[isGround(s.ground) ? s.ground : 'normal'].name.toLowerCase()} course.`)] : [el('p', card || !s ? `${lead} is choosing a course.` : 'This course is not in your copy of the game. Reload the page.')];
     if (link.host) what.push(buttons([{ label: 'Change course', act: () => this.choose('friends') }])); const alone = v.members.filter((m) => m.here).length < 2;
     const go: HTMLElement = link.host ? buttons([{ label: alone ? 'Tee off alone' : 'Tee off together', go: true, act: () => link.send({ k: 'start' }) }]) : box('waiting', `${lead} says when you tee off.`); if (link.host) { go.querySelector('button')!.disabled = !s; go.querySelector('button')!.dataset.first = ''; }
     return [this.header('Your room'), box('split friends', box('form', box('invite', box('', el('span', 'Room code'), el('b', link.code)), send), list, voicePanel(link.voice, o, v.members.filter((m) => m.seat !== link.you), false), ...(link.on ? [] : [el('p', 'Reconnecting to the room.', 'trouble')]), ...trouble), box('form', box('way', ...what), golfers)), box('foot', go)];
@@ -248,22 +249,27 @@ export class Menu {
       const p = el('p', hint?.() ?? ''), row = segment(label, choices, String(o[k]), (v) => { (o as unknown as Record<string, unknown>)[k] = k === 'hole' ? Number(v) : v; p.textContent = hint?.() ?? ''; tell(); });
       return hint ? [row, p] : [row];
     };
-    const wind = () => pick('wind', 'Wind', [['calm', 'Calm'], ['breezy', 'Breezy'], ['windy', 'Windy']] satisfies [WindPreset, string][]);
+    // Only the weather this course really gets at that time of day, the commonest first.
+    const weather = () => {
+      const times = timesAt(d.id), when = times.length ? [segment('Time', times.map((t) => [t, TIMES[t]] as const), o.time, (t) => { o.time = t; o.weather = choiceAt(d.id, t, o.weather); draw(); })] : [];
+      const rows = pick('weather', 'Weather', [['forecast', 'Forecast'], ...weathersAt(d.id, o.time).map((w) => [w, weatherName(w, d.id)] as const)], () => weatherHint(d.id, o.time, o.weather)); for (const r of [...when, rows[0]]) r.classList.add('many'); return [...when, ...rows];
+    };
+    const ground = () => pick('ground', 'Conditions', Object.entries(GROUNDS).map(([id, g]) => [id, g.name] as const), () => GROUNDS[o.ground].hint);
     const draw = () => {
       const holes = pick('hole', 'Hole', d.holes.map((h) => [String(h.number), String(h.number)] as const)); holes[0].classList.add('holes');
       const golfers = pick('player', 'Golfer', PLAYERS.map((p) => [p.id, p.name] as const), () => { const [drive, iron] = d.carries[o.player]; return `${playerBy(o.player).label}. Here a clean drive carries ${drive} yards and a 7 iron ${iron}.`; }); golfers[0].classList.add('six');
       if (practice) {
         const areas = segment('Where', d.practice.areas.map((a) => [a.kind, a.name] as const), this.area.kind, (v) => { o.area = v; draw(); }), kind = this.area.kind;
-        form.replaceChildren(...(d.practice.areas.length > 1 ? [areas] : []), ...(kind === 'range' ? [] : pick('drill', kind === 'putting' ? 'Putts' : 'Chips', DRILLS)), ...golfers, ...wind()); tell(); return;
+        form.replaceChildren(...(d.practice.areas.length > 1 ? [areas] : []), ...(kind === 'range' ? [] : pick('drill', kind === 'putting' ? 'Putts' : 'Chips', DRILLS)), ...golfers, ...weather()); tell(); return;
       }
       form.replaceChildren(
         ...(single ? holes : tour ? [] : long ? pick('part', 'Holes', [['all', 'All 18'], ['front', 'Front nine'], ['back', 'Back nine']] satisfies [Part, string][]) : []),
         ...pick('tee', 'Tees', d.tees.map((t) => [t.id, t.name] as const)).map((r) => { if (d.tees.length > 3) r.classList.add('many'); return r; }), ...(this.mode === 'friends' ? [] : golfers),
         ...(single
-          ? [...pick('pin', 'Pin', d.pins.map((p) => [p.id, p.name] as const)), ...wind()]
+          ? [...pick('pin', 'Pin', d.pins.map((p) => [p.id, p.name] as const)).map((r) => { r.classList.add('many'); return r; }), ...weather(), ...ground()]
           : tour ? [...(e.rounds > 1 ? pick('format', 'Play', [['final', 'Final round'], ['full', e.rounds === 2 ? 'Both rounds' : 'All four rounds']] satisfies [Format, string][], () => (o.format === 'final' ? 'You start the last day a few strokes behind the leader.' : e.rounds === 4 ? 'Half the field goes home after two rounds. Leave after any hole and come back to it.' : 'Everybody starts level. Leave after any hole and come back to it.')) : []),
             ...pick('rivals', 'Rivals', [['relaxed', 'Relaxed'], ['level', 'Level'], ['fierce', 'Fierce']] satisfies [Rivals, string][], () => RIVALS[o.rivals])]
-          : pick('day', 'Conditions', Object.entries(DAYS).map(([id, day]) => [id, day.name] as const), () => DAYS[o.day as DayId].hint)));
+          : [...weather(), ...pick('pins', 'Pins', Object.entries(PINS).map(([id, p]) => [id, p.name] as const), () => PINS[o.pins].hint), ...ground()]));
       tell();
     };
     draw();
@@ -275,6 +281,7 @@ export class Menu {
     const o = this.shell.options, d = this.info;
     if (!d.tees.some((t) => t.id === o.tee)) o.tee = d.tees[d.tees.length >> 1].id;
     if (!d.pins.some((p) => p.id === o.pin)) o.pin = 'middle';
+    o.weather = choiceAt(d.id, o.time, o.weather);
     if (o.hole > d.holes.length) o.hole = d.signature;
     if (d.holes.length !== 18) o.part = 'all';
     return o;

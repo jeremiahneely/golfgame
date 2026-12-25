@@ -1,7 +1,7 @@
 /** What the game and the room server say to each other. worker/ is the other end. */
 
 /** Raised whenever an old copy of the game could no longer play with a new one. */
-export const VERSION = 1;
+export const VERSION = 2;
 /** A foursome. */
 export const SEATS = 4;
 /** Letters and numbers that nobody mixes up when a code is read out. */
@@ -19,8 +19,8 @@ export const whole = (v: unknown, lo: number, hi: number): v is number => Number
 /** True for a list of at least `n` real numbers. */
 const numbers = (v: unknown, n: number): boolean => Array.isArray(v) && v.length >= n && v.every(Number.isFinite);
 
-/** What is played. Whoever opened the room chooses it. Every game works out the same wind and pins from the same `seed`. */
-export interface Setup { course: string; part: 'all' | 'front' | 'back'; tee: string; day: string; seed: number; pars: number[] }
+/** What is played. Whoever opened the room chooses it. Every game works out the same weather and pins from the same `seed`. */
+export interface Setup { course: string; part: 'all' | 'front' | 'back'; tee: string; time: string; weather: string; pins: string; ground: string; seed: number; pars: number[] }
 /** How far somebody has got with the hole in play, so that a dropped connection costs nothing. */
 export interface Place { hole: number; strokes: number; x: number; z: number; left: number;
   /** How many of the strokes are penalties for dying. */

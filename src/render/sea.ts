@@ -4,7 +4,7 @@ import type { Course } from '../course/course';
 import type { Assets } from './assets';
 import type { GroundUniforms } from './ground';
 import { rippleNormals } from './sky';
-import { lightOf, skyTurn } from './sun';
+import { SKY_GLSL, lightOf, skyUniforms } from './sun';
 
 const RINGS = 44, SPOKES = 96, REACH = 45000;
 
@@ -98,15 +98,15 @@ export class Sea {
     this.owned = [ripple, foam, distance.map];
     const material = new ShaderMaterial({
       uniforms: {
-        uTime: this.time, uSurf: { value: out }, uSky: { value: assets.tex.sky }, uHeading: { value: skyTurn(course.data) }, uSun: { value: sun }, uSunColor: { value: lightOf(course.data).color }, uRipple: { value: ripple }, uFoam: { value: foam },
+        uTime: this.time, uSurf: { value: out }, uSky: { value: assets.tex.sky }, ...skyUniforms(course.data), uSun: { value: sun }, uSunColor: { value: lightOf(course.data).color }, uRipple: { value: ripple }, uFoam: { value: foam },
         uNoise: ground.uNoise, uShore: ground.uShore, uHeight: ground.uHeight, uCoastDistance: { value: distance.map }, uCoastArea: { value: distance.area }, uArea: ground.uArea, uLevel: { value: course.data.sea! }, uEdge: { value: [h.minX + 2, h.minZ + 2, h.minX + (h.nx - 1) * h.cell - 2, h.minZ + (h.nz - 1) * h.cell - 2] },
       },
       vertexShader: 'varying vec3 vWorld; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
       fragmentShader: /* glsl */`
-        uniform sampler2D uSky, uRipple, uFoam, uNoise, uHeight, uCoastDistance; uniform vec4 uArea, uEdge, uSurf, uCoastArea; uniform float uTime, uHeading, uLevel, uShore; uniform vec3 uSun, uSunColor;
+        uniform sampler2D uRipple, uFoam, uNoise, uHeight, uCoastDistance; uniform vec4 uArea, uEdge, uSurf, uCoastArea; uniform float uTime, uLevel, uShore; uniform vec3 uSunColor;
         varying vec3 vWorld;
         const float TAU = 6.283185307;
-        vec3 air(float bearing, float up) { vec3 s = textureLod(uSky, vec2(bearing, up), 0.0).rgb; s *= s; return min(s / max(1.0 - s, 0.004), 12.0); }
+        ${SKY_GLSL}
         // Fresh lip and the fading trail it leaves on the back of a moving
         // wave. Pixel-footprint filtering makes thin foam crests fade into
         // their average coverage instead of flickering on a distant horizon.
@@ -195,10 +195,11 @@ export class Sea {
           vec2 caps = (capA * (0.14 + 0.06 * broad.g) + capB * 0.09 * fine) * (0.18 + 0.82 * fine);
           vec3 n = normalize(vec3(swell + caps * mix(0.46, 1.0, surfRegion), 1.0).xzy);
           float facing = clamp(dot(v, n), 0.0, 1.0), fresnel = 0.0204 + 0.9796 * pow(1.0 - facing, 5.0);
-          vec3 reflected = reflect(-v, n); float bearing = atan(reflected.x, -reflected.z) / TAU + uHeading;
-          vec3 reflectedSky = air(bearing, clamp(sqrt(asin(clamp(abs(reflected.y) + 0.085, 0.0, 1.0)) / 1.5707963), 0.07, 0.99));
-          vec3 far_ = vec3(0.0); float look = atan(ray.x, -ray.z) / TAU + uHeading;
-          for (int i = -2; i <= 2; i++) far_ += air(look + float(i) * 0.02, 0.14) / 5.0;
+          vec3 reflected = reflect(-v, n); float bearing = atan(reflected.x, -reflected.z) / TAU;
+          float skyward = clamp(abs(reflected.y) + 0.085, 0.0, 1.0); vec3 reflectedSky = skyWeather(min(skyPhoto(bearing, skyward), 12.0), normalize(vec3(reflected.x, skyward, reflected.z)));
+          vec3 far_ = vec3(0.0); float look = atan(ray.x, -ray.z) / TAU;
+          for (int i = -2; i <= 2; i++) far_ += skyPhoto(look + float(i) * 0.02, 0.0308) / 5.0;
+          far_ = skyWeather(far_, normalize(vec3(ray.x, 0.0308 * length(ray.xz), ray.z)));
           // Rough distant waves spread reflections across a patch of sky;
           // there are no continuous mirror-bright rails out to the horizon.
           // Integrate the rough sky at grazing angles. Retain a reflection
@@ -208,7 +209,7 @@ export class Sea {
           // strip of the photographed panorama at the horizon. Tint the
           // integrated reflection towards the diffuse marine skylight;
           // retain the detailed sky only near the eye/in active surf.
-          vec3 marineSky = mix(vec3(0.075, 0.135, 0.19), far_, 0.34);
+          vec3 marineSky = mix(mix(vec3(0.075, 0.135, 0.19), uVeil.rgb * vec3(0.30, 0.36, 0.42), uVeil.a), far_, 0.34);
           reflectedSky = mix(reflectedSky, marineSky, mix(0.91, 0.44, surfRegion) * (1.0 - 0.22 * fine));
           // Absorption makes deep water slate blue; suspended coastal sand
           // scatters greener light on the bar, and the shallow wash is tinted
@@ -222,12 +223,13 @@ export class Sea {
             float reef = smoothstep(0.60, 0.80, texture2D(uNoise, p / 63.0).g) * smoothstep(0.6, 1.8, depth) * (1.0 - smoothstep(4.5, 7.0, depth));
             body *= 1.0 - reef * 0.36;
           }
+          body *= 1.0 - 0.35 * uVeil.a;
           vec3 halfVector = normalize(v + uSun);
           float sun = max(dot(n, halfVector), 0.0);
           float sheen = pow(sun, mix(230.0, 80.0, 1.0 - fine)) * mix(0.07, 1.35, fine) + pow(sun, 55.0) * 0.05;
           float reflectance = fresnel * mix(0.72, 0.92, surfRegion);
           sheen *= mix(0.12 + 0.15 * fine, 0.69, surfRegion);
-          vec3 c = mix(body, reflectedSky * 0.90, reflectance) + uSunColor * sheen;
+          vec3 c = mix(body, reflectedSky * 0.90, reflectance) + uSunColor * sheen * uLook.z;
           float offshoreTexture = 0.90 + 0.20 * group.r + 0.08 * local.g + 0.055 * capA.x * fine;
           c *= mix(offshoreTexture, 1.0, surfRegion);
           c += vec3(0.014, 0.049, 0.039) * pow(max(w1, 0.0), 3.0) * surfRegion * set * waveDetail * smoothstep(0.3,0.8,local.b);

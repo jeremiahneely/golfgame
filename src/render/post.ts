@@ -2,6 +2,7 @@ import {
   DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, RGBFormat, ShaderMaterial, UnsignedByteType, UnsignedInt101111Type, Vector2, Vector3, Vector4,
   WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Scene, type PixelFormat, type Texture, type TextureDataType, type WebGLRenderer,
 } from 'three';
+import type { Air } from './sun';
 import { GLARE, LIT, NIGHT_AIR, UNLIT, type NightLight } from './lamps';
 
 const VERTEX = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -27,7 +28,7 @@ export class Post {
   private readonly size = new Vector2(1, 1);
   private readonly occlude: ShaderMaterial; private readonly down: ShaderMaterial; private readonly up: ShaderMaterial; private readonly blur: ShaderMaterial; private readonly grade: ShaderMaterial; private readonly finish: ShaderMaterial;
 
-  constructor(private readonly renderer: WebGLRenderer, samples: number, occlusionSteps: number, compact = false) {
+  constructor(private readonly renderer: WebGLRenderer, samples: number, occlusionSteps: number, private readonly air: Air, compact = false) {
     // Half the bytes a pixel. Phones have little memory bandwidth, and a smoothed picture is read and written four times over.
     const colour = this.colour = compact ? { type: UnsignedInt101111Type, format: RGBFormat } : { type: HalfFloatType, format: RGBAFormat };
     this.scene = new WebGLRenderTarget(1, 1, { ...colour, samples, depthTexture: new DepthTexture(1, 1, FloatType) });
@@ -99,7 +100,7 @@ export class Post {
       }`, { uScene: { value: this.scene.texture }, uDepth: { value: depth }, uPixel: { value: new Vector2() }, uLens: { value: new Vector2(10, 0) }, uReversed: { value: 0 }, uAspect: { value: 1 }, uClip: { value: new Vector2() } });
 
     this.grade = pass(/* glsl */`
-      uniform sampler2D uScene, uGlow, uShade, uDepth, uBlur; uniform vec2 uShadePixel; uniform vec3 uSunAt, uSun; uniform mat4 uUnproject, uView; uniform float uAspect, uExposure, uReversed, uSoft, uGlowAmount, uShaded, uPainted, uNight;
+      uniform sampler2D uScene, uGlow, uShade, uDepth, uBlur; uniform vec2 uShadePixel; uniform vec3 uSunAt, uSun; uniform mat4 uUnproject, uView; uniform float uAspect, uExposure, uReversed, uSoft, uGlowAmount, uShaded, uPainted, uNight, uThick; uniform vec4 uAirIn, uLook;
       uniform sampler2D uLamps; uniform vec4 uLampArea;
       ${DISTANCE}
       // Film response after Troy Sobotka's AgX: bright colours ease toward white instead of clipping to a garish primary.
@@ -144,10 +145,12 @@ export class Post {
         vec3 ray = normalize(mat3(uView) * (far.xyz / far.w));
         float toSun = max(dot(ray, uSun), 0.0);
         vec3 air = mix(vec3(0.40, 0.50, 0.63), vec3(0.91, 0.83, 0.69), 0.56 * pow(toSun, 5.0));
+        // A low sun turns the haze gold, and in bad weather the air has the colour of the cloud.
+        air = mix(mix(air, mix(vec3(0.52, 0.48, 0.50), vec3(1.05, 0.72, 0.42), pow(toSun, 3.0)), uLook.y * 0.7), uAirIn.rgb, uAirIn.a);
         float optical = max(dist - 20.0, 0.0) * mix(1.0, 0.40, smoothstep(0.02, 0.30, ray.y));
         float surface = step(0.0000003, mix(1.0 - texture2D(uDepth, vUv).r, texture2D(uDepth, vUv).r, uReversed));
         // Mountains a course paints itself, from uPainted metres out, already carry their own air.
-        float haze = (1.0 - exp(-optical * 0.00031)) * surface * 0.87 * (1.0 - smoothstep(uPainted, uPainted * 2.2, dist));
+        float haze = (1.0 - exp(-optical * 0.00031 * uThick)) * surface * mix(0.87, 1.0, uAirIn.a) * (1.0 - smoothstep(uPainted, uPainted * 2.2, dist) * (1.0 - uAirIn.a));
         // Floodlit night: each point gets the light that reaches its spot on the ground.
         vec3 lamps = vec3(1.0);
         if (uNight > 0.5) {
@@ -167,7 +170,7 @@ export class Post {
         if (uSunAt.z > 0.0) { vec2 d = (vUv - uSunAt.xy) * vec2(uAspect, 1.0); c += vec3(1.0, 0.90, 0.77) * 0.058 * uSunAt.z * exp(-dot(d, d) * 2.4); }
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.23;
         gl_FragColor = vec4(clamp(film(c * uExposure), 0.0, 1.0), 1.0);
-      }`, { uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uPainted: { value: 1e9 }, uNight: { value: 0 }, uLamps: { value: null }, uLampArea: { value: new Vector4() }, uGlowAmount: { value: 0.05 } });
+      }`, { uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uPainted: { value: 1e9 }, uThick: air.thick, uAirIn: air.haze, uLook: air.look, uNight: { value: 0 }, uLamps: { value: null }, uLampArea: { value: new Vector4() }, uGlowAmount: { value: 0.05 } });
 
     this.finish = pass(/* glsl */`
       uniform sampler2D uFrom; uniform vec2 uPixel; uniform float uTime, uDouble;
@@ -235,7 +238,7 @@ export class Post {
     if (this.lens.y > 0) { const b = this.blur.uniforms; b.uLens.value.copy(this.lens); b.uReversed.value = reversed; b.uClip.value.set(e[10], e[14]); b.uAspect.value = this.size.x / this.size.y; this.draw(this.blur, this.soft); }
     const g = this.grade.uniforms; g.uReversed.value = reversed; g.uClip.value.set(e[10], e[14]); g.uUnproject.value.copy(camera.projectionMatrixInverse); g.uView.value.copy(camera.matrixWorld); g.uSun.value.copy(sun); g.uSoft.value = this.lens.y; g.uShaded.value = this.steps ? 1 : 0;
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = at.clone().sub(camera.position).normalize().dot(camera.getWorldDirection(SCRATCH2));
-    at.project(camera); g.uSunAt.value.set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5, this.lamps ? 0 : Math.max(0, facing)); g.uAspect.value = this.size.x / this.size.y;
+    at.project(camera); g.uSunAt.value.set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5, this.lamps ? 0 : Math.max(0, facing) * this.air.look.value.z ** 2); g.uAspect.value = this.size.x / this.size.y;
     g.uGlow.value = this.glow[0].texture; g.uShadePixel.value.set(1 / this.shade.width, 1 / this.shade.height);
     this.draw(this.grade, this.graded);
     this.finish.uniforms.uPixel.value.set(1 / this.size.x, 1 / this.size.y); this.finish.uniforms.uTime.value = (time * 60) % 97;

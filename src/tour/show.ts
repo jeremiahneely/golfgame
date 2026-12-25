@@ -1,11 +1,12 @@
 import { Golfer } from '../actors/golfer';
 import type { Course } from '../course/course';
+import { clockAt, type Weather } from '../course/weather';
 import type { Sound } from '../game/audio';
 import type { CameraRig } from '../game/camera';
 import type { Caddie, Spot } from '../game/caddie';
 import type { Options } from '../game/options';
 import { holesOf, type Round } from '../game/round';
-import { dealRound, nth, scoreName } from '../game/rules';
+import { dealPins, nth, scoreName } from '../game/rules';
 import type { Others } from '../people/others';
 import { lookFor } from '../people/look';
 import { BallSim } from '../physics/ball';
@@ -15,7 +16,7 @@ import type { View as WorldView } from '../render/view';
 import { Broadcast, leaderboard, score, type Lower } from './broadcast';
 import { CLASSIC, eventOf, type TourEvent } from './events';
 import { layOut, type Fan, type Ground } from './gallery';
-import { Field, conditions, newTour, placed, roundsOf, type Row, type Tour, type TourHole } from './tournament';
+import { Field, groundFor, newTour, pinsOn, placed, roundsOf, type Row, type Tour, type TourHole, dayOf } from './tournament';
 
 /** What the cameras need to know about the shot being played. */
 export interface Shot { ball: V3; from: V3; landing: Spot; putting: boolean; time: number; resting: boolean; moving: boolean }
@@ -40,7 +41,7 @@ export class Show {
   private eye: { a: Eye | null; b: Eye | null; tower: boolean; cut: boolean; low: Eye | null } | null = null; private cheer: { from: number; until: number; at: Eye; look: Eye } | null = null;
   private now = 0; private warned = false; private bumped = -9;
 
-  constructor(readonly tour: Tour, private readonly course: Course, private readonly view: WorldView, private readonly others: Others, private readonly sound: Sound, private readonly rig: CameraRig, private readonly caddie: () => Caddie, private readonly options: Options, open: () => void) {
+  constructor(readonly tour: Tour, private readonly course: Course, private readonly view: WorldView, private readonly others: Others, private readonly sound: Sound, private readonly rig: CameraRig, private readonly caddie: () => Caddie, private readonly options: Options, private readonly weather: () => Weather, open: () => void) {
     this.event = eventOf(tour.course); this.holes = tourHoles(course.holes, tour.tee); this.field = new Field(this.event, this.holes, tour); this.air = new Broadcast(this.event, this.me, this.holes.length, open); view.tracer.colour = this.options.tv === 'off' ? null : this.event.mark;
     // A canvas does not wait for its lettering, so the boards are written again once it is here.
     if (this.event.classic) void Promise.all(['700', 'italic 700'].map((f) => document.fonts.load(`${f} 40px ${CLASSIC}`))).then(() => { if (this.ground) this.post(); }, () => undefined);
@@ -48,8 +49,9 @@ export class Show {
   get me(): string { return this.options.name || 'You'; }
   /** Today's round, drawn the first time it is asked for. */
   get round(): Round {
-    const t = this.tour; if (t.round) return t.round; const day = conditions(this.event, t.day), n = holesOf(this.course.holes, 'all').length;
-    return t.round = { player: t.player, part: 'all', tee: t.tee, day, scores: [], ...dealRound(day, n, this.course.data, rng(t.seed + t.day * 101 + 7)) };
+    const t = this.tour; if (t.round) return t.round; const level = pinsOn(this.event, t.day);
+    // Every hole draws once for the whole tournament, so its pin is never in the same place on two days.
+    return t.round = { player: t.player, part: 'all', tee: t.tee, scores: [], level, ground: groundFor(this.event), day: dayOf(t, t.day, this.field.tee, this.course.holes.length), pins: dealPins(holesOf(this.course.holes, 'all'), level, rng(t.seed + 3)) };
   }
   get last(): boolean { return this.course.hole === this.course.holes[this.course.holes.length - 1]; }
   /** "Round 2 of 4", or what stands in for it. Nothing when there is only the one. */
@@ -175,7 +177,7 @@ export class Show {
   /** The ball the cameras are on, when it is not the player's. */
   get staged(): V3 | null { return this.stage; }
 
-  private get facts(): { over: string; title: string; facts: string[] } { const h = this.course.hole, wind = Math.round(this.round.mph); return { over: this.heading, title: h.name ? `${nth(h.number)}, ${h.name}` : `${nth(h.number)} hole`, facts: [`Par ${h.par}`, `${this.holes[this.course.holes.indexOf(h)].yards} yards`, wind ? `Wind ${wind} mph` : 'No wind'] }; }
+  private get facts(): { over: string; title: string; facts: string[] } { const h = this.course.hole, wind = Math.round(this.weather().mph); return { over: this.heading, title: h.name ? `${nth(h.number)}, ${h.name}` : `${nth(h.number)} hole`, facts: [`Par ${h.par}`, `${this.holes[this.course.holes.indexOf(h)].yards} yards`, wind ? `Wind ${wind} mph` : 'No wind'] }; }
   /** From above the tee to the green along the line of the hole. */
   private flyover(from: V3): Scene {
     const c = this.course, h = c.hole, total = h.total, begin = Math.max(0, h.progress(from) - 6), end = Math.max(begin + 20, total - 62), y0 = from.y + 10, y1 = c.height(h.centre.x, h.centre.z) + 15, smooth = (s: number) => { let x = 0, z = 0; for (let i = -3; i <= 3; i++) { const p = h.point(Math.max(0, Math.min(total, s + i * 11))); x += p.x / 7; z += p.z / 7; } return { x, z }; };
@@ -228,6 +230,8 @@ export class Show {
   /** How many rounds there are to play in this one. */
   get rounds(): number { return roundsOf(this.event, this.tour.format); }
   /** Where a putt or a chip would be from: exported for the pause screen's line about today. */
+  /** When the player goes off today, on the course's own clocks. */
+  get teeTime(): string { return clockAt(this.course.data.id, this.round.day.start); }
   get summary(): string { const me = this.place; return `${this.title && `${this.title}. `}${me.place === 1 ? (me.tied ? 'You share the lead' : 'You lead') : `You are ${me.tied ? 'tied for ' : ''}${nth(me.place)}`} on ${me.total ? score(me.total) : 'level par'}.`; }
 }
 const PERFECT = { power: 0, face: 0, path: 0, strike: 1 };

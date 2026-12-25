@@ -184,8 +184,6 @@ export interface CourseData {
   look?: Look;
   /** Floodlight poles: x, z, height of the lamps, and the x and z they are aimed at. Lit when `look.night`. */
   lights?: [number, number, number, number, number][];
-  /** Compass bearing the wind usually blows from. */
-  windFrom?: number;
   /** Green speed on an ordinary day, in feet on the stimpmeter. */
   stimp?: number;
   /** x, z, height, crown radius, which list in `species`. */
@@ -207,5 +205,9 @@ export function parseCourse(data: CourseData, bin: ArrayBuffer): CourseAsset {
 
 export interface Pin { id: string; name: string; x: number; z: number; note: string;
   /** A cup with no flagstick in it. */
-  bare?: boolean }
+  bare?: boolean;
+  /** Which third of the green it is in, from the front, for the colour of its flag. */
+  third?: 0 | 1 | 2;
+  /** How hard it is to get close to, for ranking a green's pins against each other. */
+  hard?: number }
 export interface Tee { id: string; name: string; x: number; z: number }

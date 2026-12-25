@@ -88,15 +88,27 @@ export class Sound {
     s.connect(g); out.connect(side).connect(this.master); s.start(c.currentTime + delay);
   }
 
-  ambience(mph: number, time: number, dt: number, shore = 0): void {
+  ambience(mph: number, time: number, dt: number, shore = 0, rain = 0): void {
     const c = this.ctx; if (!c || !this.wind) return;
     const gust = 0.75 + 0.25 * Math.sin(time * 0.37) * Math.sin(time * 0.19 + 1);
     this.wind.gain.setTargetAtTime((0.05 + Math.min(20, mph) * 0.017) * gust, c.currentTime, 0.5);
     this.surf?.gain.setTargetAtTime(0.30 * shore, c.currentTime, 1.2);
-    // Birds keep their heads down in the wind.
-    this.nextBird -= dt; this.nextDove -= dt;
+    if (rain && !this.rain) this.rain = this.shower(c); this.rain?.gain.setTargetAtTime(rain * (0.9 + 0.1 * gust), c.currentTime, 0.4);
+    // Birds keep their heads down in the wind, and out of the rain.
+    this.nextBird -= dt * (1 - 0.85 * Math.min(1, rain * 4)); this.nextDove -= dt * (1 - rain);
     if (this.nextBird < 0) { this.nextBird = 4 + Math.random() * 11 + mph * 0.3; this.play('bird', { gain: 0.05 + Math.random() * 0.13, rate: 0.96 + Math.random() * 0.08, pan: Math.random() * 1.6 - 0.8 }); }
     if (this.nextDove < 0) { this.nextDove = 22 + Math.random() * 40; this.play('bird', { gain: 0.07 + Math.random() * 0.07, pan: Math.random() * 1.4 - 0.7 }); }
+  }
+
+  /** Falling rain, made on the spot the first time it is needed: a soft hiss, with single drops landing close by. */
+  private rain: GainNode | null = null;
+  private shower(c: AudioContext): GainNode {
+    const rate = c.sampleRate, n = rate * 5, b = c.createBuffer(2, n, rate), out = c.createGain();
+    for (let side = 0; side < 2; side++) {
+      const d = b.getChannelData(side); let low = 0; for (let i = 0; i < n; i++) { const v = Math.random() * 2 - 1; low += (v - low) * 0.35; d[i] = low * 0.16; }
+      for (let k = 0; k < 900; k++) { const at = (Math.random() * n) | 0, loud = 0.05 + 0.3 * Math.random() ** 4, pitch = 900 + 2600 * Math.random(), long = (rate * (0.004 + 0.012 * Math.random())) | 0; for (let i = 0; i < long; i++) d[(at + i) % n] += loud * Math.sin((2 * Math.PI * pitch * i) / rate) * Math.exp((-5 * i) / long); }
+    }
+    const from = c.createBufferSource(), cut = c.createBiquadFilter(); cut.type = 'highpass'; cut.frequency.value = 350; from.buffer = b; from.loop = true; out.gain.value = 0; from.connect(cut).connect(out).connect(this.master); from.start(); return out;
   }
 
   /** `flush` is how cleanly the ball was struck, 0 to 1. */

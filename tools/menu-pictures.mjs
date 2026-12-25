@@ -23,6 +23,8 @@ const GOLFER_TALL = { at: [-0.55, 0.75, -6], look: [-2.8, -1.2, 30], fov: 46, sw
 async function shoot(s) {
   const { view: v, course: c, game: g } = window.golf;
   c.play(s.hole); v.movePin();
+  // Every course is pictured on the same fair afternoon, with the balloons up where they fly.
+  v.weather({ id: 'cloudy', hour: v.balloons ? 9.7 : 14.7, mph: 5, from: 0, windX: 2, windZ: 1, f: 70, much: 1 }, true);
   const h = c.hole, tee = h.tees[0], turn = (c.data.heading * Math.PI) / 180, sin = Math.sin(turn), cos = Math.cos(turn), from = s.spot ? { x: s.spot[0] * cos - s.spot[1] * sin, z: -(s.spot[0] * sin + s.spot[1] * cos) } : s.swing || s.tee ? tee : h.centre, before = h.line[h.line.length - 2];
   const a = s.spot ? Math.atan2(h.centre.x - from.x, from.z - h.centre.z) : s.swing || s.tee ? h.heading(tee) : Math.atan2(h.centre.x - before.x, before.z - h.centre.z), fx = Math.sin(a), fz = -Math.cos(a), y = c.height(from.x, from.z);
   const place = ([r, u, f]) => [from.x + fx * f - fz * r, y + u, from.z + fz * f + fx * r];

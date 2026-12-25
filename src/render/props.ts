@@ -87,11 +87,13 @@ export class BallView {
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     this.shadow = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: new CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
     this.shadow.rotation.order = 'YXZ'; this.shadow.renderOrder = 1;
-    this.mesh.layers.set(1); this.shadow.layers.set(1);
+    this.mesh.userData.dry = true; this.mesh.layers.set(1); this.shadow.layers.set(1);
     // After dark a ball keeps a little light of its own, to be followed by.
     if (course.data.look?.night) (this.mesh.material as MeshStandardMaterial).emissive.setScalar(0.3);
     this.group.add(this.mesh, this.shadow);
   }
+  /** In snow one plays an orange ball, to find it again. */
+  seen(snow: boolean): void { (this.mesh.material as MeshStandardMaterial).color.set(snow ? 0xff6a1a : 0xf4f4f0); }
   update(pos: { x: number; y: number; z: number }, vel: { x: number; z: number }, dt: number, camera: Vector3, fov: number, viewHeight: number): void {
     const m = this.mesh;
     m.position.set(pos.x, pos.y, pos.z);

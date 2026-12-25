@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Caddie } from '../src/game/caddie';
-import { expectedStrokes, rollWind, scoreName } from '../src/game/rules';
+import { expectedStrokes, scoreName } from '../src/game/rules';
 import { CLUBS, PUTTER, SHOT_TYPES, judgeLie, typeBy } from '../src/physics/shot';
-import { YARD, airDensity, rng, type Conditions } from '../src/physics/types';
+import { YARD, airDensity, type Conditions } from '../src/physics/types';
 import { loadCourse } from './helpers';
 
 const course = loadCourse(); course.play(6);
@@ -66,9 +66,5 @@ describe('rules', () => {
   it('expects more strokes from further away and from worse lies', () => {
     expect(expectedStrokes('green', 1)).toBeLessThan(expectedStrokes('green', 10));
     expect(expectedStrokes('fairway', 90)).toBeLessThan(expectedStrokes('rough', 90));
-  });
-  it('keeps wind within the preset', () => {
-    const r = rng(3);
-    for (let i = 0; i < 50; i++) { const w = rollWind('windy', 266, r); expect(w.mph).toBeGreaterThanOrEqual(14); expect(Math.hypot(w.windX, w.windZ) / 0.44704).toBeCloseTo(w.mph, 5); }
   });
 });

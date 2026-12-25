@@ -19,7 +19,7 @@ const AIR = new Color(0x8fa0b8);
 
 /** Downtown, moved into another course's frame. `twist` is how far that frame's axes are turned from Blackjack Ridge's. */
 export function skyline(place: (x: number, z: number) => [number, number], twist: number, street: number): Object3D {
-  const mesh = new InstancedMesh(new BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new MeshStandardMaterial({ roughness: 0.8, fog: false }), TULSA.length);
+  const mesh = new InstancedMesh(new BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new MeshStandardMaterial({ roughness: 0.8, fog: false }), TULSA.length); (mesh.material as MeshStandardMaterial).userData.far = true;
   const m = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), c = new Color();
   TULSA.forEach(([bx, bz, height, a, b, turn, colour], i) => {
     const [x, z] = place(bx, bz);

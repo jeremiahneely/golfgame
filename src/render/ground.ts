@@ -503,6 +503,10 @@ if (uGrid > 0.0 && fa.r > -1.4) {
   c = mix(c, vec3(0.85, 0.95, 0.9), line * 0.17 * uGrid * smoothstep(40.0, 20.0, dist));
 }
 diffuseColor.rgb = c;
+#ifdef ACTOR_SHADOWS
+// The crew clears the greens, and the tees and paths roughly.
+swept = max(turf.green * 0.86, max(turf.tee, turf.path) * 0.68); turfHere = 0.85 * (1.0 - max(max(bare, turf.sand), turf.duff));
+#endif
 gNormal = vec3(0.0);
 // Healthy mown leaves have a soft grazing sheen. Dry rough and raked sand
 // remain matte; only submerged or damp marine sand is appreciably glossy.
