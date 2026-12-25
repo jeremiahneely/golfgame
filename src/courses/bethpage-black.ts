@@ -1,10 +1,10 @@
-import { BoxGeometry, CanvasTexture, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, type Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, type Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace } from 'three';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 import { GLASS, Kit } from './kit';
 import { along, ball, inset, oblong, PAVING, prism, ring, type Spot, table, TRIM, windows } from './plan';
 
-const RED = 0x8c4a38, SHAKE = 0x8d7656, MEMBRANE = 0x3f4247, IRON = 0x17181a, CANVAS = 0x1f4f3c, HEDGE = 0x24441d, STONE = 0xb9b2a4, ASPHALT = 0x8f8f8c;
+const RED = 0x7f4d3e, SHAKE = 0x8d7656, MEMBRANE = 0x3f4247, IRON = 0x17181a, CANVAS = 0x1f4f3c, HEDGE = 0x24441d, STONE = 0xb9b2a4, ASPHALT = 0x8f8f8c;
 
 /** Metres east and south of UTM 18N (628600, 4513200), as in tools/courses/bethpage-black.py, in the course's frame, which faces north-east. */
 const C = Math.SQRT1_2, place = (x: number, y: number): [number, number] => [(x - 2500 + y - 1250) * C, (y - 1250 - x + 2500) * C];
@@ -148,8 +148,21 @@ function range(kit: Kit, course: Course): void {
   for (let i = 0; i <= 8; i++) { const u = -11.4 + i * 2.85; kit.pole(u, 1.9, 0, 2.5, 0.05, 0xd8d6cf, 8).pole(u, -1.9, 0, 3.25, 0.05, 0xd8d6cf, 8); if (i < 8) kit.box(u + 0.65, u + 2.2, 0.02, 0.06, -0.3, 1.5, 0x2f6b3c); }
 }
 
+/** Brick laid over the lie of the land, in strips `wide` across along a line of photograph points. */
+function walk(kit: Kit, course: Course, line: Spot[], wide: number): void {
+  const pos: number[] = [], uv: number[] = [], up = (x: number, z: number) => course.height(x, z) + 0.035; let run = 0; kit.at(0, 0, 0, 0);
+  for (let i = 0; i + 1 < line.length; i++) {
+    const a = place(...line[i]), b = place(...line[i + 1]), l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, n = Math.ceil(l), m = Math.max(2, Math.ceil(wide / 1.2));
+    const at = (s: number, t: number) => [a[0] + ux * l * s - uz * wide * (t - 0.5), a[1] + uz * l * s + ux * wide * (t - 0.5)];
+    for (let j = 0; j < n; j++) for (let k = 0; k < m; k++) for (const [s, t] of [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]]) { const [x, z] = at((j + s) / n, (k + t) / m); pos.push(x, up(x, z), z); uv.push((run + ((j + s) / n) * l) / 2, ((k + t) / m) * wide / 2); }
+    run += l;
+  }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.computeVertexNormals(); kit.add(g, 0x9a6550, 'brick');
+}
+
 /** The black railing along the back of the 1st tee, with the warning everybody comes to be photographed beside. */
 function railing(kit: Kit, course: Course, group: Group): void {
+  walk(kit, course, [[1865, 1832], [1889, 1854]], 8.4);
   const posts: Spot[] = [[1857, 1822.5], [1866, 1829.8], [1875, 1837.4], [1888.5, 1849]].map(([x, y]) => place(x, y));
   for (let i = 0; i < 3; i++) {
     const [a, b] = [posts[i], posts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 1.8), turn = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
@@ -160,8 +173,8 @@ function railing(kit: Kit, course: Course, group: Group): void {
     }
   }
   const [x, z] = place(1870.2, 1833.35), a = posts[1], b = posts[2], turn = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
-  kit.at(x, course.height(x, z) + 0.2, z, turn).box(-0.62, 0.62, 0, 0.86, 0.03, 0.055, IRON);
-  const face = new Mesh(new PlaneGeometry(1.2, 0.82), new MeshStandardMaterial({ map: warning(), roughness: 0.55 })); face.applyMatrix4(kit.spot); face.translateY(0.43); face.translateZ(0.058); group.add(face);
+  kit.at(x, course.height(x, z) + 0.08, z, turn).box(-0.605, 0.605, 0.04, 0.82, 0.025, 0.05, 0xdadad6);
+  const face = new Mesh(new PlaneGeometry(1.2, 0.774), new MeshStandardMaterial({ map: warning(), roughness: 0.55 })); face.applyMatrix4(kit.spot); face.translateY(0.43); face.translateZ(0.058); group.add(face);
   // Benches on the brick, where the first groups wait for their time.
   for (const [u, v] of [[1877, 1841.5], [1881.5, 1845.3]]) { const [bx, bz] = place(u, v); kit.at(bx, course.height(bx, bz), bz, turn); for (const h of [-0.18, 0, 0.18]) kit.add(new BoxGeometry(1.7, 0.035, 0.13).translate(0, 0.45, h), 0x6f4b2c); for (const h of [0.62, 0.79]) kit.box(-0.85, 0.85, h - 0.06, h + 0.06, 0.26, 0.295, 0x6f4b2c); for (const s of [-0.7, 0.7]) kit.box(s - 0.03, s + 0.03, 0, 0.44, -0.22, 0.24, IRON).box(s - 0.03, s + 0.03, 0.4, 0.86, 0.23, 0.265, IRON); }
   // The starter's lectern and a shrub or two at the end of the rail.
@@ -169,10 +182,11 @@ function railing(kit: Kit, course: Course, group: Group): void {
   const bush = new SphereGeometry(0.7, 12, 8); bush.scale(1.2, 0.9, 1); const [sx, sz] = place(1855.8, 1821.4); kit.at(sx, course.height(sx, sz) + 0.4, sz, 0).add(bush, HEDGE);
 }
 function warning(): CanvasTexture {
-  const c = document.createElement('canvas'); c.width = 1200; c.height = 820; const g = c.getContext('2d')!;
-  g.fillStyle = '#f7f6f1'; g.fillRect(0, 0, 1200, 820); g.strokeStyle = '#141414'; g.lineWidth = 14; g.strokeRect(26, 26, 1148, 768); g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = '#c3202a'; g.font = '700 150px Georgia, "Times New Roman", serif'; g.fillText('-WARNING-', 600, 140);
-  g.fillStyle = '#141414'; g.font = '700 82px Georgia, "Times New Roman", serif';
-  ['The Black Course Is An', 'Extremely Difficult', 'Course Which We', 'Recommend Only For', 'Highly Skilled Golfers'].forEach((t, i) => g.fillText(t, 600, 285 + i * 107, 1080));
+  const c = document.createElement('canvas'); c.width = 1240; c.height = 800; const g = c.getContext('2d')!;
+  g.fillStyle = '#f2f2ef'; g.fillRect(0, 0, 1240, 800); g.strokeStyle = '#1b1b1d'; g.lineWidth = 9; g.strokeRect(26, 26, 1188, 748); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#d0353b'; g.font = '700 150px Arial, Helvetica, sans-serif'; g.fillText('-WARNING-', 620, 145);
+  g.fillStyle = '#1b1b1d'; g.font = '400 92px Arial, Helvetica, sans-serif';
+  ['The Black Course Is An', 'Extremely Difficult Course', 'Which We Recommend Only', 'For Highly Skilled Golfers'].forEach((t, i) => g.fillText(t, 620, 300 + i * 124, 1120));
+  for (const [x, y] of [[90, 52], [1150, 52], [90, 748], [1150, 748]]) { g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }

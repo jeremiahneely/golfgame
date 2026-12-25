@@ -102,21 +102,28 @@ def native():
     a = nd.gaussian_filter(photo().astype(np.float32), (1.6, 1.6, 0)); s = a[..., :3].sum(2) + 1
     tan = np.clip(((a[..., 0] - a[..., 1]) / s + .012) / .05, 0, 1); dark = nd.gaussian_filter(light(), 2) < 78
     woods = nd.binary_dilation(nd.binary_opening(dark, iterations=4), iterations=4)
+    # The brick terraces, walks and car courts of the clubhouse are just as tan.
+    tan[(1795 - 50) * 2:(2060 - 50) * 2, (1735 - 1450) * 2:(1905 - 1450) * 2] = 0
     return tan[::2, ::2], woods[::2, ::2]
 
 
 def noise(s, seed): n = nd.gaussian_filter(np.random.default_rng(seed).standard_normal(SHAPE), s); return n / n.std()
 
 
+def near_far(m): return nd.distance_transform_edt(~m)
+
+
 def plant(turf_, built, hard, edge):
     """Height of the native grass in metres on BOX's cells, 0 where mown. It is knee high over the tan ground, and stands tall and russet
     on the shoulders and islands of the bunkers, which is the mark of the course."""
-    def near(m, d): return nd.distance_transform_edt(~m) <= d
+    def near(m, d): return near_far(m) <= d
     tan, woods = native(); s = [q for q in sand()]; pits = burn(s, 1); far = nd.distance_transform_edt(~pits); inside = burn([to_photo(edge)], 1)
-    knee = np.clip(.40 + .10 * noise(8, 18) + .07 * noise(2.2, 19), .22, .66) * nd.gaussian_filter(np.clip(tan * 1.5 - .25, 0, 1), .8)
+    knee = np.clip(.40 + .10 * noise(8, 18) + .07 * noise(2.2, 19), .22, .66) * nd.gaussian_filter(np.clip(tan * 1.8 - .16, 0, 1), .8)
     # Bluestem: thick within some four metres of sand where the photograph shows dry grass, everywhere on the islands.
+    closed = nd.binary_closing(np.pad(pits, 12), nd.generate_binary_structure(2, 1), iterations=7)[12:-12, 12:-12] & ~pits & ~near(turf_, 3)
     ringed = burn([shapely.Polygon(q.exterior) for q in s], 1) & ~pits
-    lip = np.clip(1.25 - far / 5, 0, 1) * np.clip(tan * 1.8 - .1, 0, 1) * (noise(3, 20) > -.55); tall = np.where(ringed, .95, lip * .92)
+    # Most lips carry it in clumps even where the photograph, taken early in the season, still shows them green.
+    lip = np.clip(1.25 - far / 5.5, 0, 1) * np.where(noise(3, 20) > .55 - 1.6 * tan, 1, 0) * np.clip(near_far(turf_) / 5 - .7, 0, 1); tall = np.where(ringed | closed, .95, lip * .92)
     grass = np.maximum(knee, tall * (1 + .10 * noise(2, 21)))
     mown = near(turf_, 2.2) | near(built, 6) | near(hard, .8) | pits | (woods & ~ringed) | ~inside
     return nd.gaussian_filter(np.where(mown, 0, grass), .55).astype(np.float32), []

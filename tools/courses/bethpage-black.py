@@ -75,7 +75,7 @@ def species(x, z, height, radius, solid):
     if solid > .78 and height > 5: return 2 if height > 13 else 3
     return 0 if height > 14 else 1
 
-RANGE = [(1797, 2006), (1822, 1998), (1862, 2030), (1905, 2040), (1955, 2046), (1965, 2075), (1964, 2110), (1955, 2150), (1932, 2188), (1905, 2182), (1880, 2160), (1862, 2130), (1845, 2088), (1810, 2062), (1787, 2043)]
+RANGE = [(1797, 2006), (1822, 1998), (1862, 2030), (1905, 2040), (1955, 2046), (1965, 2075), (1966, 2112), (1960, 2156), (1938, 2192), (1908, 2186), (1880, 2160), (1862, 2130), (1845, 2088), (1810, 2062), (1787, 2043)]
 COURSE = dict(
     name='Bethpage Black', place='Farmingdale, New York',
     blurb='A public course with a warning at the first tee: huge bunkers, high greens and tall fescue through the oak woods of Long Island.',
@@ -84,11 +84,14 @@ COURSE = dict(
     dem=['1m/Projects/NY_LongIsland_A24/TIFF/USGS_1M_18_x62y452_NY_LongIsland_A24', '1m/Projects/NY_LongIsland_A24/TIFF/USGS_1M_18_x63y452_NY_LongIsland_A24'],
     ept=[survey.LIDAR], lots=True, min_tree=3, max_tree=36, lone_echoes=1.5, level_tees=True, tee_slide=0, clear_paths=True, detail=60,
     species=[['hardwood-a', 'hardwood-b'], ['elm-a', 'elm-b', 'hardwood-b'], ['pine-a'], ['pine-b']], treeSets=['trees', 'trees-georgia'],
-    look=dict(region='woods', fescue=True, forest=True, sand='#efe9dc', flag='#f4f4ee', checks=True, native=False, reeds=True, birds=True, farTrees=['hardwood-a', 'elm-a', 'hardwood-b'], stars=5),
+    look=dict(region='woods', fescue=True, forest=True, plants='bluestem', leaf=[.74, .8, .7], sand='#efe9dc', flag='#f4f4ee', checks=True, native=False, reeds=True, birds=True, farTrees=['hardwood-a', 'elm-a', 'hardwood-b'], stars=5),
     teeNames=['Blue', 'White', 'Red'], stimp=12, windFrom=225,
-    paint={at(1815, 1892): dict(hidden=True, kind='clubhouse')},
+    paint={at(1815, 1892): dict(hidden=True, kind='clubhouse'), **{at(*p): dict(kind='shed', wall='#5f4836', roofColour='#85755e', trim='#3c2d21') for p in ((2837, 801), (2713, 739), (2683, 979), (1788, 2012), (1837, 1950))}},
+    # The asphalt of the car court and the brick between the putting green and the 1st tee.
+    paths=[dict(line=[at(1807.6 + 12.4 * math.cos(a / 16 * math.pi), 1926 + 12.4 * math.sin(a / 16 * math.pi)) for a in range(33)], width=12.3), dict(line=[at(1866, 1833), at(1888, 1853)], width=8)],
+    felled=[(-78, 86.5), (347.5, -618)],
     drop=dict(green=[at(1886, 2095)]),
     add=dict(tee=[[at(*p) for p in o] for o in [*PADS, pad(1801, 2023, 46, 5, -45)]], bunker=[[at(*p) for p in survey.keyhole(q)] for q in survey.sand()], fairway=[[at(*p) for p in RANGE]], green=[[at(*p) for p in CHIPPING]]),
-    practice=dict(range=dict(tee=at(1801, 2023), toward=at(1930, 2152), width=40, flags=[(60, -8), (95, 10), (130, -9), (165, 6)]), putting=[at(1862, 1864), at(1904, 1913)], chipping=[at(1757, 1915)]),
+    practice=dict(range=dict(tee=at(1801, 2023), toward=at(1932, 2154), width=40, flags=[(60, -8), (95, 10), (130, -9), (165, 6)]), putting=[at(1862, 1864), at(1904, 1913)], chipping=[at(1757, 1915)]),
     credits='Elevation and trees: USGS 3DEP lidar (2024, 2014). Sand and native grass: USDA NAIP photograph. Course outlines, paths and buildings: © OpenStreetMap contributors, Overture Maps Foundation. Horizon: Terrain Tiles, AWS.',
 )

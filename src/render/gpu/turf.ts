@@ -6,7 +6,7 @@ export const MARKS = { near: 11, far: 72 };
 
 /**
  * What grows and lies at a spot, from the course's own maps. Written once in WGSL because the ground, the blades that stand on it and the
- * compute pass that plants them all have to agree. `flags` holds links, fescue, forest and rocky shore.
+ * compute pass that plants them all have to agree. `flags` holds links, fescue, forest and rocky shore. A forest a little over 1 has stripes, paved paths and bluestem.
  */
 export const TURF: Node = wgsl(/* wgsl */`
 struct Turf { color: vec3f, nap: vec2f, green: f32, fair: f32, trim: f32, sand: f32, dry: f32, duff: f32, tee: f32, waste: f32, path: f32, tarmac: f32, prairie: f32, rock: f32, deep: f32, bald: f32 };
@@ -40,6 +40,7 @@ fn wearAt(t: texture_2d<f32>, s: sampler, p: vec2f, octave: i32, foot: f32) -> v
   if (octave == 0) { return textureSampleLevel(t, s, turned(p, 0.28, 0.96) / 37.3 + vec2f(0.55, 0.08), levelOf(t, foot / 37.3)); }
   return textureSampleLevel(t, s, turned(p, -0.52, 0.85) / 5.87 + vec2f(0.23, 0.91), levelOf(t, foot / 5.87));
 }
+fn parkOf(flags: vec4f) -> f32 { return step(1.1, flags.z) * step(flags.z, 1.5); }
 /** Drifts of straw, rust and olive, greener where the grass is lush. */
 fn prairieColor(deep: f32, n1: vec4f, n2: vec4f, n3: vec4f, flags: vec4f) -> vec3f {
   let links = flags.x; let fescue = flags.y; let dune = links * fescue;
@@ -49,6 +50,8 @@ fn prairieColor(deep: f32, n1: vec4f, n2: vec4f, n3: vec4f, flags: vec4f) -> vec
   c = mix(c, mix(lin(118., 120., 66.), lin(188., 170., 118.), smoothstep(0.3, 0.7, n1.r * 0.3 + n2.b * 0.7)), links * 0.8);
   c = mix(c, lin(66., 74., 38.), links * 0.8 * smoothstep(0.72, 1.0, deep));
   c = mix(c, mix(mix(lin(138., 126., 74.), lin(206., 180., 116.), smoothstep(0.3, 0.7, n1.r * 0.3 + n2.b * 0.7)), lin(166., 124., 78.), smoothstep(0.55, 0.78, n2.r * 0.6 + n1.a * 0.4) * 0.5), fescue);
+  c = mix(c, c * vec3f(0.86, 0.77, 0.72), parkOf(flags));  // browner than gold
+  c = mix(c, mix(lin(130., 76., 48.), lin(184., 122., 76.), smoothstep(0.3, 0.7, n2.b * 0.5 + n3.g * 0.5)), parkOf(flags) * smoothstep(0.62, 0.86, deep) * 0.85);
   c = mix(c, lin(158., 108., 72.), dune * 0.5 * smoothstep(0.46, 0.7, n1.g * 0.45 + n2.a * 0.55));
   c = mix(c, mix(lin(112., 122., 80.), lin(186., 180., 134.), smoothstep(0.3, 0.7, n1.r * 0.3 + n2.b * 0.7)), dune * smoothstep(0.36, 0.58, deep) * 0.8);
   c = mix(c, mix(lin(40., 54., 28.), lin(66., 80., 42.), n2.g), dune * smoothstep(0.82, 1.02, deep));
@@ -77,7 +80,7 @@ fn wornTurf(c0: vec3f, green: f32, tee: f32, worn: f32, path: f32, m1: vec4f, m2
 /** \`a\` holds signed distances to green, fairway, sand and water. \`b\` and \`g\` are the two layers of cover. The last number of mownTint is how worn the course is, from 0 to 1. */
 fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4f, wide: vec4f, near: vec4f, flags: vec4f, mownTint: vec4f, roughTint: vec4f) -> Turf {
   let links = flags.x; let fescue = flags.y; let shore = flags.w; let dune = links * fescue; let worn = mownTint.w; let soft = worn * worn; let hill = step(1.5, flags.z);  // hill: sandhills of longleaf and wiregrass
-  let striped = (1.0 - links) * (1.0 - fescue) * (1.0 - 0.75 * hill) * (1.0 - smoothstep(0.13, 0.24, worn));  // only courses above four stars are striped
+  let striped = (1.0 - links) * (1.0 - fescue * (1.0 - parkOf(flags))) * (1.0 - 0.75 * hill) * (1.0 - smoothstep(0.13, 0.24, worn));  // only courses above four stars are striped
   let wob = (n3.r - 0.5) * 0.35; var t: Turf;
   // Tired mowers and fewer of them: one cut runs into the next, and edges wander.
   t.green = smoothstep(-0.04 - 0.3 * soft, 0.04 + 0.3 * soft, a.r + wob * (0.2 + worn));

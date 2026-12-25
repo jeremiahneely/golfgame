@@ -74,8 +74,8 @@ export interface PathData { line: Point[]; width: number; kind: 'cart' | 'dirt' 
 export interface Look {
   /** True where the course is played after dark under its own floodlights, `CourseData.lights`. */
   night?: boolean;
-  /** What grows in the sand: the high desert's brush when left out. `wiregrass` is the Carolina sandhills: pale sand, wiregrass and pine straw between dry-edged fairways. */
-  plants?: 'sonoran' | 'wiregrass';
+  /** What grows in the sand: the high desert's brush when left out. `bluestem` is a parkland course kept in stripes, whose fescue turns to russet bluestem where it is tallest. `wiregrass` is the Carolina sandhills: pale sand, wiregrass and pine straw between dry-edged fairways. */
+  plants?: 'sonoran' | 'wiregrass' | 'bluestem';
   /** `links` and `dunes` both roll like a links; `dunes` has American coastal dunes, marram and forest in place of Fife. */
   region?: 'desert' | 'woods' | 'prairie' | 'links' | 'dunes';
   /** Where the water's edge runs on an open beach, as x and z of two points with the sea on the left going from one to the other: rows of breakers roll in to it. */
