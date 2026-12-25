@@ -94,4 +94,25 @@ describe('Kawana – Fuji Course',()=>{
       }
     }
   },60000);
+  it('leaves a way out from every tee for a ball hit straight down the hole',()=>{
+    const cond={windX:0,windZ:0,stimp:10,firmness:.5,airDensity:airDensity(c.data.elevation,22)};
+    const cad=new Caddie(c,cond,SCRATCH),lie=judgeLie('tee',0,()=>.5),blocked:string[]=[];
+    for(const h of c.holes) {
+      c.play(h.number);
+      const data=c.data.holes[h.number-1],g=c.data.greens[data.green].outline;
+      const [x,z]=h.par>3?data.line[0]:[g.reduce((s,p)=>s+p[0],0)/g.length,g.reduce((s,p)=>s+p[1],0)/g.length];
+      for(const tee of h.tees) {
+        // The caddie's own club may lay up short of trouble, so the long holes are tried with the longest one.
+        const guess=cad.firstGuess(tee,lie),d=h.par>3?{...guess,club:(cad as unknown as {longest(l:typeof lie):typeof guess.club}).longest(lie),shape:0,power:1}:guess;
+        for(const off of [-3,-1.5,0,1.5,3]) {
+          const sim=new BallSim(c,cond);sim.place(tee.x,tee.z);let at=Infinity;
+          sim.onEvent=e=>{if(e.kind==='tree') at=Math.min(at,Math.hypot(sim.pos.x-tee.x,sim.pos.z-tee.z));};
+          cad.strike(sim,{...d,aim:cad.headingTo(tee,{x,z})+off},tee,lie,PERFECT);
+          runToRest(sim,true);
+          if(at<150) blocked.push(`${h.number} ${tee.name}, ${off} degrees: tree at ${at.toFixed(0)} m`);
+        }
+      }
+    }
+    expect(blocked).toEqual([]);
+  },60000);
 });
