@@ -129,7 +129,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
-| Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
+| Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pinehurst No. 2, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso, South Lakes | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
@@ -332,6 +332,14 @@ The 2026 championship course on Long Island: eighteen holes, the range, a puttin
 - **Placed by Claude:** tees the map lacks, the sand along the north edge, and the range's mown landing area, traced by eye from a 2023 USGS aerial photograph.
 - **The fescue** (`tools/courses/shinnecock_survey.py`) covers whatever is not mown, built, paved or under trees. Its height, 0.3 to 0.85 m, and colour are chosen. It plays as long grass, the same rules as Prairie Dunes, and the fairways run like any other watered fairway.
 - **Guessed:** the clubhouse's gables, verandas, windows and flag (`src/courses/shinnecock.ts`; only its footprint and ground are surveyed), pins, lines of play, bunker depth, green speed, tree species, range flags, the menus, and the tournament's name.
+
+### Pinehurst No. 2
+
+Donald Ross's course in the North Carolina sandhills, as Coore and Crenshaw restored it: eighteen holes, the range, the Thistle Dhu putting course and three chipping greens. `tools/courses/pinehurst-2.md` has the sources and every guess.
+
+- **Measured:** ground from the state's 2015 lidar; lawns, sand and trees from the USDA photograph of 2022; greens, bunkers and buildings from OpenStreetMap. Every hole measures within about 14 yards of the card.
+- **`look.plants: 'wiregrass'`** gives the sandhills: tan native sand, clumps of wiregrass and pine cones (`src/render/wiregrass.ts`), pine straw under longleaf pines, and no rough.
+- **Landmarks** (`src/courses/pinehurst-2.ts`): the clubhouse, the Walk of Fame, the Putter Boy and the learning centre's clock tower. Plans are traced and heights estimated.
 
 ### Bandon Dunes
 
