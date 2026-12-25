@@ -5,7 +5,7 @@ import {
 import type { Course } from '../course/course';
 import { closedCurve } from '../course/shapes';
 import type { GroundUniforms } from './ground';
-import { SUN_INTENSITY, lightOf } from './sun';
+import { SUN_INTENSITY, airOf } from './sun';
 
 /** Ponds with a mirrored view of the scene, ripples, and murk that clears at the edge. */
 export class Water {
@@ -30,7 +30,7 @@ export class Water {
     this.target = new WebGLRenderTarget(size, size, { type: HalfFloatType, samples: 0 });
     const material = this.material = new ShaderMaterial({
       transparent: true, fog: true, lights: false,
-      uniforms: UniformsUtils.merge([UniformsLib.fog, { uSun: { value: sun }, uSunColor: { value: lightOf(course.data).color.clone() }, uSunLux: { value: SUN_INTENSITY * lightOf(course.data).sun }, uDeep: { value: new Color(0.017, 0.039, 0.031) }, uMud: { value: new Color(0.19, 0.145, 0.095) } }]),
+      uniforms: UniformsUtils.merge([UniformsLib.fog, { uSun: { value: sun }, uSunColor: { value: null }, uSunLux: { value: 0 }, uDeep: { value: new Color(0.017, 0.039, 0.031) }, uMud: { value: new Color(0.19, 0.145, 0.095) } }]),
       vertexShader: /* glsl */`
         uniform mat4 uMirror; varying vec4 vMirror; varying vec3 vWorld;
         #include <fog_pars_vertex>
@@ -135,7 +135,10 @@ export class Water {
           #include <fog_fragment>
         }`,
     });
+    const air = airOf(course.data);
     Object.assign(material.uniforms, {
+      // The sun over the course itself, not a copy: it moves during the day.
+      uSun: { value: sun }, uSunColor: { value: air.light.color }, uSunLux: { get value() { return SUN_INTENSITY * air.light.sun * air.look.value.z; } },
       uReflection: { value: this.target.texture }, uRipple: { value: normals }, uMirror: { value: this.matrix }, uTime: this.time, uWind: this.wind, uStill: { value: course.data.look?.stillWater ? 1 : 0 }, uRing: this.ring,
       uFieldA: ground.uFieldA, uFieldB: ground.uFieldB, uHeight: ground.uHeight, uNoise: ground.uNoise, uArea: ground.uArea, uDetailed: { value: 0 },
     });

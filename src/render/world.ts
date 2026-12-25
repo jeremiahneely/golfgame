@@ -31,7 +31,9 @@ import { Sea } from './sea';
 import { Scrub } from './scrub';
 import { createSky, rippleNormals, skyEnvironment } from './sky';
 import { Lamps, nightLight } from './lamps';
-import { HAZE_DENSITY, SUN_INTENSITY, lightOf, sunDirection } from './sun';
+import type { Weather } from '../course/weather';
+import { Falling } from './falling';
+import { HAZE_DENSITY, SUN_INTENSITY, airOf, lightOf, setAir, sunDirection, type Air } from './sun';
 import { Terrain } from './terrain';
 import { Trees } from './trees';
 import type { View } from './view';
@@ -70,7 +72,7 @@ export class WorldView implements View {
   private readonly actors: Object3D[] = [];
   private readonly uniforms: GroundUniforms;
   private readonly sun: Vector3;
-  private readonly sky: Mesh;
+  private readonly sky: Mesh; private readonly air: Air; private skylight: WebGLRenderTarget; private readonly falling: Falling;
   private settings: Settings;
   private readonly actorShadows: ActorShadows;
   private readonly post: Post;
@@ -90,11 +92,11 @@ export class WorldView implements View {
     const maps = r.shadowMap as typeof r.shadowMap & { render(lights: unknown, scene: Scene, camera: Camera): void }, fill = maps.render;
     maps.render = (lights, scene, camera) => { fill.call(maps, lights, scene, camera); if (camera === this.shadowEye) camera.layers.disableAll(); };
     r.setPixelRatio(Math.min(devicePixelRatio, q.canvas));
-    this.post = new Post(r, 4, q.occlusion, q.compact);
+    this.post = new Post(r, 4, q.occlusion, this.air = airOf(course.data), q.compact);
 
     this.sun = sunDirection(course.data);
     this.sky = createSky(assets.tex.sky, course.data);
-    this.scene.environment = skyEnvironment(r, this.sky);
+    this.skylight = skyEnvironment(r, this.sky); this.scene.environment = this.skylight.texture;
     // The sky that lights the shaded sides is taken by day; the one on show turns to dusk after.
     const night = nightLight(course); if (night) { this.post.night(night); (this.sky.material as ShaderMaterial).uniforms.uNight.value = 1; }
     const day = lightOf(course.data); this.scene.environmentIntensity = 0.95 * day.ambient;
@@ -131,14 +133,15 @@ export class WorldView implements View {
     this.lamps = new Lamps(course); this.scene.add(this.lamps.group);
     this.scene.add(this.practice.group, this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
     this.mini = course.mini && new MiniGolfView(course.mini); if (this.mini) this.scene.add(this.mini.group);
+    this.falling = new Falling(q.compact); this.scene.add(this.falling.mesh);
     this.camera.layers.enable(1);
-    this.actorShadows = new ActorShadows(this.sun, q.actor); if (course.data.look?.balloons || night) this.actorShadows.cloud.z = 0;
+    this.actorShadows = new ActorShadows(this.sun, q.actor, this.air.cover); if (course.data.look?.balloons || night) this.actorShadows.cloud.z = 0;
     this.guide.group.visible = false; this.beads.mesh.visible = false;
     this.movePin();
   }
 
   /** Adds something that moves. `size` is the width in metres its shadow map covers, centred `lift` above its origin. */
-  addActor(o: Object3D, size: number, lift: number): void { this.scene.add(o); this.actors.push(o); this.actorShadows.add(o, size, lift); }
+  addActor(o: Object3D, size: number, lift: number): void { o.userData.dry = true; this.scene.add(o); this.actors.push(o); this.actorShadows.add(o, size, lift); }
   /** Tells which of the moving things are standing still in one shape. */
   parked: (o: Object3D) => boolean = () => false;
   /** Draws anything that has a picture of its own to make before the scene. */
@@ -157,9 +160,16 @@ export class WorldView implements View {
   /** Call once every actor is in. */
   actorsReady(): void { this.actorShadows.install(this.scene); this.post.prepare(this.scene, this.camera); }
 
+  weather(w: Weather, balloons: boolean): void {
+    if (this.balloons) this.balloons.group.visible = balloons; this.falling.set(w); this.ball.seen(w.id === 'snow');
+    if (!setAir(this.course.data, w)) return; const { light: day, clouds } = this.air, was = this.skylight;
+    this.light.color.copy(day.color); this.light.intensity = SUN_INTENSITY * day.sun; this.scene.environmentIntensity = 0.95 * day.ambient; (this.scene.fog as FogExp2).color.copy(day.haze); this.actorShadows.cloud.z = 0.62 * clouds;
+    this.skylight = skyEnvironment(this.renderer, this.sky); this.scene.environment = this.skylight.texture; this.scene.add(this.sky); was.dispose(); this.actorShadows.stale(); this.lit.set(1e9, 0, 0);
+  }
+
   movePin(): void {
     const c = this.course;
-    const range = rangeFlags(c), colour = (h: Hole, pin: Pin) => { const i = range.indexOf(h); return i < 0 ? h.flag ?? c.data.look?.flags?.[pin.id === 'front' ? 0 : pin.id === 'middle' ? 1 : 2] : c.data.practice.range!.targets[i].green !== undefined ? undefined : FLAGS[i % FLAGS.length]; };
+    const range = rangeFlags(c), colour = (h: Hole, pin: Pin) => { const i = range.indexOf(h); return i < 0 ? h.flag ?? c.data.look?.flags?.[pin.third ?? 1] : c.data.practice.range!.targets[i].green !== undefined ? undefined : FLAGS[i % FLAGS.length]; };
     this.flag.place(c, c.pin, colour(c.hole, c.pin)); this.beads.place(); this.practice.setPin(c.pin);
     // Nine-hole courses can share a green between two tees, which then has a single pin.
     const rest = [...c.holes, ...range].filter((h) => Math.hypot(h.centre.x - c.hole.centre.x, h.centre.z - c.hole.centre.z) > 4);
@@ -225,7 +235,7 @@ export class WorldView implements View {
     this.sea?.dispose();
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) m.dispose(); } });
     for (const t of [...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {}), ...(this.assets.gorse ? [this.assets.gorse] : [])]) t.dispose();
-    this.trees.dispose(); this.marks.dispose(); this.post.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss();
+    this.trees.dispose(); this.marks.dispose(); this.skylight.dispose(); this.post.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss();
   }
 
   /** Double vision, from 0 for none to 1. */
@@ -272,7 +282,7 @@ export class WorldView implements View {
     this.before?.(this.renderer);
     this.grass.update(cam, cam.position, this.time, true);
     if (this.course.prairie) this.part(cam.position, dt, wind);
-    this.sea?.update(this.time);
+    this.sea?.update(this.time); this.falling.update(dt, cam, this.renderer.domElement.height * this.scale);
     // Phones redraw the reflection every other frame.
     this.water.update(this.renderer, this.scene, cam, this.time, this.settings.mirror < 1000 && this.frame++ % 2 === 1, wind);
     this.post.render(this.scene, cam, this.sun, this.time);

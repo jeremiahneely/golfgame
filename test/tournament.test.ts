@@ -4,11 +4,11 @@ import type { MenuData } from '../src/menu/data';
 import { CARDS } from '../src/course/catalogue';
 import { PLAYERS } from '../src/physics/player';
 import { EVENTS } from '../src/tour/events';
-import { Field, YOU, endDay, loadTour, newTour, saveTour, suddenDeath, type Tour, type TourHole } from '../src/tour/tournament';
+import { Field, YOU, endDay, loadTour, newTour, pinsOn, saveTour, suddenDeath, type Tour, type TourHole } from '../src/tour/tournament';
 
 const holesOf = (id: string): TourHole[] => (json as unknown as MenuData).courses[id].holes.map((h) => ({ par: h.par, yards: h.yards[h.yards.length >> 1] }));
 const start = (id: string, seed: number, more: Partial<Parameters<typeof newTour>[2]> = {}): Tour => { const t = newTour(id, EVENTS[id], { format: 'full', rivals: 'level', player: 'scratch', tee: 'middle', ...more }, holesOf(id), seed); return t; };
-const play = (t: Tour, scores: number[]) => { t.round = { player: t.player, tee: t.tee, part: 'all', day: 'fair', pins: scores.map(() => 'middle'), mph: 1, windX: 0, windZ: 0, scores }; };
+const play = (t: Tour, scores: number[]) => { t.round = { player: t.player, tee: t.tee, part: 'all', day: { id: 'sunny', start: 9, pace: 0.25, luck: [0.5, 0.5, 0.5, 0.5] }, ground: 'normal', level: 'fair', pins: scores.map(() => 'middle'), scores }; };
 const kept = new Map<string, string>(); (globalThis as { localStorage?: unknown }).localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } };
 beforeEach(() => kept.clear());
 
@@ -36,6 +36,12 @@ describe('tournaments', () => {
     const holes = holesOf('augusta'), pars = holes.map((h) => h.par), t = start('augusta', 12), first = new Field(EVENTS.augusta, holes, t); play(t, pars.map((p) => p - 1)); expect(endDay(t, first, EVENTS.augusta).what).toBe('next'); expect(t.day).toBe(1);
     const second = new Field(EVENTS.augusta, holes, t); play(t, pars); const out = endDay(t, second, EVENTS.augusta); expect(out.what).toBe('next'); const third = new Field(EVENTS.augusta, holes, t); expect(third.rivals.length).toBeLessThan(39); expect(third.rivals.length).toBeGreaterThan(18); expect(third.line).toBe(out.line);
     const bad = start('augusta', 12); play(bad, pars.map((p) => p + 3)); endDay(bad, new Field(EVENTS.augusta, holes, bad), EVENTS.augusta); play(bad, pars.map((p) => p + 3)); expect(endDay(bad, new Field(EVENTS.augusta, holes, bad), EVENTS.augusta).what).toBe('cut');
+  });
+  it('makes the pins harder every day', () => { expect([0, 1, 2, 3].map((d) => pinsOn(EVENTS.augusta, d))).toEqual(['easy', 'fair', 'hard', 'sunday']); expect([0, 1].map((d) => pinsOn(EVENTS.cochiti, d))).toEqual(['fair', 'hard']); });
+  it('gives out tee times as in life: morning and afternoon change places before the cut, and leaders go last after it', () => {
+    const holes = holesOf('augusta'), pars = holes.map((h) => h.par), tee = (t: Tour) => new Field(EVENTS.augusta, holes, t).tee;
+    for (let k = 1; k < 12; k++) { const t = start('augusta', k), one = tee(t); t.day = 1; t.past = [0]; const two = tee(t); expect(one).toBeGreaterThan(7); expect(one < 11.5).toBe(two >= 12); expect(Math.max(one, two)).toBeLessThan(14); }
+    const at = (total: number) => { const t = start('augusta', 3); t.day = 3; t.past = [total, 0, 0]; play(t, pars); return tee(t); }; expect(at(-60)).toBeCloseTo(13.6); expect(at(-60)).toBeGreaterThan(at(15)); expect(at(15)).toBeGreaterThanOrEqual(at(60)); expect(at(60)).toBeGreaterThan(9);
   });
   it('is won by the lowest score, and settles a tie by sudden death', () => {
     const holes = holesOf('dam9'), t = start('dam9', 8), f = new Field(EVENTS.dam9, holes, t), best = f.board([], 0, true).find((r) => !r.you)!, pars = holes.map((h) => h.par), make = (over: number) => pars.map((p, i) => p + (i === 0 ? over : 0));

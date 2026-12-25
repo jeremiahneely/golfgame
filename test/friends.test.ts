@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { teeSpots } from '../src/game/party';
-import { dealRound } from '../src/game/rules';
+import { rollDay } from '../src/course/weather';
+import { dealPins } from '../src/game/rules';
 import { BEHIND, Track } from '../src/net/friend';
 import { blowFrom, moveFrom, type Move } from '../src/net/protocol';
 import { Field } from '../src/people/field';
@@ -53,7 +54,7 @@ describe('seeing a friend', () => {
 
 describe('a round with friends', () => {
   it('is dealt the same for everybody', () => {
-    const day = { heading: 40 }; expect(dealRound('fair', 9, day, rng(77))).toEqual(dealRound('fair', 9, day, rng(77))); expect(dealRound('fair', 9, day, rng(77)).pins).toHaveLength(9);
+    const deal = () => { const r = rng(77); return { day: rollDay('dam9', 'morning', 'forecast', 9, r), pins: dealPins(course.holes, 'fair', r) }; }; expect(deal()).toEqual(deal()); expect(deal().pins).toHaveLength(9);
   });
   it('gives four players room to swing on every tee', () => {
     for (const h of course.holes) for (const tee of ['back', 'middle', 'forward']) {

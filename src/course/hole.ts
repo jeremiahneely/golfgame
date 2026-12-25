@@ -83,30 +83,41 @@ export class Hole {
   private cutPins(): Pin[] {
     const c = this.centre, g: V3 = { x: 0, y: 0, z: 0 }, edge = closedCurve(this.outline, 3), from = this.line[this.line.length - 2], d = gap(from, c);
     const fx = (c.x - from.x) / d, fz = (c.z - from.z) / d;
-    const spots: { x: number; z: number; right: number; on: number; slope: number }[] = [];
+    const spots: { x: number; z: number; right: number; on: number; slope: number; edge: number }[] = [];
     for (let x = c.x - 18; x <= c.x + 18; x += 0.5) for (let z = c.z - 18; z <= c.z + 18; z += 0.5) {
-      if (signedDistance(edge, x, z) < 3.1 || this.rivals.some(([rx, rz]) => Math.hypot(x - rx, z - rz) < Math.hypot(x - c.x, z - c.z) + 5)) continue;
+      const inside = signedDistance(edge, x, z); if (inside < 3.1 || this.rivals.some(([rx, rz]) => Math.hypot(x - rx, z - rz) < Math.hypot(x - c.x, z - c.z) + 5)) continue;
       let worst = 0;
       for (const [ox, oz] of [[0, 0], [0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]]) {
         this.course.gradient(x + ox, z + oz, g);
         worst = Math.max(worst, Math.hypot(g.x, g.z));
       }
       const dx = x - c.x, dz = z - c.z;
-      spots.push({ x, z, right: -dx * fz + dz * fx, on: dx * fx + dz * fz, slope: worst });
+      spots.push({ x, z, right: -dx * fz + dz * fx, on: dx * fx + dz * fz, slope: worst, edge: inside });
     }
-    const pick = (id: string, name: string, score: (right: number, on: number) => number): Pin => {
+    const pick = (id: string, name: string, score: (s: (typeof spots)[number]) => number, third: Pin['third']): Pin => {
       let best = spots[0], top = -Infinity;
       for (const s of spots) {
-        const v = score(s.right, s.on) - 900 * Math.max(0, s.slope - 0.03);
+        const v = score(s) - 900 * Math.max(0, s.slope - 0.03);
         if (v > top) { top = v; best = s; }
       }
-      return { id, name, note: this.trouble(best, fx, fz), x: best.x, z: best.z };
+      // Close to the edge, close to sand or water, and on a slope are what make a pin hard.
+      return { id, name, note: this.trouble(best, fx, fz), x: best.x, z: best.z, third, hard: Math.max(0, 9 - best.edge) + 0.7 * Math.max(0, 14 - this.danger(best)) + 100 * best.slope };
     };
-    return [
-      pick('front', 'Front', (_r, on) => -on), pick('middle', 'Middle', (r, on) => -Math.hypot(r, on)),
-      pick('left', 'Back left', (r, on) => -r + on * 0.4), pick('right', 'Back right', (r, on) => r + on * 0.6),
+    const pins = [
+      pick('front', 'Front', ({ on }) => -on, 0), pick('middle', 'Middle', ({ right, on }) => -Math.hypot(right, on), 1),
+      pick('left', 'Back left', ({ right, on }) => -right + on * 0.4, 2), pick('right', 'Back right', ({ right, on }) => right + on * 0.6, 2),
     ];
+    // One more where the trouble is: hard by the sand or water, away from the others as far as the green allows.
+    const tucked = pick('tucked', 'Tucked', (s) => -this.danger(s) - 0.4 * s.edge - 3 * Math.max(0, 6 - Math.min(...pins.map((p) => gap(p, s)))), 1), reach = Math.max(1, ...spots.map((s) => Math.abs(s.on)));
+    const on = ((tucked.x - c.x) * fx + (tucked.z - c.z) * fz) / reach; tucked.third = on < -0.33 ? 0 : on > 0.33 ? 2 : 1;
+    return [...pins, tucked];
   }
+  /** Metres to the nearest sand or water, as far as 14. */
+  private danger(p: Spot): number {
+    const f = this.course.fields; for (let r = 2; r < 14; r += 1.5) for (let a = 0; a < 16; a++) { const x = p.x + Math.sin(a * 0.3927) * r, z = p.z + Math.cos(a * 0.3927) * r; if (f.sand.bilinear(x, z) > 0 || f.water.bilinear(x, z) > 0) return r; } return 14;
+  }
+  /** Its pins from the easiest to the hardest. */
+  get ranked(): Pin[] { return [...this.pins].sort((a, b) => (a.hard ?? 0) - (b.hard ?? 0)); }
 
   /** Names the nearest hazard on each side of a pin, for a player facing `fx, fz`. */
   private trouble(p: Spot, fx: number, fz: number): string {

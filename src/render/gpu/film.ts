@@ -191,6 +191,8 @@ export class Film {
   /** Leaves out everything after the scene but the film itself, to see what it costs. */
   plain = false;
 
+  /** How much of the sun gets through to dazzle the lens. */
+  glare = 1;
   render(scene: Scene, camera: PerspectiveCamera, sun: Vector3, time: number): void {
     const r = this.renderer, u = this.u, j = this.jobs;
     r.setRenderTarget(this.scene); r.render(scene, camera);
@@ -203,7 +205,7 @@ export class Film {
     if (this.steps) { this.draw(j.occlude, this.rawShade); this.draw(j.smooth, this.shade); this.before.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.eyeBefore.value.copy(camera.position); this.shadeOn.value = 1; }
     this.downs.forEach((m, i) => this.draw(m, this.glow[i])); for (let i = LEVELS - 2; i >= 0; i--) this.draw(this.ups[i], this.glowUp[i]);
     if (lens) this.draw(j.blur, this.soft);
-    const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = sun.dot(camera.getWorldDirection(AHEAD)); at.project(camera); u.sunAt.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, this.nightMap ? 0 : Math.max(0, facing)); this.lamp.world.value.copy(camera.matrixWorld);
+    const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = sun.dot(camera.getWorldDirection(AHEAD)); at.project(camera); u.sunAt.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, this.nightMap ? 0 : Math.max(0, facing) * this.glare); this.lamp.world.value.copy(camera.matrixWorld);
     this.draw(j.grade, this.graded); this.draw(j.finish, null);
   }
   /** Whether the sky or the ground of the last picture came out black. Both are looked at along one line across it. */

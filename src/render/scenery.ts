@@ -5,7 +5,7 @@ import type { Course } from '../course/course';
 import type { CourseData } from '../course/data';
 import { rng } from '../physics/types';
 import type { Assets } from './assets';
-import { skyTurn } from './sun';
+import { SKY_GLSL, skyUniforms } from './sun';
 import { BEACH_GLSL, GROUND_GLSL, type GroundUniforms } from './ground';
 import { port } from './port';
 
@@ -53,9 +53,9 @@ export function createHorizon(assets: Assets, uniforms: GroundUniforms, course: 
   const h = course.heights;
   const window4 = new Vector4(h.minX + 0.6, h.minZ + 0.6, h.minX + (h.nx - 1) * h.cell - 0.6, h.minZ + (h.nz - 1) * h.cell - 0.6);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, uHeading: { value: skyTurn(course.data) }, uBare: { value: course.data.look?.bareEdge ? 1 : 0 }, uGrassland: { value: course.data.look?.region === 'prairie' ? 1 : 0 }, uCoast: { value: course.data.look?.fescue ? 1 : 0 }, uPinon: { value: course.data.look?.pinon ? 1 : 0 } });
+    Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, ...skyUniforms(course.data), uBare: { value: course.data.look?.bareEdge ? 1 : 0 }, uGrassland: { value: course.data.look?.region === 'prairie' ? 1 : 0 }, uCoast: { value: course.data.look?.fescue ? 1 : 0 }, uPinon: { value: course.data.look?.pinon ? 1 : 0 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLie; varying vec4 vLie; varying vec3 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position; vLie = aLie;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; varying vec4 vLie; uniform vec4 uWindow; uniform sampler2D uSky; uniform float uTide, uHeading, uBare, uGrassland, uCoast, uPinon;\n${GROUND_GLSL}\n${BEACH_GLSL}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; varying vec4 vLie; uniform vec4 uWindow; uniform float uTide, uBare, uGrassland, uCoast, uPinon;\n${GROUND_GLSL}\n${BEACH_GLSL}\n${SKY_GLSL}`)
       .replace('#include <map_fragment>', /* glsl */`
 vec2 p = vLand.xz;
 if (all(greaterThan(p, uWindow.xy)) && all(lessThan(p, uWindow.zw))) discard;
@@ -142,9 +142,9 @@ diffuseColor.rgb = c * (0.82 + 0.36 * n4.r);`)
       .replace('#include <fog_fragment>', /* glsl */`
 vec3 ray = vLand - cameraPosition; float haze = 1.0 - exp(-length(ray) / 6500.0);
 // Averaged along the horizon, or each cloud low in the sky would streak the land below it.
-vec3 air = vec3(0.0); float bearing = atan(ray.x, -ray.z) / 6.2831853 + uHeading;
-for (int i = -4; i <= 4; i++) air += textureLod(uSky, vec2(bearing + float(i) * 0.011, 0.14), 0.0).rgb / 9.0;
-air *= air; air = air / max(1.0 - air, 0.004);
+vec3 air = vec3(0.0); float bearing = atan(ray.x, -ray.z) / 6.2831853;
+for (int i = -4; i <= 4; i++) air += skyPhoto(bearing + float(i) * 0.011, 0.0308) / 9.0;
+air = skyWeather(air, normalize(vec3(ray.x, 0.0308 * length(ray.xz), ray.z)));
 gl_FragColor.rgb = mix(gl_FragColor.rgb, air * 0.92, haze);`);
   };
   const look = course.data.look;

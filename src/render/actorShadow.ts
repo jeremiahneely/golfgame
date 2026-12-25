@@ -15,12 +15,15 @@ ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace('#
   #ifdef ACTOR_SHADOWS
     vec3 litAt = transpose( mat3( viewMatrix ) ) * ( - vViewPosition - viewMatrix[ 3 ].xyz );
     actorLight = actorShadow( litAt + transpose( mat3( viewMatrix ) ) * geometryNormal * 0.014 ) * cloudShade( litAt );
+    weatherOn( material.diffuseContribution, material.roughness, material.specularF90, litAt, ( transpose( mat3( viewMatrix ) ) * geometryNormal ).y );
   #endif`).replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );\n\t\tdirectLight.color *= actorLight;');
 
 const GLSL = /* glsl */`
 #define ACTOR_SHADOWS
 uniform sampler2D uActorMap; uniform mat4 uActorMatrix[${SLOTS}]; uniform vec4 uActorInfo[${SLOTS}];
-uniform vec4 uCloud;
+uniform vec4 uCloud, uCover;
+/** How far the weather is kept off this spot: a swept green. Shaders of the ground set it. */
+float swept = 0.0, turfHere = 0.22;
 float cloudHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float cloudNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + 1.0), f.x), f.y); }
 /** Shadows of drifting clouds on the land further off. The player stays in the sun, where the shadow would only dull the picture. */
@@ -28,6 +31,14 @@ float cloudShade(vec3 world) {
   float far = smoothstep(uCloud.w, uCloud.w * 3.5, distance(world.xz, cameraPosition.xz)); if (far <= 0.0) return 1.0;
   vec2 p = (world.xz + uCloud.xy) / 150.0; float n = cloudNoise(p) * 0.62 + cloudNoise(p * 2.3 + 7.0) * 0.26 + cloudNoise(p * 5.1 + 3.0) * 0.12;
   return 1.0 - uCloud.z * far * smoothstep(0.5, 0.66, n);
+}
+/** Lays snow, frost and water on a surface that faces up. */
+void weatherOn(inout vec3 c, inout float rough, inout float edge, vec3 world, float up) {
+  if (uCover.x + uCover.y + uCover.z <= 0.0) return;
+  float n = cloudNoise(world.xz * 0.9) * 0.6 + cloudNoise(world.xz * 3.7 + world.y * 2.0) * 0.4, flat_ = smoothstep(0.12, 0.75, up);
+  float snow = uCover.x * flat_ * (1.0 - swept) * smoothstep(0.02, 0.42, n + 0.12), ice = uCover.y * flat_ * turfHere * (0.45 + 0.65 * n) * (1.0 - swept * 0.35), wet = uCover.z * (0.35 + 0.65 * flat_);
+  c = mix(c * (1.0 - 0.24 * wet), vec3(0.50, 0.54, 0.51), clamp(ice, 0.0, 0.68)); rough = mix(rough, 0.42, wet * 0.65); edge = mix(edge, 1.0, wet * 0.5);
+  c = mix(c, vec3(0.80, 0.84, 0.90) * (0.88 + 0.16 * n), snow); rough = mix(rough, 0.85, snow);
 }
 float actorTap(vec2 uv, float d) { return step(d, texture2D(uActorMap, uv).r); }
 float actorShadow(vec3 world) {
@@ -53,6 +64,9 @@ float actorShadow(vec3 world) {
   return light;
 }`;
 
+/** Whether something is out of the weather: a person, a cart, or a ball. */
+export const dryIn = (o: Object3D | null): boolean => { for (let p = o; p; p = p.parent) if ((p as { isSkinnedMesh?: boolean }).isSkinnedMesh || p.userData.dry) return true; return false; };
+
 /** What each material was before it was taught to read the maps. The clubs' materials outlive a course, so they are taught again for the next one. */
 const PLAIN = new WeakMap<MeshStandardMaterial, { own: MeshStandardMaterial['onBeforeCompile']; key: string }>();
 
@@ -65,12 +79,16 @@ export class ActorShadows {
   private readonly depth: ShaderMaterial;
   private readonly bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
 
-  constructor(private readonly sun: Vector3, private resolution: number) {
+  private readonly dry: Record<string, IUniform>;
+
+  constructor(private readonly sun: Vector3, private resolution: number, cover: IUniform) {
     this.target = new WebGLRenderTarget(resolution * SLOTS, resolution, { type: HalfFloatType, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter });
     this.uniforms = {
       uActorMap: { value: this.target.texture }, uActorMatrix: { value: Array.from({ length: SLOTS }, () => new Matrix4()) },
-      uActorInfo: { value: Array.from({ length: SLOTS }, () => new Vector4()) }, uCloud: { value: this.cloud },
+      uActorInfo: { value: Array.from({ length: SLOTS }, () => new Vector4()) }, uCloud: { value: this.cloud }, uCover: cover,
     };
+    // People and what they hold shake it off.
+    this.dry = { ...this.uniforms, uCover: { value: new Vector4() } };
     // Depth goes out as plain distance along the sunlight, whatever depth convention the canvas uses.
     this.depth = new ShaderMaterial({
       side: DoubleSide, blending: NoBlending,
@@ -92,6 +110,8 @@ export class ActorShadows {
     if (yes) for (const v of this.uniforms.uActorInfo.value as Vector4[]) v.x = 0;
     this.slots.forEach((s, i) => { if (s.object === o) o.traverse((m) => { if (m instanceof Mesh && m.layers.isEnabled(LAYER + i)) m.castShadow = yes; }); });
   }
+  /** The sun has moved, so every shadow is drawn anew. */
+  stale(): void { for (const s of this.slots) s.drawn.makeScale(0, 0, 0); }
   resize(resolution: number): void { this.resolution = resolution; this.target.setSize(resolution * SLOTS, resolution); for (const s of this.slots) s.drawn.makeScale(0, 0, 0); }
 
   /** Teaches every lit material in the scene to read these maps. */
@@ -101,12 +121,12 @@ export class ActorShadows {
       if (!(o instanceof Mesh)) return;
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         if (!(m instanceof MeshStandardMaterial) || seen.has(m)) continue;
-        seen.add(m);
+        seen.add(m); const uniforms = dryIn(o) ? this.dry : this.uniforms;
         if (!PLAIN.has(m)) PLAIN.set(m, { own: m.onBeforeCompile, key: m.onBeforeCompile.toString() + m.customProgramCacheKey() });
         const { own, key } = PLAIN.get(m)!;
         m.onBeforeCompile = (s, r) => {
           own.call(m, s, r);
-          Object.assign(s.uniforms, this.uniforms);
+          Object.assign(s.uniforms, uniforms);
           s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${GLSL}`);
         };
         m.customProgramCacheKey = () => `${key}+actors`;

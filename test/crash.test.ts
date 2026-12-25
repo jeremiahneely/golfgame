@@ -102,8 +102,11 @@ it('adds up injuries and lets the lighter ones heal', () => {
 });
 it('keeps injuries with a saved round, and still opens rounds saved before there were any', () => {
   const kept = new Map<string, string>(); Object.assign(globalThis, { localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) } });
-  const holes = dam.course.holes, r: Round = { player: 'ten', tee: 'middle', day: 'fair', part: 'all', pins: holes.map(() => 'middle'), mph: 5, windX: 1, windZ: 1, scores: [4] };
+  const holes = dam.course.holes, r: Round = { player: 'ten', tee: 'middle', day: { id: 'sunny', start: 9, pace: 0.25, luck: [0.1, 0.2, 0.3, 0.4] }, part: 'all', ground: 'normal', level: 'fair', pins: holes.map(() => 'middle'), scores: [4] };
   saveRound('x', r); expect(loadRound('x', holes)).toMatchObject({ scores: [4], hurts: [], carts: 0 });
   saveRound('x', { ...r, hurts: add([], 'roll', 0.6), carts: 2 }); expect(loadRound('x', holes)).toMatchObject({ carts: 2, hurts: [{ kind: 'roll', bad: 0.6 }] });
+  // From when one of three levels stood for wind, pins and ground alike. The wind stays as it was.
+  kept.set('veeter-round-x', JSON.stringify({ player: 'ten', tee: 'middle', part: 'all', day: 'tough', pins: r.pins, mph: 20, windX: 3, windZ: -8, scores: [4, 5] })); expect(loadRound('x', holes)).toMatchObject({ scores: [4, 5], level: 'hard', ground: 'firm', day: { id: 'windy', fixed: { mph: 20, windX: 3, windZ: -8 } } });
+  kept.set('veeter-round-x', JSON.stringify({ ...r, day: { ...r.day, luck: [2] } })); expect(loadRound('x', holes)).toBeNull();
   expect(injuriesFrom([{ kind: 'nonsense', bad: 0.5, holes: 1 }, null, { kind: 'hit', bad: 4, holes: null }])).toEqual([]);
 });

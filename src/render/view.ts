@@ -1,5 +1,6 @@
 import type { Object3D, PerspectiveCamera, Scene, Texture, WebGLRenderer } from 'three';
 import type { Bar } from '../course/bars';
+import type { Weather } from '../course/weather';
 import type { Trial } from './bench';
 import type { AscentView } from './ascent';
 import type { Debris } from './debris';
@@ -49,6 +50,8 @@ export interface View {
   /** Light for the inside of a room, from a small lit stage. */
   roomLight(stage: Scene): { texture: Texture; dispose(): void };
   goIn(r: Room | null, who: Object3D): void; lookOut(r: Room, bar: Bar): void;
+  /** Changes the weather that is seen: sky, light, haze, what falls and what lies on the ground. */
+  weather(w: Weather, balloons: boolean): void;
   movePin(): void; relight(): void;
   apply(next: Settings): void; focus(distance: number | null, blur?: number): void;
   resize(width: number, height: number): void; scaleResolution(k: number): void;
