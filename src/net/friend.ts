@@ -1,5 +1,5 @@
 import type { Mode } from '../people/trolley';
-import type { Move } from './protocol';
+import { moveFrom, type Move } from './protocol';
 
 /** Milliseconds a friend is shown behind the truth, which hides uneven delivery. */
 export const BEHIND = 170;
@@ -27,10 +27,8 @@ type Full = Move & { got: number };
 export class Track {
   private readonly list: Full[] = []; private lag = Infinity;
   /** Takes in a message that arrived at `now`, on this device's own clock. */
-  push(m: Move, now: number): void {
-    if (!Array.isArray(m.p) || !m.p.every(Number.isFinite) || !Number.isFinite(m.t)) return; const last = this.list[this.list.length - 1]; if (last && m.t <= last.t) { if (m.t > last.t - 60_000) return; this.list.length = 0; this.lag = Infinity; }
-    if (m.d !== undefined && !(Array.isArray(m.d) && Number.isFinite(m.d[0]) && typeof m.d[1] === 'string')) m.d = undefined;
-    if (m.v && !(Array.isArray(m.v) && m.v.length > 9 && m.v.every(Number.isFinite))) m.v = undefined;
+  push(sent: Move, now: number): void {
+    const m = moveFrom(sent); if (!m) return; const last = this.list[this.list.length - 1]; if (last && m.t <= last.t) { if (m.t > last.t - 60_000) return; this.list.length = 0; this.lag = Infinity; }
     // The quickest delivery tells how the two clocks compare. It is let go of slowly, in case they drift.
     this.lag = Math.min(this.lag + 0.4, now - m.t);
     if (last) {

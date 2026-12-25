@@ -6,7 +6,6 @@ import { portOf } from '../port';
 export type Maker = (material: Material, data: Record<string, never>, tools: { like(): NodeMaterial; time: { value: number } }) => NodeMaterial;
 const MAKERS: Record<string, Maker> = {};
 export const makers = (more: Record<string, Maker>): void => { Object.assign(MAKERS, more); };
-export const ported = (): string[] => Object.keys(MAKERS);
 
 /** Hands three the versions made here whenever it meets one of the shared scene's own materials. */
 export function dress(renderer: WebGPURenderer, time: { value: number }): void {

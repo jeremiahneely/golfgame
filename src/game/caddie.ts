@@ -1,7 +1,7 @@
 import type { Course } from '../course/course';
 import { BallSim, stimpDeceleration, type BallMode } from '../physics/ball';
 import {
-  CLUBS, PERFECT, PUTTER, SHOT_TYPES, deliver, judgeLie, launchConditions, puttLaunch, puttSpeed, randomExecution, runToRest, typeBy,
+  CLUBS, PERFECT, PUTTER, SHOT_TYPES, deliver, launchConditions, puttLaunch, puttSpeed, randomExecution, runToRest, typeBy,
   type Club, type Execution, type Lie, type Setup, type ShotPlan, type ShotType,
 } from '../physics/shot';
 import { SCRATCH, type Player } from '../physics/player';
@@ -343,4 +343,3 @@ export class Caddie {
     return Math.hypot(o.carry.x - from.x, o.carry.z - from.z);
   }
 }
-export { judgeLie };

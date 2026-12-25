@@ -15,6 +15,10 @@ export interface HudHandlers {
   nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; swipe(): void; cart(): void; find(): void; ask(): void; hold(): void; mic(): void;
 }
 
+/** These write only what has changed, because much of the screen is told its state on every frame and every write costs a new layout. */
+const put = (e: HTMLElement, text: string): void => { if (e.textContent !== text) e.textContent = text; };
+const hide = (e: HTMLElement, on: boolean): void => { if (e.hidden !== on) e.hidden = on; };
+
 /** All on-screen controls. It shows state and reports presses; the game decides. */
 export class Hud {
   readonly root = document.getElementById('ui')!;
@@ -80,6 +84,7 @@ export class Hud {
     this.stance = new StancePicture(on.setup); this.$.stance.append(this.stance.element);
     this.$.modal.addEventListener('keydown', (e) => { arrows(this.$.modal, e); });
     this.bindStick();
+    const sizes = new ResizeObserver(() => { this.measured = false; }); for (const id of ['plan', 'swing']) sizes.observe(this.$[id], { box: 'border-box' });
   }
 
   private input(id: string): HTMLInputElement { return document.getElementById(id) as HTMLInputElement; }
@@ -104,11 +109,16 @@ export class Hud {
     for (const e of ['pointerup', 'pointercancel'] as const) s.addEventListener(e, () => set(0, 0));
   }
 
-  show(...ids: ('plan' | 'swing' | 'walk')[]): void { for (const id of ['plan', 'swing', 'walk'] as const) this.$[id].hidden = !ids.includes(id); if (!ids.includes('walk')) { this.stick.x = this.stick.y = 0; } }
+  show(...ids: ('plan' | 'swing' | 'walk')[]): void { this.measured = false; for (const id of ['plan', 'swing', 'walk'] as const) this.$[id].hidden = !ids.includes(id); if (!ids.includes('walk')) { this.stick.x = this.stick.y = 0; } }
   chrome(on: boolean): void { for (const id of ['card', 'windbox', 'bookbtn', 'menubtn']) this.$[id].hidden = !on; if (!on) this.$.tag.hidden = this.$.mark.hidden = true; }
-  panelWidth(): number { return this.$.plan.hidden ? 0 : this.$.plan.offsetWidth; }
+  /** Sizes are asked for on every frame, and looked up only after something could have changed them. */
+  private measured = false; private readonly size = { width: 0, plan: 0, swing: 0 };
+  private get sizes(): Hud['size'] {
+    if (!this.measured) { this.measured = true; const { plan, swing } = this.$; this.size.width = plan.offsetWidth; this.size.plan = plan.offsetHeight; this.size.swing = swing.offsetHeight; } return this.size;
+  }
+  panelWidth(): number { return this.sizes.width; }
   /** Height of whichever panel covers the bottom of the screen. */
-  panelHeight(): number { return Math.max(this.$.plan.hidden ? 0 : this.$.plan.offsetHeight, this.$.swing.hidden ? 0 : this.$.swing.offsetHeight); }
+  panelHeight(): number { return Math.max(this.sizes.plan, this.sizes.swing); }
 
   /** On the mini golf there is one club, no wind and no yardage book. */
   mini(on: boolean): void { this.root.classList.toggle('minigolf', on); }
@@ -127,29 +137,34 @@ export class Hud {
   /** Goes to black, or comes back. */
   fade(on: boolean): void { this.$.fade.classList.toggle('on', on); }
 
+  private blowing = '';
   wind(mph: number, relative: number): void {
-    this.$.arrow.style.transform = `rotate(${relative}deg)`;
-    this.$.mph.textContent = `${Math.round(mph)} mph`;
+    const key = `${mph.toFixed(2)} ${relative.toFixed(1)}`; if (key === this.blowing) return; this.blowing = key;
+    this.$.arrow.style.transform = `rotate(${relative.toFixed(1)}deg)`;
+    put(this.$.mph, `${Math.round(mph)} mph`);
     const c = Math.cos((relative * Math.PI) / 180), s = Math.sin((relative * Math.PI) / 180);
     const along = c > 0.5 ? 'helping' : c < -0.5 ? 'into' : '', across = s > 0.5 ? 'from left' : s < -0.5 ? 'from right' : '';
-    this.$.windword.textContent = mph < 1 ? 'still' : across && along ? `${along}, ${s > 0 ? 'from left' : 'from right'}` : along || across;
+    put(this.$.windword, mph < 1 ? 'still' : across && along ? `${along}, ${s > 0 ? 'from left' : 'from right'}` : along || across);
     this.$.arrow.style.opacity = mph < 1 ? '0.3' : '1';
   }
 
   tag(x: number, y: number, text: string | null): void {
-    const t = this.$.tag; t.hidden = text === null; if (text === null) return;
-    t.textContent = text; t.style.left = `${x}px`; t.style.top = `${y}px`;
+    const t = this.$.tag; hide(t, text === null); if (text === null) return;
+    put(t, text); t.style.translate = `${x}px ${y}px`;
   }
 
+  private marked = { text: '', half: 0 };
   /** Points the way to wherever the golfer is headed, sliding along the edge of the screen when it is out of view. */
   mark(x: number, y: number, text: string | null): void {
-    const t = this.$.mark; t.hidden = text === null; if (text === null) return;
-    const edge = 70; t.textContent = x < edge ? `‹ ${text}` : x > innerWidth - edge ? `${text} ›` : text;
-    const half = t.offsetWidth / 2 + 8, left = Math.max(half, Math.min(innerWidth - half, x));
-    t.style.left = `${left}px`; t.style.top = `${Math.max(120, Math.min(innerHeight * 0.6, y))}px`;
+    const t = this.$.mark; hide(t, text === null); if (text === null) return;
+    const edge = 70, said = x < edge ? `‹ ${text}` : x > innerWidth - edge ? `${text} ›` : text;
+    if (said !== this.marked.text) { t.textContent = said; this.marked = { text: said, half: t.offsetWidth / 2 + 8 }; }
+    const { half } = this.marked, left = Math.max(half, Math.min(innerWidth - half, x));
+    t.style.translate = `${left}px ${Math.max(120, Math.min(innerHeight * 0.6, y))}px`;
   }
 
   plan(d: Decision, lie: Lie, types: ShotType[], carry: number, facts: { label: string; value: string }[], paceRange: [number, number], touch: Touch | null, advice: string): void {
+    this.measured = false;
     const putt = d.club === PUTTER;
     this.$.club.textContent = d.club.name;
     this.$.carry.textContent = touch ? `Flies ${Math.round(touch.carry / YARD)} yd, rolls ${Math.round(touch.roll / YARD)} on the level` : putt ? `Level roll ${(d.pace / FOOT).toFixed(0)} ft` : `Carries ${Math.round(carry / YARD)} yd in still air`;
@@ -186,13 +201,12 @@ export class Hud {
   /** Names the button beside the main one while planning. */
   aside(label: string): void { this.$.scout.textContent = label; }
   walkInfo(text: string, skip: string, cart: string | null, hint: string): void {
-    const put = (id: string, t: string) => { if (this.$[id].textContent !== t) this.$[id].textContent = t; };
-    put('walktext', text); put('skip', skip); put('hint', hint); this.$.hint.hidden = !hint;
-    this.$.cart.hidden = cart === null; if (cart) put('cart', cart);
+    put(this.$.walktext, text); put(this.$.skip, skip); put(this.$.hint, hint); hide(this.$.hint, !hint);
+    hide(this.$.cart, cart === null); if (cart) put(this.$.cart, cart);
   }
 
   /** Shows or hides the button that swings the club at whatever is in front. */
-  swipe(on: boolean): void { this.$.swipe.hidden = !on; }
+  swipe(on: boolean): void { hide(this.$.swipe, !on); }
   private micKey = '';
   /** The microphone button, or null when there is nobody to talk to. */
   mic(how: 'off' | 'asking' | 'muted' | 'open' | 'talking' | null): void {
@@ -213,13 +227,14 @@ export class Hud {
 
   /** Offers something the golfer has walked up to, or takes the offer away. */
   find(what: { title: string; body: string; label: string } | null): void {
-    this.$.find.hidden = !what; if (!what) return;
+    hide(this.$.find, !what); if (!what) return;
     this.$.findtitle.textContent = what.title; this.$.findbody.textContent = what.body; this.$.findgo.textContent = what.label;
   }
   /** The group in the way of the next shot, with a way to deal with them, or null when nobody is. */
   ahead(what: { title: string; body: string; /** The other button, and the main one. */ hold: string; ask: string } | null): void {
-    this.$.ahead.hidden = !what; if (!what) return; const put = (id: string, t: string) => { if (this.$[id].textContent !== t) this.$[id].textContent = t; };
-    put('aheadtitle', what.title); put('aheadbody', what.body); put('hold', what.hold); put('ask', what.ask); this.$.ask.hidden = !what.ask; this.$.hold.hidden = !what.hold; this.$.ahead.style.setProperty('--below', `${this.$.plan.offsetHeight}px`);
+    hide(this.$.ahead, !what); if (!what) return;
+    put(this.$.aheadtitle, what.title); put(this.$.aheadbody, what.body); put(this.$.hold, what.hold); put(this.$.ask, what.ask); hide(this.$.ask, !what.ask); hide(this.$.hold, !what.hold);
+    const below = `${this.sizes.plan}px`; if (this.$.ahead.style.getPropertyValue('--below') !== below) this.$.ahead.style.setProperty('--below', below);
   }
   get finding(): boolean { return !this.$.find.hidden; }
 

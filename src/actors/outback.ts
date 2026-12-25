@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bar, painted, shadow } from './collector';
 
 /** Half its width, and its ends in its own frame (+z ahead, +x to its left). */
-export const WIDE = 0.92, NOSE = 2.41, TAIL = -2.41;
+export const WIDE = 0.92, NOSE = 2.41;
 /** Between the axles, and the radius of a tyre. */
 export const BASE = 2.745, TYRE = 0.362;
 const FRONT = 1.455, REAR = FRONT - BASE, TRACK = 0.785, ARCH = 0.425;

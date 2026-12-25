@@ -117,7 +117,7 @@ export class WorldView implements View {
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag());
     this.debris = new Debris(course, 700);
     this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms, q.compact), q.terrain); this.scene.add(this.terrain.group);
-    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(assets, course), createBuildings(course, assets), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
+    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(course), createBuildings(course, assets), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
     this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
     this.grass = new Grass(course, this.uniforms, q.grass); this.prairie = new Prairie(course, this.uniforms, q.grass);
     this.water = new Water(course, this.uniforms, rippleNormals(), this.sun, q.mirror);

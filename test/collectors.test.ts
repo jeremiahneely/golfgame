@@ -7,12 +7,13 @@ import { mood } from '../src/game/operators';
 import { BallSim } from '../src/physics/ball';
 import { airDensity, MPH } from '../src/physics/types';
 import { golferAssets } from './golferFixture';
-import { COURSES, loadCourse } from './helpers';
+import { COURSES, held, loadCourse } from './helpers';
 
 describe.each(COURSES)('ball collectors at %s', (id) => {
-  const course = loadCourse(id), line = rangeLine(course), routes = laps(course);
-  it('drive wherever there is a range, one on each side', () => { expect(routes.length).toBe(line ? 2 : 0); });
-  it.runIf(line)('have a long clear route in front of the tee', () => {
+  const at = held(() => { const course = loadCourse(id); return { course, line: rangeLine(course), routes: laps(course) }; });
+  it('drive wherever there is a range, one on each side', () => { expect(at.routes.length).toBe(at.line ? 2 : 0); });
+  it('have a long clear route in front of the tee', ({ skip }) => {
+    const { course, line, routes } = at; skip(!line);
     for (const r of routes) {
       // A short range only has room for a short lap.
       expect(r.length).toBeGreaterThan(Math.min(250, line!.reach * 2));
@@ -22,7 +23,8 @@ describe.each(COURSES)('ball collectors at %s', (id) => {
       }
     }
   });
-  it.runIf(line)('never meet', () => {
+  it('never meet', ({ skip }) => {
+    const { line, routes } = at; skip(!line);
     const [a, b] = routes.map((r) => Array.from({ length: Math.floor(r.length / 2) }, (_, i) => r.at(i * 2)));
     expect(Math.min(...a.map((p) => Math.min(...b.map((q) => Math.hypot(p.x - q.x, p.z - q.z)))))).toBeGreaterThan(4.5);
   });

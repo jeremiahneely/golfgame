@@ -13,6 +13,12 @@ export const NAME = 14;
 export const tidyCode = (s: string): string => s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, CODE);
 export const tidyName = (s: string): string => s.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim().slice(0, NAME);
 
+/** An id of something in the game, and a whole number between two others. What comes from a device is checked with these. */
+export const word = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9-]{1,24}$/i.test(v);
+export const whole = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
+/** True for a list of at least `n` real numbers. */
+const numbers = (v: unknown, n: number): boolean => Array.isArray(v) && v.length >= n && v.every(Number.isFinite);
+
 /** What is played. Whoever opened the room chooses it. Every game works out the same wind and pins from the same `seed`. */
 export interface Setup { course: string; part: 'all' | 'front' | 'back'; tee: string; day: string; seed: number; pars: number[] }
 /** How far somebody has got with the hole in play, so that a dropped connection costs nothing. */
@@ -48,6 +54,15 @@ export interface View { code: string; phase: 'lobby' | 'play' | 'done'; host: nu
 
 /** One player hurting another. `v` is metres a second and `vx, vz` the way it was going. */
 export interface Blow { to: number; what: 'ball' | 'cart' | 'club' | 'ram'; vx: number; vz: number; v: number }
+const BLOWS: readonly unknown[] = ['ball', 'cart', 'club', 'ram'] satisfies Blow['what'][];
+/** The hardest blow there is, in metres a second. A drive leaves the club at about 80. */
+const HARDEST = 120;
+const speedy = (v: number): number => Math.max(-HARDEST, Math.min(HARDEST, v));
+/** A blow with everything in order, or null. Anybody can send anything. */
+export function blowFrom(m: unknown): Blow | null {
+  const b = m as Blow; if (!b || typeof b !== 'object' || !BLOWS.includes(b.what) || !numbers([b.to, b.vx, b.vz, b.v], 4)) return null;
+  return { to: b.to, what: b.what, vx: speedy(b.vx), vz: speedy(b.vz), v: Math.abs(speedy(b.v)) };
+}
 
 export type Up =
   | { k: 'join'; version: number; token: string; name: string; golfer: string; voice?: Talker | null }
@@ -94,4 +109,19 @@ export interface Move {
   v?: [number, number, number, number, number, number, number, number, number, number] | null;
   /** They have hit somebody else's drinks cart: the seat it belongs to, and a number that goes up each time. */
   h?: [number, number];
+}
+
+const ACTS: readonly unknown[] = ['foot', 'address', 'swing', 'ride', 'fall', 'rise', 'swipe'] satisfies Move['a'][];
+const numbersOrNull = (v: unknown, n: number): boolean => v === null || numbers(v, n);
+function aimed(v: unknown): boolean {
+  const s = v as NonNullable<Move['s']>; if (!s || typeof s !== 'object' || typeof s.c !== 'string' || !numbers(s.b, 3) || !numbers([s.h, s.r], 2)) return false;
+  return s.u === undefined || (Array.isArray(s.u) && typeof s.u[0] === 'string' && numbers(s.u.slice(1), 3));
+}
+/** Movement as it came from a friend's device, with any part that makes no sense left out. Null when nothing in it can be used. */
+export function moveFrom(v: unknown): Move | null {
+  const m = v as Move; if (!m || typeof m !== 'object' || !Number.isFinite(m.t) || !ACTS.includes(m.a) || !numbers(m.p, 5)) return null;
+  const out: Move = { t: m.t, a: m.a, n: Number.isFinite(m.n) ? m.n : 0, p: m.p };
+  if (aimed(m.s)) out.s = m.s; if (numbers(m.c, 9)) out.c = m.c; if (numbersOrNull(m.b, 6)) out.b = m.b; if (numbers(m.f, 3)) out.f = m.f; if (numbersOrNull(m.v, 10)) out.v = m.v; if (numbers(m.h, 2)) out.h = m.h;
+  if (Array.isArray(m.d) && Number.isFinite(m.d[0]) && typeof m.d[1] === 'string') out.d = m.d;
+  return out;
 }

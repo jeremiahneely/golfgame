@@ -67,7 +67,10 @@ const get = async (name: string) => {
 };
 // Binary data travels as base64 text because the host refuses .bin files.
 const binary = async (name: string): Promise<ArrayBuffer> => {
-  const text = atob((await (await get(`${name}.b64.txt`)).text()).trim());
+  const coded = (await (await get(`${name}.b64.txt`)).text()).trim();
+  // Newer browsers do this themselves, many times faster and without a second copy.
+  const own = (Uint8Array as { fromBase64?: (text: string) => Uint8Array<ArrayBuffer> }).fromBase64; if (own) return own.call(Uint8Array, coded).buffer;
+  const text = atob(coded);
   const bytes = new Uint8Array(text.length);
   for (let i = 0; i < text.length; i++) bytes[i] = text.charCodeAt(i);
   return bytes.buffer;
@@ -88,11 +91,11 @@ function tracker(progress: Progress): <T>(p: Promise<T>) => Promise<T> {
 }
 type Load = (name: string, srgb: boolean, repeat?: boolean) => Promise<Texture>;
 function textures(track: <T>(p: Promise<T>) => Promise<T>): Load {
-  const loader = new TextureLoader(new LoadingManager());
+  const loader = new TextureLoader(new LoadingManager()), sharp = matchMedia('(pointer: coarse)').matches ? 2 : 8;
   return (name, srgb, repeat = true) => track(loader.loadAsync(url(name)).then((t) => {
     t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace;
     if (repeat) t.wrapS = t.wrapT = RepeatWrapping;
-    t.anisotropy = matchMedia('(pointer: coarse)').matches ? 2 : 8;
+    t.anisotropy = sharp;
     return t;
   }));
 }

@@ -21,11 +21,12 @@ export interface CourseInfo {
   holes: HoleInfo[];
   /** Yards each golfer carries a clean drive and a 7 iron here. */
   carries: Record<string, number[]>;
-  /** The practice ground, with the outlines round it. */
-  practice: { areas: AreaInfo[]; map: CourseInfo['map'] };
-  /** Outlines as x, y pairs in metres with north up. */
-  map: Record<'fairway' | 'green' | 'sand' | 'water', number[][]>;
+  practice: { areas: AreaInfo[] };
 }
+/** Outlines as x, y pairs in metres with north up. */
+export type Outlines = Record<'fairway' | 'green' | 'sand' | 'water', number[][]>;
+/** The drawings of one course. They are most of the data and only one course is set up at a time, so each has its own file in maps/. */
+export interface Maps { course: Outlines; practice: Outlines }
 /** One part of the practice ground, placed like `HoleInfo.line`; a range also has where its far end lies. */
 export interface AreaInfo { kind: AreaKind; name: string; hint: string; at: number[]; to?: number[] }
 /** Yards carried at sea level. */

@@ -42,7 +42,7 @@ export class SwingPad {
     addEventListener('keydown', (e) => { if (this.active && e.code === 'Space' && !e.repeat) { e.preventDefault(); this.press(); } }, { signal });
   }
 
-  start(target: number): void { this.target = target; this.active = true; this.reset(); this.cooldown = performance.now() + 250; }
+  start(target: number): void { this.target = target; this.active = true; this.drawn = ''; this.reset(); this.cooldown = performance.now() + 250; }
   stop(): void { this.active = false; this.reset(); }
   private reset(): void { this.pointer = null; this.tap = null; this.position = 0; this.side = 0; }
   private get track(): number { return Math.max(110, this.element.clientHeight - 84); }
@@ -99,12 +99,15 @@ export class SwingPad {
         if (this.position < -0.12) this.finish({ length: this.tap.top, side: 1, tempo: 1 });
       }
     }
-    this.draw();
+    // Off the screen there is nothing to draw, and even asking for the size would cost a layout.
+    if (this.active) this.draw();
   }
 
+  /** What the picture shows now, so that a still one is not drawn again. */
+  private drawn = '';
   private draw(): void {
     const w = this.element.clientWidth, h = this.element.clientHeight, dpr = Math.min(2, devicePixelRatio);
-    if (!w) return;
+    if (!w) return; const key = [w, h, dpr, this.target, this.position, this.side, !!this.pointer, !!this.tap].join(' '); if (key === this.drawn) return; this.drawn = key;
     const c = this.canvas, g = c.getContext('2d')!;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);

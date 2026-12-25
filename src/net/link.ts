@@ -1,4 +1,4 @@
-import { VERSION, type Blow, type Down, type Member, type Move, type Refusal, type Up, type View } from './protocol';
+import { VERSION, blowFrom, type Blow, type Down, type Member, type Move, type Refusal, type Up, type View } from './protocol';
 import { Voice } from './voice';
 
 /** Who is asking to join. */
@@ -72,7 +72,7 @@ export class Link {
     if (text[0] === 's') { try { this.onMove(Number(text[1]), JSON.parse(text.slice(2)) as Move); } catch { /* not for us */ } return; }
     let m: Down; try { m = JSON.parse(text) as Down; } catch { return; }
     if (m.k === 'view') { const first = !this.on; this.view = m.view; this.you = m.you; this.on = true; this.tries = 0; if (first) remember(this.code); this.voice.sync(); this.onView(m.view); if (first) this.onChange(); }
-    else if (m.k === 'blow') this.onBlow(m.from, m);
+    else if (m.k === 'blow') { const b = blowFrom(m); if (b) this.onBlow(m.from, b); }
     else if (m.k === 'call') void this.voice.hear(m.from, m.call);
     else if (m.k === 'ice') this.voice.servers(m.servers);
     else if (m.k === 'no') { if (m.why === 'missing') remember(null); this.end(m.why); }

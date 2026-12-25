@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Caddie, judgeLie } from '../src/game/caddie';
+import { Caddie } from '../src/game/caddie';
+import { judgeLie } from '../src/physics/shot';
 import { BallSim } from '../src/physics/ball';
 import { CLUBS, PERFECT, SHOT_TYPES, launchConditions, runToRest, typeBy } from '../src/physics/shot';
 import { SCRATCH } from '../src/physics/player';

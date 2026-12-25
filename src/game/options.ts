@@ -18,11 +18,24 @@ const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sou
 
 /** Settings from when the Dam 9 was the only course, with best scores kept by tee alone. */
 export const fromDam9 = (old: Partial<Options>): Partial<Options> => ({ ...old, bests: Object.fromEntries(Object.entries(old.bests ?? {}).map(([tee, n]) => [`dam9|all|${tee}|scratch`, n])) });
+
+type Obj = Record<string, unknown>;
+const object = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
+const one = (...of: string[]) => (v: unknown): boolean => of.includes(v as string), word = (v: unknown): boolean => typeof v === 'string' && v.length < 40, count = (v: unknown): boolean => Number.isFinite(v);
+/** What each saved choice may be. An old, damaged or hand-made save must not stop the game. */
+const FITS: Record<Exclude<keyof Options, 'bests' | 'cups'>, (v: unknown) => boolean> = {
+  swing: one('drag', 'tap'), between: one('walk', 'skip'), help: one('full', 'numbers', 'off'), sound: one('on', 'off'), others: one('on', 'off'), stockUp: one('on', 'off'), voices: one('near', 'all'), name: word, player: word,
+  part: one('all', 'front', 'back'), tee: word, day: one('easy', 'fair', 'tough'), hole: (v) => Number.isInteger(v) && (v as number) > 0, pin: word, wind: one('calm', 'breezy', 'windy'), area: one('range', 'putting', 'chipping'), drill: one(...DRILLS.map(([d]) => d)),
+  tv: one('full', 'shots', 'off'), format: one('final', 'full'), rivals: one('relaxed', 'level', 'fierce'),
+};
+/** Saved settings, with the usual ones in place of any that make no sense. */
+export function optionsFrom(saved: unknown): Options {
+  const s = object(saved) ? saved : {}, kept = Object.entries(FITS).filter(([k, fits]) => fits(s[k])).map(([k]) => [k, s[k]]);
+  const bests = Object.entries(object(s.bests) ? s.bests : {}).filter(([, n]) => count(n)), cups = Object.entries(object(s.cups) ? s.cups : {}).filter(([, c]) => object(c) && count(c.played) && count(c.wins) && count(c.best));
+  return { ...DEFAULTS, ...Object.fromEntries(kept), bests: Object.fromEntries(bests), cups: Object.fromEntries(cups) } as Options;
+}
 export function loadOptions(): Options {
-  try {
-    const now = localStorage.getItem('veeter'); if (now) return { ...DEFAULTS, ...(JSON.parse(now) as Partial<Options>) };
-    return { ...DEFAULTS, ...fromDam9(JSON.parse(localStorage.getItem('dam9') ?? '{}') as Partial<Options>) };
-  } catch { return { ...DEFAULTS }; }
+  try { const now = localStorage.getItem('veeter'); return optionsFrom(now ? JSON.parse(now) : fromDam9(JSON.parse(localStorage.getItem('dam9') ?? '{}') as Partial<Options>)); } catch { return optionsFrom(null); }
 }
 export function saveOptions(o: Options): void { try { localStorage.setItem('veeter', JSON.stringify(o)); } catch { /* private windows */ } }
 

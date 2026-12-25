@@ -1,4 +1,4 @@
-import { GRACE, SEATS, VERSION, pickedUp, tidyName, type Member, type Place, type Refusal, type Setup, type Talker, type Up, type View } from '../src/net/protocol';
+import { GRACE, SEATS, VERSION, pickedUp, tidyName, whole, word, type Member, type Place, type Refusal, type Setup, type Talker, type Up, type View } from '../src/net/protocol';
 
 interface Seat extends Omit<Member, 'here' | 'counts' | 'voice'> { token: string; here: boolean;
   /** When they were lost, or null for somebody who said goodbye. */
@@ -7,9 +7,7 @@ interface Seat extends Omit<Member, 'here' | 'counts' | 'voice'> { token: string
   voice?: Talker | null }
 export interface RoomData { code: string; phase: View['phase']; host: number; setup: Setup | null; hole: number; round: number; seats: Seat[]; used: number }
 
-const whole = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 const real = (v: unknown, most = 1e5): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= most;
-const word = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9-]{1,24}$/i.test(v);
 
 /** Checks what a phone sent, because anybody can send anything. */
 export function setupFrom(v: unknown): Setup | null {

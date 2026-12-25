@@ -76,6 +76,7 @@ export class Course implements World {
     const grid = () => new Grid(g.x, g.z, this.cell, nx, nz, FINE);
     this.heights = new Grid(g.x, g.z, this.cell, nx, nz);
     this.fields = { green: grid(), fairway: grid(), sand: grid(), water: grid(), tee: grid(), dry: grid(), duff: grid(), waste: grid(), path: grid(), tarmac: grid() };
+    if (d.water.length > 127) throw new Error(`${d.id} has more water than fits one byte a cell`);
     this.pond = new Int8Array(nx * nz).fill(-1); if (d.look?.revetted) this.pit = new Int16Array(nx * nz).fill(-1);
 
     this.inside = new Grid(g.x, g.z, 2, Math.floor(((g.nx - 1) * g.cell) / 2) + 1, Math.floor(((g.nz - 1) * g.cell) / 2) + 1);

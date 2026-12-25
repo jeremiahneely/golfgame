@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { teeSpots } from '../src/game/party';
 import { dealRound } from '../src/game/rules';
 import { BEHIND, Track } from '../src/net/friend';
-import type { Move } from '../src/net/protocol';
+import { blowFrom, moveFrom, type Move } from '../src/net/protocol';
 import { Field } from '../src/people/field';
 import { add, piled, severity, type Injury } from '../src/physics/injury';
 import { rng } from '../src/physics/types';
@@ -35,6 +35,20 @@ describe('seeing a friend', () => {
     k.push(walk(375, 1, { d: [7, '', 1] }), 1375); expect(k.at(1375 + BEHIND + 5)).toMatchObject({ tipsy: 1, item: '', inside: true }); const old = new Track(); old.push(walk(0, 0), 0); expect(old.at(BEHIND)).toMatchObject({ tipsy: 0, item: '', inside: false });
   });
   it('ignores a message that makes no sense', () => { const k = new Track(); k.push({ ...walk(0, 0), p: [NaN, 0, 0, 0, 0] }, 0); k.push({ t: 1 } as unknown as Move, 0); expect(k.any).toBe(false); });
+  it('leaves out the parts of a message that make no sense, and always has numbers to draw', () => {
+    const junk: unknown[] = [null, 7, 'x', [], [NaN], {}, { c: 1 }, { c: '7i', b: null }, { c: '7i', b: [1, 2, 3], h: 'x', r: 1 }, { c: '7i', b: [1, 2, 3], h: 1, r: 1, u: [] }, Array(12).fill('1'), Array(12).fill(null)];
+    const real = (v: unknown): void => { if (typeof v === 'number') expect(Number.isFinite(v)).toBe(true); else if (v && typeof v === 'object') Object.values(v).forEach(real); };
+    for (const bad of junk) for (const key of ['s', 'c', 'b', 'f', 'd', 'v', 'h', 'n']) {
+      const k = new Track(); k.push(walk(0, 0, { b: [0, 0, 0, 0, 0, 0], c: [0, 0, 0, 0, 0, 0, 1, 0, 0] }), 1000); k.push(walk(125, 1, { [key]: bad }), 1125); k.push(walk(600, 2, { [key]: bad }), 1600);
+      for (let now = 1000; now < 2200; now += 40) real(k.at(now));
+    }
+    expect(moveFrom({ ...walk(0, 0), a: 'fly' })).toBeNull(); expect(moveFrom(null)).toBeNull(); expect(moveFrom([])).toBeNull();
+    const all: Move = { ...walk(5, 1), n: 2, a: 'swing', s: { c: '7i', b: [1, 2, 3], h: 90, r: 0.5, u: ['chip', 1, 2, 3] }, c: [1, 2, 3, 0, 0, 0, 1, 4, 5], b: null, f: [1, 2, 3], d: [0.5, 'beer', 1], v: [1, 2, 3, 4, 5, 6, 1, 8, 0, -1], h: [1, 2] }; expect(moveFrom(all)).toEqual(all);
+  });
+  it('takes only blows that could have happened', () => {
+    const blow = { to: 1, what: 'club' as const, vx: 1, vz: -2, v: 9 }; expect(blowFrom({ k: 'blow', from: 0, ...blow })).toEqual(blow); expect(blowFrom({ ...blow, vx: -1e9, v: 1e9 })).toEqual({ ...blow, vx: -120, v: 120 });
+    for (const bad of [null, 1, {}, { ...blow, what: 'bomb' }, { ...blow, v: '9' }, { ...blow, vx: null }]) expect(blowFrom(bad)).toBeNull();
+  });
 });
 
 describe('a round with friends', () => {

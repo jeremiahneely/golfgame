@@ -57,7 +57,8 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   progress(share * 0.92); await paint();
 
   const asked = wanted(graphics), { view, canvas, why, news } = await openView(asked, course, assets, resolve(graphics, display.auto)); display.drawn = { backend: view.backend, why };
-  for (const o of await scenery(id, course)) { view.scene.add(o); if (typeof o.userData.painted === 'number') view.painted = o.userData.painted; }
+  let landmarks; try { landmarks = await scenery(id, course); } catch (e) { view.dispose(); display.drawn = null; throw e; }
+  for (const o of landmarks) { view.scene.add(o); if (typeof o.userData.painted === 'number') view.painted = o.userData.painted; }
   // Building shaders is most of the wait with WebGPU, and next to none of it with WebGL. The bar is shared out to match.
   stage('course built'); progress(share); await paint();
   const golfer: Golfer = new Golfer(assets.golfer, { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), cart = new Cart();
@@ -75,7 +76,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const steady = () => new Sharpness((k) => { view.scaleResolution(k); resize(); });
   let sharpness = steady();
   display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, display.auto)); others.quality = levels(graphics, display.auto).effects; view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter || !running; };
-  let shown = 0, last = 0, slow = 0, work = 0, running = false, next = 0;
+  let shown = 0, last = 0, slow = 0, work = 0, running = false, next = 0, missed = 0;
   // Phones take the graphics memory back when they run short, or while the game is in the background. Start again, lighter.
   let lost = false;
   const again = () => {
@@ -98,7 +99,9 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
     // Frames left out behind a panel say nothing about how fast the device is, and neither does the first one after them.
     const timed = !panel && !halved; halved = panel;
     const raw = (t - last) / 1000; last = t;
-    const from = performance.now(); try { tick(Math.min(0.05, Math.max(0.001, raw))); work += (performance.now() - from - work) * 0.06; } catch (e) {
+    const from = performance.now(); try { tick(Math.min(0.05, Math.max(0.001, raw))); work += (performance.now() - from - work) * 0.06; missed = 0; } catch (e) {
+      // One bad frame is passed over. Only when they keep coming is something really broken.
+      if (++missed < 20) { console.error(e); next = requestAnimationFrame(loop); return; }
       if (!view.fail) throw e;
       view.fail(`Drawing stopped with an error (${e instanceof Error ? e.message : String(e)}).`); return;
     }

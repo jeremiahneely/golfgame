@@ -488,7 +488,7 @@ makers({
     m.colorNode = instead(TOWN({ base: instanceColor, box: varying(positionGeometry, 'vBox'), size, face: varying(normalGeometry, 'vFace'), pitched: float(pitched ? 1 : 0), eaves: float((data as unknown as { eaves: number }).eaves) }));
     return m;
   },
-  waterfall: (from, data, { like }) => {
+  waterfall: (_, data, { like }) => {
     const m = like() as never as NaturalMaterial, steep = varying(oneMinus(normalGeometry.y.mul(normalGeometry.y)), 'vSteep');
     m.colorNode = FALL_SHEET({ run: varying(attribute('uv', 'vec2'), 'vRun'), steep, flow: live((data as unknown as Live).flow, 'float') });
     return m;
