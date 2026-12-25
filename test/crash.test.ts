@@ -20,7 +20,7 @@ function driver(id: string) {
   const e = new Explorer(course, golfer, cart, new CameraRig(new PerspectiveCamera(), course)), downs: Crash[] = [], car = e.cartAt as { x: number; y: number; z: number; yaw: number; vx: number; vz: number };
   let fatal = false; e.onDown = (c) => { downs.push(c); return fatal; };
   const run = (seconds: number, ahead = 0, right = 0) => { for (let t = 0; t < seconds; t += DT) e.update(DT, { ahead, right, sprint: false, lookX: 0, lookY: 0 }); };
-  return { course, golfer, cart, e, car, downs, run, die: () => { fatal = true; },
+  return { course, golfer, cart, e, car, downs, run, deadly: (yes: boolean) => { fatal = yes; },
     /** Puts the cart down with the golfer in it, rolling at `speed`. */
     at(x: number, z: number, yaw: number, speed: number) {
       e.reset(); downs.length = 0; Object.assign(car, { x, z, y: course.height(x, z), yaw, vx: 0, vz: 0, steer: 0 }); e.start(x + 1.3, course.height(x, z), z, yaw, 0); golfer.cut(); run(DT); e.enter(); golfer.cut(); run(DT);
@@ -51,7 +51,7 @@ it('hurts more the faster it meets a tree, and can kill', () => {
   expect(bad[0]).toBe(0); expect(bad[1]).toBeGreaterThan(0.1); expect(bad[1]).toBeLessThan(0.65); expect(bad[2]).toBeGreaterThan(0.88);
 });
 it('leaves the dead where they lie, and starts afresh', () => {
-  const d = driver('dam9'); d.die(); d.at(trunk.x - 6, trunk.z, Math.PI / 2, 21); d.run(20, 1); expect(d.e.crashing).toBe(true); d.e.reset(); expect(d.e.mode).toBe('foot'); expect(d.e.health).toBe(1); expect(d.e.cartState).toBe('fine');
+  dam.deadly(true); dam.at(trunk.x - 6, trunk.z, Math.PI / 2, 21); dam.run(20, 1); dam.deadly(false); expect(dam.e.crashing).toBe(true); dam.e.reset(); expect(dam.e.mode).toBe('foot'); expect(dam.e.health).toBe(1); expect(dam.e.cartState).toBe('fine');
 });
 it('slides on its side for a moment, and only while it is moving', () => {
   dam.at(OPEN.x, OPEN.z, OPEN.yaw, 21); let most = 0; for (let t = 0; t < 14; t += DT) { dam.run(DT / 2, 1, 1); most = Math.max(most, dam.e.slide); }

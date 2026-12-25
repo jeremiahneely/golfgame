@@ -1,0 +1,54 @@
+/** What the printed scorecard of a course says, as far as it is known. */
+export interface Card {
+  /** One digit a hole, or only what they add up to. */
+  pars?: string; par?: number;
+  /** Stroke indexes. */
+  index?: number[];
+  tees?: string[];
+  /** Lengths from the first set of tees, in yards or metres. 0 where the real tee is not on the map. */
+  long?: number[]; metres?: boolean;
+  /** How far a hole may be off that: yards or metres, or below 1 a part of its length. */
+  within: number;
+}
+
+const RESORT = ['Black', 'Green', 'Gold', 'Orange', 'Royal Blue'];
+
+export const CARDS: Record<string, Card> = {
+  'arthur-b-sim': { pars: '444443544443343455', index: [7, 5, 9, 13, 11, 17, 1, 15, 3, 6, 8, 14, 18, 10, 16, 12, 4, 2], tees: ['Blue', 'White', 'Gold', 'Red'], within: 50, // the 11th's blue marker is not where the card has it
+    long: [370, 387, 369, 354, 359, 157, 543, 316, 388, 369, 358, 236, 141, 350, 184, 332, 557, 561] },
+  'auburn-hills': { pars: '445344345543444345', index: [17, 15, 1, 7, 3, 11, 13, 5, 9, 4, 16, 12, 14, 6, 18, 10, 8, 2], tees: ['Black', 'Blue', 'White', 'Gold', 'Red'], within: 4,
+    long: [390, 457, 536, 207, 432, 430, 178, 464, 541, 575, 365, 201, 342, 404, 356, 235, 446, 597] },
+  'bad-little-nine': { pars: '333333333', within: 0 },
+  'balloon-fiesta-park': { pars: '333333', within: 3, long: [185, 145, 65, 85, 120, 105] },
+  'bandon-dunes': { within: 20, long: [398, 220, 563, 443, 445, 217, 411, 385, 585, 380, 452, 238, 553, 390, 206, 363, 405, 558] },
+  'bandon-preserve': { pars: '3333333333333', tees: ['Back', 'Front'], within: 18, long: [134, 150, 87, 118, 142, 131, 147, 63, 134, 120, 142, 132, 109] },
+  'bandon-trails': { par: 71, tees: RESORT, within: 18, long: [392, 214, 549, 408, 133, 395, 440, 321, 567, 418, 445, 242, 401, 325, 406, 530, 182, 420] },
+  'cape-kidnappers': { pars: '453543434434345544', index: [8, 18, 16, 10, 6, 4, 2, 14, 12, 9, 7, 13, 17, 11, 1, 15, 3, 5], tees: ['Blue', 'White', 'Green', 'Red', 'Yellow'], within: 0 },
+  'crans-sur-sierre': { pars: '443444435434355344', tees: ['Black', 'White', 'Yellow', 'Blue', 'Red'], within: 0.18, long: [530, 446, 178, 497, 364, 324, 347, 166, 633, 418, 200, 417, 195, 552, 566, 198, 397, 402] },
+  dam9: { par: 36, tees: ['Back', 'Middle', 'Front'], within: 0.18, long: [388, 388, 548, 175, 381, 183, 420, 402, 513] },
+  'kawana-fuji': { pars: '445534434354445344', index: [9, 15, 3, 1, 13, 7, 5, 11, 17, 16, 4, 10, 8, 14, 2, 12, 6, 18], tees: ['Black', 'Blue', 'White', 'Brown'], within: 0.12,
+    long: [415, 411, 450, 482, 181, 434, 393, 150, 367, 143, 619, 404, 395, 416, 480, 185, 410, 366] },
+  lafortune: { par: 72, within: 0 },
+  'lafortune-par3': { pars: '333333333333333333', within: 10, long: [120, 158, 169, 138, 122, 104, 155, 119, 137, 101, 140, 112, 130, 148, 96, 184, 143, 125] },
+  'lofoten-links': { pars: '434443554443544434', index: [15, 7, 13, 11, 9, 17, 3, 1, 5, 10, 8, 6, 16, 2, 14, 4, 18, 12], tees: ['61', '55', '48', '42'], within: 0.12, metres: true,
+    long: [301, 138, 420, 375, 344, 149, 481, 518, 321, 343, 383, 222, 478, 381, 319, 430, 146, 343] },
+  macdonald: { pars: '534445443543544434', index: [5, 13, 15, 17, 7, 3, 11, 9, 1, 18, 14, 8, 10, 6, 16, 2, 12, 4], tees: ['Blue', 'White', 'Gold', 'Red', 'Silver'], within: 0.14,
+    long: [505, 215, 415, 361, 432, 515, 386, 387, 217, 524, 396, 195, 573, 422, 389, 440, 173, 413] },
+  'old-macdonald': { pars: '434435434443445454', tees: RESORT, within: 22, long: [341, 200, 375, 504, 175, 555, 363, 181, 416, 465, 445, 237, 346, 370, 535, 455, 546, 469] },
+  'pacific-dunes': { pars: '445434444335435435', tees: RESORT, within: 20, long: [370, 368, 499, 463, 199, 316, 464, 400, 406, 206, 148, 529, 444, 145, 539, 338, 208, 591] },
+  'pebble-beach': { within: 15, long: [378, 509, 397, 333, 189, 498, 107, 416, 483, 444, 370, 202, 401, 559, 393, 400, 182, 541] },
+  'pinehurst-2': { within: 25, long: [402, 507, 387, 529, 588, 228, 424, 502, 191, 617, 483, 484, 385, 473, 202, 530, 207, 451] },
+  'sheep-ranch': { pars: '543434344454544345', tees: RESORT, within: 27, long: [549, 318, 120, 474, 198, 460, 155, 429, 399, 390, 529, 440, 510, 403, 321, 151, 326, 464] },
+  shortys: { pars: '3333333333333333333', tees: ['Back', 'Middle', 'Front', 'Putting'], within: 6.1, long: [119, 124, 85, 80, 117, 84, 114, 104, 72, 101, 148, 133, 152, 161, 51, 123, 80, 92, 57] },
+  'st-andrews': { par: 72, within: 22, long: [375, 452, 398, 480, 570, 416, 371, 187, 352, 386, 174, 351, 0, 614, 455, 418, 495, 365] },
+  'st-andrews-new': { par: 71, within: 0 }, 'st-andrews-jubilee': { par: 72, within: 0 }, 'st-andrews-eden': { par: 70, within: 0 }, 'st-andrews-strathtyrum': { par: 69, within: 0 },
+  'st-andrews-balgove': { par: 30, within: 0 }, 'st-andrews-castle': { par: 71, within: 0 }, 'st-andrews-craigtoun': { par: 71, within: 0 },
+  'sunningdale-old': { pars: '544344434444353444', index: [8, 4, 12, 16, 2, 10, 6, 18, 14, 7, 15, 1, 17, 5, 11, 3, 13, 9], tees: ['White', 'Yellow', 'Red'], within: 18,
+    long: [492, 470, 292, 157, 400, 386, 393, 168, 267, 467, 298, 416, 173, 477, 222, 423, 417, 411] },
+  'tapatio-springs': { pars: '543444344534544435', index: [15, 1, 17, 13, 5, 9, 7, 3, 11, 18, 8, 16, 4, 10, 2, 6, 12, 14], tees: ['Black', 'Gold', 'White', 'Green'], within: 0.12,
+    long: [487, 391, 130, 345, 377, 384, 197, 428, 376, 504, 154, 296, 553, 398, 421, 378, 162, 496] },
+  'tex-consolver': { pars: '443454534543544344', index: [5, 7, 17, 11, 3, 13, 1, 15, 9, 4, 10, 18, 2, 6, 8, 16, 14, 12], tees: ['Blue', 'White', 'Gold', 'Red'], within: 0.105,
+    long: [452, 440, 178, 434, 558, 413, 577, 218, 433, 545, 423, 204, 600, 431, 423, 194, 418, 420] },
+  'westman-islands': { pars: '434544344443434535', index: [12, 4, 14, 10, 16, 8, 2, 18, 6, 17, 5, 7, 1, 15, 11, 9, 3, 13], tees: ['White', 'Yellow', 'Blue', 'Red'], within: 0.13, metres: true,
+    long: [388, 139, 311, 515, 319, 392, 198, 247, 354, 300, 416, 150, 355, 118, 260, 473, 133, 435] },
+};

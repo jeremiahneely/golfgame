@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cardFrom, type Card } from '../src/net/board';
-import { recap } from '../src/game/recap';
+import { HOME, recap } from '../src/game/recap';
 
 const card: Card = { id: 'abcdefgh-1234', name: 'Ann', course: 'dam9', part: 'all', holes: 9, tee: 'middle', day: 'fair', golfer: 'ten', help: 'numbers', strokes: 38, par: 36, spent: 12, money: '$', at: 1000 };
 
@@ -18,5 +18,9 @@ describe('the leaderboard', () => {
     const text = recap({ ...card, holes: 18, strokes: 75, par: 72 }, 'Sandia', scores, Array(18).fill(4), [17]).split('\n');
     expect(text[0]).toBe('Realm Golf+ ⛳ Sandia'); expect(text[1]).toBe('75 (+3) · 10 handicap'); expect(text[2]).toBe('Fair conditions · Caddie: Numbers · Spent $12');
     expect(text.slice(3, 5)).toEqual(['🟩🐦🟩🟨🟥🦅🟩🟩🟩', '🟩🟩🟩🟩🟩🟩🟩🟩⬛']); expect(text[5]).toMatch(/^https:\/\//);
+  });
+  it('takes a whole round of the six holes at Balloon Fiesta Park', () => {
+    const six: Card = { ...card, id: 'abcdefgh-6666', course: 'balloon-fiesta-park', holes: 6, strokes: 20, par: 18, spent: 0 }; expect(cardFrom(six, 5000)).toEqual(six);
+    expect(recap(six, 'Balloon Fiesta Park', [3, 2, 3, 4, 3, 5], Array(6).fill(3)).split('\n').slice(3, 5)).toEqual(['🟩🐦🟩🟨🟩🟥', HOME]);
   });
 });

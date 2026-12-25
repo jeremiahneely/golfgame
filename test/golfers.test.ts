@@ -1,0 +1,23 @@
+import { expect, it } from 'vitest';
+import { Caddie } from '../src/game/caddie';
+import { PLAYERS } from '../src/physics/player';
+import { judgeLie } from '../src/physics/shot';
+import { conditions, loadCourse, play } from './helpers';
+
+it('gives every golfer a driver pattern like the ones measured for their handicap', () => {
+  const course = loadCourse(); course.play(1);
+  const calm = { ...conditions(course), windX: 0, windZ: 0 }, tee = course.tees[0], lie = judgeLie('tee', 0, () => 0.5);
+  const widths = PLAYERS.map((who) => {
+    const caddie = new Caddie(course, calm, who), driver = caddie.firstGuess(tee, lie);
+    const shots = Array.from({ length: 160 }, (_, i) => { const o = caddie.sample(driver, tee, lie, false, i).carry; return caddie.headingTo(tee, o) - driver.aim; });
+    const mean = shots.reduce((a, b) => a + b, 0) / shots.length; return Math.sqrt(shots.reduce((a, b) => a + (b - mean) ** 2, 0) / shots.length);
+  });
+  // Broadie's amateurs miss by 4 degrees at tour level and 8 at a high handicap; the player's own swing adds to these.
+  expect(widths[1]).toBeGreaterThan(2.2); expect(widths[1]).toBeLessThan(3.6); expect(widths[5]).toBeLessThan(8.5);
+  for (let i = 1; i < widths.length; i++) expect(widths[i]).toBeGreaterThan(widths[i - 1]);
+});
+
+it('scores worse as the handicap rises', () => {
+  const course = loadCourse(), over = [1, 3, 5].map((i) => PLAYERS[i]).map((who) => { const caddie = new Caddie(course, conditions(course), who); let n = 0; for (const h of course.holes) for (const seed of [1, 2, 3]) n += play(course, caddie, h.number, seed).strokes - h.par; return n; });
+  expect(over).toEqual([...over].sort((a, b) => a - b)); expect(new Set(over).size, String(over)).toBe(3);
+});

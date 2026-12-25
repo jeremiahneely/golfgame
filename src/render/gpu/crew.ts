@@ -1,5 +1,7 @@
 import type { Answer, Job, Plan, Stage } from './helper';
-import { copy } from './probe';
+
+/** Three clears its lists out after use, so they are copied, two levels down. */
+const copy = <T extends object>(from: T, deep = true): T => Object.fromEntries(Object.entries(from).map(([k, v]) => [k, Array.isArray(v) ? v.map((o) => (o && typeof o === 'object' ? { ...o } : o)) : deep && v && typeof v === 'object' && !Object.prototype.toString.call(v).startsWith('[object GPU') ? copy(v as object, false) : v])) as T;
 
 /**
  * Safari builds the shaders of one graphics device strictly one after another, about a second each on a phone, and the course needs a hundred. So a few background helpers, each with

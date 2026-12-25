@@ -20,13 +20,11 @@ function along(sway: number, throttle: number, seconds = 7): { off: number; cras
 it('leaves a sober driver and a birdie juiced one alone, and wanders more with every drink', () => {
   expect(along(0, 1).off).toBeLessThan(0.6);
   const mean = (sway: number) => { const runs = Array.from({ length: 6 }, () => along(sway, 0.7)); return { off: runs.reduce((n, r) => n + r.off, 0) / 6, crashes: runs.filter((r) => r.crashed).length }; }, tipsy = mean(0.3), gone = mean(1);
-  if (process.env.SHOW) console.log(tipsy, gone);
   expect(tipsy.off).toBeGreaterThan(0.5); expect(tipsy.crashes).toBe(0); expect(gone.off).toBeGreaterThan(tipsy.off * 1.8);
 });
 it('puts a plastered golfer on the ground now and then, unhurt, and back up again', () => {
   const go = { ahead: 1, right: 0, sprint: false, lookX: 0, lookY: 0 }; e.reset(); e.stagger.sway = 1; e.start(OPEN.x, course.height(OPEN.x, OPEN.z), OPEN.z, OPEN.yaw, Math.PI - OPEN.yaw); golfer.cut(); let falls = 0, down = false; downs.length = 0;
   for (let t = 0; t < 60; t += DT) { e.update(DT, go); if (e.crashing && !down) falls++; down = e.crashing; if (Math.hypot(e.at.x - OPEN.x, e.at.z - OPEN.z) > 40 && !down) e.start(OPEN.x, course.height(OPEN.x, OPEN.z), OPEN.z, OPEN.yaw, Math.PI - OPEN.yaw); }
-  if (process.env.SHOW) console.log('falls in a minute', falls);
   e.stagger.sway = 0; for (let t = 0; t < 10 && e.crashing; t += DT) e.update(DT, { ...go, ahead: 0 });
   expect(e.crashing).toBe(false); expect(downs.every((c) => c.trip && c.bad === 0)).toBe(true); expect(downs.length).toBe(falls);
   downs.length = 0; e.trip(); for (let t = 0; t < 12 && e.crashing; t += DT) e.update(DT, { ...go, ahead: 0 }); expect(e.mode).toBe('foot'); expect(downs).toHaveLength(1);
