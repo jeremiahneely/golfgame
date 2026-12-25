@@ -24,7 +24,7 @@ Houses more than about 75 m from the property are plain. Yard trees are sparser 
 `src/courses/canyon-springs.ts` draws the limestone wall and two waterfalls on the surveyed cliff behind the green. The height of the cliff comes from the lidar; the rock and the fall positions are judged from photographs.
 
 ## Estimates and gaps
-- The 10th plays about 60 yards short of the card and the 9th about 35: their back tees are not mapped. The 11th and 16th are about 20 short. The others are within about 15.
+- The 10th plays about 60 yards short of the card and the 9th about 35: their back tees are not mapped. The 11th and 16th are about 20 short. The others are within about 15. The 10th's Red tee plays 462 yards against 445: the pad nearest that length is under the practice chipping green.
 - Not modelled: the longhorn pen, snack shack, the wishing well on the 2nd, and the clubhouse tower.
 - Clubhouse menu and prices are invented.
 - Conditioning is 3.5 stars, as at Bailey Ranch.

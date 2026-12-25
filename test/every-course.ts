@@ -38,21 +38,8 @@ const SHORT_RANGE: Record<string, number> = { 'westman-islands': 95, 'carroll-na
 const CLEAR = ['arthur-b-sim', 'auburn-hills', 'cape-kidnappers', 'crans-sur-sierre', 'kawana-fuji', 'lofoten-links', 'macdonald', 'sunningdale-old', 'tapatio-springs', 'tex-consolver'];
 /** Walked courses that sell food along the way, since there is no cart to carry a cooler. */
 const FED = ['augusta', 'st-andrews'];
-/** Faults found when these checks were first run on every course, still to be put right. Take a line out once its course is mended: a check fails when a fault listed here is gone. */
-const KNOWN: Record<string, string[]> = {
-  'auburn-hills': ['hole 3, Gold tee: the only way out is sideways'],
-  'bandon-dunes': ['Driving range is out of reach', 'Putting green is out of reach', 'Chipping green is out of reach'],
-  'bandon-trails': ['hole 3, Orange tee: sand or water over the pad', 'hole 1, Black tee: only 15 m, rest'],
-  'blackjack-ridge': ['hole 11, Red tee: the only way out is sideways'],
-  'canyon-springs': ['hole 10, Red tee: on green'],
-  'carroll-national': ['hole 3, Red tee: on water', 'hole 3, Red tee: sand or water over the pad'],
-  lafortune: ['hole 14, Crimson tee: the only way out is sideways'],
-  'old-macdonald': ['hole 4, Orange tee: slopes 0.40'],
-  'pacific-dunes': ['hole 4, Orange tee: only 36 m, rest'],
-  'prairie-dunes': ['hole 8, Bronze tee: the only way out is sideways'],
-  shortys: ['Driving range is out of reach', 'Putting green is out of reach', 'Chipping green is out of reach'],
-  'st-andrews-balgove': ['Driving range is out of reach', 'Chipping green is out of reach'],
-};
+/** Faults that are known and still to be put right, by course. Take a line out once its course is mended: a check fails when a fault listed here is gone. */
+const KNOWN: Record<string, string[]> = {};
 
 export function checkEveryCourse(part: number, parts: number): void {
   const ids = COURSES.filter((_, i) => i % parts === part); if (!ids.length) it.skip('has no course to check', () => {});
@@ -131,18 +118,18 @@ function trees(c: Course): string[] {
   return wrong;
 }
 
-/** A ball struck well and near enough straight gets away from every tee of every hole. Where it does not, the caddie has to know a shot that does, no more than about 14 degrees off the line. */
+/** A ball struck well and near enough straight gets away from every tee of every hole. Where it does not, the caddie has to know a shot that does, and that goes down the hole: round a corner that may be well off the straight line. */
 function openings(c: Course): string[] {
   const wrong: string[] = [], still = { ...conditions(c), windX: 0, windZ: 0 }, caddie = new Caddie(c, still, SCRATCH), lie = judgeLie('tee', 0, () => 0.5);
   for (const h of c.holes) {
     c.play(h.number);
     for (const t of h.tees) {
       const long = apart(t, h.centre), least = Math.min(long * 0.5, h.par === 3 ? 45 : 100), aim = (h.heading(t) * 180) / Math.PI, club = h.par > 3 ? CLUBS[0] : [...CLUBS].reverse().find((k) => k !== PUTTER && caddie.stockCarry(k, SHOT_TYPES[0], 1, lie) > long - 8) ?? CLUBS[0];
-      const away = (d: Decision): string => {
+      const away = (d: Decision, on = 0): string => {
         const sim = new BallSim(c, still); let tree = Infinity; sim.place(t.x, t.z); sim.onEvent = (e) => { if (e.kind === 'tree') tree = Math.min(tree, apart(sim.pos, t)); };
-        caddie.strike(sim, d, t, lie, PERFECT); const far = apart(runToRest(sim).end, t); return tree < 30 ? `a tree at ${tree.toFixed(0)} m` : far < least ? `only ${far.toFixed(0)} m, ${sim.mode}` : '';
+        caddie.strike(sim, d, t, lie, PERFECT); const { end } = runToRest(sim), far = apart(end, t); return tree < 30 ? `a tree at ${tree.toFixed(0)} m` : far < least ? `only ${far.toFixed(0)} m, ${sim.mode}` : h.left(t) - h.left(end) < far * on ? 'the only way out is sideways' : '';
       };
-      if ([0, 3, -3].every((off) => away({ club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim: aim + off }))) { const d = caddie.firstGuess(t, lie), why = away(d) || (Math.cos(((d.aim - aim) * Math.PI) / 180) < 0.97 ? 'the only way out is sideways' : ''); if (why) wrong.push(`hole ${h.number}, ${t.name} tee: ${why}`); }
+      if ([0, 3, -3].every((off) => away({ club, type: SHOT_TYPES[0], shape: 0, power: 1, pace: 1, aim: aim + off }))) { const why = away(caddie.firstGuess(t, lie), 0.6); if (why) wrong.push(`hole ${h.number}, ${t.name} tee: ${why}`); }
     }
   }
   return wrong;

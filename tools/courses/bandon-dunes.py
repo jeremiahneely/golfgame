@@ -30,6 +30,8 @@ BOUNDS = ring((-100, 1574), (532, 1574), (540, 1490), (528, 1440), (610, 1412), 
               (1222, 1060), (1196, 985), (1180, 880), (1128, 818), (1122, 640), (1110, 545), (1060, 528), (1010, 500), (905, 440), (850, 398), (800, 336), (745, 290), (705, 252), (650, 212), (560, 192), (500, 176), (400, 184), (330, 212), (250, 252), (200, 215), (-100, 215))
 # The road from the lodge to the practice center, and the center itself.
 ROAD = [at(*p) for p in [(1088, 556), (1150, 572), (1232, 612), (1262, 700), (1222, 790), (1236, 880), (1290, 1010), (1352, 1085), (1378, 1180), (1392, 1260), (1384, 1360), (1398, 1430), (1440, 1480)]]
+# A way on foot between the lodges, which stand across the road's strip.
+BETWEEN = [at(*p) for p in [(1310, 1045), (1316, 1083), (1322, 1100), (1350, 1100)]]
 CENTER = ring((1400, 1574), (1404, 1440), (1408, 1330), (1396, 1210), (1402, 1168), (1480, 1150), (1560, 1140), (1650, 1165), (1722, 1240), (1732, 1400), (1665, 1430), (1625, 1500), (1630, 1574))
 
 _home = shapely.Polygon(BOUNDS).union(shapely.LineString(ROAD).buffer(16)).union(shapely.Polygon(CENTER)); shapely.prepare(_home)
@@ -83,7 +85,7 @@ COURSE = dict(
     extent=(-710, 1135, -780, 670), cell=1.3, rings=150, sea=survey.SEA, level_tees=True, min_tree=3.8, max_tree=34, strict=True, lots=True, path_kind='dirt', lone_echoes=1.6,
     aerial='OR_Bullards_20240515', roof_tint=False,  # the metal roofs shine in the photograph
     drop=dict(path=[(-425.42, 171.53)]),  # a right of way along the beach, which the tide keeps clear
-    bounds=BOUNDS, grounds=[[tuple(np.round(p, 1)) for p in list(shapely.LineString(ROAD).buffer(16).exterior.coords)[:-1]], CENTER],
+    bounds=BOUNDS, grounds=[[tuple(np.round(p, 1)) for p in list(shapely.LineString(ROAD).buffer(16).exterior.coords)[:-1]], [tuple(np.round(p, 1)) for p in list(shapely.LineString(BETWEEN).buffer(5).exterior.coords)[:-1]], CENTER],
     species=[['cypress-c', 'pine-b'], ['pine-a', 'pine-b', 'pine-a', 'monterey-b']], treeSets=['trees', 'trees-cypress'],
     look=dict(region='dunes', fescue=True, tint=dict(mown=[.8, .97, .78], rough=[.95, .98, .95]), leaf=[.66, .72, .66], surf=(-648, 670, -291, -780), sand='#dfd0b4', native=False, reeds=False, birds=True, farTrees=['pine-a', 'pine-b', 'monterey-b']),
     teeNames=TEE_NAMES, stimp=10,
