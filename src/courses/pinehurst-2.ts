@@ -2,9 +2,9 @@ import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Group, IcosahedronGeome
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 import { BRICK, GLASS, Kit } from './kit';
+import { along, area, ball, inset, oblong, PAVING, prism, ring, type Spot, table, TRIM, windows } from './plan';
 
-const CREAM = 0xe6dfcb, TRIM = 0xf3efe4, TILE = 0x743a27, MEMBRANE = 0xcfcdc6, SLATE = 0x6d6c66, HEDGE = 0x22401c, BRONZE = 0x6b4a30, VERDIGRIS = 0x4d7364, LIMESTONE = 0xcdbd98, PAVING = 0x86523f;
-type Spot = readonly [number, number];
+const CREAM = 0xe6dfcb, TILE = 0x743a27, MEMBRANE = 0xcfcdc6, SLATE = 0x6d6c66, HEDGE = 0x22401c, BRONZE = 0x6b4a30, VERDIGRIS = 0x4d7364, LIMESTONE = 0xcdbd98;
 
 /** Metres east and north of UTM 17N (639000, 3894000), as in tools/courses/pinehurst-2.py. */
 const X = (e: number): number => e - 950, Z = (n: number): number => 1350 - n;
@@ -20,22 +20,6 @@ export function build(course: Course): Object3D {
   group.add(kit.build()); return group;
 }
 
-/** A closed outline as walls or a slab from `y0` to `y1`. Corners go round as seen on a map with x to the right and z down. */
-function prism(kit: Kit, outline: readonly Spot[], y0: number, y1: number, colour: number, lid = true): void {
-  const n = outline.length, faces: number[][][] = outline.map((a, i) => { const b = outline[(i + 1) % n]; return [[a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]], [b[0], y0, b[1]]]; });
-  if (lid) faces.push(outline.map(([x, z]) => [x, y1, z]).reverse());
-  const out = area(outline) > 0 ? faces : faces.map((f) => f.slice().reverse()); if (colour === PAVING) kit.clad(out, colour, 'brick'); else kit.faces(out, colour);
-}
-function area(o: readonly Spot[]): number { return o.reduce((s, a, i) => { const b = o[(i + 1) % o.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0); }
-/** An outline drawn in, or let out, by `d` metres on every side. */
-function inset(o: readonly Spot[], d: number): Spot[] {
-  const way = area(o) > 0 ? 1 : -1;
-  return o.map((p, i) => {
-    const a = o[(i + o.length - 1) % o.length], b = o[(i + 1) % o.length], u = [p[0] - a[0], p[1] - a[1]], v = [b[0] - p[0], b[1] - p[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
-    const n = [-u[1] / lu * way, u[0] / lu * way], m = [-v[1] / lv * way, v[0] / lv * way], k = d / Math.max(0.3, 1 + n[0] * m[0] + n[1] * m[1]);
-    return [p[0] + (n[0] + m[0]) * k, p[1] + (n[1] + m[1]) * k];
-  });
-}
 /** A roof that slopes in from the eaves of an outline to a flat top `deep` metres inside it. */
 function roof(kit: Kit, outline: readonly Spot[], deep: number, y0: number, y1: number, colour = TILE, top: number | null = MEMBRANE, lap = 0.55): void {
   const out = inset(outline, -lap), low = y0 - 0.14, up = inset(outline, deep), n = out.length;
@@ -44,15 +28,6 @@ function roof(kit: Kit, outline: readonly Spot[], deep: number, y0: number, y1: 
   kit.clad(area(out) > 0 ? faces : faces.map((f) => f.slice().reverse()), colour, 'shingle');
   if (top !== null) kit.faces([(area(up) > 0 ? up.slice().reverse() : up).map(([x, z]) => [x, y1, z])], top);
 }
-const oblong = (x0: number, x1: number, z0: number, z1: number): Spot[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-const ring = (x: number, z: number, r: number, sides = 8, turn = Math.PI / 8): Spot[] => Array.from({ length: sides }, (_, i) => [x + Math.cos(turn + (i / sides) * 6.2832) * r, z + Math.sin(turn + (i / sides) * 6.2832) * r]);
-
-/** Works along a wall from `a` to `b`: x runs its length and +z faces out, toward the right of someone walking it. */
-function along(kit: Kit, a: Spot, b: Spot, build: (length: number) => void): void {
-  const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
-  kit.within((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2, Math.atan2(-dz, dx), () => build(l));
-}
-
 /** White columns carrying round arches, the mark of the house, from `a` to `b`. */
 function arcade(kit: Kit, a: Spot, b: Spot, top: number, spring = 2.75): void {
   along(kit, a, b, (l) => {
@@ -67,11 +42,6 @@ function arcade(kit: Kit, a: Spot, b: Spot, top: number, spring = 2.75): void {
     for (let i = 0; i <= n; i++) { const x = -l / 2 + i * bay; kit.pole(x, -0.2, 0.1, spring - 0.12, 0.2, TRIM, 12, 0.165).box(x - 0.29, x + 0.29, spring - 0.14, spring + 0.02, -0.49, 0.09, TRIM).box(x - 0.27, x + 0.27, 0, 0.16, -0.47, 0.07, TRIM); }
   });
 }
-/** Tall windows and glazed doors along a wall. */
-function windows(kit: Kit, a: Spot, b: Spot, y: number, h: number, w: number, gap: number): void {
-  along(kit, a, b, (l) => { const n = Math.floor((l - 0.8 + gap) / (w + gap)), span = n * (w + gap) - gap; for (let i = 0; i < n; i++) kit.window(-span / 2 + w / 2 + i * (w + gap), y, 0, w, h, false, [2, 3]); });
-}
-
 /** The edge of the brick the clubhouse stands on. */
 const TERRACE: Spot[] = [[-60, -36], [-50, -44], [-26, -46], [-26, -31], [7, -31], [7, -13], [31, -14], [38, -27], [48, -27], [55, -14], [68, -14], [75, 7], [75, 17], [69, 24], [59, 24], [58, 32], [50, 40.5], [38, 40.5], [30, 32], [30, 29], [7, 29], [5, 34], [-14, 36.5], [-34, 36.5], [-40, 40], [-50, 40], [-60, 34]];
 /** How high its floor is. `tools/courses/pinehurst-2.py` levels the ground under it. */
@@ -148,20 +118,12 @@ function flowers(kit: Kit, x0: number, x1: number, z: number): void {
     const g = new IcosahedronGeometry(0.16 + random() * 0.08, 0), r = random(); g.scale(1, 0.8, 1); g.translate(x, 0.42 + random() * 0.1, z + (random() - 0.5) * 0.5); kit.add(g, r < 0.38 ? 0x2f5a2a : r < 0.72 ? 0xc42a86 : 0xefe9ee);
   }
 }
-function table(kit: Kit, x: number, z: number, cloth: number): void {
-  kit.pole(x, z, 0, 2.5, 0.03, 0x5a4630, 6); const top = new CylinderGeometry(0.05, 1.45, 0.5, 8); top.translate(x, 2.4, z); kit.add(top, cloth);
-  const board = new CylinderGeometry(0.55, 0.55, 0.05, 12); board.translate(x, 0.73, z); kit.add(board, 0x8a6238);
-  for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.4, u = x + Math.cos(a) * 0.95, v = z + Math.sin(a) * 0.95; kit.box(u - 0.22, u + 0.22, 0.4, 0.46, v - 0.22, v + 0.22, 0x8a6238).box(u - 0.2, u + 0.2, 0, 0.4, v - 0.2, v + 0.2, 0x5e452b); }
-}
-
 /** A limb or a club from one point to another, rounded at both ends. */
 function limb(kit: Kit, a: readonly number[], b: readonly number[], r0: number, r1: number, colour: number): void {
   const from = new Vector3(...(a as [number, number, number])), to = new Vector3(...(b as [number, number, number])), way = to.clone().sub(from), g = new CylinderGeometry(r1, r0, way.length(), 10);
   g.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way.normalize())); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); kit.add(g, colour);
   for (const [p, r] of [[a, r0], [b, r1]] as const) { const s = new SphereGeometry(r, 10, 8); s.translate(p[0], p[1], p[2]); kit.add(s, colour); }
 }
-function ball(kit: Kit, at: readonly number[], size: readonly [number, number, number], colour: number): void { const s = new SphereGeometry(1, 14, 10); s.scale(...size); s.translate(at[0], at[1], at[2]); kit.add(s, colour); }
-
 /** The hedge and bronzes beside the last green: Payne Stewart on one leg with his fist in the air, as his putt fell in 1999, and the men who made the place. */
 function walkOfFame(kit: Kit, course: Course): void {
   const at = (x: number, z: number, build: () => void) => { const [gx, gz] = ground(x, z); kit.at(gx, terrace(course), gz, Math.atan2(0.948, -0.319)); build(); };

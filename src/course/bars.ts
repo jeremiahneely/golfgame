@@ -102,6 +102,11 @@ const HOUSES: Record<string, House> = {
     { kind: 'window', name: 'Concessions', at: [71, 159], toward: [110, 120], menu: { pimento: 1.5, eggsalad: 1.5, barbecue: 3, peach: 3, crisps: 1.5, water: 2, tea: 2, soda: 2, beer: 6, wine: 6 } },
     { kind: 'window', name: 'Concessions', at: [17, 533], toward: [-20, 480], menu: { pimento: 1.5, eggsalad: 1.5, barbecue: 3, peach: 3, crisps: 1.5, water: 2, tea: 2, soda: 2, beer: 6, wine: 6 } },
   ] },
+  // The 19th Hole is the real bar at the clubhouse. The menus and prices are a guess, and so is what the hut by the 13th tee sells.
+  'bethpage-black': { currency: '$', decor: { wall: '#e9e2d0', panel: '#6a4630', wood: '#4a2c1a', floor: '#7a5236', seat: '#1b1c1e', awning: '#1f4f3c', beams: true }, bars: [
+    { kind: 'room', name: 'The 19th Hole', at: [-35.9, 924.6], toward: [-37.5, 898.7], menu: { burger: 17, club: 16, hotdog: 8, bratwurst: 11, crisps: 3, water: 3, sports: 4, coffee: 3, beer: 9, wine: 12, whisky: 13, transfusion: 13 } },
+    { kind: 'window', name: 'Halfway hut', at: [-212.8, -511.2], toward: [-207.9, -496.4], menu: { ...TURN, hotdog: 7, beer: 8, transfusion: 12 } },
+  ] },
   // The Deuce is the real bar over the 18th green. Its menu and prices are a guess.
   'pinehurst-2': { currency: '$', decor: { wall: '#efe9da', panel: '#f6f2e8', wood: '#5a3722', floor: '#8a5a3c', seat: '#1f4634', awning: '#1f5b48', beams: false }, bars: [
     { kind: 'room', name: 'The Deuce', at: [-435.9, 205.5], toward: [-426.1, 202.2], menu: { barbecue: 16, burger: 19, club: 18, pimento: 12, crisps: 4, water: 3, tea: 4, coffee: 4, beer: 9, wine: 13, whisky: 15, transfusion: 15 } },

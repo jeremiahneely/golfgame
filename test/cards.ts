@@ -23,6 +23,7 @@ export const CARDS: Record<string, Card> = {
   'bandon-dunes': { within: 20, long: [398, 220, 563, 443, 445, 217, 411, 385, 585, 380, 452, 238, 553, 390, 206, 363, 405, 558] },
   'bandon-preserve': { pars: '3333333333333', tees: ['Back', 'Front'], within: 18, long: [134, 150, 87, 118, 142, 131, 147, 63, 134, 120, 142, 132, 109] },
   'bandon-trails': { par: 71, tees: RESORT, within: 18, long: [392, 214, 549, 408, 133, 395, 440, 321, 567, 418, 445, 242, 401, 325, 406, 530, 182, 420] },
+  'bethpage-black': { pars: '443544534444534434', index: [8, 16, 18, 2, 4, 10, 6, 14, 12, 9, 11, 7, 3, 17, 1, 5, 13, 15], tees: ['Blue', 'White', 'Red'], within: 9, long: [430, 389, 230, 517, 478, 408, 553, 210, 460, 502, 435, 501, 608, 161, 478, 490, 207, 411] },
   'cape-kidnappers': { pars: '453543434434345544', index: [8, 18, 16, 10, 6, 4, 2, 14, 12, 9, 7, 13, 17, 11, 1, 15, 3, 5], tees: ['Blue', 'White', 'Green', 'Red', 'Yellow'], within: 0 },
   'crans-sur-sierre': { pars: '443444435434355344', tees: ['Black', 'White', 'Yellow', 'Blue', 'Red'], within: 0.18, long: [530, 446, 178, 497, 364, 324, 347, 166, 633, 418, 200, 417, 195, 552, 566, 198, 397, 402] },
   dam9: { par: 36, tees: ['Back', 'Middle', 'Front'], within: 0.18, long: [388, 388, 548, 175, 381, 183, 420, 402, 513] },
