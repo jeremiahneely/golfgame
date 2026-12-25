@@ -7,6 +7,7 @@ import { rng } from '../physics/types';
 import { face } from './cliffs';
 import { Gorse } from './gorse';
 import { port } from './port';
+import { Wiregrass } from './wiregrass';
 
 /** Sandhill plum and sumac: green below, reddening leaves at the top. */
 const THICKET = ['#46532c', '#71803f', '#a0764a'];
@@ -29,10 +30,12 @@ export class Scrub {
   private readonly brush: InstancedMesh[] = [];
   /** The thickets of the American dunes, which have a class of their own. */
   private readonly thickets: Gorse | null = null;
+  private readonly wiregrass: Wiregrass | null = null;
   private lastX = 1e9; private lastZ = 1e9;
 
   constructor(private readonly course: Course, trees: number, gorse?: Texture) {
     this.range = trees;
+    if (course.data.look?.plants === 'wiregrass') { this.group.add((this.wiregrass = new Wiregrass(course, leafMaterial(), trees)).group); return; }
     const heath = course.data.look?.gorse; if (course.data.look?.region === 'woods' && !course.shore && !heath) return;
     if (course.dunes) { if (gorse) this.group.add((this.thickets = new Gorse(course, gorse, trees)).group); return; }
     const leafy = leafMaterial(); if (heath) { this.map(course, leafy); return; } if (course.shore) { this.map(course, leafy, brow(course)); return; }
@@ -68,7 +71,7 @@ export class Scrub {
 
   private reach = 60;
   /** Set from how far off trees are drawn in full. */
-  set range(trees: number) { this.reach = Math.max(55, Math.min(140, 25 + trees * 1.4)); this.lastX = 1e9; }
+  set range(trees: number) { if (this.wiregrass) this.wiregrass.range = trees; this.reach = Math.max(55, Math.min(140, 25 + trees * 1.4)); this.lastX = 1e9; }
 
   private plant(cx: number, cz: number): Plant[] {
     const c = this.course, f = c.fields, h = c.heights, out: Plant[] = [], x0 = cx * CELL, z0 = cz * CELL;
@@ -92,6 +95,7 @@ export class Scrub {
 
   update(eye: { x: number; z: number }, focus?: Vector3): void {
     if (focus) this.thickets?.look(focus);
+    if (this.wiregrass) { this.wiregrass.update(eye); return; }
     if ((!this.meshes.length && !this.brush.length && !this.thickets) || Math.hypot(eye.x - this.lastX, eye.z - this.lastZ) < 4) return;
     this.lastX = eye.x; this.lastZ = eye.z; this.thickets?.update(eye, this.reach);
     const counts = [0, 0, 0, 0], r = this.reach, most = this.meshes[0]?.instanceMatrix.count ?? 0;

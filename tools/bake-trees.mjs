@@ -1,7 +1,7 @@
 /**
  * Grows tree skeletons with EZ-Tree (MIT, Daniel Greenheck) for tools/bake-foliage.py,
  * which hangs photographed leaves on them. Run: npm run assets:trees
- * A third argument names the set to grow: high-desert (the default), georgia or cottonwood.
+ * A third argument names the set to grow: high-desert (the default), georgia, longleaf or cottonwood.
  */
 import { build } from 'esbuild';
 import { mkdtemp, writeFile, copyFile } from 'node:fs/promises';
@@ -55,6 +55,16 @@ const loblolly = (seed, height, o) => ({
     t.branch.taper[0] = 0.8; t.branch.twist[0] = 0; t.leaves.count = 7; t.leaves.size = 3;
   },
 });
+// Longleaf pine: a pole with an open, flat-topped crown of a few crooked limbs, each ending in great round tufts of needles.
+const longleaf = (seed, height, o) => ({
+  base: 'Oak Medium', kind: 'longleaf', height, seed,
+  tweak(t) {
+    Object.assign(t.branch.length, { 0: 62, 1: o.limb, 2: o.limb * 0.5, 3: 3.4 }); Object.assign(t.branch.radius, { 0: 0.98, 1: 0.46, 2: 0.6, 3: 0.85 });
+    Object.assign(t.branch.gnarliness, { 0: 0.02, 1: 0.24, 2: 0.22, 3: 0.12 }); Object.assign(t.branch.sections, { 0: 12, 1: 6, 2: 3, 3: 1 });
+    Object.assign(t.branch.angle, { 1: o.angle, 2: 42, 3: 36 }); Object.assign(t.branch.children, { 0: o.limbs, 1: 3, 2: 2 }); t.branch.start[1] = o.bare; t.branch.start[2] = 0.5;
+    t.branch.taper[0] = 0.72; t.branch.twist[0] = 0; t.leaves.count = 4; t.leaves.size = 2.6;
+  },
+});
 const shrub = (id, seed, height) => ({
   id, base: 'Bush 1', kind: 'azalea', height, seed, tweak(t) { t.leaves.count = 4; t.branch.levels = 2; },
 });
@@ -76,6 +86,10 @@ const SETS = { 'high-desert': [
   } },
   { ...shrub('dogwood', 77, 6), base: 'Ash Medium', kind: 'azalea', tweak(t) { t.leaves.count = 9; t.branch.start[1] = 0.25; } },
   shrub('azalea-pink', 5, 2), shrub('azalea-magenta', 6, 2), shrub('azalea-white', 9, 2),
+], longleaf: [
+  { id: 'longleaf-a', ...longleaf(1907, 26, { bare: 0.6, limbs: 15, limb: 8.6, angle: 72 }) },
+  { id: 'longleaf-b', ...longleaf(1935, 22, { bare: 0.52, limbs: 16, limb: 8.2, angle: 76 }) },
+  { id: 'longleaf-c', ...longleaf(1999, 14, { bare: 0.34, limbs: 17, limb: 8.6, angle: 66 }) },
 ], cottonwood: COTTONWOODS.map((v) => ({ ...v, kind: 'cottonwood' })) };
 const VARIANTS = SETS[set];
 

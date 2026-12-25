@@ -102,6 +102,10 @@ const HOUSES: Record<string, House> = {
     { kind: 'window', name: 'Concessions', at: [71, 159], toward: [110, 120], menu: { pimento: 1.5, eggsalad: 1.5, barbecue: 3, peach: 3, crisps: 1.5, water: 2, tea: 2, soda: 2, beer: 6, wine: 6 } },
     { kind: 'window', name: 'Concessions', at: [17, 533], toward: [-20, 480], menu: { pimento: 1.5, eggsalad: 1.5, barbecue: 3, peach: 3, crisps: 1.5, water: 2, tea: 2, soda: 2, beer: 6, wine: 6 } },
   ] },
+  // The Deuce is the real bar over the 18th green. Its menu and prices are a guess.
+  'pinehurst-2': { currency: '$', decor: { wall: '#efe9da', panel: '#f6f2e8', wood: '#5a3722', floor: '#8a5a3c', seat: '#1f4634', awning: '#1f5b48', beams: false }, bars: [
+    { kind: 'room', name: 'The Deuce', at: [-435.9, 205.5], toward: [-426.1, 202.2], menu: { barbecue: 16, burger: 19, club: 18, pimento: 12, crisps: 4, water: 3, tea: 4, coffee: 4, beer: 9, wine: 13, whisky: 15, transfusion: 15 } },
+  ] },
   'prairie-dunes': { currency: '$', decor: PRAIRIE, bars: [
     { kind: 'room', name: 'Clubhouse', at: [54, 217], toward: [-4, 190], menu: { club: 14, burger: 15, bratwurst: 9, crisps: 3, water: 2, coffee: 3, beer: 6, wine: 9, whisky: 11, transfusion: 10 } },
     { kind: 'window', name: 'The turn', at: [78, 245], toward: [86, 232], menu: { ...TURN, bratwurst: 8, transfusion: 10 } },

@@ -89,7 +89,9 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   if (t.dry > 0.01) { let d = detail(fine, fineS, 4, p, 2.9, dx, dy, pick); c = mix(c, c * mix(1.0, d.r * 2.0, 0.8), t.dry * 0.8); }
   if (t.waste > 0.01 || t.path > 0.01) {
     var earth = mix(lin(168., 140., 108.), lin(208., 184., 150.), clamp(0.5 + (n1.r - 0.5) * 0.9 + (n2.r - 0.5) * 0.7 + (t1.b - 0.5) * 0.5, 0.0, 1.0));
-    earth = mix(earth, mix(lin(106., 84., 62.), lin(162., 136., 104.), clamp(0.5 + (n1.r - 0.5) + (t1.b - 0.5), 0.0, 1.0)), flags.z * 0.85);
+    earth = mix(earth, mix(lin(106., 84., 62.), lin(162., 136., 104.), clamp(0.5 + (n1.r - 0.5) + (t1.b - 0.5), 0.0, 1.0)), min(flags.z, 1.0) * 0.85);
+    // Pale quartz sand under fallen wiregrass and stray needles.
+    if (flags.z > 1.5) { earth = mix(mix(lin(160., 134., 100.), lin(200., 176., 138.), n2.r), mix(lin(120., 90., 56.), lin(158., 126., 82.), n3.a), 0.80 * smoothstep(0.38, 0.62, n2.a * 0.5 + n3.g * 0.35 + t1.b * 0.15)); earth = mix(earth, mix(lin(92., 94., 50.), lin(134., 128., 74.), n3.r), 0.6 * smoothstep(0.52, 0.66, n2.b * 0.6 + n3.a * 0.4)); }
     let stone = detail(fine, fineS, 5, p, 2.1, dx, dy, pick); let crust = detail(fine, fineS, 4, p, 5.3, dx, dy, t1.g);
     // Pebbles stand proud of the sand, with a dark side, and litter gathers between the bushes.
     let pebbles = smoothstep(0.52, 0.74, stone.r);

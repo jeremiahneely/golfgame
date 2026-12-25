@@ -76,12 +76,12 @@ fn wornTurf(c0: vec3f, green: f32, tee: f32, worn: f32, path: f32, m1: vec4f, m2
 }
 /** \`a\` holds signed distances to green, fairway, sand and water. \`b\` and \`g\` are the two layers of cover. The last number of mownTint is how worn the course is, from 0 to 1. */
 fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4f, wide: vec4f, near: vec4f, flags: vec4f, mownTint: vec4f, roughTint: vec4f) -> Turf {
-  let links = flags.x; let fescue = flags.y; let shore = flags.w; let dune = links * fescue; let worn = mownTint.w; let soft = worn * worn;
-  let striped = (1.0 - links) * (1.0 - fescue) * (1.0 - smoothstep(0.13, 0.24, worn));  // only courses above four stars are striped
+  let links = flags.x; let fescue = flags.y; let shore = flags.w; let dune = links * fescue; let worn = mownTint.w; let soft = worn * worn; let hill = step(1.5, flags.z);  // hill: sandhills of longleaf and wiregrass
+  let striped = (1.0 - links) * (1.0 - fescue) * (1.0 - 0.75 * hill) * (1.0 - smoothstep(0.13, 0.24, worn));  // only courses above four stars are striped
   let wob = (n3.r - 0.5) * 0.35; var t: Turf;
   // Tired mowers and fewer of them: one cut runs into the next, and edges wander.
   t.green = smoothstep(-0.04 - 0.3 * soft, 0.04 + 0.3 * soft, a.r + wob * (0.2 + worn));
-  let fringe = smoothstep(-0.05 - 0.5 * soft, 0.05 + 0.5 * soft, a.r + 1.4 + wob * (0.4 + 2.0 * worn)); t.fair = smoothstep(-0.1 - 2.4 * soft, 0.1 + 2.4 * soft, a.g + wob * (1.0 + 2.0 * worn) + (n2.r - 0.5) * 4.0 * soft);
+  let fringe = smoothstep(-0.05 - 0.5 * soft, 0.05 + 0.5 * soft, a.r + 1.4 + wob * (0.4 + 2.0 * worn)); t.fair = smoothstep(-0.1 - 2.4 * soft, 0.1 + 2.4 * soft, a.g + wob * (1.0 + 2.0 * worn + 2.2 * hill) + (n2.r - 0.5) * 4.0 * soft);
   t.tee = smoothstep(-0.05 - 0.3 * soft, 0.05 + 0.3 * soft, (b.r - 0.5) * 8.0 + wob * (0.3 + 1.5 * worn)); t.sand = smoothstep(-0.03, 0.05, a.b + wob * (0.45 + 0.9 * worn));
   if (worn > 0.3) { t.sand *= 1.0 - 0.9 * smoothstep(0.3, 0.8, worn) * smoothstep(0.50, 0.58, near.b * 0.55 + n3.g * 0.45) * smoothstep(1.6, 0.2, a.b); }  // weeds creep in from the lip
   t.duff = b.b * smoothstep(0.25, 0.6, n2.g * 0.6 + n3.g * 0.4 + b.b * 0.35);
@@ -105,6 +105,9 @@ fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4
     fairway = mix(fairway, mix(lin(98., 106., 46.), lin(154., 143., 80.), parch), 0.72); green = mix(green, mix(lin(104., 116., 54.), lin(130., 134., 68.), clamp(0.5 + fineTone, 0.0, 1.0)), 0.68);
     collar = mix(collar, fairway, 0.75); teeC = mix(teeC, fairway, 0.75); rough = mix(rough, mix(lin(98., 100., 48.), lin(164., 144., 90.), parch), 0.72);
   }
+  // One line of sprinklers down the middle: green there, and drier toward the sand on either side.
+  fairway = mix(fairway, mix(lin(110., 114., 58.), lin(148., 138., 84.), n3.g), hill * (0.05 + 0.50 * smoothstep(7.0, 0.0, a.g + (n2.b - 0.5) * 7.0) * smoothstep(3.0, 9.0, -a.r)));
+  collar = mix(collar, fairway, 0.6 * hill); teeC = mix(teeC, fairway, 0.55 * hill);
   fairway = mix(fairway, rough, 0.6 * soft); collar = mix(collar, fairway, 0.7 * worn); teeC = mix(teeC, fairway, 0.7 * worn);
   t.trim = max(max(t.fair, fringe), t.tee);
   t.path *= 1.0 - max(max(t.trim * (1.0 - t.tarmac * links), t.green), t.sand); t.waste *= 1.0 - max(max(t.trim, t.green), t.path);
@@ -112,7 +115,7 @@ fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4
   var c = mix(rough, lin(178., 158., 112.) * (0.85 + 0.4 * n2.b), t.dry);
   c = mix(c, fairway, t.fair); c = mix(c, collar, fringe); c = mix(c, teeC, t.tee); c = mix(c, green, t.green);
   if (worn > 0.0) { let tired = wornTurf(c, t.green, t.tee, worn, (g.g - 0.5) * 6.0, n1, n2, n3, wide, near); c = tired.rgb; t.bald = tired.w * (1.0 - t.sand) * (1.0 - t.path); }
-  t.duff *= 1.0 - max(t.path, t.waste * 0.6);
+  t.waste *= 1.0 - 0.8 * hill * t.duff; t.duff *= 1.0 - max(t.path, t.waste * 0.6);
   t.nap = vec2f(0.0, 1.0) * (stripe * 2.0 - 1.0) * 0.8 + vec2f(0.574, -0.819) * smoothstep(-0.15, 0.15, weave) * 0.45;
   t.nap = mix(t.nap * t.fair, vec2f(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
   t.nap = mix(t.nap, vec2f(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.2 + vec2f(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.08, t.green) * (1.0 - t.sand) * striped;
