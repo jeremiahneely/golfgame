@@ -47,11 +47,9 @@ function place(s) {
     // The closest beach to the green, seen along the water's edge.
     let best = Infinity; const sea = c.data.sea;
     for (let r = 20; r < 400; r += 4) for (let k = 0; k < 64; k++) { const x = h.centre.x + Math.cos(k / 10.186) * r, z = h.centre.z + Math.sin(k / 10.186) * r, y = c.height(x, z); if (c.fields.waste.bilinear(x, z) > 0.5 && y > sea + 0.5 && y < sea + 1.4 && r < best) { best = r; from = { x, z }; } }
-    const g0 = { x: 0, y: 0, z: 0 }; c.groundGradient(from.x, from.z, g0); a = Math.atan2(-g0.z, -g0.x) + 0.4 - Math.PI / 2 + Math.PI / 2;
-    const l = Math.hypot(g0.x, g0.z) || 1, dx = -g0.x / l, dz = -g0.z / l; a = Math.atan2(dx, -dz) + 0.95; s = { ...s, look: [0, -1.5, 60] };
+    const g0 = { x: 0, y: 0, z: 0 }; c.groundGradient(from.x, from.z, g0); a = Math.atan2(-g0.x, g0.z) + 0.95; s = { ...s, look: [0, -1.5, 60] };
   } else if (typeof s.from === 'number') {
-    const whole = line.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - line[i].x, p.z - line[i].z), 0); let left = whole * s.from;
-    for (let i = 0; i < last; i++) { const p = line[i], q = line[i + 1], d = Math.hypot(q.x - p.x, q.z - p.z); if (left <= d || i === last - 1) { const k = left / d; from = { x: p.x + (q.x - p.x) * k, z: p.z + (q.z - p.z) * k }; a = Math.atan2(q.x - p.x, p.z - q.z); break; } left -= d; }
+    const p = from = h.point(h.total * s.from), q = h.point(h.total * s.from + 0.1); a = Math.atan2(q.x - p.x, p.z - q.z);
   }
   const fx = Math.sin(a), fz = -Math.cos(a), y = c.height(from.x, from.z), spot = ([r, u, f]) => [from.x + fx * f - fz * r, y + u, from.z + fz * f + fx * r];
   // Nobody stands inside a tree: step aside until there is room.

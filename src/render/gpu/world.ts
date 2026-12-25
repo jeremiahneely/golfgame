@@ -31,7 +31,6 @@ import './ports-all';
 import { GpuGrass } from './grass';
 import { Crew, crewAsked, crewFailed, crewSize } from './crew';
 import { Film } from './film';
-import { watch } from './probe';
 import { groundNodes, terrainMaterial, treeShade, type GroundNodes } from './ground';
 import { GpuMarks } from './marks';
 import { evenNoise } from './noise';
@@ -74,11 +73,10 @@ export class GpuWorldView implements View {
     await r.init();
     // Three quietly falls back to a WebGL of its own. This game has a better one.
     if (!(r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) { r.dispose(); throw new Error('no WebGPU device'); }
-    const { device } = r.backend as unknown as { device: GPUDevice }, probe = new URLSearchParams(location.search).has('bench') ? watch(device) : undefined, size = crewSize(), crew = size ? new Crew(device, size, crewAsked() !== null) : null;
+    const { device } = r.backend as unknown as { device: GPUDevice }, size = crewSize(), crew = size ? new Crew(device, size, crewAsked() !== null) : null;
     const health = new Health(r);
     try {
-      const v = new GpuWorldView(r, course, assets, settings, health); v.crew = crew;
-      v.probe = probe && (async (step) => { await probe.run(step, crew?.working); crew?.end(); }); return v;
+      const v = new GpuWorldView(r, course, assets, settings, health); v.crew = crew; return v;
     } catch (e) { crew?.end(); health.end(); r.dispose(); throw e; }
   }
 
@@ -191,10 +189,10 @@ export class GpuWorldView implements View {
   /** Builds what the game could start without, a few things at a time, and sends the helpers home. */
   private async finish(crew: Crew, rest: Object3D[]): Promise<void> {
     const from = performance.now(); try { for (let i = 0; i < rest.length; i += 4) await this.prepare(rest.slice(i, i + 4)); } catch { /* then they are built when they are first seen */ }
-    this.loading.push(`${rest.length} more in ${((performance.now() - from) / 1000).toFixed(1)} s, beside the game`, crew.report()); if (!this.probe) crew.end();
+    this.loading.push(`${rest.length} more in ${((performance.now() - from) / 1000).toFixed(1)} s, beside the game`, crew.report()); crew.end();
   }
   private open = false;
-  readonly loading: string[] = []; probe?: (step: (line: string) => void) => Promise<void>;
+  readonly loading: string[] = [];
   roomLight(stage: Scene): { texture: Texture; dispose(): void } { const p = new PMREMGenerator(this.renderer), t = p.fromScene(stage, 0.04); p.dispose(); return t; }
 
   private room: Room | null = null;

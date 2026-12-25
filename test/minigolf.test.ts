@@ -17,22 +17,21 @@ describe.runIf(COURSES.includes('little-miami'))('mini golf at Little Miami', ()
   };
   const heading = (a: Spot, b: Spot) => (Math.atan2(b.x - a.x, a.z - b.z) * 180) / Math.PI;
   const choose = (i: number) => { const h = mini.holes[i]; course.practise(h, h.pins[0]); };
-  const each = mini.lanes.map((_, i) => i + 1);
 
   it('has eighteen holes', () => { expect(mini.holes.length).toBe(18); });
 
   it('can be walked to from the course', () => { const reached = onFoot(course); for (const l of mini.lanes) expect(reached({ x: l.data.tee[0], z: l.data.tee[1] })).toBe(true); });
   it('is a secret: nothing the menus show mentions it', () => { expect(JSON.stringify([CARDS, menu])).not.toMatch(/mini.?golf|"mini"/i); });
 
-  it.each(each)('hole %i can be holed in one', (n) => {
-    choose(n - 1);
-    const holed = () => { for (const at of mini.spots(n - 1)) { const toward = heading(at, mini.target(n - 1, at)); for (let off = 0; off <= 40; off++) for (const side of off ? [-off, off] : [0]) for (const pace of [4.5, 6.5, 9, 3, 12, 2]) if (roll(at, toward + side, pace).mode === 'holed') return true; } return false; };
-    expect(holed()).toBe(true);
+  it('can be holed in one on every hole', () => {
+    const holed = (i: number): boolean => { for (const at of mini.spots(i)) { const toward = heading(at, mini.target(i, at)); for (let off = 0; off <= 40; off++) for (const side of off ? [-off, off] : [0]) for (const pace of [4.5, 6.5, 9, 3, 12, 2]) if (roll(at, toward + side, pace).mode === 'holed') return true; } return false; };
+    expect(mini.holes.filter((_, i) => { choose(i); return !holed(i); }).map((h) => h.number)).toEqual([]);
   });
 
-  it.each(each)('hole %i keeps a sensible putt on its carpet, whichever way it goes', (n) => {
-    choose(n - 1); const lane = mini.lanes[n - 1], at = mini.spots(n - 1)[0];
-    for (let aim = 0; aim < 360; aim += 24) { const s = roll(at, aim, 8); expect(s.mode === 'holed' || mini.lane(s.pos.x, s.pos.z) === lane, `aim ${aim}`).toBe(true); }
+  it('keeps a sensible putt on its carpet, whichever way it goes', () => {
+    const lost: string[] = [];
+    mini.lanes.forEach((lane, i) => { choose(i); const at = mini.spots(i)[0]; for (let aim = 0; aim < 360; aim += 24) { const s = roll(at, aim, 8); if (s.mode !== 'holed' && mini.lane(s.pos.x, s.pos.z) !== lane) lost.push(`hole ${i + 1}, aim ${aim}`); } });
+    expect(lost).toEqual([]);
   });
 
   it('counts a penalty off the carpet, picks up at the limit and keeps score', () => {

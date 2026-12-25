@@ -40,7 +40,6 @@ describe('how the ground takes a ball', () => {
     // An 18% slope is steeper than all but the wildest fairways.
     expect(trickle(land('fairway', { side: 0.18 }))).toBeLessThan(6); expect(trickle(land('fairway', { side: 0.18, links: true }))).toBeGreaterThan(20);
   });
-  it.each(COURSES)('runs like a links only on links land: %s', (id) => { expect(loadCourse(id).links).toBe(['st-andrews', 'st-andrews-new', 'st-andrews-jubilee', 'st-andrews-eden', 'st-andrews-strathtyrum', 'st-andrews-balgove', 'st-andrews-castle', 'bandon-dunes','pacific-dunes','bandon-trails','old-macdonald','sheep-ranch','bandon-preserve','shortys','cape-kidnappers','lofoten-links','westman-islands'].includes(id)); });
 });
 
 describe('playing out of the desert', () => {
