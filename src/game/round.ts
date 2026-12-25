@@ -1,20 +1,29 @@
 import { box, el } from '../menu/parts';
 import { conditionFrom, type Condition } from '../physics/refreshment';
 import { injuriesFrom, type Injury } from '../physics/injury';
-import { DAYS, toPar, type DayId } from './rules';
+import { dayFrom, type Day } from '../course/weather';
+import { fromDay, isGround, isPins, toPar, type GroundId, type PinsId } from './rules';
 import type { Help } from './options';
 
 export type Part = 'all' | 'front' | 'back';
-/** A round in progress. Wind and pins are fixed when it starts, so coming back later finds the same day. */
+/** A round in progress. Weather and pins are fixed when it starts, so coming back later finds the same day. */
 export interface Round {
   /** The caddie help in use, fixed from the first shot to the last. */
-  help?: Help; player: string; tee: string; day: DayId; part: Part; pins: string[]; mph: number; windX: number; windZ: number; scores: number[];
+  help?: Help; player: string; tee: string; part: Part; /** The weather it was given, which moves on hole by hole. */ day: Day; ground: GroundId; /** How hard the pins are, and where each one is. */ level: PinsId; pins: string[]; scores: number[];
   /** What the golfer has done to themselves so far, and how many carts they have written off. */
   hurts?: Injury[]; carts?: number;
   /** What they have had to eat and drink, and what is in the cooler. */
   fare?: Condition;
   /** When a hole was last finished. */
   at?: number }
+
+/** Puts a saved round in order, or gives null where it cannot be played on. Those from before weather, pins and ground were set apart keep their wind. */
+export function settled(r: Round, holes: number): Round | null {
+  const old = r as unknown as { day?: unknown; mph: number; windX: number; windZ: number }, was = fromDay(old.day);
+  if (was) { r.day = { id: old.mph >= 18 ? 'windy' : 'cloudy', start: 14.7, pace: 0, luck: [0.5, 0.5, 0.5, 0.5], fixed: { mph: old.mph, windX: old.windX, windZ: old.windZ } }; r.ground = was.ground; r.level = was.pins; }
+  const day = dayFrom(r.day); if (!day || !isGround(r.ground) || !isPins(r.level) || !Array.isArray(r.scores) || !r.scores.every(Number.isFinite) || !Array.isArray(r.pins) || r.pins.length !== holes) return null;
+  r.day = day; r.hurts = injuriesFrom(r.hurts); r.carts = Number(r.carts) || 0; r.fare = conditionFrom(r.fare); if (r.help && !['full', 'numbers', 'off'].includes(r.help)) delete r.help; return r;
+}
 
 const key = (course: string): string => `veeter-round-${course}`;
 export function saveRound(course: string, r: Round | null): void { try { if (r) localStorage.setItem(key(course), JSON.stringify({ ...r, at: Date.now() })); else { localStorage.removeItem(key(course)); if (course === 'dam9') localStorage.removeItem('dam9-round'); } } catch { /* private windows */ } }
@@ -23,8 +32,8 @@ export function loadRound(course: string, holes: readonly unknown[]): Round | nu
   try {
     // Rounds of the Dam 9 were kept under another name before there were other courses.
     const text = localStorage.getItem(key(course)) ?? (course === 'dam9' ? localStorage.getItem('dam9-round') : null);
-    const r = { player: 'scratch', part: 'all', ...JSON.parse(text ?? 'null') } as Round, n = holesOf(holes, r.part).length; r.hurts = injuriesFrom(r.hurts); r.carts = Number(r.carts) || 0; r.fare = conditionFrom(r.fare); if (r.help && !['full', 'numbers', 'off'].includes(r.help)) delete r.help;
-    return r.day in DAYS && Array.isArray(r.scores) && r.scores.every(Number.isFinite) && r.scores.length > 0 && r.scores.length < n && r.pins?.length === n && Number.isFinite(r.windX + r.windZ + r.mph) ? r : null;
+    const r = { player: 'scratch', part: 'all', ...JSON.parse(text ?? 'null') } as Round, n = holesOf(holes, r.part).length;
+    return settled(r, n) && r.scores.length > 0 && r.scores.length < n ? r : null;
   } catch { return null; }
 }
 

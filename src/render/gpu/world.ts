@@ -23,7 +23,9 @@ import type { Room } from '../room';
 import { createHorizon, createTown } from '../scenery';
 import { Scrub } from '../scrub';
 import { Lamps, nightLight } from '../lamps';
-import { HAZE_DENSITY, lightOf, sunDirection } from '../sun';
+import type { Weather } from '../../course/weather';
+import { Falling } from '../falling';
+import { HAZE_DENSITY, airOf, lightOf, setAir, sunDirection } from '../sun';
 import { Terrain } from '../terrain';
 import type { Painter, View } from '../view';
 import './cliffs';
@@ -35,10 +37,11 @@ import { groundNodes, terrainMaterial, treeShade, type GroundNodes } from './gro
 import { GpuMarks } from './marks';
 import { evenNoise } from './noise';
 import { GpuPonds } from './ponds';
+import { outdoors } from './material';
 import { dress } from './ports';
 import { GpuSea } from './sea';
 import type { Body } from '../prairie';
-import { airFog, createSky, skyLight } from './sky';
+import { Skylight, airFog, createSky } from './sky';
 import { Sunlight } from './sunlight';
 import { GpuTrees } from './trees';
 import { builtinAOContext, builtinShadowContext, context, positionWorld } from './tsl';
@@ -56,7 +59,7 @@ export class GpuWorldView implements View {
   readonly water: GpuPonds; private readonly sea: GpuSea | null; private frame = 0;
   private readonly marks: GpuMarks; private readonly mini: MiniGolfView | null; private readonly scrub: Scrub; private readonly trees: GpuTrees; private grass: GpuGrass; private readonly balloons: Balloons | null; readonly ascent: AscentView | null;
   private readonly actors: Object3D[] = [];
-  private readonly uniforms: GroundUniforms; private readonly ground: GroundNodes; private readonly sun: Vector3; private readonly sunlight: Sunlight; readonly post: Film;
+  private readonly uniforms: GroundUniforms; private readonly ground: GroundNodes; private readonly sun: Vector3; private readonly skylight: Skylight; private readonly falling: Falling; private readonly sunlight: Sunlight; readonly post: Film;
   private readonly pictures: Texture[] = [];
   private scale = 1; private readonly reedTime = { value: 0 }; time = 0;
   private readonly last = new Vector3(1e9, 0, 0);
@@ -87,11 +90,11 @@ export class GpuWorldView implements View {
     this.restore = keepNumbers(r); sendWhole(r); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
     this.post = new Film(r, 4, q.occlusion);
     this.sun = sunDirection(course.data);
-    const sky = createSky(assets.tex.sky, course.data, this.sun); this.scene.environment = skyLight(r, sky); const day = lightOf(course.data); this.scene.environmentIntensity = SKY * day.ambient; this.scene.add(sky.mesh);
+    const sky = createSky(assets.tex.sky, course.data, this.sun); outdoors(airOf(course.data)); this.skylight = new Skylight(r, sky); this.scene.environment = this.skylight.texture; const day = lightOf(course.data); this.scene.environmentIntensity = SKY * day.ambient; this.scene.add(sky.mesh);
     // The sky that lights the shaded sides is taken by day; the one on show turns to dusk after.
     const night = nightLight(course); if (night) { this.post.night(night); sky.night.value = 1; }
     // Shared scenery asks for the haze's colour; the air itself is worked out in sky.ts.
-    this.scene.fog = new FogExp2(day.haze.getHex(), HAZE_DENSITY); this.scene.fog.color.copy(day.haze); (this.scene as { fogNode?: unknown }).fogNode = airFog(this.sun, course.height(course.pin.x, course.pin.z), !!course.data.look?.night);
+    this.scene.fog = new FogExp2(day.haze.getHex(), HAZE_DENSITY); this.scene.fog.color.copy(day.haze); (this.scene as { fogNode?: unknown }).fogNode = airFog(course.data, course.height(course.pin.x, course.pin.z), !!course.data.look?.night);
 
     this.uniforms = groundUniforms(course, this.sun); (this.uniforms.uNoise.value as Texture).dispose(); this.uniforms.uNoise.value = evenNoise(q.compact ? 256 : 512); this.pictures.push(this.uniforms.uNoise.value as Texture); this.marks = new GpuMarks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms); this.ground = groundNodes(this.uniforms);
     this.sunlight = new Sunlight(this.scene, this.sun, day.color, SUN * day.sun, q.shadow / 2, q.actor, taps(q), q.compact, treeShade(this.ground)); if (course.data.look?.balloons || night) this.sunlight.cloud.value = 0;
@@ -111,12 +114,13 @@ export class GpuWorldView implements View {
     this.lamps = new Lamps(course); this.scene.add(this.lamps.group);
     this.scene.add(this.practice.group, this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
     this.mini = course.mini && new MiniGolfView(course.mini); if (this.mini) this.scene.add(this.mini.group);
+    this.falling = new Falling(q.compact); this.scene.add(this.falling.mesh);
     this.camera.layers.enable(1); this.guide.group.visible = false; this.beads.mesh.visible = false; this.movePin();
   }
   /** Seconds since the course opened, for anything that moves by itself. */
   private readonly time_ = { value: 0 };
 
-  addActor(o: Object3D, size: number, lift: number): void { this.scene.add(o); this.actors.push(o); this.sunlight.add(o, size, lift); }
+  addActor(o: Object3D, size: number, lift: number): void { o.userData.dry = true; this.scene.add(o); this.actors.push(o); this.sunlight.add(o, size, lift); }
   parked: (o: Object3D) => boolean = () => false;
   before: ((r: Painter) => void) | null = null;
   /** Builds what a newcomer needs beside the running game, a piece at a time. */
@@ -200,13 +204,18 @@ export class GpuWorldView implements View {
   lookOut(r: Room, bar: Bar): void { r.lookOut(this.renderer as unknown as Painter, this.scene, bar, [...this.actors, this.guide.group, this.beads.mesh, this.tracer.mesh]); }
 
   movePin(): void {
-    const c = this.course, range = rangeFlags(c), colour = (h: Hole, pin: Pin) => { const i = range.indexOf(h); return i < 0 ? h.flag ?? c.data.look?.flags?.[pin.id === 'front' ? 0 : pin.id === 'middle' ? 1 : 2] : c.data.practice.range!.targets[i].green !== undefined ? undefined : FLAGS[i % FLAGS.length]; };
+    const c = this.course, range = rangeFlags(c), colour = (h: Hole, pin: Pin) => { const i = range.indexOf(h); return i < 0 ? h.flag ?? c.data.look?.flags?.[pin.third ?? 1] : c.data.practice.range!.targets[i].green !== undefined ? undefined : FLAGS[i % FLAGS.length]; };
     this.flag.place(c, c.pin, colour(c.hole, c.pin)); this.beads.place(); this.practice.setPin(c.pin);
     const rest = [...c.holes, ...range].filter((h) => Math.hypot(h.centre.x - c.hole.centre.x, h.centre.z - c.hole.centre.z) > 4);
     this.others.forEach((f, i) => { f.group.visible = i < rest.length; if (rest[i]) { const pin = rest[i].pins[1] ?? rest[i].pins[0]; f.place(c, pin, colour(rest[i], pin)); } });
     this.terrain.pierce(c.pin.x, c.pin.z); this.relight();
   }
   relight(): void { this.sunlight.stale(); }
+  weather(w: Weather, balloons: boolean): void {
+    if (this.balloons) this.balloons.group.visible = balloons; this.falling.set(w); this.ball.seen(w.id === 'snow'); outdoors(airOf(this.course.data));
+    if (!setAir(this.course.data, w)) return; const { light: day, clouds, look } = airOf(this.course.data);
+    this.sunlight.shine(day.color, SUN * day.sun, 0.55 * clouds); this.scene.environmentIntensity = SKY * day.ambient; (this.scene.fog as FogExp2).color.copy(day.haze); this.post.glare = look.value.z ** 2; this.skylight.paint(); this.relight();
+  }
 
   apply(next: Settings): void {
     const was = this.settings; this.settings = next; this.renderer.setPixelRatio(Math.min(devicePixelRatio, next.canvas));
@@ -226,7 +235,7 @@ export class GpuWorldView implements View {
     this.lost = () => {}; this.crew?.end(); this.health.end(); const seen = new Set<Material>();
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) seen.add(m); } }); for (const m of seen) m.dispose();
     for (const t of [...this.pictures, ...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {}), ...(this.assets.gorse ? [this.assets.gorse] : [])]) t.dispose();
-    this.scene.environment?.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.trees.dispose(); this.grass.dispose(); this.water.dispose(); this.sea?.dispose(); this.post.dispose(); this.renderer.dispose(); this.restore();
+    this.skylight.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.trees.dispose(); this.grass.dispose(); this.water.dispose(); this.sea?.dispose(); this.post.dispose(); this.renderer.dispose(); this.restore();
   }
   set painted(_metres: number) { /* its haze belongs to each material, and painted scenery asks for none */ }
   set double(k: number) { this.post.double = k; }
@@ -279,7 +288,7 @@ export class GpuWorldView implements View {
     this.part(cam.position, dt, wind); this.trees.update(cam.position, this.time, cam, this.post.size.y);
     this.sunlight.drift.value.set(this.time * 3.1, this.time * 1.4);
     this.sunlight.update(cam.position, ahead, this.course.height(cam.position.x, cam.position.z), this.parked, (map, at, half) => this.trees.cast(map, at, half, this.sun));
-    this.sea?.update(cam.position); this.water.update(r, this.scene, cam, this.time, wind, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
+    this.falling.update(dt, cam, this.post.size.y); this.sea?.update(cam.position); this.water.update(r, this.scene, cam, this.time, wind, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
     this.before?.(r as unknown as Painter);
     this.post.render(this.scene, cam, this.sun, this.time); if (this.open) this.send(); this.waiting++; const done = () => { this.waiting--; }; this.finished().then(done, done);
   }

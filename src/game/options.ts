@@ -1,6 +1,7 @@
 import type { AreaKind } from '../course/practice';
 import type { Part } from './round';
-import type { DayId, WindPreset } from './rules';
+import { isTime, isWeather, type TimeId, type WeatherChoice } from '../course/weather';
+import { fromDay, isGround, isPins, type GroundId, type PinsId } from './rules';
 import type { SwingStyle } from './swing';
 import type { Format, Rivals } from '../tour/tournament';
 
@@ -13,8 +14,8 @@ export type Coverage = 'full' | 'shots' | 'off';
 export interface Cup { played: number; wins: number; best: number }
 export type Help = 'full' | 'numbers' | 'off';
 /** Everything the player has chosen, remembered between visits. */
-export interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; others: 'on' | 'off'; /** The reminder to pack food and drink on courses without carts. */ stockUp: 'on' | 'off'; /** Which friends are heard on the course. */ voices: 'near' | 'all'; name: string; player: string; part: Part; tee: string; day: DayId; hole: number; pin: string; wind: WindPreset; area: AreaKind; drill: Drill; bests: Record<string, number>; tv: Coverage; format: Format; rivals: Rivals; /** Tournaments finished, by course. */ cups: Record<string, Cup> }
-const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', others: 'on', stockUp: 'on', voices: 'near', name: '', player: 'scratch', part: 'all', tee: 'middle', day: 'fair', hole: 1, pin: 'middle', wind: 'breezy', area: 'range', drill: 'mixed', bests: {}, tv: 'full', format: 'final', rivals: 'level', cups: {} };
+export interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; others: 'on' | 'off'; /** The reminder to pack food and drink on courses without carts. */ stockUp: 'on' | 'off'; /** Which friends are heard on the course. */ voices: 'near' | 'all'; name: string; player: string; part: Part; tee: string; /** When to play, in what, and how the course is set up: each on its own. */ time: TimeId; weather: WeatherChoice; pins: PinsId; ground: GroundId; hole: number; pin: string; area: AreaKind; drill: Drill; bests: Record<string, number>; tv: Coverage; format: Format; rivals: Rivals; /** Tournaments finished, by course. */ cups: Record<string, Cup> }
+const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', others: 'on', stockUp: 'on', voices: 'near', name: '', player: 'scratch', part: 'all', tee: 'middle', time: 'morning', weather: 'forecast', pins: 'fair', ground: 'normal', hole: 1, pin: 'middle', area: 'range', drill: 'mixed', bests: {}, tv: 'full', format: 'final', rivals: 'level', cups: {} };
 
 /** Settings from when the Dam 9 was the only course, with best scores kept by tee alone. */
 export const fromDam9 = (old: Partial<Options>): Partial<Options> => ({ ...old, bests: Object.fromEntries(Object.entries(old.bests ?? {}).map(([tee, n]) => [`dam9|all|${tee}|scratch`, n])) });
@@ -25,12 +26,12 @@ const one = (...of: string[]) => (v: unknown): boolean => of.includes(v as strin
 /** What each saved choice may be. An old, damaged or hand-made save must not stop the game. */
 const FITS: Record<Exclude<keyof Options, 'bests' | 'cups'>, (v: unknown) => boolean> = {
   swing: one('drag', 'tap'), between: one('walk', 'skip'), help: one('full', 'numbers', 'off'), sound: one('on', 'off'), others: one('on', 'off'), stockUp: one('on', 'off'), voices: one('near', 'all'), name: word, player: word,
-  part: one('all', 'front', 'back'), tee: word, day: one('easy', 'fair', 'tough'), hole: (v) => Number.isInteger(v) && (v as number) > 0, pin: word, wind: one('calm', 'breezy', 'windy'), area: one('range', 'putting', 'chipping'), drill: one(...DRILLS.map(([d]) => d)),
+  part: one('all', 'front', 'back'), tee: word, time: isTime, weather: (v) => v === 'forecast' || isWeather(v), pins: isPins, ground: isGround, hole: (v) => Number.isInteger(v) && (v as number) > 0, pin: word, area: one('range', 'putting', 'chipping'), drill: one(...DRILLS.map(([d]) => d)),
   tv: one('full', 'shots', 'off'), format: one('final', 'full'), rivals: one('relaxed', 'level', 'fierce'),
 };
 /** Saved settings, with the usual ones in place of any that make no sense. */
 export function optionsFrom(saved: unknown): Options {
-  const s = object(saved) ? saved : {}, kept = Object.entries(FITS).filter(([k, fits]) => fits(s[k])).map(([k]) => [k, s[k]]);
+  const from = object(saved) ? saved : {}, s: Obj = { ...fromDay(from.day), ...from }, kept = Object.entries(FITS).filter(([k, fits]) => fits(s[k])).map(([k]) => [k, s[k]]);
   const bests = Object.entries(object(s.bests) ? s.bests : {}).filter(([, n]) => count(n)), cups = Object.entries(object(s.cups) ? s.cups : {}).filter(([, c]) => object(c) && count(c.played) && count(c.wins) && count(c.best));
   return { ...DEFAULTS, ...Object.fromEntries(kept), bests: Object.fromEntries(bests), cups: Object.fromEntries(cups) } as Options;
 }

@@ -41,12 +41,16 @@ export class Crowd {
   private readonly pose: InstancedBufferAttribute; private readonly slope: InstancedBufferAttribute;
   private readonly looks: DataTexture; private readonly tiles: WebGLRenderTarget; private readonly dark = new Scene(); private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private count = 0;
+  /** Across and along the picture that the shadows are drawn from, square to the sun. */
+  private readonly right = new Vector3(); private readonly up = new Vector3();
+  private face(): void { this.right.set(0, 1, 0).cross(this.sun).normalize(); this.up.crossVectors(this.sun, this.right); }
 
-  constructor(assets: GolferAssets, body: Body, private readonly poses: Poses, cast: readonly Look[], sun: Vector3) {
+  constructor(assets: GolferAssets, body: Body, private readonly poses: Poses, cast: readonly Look[], private readonly sun: Vector3) {
+    this.face();
     const g = lowFigure(assets, body), looks = this.looks = palette(cast), shared = { uPoses: { value: poses.texture }, uLooks: { value: looks } };
     this.pose = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(DynamicDrawUsage); this.slope = new InstancedBufferAttribute(new Float32Array(MOST * 3), 3).setUsage(DynamicDrawUsage); g.setAttribute('aPose', this.pose); g.setAttribute('aSlope', this.slope);
     this.people = new InstancedMesh(g, clothes(shared), MOST); this.people.instanceMatrix.setUsage(DynamicDrawUsage); this.people.receiveShadow = true; this.people.frustumCulled = false;
-    const right = new Vector3(0, 1, 0).cross(sun).normalize(), up = new Vector3().crossVectors(sun, right), light = { uRight: { value: right }, uUp: { value: up }, uSun: { value: sun } };
+    const { right, up } = this, light = { uRight: { value: right }, uUp: { value: up }, uSun: { value: sun } };
     this.tiles = new WebGLRenderTarget(TILE * ACROSS, TILE * DOWN, { format: RedFormat, type: UnsignedByteType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
     const from = `vec2 tileAt(float i) { return vec2(mod(i, ${ACROSS}.0), floor(i / ${ACROSS}.0)); }`;
     const grid = { value: { across: ACROSS, down: DOWN, reach: REACH, tile: TILE } };
@@ -94,6 +98,7 @@ export class Crowd {
   }
   /** Draws the shadows' picture. Call it before the scene is drawn. */
   draw(r: Painter): void {
+    this.face();
     if (!this.count || !this.group.visible) return;
     const was = r.getRenderTarget(), color = r.getClearColor(new Color()), alpha = r.getClearAlpha(), bake = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false;
     r.setRenderTarget(this.tiles); r.setClearColor(0x000000, 0); r.clear(); r.render(this.dark, this.flat); r.setRenderTarget(was); r.setClearColor(color, alpha); r.shadowMap.needsUpdate = bake;

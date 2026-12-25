@@ -85,7 +85,7 @@ COURSE = dict(
     ept=[survey.LIDAR], lots=True, min_tree=3, max_tree=36, lone_echoes=1.5, level_tees=True, tee_slide=0, clear_paths=True, detail=60,
     species=[['hardwood-a', 'hardwood-b'], ['elm-a', 'elm-b', 'hardwood-b'], ['pine-a'], ['pine-b']], treeSets=['trees', 'trees-georgia'],
     look=dict(region='woods', fescue=True, forest=True, plants='bluestem', leaf=[.74, .8, .7], sand='#efe9dc', flag='#f4f4ee', checks=True, native=False, reeds=True, birds=True, farTrees=['hardwood-a', 'elm-a', 'hardwood-b'], stars=5),
-    teeNames=['Blue', 'White', 'Red'], stimp=12, windFrom=225,
+    teeNames=['Blue', 'White', 'Red'], stimp=12,
     paint={at(1815, 1892): dict(hidden=True, kind='clubhouse'), **{at(*p): dict(kind='shed', wall='#5f4836', roofColour='#85755e', trim='#3c2d21') for p in ((2837, 801), (2713, 739), (2683, 979), (1788, 2012), (1837, 1950))}},
     # The asphalt of the car court and the brick between the putting green and the 1st tee.
     paths=[dict(line=[at(1807.6 + 12.4 * math.cos(a / 16 * math.pi), 1926 + 12.4 * math.sin(a / 16 * math.pi)) for a in range(33)], width=12.3), dict(line=[at(1866, 1833), at(1888, 1853)], width=8)],

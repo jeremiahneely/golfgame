@@ -52,6 +52,8 @@ export interface Conditions {
   stimp: number;
   /** 0 is soft and receptive, 1 is tournament firm. */
   firmness: number;
+  /** How wet the ground is, and how far it lies under snow, 0 to 1. Dry and bare when left out. */
+  wet?: number; snow?: number;
 }
 
 export const G = 9.81;

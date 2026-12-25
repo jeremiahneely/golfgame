@@ -12,9 +12,9 @@ const real = (v: unknown, most = 1e5): v is number => typeof v === 'number' && N
 /** Checks what a phone sent, because anybody can send anything. */
 export function setupFrom(v: unknown): Setup | null {
   const s = v as Setup; if (!s || typeof s !== 'object') return null;
-  if (!word(s.course) || !['all', 'front', 'back'].includes(s.part) || !word(s.tee) || !word(s.day) || !whole(s.seed, 0, 2 ** 32)) return null;
+  if (!word(s.course) || !['all', 'front', 'back'].includes(s.part) || !word(s.tee) || !word(s.time) || !word(s.weather) || !word(s.pins) || !word(s.ground) || !whole(s.seed, 0, 2 ** 32)) return null;
   if (!Array.isArray(s.pars) || !s.pars.length || s.pars.length > 19 || !s.pars.every((p) => whole(p, 2, 7))) return null;
-  return { course: s.course, part: s.part, tee: s.tee, day: s.day, seed: s.seed, pars: [...s.pars] };
+  return { course: s.course, part: s.part, tee: s.tee, time: s.time, weather: s.weather, pins: s.pins, ground: s.ground, seed: s.seed, pars: [...s.pars] };
 }
 const placeFrom = (p: Place | null): Place | null => p && whole(p.hole, 0, 18) && whole(p.strokes, 0, 99) && real(p.x) && real(p.z) && real(p.left) && whole(p.fines ?? 0, 0, p.strokes) ? { hole: p.hole, strokes: p.strokes, x: p.x, z: p.z, left: p.left, fines: p.fines ?? 0 } : null;
 

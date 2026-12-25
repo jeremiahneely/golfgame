@@ -69,6 +69,13 @@ const LINKS: Partial<Record<SurfaceId, SurfaceProps>> = {
 };
 
 /** v0²/2d for a ball leaving the stimpmeter at 1.83 m/s. */
+/** Greens and carpet have their own speed for the day, and greens are swept clear of snow. */
+const SHELTERED: readonly SurfaceId[] = ['green', 'carpet', 'roof', 'water'];
+/** Wet grass drags on a rolling ball. A few centimetres of snow stop it where it lands, or nearly. */
+const weathered = (p: SurfaceProps, wet: number, snow: number): SurfaceProps => ({
+  ...p, roll: Math.max(p.roll * (1 + 0.3 * wet), 7 * snow), bounce: p.bounce * (1 - 0.5 * snow), give: p.give * (1 + 0.3 * snow), keep: Math.min(p.keep ?? 1, 1 - 0.4 * snow),
+});
+
 export function stimpDeceleration(stimp: number): number {
   return (1.83 * 1.83) / (2 * stimp * 0.3048);
 }
@@ -312,7 +319,11 @@ export class BallSim {
     if (lift < 0.32) { this.mode = 'ground'; w.y *= 0.3; }
   }
 
-  private turf(surface: SurfaceId): SurfaceProps { return (this.world.links && LINKS[surface]) || SURFACES[surface]; }
+  private readonly softened: Partial<Record<SurfaceId, SurfaceProps>> = {};
+  private turf(surface: SurfaceId): SurfaceProps {
+    const dry = (this.world.links && LINKS[surface]) || SURFACES[surface], { wet = 0, snow = 0 } = this.cond; if ((!wet && !snow) || SHELTERED.includes(surface)) return dry;
+    return this.softened[surface] ??= weathered(dry, wet, snow);
+  }
   private rollDeceleration(surface: SurfaceId): number {
     const green = stimpDeceleration(this.cond.stimp);
     return surface === 'green' || surface === 'carpet' ? green : Math.max(green, this.turf(surface).roll);

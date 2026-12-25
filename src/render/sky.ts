@@ -1,9 +1,9 @@
 import {
   BackSide, CanvasTexture, ClampToEdgeWrapping, LinearFilter, Mesh, PMREMGenerator, RepeatWrapping, Scene, ShaderChunk, ShaderMaterial,
-  SphereGeometry, type Texture, type WebGLRenderer,
+  SphereGeometry, type Texture, type WebGLRenderer, type WebGLRenderTarget,
 } from 'three';
 import type { CourseData } from '../course/data';
-import { skyTurn, sunDirection } from './sun';
+import { SKY_GLSL, airOf, skyUniforms } from './sun';
 
 // Straight exponential haze; three's own fog is either linear or squared.
 ShaderChunk.fog_fragment = /* glsl */`
@@ -17,31 +17,30 @@ export function createSky(texture: Texture, course: CourseData): Mesh {
   texture.wrapS = RepeatWrapping; texture.wrapT = ClampToEdgeWrapping;
   const material = new ShaderMaterial({
     side: BackSide, depthWrite: false, depthTest: false, toneMapped: true,
-    uniforms: { uSky: { value: texture }, uHeading: { value: skyTurn(course) }, uSun: { value: sunDirection(course) }, uNight: { value: 0 } },
+    uniforms: { uSky: { value: texture }, ...skyUniforms(course), uNight: { value: 0 }, uCover: airOf(course).cover },
     vertexShader: /* glsl */`
       varying vec3 vDir;
       void main() { vDir = (modelMatrix * vec4(position, 0.0)).xyz; gl_Position = projectionMatrix * vec4(mat3(viewMatrix) * vDir, 1.0); gl_Position.z = gl_Position.w; }`,
     fragmentShader: /* glsl */`
       const vec2 WEST = vec2(-1.0, 0.0);
-      uniform sampler2D uSky; uniform float uHeading, uNight; uniform vec3 uSun; varying vec3 vDir;
+      uniform float uNight; uniform vec4 uCover; varying vec3 vDir;
+      ${SKY_GLSL}
       void main() {
         vec3 d = normalize(vDir);
-        float az = atan(d.x, -d.z) / 6.2831853 + uHeading;
-        float el = asin(clamp(d.y, 0.0, 1.0)) / 1.5707963;
-        // The bake gives the horizon more rows, so undo that here.
-        vec3 s = textureLod(uSky, vec2(az, clamp(sqrt(el), 0.002, 0.998)), 0.0).rgb;
-        s = s * s; vec3 c = min(s / max(1.0 - s, 0.004), 40.0) * vec3(0.93, 1.02, 1.07);
+        vec3 c = skyPhoto(atan(d.x, -d.z) / 6.2831853, d.y) * vec3(0.93, 1.02, 1.07);
         float m = dot(d, uSun);
-        c += vec3(1.0, 0.93, 0.8) * (smoothstep(0.99994, 0.99997, m) * 60.0 + pow(max(m, 0.0), 900.0) * 2.5);
+        c = skyWeather(c, d) + vec3(1.0, 0.93, 0.8) * mix(vec3(1.0), vec3(1.0, 0.75, 0.45), uLook.y) * (smoothstep(0.99994, 0.99997, m) * 60.0 + pow(max(m, 0.0), 900.0) * 2.5) * uLook.z * uLook.z;
         // Thin aerosol layer above the horizon, warmed toward the sun. The
         // photograph remains the dominant sky; the extra term is restrained.
         float horizon = exp(-max(d.y, 0.0) * 35.0);
-        c += vec3(0.14, 0.13, 0.11) * horizon * (0.28 + 0.72 * pow(max(m, 0.0), 8.0)) + vec3(0.045, 0.040, 0.030) * pow(max(m, 0.0), 32.0);
+        c += uLook.z * vec3(0.14, 0.13, 0.11) * horizon * (0.28 + 0.72 * pow(max(m, 0.0), 8.0)) + uLook.z * vec3(0.045, 0.040, 0.030) * pow(max(m, 0.0), 32.0);
         // The lower hemisphere is reflected indirect light, not a uniformly
         // glowing green dome. Less daylight reaches anything facing straight
         // down; this helps the PMREM light shoes, trunks and leaves naturally.
         float below = smoothstep(0.0, 0.075, -d.y);
         vec3 bounce = mix(vec3(0.20, 0.23, 0.13), vec3(0.10, 0.13, 0.069), smoothstep(0.05, 0.85, -d.y));
+        // Snow throws back most of what falls on it, and under thick cloud there is less to throw back.
+        bounce = mix(mix(bounce, uVeil.rgb * vec3(0.20, 0.22, 0.13), uVeil.a), uVeil.rgb * 0.62, uCover.x);
         c = mix(c, bounce, below);
         // The blue hour: deep blue overhead, a last warmth low in the west, and the first stars.
         if (uNight > 0.5 && d.y > -0.02) {
@@ -62,11 +61,11 @@ export function createSky(texture: Texture, course: CourseData): Mesh {
   return mesh;
 }
 
-export function skyEnvironment(renderer: WebGLRenderer, sky: Mesh): Texture {
+export function skyEnvironment(renderer: WebGLRenderer, sky: Mesh): WebGLRenderTarget {
   const scene = new Scene();
   scene.add(sky);
   const pmrem = new PMREMGenerator(renderer);
-  const env = pmrem.fromScene(scene, 0, 0.1, 10).texture;
+  const env = pmrem.fromScene(scene, 0, 0.1, 10);
   scene.remove(sky); pmrem.dispose();
   return env;
 }

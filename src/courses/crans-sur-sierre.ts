@@ -69,7 +69,7 @@ export function build(course: Course): Group {
   geo.setIndex(indices);
   // Render after the opaque horizon; alpha fades the snow treatment into actual
   // nearby woodland material. No world shader change or per-frame work.
-  const mat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 1, fog: false, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  const mat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 1, fog: false, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); mat.userData.far = true;
   const alpine = new Mesh(geo, mat); alpine.name = 'Geographic Alpine rock and snow'; alpine.renderOrder = 1;
   group.add(alpine);
   // The stock polar grid is not dense enough to resolve the sharp Matterhorn

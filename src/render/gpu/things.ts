@@ -476,8 +476,8 @@ makers({
     const sky = skyAt(d.sky, d.course), ray = positionWorld.sub(cameraPosition), bearing = atan(ray.x, ray.z.negate()), up = 0.0308;
     const air = Fn(() => {
       let sum: Node = vec3(0);
-      for (let i = -4; i <= 4; i++) { const a = bearing.add(i * 0.011 * 6.2831853); sum = sum.add(sky(vec3(sin(a).mul(Math.cos(up)), Math.sin(up), cos(a).negate().mul(Math.cos(up)))).div(9)); }
-      return sum;
+      for (let i = -4; i <= 4; i++) { const a = bearing.add(i * 0.011 * 6.2831853); sum = sum.add(sky.photo(vec3(sin(a).mul(Math.cos(up)), Math.sin(up), cos(a).negate().mul(Math.cos(up)))).div(9)); }
+      return sky.weather(sum, normalize(vec3(ray.x, length(ray.xz).mul(Math.tan(up)), ray.z)));
     })();
     m.outputNode = vec4(mix(output.rgb, air.mul(0.92), oneMinus(exp(max(length(ray).sub(2500), 0).div(-6500)))), output.a);
     return m;
@@ -503,6 +503,17 @@ makers({
     m.positionNode = at.add(cameraWorldMatrix.element(0).xyz.mul(positionGeometry.x).add(cameraWorldMatrix.element(1).xyz.mul(positionGeometry.y)).mul(wide));
     const d = length(varying(positionGeometry.xy, 'vDrop')).mul(2);
     m.colorNode = vec3(0.82, 0.87, 0.9); m.opacityNode = oneMinus(smoothstep(0.2, 1, d)).mul(mix(0.6, 0.22, varying(age, 'vAge')));
+    return m;
+  },
+  falling: (from, data) => {
+    const u = data as unknown as Live, m = unlit(from), seed = attribute('aSeed', 'vec4'), shift = live(u.uShift, 'vec3'), box = live(u.uBox, 'vec3'), size = live(u.uSize, 'vec4'), sway = live(u.uSway, 'float'); m.fog = false;
+    const q = fract(seed.xyz.add(shift.sub(cameraPosition).div(box))).sub(0.5).toVar(), w = cameraPosition.add(q.mul(box)).add(vec3(sin(seed.w.mul(40).add(shift.y.mul(1.3))), 0, cos(seed.w.mul(70).add(shift.y.mul(1.1)))).mul(sway));
+    const a = cameraViewMatrix.mul(vec4(w, 1)).toVar(), run = cameraViewMatrix.mul(vec4(live(u.uRun, 'vec3'), 0)).xyz.toVar();
+    // Never thinner than a pixel, only fainter.
+    const wide = size.x.mul(seed.w.mul(0.6).add(0.7)), least = max(a.z.negate(), 0.1).mul(size.z), k = max(wide, least), along = run.xy.div(max(length(run.xy), 1e-4)).toVar(), side = vec2(along.y, along.x.negate());
+    m.vertexNode = cameraProjectionMatrix.mul(vec4(a.xy.add(side.mul(positionGeometry.x).mul(k)).add(along.mul(positionGeometry.y).mul(k)).add(run.xy.mul(positionGeometry.y)), a.z, 1));
+    const at = varying(vec3(positionGeometry.xy.mul(2), min(1, wide.div(least)).mul(oneMinus(smoothstep(0.36, 0.5, max(q.x.abs(), q.z.abs())))).mul(smoothstep(0.4, 1.4, a.z.negate()))), 'vDrop');
+    const d = mix(length(at.xy), at.x.abs(), size.y); m.colorNode = live(u.uTint, 'color'); m.opacityNode = size.w.mul(at.z).mul(oneMinus(smoothstep(0.35, 1, d))).mul(mix(1, oneMinus(smoothstep(0.2, 1, at.y.abs())), size.y));
     return m;
   },
   puffs: (from) => {

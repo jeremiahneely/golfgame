@@ -86,6 +86,14 @@ export class Sunlight {
   private readonly taps = uniform(9, 'int'); private readonly tapsFar = uniform(6, 'int');
   private readonly spot = new Vector3(1e9, 0, 0); private readonly far = new Vector3(1e9, 0, 0);
 
+  /** Across and along the squares of ground that the maps cover. */
+  private readonly x = uniform(new Vector3()); private readonly y = uniform(new Vector3());
+  /** Turns everything to where the sun stands now, in its light of the moment. */
+  shine(color: DirectionalLight['color'], power: number, clouds: number): void {
+    const l = this.light; l.color.copy(color); l.intensity = power; this.cloud.value = clouds; l.position.copy(this.sun).multiplyScalar(200); l.updateMatrixWorld();
+    this.x.value.set(this.sun.z, 0, -this.sun.x).normalize(); this.y.value.crossVectors(this.sun, this.x.value).normalize(); this.stale();
+  }
+
   constructor(private readonly scene: Object3D, private readonly sun: Vector3, color: DirectionalLight['color'], power: number, pixels: number, actor: number, taps: number, lean: boolean, distant: (p: Node) => Node) {
     this.soften(taps); const l = this.light = new DirectionalLight(color, power); l.castShadow = true; l.layers.enableAll(); l.position.copy(sun).multiplyScalar(200);
     this.near = new Map(l, pixels, 34, 170, this.taps, 0.03, 0.05, lean); this.wide = new Map(l, pixels, 150, 460, this.tapsFar, 0.08, 0.16, lean);
@@ -94,14 +102,14 @@ export class Sunlight {
     this.spare = [0, 1].map((i) => { const m = new Map(l, actor, 2.4, 14, this.taps, 0.012, 0.012, lean); m.eye.layers.set(ACTOR + i); m.on.value = 0; m.lamp.shadow.needsUpdate = false; return m; });
     scene.add(l, l.target); for (const m of [this.near, this.wide, ...this.spare]) scene.add(m.lamp, m.lamp.target);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (l.shadow as any).shadowNode = this.shade(distant, lean);
+    (l.shadow as any).shadowNode = this.shade(distant, lean); this.shine(color, power, this.cloud.value);
   }
 
   private shade(distant: (p: Node) => Node, lean: boolean): Node {
     return Fn((builder: Seen) => {
       // A flat picture of a tree says where in the crown each leaf really is.
       const p = builder.material.receivedShadowPositionNode ?? positionWorld, off = (m: Map): Node => { const c = uniform(new Vector3()).onRenderUpdate(() => m.lamp.target.position); return p.sub(c); };
-      const x = uniform(ACROSS.set(this.sun.z, 0, -this.sun.x).normalize().clone()), y = uniform(new Vector3().crossVectors(this.sun, ACROSS).normalize());
+      const { x, y } = this;
       const inside = (m: Map): Node => { const d = off(m).toVar(); return max(d.dot(x).abs(), d.dot(y).abs()).mul(2).div(m.width); };
       const lit = float(1).toVar(), n = inside(this.near).toVar(), w = inside(this.wide).toVar();
       If(n.lessThan(0.97), () => { lit.assign(this.near.node); });
@@ -154,6 +162,6 @@ fn cloudNoise(p: vec2f) -> f32 {
   let a = fract(i * k); let b = fract((i + 1.0) * k); let x = vec4f(a.x, b.x, a.x, b.x); let y = vec4f(a.y, a.y, b.y, b.y);
   let d = x * (y + 33.33) + y * (x + 33.33); let h = fract((x + d + y + d) * (x + d)); let v = mix(h.xy, h.zw, u.y); return mix(v.x, v.y, u.x);
 }`);
-const soft2 = (p: Node): Node => NOISE({ p });
+export const soft2 = (p: Node): Node => NOISE({ p });
 /** 1 under the middle of a cloud. */
 const clouds = Fn(([p]: Node[]) => smoothstep(0.5, 0.64, soft2(p).mul(0.6).add(soft2(p.mul(2.3).add(7)).mul(0.27)).add(soft2(p.mul(5.1).add(3)).mul(0.13))));
