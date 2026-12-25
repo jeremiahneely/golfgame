@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from 'node:fs';
+import { afterAll, beforeAll } from 'vitest';
 import { Course } from '../src/course/course';
 import { parseCourse } from '../src/course/data';
 
@@ -8,6 +9,15 @@ export function loadCourse(id = 'dam9'): Course {
   return new Course(parseCourse(JSON.parse(readFileSync(`${base}.json`, 'utf8')),
     bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length) as ArrayBuffer));
 }
+/**
+ * A course, and whatever else is worked out from it, for the tests of one `describe`. It is in memory only while they run: all the courses at once take several gigabytes.
+ * What it returns is empty until then, so it can only be used inside a test.
+ */
+export function held<T extends { course: Course }>(make: () => T): T {
+  const it = {} as T; beforeAll(() => { Object.assign(it, make()); }, 60_000); afterAll(() => { for (const k in it) delete it[k]; }); return it;
+}
+/** The holes of a course, from its file alone. */
+export const holesOf = (id: string): { number: number; par: number }[] => (JSON.parse(readFileSync(new URL(`../public/assets/${id}.json`, import.meta.url), 'utf8')) as { holes: { number: number; par: number }[] }).holes;
 /** Every course, or only the one named by COURSE=<id>. */
 export const COURSES = readdirSync(new URL('../src/courses', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).filter((id) => !process.env.COURSE || id === process.env.COURSE);
 /** What the golfer can get to on foot from the first tee. */

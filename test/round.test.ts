@@ -5,7 +5,7 @@ import { PUTTER, judgeLie, type Lie } from '../src/physics/shot';
 import { YARD, airDensity, rng, type Conditions } from '../src/physics/types';
 import { PLAYERS, SCRATCH, type Player } from '../src/physics/player';
 import type { Course } from '../src/course/course';
-import { COURSES, loadCourse } from './helpers';
+import { COURSES, held, holesOf, loadCourse } from './helpers';
 
 const conditions = (course: Course): Conditions => ({ windX: 2, windZ: 1, stimp: course.data.stimp ?? 10, firmness: 0.5, airDensity: airDensity(course.data.elevation, 22) });
 
@@ -54,9 +54,9 @@ it('gives every golfer a driver pattern like the ones measured for their handica
 }, 30_000);
 
 describe.each(COURSES)('a round of %s', (id) => {
-  const course = loadCourse(id);
-  it.each(course.holes.map((h) => [h.number, h.par] as const))('hole %i can be played in about par', (number, par) => {
-    const cards = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => play(course, number, seed)), mean = cards.reduce((n, c) => n + c.strokes, 0) / cards.length;
+  const at = held(() => ({ course: loadCourse(id) }));
+  it.each(holesOf(id).map((h) => [h.number, h.par] as const))('hole %i can be played in about par', (number, par) => {
+    const cards = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => play(at.course, number, seed)), mean = cards.reduce((n, c) => n + c.strokes, 0) / cards.length;
     if (process.env.SHOW) console.log(number, par, mean, cards.map((c) => c.strokes).join(' '), '\n  ' + cards.slice(0, 3).map((c) => c.log.join(', ')).join('\n  '));
     for (const c of cards) expect(c.strokes, c.log.join(', ')).toBeLessThan(14);
     // This player reads every putt perfectly, so only the upper end says anything about the hole.

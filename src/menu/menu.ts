@@ -13,7 +13,7 @@ import { Link, REASONS, lastRoom, openRoom, type Why } from '../net/link';
 import { CODE, NAME, SEATS, standing, tidyCode, tidyName, type View } from '../net/protocol';
 import { CREW_COLOURS } from '../people/look';
 import { leaderboard } from './board';
-import { courseMap, practiceMap } from './courseMap';
+import { courseMap, fetchMaps, practiceMap } from './courseMap';
 import type { AreaInfo, CourseInfo, MenuData } from './data';
 import { Globe } from './globe';
 import { atlas, type Place } from './places';
@@ -52,6 +52,7 @@ export class Menu {
   private mode: 'round' | 'hole' | 'practice' | 'friends' | 'tour' = 'round';
   /** The room of friends the player is in, and what went wrong when there is none. */
   private link: Link | null = null; private trouble = ''; private code = ''; private busy = false;
+  private failed = false;
   private tip = Math.floor(Math.random() * TIPS.length);
   /** Shows the courses again when the kind of play changes. */
   private repaint: () => void = () => {};
@@ -66,6 +67,9 @@ export class Menu {
       arrows(this.root, e);
     });
   }
+
+  /** Whether nothing would be lost by opening the page again: no course being played or loaded, and no room of friends being set up. */
+  get idle(): boolean { return !this.root.hidden && (this.screen === 'loading' ? this.failed : !this.link); }
 
   open(screen: Screen, course?: string): void {
     this.root.hidden = false; this.screen = screen; if (course) { this.card = CARDS.find((c) => c.id === course) ?? this.card; this.place = PLACES.find((p) => p.ids.includes(this.card.id)) ?? null; }
@@ -83,14 +87,14 @@ export class Menu {
     this.globe?.dispose(); this.globe = null;
     this.card = CARDS.find((c) => c.id === course)!;
     const bar = el('i'), info = this.info, hole = start === 'practice' ? null : start === 'hole' ? info.holes[this.shell.options.hole - 1] : start === 'round' ? holesOf(info.holes, this.shell.options.part)[0] : start instanceof Link ? holesOf(info.holes, start.view!.setup!.part)[start.view!.hole] : 'rivals' in start ? info.holes[Math.min(info.holes.length - 1, start.round?.scores.length ?? 0)] : holesOf(info.holes, start.part)[start.scores.length];
-    this.screen = 'loading'; this.root.hidden = false; this.root.dataset.screen = 'loading'; this.backdrop.show(course, 'view');
+    this.screen = 'loading'; this.failed = false; this.root.hidden = false; this.root.dataset.screen = 'loading'; this.backdrop.show(course, 'view');
     const track = box('progress', bar); track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', 'Loading the course');
     this.body.replaceChildren(wordmark(), box('lower', typeof start === 'object' && 'rivals' in start ? named(eventOf(course)) : el('h2', this.card.name), el('p', hole ? `On the way to the ${nth(hole.number)}${hole.name ? `, ${hole.name}` : ''}. Par ${hole.par}.` : `On the way to the ${this.area.name.toLowerCase()}.`), track, el('p', TIPS[this.tip++ % TIPS.length], 'tip')));
     try {
       await this.launch(course, start, (f) => { bar.style.transform = `scaleX(${f})`; track.setAttribute('aria-valuenow', String(Math.round(f * 100))); });
       this.root.hidden = true; this.backdrop.rest(); this.body.replaceChildren();
     } catch (e) {
-      console.error(e);
+      console.error(e); this.failed = true;
       const graphics = e instanceof Error && /WebGL/i.test(e.message);
       this.body.replaceChildren(wordmark(), box('lower', el('h2', graphics ? 'No 3D graphics' : 'The course did not load'), el('p', graphics ? 'This browser could not start 3D graphics. Try Chrome, Edge or Safari with hardware acceleration on.' : 'Check your connection and try again.'),
         buttons([{ label: 'Back to the menu', act: () => this.open('home') }, { label: 'Try again', go: true, act: () => { void this.play(course, start); } }])));
@@ -204,7 +208,7 @@ export class Menu {
     }
     const about = box('about'), strip = box('strip'), act = box('foot');
     const pick = (c: Card) => {
-      this.card = c; const d = this.info, tour = this.mode === 'tour', e = eventOf(c.id), old = tour ? this.savedTour(c) : null, r = tour ? null : this.saved(c); this.backdrop.show(c.id, 'view');
+      this.card = c; const d = this.info, tour = this.mode === 'tour', e = eventOf(c.id), old = tour ? this.savedTour(c) : null, r = tour ? null : this.saved(c); this.backdrop.show(c.id, 'view'); fetchMaps(c.id).catch(() => { /* asked for again by the map itself */ });
       strip.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === c.id)));
       about.replaceChildren(...(tour ? [named(e), el('p', c.name, 'place'), el('p', CROWDS[e.tier]), this.cupLine(c)] : [el('h2', c.name), el('p', c.place, 'place'), el('p', c.blurb)]), tour ? stats([['Event', TIERS[e.tier]], ['Golfers', String(e.field + 1)], ['Rounds', String(e.rounds)], ['Par', String(c.par)]]) : this.mode === 'practice' ? ground(d) : stats([['Holes', String(c.holes)], ['Par', String(c.par)], ['Yards', c.yards.toLocaleString('en-US')], ['Elevation', `${d.elevation.toLocaleString('en-US')} ft`]]));
       const next: Choice = { label: this.mode === 'practice' ? 'Set up practice' : this.mode === 'hole' ? 'Choose a hole' : this.mode === 'friends' ? 'Set it up' : tour ? (old ? 'Enter again' : 'Enter') : r ? 'New round' : 'Set up round', go: tour ? !old : this.mode !== 'round' || !r, act: () => { if (this.mode === 'hole') this.shell.options.hole = d.signature; this.open('setup'); } };

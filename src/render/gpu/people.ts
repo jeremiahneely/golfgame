@@ -1,4 +1,4 @@
-import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Color, type IUniform, type Material, type MeshStandardMaterial, type Texture, type Vector2, type Vector3 } from 'three';
+import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Color, type IUniform, type MeshStandardMaterial, type Texture, type Vector2, type Vector3 } from 'three';
 import { NodeMaterial, PhysicalLightingModel } from 'three/webgpu';
 import { FALL, RISE } from '../../people/acts';
 import { PART } from '../../people/figure';
@@ -134,7 +134,7 @@ fn dressColour(p: vec3f, dye0: vec3f, trim: vec3f, sleeves: vec3f, how: vec4f, p
 }`, [HOOPS]);
 
 /** The plain figure for everyone seen from a distance: on a golf course `crowd`, in the gallery `gallery`. */
-function figure(from: Material, data: Record<string, IUniform>, gallery: boolean, like: () => NodeMaterial): NodeMaterial {
+function figure(data: Record<string, IUniform>, gallery: boolean, like: () => NodeMaterial): NodeMaterial {
   const m = like() as Made, rig = vec4(attribute('aRig', 'uvec4')), poses = texture(data.uPoses.value as Texture), looks = texture(data.uLooks.value as Texture);
   const who: Node = gallery ? attribute('aWho', 'vec4') : attribute('aPose', 'vec4'), look = gallery ? who.x : who.w, L = (i: number): Node => LOOK({ looks, who: look, i: float(i).toInt() });
   const posed = (): Node => gallery
@@ -361,8 +361,8 @@ type Look = Record<string, { value: unknown }>;
 const tileAt = (i: Node, across: number): Node => vec2(i.mod(across), i.div(across).floor());
 
 makers({
-  crowd: (from, data, { like }) => figure(from, data as unknown as Record<string, IUniform>, false, like),
-  gallery: (from, data, { like }) => figure(from, data as unknown as Record<string, IUniform>, true, like),
+  crowd: (_, data, { like }) => figure(data as unknown as Record<string, IUniform>, false, like),
+  gallery: (_, data, { like }) => figure(data as unknown as Record<string, IUniform>, true, like),
   'crowd-cast': (from, data) => {
     const d = data as unknown as Record<string, IUniform> & { grid: { value: { across: number; down: number; reach: number } } }, { across, down, reach } = d.grid.value, m = new NodeMaterial();
     m.side = from.side; m.blending = from.blending; m.depthTest = m.depthWrite = false; m.fog = false;

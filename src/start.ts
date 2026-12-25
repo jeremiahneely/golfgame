@@ -30,6 +30,14 @@ const menu = new Menu({ options, display }, async (id, start, progress) => {
   await play(id, start, { options, display, leave: (to) => { pause(); menu.open(to === 'setup' ? 'setup' : to === 'room' ? 'friends' : 'home'); }, restart: (again, from) => { void menu.play(again, from); } }, sound, progress);
 }, (muted) => sound.setMuted(muted));
 
+// Every update gives the game's files new names, so a page left open across one can ask for a file that is gone. Only the new page can go on.
+const renew = async (): Promise<void> => {
+  const script = document.querySelector<HTMLScriptElement>('script[type=module][src]')?.getAttribute('src'); if (!script) return;
+  const page = await fetch(location.href, { cache: 'no-store' }).then((r) => (r.ok ? r.text() : '')).catch(() => ''); if (!page.includes('<script') || page.includes(script)) return;
+  if (menu.idle) location.reload();
+};
+addEventListener('vite:preloadError', () => { void renew(); });
+
 const code = tidyCode(query.get('join') ?? '');
 // On the way to the new address there is nothing to open here.
 if (leaving) { /* gone */ }

@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { CODE, LETTERS, type Down, type Ice, type Up } from '../src/net/protocol';
+import { CODE, LETTERS, blowFrom, type Down, type Ice, type Up } from '../src/net/protocol';
 import { Room, type RoomData } from './room';
 import { Board } from './board';
 import { cardFrom } from '../src/net/card';
@@ -20,6 +20,9 @@ const STUN: Ice = { urls: 'stun:stun.cloudflare.com:3478' };
 /** A room nobody has touched for this long is forgotten. */
 const STALE = 24 * 3600_000;
 const letters = (): string => Array.from(crypto.getRandomValues(new Uint8Array(CODE)), (b) => LETTERS[b % LETTERS.length]).join('');
+
+/** Whether another site is asking. A page that hides its address counts as one, and only a browser says anything at all. */
+const foreign = (request: Request, url: URL): boolean => { const from = request.headers.get('Origin'); if (!from) return false; try { return new URL(from).host !== url.host; } catch { return true; } };
 
 /** Gets a pass for Cloudflare's relay. Fails with a reason that is safe to show. */
 async function mint(id: string, key: string, seconds = PASS): Promise<Ice[]> {
@@ -42,7 +45,7 @@ async function rounds(request: Request, url: URL, env: Env): Promise<Response> {
     return course ? Response.json({ rounds: await board.list(course.slice(0, 24)) }, fresh) : Response.json({ courses: await board.courses() }, fresh);
   }
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
-  const from = request.headers.get('Origin'); if (from && new URL(from).host !== url.host) return new Response('Forbidden', { status: 403 });
+  if (foreign(request, url)) return new Response('Forbidden', { status: 403 });
   if (Number(request.headers.get('Content-Length') ?? 0) > LONGEST) return new Response('Too long', { status: 413 });
   const text = await request.text(); let card = null; if (text.length <= LONGEST) try { card = cardFrom(JSON.parse(text), Date.now()); } catch { /* not a card */ }
   if (!card) return new Response('Not a round', { status: 400 });
@@ -56,7 +59,7 @@ export default {
     if (url.pathname === '/api/rounds') return rounds(request, url, env);
     const path = /^\/api\/rooms(?:\/([A-Z]{5}))?$/.exec(url.pathname); if (!path) return new Response('Not found', { status: 404 });
     // Other sites have no business opening rooms here.
-    const from = request.headers.get('Origin'); if (from && new URL(from).host !== url.host) return new Response('Forbidden', { status: 403 });
+    if (foreign(request, url)) return new Response('Forbidden', { status: 403 });
     if (!path[1]) {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       for (let k = 0; k < 6; k++) { const code = letters(); if (await env.ROOMS.getByName(code).open(code)) return Response.json({ code }); }
@@ -91,18 +94,20 @@ export class GameRoom extends DurableObject<Env> {
     if (typeof text !== 'string' || text.length > (text.startsWith('{"k":"call"') ? LONGEST_CALL : LONGEST) || !this.fair(ws)) { ws.close(4008, 'too much'); return; }
     const seat = seatOf(ws);
     if (text[0] === 's') { if (seat !== null) this.others(ws, `s${seat}${text.slice(1)}`); return; }
-    let m: Up; try { m = JSON.parse(text) as Up; } catch { return; } if (!m || typeof m !== 'object' || !this.room) return; 
+    let m: Up; try { m = JSON.parse(text) as Up; } catch { return; } if (!m || typeof m !== 'object' || !this.room) return;
     // Whoever comes into the voice call hears how to connect before anybody calls them. Every change waits its turn, so none overtakes another.
     if (m.k === 'voice' || (m.k === 'join' && m.voice)) { const servers = await this.relay(); if (m.voice) this.say(ws, { k: 'ice', servers }); if (m.k === 'voice' && seatOf(ws) !== seat) return; }
     const now = Date.now();
     if (m.k === 'join') {
       const got = this.room.join(m, now); if ('why' in got) { this.say(ws, { k: 'no', why: got.why }); ws.close(4003, got.why); return; }
+      // Somebody new on the same line: whoever had it is gone.
+      if (seat !== null && seat !== got.seat) this.room.drop(seat, now);
       // The same player from a second window, or back before the old connection was missed.
       for (const w of this.ctx.getWebSockets()) if (w !== ws && seatOf(w) === got.seat) { w.serializeAttachment(null); this.say(w, { k: 'no', why: 'moved' }); w.close(4001, 'moved'); }
       ws.serializeAttachment({ seat: got.seat }); await this.changed(now); return;
     }
     if (seat === null) return;
-    if (m.k === 'blow') { const { to, what, vx, vz, v } = m; if ([to, vx, vz, v].every(Number.isFinite)) for (const w of this.ctx.getWebSockets()) if (seatOf(w) === to && to !== seat) this.say(w, { k: 'blow', from: seat, to, what, vx, vz, v }); return; }
+    if (m.k === 'blow') { const b = blowFrom(m); if (b && b.to !== seat) for (const w of this.ctx.getWebSockets()) if (seatOf(w) === b.to) this.say(w, { k: 'blow', from: seat, ...b }); return; }
     if (m.k === 'call') { if (m.call && typeof m.call === 'object') for (const w of this.ctx.getWebSockets()) if (seatOf(w) === m.to && m.to !== seat) this.say(w, { k: 'call', from: seat, call: m.call }); return; }
     if (this.room.take(seat, m, now)) await this.changed(now);
     if (m.k === 'leave') { ws.serializeAttachment(null); ws.close(1000, 'bye'); }

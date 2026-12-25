@@ -1542,7 +1542,7 @@ export class Game {
     if (d > 6) this.armed = true; this.hud.swipe(!e.driving);
     if (this.finished) { this.wander(''); return; }
     if (this.armed && !e.driving && e.swiping === null && d < 1.7) { this.arrive(this.freshLie()); return; }
-    const pin = Math.hypot(c.pin.x - e.at.x, c.pin.z - e.at.z), touch = matchMedia('(pointer: coarse)').matches;
+    const pin = Math.hypot(c.pin.x - e.at.x, c.pin.z - e.at.z), touch = TOUCH.matches;
     const hint = this.now > this.hintUntil ? '' : touch ? 'The stick moves you, and pushing it all the way sprints. Drag anywhere else to look.' : e.driving ? 'W and S drive, A and D steer. Drag to look around.' : 'WASD to move, Shift to jog. Drag to look around.';
     const teeing = !this.strokes, name = teeing ? this.place : 'Ball';
     const arriving = e.driving && d < 14 ? (teeing ? `The ${this.practice ? this.place.toLowerCase() : 'tee'} is close. Get out and walk to your ball.` : 'Your ball is close. Get out and walk to it.') : e.driving && this.atMini ? 'This looks like fun. Get out and take a closer look.' : e.driving && this.closest(12, e.at) ? `${this.closest(12, e.at)!.bar.name}: food and cold drinks. Get out and walk up.` : hint;
@@ -1881,6 +1881,7 @@ const LOCKED = 'veeter-help';
 /** A bar's name in the middle of a sentence. */
 const called = (b: Bar): string => b.name.replace(/^The /, 'the ').replace(/^C/, 'the c');
 /** People who have asked their device for less movement get a quieter sort of drunk. */
+const TOUCH = typeof matchMedia === 'function' ? matchMedia('(pointer: coarse)') : { matches: false };
 const STILL_EYES = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
 /** A player's scores for the first `n` holes, for counting how far the round has got. */

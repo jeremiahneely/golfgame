@@ -24,7 +24,7 @@ export function loadRound(course: string, holes: readonly unknown[]): Round | nu
     // Rounds of the Dam 9 were kept under another name before there were other courses.
     const text = localStorage.getItem(key(course)) ?? (course === 'dam9' ? localStorage.getItem('dam9-round') : null);
     const r = { player: 'scratch', part: 'all', ...JSON.parse(text ?? 'null') } as Round, n = holesOf(holes, r.part).length; r.hurts = injuriesFrom(r.hurts); r.carts = Number(r.carts) || 0; r.fare = conditionFrom(r.fare); if (r.help && !['full', 'numbers', 'off'].includes(r.help)) delete r.help;
-    return r.day in DAYS && Array.isArray(r.scores) && r.scores.length > 0 && r.scores.length < n && r.pins?.length === n && Number.isFinite(r.windX + r.windZ + r.mph) ? r : null;
+    return r.day in DAYS && Array.isArray(r.scores) && r.scores.every(Number.isFinite) && r.scores.length > 0 && r.scores.length < n && r.pins?.length === n && Number.isFinite(r.windX + r.windZ + r.mph) ? r : null;
   } catch { return null; }
 }
 

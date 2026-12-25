@@ -49,7 +49,7 @@ export class Party {
 
   constructor(readonly link: Link, private readonly course: Course, private readonly view: WorldView, private readonly others: Others, private readonly sound: Sound) {
     this.round = link.view!.round; this.group = others.befriend(); others.balls = () => this.balls();
-    link.onMove = (seat, m) => { const mate = this.mates.get(seat); if (!mate) return; mate.track.push(m, performance.now()); if (Array.isArray(m.h) && m.h[0] === link.you && m.h[1] !== mate.spite) { mate.spite = m.h[1]; this.onSpite(seat); } }; this.sync(link.view!);
+    link.onMove = (seat, m) => { const mate = this.mates.get(seat); if (!mate) return; mate.track.push(m, performance.now()); if (Array.isArray(m?.h) && m.h[0] === link.you && m.h[1] !== mate.spite) { mate.spite = m.h[1]; this.onSpite(seat); } }; this.sync(link.view!);
   }
   /** A friend has hit the drinks cart that this game is in charge of. */
   onSpite: (seat: number) => void = () => {};

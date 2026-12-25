@@ -158,7 +158,7 @@ const SANDSTONE = [0xb5a98f, 0xa89c85, 0xc2b699, 0x9b9180, 0xd6cfbd, 0xe2ddd0];
 const STUCCO = [0xcbb391, 0xc2a27c, 0xd6c6a8, 0xb8946f, 0xd9cdb8, 0xc7ab8c];
 
 /** The neighbourhood, from mapped building footprints. */
-export function createTown(assets: Assets, course: Course): Group {
+export function createTown(course: Course): Group {
   const links = course.links || course.shore, group = new Group();
   const box = links ? cottage() : new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const material = new MeshStandardMaterial({ roughness: 0.95 }); if (links) material.defines = { ...material.defines, PITCHED: '' };

@@ -1,14 +1,14 @@
 /**
- * Writes src/menu/menu-data.json: what the menus show of each course before any of it is loaded. That is the scorecard,
- * a light drawing of the layout, and how far each golfer hits it there. Run `npm run assets:menu` after changing a
+ * Writes src/menu/menu-data.json: what the menus show of each course before any of it is loaded. That is the scorecard
+ * and how far each golfer hits it there. A light drawing of each layout goes in src/menu/maps/. Run `npm run assets:menu` after changing a
  * course, a golfer or the ball flight.
  */
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { Course } from '../src/course/course';
 import { parseCourse } from '../src/course/data';
 import { closedCurve } from '../src/course/shapes';
 import { Caddie } from '../src/game/caddie';
-import type { CourseInfo, GolferInfo, MenuData } from '../src/menu/data';
+import type { CourseInfo, GolferInfo, Maps, MenuData, Outlines } from '../src/menu/data';
 import { PLAYERS } from '../src/physics/player';
 import { CLUBS, SHOT_TYPES, judgeLie } from '../src/physics/shot';
 import { YARD, airDensity, type Conditions } from '../src/physics/types';
@@ -35,7 +35,7 @@ function read(id: string): Course {
   return new Course(parseCourse(JSON.parse(readFileSync(`${base}.json`, 'utf8')), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length) as ArrayBuffer));
 }
 
-function describe(course: Course): CourseInfo {
+function describe(course: Course): { info: CourseInfo; maps: Maps } {
   const d = course.data, id = d.id;
   const a = (d.heading * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
   // North at the top of the page.
@@ -61,11 +61,11 @@ function describe(course: Course): CourseInfo {
     return { kind: a.kind, name: a.name, hint: `${size}, with ${n > 1 ? 'four holes each' : 'four holes'}.`, at: turn(a.holes[0].centre.x, a.holes[0].centre.z) };
   });
   const spots = course.areas.flatMap((a) => a.holes.flatMap((h) => [h.centre, h.tees[0]])), beside = (o: readonly (readonly [number, number])[]) => o.some(([x, z]) => spots.some((p) => Math.hypot(p.x - x, p.z - z) < 50));
-  const outlines = (keep: typeof near): CourseInfo['map'] => ({
+  const outlines = (keep: typeof near): Outlines => ({
     fairway: d.fairways.filter((o) => keep(o.outline)).map((o) => shape(o.outline)), green: d.greens.filter((o) => keep(o.outline)).map((o) => shape(o.outline, 0.6)), sand: d.bunkers.filter((o) => keep(o.outline)).map((o) => shape(o.outline, 0.6)), water: d.water.filter((w) => keep(w.outline)).map((w) => shape(w.outline)),
   });
   const caddie = new Caddie(course, still(d.elevation));
-  return {
+  const info: CourseInfo = {
     id, signature: d.opening ?? 1, elevation: Math.round(d.elevation / 0.3048), credits: d.credits, at: [d.latitude, d.longitude],
     tees: course.holes[0].tees.map((t) => ({ id: t.id, name: t.name })),
     pins: course.holes[0].pins.map((p) => ({ id: p.id, name: p.name })),
@@ -74,9 +74,9 @@ function describe(course: Course): CourseInfo {
       line: [h.tees[0], ...d.holes[h.number - 1].line.map(([x, z]) => ({ x, z })), h.centre].flatMap((p) => turn(p.x, p.z)),
     })),
     carries: Object.fromEntries(PLAYERS.map((p) => { caddie.player = p; return [p.id, [CLUBS[0], iron].map((c) => yards(caddie.stockCarry(c, SHOT_TYPES[0], 1, tee)))]; })),
-    practice: { areas, map: outlines(beside) },
-    map: outlines(near),
+    practice: { areas },
   };
+  return { info, maps: { course: outlines(near), practice: outlines(beside) } };
 }
 
 /** What a golfer carries at sea level. */
@@ -92,10 +92,11 @@ const selected = process.env.MENU_COURSES?.split(',').filter(Boolean);
 const data: MenuData = selected
   ? JSON.parse(readFileSync('src/menu/menu-data.json', 'utf8')) as MenuData
   : { courses: {}, golfers: {} };
-if (!selected) { const first = read(ids[0]); data.golfers = Object.fromEntries(PLAYERS.map((p) => [p.id, golfer(first, p)])); }
+if (!selected) { rmSync('src/menu/maps', { recursive: true, force: true }); const first = read(ids[0]); data.golfers = Object.fromEntries(PLAYERS.map((p) => [p.id, golfer(first, p)])); }
+mkdirSync('src/menu/maps', { recursive: true });
 for (const id of selected ?? ids) {
   if (!ids.includes(id)) throw new Error(`Unknown course ${id}`);
-  data.courses[id] = describe(read(id));
+  const { info, maps } = describe(read(id)); data.courses[id] = info; writeFileSync(`src/menu/maps/${id}.json`, `${JSON.stringify(maps)}\n`);
 }
 writeFileSync('src/menu/menu-data.json', `${JSON.stringify(data)}\n`);
 for (const c of Object.values(data.courses)) console.log(c.id, c.holes.length, 'holes', JSON.stringify(c).length, 'bytes', c.tees.map((t, i) => `${t.name} ${c.holes.reduce((n, h) => n + h.yards[i], 0)}`).join(', '));

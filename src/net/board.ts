@@ -7,7 +7,7 @@ export * from './card';
 
 const KEY = 'veeter-board';
 /** Rounds not yet on the board: waiting for a name, or for the server to be reachable. */
-export function waiting(): Card[] { try { const l = JSON.parse(localStorage.getItem(KEY) ?? '[]') as Card[]; return Array.isArray(l) ? l : []; } catch { return []; } }
+export function waiting(): Card[] { try { const l = JSON.parse(localStorage.getItem(KEY) ?? '[]') as Card[]; return Array.isArray(l) ? l.filter((c) => typeof c?.id === 'string') : []; } catch { return []; } }
 function hold(l: Card[]): void { try { localStorage.setItem(KEY, JSON.stringify(l.slice(-50))); } catch { /* private windows */ } }
 export function queue(c: Card): void { hold([...waiting().filter((q) => q.id !== c.id), c]); }
 /** Puts a name to every round that is waiting for one. */

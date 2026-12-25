@@ -4,7 +4,7 @@ import { Practice } from '../src/game/practice';
 import { rangeLine } from '../src/course/practice';
 import { CLUBS } from '../src/physics/shot';
 import { YARD } from '../src/physics/types';
-import { COURSES, loadCourse, onFoot } from './helpers';
+import { COURSES, held, loadCourse, onFoot } from './helpers';
 
 /** The real course has nothing else to practise on. */
 const PUTTING_ONLY = ['unm-north', 'kawana-fuji'];
@@ -12,15 +12,18 @@ const PUTTING_ONLY = ['unm-north', 'kawana-fuji'];
 const dice = (seed = 7) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 describe.each(COURSES)('practice at %s', (id) => {
-  const course = loadCourse(id), kinds = course.areas.map((a) => a.kind);
+  const at = held(() => { const course = loadCourse(id); return { course, kinds: course.areas.map((a) => a.kind) }; });
   it('has every part of a practice ground, or the ones the real course has', () => {
+    const { kinds } = at;
     expect(kinds).toEqual(PUTTING_ONLY.includes(id) ? ['putting'] : id === 'arthur-b-sim' ? ['putting', 'chipping'] : ['range', 'putting', 'chipping']);
   });
   it('can be walked to from the first tee', () => {
+    const { course } = at;
     const reached = onFoot(course);
     for (const a of course.areas) { const s = new Practice(course, a.kind, () => 'mixed', dice()).spot(); expect(reached(s), a.name).toBe(true); }
   }, 30_000);
-  it.runIf(kinds.includes('range'))('has a range to hit from and flags in the open', () => {
+  it('has a range to hit from and flags in the open', ({ skip }) => {
+    const { course, kinds } = at; skip(!kinds.includes('range'));
     const l = rangeLine(course)!, session = new Practice(course, 'range', () => 'mixed', dice());
     // Westman Islands (about 112 yd) and Carroll National (about 120 yd) have physically short ranges.
     expect(l.reach / YARD).toBeGreaterThan(id === 'westman-islands' || id === 'carroll-national' ? 95 : 200);
@@ -36,6 +39,7 @@ describe.each(COURSES)('practice at %s', (id) => {
     }
   });
   it.each(['putting', 'chipping'] as const)('gives fair spots for %s', (kind) => {
+    const { course, kinds } = at;
     if (!kinds.includes(kind)) return;
     for (const drill of ['short', 'medium', 'long', 'mixed'] satisfies Drill[]) {
       const session = new Practice(course, kind, () => drill, dice());

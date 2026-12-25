@@ -1,5 +1,5 @@
 import { CanvasTexture, CylinderGeometry, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
-import type { Bar, Decor } from '../course/bars';
+import type { Decor } from '../course/bars';
 import { BAY, WIDE, houseOf } from '../course/bars';
 import type { Course } from '../course/course';
 import { Kit } from '../courses/kit';
@@ -83,4 +83,3 @@ export function createBars(course: Course): Group {
   }
   return group;
 }
-export type { Bar };

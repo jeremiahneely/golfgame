@@ -1,4 +1,4 @@
-import { tidyName } from './protocol';
+import { tidyName, whole, word } from './protocol';
 
 // What a finished round on the friends' leaderboard looks like. The server checks cards with the same rules, so nothing here needs a browser.
 
@@ -14,8 +14,6 @@ export interface Played { course: string; rounds: number; last: number }
 export const HELP_NAMES: Record<Card['help'], string> = { full: 'Full', numbers: 'Numbers', off: 'None' };
 export const overOf = (c: Card): number => c.strokes - c.par;
 
-const word = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9-]{1,24}$/i.test(v);
-const whole = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 
 /** A card with everything in order, or null. Anybody can send anything. */
 export function cardFrom(v: unknown, now: number): Card | null {
