@@ -1,18 +1,18 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Path, RepeatWrapping,
+  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, ExtrudeGeometry, Group, Matrix4, Mesh, MeshStandardMaterial, Path, RepeatWrapping,
   Shape, SRGBColorSpace, TextureLoader, type ColorRepresentation, type Material,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const WHITE = 0xe9e7df, SHUTTER = 0x1f3d2c, BLACK = 0x1b1c1e, ROOF = 0x4a4d4b, GLASS = 0x18212a, BRICK = 0x8a4f3c, LAWN = 0x2f5a2a;
-type Finish = 'matte' | 'glass' | 'stone';
+type Finish = 'matte' | 'glass' | 'stone' | 'shingle' | 'brick';
 
 /**
  * Collects painted boxes, roofs and stonework, then merges them, so a whole group of buildings costs a few draw calls.
  * Everything is added in the current place: x to the right of a front that faces +z, y up from the floor.
  */
 export class Kit {
-  private readonly parts: Record<Finish, BufferGeometry[]> = { matte: [], glass: [], stone: [] };
+  private readonly parts: Record<Finish, BufferGeometry[]> = { matte: [], glass: [], stone: [], shingle: [], brick: [] };
   private place = new Matrix4();
   /** Paint for the shutters of the windows that follow. */
   shutter = SHUTTER;
@@ -45,6 +45,19 @@ export class Kit {
     for (const f of list) for (let i = 1; i < f.length - 1; i++) pos.push(...f[0], ...f[i], ...f[i + 1]);
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.computeVertexNormals();
     return this.add(g, colour);
+  }
+  /** The same faces with shingles or bricks on them, laid level along each face. */
+  clad(list: number[][][], colour: ColorRepresentation, finish: 'shingle' | 'brick'): this {
+    const pos: number[] = [], uv: number[] = [];
+    for (const f of list) {
+      let nx = 0, ny = 0, nz = 0;
+      f.forEach((a, i) => { const b = f[(i + 1) % f.length]; nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]); });
+      const l = Math.hypot(nx, ny, nz) || 1, flat = Math.hypot(nx, nz), u = flat > 0.05 * l ? [nz / flat, 0, -nx / flat] : [1, 0, 0], n = [nx / l, ny / l, nz / l];
+      const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]], put = (p: number[]) => { pos.push(...p); uv.push((p[0] * u[0] + p[1] * u[1] + p[2] * u[2]) / 2, (p[0] * v[0] + p[1] * v[1] + p[2] * v[2]) / 2); };
+      for (let i = 1; i < f.length - 1; i++) { put(f[0]); put(f[i]); put(f[i + 1]); }
+    }
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.computeVertexNormals();
+    return this.add(g, colour, finish);
   }
   /** Roof with its ridge along x over a `w` by `d` plan. White gable ends sit `lap` inside its edges. */
   gable(w: number, d: number, eave: number, ridge: number, lap = 0.45, roof = ROOF, wall = WHITE): this {
@@ -128,6 +141,8 @@ export class Kit {
       matte: () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }),
       glass: () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.2 }),
       stone: () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: stone('stone', true), normalMap: stone('stone-normal', false) }),
+      shingle: () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, map: courses(12, 7, 0.10, '#6b625c') }),
+      brick: () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, map: courses(24, 9, 0.12, '#cfc4b4') }),
     };
     for (const finish of Object.keys(this.parts) as Finish[]) {
       if (!this.parts[finish].length) continue;
@@ -135,4 +150,16 @@ export class Kit {
     }
     return group;
   }
+}
+
+/** Two metres square of shingles or bricks in `rows` courses of `across`, near white so that the paint of each part shows through. */
+function courses(rows: number, across: number, joint: number, mortar: string): CanvasTexture {
+  const size = 512, c = document.createElement('canvas'), g = c.getContext('2d')!, h = size / rows, w = size / across; c.width = c.height = size;
+  let seed = 1907; const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = mortar; g.fillRect(0, 0, size, size);
+  for (let r = 0; r < rows; r++) for (let i = 0; i <= across; i++) {
+    const v = 188 + random() * 67, x = (i - (r % 2) * 0.5) * w; g.fillStyle = `rgb(${v},${v * (0.93 + random() * 0.07)},${v * (0.88 + random() * 0.1)})`;
+    if (i < across || r % 2) g.fillRect(x, r * h, w - h * joint, h * (1 - joint));
+  }
+  const t = new CanvasTexture(c); t.wrapS = t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }

@@ -87,11 +87,11 @@ Turf turfAt(vec2 p) {
   vec4 a = texture2D(uFieldA, uv), b = texture(uFieldB, vec3(uv, 0.0)), g = texture(uFieldB, vec3(uv, 1.0));
   vec4 n1, n2, n3; turfNoise(p, n1, n2, n3);
   float wob = (n3.r - 0.5) * 0.35;
-  Turf t; float worn = uWorn, soft = worn * worn;
+  Turf t; float worn = uWorn, soft = worn * worn, hill = step(1.5, uForest);  // hill: sandhills of longleaf and wiregrass
   // Tired mowers and fewer of them: one cut runs into the next, and edges wander.
   t.green = smoothstep(-0.05 - 0.3 * soft, 0.05 + 0.3 * soft, a.r + wob * (0.25 + worn));
   float fringe = smoothstep(-0.05 - 0.5 * soft, 0.05 + 0.5 * soft, a.r + 1.4 + wob * (0.5 + 2.0 * worn));
-  float fair = smoothstep(-0.12 - 2.4 * soft, 0.12 + 2.4 * soft, a.g + wob * (1.0 + 2.0 * worn) + (n2.r - 0.5) * 4.0 * soft);
+  float fair = smoothstep(-0.12 - 2.4 * soft, 0.12 + 2.4 * soft, a.g + wob * (1.0 + 2.0 * worn + 2.2 * hill) + (n2.r - 0.5) * 4.0 * soft);
   t.tee = smoothstep(-0.05 - 0.3 * soft, 0.05 + 0.3 * soft, (b.r - 0.5) * 8.0 + wob * (0.3 + 1.5 * worn));
   t.sand = smoothstep(-0.03, 0.05, a.b + wob * (0.45 + 0.9 * worn));
   // Two more octaves, at periods of their own, keep bare patches from repeating.
@@ -115,7 +115,7 @@ Turf turfAt(vec2 p) {
   rough = mix(rough, lin(125., 119., 72.), smoothstep(0.65, 0.85, n2.a * 0.6 + n1.g * 0.4) * 0.22);
   // Links and native fescue fairways have no artificial mowing bands. Keep
   // the traditional alternating nap only on ordinary maintained parkland.
-  float striped = (1.0 - uLinks) * (1.0 - uFescue) * (1.0 - smoothstep(0.13, 0.24, worn));  // only courses above four stars are striped
+  float striped = (1.0 - uLinks) * (1.0 - uFescue) * (1.0 - 0.75 * hill) * (1.0 - smoothstep(0.13, 0.24, worn));  // only courses above four stars are striped
   float stripe = smoothstep(-0.12, 0.12, sin(p.x * 3.14159 / 2.6));
   // Mowers lay the grass over, one way then the other, so a stripe is mostly a difference in how it catches the light.
   float weave = sin(dot(p, vec2(0.819, 0.574)) * 3.14159 / 2.6);
@@ -136,6 +136,9 @@ Turf turfAt(vec2 p) {
     rough = mix(rough, mix(lin(106., 108., 52.), lin(160., 140., 86.), clamp(0.5 + turfTone * 0.80, 0.0, 1.0)), 0.72) * (0.94 + 0.12 * n3.r);
   }
 
+  // One line of sprinklers down the middle: green there, and drier toward the sand on either side.
+  fairway = mix(fairway, mix(lin(110., 114., 58.), lin(148., 138., 84.), n3.g), hill * (0.05 + 0.50 * smoothstep(7.0, 0.0, a.g + (n2.b - 0.5) * 10.0) * smoothstep(3.0, 9.0, -a.r)));
+  collar = mix(collar, fairway, 0.6 * hill); teeC = mix(teeC, fairway, 0.55 * hill);
   fairway = mix(fairway, rough, 0.6 * soft); collar = mix(collar, fairway, 0.7 * worn); teeC = mix(teeC, fairway, 0.7 * worn);
   t.short_ = max(max(fair, fringe), t.tee);
   t.path *= 1.0 - max(max(t.short_ * (1.0 - t.tarmac * uLinks), t.green), t.sand); t.waste *= 1.0 - max(max(t.short_, t.green), t.path);
@@ -149,7 +152,9 @@ Turf turfAt(vec2 p) {
   t.bald = 0.0;
   if (worn > 0.0) { c = wornTurf(c, t, worn, (g.g - 0.5) * 6.0, n1, n2, n3, wide, near); t.bald *= (1.0 - t.sand) * (1.0 - t.path); }
   vec3 dirt = mix(lin(176., 150., 118.), lin(203., 178., 144.), clamp(0.5 + macro * 1.3, 0.0, 1.0));
-  dirt = mix(dirt, mix(lin(112., 90., 66.), lin(160., 134., 102.), clamp(0.5 + macro * 1.5, 0.0, 1.0)), uForest);
+  dirt = mix(dirt, mix(lin(112., 90., 66.), lin(160., 134., 102.), clamp(0.5 + macro * 1.5, 0.0, 1.0)), min(uForest, 1.0));
+  // Pale quartz sand under fallen wiregrass and stray needles, and the needles lie over it beneath the pines.
+  if (hill > 0.5) { dirt = mix(mix(lin(160., 134., 100.), lin(200., 176., 138.), n2.r), mix(lin(120., 90., 56.), lin(158., 126., 82.), n3.a), 0.80 * smoothstep(0.36, 0.60, n2.a * 0.5 + n3.g * 0.35 + n1.b * 0.15)); dirt = mix(dirt, mix(lin(92., 94., 50.), lin(134., 128., 74.), n3.r), 0.6 * smoothstep(0.52, 0.66, n2.b * 0.6 + n3.a * 0.4)); t.waste *= 1.0 - 0.8 * t.duff; }
   c = mix(c, mix(dirt, mix(lin(206., 190., 154.), lin(222., 208., 176.), n2.r), uLinks), t.waste);
   if (uShore > 0.5) {
     // Pale granite sand, and tawny rock mottled with darker seams.
@@ -256,7 +261,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uTintMown: { value: new Vector3(...(course.data.look?.tint?.mown ?? [1, 1, 1])) },
     uTintRough: { value: new Vector4(...(course.data.look?.tint?.rough ?? [1, 1, 1]), course.data.look?.heather ? 1 : 0) },
     uBasalt: { value: course.data.look?.basalt ? 1 : 0 }, uWorn: { value: wornBy(course.data.look?.stars) },
-    uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
+    uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.plants === 'wiregrass' ? 2 : course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
     uOcean: { value: course.data.sea === undefined ? 0 : 1 }, uCoastAxis: { value: coastAxis }, uSeaTime: { value: 0 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
   };

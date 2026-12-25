@@ -495,6 +495,7 @@ if 'sentinel' in COURSE:
     cover = nd.map_coordinates(V, [(N + 20 - n) / 10 - .5, (e - W + 20) / 10 - .5], order=1, mode='nearest')
     cover = ramp(.3, .62, cover)
 else: cover = np.ones(kx.shape)
+if hasattr(config, 'cover'): cover = config.cover(*to_utm(kx, kz))  # a course may read its own photograph: 1 turf, 0 bare
 if 'aerial' in COURSE:
     # The photograph is far sharper, but says nothing in the shade of trees: there the satellite's answer stands.
     A = nd.gaussian_filter(cached('photo', photo).astype(np.float32), (1.6, 1.6, 0)); e, n = to_utm(kx, kz)

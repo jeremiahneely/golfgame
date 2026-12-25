@@ -195,11 +195,11 @@ export class Course implements World {
       const mown = Math.max(near[0][i], near[1][i], near[2][i], near[3][i], sea(i) ? -FAR / FINE : near[4][i]) * FINE;
       // Paths stop where the mown ground begins.
       if (mown > -0.3 && !(links && f.tarmac.data[i])) path.data[i] = Math.min(path.data[i], (-mown - 0.6) / FINE);
-      if (mown > -0.2) continue;
+      if (mown > (d.look?.plants === 'wiregrass' ? 0.1 : -0.2)) continue;
       const x = h.minX + ix * h.cell, z = h.minZ + iz * h.cell;
       const bare = bareGround.bilinear(x, z), lawn = cover.bilinear(x, z) / 255 + 0.22 * small.bilinear(x, z), patch = large.bilinear(x, z);
       // By the sea only outlined sand and shore is bare: gardens and yards further in are not beach.
-      const desert = Math.max(this.shore || this.dunes ? 0 : smoothstep(0.62, 0.4, lawn), smoothstep(-1.5, 0.5, bare + small.bilinear(x, z))) * smoothstep(0.2, 1.1, -mown);
+      const desert = Math.max(this.shore || this.dunes ? 0 : smoothstep(0.62, 0.4, lawn), smoothstep(-1.5, 0.5, bare + small.bilinear(x, z))) * (d.look?.plants === 'wiregrass' ? smoothstep(-0.1, 0.25, -mown) : smoothstep(0.2, 1.1, -mown));
       waste[i] = desert / FINE;
       if (mown > -4) continue;
       const l = ix ? 1 : 0, r = ix < nx - 1 ? 1 : 0, u = iz ? nx : 0, b = iz < nz - 1 ? nx : 0;

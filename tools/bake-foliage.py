@@ -219,6 +219,28 @@ def sprays_loblolly():
     finish(out, 'leaf-loblolly.webp')
 
 
+def sprays_longleaf():
+    """Needles as long as a forearm, bursting from the twig ends in round, drooping mops. Drawn, like the loblolly's."""
+    out, big = [], CELL * 3
+    for i in range(4):
+        im = Image.new('RGBA', (big, big))
+        d = ImageDraw.Draw(im)
+        tufts = [(rng.uniform(.4, .6), rng.uniform(.36, .5))] if i < 2 else [(rng.uniform(.29, .36), rng.uniform(.44, .56)), (rng.uniform(.64, .71), rng.uniform(.3, .42))]
+        for tx, ty in tufts:
+            d.line([(big * .5, big * .99), (big * (.5 + tx) / 2 + rng.normal(0, 24), big * (.95 + ty) / 2), (big * tx, big * ty)], fill=(104, 80, 58, 255), width=20)
+        for tx, ty in tufts:
+            out_dir, reach = np.arctan2(tx - .5, .95 - ty), .3 if len(tufts) == 1 else .235
+            for k in range(300 if len(tufts) == 1 else 210):
+                turn = rng.normal(0, 1.05); a, length = out_dir + turn, big * reach * rng.uniform(.72, 1.12)
+                x, y = big * tx - np.sin(out_dir) * big * rng.uniform(0, .05), big * ty + np.cos(out_dir) * big * rng.uniform(0, .05)
+                sag = rng.uniform(.05, .42)                     # the long needles bow under their own weight
+                pts = [(x + np.sin(a) * length * t, y - np.cos(a) * length * t + sag * length * t * t) for t in (0, .25, .5, .75, 1)]
+                hue = np.array([74, 98, 50]) * rng.uniform(.6, 1.2) * (.78 + .34 * k / 300) + rng.normal(0, 7, 3)
+                d.line(pts, fill=tuple(int(v) for v in np.clip(hue, 0, 255)) + (255,), width=int(rng.integers(7, 12)), joint='curve')
+        out.append(im.resize((CELL, CELL), Image.LANCZOS))
+    finish(out, 'leaf-longleaf.webp')
+
+
 def sprays_magnolia():
     s = scan('pachira_aquatica_01', 'leaves')
     whorls = [cut(s, b, t) for b, t in (((.0, .0, .5, .5), 0), ((.48, .0, .92, .45), 0), ((.0, .45, .5, 1), 0), ((.48, .45, .92, .9), 0))]
@@ -274,6 +296,8 @@ elif SET == 'georgia':
     sprays_loblolly()
     sprays_magnolia()
     sprays_azalea()
+elif SET == 'longleaf':
+    sprays_longleaf()
 else:
     sprays_broad()
     sprays_locust()
@@ -283,12 +307,12 @@ else:
 raw, src = (RAW / 'trees.bin').read_bytes(), json.loads((RAW / 'trees.json').read_text())
 #            sprays, size in metres, how far apart from the skeleton's own leaf cards
 PLAN = {'pine-a': (6200, .8, .4), 'pine-b': (5200, .72, .4), 'elm-a': (6400, .82, .7), 'elm-b': (4800, .85, .65), 'cottonwood': (7400, .86, .75),
-        'loblolly-a': (4300, .74, .45), 'loblolly-b': (4600, .74, .45), 'loblolly-c': (4200, .66, .4), 'magnolia': (3800, .95, .4),
+        'loblolly-a': (4300, .74, .45), 'loblolly-b': (4600, .74, .45), 'loblolly-c': (4200, .66, .4), 'longleaf-a': (2300, 1.2, .3), 'longleaf-b': (2300, 1.2, .3), 'longleaf-c': (1900, 1.1, .28), 'magnolia': (3800, .95, .4),
         'hardwood-a': (7600, 1.0, .75), 'hardwood-b': (6400, .95, .7), 'live-oak': (9500, 1.1, .75), 'dogwood': (1100, .6, .35),
         'cottonwood-fork': (6400, .98, .75), 'cottonwood-tall': (6000, .98, .75), 'cottonwood-lean': (4800, .98, .75), 'cottonwood-broad': (9200, .92, 1.1), 'cottonwood-vase': (8000, .92, 1.1),
         'azalea-pink': (420, .48, .1), 'azalea-magenta': (420, .48, .1), 'azalea-white': (420, .48, .1)}
 # Leaf picture and colour for kinds the engine has no texture of its own for.
-LOOK = {'loblolly': dict(leaf='leaf-loblolly', trunk='pine', barkTint=[1.05, 1.35, 1.6], tint=[1.0, 1.04, .86]), 'magnolia': dict(leaf='leaf-magnolia', trunk='oak', tint=[.5, .66, .42]),
+LOOK = {'loblolly': dict(leaf='leaf-loblolly', trunk='pine', barkTint=[1.05, 1.35, 1.6], tint=[1.0, 1.04, .86]), 'longleaf': dict(leaf='leaf-longleaf', trunk='pine', barkTint=[1.12, 1.2, 1.3], tint=[.43, .52, .45]), 'magnolia': dict(leaf='leaf-magnolia', trunk='oak', tint=[.5, .66, .42]),
         'cottonwood': dict(tint=[1.0, 1.02, .78], barkTint=[.58, .52, .46]),
         **dict.fromkeys(('cottonwood-broad', 'cottonwood-vase'), dict(tint=[1.2, 1.2, .8])),
         'azalea': dict(leaf='leaf-azalea', trunk='oak', tint=[.95, .92, .92])}
@@ -311,7 +335,7 @@ def part(m, k, dtype, n):
 
 for t in src:
     b, count, size, loose = t['bark'], *PLAN[t['id']]
-    pine = t['kind'] in ('pine', 'loblolly')
+    pine = t['kind'] in ('pine', 'loblolly', 'longleaf')
     bark = dict(count=b['count'], wide=False, position=store(part(b, 'position', '<i2', 3)), normal=store(part(b, 'normal', 'i1', 3)),
                 uv=store(part(b, 'uv', '<f4', 2)), ao=store(part(b, 'ao', 'u1', 1)), index=store(part(b, 'index', '<u2', 1)))
     old = part(t['leaves'], 'position', '<i2', 3).reshape(-1, 4, 3) / 1000
