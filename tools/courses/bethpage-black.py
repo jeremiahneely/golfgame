@@ -89,7 +89,8 @@ COURSE = dict(
     paint={at(1815, 1892): dict(hidden=True, kind='clubhouse'), **{at(*p): dict(kind='shed', wall='#5f4836', roofColour='#85755e', trim='#3c2d21') for p in ((2837, 801), (2713, 739), (2683, 979), (1788, 2012), (1837, 1950))}},
     # The asphalt of the car court and the brick between the putting green and the 1st tee.
     paths=[dict(line=[at(1807.6 + 12.4 * math.cos(a / 16 * math.pi), 1926 + 12.4 * math.sin(a / 16 * math.pi)) for a in range(33)], width=12.3), dict(line=[at(1866, 1833), at(1888, 1853)], width=8)],
-    felled=[(-78, 86.5), (347.5, -618)],
+    # Trunks on the edge of a tee, and crowns that hang over the way out from one.
+    felled=[(-78, 86.5), (347.5, -618), (-71.5, 109), (111.5, -215), (257.5, 210), (342.5, -612.5), (347, -614)],
     drop=dict(green=[at(1886, 2095)]),
     add=dict(tee=[[at(*p) for p in o] for o in [*PADS, pad(1801, 2023, 46, 5, -45)]], bunker=[[at(*p) for p in survey.keyhole(q)] for q in survey.sand()], fairway=[[at(*p) for p in RANGE]], green=[[at(*p) for p in CHIPPING]]),
     practice=dict(range=dict(tee=at(1801, 2023), toward=at(1932, 2154), width=40, flags=[(60, -8), (95, 10), (130, -9), (165, 6)]), putting=[at(1862, 1864), at(1904, 1913)], chipping=[at(1757, 1915)]),

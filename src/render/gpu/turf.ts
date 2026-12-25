@@ -51,7 +51,7 @@ fn prairieColor(deep: f32, n1: vec4f, n2: vec4f, n3: vec4f, flags: vec4f) -> vec
   c = mix(c, lin(66., 74., 38.), links * 0.8 * smoothstep(0.72, 1.0, deep));
   c = mix(c, mix(mix(lin(138., 126., 74.), lin(206., 180., 116.), smoothstep(0.3, 0.7, n1.r * 0.3 + n2.b * 0.7)), lin(166., 124., 78.), smoothstep(0.55, 0.78, n2.r * 0.6 + n1.a * 0.4) * 0.5), fescue);
   c = mix(c, c * vec3f(0.86, 0.77, 0.72), parkOf(flags));  // browner than gold
-  c = mix(c, mix(lin(130., 76., 48.), lin(184., 122., 76.), smoothstep(0.3, 0.7, n2.b * 0.5 + n3.g * 0.5)), parkOf(flags) * smoothstep(0.62, 0.86, deep) * 0.85);
+  c = mix(c, mix(lin(118., 74., 50.), lin(166., 116., 78.), smoothstep(0.3, 0.7, n2.b * 0.5 + n3.g * 0.5)), parkOf(flags) * smoothstep(0.62, 0.86, deep) * 0.85);
   c = mix(c, lin(158., 108., 72.), dune * 0.5 * smoothstep(0.46, 0.7, n1.g * 0.45 + n2.a * 0.55));
   c = mix(c, mix(lin(112., 122., 80.), lin(186., 180., 134.), smoothstep(0.3, 0.7, n1.r * 0.3 + n2.b * 0.7)), dune * smoothstep(0.36, 0.58, deep) * 0.8);
   c = mix(c, mix(lin(40., 54., 28.), lin(66., 80., 42.), n2.g), dune * smoothstep(0.82, 1.02, deep));

@@ -77,7 +77,7 @@ fn blade(root: vec4f, tone: vec4f, state: vec4f, blade: vec4f, kind: vec2f, eye:
   if (tall > 0.5) {
     c = mix(c * vec3f(0.78, 1.12, 0.62), c, smoothstep(0.1, 0.75, u + (seed - 0.5) * 0.5)) * (0.9 + 0.8 * (blow - 0.5) * wind.z);
     let ripe = mix(lin(206., 178., 122.), select(lin(196., 160., 128.), lin(168., 112., 76.), seed < 0.5), 0.55); c = mix(c, ripe, stem * (0.35 + 0.45 * smoothstep(0.55, 0.9, u)));
-    c = mix(c, mix(mix(lin(214., 186., 120.), mix(lin(178., 142., 98.), lin(168., 96., 60.), smoothstep(0.62, 0.86, state.z)), parkOf(flags)), lin(188., 150., 102.), flags.x), flags.y * (1.0 - flags.x * smoothstep(0.34, 0.6, state.z)) * smoothstep(0.25, 0.8, u) * 0.6);
+    c = mix(c, mix(mix(lin(214., 186., 120.), mix(lin(178., 142., 98.), lin(140., 88., 60.), smoothstep(0.62, 0.86, state.z)), parkOf(flags)), lin(188., 150., 102.), flags.x), flags.y * (1.0 - flags.x * smoothstep(0.34, 0.6, state.z)) * smoothstep(0.25, 0.8, u) * 0.6);
   } else {
     // Cool and warm blades mix, their tips are paler, and one in ten or so has dried.
     c *= mix(vec3f(1.0), mix(vec3f(0.8, 1.0, 0.86), vec3f(1.2, 1.05, 0.72), fract(seed * 7.7)), 0.85 - 0.4 * state.w); c = mix(c, vec3f(dot(c, vec3f(0.3, 0.6, 0.1))) * vec3f(2.2, 1.75, 0.95), step(0.9, seed) * (1.0 - 0.9 * state.w) * smoothstep(0.1, 0.7, u));

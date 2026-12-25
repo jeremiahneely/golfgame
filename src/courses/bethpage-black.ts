@@ -1,4 +1,4 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, type Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, type Object3D, PlaneGeometry, SRGBColorSpace } from 'three';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 import { GLASS, Kit } from './kit';
@@ -162,7 +162,7 @@ function walk(kit: Kit, course: Course, line: Spot[], wide: number): void {
 
 /** The black railing along the back of the 1st tee, with the warning everybody comes to be photographed beside. */
 function railing(kit: Kit, course: Course, group: Group): void {
-  walk(kit, course, [[1865, 1832], [1889, 1854]], 8.4);
+  walk(kit, course, [[1862.9, 1830.2], [1891.2, 1855.8]], 8.5);
   const posts: Spot[] = [[1857, 1822.5], [1866, 1829.8], [1875, 1837.4], [1888.5, 1849]].map(([x, y]) => place(x, y));
   for (let i = 0; i < 3; i++) {
     const [a, b] = [posts[i], posts[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 1.8), turn = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
@@ -177,9 +177,8 @@ function railing(kit: Kit, course: Course, group: Group): void {
   const face = new Mesh(new PlaneGeometry(1.2, 0.774), new MeshStandardMaterial({ map: warning(), roughness: 0.55 })); face.applyMatrix4(kit.spot); face.translateY(0.43); face.translateZ(0.058); group.add(face);
   // Benches on the brick, where the first groups wait for their time.
   for (const [u, v] of [[1877, 1841.5], [1881.5, 1845.3]]) { const [bx, bz] = place(u, v); kit.at(bx, course.height(bx, bz), bz, turn); for (const h of [-0.18, 0, 0.18]) kit.add(new BoxGeometry(1.7, 0.035, 0.13).translate(0, 0.45, h), 0x6f4b2c); for (const h of [0.62, 0.79]) kit.box(-0.85, 0.85, h - 0.06, h + 0.06, 0.26, 0.295, 0x6f4b2c); for (const s of [-0.7, 0.7]) kit.box(s - 0.03, s + 0.03, 0, 0.44, -0.22, 0.24, IRON).box(s - 0.03, s + 0.03, 0.4, 0.86, 0.23, 0.265, IRON); }
-  // The starter's lectern and a shrub or two at the end of the rail.
+  // The starter's lectern.
   const [lx, lz] = place(1884.6, 1840); kit.at(lx, course.height(lx, lz), lz, turn + Math.PI).box(-0.4, 0.4, -0.2, 1.05, -0.25, 0.25, 0x1f3d2c).box(-0.46, 0.46, 1.05, 1.1, -0.32, 0.32, 0x6f4b2c);
-  const bush = new SphereGeometry(0.7, 12, 8); bush.scale(1.2, 0.9, 1); const [sx, sz] = place(1855.8, 1821.4); kit.at(sx, course.height(sx, sz) + 0.4, sz, 0).add(bush, HEDGE);
 }
 function warning(): CanvasTexture {
   const c = document.createElement('canvas'); c.width = 1240; c.height = 800; const g = c.getContext('2d')!;
