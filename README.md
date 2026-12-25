@@ -96,7 +96,7 @@ A course file lists its holes: par, stroke index, where to find each tee and gre
 
 ## Walking-only courses
 
-Augusta National, the Old Course, Bandon Dunes and the pitch and putt at Balloon Fiesta Park are walked. `src/course/walking.ts` names them; add a course id there, with the caddie's clothes, to make it walking only. On these there is no cart and no drinks cart. A caddie (`src/game/looper.ts`) follows with the clubs and carries whatever is bought at the clubhouse or a turn window. Before the first tee, and again at each tee beside a place to buy, a reminder says how far the next one is. It can be dismissed, or turned off in Settings.
+Augusta National, the Old Course, Bethpage Black, Bandon Dunes and the pitch and putt at Balloon Fiesta Park are walked. `src/course/walking.ts` names them; add a course id there, with the caddie's clothes, to make it walking only. On these there is no cart and no drinks cart. A caddie (`src/game/looper.ts`) follows with the clubs and carries whatever is bought at the clubhouse or a turn window. Before the first tee, and again at each tee beside a place to buy, a reminder says how far the next one is. It can be dismissed, or turned off in Settings.
 
 ## Other golfers
 Two to four at a time, other people play the course ahead of you and behind you, and some practise on the range and the putting green. They are in `src/people`, and `Other golfers` in the settings turns them off.
@@ -145,7 +145,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
-| Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Pinehurst No. 2, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
+| Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso, South Lakes | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
@@ -348,6 +348,13 @@ The 2026 championship course on Long Island: eighteen holes, the range, a puttin
 - **Placed by Claude:** tees the map lacks, the sand along the north edge, and the range's mown landing area, traced by eye from a 2023 USGS aerial photograph.
 - **The fescue** (`tools/courses/shinnecock_survey.py`) covers whatever is not mown, built, paved or under trees. Its height, 0.3 to 0.85 m, and colour are chosen. It plays as long grass, the same rules as Prairie Dunes, and the fairways run like any other watered fairway.
 - **Guessed:** the clubhouse's gables, verandas, windows and flag (`src/courses/shinnecock.ts`; only its footprint and ground are surveyed), pins, lines of play, bunker depth, green speed, tree species, range flags, the menus, and the tournament's name.
+
+### Bethpage Black
+
+The state park course in Farmingdale, New York, with the warning sign at the first tee: eighteen holes, the range, two putting greens and a chipping green. `tools/courses/bethpage-black.md` has the sources and every guess.
+
+- **Look:** `plants: 'bluestem'` keeps a wooded fescue course in stripes with paved paths, and turns its tallest grass russet. `uForest` is 1.25 for it in both renderers.
+- **Landmarks** (`src/courses/bethpage-black.ts`): the clubhouse, whose roofs are measured from lidar, the sign on its railing, the car court and the range canopy. `src/courses/plan.ts` raises buildings from their plans, and Pinehurst uses it too.
 
 ### Pinehurst No. 2
 

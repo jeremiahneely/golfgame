@@ -24,7 +24,7 @@ uniform vec4 uArea;
 uniform float uLinks;
 // 1 where the long grass is golden fescue.
 uniform float uFescue;
-// 1 among oak woods, where bare ground is brown clay and sandstone.
+// 1 among oak woods, where bare ground is brown clay and sandstone. A little over 1 where such a course has stripes, paved paths and bluestem.
 uniform float uForest;
 // 1 on a rocky ocean coast, where the last channel of the second layer says how far bare ground is rock.
 uniform float uShore;
@@ -48,6 +48,7 @@ void turfNoise(vec2 p, out vec4 n1, out vec4 n2, out vec4 n3) {
   n2 = texture2D(uNoise, mat2(0.62, -0.78, 0.78, 0.62) * p / 13.1 + vec2(0.37, 0.82));
   n3 = texture2D(uNoise, mat2(0.80, 0.60, -0.60, 0.80) * p / 1.97 + vec2(0.71, 0.23));
 }
+float park() { return step(1.1, uForest) * step(uForest, 1.5); }
 /** Drifts of straw, rust and olive, greener where the grass is lush. n1, n2 and n3 are the noise of turfAt. */
 vec3 prairieColor(float deep, vec4 n1, vec4 n2, vec4 n3) {
   vec3 c = mix(lin(104., 116., 56.), lin(164., 146., 88.), smoothstep(0.34, 0.66, n1.r * 0.45 + n2.b * 0.55));
@@ -57,6 +58,8 @@ vec3 prairieColor(float deep, vec4 n1, vec4 n2, vec4 n3) {
   c = mix(c, lin(74., 80., 42.), uLinks * 0.8 * smoothstep(0.72, 1.0, deep));  // under gorse
   // Wispy golden fescue: tan and straw, with a little olive low down and russet seed heads in drifts.
   c = mix(c, mix(mix(lin(150., 138., 82.), lin(204., 178., 112.), smoothstep(0.3, 0.7, n1.r * 0.45 + n2.b * 0.55)), lin(168., 126., 78.), smoothstep(0.55, 0.78, n2.r * 0.6 + n1.a * 0.4) * 0.55), uFescue);
+  c = mix(c, c * vec3(0.86, 0.77, 0.72), park());  // browner than gold
+  c = mix(c, mix(lin(134., 80., 52.), lin(182., 122., 76.), smoothstep(0.3, 0.7, n2.b * 0.5 + n3.g * 0.5)), park() * smoothstep(0.62, 0.86, deep) * 0.85);
   // Dunes have both: pale grey-green marram where the grass is deeper, and gorse where it is deepest.
   float dune = uLinks * uFescue;
   c = mix(c, lin(158., 108., 72.), dune * 0.5 * smoothstep(0.46, 0.7, n1.g * 0.55 + n2.a * 0.45));
@@ -115,7 +118,7 @@ Turf turfAt(vec2 p) {
   rough = mix(rough, lin(125., 119., 72.), smoothstep(0.65, 0.85, n2.a * 0.6 + n1.g * 0.4) * 0.22);
   // Links and native fescue fairways have no artificial mowing bands. Keep
   // the traditional alternating nap only on ordinary maintained parkland.
-  float striped = (1.0 - uLinks) * (1.0 - uFescue) * (1.0 - 0.75 * hill) * (1.0 - smoothstep(0.13, 0.24, worn));  // only courses above four stars are striped
+  float striped = (1.0 - uLinks) * (1.0 - uFescue * (1.0 - park())) * (1.0 - 0.75 * hill) * (1.0 - smoothstep(0.13, 0.24, worn));  // only courses above four stars are striped
   float stripe = smoothstep(-0.12, 0.12, sin(p.x * 3.14159 / 2.6));
   // Mowers lay the grass over, one way then the other, so a stripe is mostly a difference in how it catches the light.
   float weave = sin(dot(p, vec2(0.819, 0.574)) * 3.14159 / 2.6);
@@ -164,7 +167,7 @@ Turf turfAt(vec2 p) {
     c = mix(c, mix(mix(lin(146., 135., 114.), lin(176., 164., 140.), n2.r), stone, smoothstep(0.2, 0.52, t.rock + (n3.r - 0.5) * 0.4)), t.waste);
   }
   // Paths are concrete, except the tracks of sand and earth that run through fescue.
-  c = mix(c, mix(mix(mix(mix(lin(168., 158., 142.), lin(178., 156., 116.), uFescue), lin(104., 101., 98.), uBasalt), lin(136., 127., 108.), uRevet) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
+  c = mix(c, mix(mix(mix(mix(lin(168., 158., 142.), lin(178., 156., 116.), uFescue * (1.0 - park())), lin(104., 101., 98.), uBasalt), lin(136., 127., 108.), uRevet) * (0.94 + 0.12 * n3.r), lin(92., 91., 92.) * (0.92 + 0.16 * n3.r), t.tarmac), t.path);
   // Old paths are stained and cracked.
   if (worn > 0.0) c *= 1.0 - t.path * worn * (0.25 * smoothstep(0.42, 0.65, n2.g) + 0.30 * (1.0 - smoothstep(0.0, 0.010, abs(n2.a - 0.5))));
   t.duff *= 1.0 - max(t.path, t.waste * 0.6);
@@ -261,7 +264,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uTintMown: { value: new Vector3(...(course.data.look?.tint?.mown ?? [1, 1, 1])) },
     uTintRough: { value: new Vector4(...(course.data.look?.tint?.rough ?? [1, 1, 1]), course.data.look?.heather ? 1 : 0) },
     uBasalt: { value: course.data.look?.basalt ? 1 : 0 }, uWorn: { value: wornBy(course.data.look?.stars) },
-    uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.plants === 'wiregrass' ? 2 : course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
+    uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.plants === 'wiregrass' ? 2 : course.data.look?.plants === 'bluestem' ? 1.25 : course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
     uOcean: { value: course.data.sea === undefined ? 0 : 1 }, uCoastAxis: { value: coastAxis }, uSeaTime: { value: 0 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
   };
