@@ -15,8 +15,8 @@ export function outdoors(a: Air): void { COVER.value = a.cover.value; HAZE.value
 const LIES: Node = wgslFn(/* wgsl */`
 fn lies(cover: vec4f, world: vec3f, up: f32, swept: f32, turf: f32) -> vec4f {
   if (cover.x + cover.y + cover.z <= 0.0) { return vec4f(0.0); }
-  let n = lieNoise(world.xz * 0.9) * 0.6 + lieNoise(world.xz * 3.7 + world.y * 2.0) * 0.4; let flat = smoothstep(0.12, 0.75, up);
-  return vec4f(cover.x * flat * (1.0 - swept) * smoothstep(0.02, 0.42, n + 0.12), clamp(cover.y * flat * turf * (0.45 + 0.65 * n) * (1.0 - swept * 0.35), 0.0, 0.68), cover.z * (0.35 + 0.65 * flat), n);
+  let n = lieNoise(world.xz * 0.9) * 0.6 + lieNoise(world.xz * 3.7 + world.y * 2.0) * 0.4; let level = smoothstep(0.12, 0.75, up);
+  return vec4f(cover.x * level * (1.0 - swept) * smoothstep(0.02, 0.42, n + 0.12), clamp(cover.y * level * turf * (0.45 + 0.65 * n) * (1.0 - swept * 0.35), 0.0, 0.68), cover.z * (0.35 + 0.65 * level), n);
 }`, [wgslFn(/* wgsl */`
 fn lieNoise(p: vec2f) -> f32 {
   let i = floor(p); let f = fract(p); let u = f * f * (3.0 - 2.0 * f); let k = vec2f(0.1031, 0.103);

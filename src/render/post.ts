@@ -149,6 +149,11 @@ export class Post {
         air = mix(mix(air, mix(vec3(0.52, 0.48, 0.50), vec3(1.05, 0.72, 0.42), pow(toSun, 3.0)), uLook.y * 0.7), uAirIn.rgb, uAirIn.a);
         float optical = max(dist - 20.0, 0.0) * mix(1.0, 0.40, smoothstep(0.02, 0.30, ray.y));
         float surface = step(0.0000003, mix(1.0 - texture2D(uDepth, vUv).r, texture2D(uDepth, vUv).r, uReversed));
+        // An edge against the sky is part land, part sky, and in thick air that land has to go under like the rest, or it draws a line along the hills.
+        if (surface < 0.5 && uAirIn.a > 0.01) {
+          float near_ = min(distanceAt(uDepth, vUv - vec2(0.0, uShadePixel.y * 0.5)), min(distanceAt(uDepth, vUv - vec2(uShadePixel.x * 0.5, 0.0)), distanceAt(uDepth, vUv + vec2(uShadePixel.x * 0.5, 0.0))));
+          if (near_ < 60000.0) { dist = near_; optical = max(dist - 20.0, 0.0); surface = uAirIn.a; }
+        }
         // Mountains a course paints itself, from uPainted metres out, already carry their own air.
         float haze = (1.0 - exp(-optical * 0.00031 * uThick)) * surface * mix(0.87, 1.0, uAirIn.a) * (1.0 - smoothstep(uPainted, uPainted * 2.2, dist) * (1.0 - uAirIn.a));
         // Floodlit night: each point gets the light that reaches its spot on the ground.
