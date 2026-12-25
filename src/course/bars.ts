@@ -104,7 +104,7 @@ const HOUSES: Record<string, House> = {
   ] },
   // The Deuce is the real bar over the 18th green. Its menu and prices are a guess.
   'pinehurst-2': { currency: '$', decor: { wall: '#efe9da', panel: '#f6f2e8', wood: '#5a3722', floor: '#8a5a3c', seat: '#1f4634', awning: '#1f5b48', beams: false }, bars: [
-    { kind: 'room', name: 'The Deuce', at: [-434, 211], toward: [-414, 204], menu: { barbecue: 16, burger: 19, club: 18, pimento: 12, crisps: 4, water: 3, tea: 4, coffee: 4, beer: 9, wine: 13, whisky: 15, transfusion: 15 } },
+    { kind: 'room', name: 'The Deuce', at: [-435.9, 205.5], toward: [-426.1, 202.2], menu: { barbecue: 16, burger: 19, club: 18, pimento: 12, crisps: 4, water: 3, tea: 4, coffee: 4, beer: 9, wine: 13, whisky: 15, transfusion: 15 } },
   ] },
   'prairie-dunes': { currency: '$', decor: PRAIRIE, bars: [
     { kind: 'room', name: 'Clubhouse', at: [54, 217], toward: [-4, 190], menu: { club: 14, burger: 15, bratwurst: 9, crisps: 3, water: 2, coffee: 3, beer: 6, wine: 9, whisky: 11, transfusion: 10 } },

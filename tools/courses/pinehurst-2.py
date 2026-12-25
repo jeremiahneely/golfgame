@@ -16,7 +16,16 @@ import pinehurst_2_survey as survey
 
 X0, Y0 = survey.X0, survey.Y0
 def at(e, n): return (round(e + 639000 - X0, 1), round(Y0 - 3894000 - n, 1))
-dem = survey.ground
+# The brick terrace round the clubhouse, on the house's own axes as in src/courses/pinehurst-2.ts, and the way from there to eastings and northings.
+def on_house(x, z): return 492 - .319 * x + .948 * z, 1136 + .948 * x + .319 * z
+TERRACE = shapely.Polygon([on_house(*p) for p in [[-60, -36], [-50, -44], [-26, -46], [-26, -31], [7, -31], [7, -13], [31, -14], [38, -27], [48, -27], [55, -14], [68, -14], [75, 7], [75, 17], [69, 24], [59, 24], [58, 32], [50, 40.5], [38, 40.5], [30, 32], [30, 29], [7, 29], [5, 34], [-14, 36.5], [-34, 36.5], [-40, 40], [-50, 40], [-60, 34]]])
+def dem(W, S, E, N):
+    """The survey, with the ground made level under the terrace, whose brick the survey took for a slope."""
+    z = survey.ground(W, S, E, N).copy(); shape = shapely.transform(TERRACE, lambda a: a + (survey.E0, survey.N0)); w, s, e, n = (int(v) for v in shape.buffer(6).bounds)
+    if W < w and S < s and E > e and N > n:
+        i, j = np.mgrid[int(N) - n:int(N) - s, w - int(W):e - int(W)]; far = shapely.distance(shape, shapely.points(W + j + .5, N - i - .5)); at_ = z[i, j]
+        level = z[int(N) - survey.N0 - 1128, survey.E0 + 531 - int(W)]; z[i, j] = np.where(far < 1.8, level + (at_ - level) * (far / 1.8), at_)  # the ground at the door, and the steps down
+    return z
 cover = survey.lawns  # lawn, or sand and wiregrass
 
 def pad(e, n, turn, long=8, wide=6.5):
@@ -80,6 +89,9 @@ COURSE = dict(
     blurb='Donald Ross’s crowned greens among longleaf pines, sand and wiregrass, with no rough and nowhere easy to miss.',
     order=3, opening=18, epsg=26917, origin=(X0, Y0), toward=(X0, Y0 + 1),
     extent=(-550, 910, -920, 830), cell=1.3,
+    # The Putter Boy's pedestal and the starter's hut, solid but drawn in src/courses/pinehurst-2.ts, and the brick to walk on outside the clubhouse.
+    buildings=[dict(outline=[at(e + a * r, n + b * r) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], above=h, kind='wall', hidden=True) for e, n, r, h in ((528, 1046, .5, 1.5), (489, 1221.5, 1.7, 2.6))],
+    paths=[dict(line=[at(*on_house(*q)) for q in l], width=4.6, kind='cart') for l in (((-57, -36), (-57.2, 32), (-52, 37.6)), ((-13, 33.4), (3, 32), (28, 31.4)))],
     dem=[], ept=[], lots=True, max_tree=36, level_tees=True, felled=IN_THE_WAY, tee_slide=0, clear_paths=True, paths_in=True, detail=70,
     trees=TREES, species=[['longleaf-a', 'longleaf-b'], ['longleaf-b', 'longleaf-c'], ['longleaf-c'], ['elm-a', 'elm-b']], treeSets=['trees', 'trees-longleaf'],
     look=dict(region='woods', forest='pine', plants='wiregrass', sand='#e2d4b8', flag='#f4f4ee', stick='#e9e5d8', native=False, reeds=False, birds=True, tint=dict(rough=[1.45, 1.12, .82]), farTrees=['longleaf-a', 'longleaf-b']),

@@ -74,8 +74,8 @@ function windows(kit: Kit, a: Spot, b: Spot, y: number, h: number, w: number, ga
 
 /** The edge of the brick the clubhouse stands on. */
 const TERRACE: Spot[] = [[-60, -36], [-50, -44], [-26, -46], [-26, -31], [7, -31], [7, -13], [31, -14], [38, -27], [48, -27], [55, -14], [68, -14], [75, 7], [75, 17], [69, 24], [59, 24], [58, 32], [50, 40.5], [38, 40.5], [30, 32], [30, 29], [7, 29], [5, 34], [-14, 36.5], [-34, 36.5], [-40, 40], [-50, 40], [-60, 34]];
-/** How high its floor is. */
-function terrace(course: Course): number { return 0.25 + Math.max(...([[-20, 34], [20, 30], [-46, 5], [-30, -20], [44, 38]] as const).map(([x, z]) => course.height(...ground(x, z)))); }
+/** How high its floor is. `tools/courses/pinehurst-2.py` levels the ground under it. */
+function terrace(course: Course): number { return course.height(...ground(0, 31)) + 0.05; }
 function clubhouse(kit: Kit, course: Course): void {
   // The house stands turned some nineteen degrees off north. Here x runs up its length and z out toward the 18th green.
   const turn = Math.atan2(0.948, -0.319), floor = terrace(course);
@@ -167,10 +167,10 @@ function walkOfFame(kit: Kit, course: Course): void {
   const at = (x: number, z: number, build: () => void) => { const [gx, gz] = ground(x, z); kit.at(gx, terrace(course), gz, Math.atan2(0.948, -0.319)); build(); };
   // A clipped hedge, leafy all over, with the statues in front of it.
   const random = rng(1999);
-  at(-4.6, 30.6, () => {
-    kit.box(-9.4, 9.4, 0, 1.45, -0.6, 0.6, 0x1b3417);
-    for (let i = 0; i < 620; i++) {
-      const top = random() < 0.4, r = 0.13 + random() * 0.09, g = new IcosahedronGeometry(r, 0), x = (random() - 0.5) * 18.9, side = random() < 0.75 ? 0.6 : -0.6;
+  at(-7.7, 30.6, () => {
+    kit.box(-6.3, 6.3, 0, 1.45, -0.6, 0.6, 0x1b3417);
+    for (let i = 0; i < 420; i++) {
+      const top = random() < 0.4, r = 0.13 + random() * 0.09, g = new IcosahedronGeometry(r, 0), x = (random() - 0.5) * 12.7, side = random() < 0.75 ? 0.6 : -0.6;
       g.rotateX(random() * 6); g.translate(x, top ? 1.46 : random() * 1.45, top ? (random() - 0.5) * 1.25 : side); kit.add(g, [HEDGE, 0x2b4f22, 0x1d3a19][i % 3]);
     }
   });
@@ -183,17 +183,17 @@ function walkOfFame(kit: Kit, course: Course): void {
     limb(kit, [0.26, 1.5, 0.2], [0.52, 1.28, 0.06], 0.075, 0.055, B); limb(kit, [0.52, 1.28, 0.06], [0.72, 1.06, 0.12], 0.05, 0.04, B); limb(kit, [0.72, 1.1, 0.12], [0.8, 0.22, 0.3], 0.013, 0.01, B); kit.box(0.74, 0.86, 0.18, 0.24, 0.24, 0.36, B);
     limb(kit, [0.05, 1.56, 0.18], [0.05, 1.66, 0.2], 0.06, 0.06, B); ball(kit, [0.05, 1.76, 0.22], [0.095, 0.125, 0.11], B); ball(kit, [0.05, 1.85, 0.22], [0.13, 0.045, 0.14], B); ball(kit, [0.05, 1.83, 0.34], [0.09, 0.02, 0.08], B);
   });
-  for (const [x, z, cap] of [[-1.5, 33, false], [3.2, 32.2, true], [5, 32.6, false]] as const) at(x, z, () => {
+  for (const [x, z, cap] of [[-5.6, 33, false], [-3.4, 32.7, true], [4.6, 32.6, false]] as const) at(x, z, () => {
     const B = 0x5d4430; kit.box(-0.5, 0.5, -0.4, 0.06, -0.4, 0.4, PAVING);
     for (const s of [-1, 1]) { limb(kit, [s * 0.1, 0.1, 0], [s * 0.09, 0.92, 0], 0.075, 0.1, B); ball(kit, [s * 0.1, 0.1, 0.07], [0.06, 0.05, 0.15], B); limb(kit, [s * 0.21, 1.42, 0], [s * 0.27, 1.14, 0.06], 0.07, 0.055, B); limb(kit, [s * 0.27, 1.14, 0.06], [s * 0.05, 1.08, 0.24], 0.05, 0.04, B); }
     limb(kit, [0, 0.95, 0], [0, 1.4, 0], 0.16, 0.19, B); limb(kit, [0, 1.5, 0], [0, 1.6, 0], 0.06, 0.06, B); ball(kit, [0, 1.7, 0.01], [0.09, 0.12, 0.105], B); if (cap) ball(kit, [0, 1.79, 0.03], [0.13, 0.04, 0.15], B); limb(kit, [0, 1.06, 0.26], [0.02, 0.1, 0.3], 0.013, 0.012, B);
   });
 }
 
-/** The Putter Boy, in his floppy hat on a stone pedestal, across the putting course from the clubhouse. The flag flies nearer the house. */
+/** The Putter Boy, in his floppy hat on a stone pedestal, in the middle of the putting course, where the photograph shows it. The flag flies nearer the house. */
 function putterBoy(kit: Kit, course: Course): void {
-  const x = X(543), z = Z(975), G = VERDIGRIS; kit.at(x, course.height(x, z), z, Math.PI - 0.15);
-  prism(kit, ring(0, 0, 2.7, 6, 0), -0.8, 0.09, PAVING);
+  const x = X(528), z = Z(1046), G = VERDIGRIS; kit.at(x, course.height(x, z), z, -1.15);
+  prism(kit, ring(0, 0, 2.2, 6, 0), -0.8, 0.07, PAVING);
   kit.box(-0.55, 0.55, 0.05, 0.25, -0.55, 0.55, BRICK).box(-0.45, 0.45, 0.25, 0.4, -0.45, 0.45, LIMESTONE).box(-0.36, 0.36, 0.4, 1.25, -0.36, 0.36, LIMESTONE).box(-0.45, 0.45, 1.25, 1.4, -0.45, 0.45, LIMESTONE).box(-0.2, 0.2, 0.6, 1.05, 0.36, 0.38, 0x3a2b20).box(-0.33, 0.33, 1.4, 1.46, -0.3, 0.3, G);
   kit.within(0, 1.46, 0, 0, () => {
     // Bent well over his putt, baggy trousers and all, the brim of his hat hiding his eyes.

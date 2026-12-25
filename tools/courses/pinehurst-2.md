@@ -26,5 +26,5 @@ needles where the rough used to be.
 
 - The greens fall away on every side. A ball that lands near an edge runs off.
 - The 18th comes home to the clubhouse veranda, and Payne Stewart's putt of 1999.
-- Thistle Dhu, the putting course south of the clubhouse, with the Putter Boy at its far edge.
+- Thistle Dhu, the putting course south of the clubhouse, with the Putter Boy in the middle.
 - The range and its practice greens east of there, with the clock tower of the learning centre behind the far end.
