@@ -11,7 +11,7 @@ export interface Graphics {
   /** `auto` lowers the size of the drawn picture when frames run slow. */
   sharp: Sharp;
   meter: boolean;
-  /** Draws half as often while the player waits over the ball. */
+  /** Draws 30 frames a second at most. */
   saver: boolean;
   /** Which renderer draws the course from the next one loaded. WebGPU falls back to WebGL where it cannot run. */
   renderer: Backend;

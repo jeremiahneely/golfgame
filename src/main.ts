@@ -13,7 +13,7 @@ import { loadCourse, loadShared, type Shared } from './render/assets';
 import { QUALITIES, levels, resolve, saveGraphics } from './render/graphics';
 import { Unfit, asksSoFar, giveUp, givenUp, hindrance, openView, wanted } from './render/backend';
 import { Sharpness } from './render/sharpness';
-import { HALF, spacing } from './render/pace';
+import { spacing } from './render/pace';
 
 export { loadSounds } from './render/assets';
 
@@ -86,28 +86,25 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   // Three passes the loss of a WebGPU device on as the same event.
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; if (running) setTimeout(again, 300); else again(); }, { signal });
   document.addEventListener('visibilitychange', again, { signal });
-  // For battery saver: when the player last did anything.
-  let touched = performance.now(), halved = false, holding = false;
+  let halved = false;
   const phone = matchMedia('(pointer: coarse)').matches;
-  for (const type of ['pointermove', 'keydown', 'keyup', 'wheel']) addEventListener(type, () => { touched = performance.now(); }, { signal, capture: true, passive: true });
-  // A finger held still on a button sends nothing more, and the button goes on working.
-  for (const [type, down] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]] as const) addEventListener(type, () => { holding = down; touched = performance.now(); }, { signal, capture: true, passive: true });
   const tick = (dt: number) => { game.update(dt); view.render(dt, game.wind); };
   const loop = (t: number) => {
     if (signal.aborted || lost || !running) return;
     // A frame that would only wait behind others is left out, so what is counted below is what is really drawn.
     if (view.busy?.()) { next = requestAnimationFrame(loop); return; }
-    const least = spacing({ touch: phone, panel: game.covered, saver: graphics.saver, calm: game.calm, idle: holding ? 0 : (t - touched) / 1000 });
+    const panel = game.covered, least = spacing({ touch: phone, panel, saver: graphics.saver });
     if (t - last < least) { next = requestAnimationFrame(loop); return; }
-    // Frames left out on purpose say nothing about how fast the device is, and neither does the first one after them.
-    const timed = least !== HALF && !halved; halved = least === HALF;
+    // Frames left out behind a panel say nothing about how fast the device is, and neither does the first one after them.
+    const timed = !panel && !halved; halved = panel;
     const raw = (t - last) / 1000; last = t;
     const from = performance.now(); try { tick(Math.min(0.05, Math.max(0.001, raw))); work += (performance.now() - from - work) * 0.06; } catch (e) {
       if (!view.fail) throw e;
       view.fail(`Drawing stopped with an error (${e instanceof Error ? e.message : String(e)}).`); return;
     }
     if (timed && raw < 0.25 && raw > 0.002) {
-      if (graphics.sharp === 'auto') sharpness.frame(raw * 1000);
+      // Held to 30, a smaller picture could not show that it was any faster.
+      if (graphics.sharp === 'auto' && !graphics.saver) sharpness.frame(raw * 1000);
       display.fps = display.fps ? display.fps * 0.96 + 0.04 / Math.max(raw, 1e-3) : 1 / Math.max(raw, 1e-3);
       // Left to choose for itself, the game drops a level when a smaller picture was not enough. Phones saving power run at 30 on purpose.
       slow = display.fps < 27 ? slow + raw : 0;
