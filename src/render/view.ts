@@ -50,6 +50,8 @@ export interface View {
   /** Light for the inside of a room, from a small lit stage. */
   roomLight(stage: Scene): { texture: Texture; dispose(): void };
   goIn(r: Room | null, who: Object3D): void; lookOut(r: Room, bar: Bar): void;
+  /** Whether the room gone into can be drawn yet. Left out where the first frame can simply be waited for. */
+  indoorsReady?(): boolean;
   /** Changes the weather that is seen: sky, light, haze, what falls and what lies on the ground. */
   weather(w: Weather, balloons: boolean): void;
   movePin(): void; relight(): void;
