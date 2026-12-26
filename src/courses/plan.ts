@@ -1,5 +1,5 @@
-import { CylinderGeometry, SphereGeometry } from 'three';
-import type { Kit } from './kit';
+import { BoxGeometry, CylinderGeometry, SphereGeometry } from 'three';
+import { GLASS, type Kit } from './kit';
 
 /** Buildings drawn from their plan: outlines raised into walls, and windows set along them. */
 export const TRIM = 0xf3efe4, PAVING = 0x86523f;
@@ -47,3 +47,12 @@ export function table(kit: Kit, x: number, z: number, cloth: number): void {
 }
 
 export function ball(kit: Kit, at: readonly number[], size: readonly [number, number, number], colour: number): void { const s = new SphereGeometry(1, 14, 10); s.scale(...size); s.translate(at[0], at[1], at[2]); kit.add(s, colour); }
+
+/** Panes between `x0` and `x1`, divided by `across` and `up`. */
+export function light(kit: Kit, x0: number, x1: number, y0: number, y1: number, z: number, across: number, up: number, wood = 0xf1f1ec): void {
+  kit.box(x0 - 0.045, x1 + 0.045, y0 - 0.045, y1 + 0.045, z - 0.03, z + 0.012, wood).box(x0, x1, y0, y1, z, z + 0.02, GLASS, 'glass');
+  for (let i = 1; i < across; i++) { const x = x0 + ((x1 - x0) * i) / across; kit.box(x - 0.014, x + 0.014, y0, y1, z, z + 0.035, wood); }
+  for (let i = 1; i < up; i++) { const y = y0 + ((y1 - y0) * i) / up; kit.box(x0, x1, y - 0.014, y + 0.014, z, z + 0.035, wood); }
+}
+/** A square bar in a wall's own plane, from `a` to `b`. */
+export function bar(kit: Kit, a: Spot, b: Spot, t: number, z: number, colour: number): void { const dx = b[0] - a[0], dy = b[1] - a[1], g = new BoxGeometry(Math.hypot(dx, dy), t, t); g.rotateZ(Math.atan2(dy, dx)); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z); kit.add(g, colour); }

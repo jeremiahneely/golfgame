@@ -103,6 +103,10 @@ const HOUSES: Record<string, House> = {
     { kind: 'window', name: 'Concessions', at: [17, 533], toward: [-20, 480], menu: { pimento: 1.5, eggsalad: 1.5, barbecue: 3, peach: 3, crisps: 1.5, water: 2, tea: 2, soda: 2, beer: 6, wine: 6 } },
   ] },
   // The 19th Hole is the real bar at the clubhouse. The menus and prices are a guess, and so is what the hut by the 13th tee sells.
+  oakmont: { currency: '$', decor: { wall: '#eee9da', panel: '#23493a', wood: '#4a2f1d', floor: '#7d5a3c', seat: '#1d4334', awning: '#1c6b5c', beams: true }, bars: [
+    { kind: 'room', name: 'The clubhouse', at: [-232.4, 391.6], toward: [-203.7, 383.0], menu: { club: 18, burger: 19, soup: 9, hotdog: 8, crisps: 3, water: 3, tea: 4, coffee: 4, beer: 8, wine: 13, whisky: 15, transfusion: 14 } },
+    { kind: 'window', name: 'The bridge hut', at: [223.7, 226.3], toward: [212, 229], menu: { ...TURN, hotdog: 7, beer: 8, transfusion: 12 } },
+  ] },
   'bethpage-black': { currency: '$', decor: { wall: '#e9e2d0', panel: '#6a4630', wood: '#4a2c1a', floor: '#7a5236', seat: '#1b1c1e', awning: '#1f4f3c', beams: true }, bars: [
     { kind: 'room', name: 'The 19th Hole', at: [-35.9, 924.6], toward: [-37.5, 898.7], menu: { burger: 17, club: 16, hotdog: 8, bratwurst: 11, crisps: 3, water: 3, sports: 4, coffee: 3, beer: 9, wine: 12, whisky: 13, transfusion: 13 } },
     { kind: 'window', name: 'Halfway hut', at: [-212.8, -511.2], toward: [-207.9, -496.4], menu: { ...TURN, hotdog: 7, beer: 8, transfusion: 12 } },

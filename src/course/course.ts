@@ -149,8 +149,11 @@ export class Course implements World {
       };
       const [x0, x1] = span(0, minX, nx), [z0, z1] = span(1, minZ, nz), w = x1 - x0 + 1, h = z1 - z0 + 1;
       if (w <= 0 || h <= 0) return;
+      // A cut run in to an island of grass and back along itself is no edge of anything.
+      const cut = new Set<string>(); if (outline.length > 200) { const there = new Set<string>(); for (let i = 0, j = n - 2; i < n; j = i, i += 2) { const back = `${poly[i]},${poly[i + 1]},${poly[j]},${poly[j + 1]}`; if (there.has(back)) cut.add(back).add(`${poly[j]},${poly[j + 1]},${poly[i]},${poly[i + 1]}`); there.add(`${poly[j]},${poly[j + 1]},${poly[i]},${poly[i + 1]}`); } }
       const near = new Float32Array(w * h).fill(FAR * FAR), crossings: number[][] = Array.from({ length: h }, () => []);
       for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+        if (cut.size && cut.has(`${poly[j]},${poly[j + 1]},${poly[i]},${poly[i + 1]}`)) continue;
         const ax = (poly[j] - minX) / cell - x0, az = (poly[j + 1] - minZ) / cell - z0, ex = (poly[i] - minX) / cell - x0 - ax, ez = (poly[i + 1] - minZ) / cell - z0 - az;
         const reach = FAR / cell, l = ex * ex + ez * ez + 1e-12, k = cell * cell;
         const u0 = Math.max(0, Math.ceil(Math.min(ax, ax + ex) - reach)), u1 = Math.min(w - 1, Math.floor(Math.max(ax, ax + ex) + reach));

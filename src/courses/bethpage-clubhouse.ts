@@ -1,8 +1,8 @@
 import { BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, type Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
-import { GLASS, Kit } from './kit';
-import { along, inset, oblong, PAVING, prism, type Spot } from './plan';
+import { Kit } from './kit';
+import { along, bar, inset, light, oblong, PAVING, prism, type Spot } from './plan';
 
 export const IRON = 0x17181a, CANVAS = 0x0d4c38, STONE = 0xb9b2a4;
 const RED = 0x7b4e40, LINTEL = 0x64402f, SHAKE = 0x8a857c, TILE = 0xa58a66, MEMBRANE = 0x3f4247, WHITE = 0xf1f1ec, LEAD = 0x9b9f9f, PANE = 0x8d9d9c, HEDGE = 0x24441d, OAK = 0x9a9184;
@@ -140,12 +140,6 @@ function chimney(kit: Kit, x: number, z: number, w: number, d: number, top: numb
   prism(kit, inset(o, -0.07), top - 0.22, top - 0.06, LINTEL, true, true); prism(kit, inset(o, -0.12), top - 0.06, top, STONE);
 }
 
-/** Panes between `x0` and `x1`, divided by `across` and `up`. */
-function light(kit: Kit, x0: number, x1: number, y0: number, y1: number, z: number, across: number, up: number, wood = WHITE): void {
-  kit.box(x0 - 0.045, x1 + 0.045, y0 - 0.045, y1 + 0.045, z - 0.03, z + 0.012, wood).box(x0, x1, y0, y1, z, z + 0.02, GLASS, 'glass');
-  for (let i = 1; i < across; i++) { const x = x0 + ((x1 - x0) * i) / across; kit.box(x - 0.014, x + 0.014, y0, y1, z, z + 0.035, wood); }
-  for (let i = 1; i < up; i++) { const y = y0 + ((y1 - y0) * i) / up; kit.box(x0, x1, y - 0.014, y + 0.014, z, z + 0.035, wood); }
-}
 /** A white sash window, with black shutters if asked, each with a little white bird cut in it, and a flat arch of brick over it. */
 function sash(kit: Kit, x: number, y: number, z: number, w: number, h: number, shutters = false, bars: [number, number] = [3, 4]): void {
   const l = x - w / 2, r = x + w / 2; kit.box(l - 0.1, r + 0.1, y - 0.06, y + h + 0.1, z - 0.02, z + 0.04, WHITE).box(l - 0.15, r + 0.15, y - 0.12, y - 0.04, z - 0.02, z + 0.12, WHITE); light(kit, l, r, y, y + h, z + 0.045, ...bars); if (bars[1] === 4) kit.box(l, r, y + h / 2 - 0.028, y + h / 2 + 0.028, z, z + 0.09, WHITE);
@@ -158,8 +152,6 @@ function sash(kit: Kit, x: number, y: number, z: number, w: number, h: number, s
 }
 function sashes(kit: Kit, a: Spot, b: Spot, y: number, h: number, w: number, gap: number): void { along(kit, a, b, (l) => { const n = Math.floor((l - 1.1 + gap) / (w + gap)), span = n * (w + gap) - gap; for (let i = 0; i < n; i++) sash(kit, -span / 2 + w / 2 + i * (w + gap), y, 0, w, h, true); }); }
 function glazedDoor(kit: Kit, x: number): void { kit.box(x - 0.68, x + 0.68, -0.4, 2.42, -0.02, 0.07, WHITE).box(x - 0.76, x + 0.76, 2.42, 2.52, -0.02, 0.14, WHITE).box(x - 0.5, x + 0.5, 0, 2.2, 0.06, 0.1, 0xe4e4de); light(kit, x - 0.36, x + 0.36, 0.95, 2.05, 0.11, 3, 3); kit.box(x - 0.9, x + 0.9, -1.2, -0.02, 0, 1, PAVING); }
-/** A square bar in a wall's own plane, from `a` to `b`. */
-function bar(kit: Kit, a: Spot, b: Spot, t: number, z: number, colour: number): void { const dx = b[0] - a[0], dy = b[1] - a[1], g = new BoxGeometry(Math.hypot(dx, dy), t, t); g.rotateZ(Math.atan2(dy, dx)); g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, z); kit.add(g, colour); }
 /** The cut edge of an awning, hanging in shallow scallops. */
 function valance(kit: Kit, a: number, b: number, y: number, z: number, deep: number): void {
   const n = Math.round((b - a) / 0.3), f: number[][][] = []; for (let i = 0; i < n; i++) { const l = a + ((b - a) * i) / n, r = a + ((b - a) * (i + 1)) / n, d = (r - l) * 0.25, q = [[l, y, z], [l, y - deep * 0.86, z], [l + d, y - deep, z], [r - d, y - deep, z], [r, y - deep * 0.86, z], [r, y, z]]; f.push(q, q.slice().reverse()); } kit.faces(f, CANVAS);

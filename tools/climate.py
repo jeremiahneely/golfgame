@@ -33,6 +33,7 @@ PLACES = {
     'pinehurst': ('72314303720', -5, range(3, 12), DAY),
     'ponte-vedra': ('72206603853', -5, ALL, DAY),
     'southampton': ('74486514719', -5, range(5, 11), DAY),
+    'pittsburgh': ('72520514762', -5, range(4, 12), DAY),
     'farmingdale': ('74486454787', -5, range(4, 12), DAY),
     'monterey': ('72491523259', -8, ALL, DAY),
     'bandon': ('72691724284', -8, ALL, DAY),
