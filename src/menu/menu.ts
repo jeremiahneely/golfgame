@@ -138,7 +138,7 @@ export class Menu {
       ['Play now', () => this.choose('round')],
       ['Multiplayer', () => { this.trouble = ''; const again = !this.link && lastRoom(); this.open('friends'); if (again) void this.enter(again); }]);
     play.querySelector('button')!.dataset.first = '';
-    const more = list('div', ['Golfer', () => this.who()], ['Records', () => this.open('records')], ['Settings', () => this.open('settings')]); more.className = 'more';
+    const more = list('div', ['Records', () => this.open('records')], ['Settings', () => this.open('settings')]); more.className = 'more';
     return [wordmark('h1'), play, more];
   }
 
