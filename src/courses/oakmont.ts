@@ -1,6 +1,7 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, type Object3D, Quaternion, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, Group, Matrix4, Mesh, MeshStandardMaterial, type Object3D, RepeatWrapping, SRGBColorSpace } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Course } from '../course/course';
+import { bed, way, type Way } from '../course/roads';
 import { rng } from '../physics/types';
 import { Kit } from './kit';
 import { chimney, clubhouse, GREEN, local, roof, ROOF, sash, timbered, TURN, WHITE } from './oakmont-clubhouse';
@@ -86,38 +87,24 @@ function shelters(kit: Kit, course: Course): void {
   }
 }
 
-/** Middle of the turnpike, from north to south. Its two carriageways are 29 metres across together. */
-const TURNPIKE: Spot[] = [[193, -462], [201, -388], [206.5, -350], [209, -314], [210, -236], [210, -166], [211.5, -28], [212.5, 2], [215, 24], [218, 58], [223, 90], [229.5, 117], [237, 145], [243.5, 173], [260.5, 230], [285, 308], [310.5, 395], [326, 445], [342, 495]];
 const TRACK: Spot[] = [[304, -461], [302, -422], [300, -392], [291, -329], [276, -256], [261, -183], [249, -128], [243, -89], [239, -46], [238, -7], [241, 41], [247, 90], [257, 132], [273, 180], [296, 246], [323, 314], [351, 397], [379, 476], [385, 494]];
 
-interface Way { at(s: number): { x: number; z: number; ux: number; uz: number }; length: number }
-function way(points: Spot[]): Way {
-  // A smooth curve through the points, measured every metre or so.
-  const fine: Spot[] = []; for (let i = 0; i + 1 < points.length; i++) { const p = [points[Math.max(0, i - 1)], points[i], points[i + 1], points[Math.min(points.length - 1, i + 2)]], n = Math.ceil(Math.hypot(p[2][0] - p[1][0], p[2][1] - p[1][1]) / 2); for (let k = 0; k < n; k++) { const t = k / n, f = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); fine.push([f(p[0][0], p[1][0], p[2][0], p[3][0]), f(p[0][1], p[1][1], p[2][1], p[3][1])]); } } fine.push(points[points.length - 1]);
-  const run = [0]; for (let i = 1; i < fine.length; i++) run.push(run[i - 1] + Math.hypot(fine[i][0] - fine[i - 1][0], fine[i][1] - fine[i - 1][1])); const length = run[run.length - 1];
-  return { length, at(s) { let i = 1, j = run.length - 1; while (i < j) { const m = (i + j) >> 1; if (run[m] < s) i = m + 1; else j = m; } const a = fine[i - 1], b = fine[i], l = run[i] - run[i - 1], k = (s - run[i - 1]) / l; return { x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, ux: (b[0] - a[0]) / l, uz: (b[1] - a[1]) / l }; } };
-}
 /** Something of one cross-section laid along a way: corners as metres to the right and metres up, seen looking along it, clockwise. `level` is the height of the bed. */
 function laid(w: Way, section: readonly (readonly [number, number])[], level: (s: number) => number, step: number, closed: boolean, scale = 12): BufferGeometry {
   const pos: number[] = [], uv: number[] = [], n = Math.ceil(w.length / step), m = closed ? section.length : section.length - 1, wide = section[section.length - 1][0] - section[0][0], p = (i: number, k: number) => { const s = (w.length * i) / n, q = w.at(s), [r, u] = section[k % section.length]; return [q.x - q.uz * r, level(s) + u, q.z + q.ux * r, closed ? k : (r - section[0][0]) / wide, s / scale]; };
   for (let i = 0; i < n; i++) for (let k = 0; k < m; k++) for (const [a, b] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) { const c = p(i + a, k + b); pos.push(c[0], c[1], c[2]); uv.push(c[3], c[4]); }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.computeVertexNormals(); return g;
 }
-/** The road and the railway in their cutting, with a wall between the carriageways, and traffic. */
+/** The road and the railway in their cutting, with a wall between the carriageways. The traffic is everybody's: src/render/traffic.ts. */
 function turnpike(course: Course): Object3D[] {
-  const road = way(TURNPIKE), rail = way(TRACK), bed = (w: Way, half: number, over: number) => {
-    // The highest ground across the bed, smoothed along it, so that nothing pokes through.
-    const n = Math.ceil(w.length / 4), h = Array.from({ length: n + 1 }, (_, i) => { const q = w.at((w.length * i) / n); return Math.max(...[-1, -0.5, 0, 0.5, 1].map((r) => course.height(q.x - q.uz * r * half, q.z + q.ux * r * half))); }), soft = h.map((_, i) => { let s = 0, c = 0; for (let k = -3; k <= 3; k++) { const v = h[Math.min(n, Math.max(0, i + k))]; s += v; c++; } return Math.max(s / c, h[i]) + over; });
-    return (s: number) => { const t = Math.min(n - 1e-6, Math.max(0, (s / w.length) * n)), i = Math.floor(t); return soft[i] + (soft[i + 1] - soft[i]) * (t - i); };
-  };
-  const top = bed(road, 12.8, 0.07), ballast = bed(rail, 1.6, 0.25), out: Object3D[] = [];
+  const { way: road, level: top } = course.roads!.list[0], rail = way(TRACK), ballast = bed(rail, 1.6, 0.25, (x, z) => course.height(x, z)), out: Object3D[] = [];
   const surface = new Mesh(laid(road, [[-14.6, -0.7], [-14.5, 0], [14.5, 0], [14.6, -0.7]], top, 5, false), new MeshStandardMaterial({ map: lanes(), roughness: 0.95 })); surface.receiveShadow = true; out.push(surface);
   const plain = (parts: [BufferGeometry, number][]) => { for (const [g, colour] of parts) { const c = new Color(colour), n = g.getAttribute('position').count, rgb = new Float32Array(n * 3); for (let i = 0; i < n; i++) rgb.set([c.r, c.g, c.b], i * 3); g.setAttribute('color', new BufferAttribute(rgb, 3)); } const m = new Mesh(mergeGeometries(parts.map(([g]) => g)), new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })); m.castShadow = m.receiveShadow = true; out.push(m); };
   const guard = (r: number): [number, number][] => [[r - 0.3, 0], [r - 0.13, 0.35], [r - 0.09, 1.07], [r + 0.09, 1.07], [r + 0.13, 0.35], [r + 0.3, 0]], line = (r: number): [number, number][] => [[r - 0.04, 0.16], [r - 0.04, 0.33], [r + 0.04, 0.33], [r + 0.04, 0.16]];
   // The railway: a bank of ballast, two rails, and a tie every sixty centimetres.
   const ties: BufferGeometry[] = []; for (let s = 1; s < rail.length; s += 0.9) { const q = rail.at(s), g = new BoxGeometry(2.6, 0.2, 0.26).toNonIndexed(); g.applyMatrix4(new Matrix4().makeRotationY(Math.atan2(q.ux, q.uz)).setPosition(q.x, ballast(s) + 0.07, q.z)); ties.push(g); }
   plain([[laid(road, guard(0), top, 6, true), CONCRETE], [laid(road, guard(-14.3), top, 6, true), CONCRETE], [laid(rail, [[-3, -1], [-1.75, 0], [1.75, 0], [3, -1]], ballast, 6, false), 0x77716a], [laid(rail, line(-0.75), ballast, 6, true), 0x6e5a4c], [laid(rail, line(0.75), ballast, 6, true), 0x6e5a4c], [mergeGeometries(ties), 0x4b3d33]]);
-  out.push(...traffic(road, top)); return out;
+  return out;
 }
 /** Twelve metres of road, edge to edge: worn concrete, white lines at the edges and between the lanes, yellow beside the wall in the middle. */
 function lanes(): CanvasTexture {
@@ -130,26 +117,14 @@ function lanes(): CanvasTexture {
   g.fillStyle = 'rgba(60,58,54,.35)'; for (const y of [3, 259]) g.fillRect(0, y, 1024, 2);
   const t = new CanvasTexture(c); t.wrapT = RepeatWrapping; t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }
-/** Cars and lorries, southbound on the west side and northbound on the east, at about 65 miles an hour. */
-function traffic(road: Way, top: (s: number) => number): Object3D[] {
-  const random = rng(76), box = (w: number, y0: number, y1: number, z0: number, z1: number, shade: number, taper = 0) => {
-    const g = new BoxGeometry(w, y1 - y0, z1 - z0).toNonIndexed(), p = g.getAttribute('position'); if (taper) for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setXYZ(i, p.getX(i) * 0.86, p.getY(i), p.getZ(i) * taper); g.translate(0, (y0 + y1) / 2, (z0 + z1) / 2); g.computeVertexNormals(); g.setAttribute('color', new BufferAttribute(new Float32Array(p.count * 3).fill(shade), 3)); return g; };
-  const wheels = (at: number[], w: number, r: number) => at.map((z) => box(w, 0, r * 2, z - r, z + r, 0.03)), car = mergeGeometries([box(1.82, 0.35, 0.88, -2.25, 2.25, 1), box(1.62, 0.88, 1.42, -1.7, 0.95, 0.06, 0.66), box(1.4, 1.42, 1.46, -1.25, 0.5, 1), ...wheels([-1.4, 1.4], 1.86, 0.33)]), truck = mergeGeometries([box(2.55, 1.15, 4.05, -9.5, 4, 1), box(2.4, 0.9, 3.5, 4.6, 7.2, 0.5), box(2.3, 2.1, 2.95, 7.1, 7.28, 0.05), box(2.2, 0.9, 1.9, 7.2, 8.2, 0.5), ...wheels([-8.4, -7.2, 3.6, 4.8, 7.4], 2.5, 0.5)]);
-  const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.15 }), hues = [0xd9dadb, 0x2b2d31, 0x8d9297, 0x7a1f22, 0x27415f, 0xf1f1ee, 0x5b5f58, 0x9b8f7c], spin = new Quaternion(), UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1), spot = new Vector3(), m = new Matrix4();
-  return [[car, 18, 29.5] as const, [truck, 5, 27] as const].map(([shape, count, speed]) => {
-    const mesh = new InstancedMesh(shape, paint, count), cars = Array.from({ length: count }, (_, i) => ({ from: ((i + random() * 0.7) / count) * road.length, south: i % 2 === 0, lane: shape === truck || random() < 0.65 ? 8.3 : 4.4, speed: speed * (0.96 + random() * 0.08) })), colour = new Color();
-    const move = (now: number) => { cars.forEach((c, i) => { const s = (c.from + now * c.speed) % road.length, along = c.south ? s : road.length - s, q = road.at(Math.min(road.length - 0.01, Math.max(0.01, along))), side = c.south ? c.lane : -c.lane, d = c.south ? 1 : -1; mesh.setMatrixAt(i, m.compose(spot.set(q.x - q.uz * side, top(along), q.z + q.ux * side), spin.setFromAxisAngle(UP, Math.atan2(q.ux * d, q.uz * d)), ONE)); }); mesh.instanceMatrix.needsUpdate = true; };
-    cars.forEach((_, i) => mesh.setColorAt(i, colour.set(shape === truck ? [0xf0efea, 0xe8e6df, 0x2d4c7c, 0xf0efea, 0x9c2b26][i % 5] : hues[(random() * hues.length) | 0]))); move(0); mesh.computeBoundingSphere(); if (mesh.boundingSphere) mesh.boundingSphere.radius = 600; mesh.onBeforeRender = () => move((performance.now() / 1000) % 1e5); return mesh;
-  });
-}
-
 /** Concrete under the bridges: a pier beside the road and beams below the deck. */
 function piers(kit: Kit, course: Course): void {
+  const road = course.roads!.list[0];
   for (const d of course.data.decks) {
     const a = d.line[0], b = d.line[d.line.length - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l, half = d.width / 2, y = (t: number) => d.top[0] + (d.top[d.top.length - 1] - d.top[0]) * t;
     // Steel girders, painted green, from one end to the other.
     kit.at((a[0] + b[0]) / 2, y(0.5) - d.thick, (a[1] + b[1]) / 2, Math.atan2(-uz, ux)); for (let i = 0, n = Math.max(2, Math.round(d.width / 2.6)); i < n; i++) { const z = -half + 0.35 + ((d.width - 0.7) * i) / (n - 1), s = (y(1) - y(0)) / 2, g = [[-l / 2, -s], [l / 2, s]]; for (const o of [-0.12, 0.12]) { const f = [[g[0][0], g[0][1] - 1.05, z + o], [g[1][0], g[1][1] - 1.05, z + o], [g[1][0], g[1][1], z + o], [g[0][0], g[0][1], z + o]]; kit.faces([o > 0 ? f : f.reverse()], 0x4c6a5c); } kit.faces([[[g[0][0], g[0][1] - 1.05, z - 0.2], [g[1][0], g[1][1] - 1.05, z - 0.2], [g[1][0], g[1][1] - 1.05, z + 0.2], [g[0][0], g[0][1] - 1.05, z + 0.2]]], 0x3f584d); }
-    for (const k of [0, 17.2]) { let t = 0, near = 1e9; for (let i = 0; i <= 200; i++) { const p = a[0] + ux * l * (i / 200), q = a[1] + uz * l * (i / 200); for (let j = 0; j + 1 < TURNPIKE.length; j++) { const [ax, az] = TURNPIKE[j], [bx, bz] = TURNPIKE[j + 1], m = Math.hypot(bx - ax, bz - az), v = ((p - ax) * (bx - ax) + (q - az) * (bz - az)) / m, r = -((p - ax) * -(bz - az) + (q - az) * (bx - ax)) / m; if (v >= 0 && v <= m && Math.abs(r - k) < near) { near = Math.abs(r - k); t = i / 200; } } }
+    for (const k of [0, 17.2]) { let t = 0, near = 1e9; for (let i = 0; i <= 200; i++) { const p = a[0] + ux * l * (i / 200), q = a[1] + uz * l * (i / 200); const r = -road.locate(p, q).r; if (Math.abs(r - k) < near) { near = Math.abs(r - k); t = i / 200; } }
       const x = a[0] + ux * l * t, z = a[1] + uz * l * t, low = course.height(x, z); kit.at(x, 0, z, Math.atan2(-uz, ux)).box(-0.5, 0.5, y(t) - d.thick - 1.75, y(t) - d.thick - 1.05, -half - 0.2, half + 0.2, CONCRETE); for (let i = 0, n = Math.max(1, Math.round(d.width / 4)); i < n; i++) { const w = n === 1 ? 0 : -half + 0.9 + ((d.width - 1.8) * i) / (n - 1); kit.pole(0, w, low - 1, y(t) - d.thick - 1.7, 0.42, CONCRETE, 14); } }
   }
 }

@@ -9,6 +9,7 @@ import { bayOf, houseOf, placeBars, type Bar } from './bars';
 import { practiceAreas, type Area } from './practice';
 import { Wear } from './wear';
 import { Fence, Home } from './homes';
+import { grade, Road, Roads, strip } from './roads';
 import { Structures } from './structures';
 import { Coliseum } from './coliseum';
 import { TREE_SPECS } from './treeSpecs';
@@ -48,6 +49,8 @@ export class Course implements World {
   readonly structures: Structures;
   /** The stadium round one hole, on the one course that has one. */
   readonly coliseum: Coliseum | null = null;
+  /** The public roads through and beside it, with their traffic. */
+  readonly roads: Roads | null = null;
   /** Clubhouse doors and serving windows. */
   readonly bars: Bar[];
   /** Everything that has been done to the ground. */
@@ -82,6 +85,7 @@ export class Course implements World {
     this.inside = new Grid(g.x, g.z, 2, Math.floor(((g.nx - 1) * g.cell) / 2) + 1, Math.floor(((g.nz - 1) * g.cell) / 2) + 1);
     this.bakeFields();
     this.bakeHeights(survey, asset.cover); this.pit = undefined;
+    const roads = (d.roads ?? []).map((r) => new Road(r, this)); if (roads.length) { const f = this.fields, over = d.decks.map((k) => strip(k.line, k.width / 2 + 2)); grade(roads, this.heights, (x, z) => f.green.bilinear(x, z) > -5 || f.tee.bilinear(x, z) > -2 || f.sand.bilinear(x, z) > -1 || f.water.bilinear(x, z) > 0 || over.some((o) => o(x, z)), (x, z) => over.some((o) => o(x, z))); }
     if (asset.prairie) this.bakePrairie(asset.prairie);
     if (this.shore) this.bakeRock();
     if (d.mini) { const h = this.heights; this.mini = new MiniGolf(this, d.mini, (x, z) => h.spline(x, z, 0)); this.sink(this.mini); }
@@ -91,6 +95,7 @@ export class Course implements World {
     for (const h of d.homes ?? []) this.structures.add(new Home(h));
     for (const [ax, az, bx, bz, tall] of d.fences ?? []) this.structures.add(new Fence(ax, az, bx, bz, tall, (x, z) => this.height(x, z)));
     if (d.stadium) { this.coliseum = new Coliseum(d.stadium, (x, z) => this.height(x, z)); for (const s of this.coliseum.solids) this.structures.add(s); }
+    if (roads.length) { const verge = new Grid(g.x, g.z, 2, this.inside.nx, this.inside.nz); verge.data.fill(-FAR); this.rasterise(verge, d.verge ?? [], undefined, true); this.roads = new Roads(roads, verge, this, (s) => this.structures.add(s)); }
     this.holes = d.holes.map((h) => new Hole(this, h, d.greens[h.green].outline));
     this.areas = practiceAreas(this);
     this.hole = this.holes[0]; this.pin = this.hole.pins[0];
@@ -287,7 +292,7 @@ export class Course implements World {
   /** The earth alone, which mini golf concrete covers. */
   ground(x: number, z: number): number { return this.heights.spline(x, z, 0); }
   /** The ground, deck or roof under something at height `y`. */
-  stand(x: number, z: number, y: number): number { return (this.structures.near(x, z) ? this.structures.floor(x, z, y)?.y : undefined) ?? this.height(x, z); }
+  stand(x: number, z: number, y: number): number { const ground = this.height(x, z); return Math.max(ground, (this.structures.near(x, z) ? this.structures.floor(x, z, y)?.y : undefined) ?? ground); }
   gradient(x: number, z: number, out: V3): void { if (!this.mini?.near(x, z) || !this.mini.gradient(x, z, out)) this.groundGradient(x, z, out); }
   groundGradient(x: number, z: number, out: V3): void {
     out.x = this.heights.spline(x, z, 1); out.z = this.heights.spline(x, z, 2);
@@ -318,9 +323,17 @@ export class Course implements World {
   }
 
   outOfBounds(x: number, z: number): boolean {
-    const h = this.heights;
-    return x < h.minX + 8 || z < h.minZ + 8 || x > h.minX + (h.nx - 1) * h.cell - 8 || z > h.minZ + (h.nz - 1) * h.cell - 8 || this.inside.bilinear(x, z) < 0;
+    return this.margin(x, z) || this.inside.bilinear(x, z) < 0;
   }
+  /** Where the detailed ground is about to run out. */
+  private margin(x: number, z: number): boolean { const h = this.heights; return x < h.minX + 8 || z < h.minZ + 8 || x > h.minX + (h.nx - 1) * h.cell - 8 || z > h.minZ + (h.nz - 1) * h.cell - 8; }
+
+  /** Out of bounds, but nothing stops a ball or a golfer from going there. */
+  loose(x: number, z: number): boolean { return !!this.roads?.open(x, z) && !this.margin(x, z); }
+  /** Past the edge of the world, for golfers and carts. */
+  fenced(x: number, z: number): boolean { return this.outOfBounds(x, z) && !this.loose(x, z); }
+  /** Whether a ball at rest lies out of bounds somewhere it could still be played: on a public road, or on the strip beside one. */
+  astray(p: V3): boolean { return !!this.roads && this.outOfBounds(p.x, p.z) && this.loose(p.x, p.z); }
 
   treesNear(x: number, z: number): readonly TreeCollider[] { return this.buckets.get(key(x, z)) ?? NONE; }
 

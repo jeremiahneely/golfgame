@@ -9,7 +9,7 @@ let told = (Math.random() * 60) | 0;
 const mph = (v: number): string => `${Math.round(v / MPH)} mph`;
 
 /** What the player reads when it ends. Each fits how they went, and none comes round again until the rest have. */
-const TAUNTS: Record<CrashKind | 'swam' | 'met', readonly ((v: string) => string)[]> = {
+const TAUNTS: Record<CrashKind | 'swam' | 'met' | 'road' | 'wheels', readonly ((v: string) => string)[]> = {
   hit: [
     (v) => `The tree has been there for decades. You hit it at ${v}.`,
     (v) => `${v}, zero swerve. Even your slice has better steering.`,
@@ -28,6 +28,21 @@ const TAUNTS: Record<CrashKind | 'swam' | 'met', readonly ((v: string) => string
     () => 'Somebody shouted. It was too late, and it was not “fore”.',
     () => 'Your friend found the fairway. You were standing on it.',
     (v) => `${v}, straight to the head. Best contact all day.`,
+  ],
+  road: [
+    (v) => `They had right of way. They also had ${v}.`,
+    () => 'Look left. Look right. You did neither.',
+    () => 'It said “at your own risk”. This was the risk.',
+    (v) => `${v}. They did not even brake.`,
+    () => 'You found the hazard that no rules official can help with.',
+    () => 'Local traffic was brought to a brief, thoughtful pause.',
+    () => 'A golf glove is not high-visibility clothing.',
+  ],
+  wheels: [
+    (v) => `A golf cart is not a road vehicle. Confirmed at ${v}.`,
+    () => 'You merged. They did not.',
+    () => 'No seat belt, no mirrors, no airbag, no chance.',
+    (v) => `They were doing ${v}. You were doing your best.`,
   ],
   run: [
     (v) => `${v}. They did not even brake.`,
@@ -66,7 +81,7 @@ const TAUNTS: Record<CrashKind | 'swam' | 'met', readonly ((v: string) => string
     () => 'Out of the cart and into the pond. At least you were consistent.',
   ],
 };
-export function taunt(c: Crash): string { return pick(TAUNTS[c.swam && c.kind !== 'sink' ? 'swam' : c.mercy && c.kind === 'hit' ? 'met' : c.kind], told++)(mph(c.speed)); }
+export function taunt(c: Crash): string { return pick(TAUNTS[c.by && !c.mercy ? (c.kind === 'run' ? 'road' : 'wheels') : c.swam && c.kind !== 'sink' ? 'swam' : c.mercy && c.kind === 'hit' ? 'met' : c.kind], told++)(mph(c.speed)); }
 
 const CAUSE: Record<CrashKind, (v: string) => string> = {
   hit: (v) => `Drove a golf cart into something solid at ${v}.`, roll: (v) => `Rolled a golf cart at ${v}.`,

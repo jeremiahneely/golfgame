@@ -62,7 +62,9 @@ export class Ragdoll {
     p.forEach((q, i) => {
       const v = A.subVectors(q, was[i]).multiplyScalar(0.9992); was[i].copy(q); fast = Math.max(fast, v.length() / STEP); q.add(v); q.y -= G * STEP * STEP;
       const r = SIZE[i], wet = o.depth(q.x, q.z); if (wet > 0) { const under = o.floor(q.x, q.z, -Infinity) + wet - q.y; if (under > 0) { this.swam = true; q.y += (G * 1.15 * Math.min(1, under / 0.25)) * STEP * STEP; was[i].lerp(q, 0.03); } }
-      this.clear?.(q, r); const h = o.floor(q.x, q.z, q.y) + r;
+      // Moved aside, not thrown: otherwise a car creeping past would dash them against the nearest wall.
+      if (this.clear) { A.copy(q); this.clear(q, r); A.subVectors(q, A); was[i].addScaledVector(A, 0.92); }
+      const h = o.floor(q.x, q.z, q.y) + r;
       if (q.y < h) { q.y = h; was[i].x += (q.x - was[i].x) * 0.055; was[i].z += (q.z - was[i].z) * 0.055; was[i].y = Math.max(was[i].y, q.y - 0.002); }
       const hit = o.side(q.x, q.y, q.z, r); if (hit) {
         const into = -((q.x - was[i].x) * hit.x + (q.z - was[i].z) * hit.z) / STEP; this.struck = Math.max(this.struck, Math.min(30, into));

@@ -69,6 +69,24 @@ export interface PracticeData {
   /** Greens to putt on and to chip to, counted into `CourseData.greens`. One green can be both. */
   putting?: number[]; chipping?: number[];
 }
+/** A public road with traffic on it, found by tools/roads.py. */
+export interface RoadData {
+  name: string;
+  /** Its middle, and half its width. */
+  line: Point[]; half: number;
+  /** Metres a second, and seconds between vehicles in one lane. */
+  speed: number; gap: number;
+  /** Middles of the lanes, in metres to the right of the line. Those on its left run against it, unless the road is `single`: one way, along the line. */
+  lanes: number[]; single?: boolean;
+  /** True where people drive on the left. */
+  left?: boolean;
+  /** True where tractor-trailers use it. */
+  big?: boolean;
+  /** True where the course's own rules make it part of the course, so that a ball on it gets no free drop. */
+  whole?: boolean;
+  /** Stands on a level bed of its own, drawn by the course's scenery, with concrete walls this far to the right of its middle. */
+  raised?: boolean; walls?: number[];
+}
 export interface PathData { line: Point[]; width: number; kind: 'cart' | 'dirt' | 'road' }
 /** What a region looks like. Everything left out is New Mexico. */
 export interface Look {
@@ -170,6 +188,8 @@ export interface CourseData {
   beach?: Point[][];
   /** Dry, grassed hazards (not sand); only named outlines, never the greens. */
   dryRough?: Point[][];
+  /** Public roads, and the land off the course that is open all the same: those roads and the strips beside them. */
+  roads?: RoadData[]; verge?: Point[][];
   paths: PathData[]; buildings: BuildingData[]; decks: DeckData[];
   /** Walls of stacked railway sleepers at the water's edge: x, z and height of the top along each. */
   sleepers?: [number, number, number][][];

@@ -1,4 +1,5 @@
 import type { Course } from '../course/course';
+import { Traffic } from '../course/roads';
 import type { Hole } from '../course/hole';
 import { rangeLine } from '../course/practice';
 import { BALL_RADIUS } from '../physics/types';
@@ -45,6 +46,8 @@ export class Person {
   stroke: { kind: Stroke; ball: { x: number; y: number; z: number }; heading: number; hit: number; end: number; shot: Omit<Shot, 'x' | 'y' | 'z' | 't' | 'by'> } | null = null;
   /** How hard a friend was thrown when they fell. */
   thrown: [number, number, number] | null = null;
+  /** Seconds spent waiting at the side of a road. */
+  kerb = 0;
   /** Which club a friend is really using, for `stroke`. */
   exact: { id: string; loft: number; length: number; short?: Short } | null = null;
   /** How drunk a friend is, from 0 to 1, and what they are having, by id. */
@@ -413,8 +416,10 @@ export class Field {
       if (p.t >= s.end) { p.stroke = null; p.act = 'stand'; p.t = 0; p.face = null; } return;
     }
     if (this.inTheWay(you, p) && !p.path.length) { const a = you.aiming!, [, off] = along(a, a.aim, p), k = (off >= 0 ? 1 : -1) * 3.6, to = { x: p.x + Math.cos(a.aim) * k, z: p.z + Math.sin(a.aim) * k }; p.path = [walkable(c, to.x, to.z) ? to : { x: 2 * a.x - to.x, z: 2 * a.z - to.z }]; p.pace = WALK; }
-    const to = p.path[0];
-    if (to) {
+    const to = p.path[0], traffic = c.roads?.traffic;
+    // Lets the traffic go by before crossing a road, though not for ever.
+    const kerb = !!to && !!traffic && p.kerb >= 0 && traffic.wait(p, p.x + ((to.x - p.x) / (gap(p, to) || 1)) * 0.9, p.z + ((to.z - p.z) / (gap(p, to) || 1)) * 0.9); p.kerb = Traffic.patience(p.kerb, kerb, dt);
+    if (to && !kerb) {
       const d = gap(p, to), last = p.path.length === 1, step = p.pace * dt; p.speed = p.pace; if (isStroke(p.act) || p.act === 'stand') p.t = 0; p.act = p.pace > 2.2 ? 'jog' : 'walk'; p.t += (dt * p.pace) / (p.act === 'jog' ? JOG : WALK);
       if (d <= step || (!last && d < 0.5)) { if (last) { p.x = to.x; p.z = to.z; } p.path.shift(); }
       else {
@@ -422,7 +427,7 @@ export class Field {
         // Pushed back as fast as they walk, they go through in the end. Nobody is ever stuck for good.
         p.stuck = d - gap(p, to) < step * 0.3 ? p.stuck + dt : Math.max(0, p.stuck - dt * 0.5); if (p.stuck > 2) { p.x = bx + ((to.x - bx) / d) * step; p.z = bz + ((to.z - bz) / d) * step; }
       }
-    } else { p.speed = 0; if (p.act !== 'stand') { p.act = 'stand'; p.t = 0; } p.t += dt; if (p.face !== null) p.yaw += turnTo(p.yaw, p.face) * Math.min(1, dt * 6); }
+    } else { p.speed = 0; if (p.act !== 'stand') { p.act = 'stand'; p.t = 0; } p.t += dt; if (p.face !== null && !kerb) p.yaw += turnTo(p.yaw, p.face) * Math.min(1, dt * 6); }
     p.y = c.stand(p.x, p.z, p.y);
   }
   private keepOut(p: Person): void {

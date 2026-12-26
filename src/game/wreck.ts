@@ -109,7 +109,7 @@ export class Wreck {
       N.set(hit.x, 0, hit.z); this.at.addScaledVector(N, Math.min(hit.depth, 0.4) * 0.5); this.knock(r.addScaledVector(N, -BALL), N, 0.18, 0.35, null, 1, true);
     }
     // The world ends at the fence.
-    const c = o.course; if (c.outOfBounds(this.at.x, this.at.z)) { this.v.x *= 0.96; this.v.z *= 0.96; }
+    const c = o.course; if (c.fenced(this.at.x, this.at.z)) { this.v.x *= 0.96; this.v.z *= 0.96; }
   }
 }
 const UP = new Vector3(0, 1, 0), P = new Vector3(), Q = new Quaternion(), A = new Vector3(), B = new Vector3(), U = new Vector3(), S = new Vector3(), R = new Vector3(), N = new Vector3(), F = new Vector3();

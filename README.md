@@ -96,6 +96,19 @@ A course file lists its holes: par, stroke index, where to find each tee and gre
 - **Injuries.** `src/physics/injury.ts` turns a crash into an injury by its kind and speed. An injury is a slower `Player`, so the caddie, the clubs and the shot patterns all follow from it. Light ones heal after a few holes. They are kept with a saved round.
 - **Dying.** A flat-out crash into something solid can kill. Playing alone, that ends the round, drops the saved one and leaves the records alone. The words for all of this are in `src/game/crashes.ts`.
 
+## Roads and traffic
+
+Public roads beside and through a course carry traffic, and nothing keeps a golfer, a cart or a ball off them. `tools/roads.py` finds them in Overture Maps and writes them into each course's data as `roads`, with `verge`, the land past the edge of the course that is open all the same.
+
+- **Traffic** (`src/course/roads.ts`). Where every vehicle is follows from the clock alone, so friends in one round see the same cars. Vehicles slow for bends, and are timed so that none meet where lanes cross or join. Drivers go round somebody who is standing over a ball. They do not stop for anybody who walks or drives out in front of them.
+- **Being hit** (`Game.motoring`). The harm follows from the speed: a car at 20 mph breaks something, one at turnpike speed kills. A cart left on the road is smashed. A ball bounces off whatever it meets.
+- **The ball.** One that stops on a road, or beside it past the edge of the course, may be played where it lies at the player's own risk. The other choice is what the rules say: stroke and distance where the road is out of bounds, a free drop where it lies inside the course, and a stroke where the road counts as part of the course (`whole`, the Road Hole and Grannie Clark's Wynd). The caddie and the computer golfers keep to the rules.
+- **The ground** under a road is levelled when a course loads (`grade`), because the survey shows the ditch but not the pipe under the road.
+- **Tournaments** close the roads that run through the course, and leave the ones beside it open.
+- `src/render/traffic.ts` draws the vehicles, one instanced mesh for each part of each kind, and the lines on the asphalt.
+
+`test/every-course.ts` runs three minutes of traffic on every course and fails if a vehicle meets another, a tree or a wall, or leaves the ground.
+
 ## Walking-only courses
 
 Augusta National, the Old Course, Bethpage Black, Bandon Dunes and the pitch and putt at Balloon Fiesta Park are walked. `src/course/walking.ts` names them; add a course id there, with the caddie's clothes, to make it walking only. On these there is no cart and no drinks cart. A caddie (`src/game/looper.ts`) follows with the clubs and carries whatever is bought at the clubhouse or a turn window. Before the first tee, and again at each tee beside a place to buy, a reminder says how far the next one is. It can be dismissed, or turned off in Settings.
@@ -358,7 +371,7 @@ The course near Pittsburgh as it was for the 2025 U.S. Open, after its restorati
 
 - **Traced from the ground itself:** the map and the photographs are older than the restoration, so `tools/courses/oakmont_survey.py` finds the bunkers, the Church Pews, the ditches and the new tees in the 1 m survey of 2024.
 - **Islands in the sand:** where a bunker's shape has holes in it, `fetch_course.py` writes one outline with a cut of no width run in to each island, and `Course.rasterise` looks past the cut.
-- **Landmarks** (`src/courses/oakmont.ts`): the turnpike in its cutting with traffic on it, the railway, the bridges, the shelters, the lodges and the flagpole. The clubhouse is in `src/courses/oakmont-clubhouse.ts`: roofs measured from lidar, its front from a photograph.
+- **Landmarks** (`src/courses/oakmont.ts`): the turnpike in its cutting, the railway, the bridges, the shelters, the lodges and the flagpole. The clubhouse is in `src/courses/oakmont-clubhouse.ts`: roofs measured from lidar, its front from a photograph.
 
 ### Bethpage Black
 

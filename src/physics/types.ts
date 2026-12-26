@@ -32,6 +32,8 @@ export interface World {
   pin: { x: number; z: number; bare?: boolean };
   treesNear(x: number, z: number): readonly TreeCollider[];
   outOfBounds(x: number, z: number): boolean;
+  /** Out of bounds where a ball is let run on until it stops. */
+  loose?(x: number, z: number): boolean;
   /** True where the turf is a links, firm enough for the ball to run on. */
   links?: boolean;
   /** Depth of tall grass in metres, where the course has any. */

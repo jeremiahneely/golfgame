@@ -104,7 +104,7 @@ export class Caddie {
     const sim = new BallSim(this.course, cond, seed);
     sim.place(from.x, from.z, from.y);
     this.strike(sim, d, from, lie, ex);
-    return { ...runToRest(sim), mode: sim.mode };
+    const out = runToRest(sim); return { ...out, mode: sim.mode === 'rest' && this.course.astray(sim.pos) ? 'ob' : sim.mode };
   }
 
   /** 0 for a clean strike that finds trees, water or the fence, 1 for one that lands in play, more on the fairway. */
@@ -113,7 +113,7 @@ export class Caddie {
     sim.place(from.x, from.z, from.y); sim.onEvent = (e) => { hit ||= e.kind === 'tree'; };
     this.strike(sim, d, from, lie, PERFECT);
     while (sim.moving && !hit && !sim.firstLanding) sim.advance(1 / 30);
-    return hit || sim.mode === 'water' || sim.mode === 'ob' || this.onShore(sim.pos) ? 0 : { fairway: 1.6, prairie: 0.35 }[this.course.surface(sim.pos.x, sim.pos.z) as string] ?? 1;
+    return hit || sim.mode === 'water' || sim.mode === 'ob' || this.course.astray(sim.pos) || this.onShore(sim.pos) ? 0 : { fairway: 1.6, prairie: 0.35 }[this.course.surface(sim.pos.x, sim.pos.z) as string] ?? 1;
   }
 
   strike(sim: BallSim, d: Decision, from: Spot, lie: Lie, ex: Execution): void {
