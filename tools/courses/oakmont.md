@@ -18,13 +18,15 @@ The build shows it as it was for the U.S. Open of 2025: almost no trees, bigger 
 ## The clubhouse
 
 By Edward Stotz, 1904. `src/courses/oakmont-clubhouse.ts` takes the plan and the height of every ridge, eave, dormer and chimney from the lidar and the aerial photograph. The front follows a photograph from the course by Lee Paxton
-(Wikimedia Commons, OakmontCountryClub.jpg, 2009): green shingles, white and green half-timbered gables, the windows of each floor, the dormers, the long glazed veranda, the pediment over the door, and the white south wing.
+(Wikimedia Commons, OakmontCountryClub.jpg, 2009) and one of 2025 at golf.com, taken square to it: green boards, white and green half-timbered gables, the windows of each floor, the dormers, the long glazed veranda, the pediment over the door, and the white south wing.
+A second photograph at golf.com (2025, from beyond the 9th green) shows the north side: the terrace room under its awning, the dining room's four great windows, two rows of dormers, the great chimney, the pro shop with its porch, and the starter's
+hut. Its camera was worked out from the flagpole and the chimneys, to within 5 pixels in 1,400, and places along the walls were read off through it. Neither photograph is used in the game.
 The green awnings are in the aerial photograph of 2022 and not in the older one. The flagpole's height is measured from its shadow.
 
 ## What is worked out or guessed
 
-- No photograph found shows the entrance side of the clubhouse, the long bedroom wing or the court. Their roofs are measured; their walls and windows repeat the front.
-- The pro shop and the two lodges by the 18th green stand on their true plans, with walls in the clubhouse's style. The northern lodge was rebuilt after the lidar was flown, so its heights copy its neighbour's.
+- No photograph found shows the entrance side of the clubhouse, the south side of its bedroom wing or the court. Their roofs are measured; their walls and windows repeat the front. So do the sides of the pro shop toward the car park.
+- The two lodges by the 18th green stand on their true plans, with walls in the clubhouse's style; the photograph shows one corner of one. The northern lodge was rebuilt after the lidar was flown, so its heights copy its neighbour's.
 - The White markers of the 4th stand 16 yards long and the Blue of the 11th 13 yards short: which pad those lengths mean is not on the map.
 - The rain shelters have the size and height of the real ones, and a guessed design. So have the girders and piers of the bridges.
 - Whether the bridge hut sells food, both menus and the tournament are made up.

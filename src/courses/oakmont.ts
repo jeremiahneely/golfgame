@@ -4,24 +4,41 @@ import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 import { Kit } from './kit';
 import { chimney, clubhouse, GREEN, local, roof, ROOF, sash, timbered, TURN, WHITE } from './oakmont-clubhouse';
-import { ball, inset, oblong, prism, type Spot } from './plan';
+import { along, ball, inset, oblong, prism, type Spot } from './plan';
 
 const CONCRETE = 0xb4aea2, WOOD = 0x6b5138;
 
 /** The clubhouse of 1904 and its neighbours, the shelters round the course, and the Pennsylvania Turnpike, which has cut the course in two since the 1940s. */
 export function build(course: Course): Object3D {
   const kit = new Kit(), group = new Group();
-  clubhouse(kit, course); shop(kit); lodge(kit, -301.6, 327.6, TURN, 14.05); lodge(kit, -303.4, 298, Math.PI / 2, 12.45); carts(kit, course); flagpole(kit, course); pool(kit, course); shelters(kit, course); piers(kit, course);
+  clubhouse(kit, course); shop(kit, course); starter(kit, course); lodge(kit, -301.6, 327.6, TURN, 14.05); lodge(kit, -303.4, 298, Math.PI / 2, 12.45); carts(kit, course); flagpole(kit, course); pool(kit, course); shelters(kit, course); piers(kit, course);
   group.add(kit.build(), ...turnpike(course)); return group;
 }
 
-/** The pro shop: hipped on every side up to a flat top, with a gabled porch toward the car park. */
-function shop(kit: Kit): void {
-  const [x, z] = local(47.2, -35.2); kit.at(x, 15.75, z, TURN); const o = oblong(-9.4, 9.4, -14.8, 14.8), eave = inset(o, -0.55), deck: Spot[] = [[-5.4, -11.8], [6.4, -11.8], [6.4, 10], [-5.4, 10]], e = 3.45, t = 6.3;
-  prism(kit, o, -2.5, e, WHITE, false); prism(kit, inset(o, -0.03), 0.95, e, GREEN, false); for (let i = 0; i < 4; i++) { const a = eave[(i + 1) % 4], b = eave[i], c = deck[i], d = deck[(i + 1) % 4]; kit.clad([[[a[0], e, a[1]], [b[0], e, b[1]], [c[0], t, c[1]], [d[0], t, d[1]]]], ROOF, 'shingle'); }
-  prism(kit, eave, e - 0.24, e - 0.01, WHITE); prism(kit, deck, t - 0.06, t + 0.05, 0xd9d6cf); for (const s of [-6, -1, 4]) kit.box(0.4, 1.6, t, t + 0.6, s - 0.6, s + 0.6, 0xcdd0cf);
-  for (let i = 0; i < 4; i++) { const wide = i % 2 ? 29.6 : 18.8, out = i % 2 ? 9.4 : 14.8, n = i % 2 ? 7 : 5; kit.within(0, 0, 0, (i * Math.PI) / 2, () => { for (let k = 0; k < n; k++) { const u = -wide / 2 + (wide * (k + 0.5)) / n; if (i === 0 && k === 2) { kit.box(-1.3, 1.3, -0.4, 2.6, out, out + 0.09, WHITE); for (const s of [-0.55, 0.55]) sash(kit, s, 0.25, out + 0.06, 0.9, 2.05, 1); } else sash(kit, u, 0.95, out + 0.03, 1.9, 1.65, 2); } }); }
-  roof(kit, true, { a0: -24.8, a1: -11, c0: -3.2, c: 0.2, c1: 3.6, e0: 3.3, e1: 3.3, top: 5.5 }); kit.within(0.2, 0, -24.8, Math.PI, () => { timbered(kit, 3.4, 5.4, 0.65, 0.65, 4.3); kit.box(-1.2, 1.2, -0.4, 2.6, 0, 0.09, WHITE); for (const s of [-0.5, 0.5]) sash(kit, s, 0.25, 0.06, 0.8, 2.05, 1); });
+/** The pro shop: white, with a flat-topped roof, a small gable to the course, and a wing toward the clubhouse that opens into a porch on square white columns. */
+function shop(kit: Kit, course: Course): void {
+  const [x, z] = local(47.2, -35.2), floor = 15.75, ground = (u: number, v: number) => course.height(...local(47.2 + u, v - 35.2)) - floor; kit.at(x, floor, z, TURN); const o = oblong(-9.4, 9.4, -14.8, 8), eave = inset(o, -0.55), deck: Spot[] = [[-5.4, -11.8], [6.4, -11.8], [6.4, 7.5], [-5.4, 7.5]], e = 3.45, t = 6.3;
+  prism(kit, o, -2.5, e, WHITE, false); for (let i = 0; i < 4; i++) { const a = eave[(i + 1) % 4], b = eave[i], c = deck[i], d = deck[(i + 1) % 4]; kit.clad([[[a[0], e, a[1]], [b[0], e, b[1]], [c[0], t, c[1]], [d[0], t, d[1]]]], ROOF, 'shingle'); }
+  prism(kit, eave, e - 0.24, e - 0.01, WHITE); prism(kit, deck, t - 0.06, t + 0.05, 0xd9d6cf); for (const s of [-6, -1, 4]) kit.box(0.4, 1.6, t, t + 0.6, s - 0.6, s + 0.6, 0xcdd0cf); prism(kit, inset(o, -0.04), 0.05, 0.25, GREEN, false);
+  for (let i = 2; i < 4; i++) { const wide = i % 2 ? 22.8 : 18.8, n = i % 2 ? 5 : 5, mid = i % 2 ? -3.4 : 0, out = i % 2 ? 9.4 : 14.8; kit.within(0, 0, 0, (i * Math.PI) / 2, () => { for (let k = 0; k < n; k++) if (i === 3 || k !== 2) sash(kit, mid + wide * ((k + 0.5) / n - 0.5), 0.95, out + 0.03, 1.9, 1.65, 2); }); }
+  kit.within(9.4, 0, 4.2, Math.PI / 2, () => { for (const s of [-0.8, 0.8]) sash(kit, s, 1.1, 0, 0.85, 1.3, 1, true); });
+  roof(kit, false, { a0: 4, a1: 9.45, c0: -2.7, c: 0.2, c1: 3.1, e0: 3.75, e1: 3.75, top: 6.2, wall: WHITE, base: 3.4 }); kit.within(9.46, 0, 0.2, Math.PI / 2, () => timbered(kit, 3.7, 6.1, 0.845, 0.845, 6));
+  // The wing: rooms at the back, and the porch along its front and round its end.
+  const w = 11.3; roof(kit, false, { a0: -9.6, a1: 9.7, c0: w - 4.4, c: w, c1: w + 4.4, e0: 3.6, e1: 3.6, top: 6.35, h0: 4.6, wall: WHITE, base: 3.3 }); kit.within(9.72, 0, w, Math.PI / 2, () => { timbered(kit, 3.55, 6.25, 0.625, 0.625, 6.15); kit.box(-4.4, 4.4, 3.05, 3.45, -0.1, 0.06, WHITE); });
+  prism(kit, oblong(-9.4, 4.4, 7.9, 12.4), -2.5, 3.6, WHITE, false); for (let i = 0; i < 8; i++) { const a = -9.6 + i * 2.44; prism(kit, oblong(a, a + 2.44, 7.9, 15.9), -3, Math.max(0, ...[12.4, 14, 15.9].flatMap((v) => [a, a + 2.44].map((u) => ground(u, v) + 0.06))), 0xc9c3b6); } kit.box(-9.6, 9.7, 3.05, 3.4, 15.45, 15.7, WHITE).box(-9.6, 9.7, 3.3, 3.36, 7.9, 15.7, 0xe4e2da);
+  for (let i = 0; i < 9; i++) if (i < 8) kit.box(-9.55 + i * 2.4, -9.25 + i * 2.4, 0, 3.1, 15.4, 15.7, WHITE); for (const v of [15.45, 12.6, 10, 7.95]) kit.box(9.35, 9.8, 0, 3.1, v - 0.22, v + 0.22, WHITE).box(9.28, 9.87, 0, 0.2, v - 0.29, v + 0.29, WHITE);
+  along(kit, [-9.4, 12.4], [4.4, 12.4], () => { for (const s of [-5, -2.4, 2.4, 5]) sash(kit, s, 0.7, 0, 1.9, 1.9, 2); kit.box(-1, 1, 0, 2.5, 0, 0.08, WHITE); for (const s of [-0.48, 0.48]) sash(kit, s, 0.2, 0.06, 0.75, 2.05, 1); }); for (const u of [5.6, 7.6]) kit.box(u - 0.35, u + 0.35, 0.42, 0.5, 10.4, 11.6, 0x3b3d3a).box(u - 0.35, u + 0.35, 0.5, 1, 10.3, 10.4, 0x3b3d3a);
+  roof(kit, true, { a0: -24.8, a1: -11, c0: -3.2, c: 0.2, c1: 3.6, e0: 3.3, e1: 3.3, top: 5.5, wall: WHITE }); kit.within(0.2, 0, -24.8, Math.PI, () => { timbered(kit, 3.4, 5.4, 0.65, 0.65, 4.3); kit.box(-1.2, 1.2, -0.4, 2.6, 0, 0.09, WHITE); for (const s of [-0.5, 0.5]) sash(kit, s, 0.25, 0.06, 0.8, 2.05, 1); });
+  // Tall grasses along the foot of it, then a screen of dark arborvitae.
+  const random = rng(18), blades: number[][][][] = [[], [], []]; for (let i = 0; i < 300; i++) {
+    const v = -7 + random() * 22, u = 11 + random() * 1.2, y = ground(u, v) - 0.05, h = 0.75 + random() * 0.45; for (let k = 0; k < 11; k++) { const t = random() * 6.3, c = Math.cos(t), q = Math.sin(t), lean = 0.1 + random() * 0.4, w = 0.014, f = [[u - q * w, y, v + c * w], [u + q * w, y, v - c * w], [u + c * lean * 0.35 + q * w, y + h * 0.7, v + q * lean * 0.35 - c * w], [u + c * lean, y + h, v + q * lean], [u + c * lean * 0.35 - q * w, y + h * 0.7, v + q * lean * 0.35 + c * w]]; blades[k % 3].push(f, f.slice().reverse()); } }
+  blades.forEach((f, i) => kit.faces(f, [0xc9ae76, 0xb39458, 0x97894f][i]));
+  for (let i = 0; i < 9; i++) { const v = -7.6 - i * 0.95, u = 11.6 + random() * 0.6, y = ground(u, v), h = 2.3 + random() * 1.1; kit.pole(u, v, y - 0.1, y + h * 0.35, 0.42, 0x223a26, 9, 0.5).pole(u, v, y + h * 0.35, y + h, 0.5, 0x28442c, 9, 0.04); }
+}
+/** The starter's white hut by the first tee. */
+function starter(kit: Kit, course: Course): void {
+  const b = course.data.buildings.find((h) => h.kind === 'starter'); if (!b) return; const n = b.outline.length, x = b.outline.reduce((s, p) => s + p[0], 0) / n, z = b.outline.reduce((s, p) => s + p[1], 0) / n;
+  kit.at(x, 16.16, z, TURN + Math.PI / 2); roof(kit, true, { a0: -2.9, a1: 2.9, c0: -2.6, c: 0, c1: 2.6, e0: 2.75, e1: 2.75, top: 4.8, wall: WHITE, base: -1.5 }); for (const t of [0, Math.PI]) kit.within(0, 0, 0, t, () => { kit.within(0, 0, 2.92, 0, () => { timbered(kit, 2.8, 4.7, 0.79, 0.79, 4.6); for (const s of [-1.35, 1.35]) sash(kit, s, 0.95, 0, 1.1, 1.3, 1, true); kit.box(-0.5, 0.5, 0, 2.1, 0, 0.07, GREEN); }); kit.within(2.6, 0, 0, Math.PI / 2, () => { for (const s of [-1.4, 1.4]) sash(kit, s, 0.95, 0, 1.1, 1.3, 1, true); }); });
 }
 /** One of the two lodges beside the 18th green: a gabled block at each end and a lower one between. */
 function lodge(kit: Kit, x: number, z: number, turn: number, floor: number): void {

@@ -106,7 +106,7 @@ COURSE = dict(
         dict(line=BRIDGES[0], width=3.6, top=[-2.73, -3.28], thick=.35, kind='cart', rail=1.15), dict(line=BRIDGES[1], width=3.6, top=[-3.62, -4.24], thick=.35, kind='cart', rail=1.15),
         dict(line=BRIDGES[2], width=13.5, top=[-.15, -.75, -2.15], thick=.5, kind='road', rail=.95),
     ],
-    buildings=HOUSE, paint={**{p: dict(drop=True) for p in ((-306.5, 298), (-296, 339), (-278, 356), (-280, 390), (-255, 401))}, **{p: dict(hidden=True, kind='shelter') for p in SHELTERS}, **{p: dict(wall='#2c5a48', roofColour='#9aa3ab', trim='#f2f1ea') for p in ((224, 226), (-196, 342), (-15, -222))}},
+    buildings=HOUSE, paint={**{p: dict(drop=True) for p in ((-306.5, 298), (-296, 339), (-278, 356), (-280, 390), (-255, 401))}, **{p: dict(hidden=True, kind='shelter') for p in SHELTERS}, (-196, 342): dict(hidden=True, kind='starter'), **{p: dict(wall='#40664b', roofColour='#6a6d72', trim='#f2f1ea') for p in ((224, 226), (-15, -222))}},
     felled=[(-218.5, 402)],
     add=dict(tee=MAP['tees'] + MAP['range'], bunker=[[list(p) for p in survey.keyhole(o)] for o in MAP['bunkers']], fairway=MAP['fairways'], green=MAP['greens']),
     practice=dict(range=dict(tee=(-372, 141), toward=(-440, -70), width=56, flags=[(75, -12), (115, 14), (150, -8), (190, 10)]), putting=[(-206, 385), (-324, 165)], chipping=[(-493, 62)]),
