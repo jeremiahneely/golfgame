@@ -37,4 +37,4 @@ The green awnings are in the aerial photograph of 2022 and not in the older one.
 - The Church Pews between the 3rd and 4th fairways, and the Piano Keys between the 15th and 18th.
 - The 8th, a par 3 of 293 yards past the Sahara bunker.
 - The greens of the 1st, 10th and 12th, which fall away from the player.
-- Traffic on the Pennsylvania Turnpike, from either footbridge.
+- Traffic on the Pennsylvania Turnpike, from either footbridge or from the road itself: it can be walked and driven on. Its line, lanes and walls are in `OURS` in `tools/roads.py`.

@@ -1,4 +1,5 @@
 import type { Course } from '../course/course';
+import { Traffic } from '../course/roads';
 import { rng } from '../physics/types';
 import { lookFor, type Look } from './look';
 import { drivable, open, politeToll, route, wildToll, type Spot } from './way';
@@ -202,6 +203,8 @@ export class Trolley {
   private rest(s: number): number { let n = 0; for (let i = 1; i < this.line.length; i++) n += dist(this.line[i - 1], this.line[i]); return Math.max(0, n - s); }
 
   /** Steers along the line, slowing for bends, for its end and for anybody in the way. */
+  /** Seconds spent waiting for a gap in the traffic before crossing a road. */
+  private kerb = 0;
   private drive(dt: number, top: number, w: Scene): void {
     if (!this.line.length) return; const mad = this.mode === 'cross', long = this.rest(0), look = (mad ? 2.6 : 2) + 0.34 * Math.abs(this.speed);
     while (this.s < long && dist(this.on(this.s), this) < look) this.s += 0.25; const to = this.on(Math.min(this.s, long)), left = Math.max(this.rest(this.s), 0) + dist(to, this), off = turnTo(this.yaw, Math.atan2(to.x - this.x, to.z - this.z));
@@ -212,6 +215,7 @@ export class Trolley {
     const f = { x: Math.sin(this.yaw), z: Math.cos(this.yaw) }, inWay = !mad && w.about.some((p) => { const dx = p.x - this.x, dz = p.z - this.z, on = dx * f.x + dz * f.z; return on > 0 && on < 2.6 + this.speed * 0.9 && Math.abs(dx * f.z - dz * f.x) < 1.5; });
     let v = Math.min(top * (1 - 0.6 * Math.min(1, Math.abs(this.steer) / LOCK)), mad ? top : Math.sqrt(2 * 2 * Math.max(0, left - 0.35))); if (mad && Math.abs(off) > 1) v = Math.min(v, 4.5);
     if (inWay && this.blocked < 5) { v = 0; this.blocked += dt; if (this.blocked > 2.2 && (this.honked -= dt) < 0) { this.honked = 4; this.onTell('honk'); } } else if (!inWay) this.blocked = Math.max(0, this.blocked - dt);
+    const ahead = 2.4 + this.speed * 0.45; const held = !mad && this.kerb >= 0 && !!this.course.roads?.traffic.wait(this, this.x + f.x * ahead, this.z + f.z * ahead); this.kerb = Traffic.patience(this.kerb, held, dt); if (held) v = 0;
     this.speed += clamp(v - this.speed, -7 * dt, (mad ? 5 : 2.6) * dt); this.move(dt);
   }
   private move(dt: number): void {

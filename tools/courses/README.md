@@ -89,6 +89,17 @@ Ground is turf where `sentinel` and `aerial` show it green and desert where they
 
 `dict(line=[(x, z), ...], width=2.4, kind='cart')`. `kind` is `cart` (concrete), `dirt` or `road` (asphalt). A ball at rest on any of them gets a free drop.
 
+### Public roads
+
+Paths with `kind='road'` are only asphalt until they have traffic. Once the course has been fetched:
+
+1. Add its projection and origin to `FRAMES` in `tools/roads.py`, the same as in its config.
+2. Run `python3 tools/roads.py <id>`. It takes about half a minute and writes `roads` and `verge` into `public/assets/<id>.json`. A fresh fetch leaves both out, so run it again after one. It skips roads that the course does not draw, and takes out trees that stand in the asphalt.
+3. Read what it prints. `OURS` drops roads that are not public or names one that is part of the course (`whole`, no free drop); look up the course's local rules for that. `TWEAK` changes a road's speed or traffic, or trims an end.
+4. `COURSE=<id> npx vitest run every-course` checks that nothing collides, floats or blocks the way.
+
+A course with no public road needs none of this.
+
 ### Buildings
 
 Mapped buildings near the course arrive with heights measured from the lidar. Add or replace one with

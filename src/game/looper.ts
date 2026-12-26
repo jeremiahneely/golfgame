@@ -3,6 +3,7 @@ import { golfBag } from '../actors/cart';
 import type { Golfer } from '../actors/golfer';
 import type { Pose, Rig } from '../actors/rig';
 import type { Course } from '../course/course';
+import { Traffic } from '../course/roads';
 import { open, walkable, way, type Spot } from '../people/way';
 
 /** Fastest the caddie goes, a little quicker than the golfer can sprint. */
@@ -38,6 +39,8 @@ export class Looper {
     chest.add(carried); person.gesture = (p, rig) => this.hold(p, rig);
   }
 
+  /** Seconds spent waiting for a gap in the traffic. */
+  private kerb = 0;
   /** One thumb in the strap. */
   private hold(p: Pose, rig: Rig): void {
     const made = rig.pose().copy(p); rig.swingArm(made, 1, 0.05, 0.02, 2.05);
@@ -77,7 +80,8 @@ export class Looper {
     this.speed += Math.max(-9 * dt, Math.min(5 * dt, want - this.speed));
     this.yaw += turn(this.yaw, heading) * Math.min(1, dt * (this.going ? 9 : 3));
     const step = Math.min(this.speed * dt, far);
-    if (step > 0) {
+    const held = step > 0 && this.kerb >= 0 && !!this.course.roads?.traffic.wait(this.at, this.at.x + Math.sin(this.yaw) * 0.9, this.at.z + Math.cos(this.yaw) * 0.9); this.kerb = Traffic.patience(this.kerb, held, dt); if (held) this.speed = 0;
+    if (step > 0 && this.speed) {
       this.at.x += Math.sin(this.yaw) * step; this.at.z += Math.cos(this.yaw) * step;
       // Never through the golfer.
       const dx = this.at.x - golfer.x, dz = this.at.z - golfer.z, d = Math.hypot(dx, dz); if (d < 0.8 && d > 1e-3) { this.at.x = golfer.x + (dx / d) * 0.8; this.at.z = golfer.z + (dz / d) * 0.8; }

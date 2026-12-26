@@ -4,6 +4,7 @@ import { loadOptions } from './game/options';
 import { GOLFER_LOOKS } from './people/golfers';
 import { playerBy } from './physics/player';
 import { BACKENDS } from './game/graphicsMenu';
+import { TrafficView } from './render/traffic';
 import type { Backend } from './render/view';
 import { Course } from './course/course';
 import type { Sound } from './game/audio';
@@ -61,6 +62,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
 
   const asked = wanted(graphics), { view, canvas, why, news } = await openView(asked, course, assets, resolve(graphics, display.auto)); display.drawn = { backend: view.backend, why };
   let landmarks; try { landmarks = await scenery(id, course); } catch (e) { view.dispose(); display.drawn = null; throw e; }
+  const traffic = course.roads && new TrafficView(course); if (traffic) { traffic.show(view.camera.position); view.scene.add(traffic.group); }
   for (const o of landmarks) { view.scene.add(o); if (typeof o.userData.painted === 'number') view.painted = o.userData.painted; }
   // Building shaders is most of the wait with WebGPU, and next to none of it with WebGL. The bar is shared out to match.
   stage('course built'); progress(share); await paint();
@@ -94,7 +96,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   document.addEventListener('visibilitychange', again, { signal });
   let halved = false;
   const phone = matchMedia('(pointer: coarse)').matches;
-  const tick = (dt: number) => { game.update(dt); view.render(dt, game.wind); };
+  const tick = (dt: number) => { game.update(dt); traffic?.show(view.camera.position); view.render(dt, game.wind); };
   const loop = (t: number) => {
     if (signal.aborted || lost || !running) return;
     // A frame that would only wait behind others is left out, so what is counted below is what is really drawn.

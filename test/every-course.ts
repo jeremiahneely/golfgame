@@ -16,6 +16,7 @@ import { PLAYERS, SCRATCH } from '../src/physics/player';
 import { ITEMS } from '../src/physics/refreshment';
 import { CLUBS, PERFECT, PUTTER, SHOT_TYPES, judgeLie, runToRest } from '../src/physics/shot';
 import { YARD, rng } from '../src/physics/types';
+import { SHAPE, type Vehicle } from '../src/course/roads';
 import { stops, walkingOnly } from '../src/course/walking';
 import { EVENTS } from '../src/tour/events';
 import { layOut } from '../src/tour/gallery';
@@ -53,6 +54,7 @@ export function checkEveryCourse(part: number, parts: number): void {
     it('has its practice ground and its bar within reach on foot', () => { expect(at.course.areas.map((a) => a.kind)).toEqual(GROUNDS[id] ?? ['range', 'putting', 'chipping']); sound(onTheWay(at.course)); });
     it('has a fair practice ground', () => { sound([...greens(at.course), ...range(at.course)]); });
     if (!walkingOnly(id)) it('lets the drinks cart find a customer, and catch one', () => { sound(drinks(at.course)); });
+    it('has roads, if any, with traffic that runs into nothing', () => { sound(traffic(at.course)); });
     it('has room for its spectators', () => { sound(crowd(at.course)); });
     if (listed.size) it('still has the faults listed for it', () => { expect([...listed]).toEqual([]); });
     it('is in the menus as it plays (if not, run npm run assets:menu)', () => { menu(at.course); });
@@ -197,7 +199,7 @@ function drinks(c: Course): string[] {
     for (const [k, p] of [tee, way(0.55), { x: pin.x + 6, z: pin.z }].entries()) {
       if (c.outOfBounds(p.x, p.z) || c.fields.water.bilinear(p.x, p.z) > 0) continue;
       const t = new Trolley(c, 0, rng(h.number * 10 + k)), w = sceneAt(p.x, p.z, aim), name = `hole ${h.number}, ${['tee', 'fairway', 'green'][k]}`; t.send(true);
-      for (let time = 0; time < 90 && !t.open; time += STEP) { t.update(STEP, w); if (t.speed > 0 && (off.includes(c.surface(t.x, t.z)) || !drivable(c, t.x, t.z, 0.6, 2))) wrong.add(`${name}: drives over ${c.surface(t.x, t.z)}`); }
+      for (let time = 0; time < 90 && !t.open; time += STEP) { c.roads?.traffic.update(time); t.update(STEP, w); if (t.speed > 0 && (off.includes(c.surface(t.x, t.z)) || !drivable(c, t.x, t.z, 0.6, 2))) wrong.add(`${name}: drives over ${c.surface(t.x, t.z)}`); }
       if (!t.open) { wrong.add(`${name}: ${t.mode}, ${t.left.toFixed(0)} m short`); continue; } if (apart(t, p) > 60) wrong.add(`${name}: stops ${apart(t, p).toFixed(0)} m away`);
       // Somebody stands still beside it, on a different side each time.
       const a = k * 2 + h.number, foe = { x: t.x + Math.sin(a) * 2.2, z: t.z + Math.cos(a) * 2.2, vx: 0, vz: 0, fair: true, down: false }; if (h.number > 9 || !drivable(c, foe.x, foe.z, 0.9)) continue;
@@ -229,6 +231,24 @@ function crowd(c: Course): string[] {
   b.place(p.x, p.z, s.y + 9); b.launch({ x: 0, y: 0.1, z: 0 }, { x: 0, y: 0, z: 0 }, false); for (let i = 0; i < 1500 && b.moving; i++) b.advance(1 / 60); if (b.moving || !Number.isFinite(b.pos.y)) wrong.add('a ball never settles on the stand');
   c.structures.remove(s); if (c.structures.near(s.x, s.z)) wrong.add('a stand that stays');
   return [...wrong];
+}
+
+/** Three minutes on every public road: nobody floats, sinks, drives through a wall or a trunk, or runs into somebody else, and golfers can get to it. */
+function traffic(c: Course): string[] {
+  const r = c.roads, wrong = new Set<string>(); if (!r) return []; const t = r.traffic;
+  const along = (v: Vehicle): Spot[] => { const s = SHAPE[v.kind], n = Math.ceil((s.nose - s.tail) / 1.4); return Array.from({ length: n + 1 }, (_, i) => { const on = s.tail + ((s.nose - s.tail) * i) / n; return { x: v.x + v.ux * on, z: v.z + v.uz * on }; }); };
+  for (const road of r.list) { const { name } = road.data; if (!t.vehicles.some((v) => v.road === road)) wrong.add(`${name}: nobody drives there`); }
+  if (!r.list.some((road) => road.way.fine.some(([x, z]) => !c.fenced(x, z)))) wrong.add('no way out to any road');
+  for (let now = 0; now < 180; now += 0.5) {
+    t.update(now); const out = t.vehicles.filter((v) => v.out), bodies = out.map(along);
+    out.forEach((v, i) => {
+      const say = (what: string) => wrong.add(`${v.road.data.name}: ${what}`); if (!Number.isFinite(v.x + v.y + v.z + v.yaw + v.pitch + v.roll)) say('somebody is nowhere'); if (Math.abs(v.pitch) > 0.25) say('too steep');
+      for (let j = i + 1; j < out.length; j++) { const o = out[j], room = SHAPE[v.kind].half + SHAPE[o.kind].half - 0.15; if (apart(v, o) < 20 && Math.abs(v.y - o.y) < 3 && bodies[i].some((p) => bodies[j].some((q) => apart(p, q) < room))) say(`a collision near ${Math.round(v.x)}, ${Math.round(v.z)}`); }
+      if (c.fenced(v.x, v.z)) return; if (Math.abs(c.stand(v.x, v.z, v.y + 0.5) - v.y) > 0.8) say(`off the ground near ${Math.round(v.x)}, ${Math.round(v.z)}`);
+      for (const p of bodies[i]) { if (trunkBy(c, p, 0.8)) say('a tree in the way'); if (c.structures.near(p.x, p.z) && c.structures.push(p.x, p.z, v.y + 0.9, 0.8, { x: 0, z: 0, depth: 0 })) say(`a wall in the way near ${Math.round(p.x)}, ${Math.round(p.z)}`); }
+    });
+  }
+  t.update(); return [...wrong];
 }
 
 function menu(c: Course): void {

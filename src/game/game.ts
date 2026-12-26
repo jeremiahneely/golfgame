@@ -32,6 +32,7 @@ import type { Group, News, Person, You } from '../people/field';
 import type { Others } from '../people/others';
 import { CAR, GOT as RAN, IRATE, LOOSE, YARDS, trespass, type Told as CarTold } from '../people/neighbour';
 import { Driveway } from './driveway';
+import type { Kind as OnRoad, Vehicle } from '../course/roads';
 import { HAUNTS, SAYS, visit } from '../people/heckler';
 import { Link, REASONS } from '../net/link';
 import { DEATH, pickedUp, standing, type Blow, type Member } from '../net/protocol';
@@ -94,6 +95,9 @@ const local = (c: Course, lie: Lie, at: Spot): Lie => lie.surface === 'waste' &&
 const SAMPLES = 34;
 /** Keys that work a short shot's setup, and how far one press moves it. */
 const LEVERS: Record<string, [keyof Setup | 'power', number]> = { KeyQ: ['face', -3], KeyE: ['face', 3], KeyA: ['ball', -0.5], KeyD: ['ball', 0.5], KeyZ: ['hands', -0.5], KeyC: ['hands', 0.5], KeyS: ['power', -0.02], KeyW: ['power', 0.02] };
+
+/** What is on the roads, in words. */
+const ROAD: Record<OnRoad, string> = { car: 'a car', van: 'a delivery van', truck: 'a tractor-trailer' }, CAPITAL = (w: string): string => w[0].toUpperCase() + w.slice(1);
 
 export class Game {
   private state: State = 'plan';
@@ -1009,9 +1013,9 @@ export class Game {
   private readonly unheard: [Noise, Spot, Collector][] = [];
   /** Moves the ball in steps too short to pass through a collector. */
   private fly(dt: number): void {
-    const b = this.ball, picking = this.collectors.list.length > 0 && this.collectors.group.visible; if ((!picking && !this.drinks.all.length && !this.morning) || this.putting) { this.among(() => b.advance(dt)); return; }
+    const b = this.ball, picking = this.collectors.list.length > 0 && this.collectors.group.visible; if ((!picking && !this.drinks.all.length && !this.morning) || this.putting) { this.among(() => { b.advance(dt); this.bodywork(); }); return; }
     this.among(() => { for (let left = dt; left > 1e-6 && b.moving; left -= 1 / 240) {
-      b.advance(Math.min(left, 1 / 240)); const met = this.drinks.strike(b, !this.spat); if (met) this.spite(met.stall, met.person, met.speed, false); const cloth = this.morning?.strike(b); if (cloth) this.pop(cloth); const hit = picking ? this.collectors.strike(b, this.launch, !this.smack) : null; if (!hit) continue;
+      b.advance(Math.min(left, 1 / 240)); this.bodywork(); const met = this.drinks.strike(b, !this.spat); if (met) this.spite(met.stall, met.person, met.speed, false); const cloth = this.morning?.strike(b); if (cloth) this.pop(cloth); const hit = picking ? this.collectors.strike(b, this.launch, !this.smack) : null; if (!hit) continue;
       const c = hit.collector, said = hit.boom ? uproar() : grumble(c.hits), long = hit.boom ? 9.5 : [3.4, 5, 7.6][mood(c.hits)], s = this.shotStart, cross = mood(c.hits);
       // From the tee's side, unless that would show only the back of a driver who stays in the seat.
       const tee = Math.atan2(s.x - c.at.x, s.z - c.at.z), off = Math.atan2(Math.sin(tee - c.yaw), Math.cos(tee - c.yaw)), from = hit.boom || cross === 2 ? tee : c.yaw + Math.max(-0.95, Math.min(0.95, off));
@@ -1176,6 +1180,34 @@ export class Game {
     if (riding) { const hard = Math.max(9, Math.hypot(ux * speed - v.vx, uz * speed - v.vz)); this.sound.crunch(hard, e.cartAt, 'wall', true); this.blame = said; e.rammed(hard, ux, uz, CAR); } else { this.floor('run', ux * speed, uz * speed, speed, said, CAR); e.fend((q, r) => car.shove(q, r)); }
   }
 
+  /** Until when the traffic goes round the player: while they read something, and for a moment after. */
+  private mercyUntil = 0; private hooted: { v: Vehicle; at: number } | null = null; private smashed = 0;
+  /** Moves the traffic on, and finds out whether any of it has met the player or the cart. */
+  private motoring(): void {
+    const roads = this.course.roads; if (!roads) return; const t = roads.traffic, e = this.explorer, walking = this.state === 'walk', you = this.you, quiet = this.state === 'inside' || this.state === 'done' || this.state === 'tv';
+    t.closed = !!this.live || !!this.mini;
+    // Drivers go round somebody who is lining up a shot, reading, or lying in the road. Once the swing starts, only those who had already seen the player still do.
+    const busy = this.hud.modalOpen || !(walking || this.state === 'swing') || e.crashing; if (busy) this.mercyUntil = this.now + (this.state === 'plan' ? 0 : 2.5); const spared = this.now < this.mercyUntil;
+    t.care = !quiet && (busy || spared) && !(walking && e.driving) ? { x: you.x, y: you.y, z: you.z } : null; t.update();
+    if (quiet) return; const riding = walking && e.driving, { closest, far, coming } = t.near(you.x, you.z, 2.8), on = roads.at(you.x, you.y, you.z, 0.3);
+    if (closest && far < 70 && !this.hud.modalOpen && !(this.driveway && this.driveway.car.speed)) this.sound.motorcar(Math.min(17, closest.speed * (closest.kind === 'truck' ? 0.6 : 0.8)), closest);
+    if (coming && on && !e.crashing && !this.hud.modalOpen && !(this.hooted?.v === coming && this.now < this.hooted.at + 6)) { this.hooted = { v: coming, at: this.now }; this.sound.blare(coming); }
+    // A cart left standing on the road.
+    if (!riding && !e.crashing && !e.walkingOnly && e.cartState === 'fine' && this.now > this.smashed) { const c = e.cartAt, hit = t.hits({ x: c.x, y: this.course.stand(c.x, c.z, you.y + 1), z: c.z }, 0.75); if (hit) { this.smashed = this.now + 3; this.sound.crunch(Math.max(9, hit.v.speed), c, 'wall', true); e.rammed(Math.max(9, hit.v.speed), hit.v.ux, hit.v.uz, ROAD[hit.v.kind], false); } }
+    if (spared || busy || this.now < this.safe) return; const hit = t.hits(you, riding ? 0.85 : 0.3); if (!hit) return;
+    const { v, clip } = hit, said = `${CAPITAL(ROAD[v.kind])} did not stop.`, v0 = riding ? e.velocity : { vx: 0, vz: 0 }, hard = Math.hypot(v.ux * v.speed - v0.vx, v.uz * v.speed - v0.vz);
+    if (riding) { if (this.now < this.smashed) return; this.smashed = this.now + 1.2; this.sound.crunch(Math.max(4, hard), e.cartAt, 'wall', true); this.blame = said; e.rammed(hard, v.ux, v.uz, ROAD[v.kind], false); return; }
+    // Caught by the mirror, or by the front of it. Either way the body goes out to the side and not under the wheels.
+    const side = Math.sign((you.x - v.x) * v.uz - (you.z - v.z) * v.ux) || 1, k = clip ? 0.42 : 1, speed = v.speed * k; this.floor('run', v.ux * speed + v.uz * side * speed * 0.35, v.uz * speed - v.ux * side * speed * 0.35, speed, said, ROAD[v.kind], false); e.fend((q, r) => t.shove(v, q, r));
+  }
+  /** Bounces the ball off whatever is passing. True when it hit something. */
+  private bodywork(): boolean {
+    const b = this.ball, t = this.course.roads?.traffic; if (!t || !b.moving) return false; const hit = t.strike(b.pos); if (!hit) return false;
+    const { v, n, deep } = hit, vx = v.ux * v.speed, vz = v.uz * v.speed; b.vel.x -= vx; b.vel.z -= vz; const speed = Math.hypot(b.vel.x, b.vel.y, b.vel.z); b.ricochet(n, deep + 0.02, 0.4);
+    // Only the front carries it along; the sides and the roof slide by.
+    const share = Math.abs(n.x * v.ux + n.z * v.uz) > 0.5 ? 1 : 0.15; b.vel.x += vx * share; b.vel.z += vz * share; this.sound.cage(Math.min(45, speed), b.pos); if (this.hooted?.v !== v) { this.hooted = { v, at: this.now }; this.sound.honk(v); } return true;
+  }
+
   private hear(): void {
     for (const [n, at, c] of this.unheard.splice(0)) switch (n) {
       case 'clang': this.sound.cage(this.ball.speed, at); break; case 'boom': this.sound.explode(at); break; case 'honk': this.sound.honk(at); break; case 'land': this.sound.scrap(at); break;
@@ -1289,10 +1321,10 @@ export class Game {
     this.floor('ball', n.vx, n.vz, n.speed, words.STRUCK(who));
   }
   /** Knocks the player down with a ball, a cart or a club. */
-  private floor(kind: 'ball' | 'run' | 'club', vx: number, vz: number, speed: number, blame: string, by?: string): void {
+  private floor(kind: 'ball' | 'run' | 'club', vx: number, vz: number, speed: number, blame: string, by?: string, mercy = true): void {
     const e = this.explorer; if (this.state === 'plan' || this.state === 'swing') { this.pad.stop(); this.startWalk(); } if (this.state !== 'walk' || e.crashing) return; this.fare.close();
     if (kind !== 'run') this.sound.smack(speed, e.at); else this.sound.crunch(5, e.at, 'ground', false); this.sound.ow(e.at, 0.97); this.felt = this.hurts; this.blame = blame; this.armed = true;
-    e.struck(vx, vz, severity(kind, speed) * (kind === 'run' ? 1 : kind === 'club' ? 0.6 + 1.3 * Math.random() ** 1.5 : 0.45 + 1.4 * Math.random() ** 1.6), kind, by);
+    e.struck(vx, vz, severity(kind, speed) * (kind === 'run' ? 1 : kind === 'club' ? 0.6 + 1.3 * Math.random() ** 1.5 : 0.45 + 1.4 * Math.random() ** 1.6), kind, by, mercy);
   }
   /** What already hurt before the ball arrived, and whose it was. */
   private felt: readonly Injury[] = []; private blame = '';
@@ -1334,16 +1366,16 @@ export class Game {
       log(b.mode === 'water' ? 'water' : 'out of bounds');
       this.hud.toast(b.mode === 'water' ? 'In the water' : 'Out of bounds', this.comment); this.arena({ holed: false, lost: true, onGreen: false, left: 0, over: 0 }); this.live?.react({ kind: 'lost', gained: -1, left: this.distance, over: 0, on: '' }, this.taken, this.now); return;
     }
-    const arena = !!this.course.coliseum?.holds(b.pos), stand = arena || !!this.live?.stands(b.pos), free = stand || b.resting === 'path', to = arena ? this.outOfStands() : free ? this.relief() : b.pos, surface = free ? this.course.surface(to.x, to.z) : b.resting, left = Math.hypot(this.course.pin.x - to.x, this.course.pin.z - to.z);
+    const arena = !!this.course.coliseum?.holds(b.pos), stand = arena || !!this.live?.stands(b.pos), road = this.trafficked(), free = stand || (!road && b.resting === 'path'), to = arena ? this.outOfStands() : free ? this.relief() : b.pos, surface = free ? this.course.surface(to.x, to.z) : b.resting, left = Math.hypot(this.course.pin.x - to.x, this.course.pin.z - to.z);
     if (free) b.place(to.x, to.z);
-    this.lie = free ? { ...judgeLie(surface, 0, () => 0.6), label: 'Free drop' } : this.scars.spoil(local(this.course, judgeLie(surface, b.lastImpact, this.random), to), to);
+    this.lie = free ? { ...judgeLie(surface, 0, () => 0.6), label: 'Free drop' } : road ? { ...judgeLie(surface, b.lastImpact, this.random), label: road.on ? 'On the road' : 'Beside the road' } : this.scars.spoil(local(this.course, judgeLie(surface, b.lastImpact, this.random), to), to);
     log(SURFACE_NAMES[surface]);
     // Only for the gallery: how much better or worse the ball finished than an ordinary shot from there would have.
     const gained = s.expected - expectedStrokes(surface, this.playing(b.pos)) - 1;
     const away = surface === 'green' || left < 15 ? `${(left / FOOT).toFixed(left < 3 ? 1 : 0)} feet` : `${Math.round(left / YARD)} yards`;
     this.live?.react({ kind: 'shot', gained, left, over: 0, on: surface }, this.taken, this.now);
     this.arena({ holed: false, lost: false, onGreen: !free && surface === 'green', left, over: 0 });
-    const title = free ? `Free drop ${stand ? 'from the grandstand' : 'off the path'}, ${away} left` : surface === 'green' ? `${away} left` : `${this.lie.label}, ${away} left`;
+    const title = road ? `${road.on ? 'On' : 'Beside'} ${road.name}, ${away} left` : free ? `Free drop ${stand ? 'from the grandstand' : 'off the path'}, ${away} left` : surface === 'green' ? `${away} left` : `${this.lie.label}, ${away} left`;
     if (this.smack && this.now < this.smack.until) { this.restAt = this.smack.until; return; }
     if (this.fallen && this.now < this.fallen.until) return;
     if (this.floored && this.now < this.floored.until) { this.restAt = this.floored.until; return; }
@@ -1370,7 +1402,7 @@ export class Game {
   }
 
   private practised(): void {
-    const p = this.practice!, b = this.ball, lost = b.mode === 'water' || b.mode === 'ob';
+    const p = this.practice!, b = this.ball, lost = b.mode === 'water' || b.mode === 'ob' || this.course.astray(b.pos);
     if (this.smack) { p.smacked(this.smack.boom); this.fresh = false; this.restAt = Math.max(this.now + 0.4, this.smack.until); return; }
     if (this.fallen) { p.popped(); this.fresh = false; this.restAt = Math.max(this.now + 0.4, this.fallen.until); return; }
     if (this.floored) { this.fresh = false; this.restAt = Math.max(this.now + 0.4, this.floored.until); return; }
@@ -1387,6 +1419,7 @@ export class Game {
     const mode = this.ball.mode;
     if (mode === 'holed') { this.showScore(); return; }
     if (mode === 'water' || mode === 'ob') { this.showPenalty(mode); return; }
+    if (this.trafficked()) { this.showRoad(); return; }
     if ((this.lie.surface === 'prairie' && this.lie.quality === 'buried') || (this.lie.surface === 'rock' && this.course.shore)) { this.showUnplayable(); return; }
     this.goToBall();
   }
@@ -1430,6 +1463,24 @@ export class Game {
     else if (back) choices.push({ label: 'Drop back in line with the hole', hint: `${yd(back)} yards left from the ${SURFACE_NAMES[at(back)]}, ${cost}`, act: () => drop(back, at(back)) });
     choices.push({ label: 'Go back and replay the shot', hint: `${yd(s)} yards left, ${cost}`, act: () => drop(s, s.surface) });
     this.hud.dialog([el('h2', this.lie.label), el('p', 'A drop costs one penalty stroke.'), buttons(choices, 'stack')]);
+  }
+
+  /** The public road that the ball has stopped on or beside, and what the rules of golf make of it there. Null where it is not a question. */
+  private trafficked(): { name: string; on: boolean; shut: boolean; rule: 'out' | 'free' | 'whole' } | null {
+    const c = this.course, p = this.ball.pos, { roads } = c; if (!roads || this.ball.mode !== 'rest' || this.practice || this.mini) return null;
+    const at = roads.at(p.x, p.y, p.z), out = c.astray(p); if (!out && (!at || this.ball.resting !== 'path')) return null;
+    return { name: at?.road.data.name ?? 'the road', on: !!at, shut: roads.traffic.closed && !!at?.road.through, rule: out ? 'out' : at!.road.data.whole ? 'whole' : 'free' };
+  }
+  /** On a road the player may chance it among the traffic, or do what the rules say. */
+  private showRoad(): void {
+    const { name, on, shut, rule } = this.trafficked()!, s = this.shotStart, pin = this.course.pin, yd = (p: Spot) => Math.round(Math.hypot(pin.x - p.x, pin.z - p.z) / YARD), cost = `playing stroke ${this.taken + 2}`, at = (p: Spot) => this.course.surface(p.x, p.z);
+    const drop = (p: Spot & { y?: number }, surface: SurfaceId, label: string, stroke: number) => { this.hud.close(); this.strokes += stroke; this.ball = new BallSim(this.course, this.cond); this.ball.place(p.x, p.z, p.y); this.lie = { ...judgeLie(surface, 0, () => 0.6), ...(label ? { label } : {}) }; this.goToBall(); };
+    const choices: Choice[] = [{ label: 'Play it as it lies', hint: `${shut ? '' : 'At your own risk. '}${yd(this.ball.pos)} yards left, no penalty.`, go: true, act: () => { this.hud.close(); this.goToBall(); } }], again: Choice = { label: 'Go back and replay the shot', hint: `${yd(s)} yards left, ${cost}`, act: () => drop(s, s.surface, '', 1) };
+    if (rule === 'free') { const near = this.relief(), d = near === this.ball.pos ? clearSpot(this.course, near).back ?? s : near; choices.push({ label: 'Take the free drop', hint: `Off the road and no nearer the hole. ${yd(d)} yards left, no penalty.`, act: () => drop(d, at(d), 'Free drop', 0) }); }
+    else if (rule === 'whole') { const { by, back } = clearSpot(this.course, this.ball.pos), d = by ?? back; if (d) choices.push({ label: by ? 'Drop beside the road' : 'Drop back in line with the hole', hint: `${yd(d)} yards left, ${cost}`, act: () => drop(d, at(d), `Dropped in the ${SURFACE_NAMES[at(d)]}`, 1) }); choices.push(again); }
+    else choices.push({ ...again, label: 'Drop under the rules' , hint: `Out of bounds: replay from ${s.tee ? 'the tee' : 'the same spot'}, ${yd(s)} yards left, ${cost}` });
+    const law = { out: 'By the rules of golf this is out of bounds, at a cost of one stroke and the distance.', free: 'The road is part of the course, and the rules give a free drop off it.', whole: 'Here the road itself counts as part of the course, so there is no free drop. Moving the ball costs one stroke.' }[rule], risk = el('p', '', 'risk'); risk.append(el('b', 'Play at your own risk'), on ? 'The traffic does not stop for golfers, and it can kill you.' : 'The traffic is a step away, and it does not stop for golfers.');
+    this.hud.dialog([el('h2', `${on ? 'On' : 'Beside'} ${name}`), el('p', law), ...(shut ? [el('p', 'The road is closed to traffic for the tournament.')] : [risk]), buttons(choices, 'stack')]);
   }
 
   private showPenalty(mode: 'water' | 'ob'): void {
@@ -1749,7 +1800,7 @@ export class Game {
     }
     if (this.state !== 'walk' && this.state !== 'dead') this.explorer.rest(dt);
     const e = this.explorer; this.collectors.update(dt * (this.state === 'flight' && this.fast ? 4 : 1), this.state === 'walk' ? e.at : b.pos, this.state === 'walk' ? [e.at, e.cartAt] : [e.cartAt]);
-    this.tend(dt); this.remind(); this.party?.update(dt); this.frame(dt, before); this.company(dt); this.skies(); this.onlookers(dt); if (this.show) { const live = this.live; this.show.air.root.hidden = !live || this.state === 'inside' || this.state === 'dead'; if (live) live.update(this.state === 'flight' && this.fast ? dt * 2 : dt, this.state === 'walk' ? this.golfer.group.position : b.pos, this.state === 'flight', this.state === 'flight' && !this.putting ? this.landing : null); } if (!this.away) { this.attend(dt); this.neighbourly(dt); } if (this.party) this.keepUp();
+    this.tend(dt); this.remind(); this.party?.update(dt); this.frame(dt, before); this.motoring(); this.company(dt); this.skies(); this.onlookers(dt); if (this.show) { const live = this.live; this.show.air.root.hidden = !live || this.state === 'inside' || this.state === 'dead'; if (live) live.update(this.state === 'flight' && this.fast ? dt * 2 : dt, this.state === 'walk' ? this.golfer.group.position : b.pos, this.state === 'flight', this.state === 'flight' && !this.putting ? this.landing : null); } if (!this.away) { this.attend(dt); this.neighbourly(dt); } if (this.party) this.keepUp();
     // After the tournament's own crowd, so the stadium's is the one heard from inside it.
     if (this.course.coliseum) { const there = this.inArena && this.state !== 'inside'; if (there || !this.live) this.sound.crowd(there ? 0.7 : 0, this.now); }
   }

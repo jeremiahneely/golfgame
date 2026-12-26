@@ -111,6 +111,7 @@ kbd { font: inherit; font-size: 12px; opacity: .7; margin-left: 8px; } @media (h
 .dialog h1 { margin: 0; font-size: 40px; line-height: 1.05; font-weight: 800; font-stretch: var(--narrow); text-wrap: balance; }
 .dialog h2 { margin: 0; font-size: 26px; font-weight: 800; font-stretch: var(--narrow); line-height: 1.15; }
 .dialog p { margin: 0; color: var(--dim); max-width: 60ch; }
+.dialog p.risk { color: #ffd9a0; border-left: 3px solid #f0a13a; padding: 2px 0 2px 12px; } .dialog p.risk b { display: block; color: #ffc46b; }
 .dialog .row { display: grid; gap: 6px; }
 .dialog .row > span { font-size: 14px; color: var(--dim); }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }

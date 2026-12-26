@@ -190,7 +190,7 @@ export class BallSim {
     if (!this.moving) return;
     this.hitPin(); this.hitWalls();
     // Only where the ball ends up counts: one that curls back in over the fence, or bounces back, is still in play.
-    if (this.mode === 'ground' && this.world.outOfBounds(this.pos.x, this.pos.z)) this.mode = 'ob';
+    if (this.mode === 'ground' && this.world.outOfBounds(this.pos.x, this.pos.z) && !this.world.loose?.(this.pos.x, this.pos.z)) this.mode = 'ob';
   }
 
   private fly(dt: number): void {
