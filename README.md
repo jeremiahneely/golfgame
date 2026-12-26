@@ -354,7 +354,7 @@ The 2026 championship course on Long Island: eighteen holes, the range, a puttin
 The state park course in Farmingdale, New York, with the warning sign at the first tee: eighteen holes, the range, two putting greens and a chipping green. `tools/courses/bethpage-black.md` has the sources and every guess.
 
 - **Look:** `plants: 'bluestem'` keeps a wooded fescue course in stripes with paved paths, and turns its tallest grass russet. `uForest` is 1.25 for it in both renderers.
-- **Landmarks** (`src/courses/bethpage-black.ts`): the clubhouse, whose roofs are measured from lidar, the sign on its railing, the car court and the range canopy. `src/courses/plan.ts` raises buildings from their plans, and Pinehurst uses it too.
+- **Landmarks** (`src/courses/bethpage-black.ts`): the sign on the 1st tee's railing, the car court and the range canopy. The clubhouse is in `src/courses/bethpage-clubhouse.ts`: its plan and roofs are measured from lidar, and its walls, windows and glass ballroom follow photographs. `src/courses/plan.ts` raises buildings from their plans, and Pinehurst uses it too.
 
 ### Pinehurst No. 2
 

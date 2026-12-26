@@ -21,7 +21,11 @@ before the U.S. Open of 2002. The build shows it as it is played today, from the
   of the bunkers; how thick it is on each lip is chosen, because the photograph was taken before it turns.
 - The White and Red markers of the 15th, and the forward ones of the 17th and 18th, stand up to 69 yards off the card: the pads the card means are
   not on the map or in the photograph.
-- The clubhouse stands on its true plan, and the lidar gives its roofs, chimneys and flagpole. Its red brick, windows, shutters and doors are estimates.
+- The clubhouse (`src/courses/bethpage-clubhouse.ts`) stands on its true plan, and the lidar gives its roofs, chimneys and flagpole. Its walls, windows and trim were drawn by eye
+  from photographs, none of which is copied into the game: two of the terrace side at tigergolftraveler.com (Bethpage State Park Black, 2014), and the gallery of the Heritage Club at
+  Bethpage, for the ballroom from the putting green and at night, the car court and the terrace. They show grey shakes over brick in the gables, black shutters with a white bird,
+  the three-light window under a fan, louvred dormers over the bar, the awning, the glass room, the skylit ballroom railed with fretwork, and the entrance canopy.
+- No photograph found shows the pro shop's court, the kitchen wing, or the car-court ends of the two gables. They repeat the brick, shutters and gables of the sides that are known.
 - Tree kinds follow the shape of each crown: mostly oaks, with some elms and white pines.
 - The menus, the hut by the 13th tee selling food, the caddie and the tournament are made up.
 
