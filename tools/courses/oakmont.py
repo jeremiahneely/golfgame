@@ -72,6 +72,17 @@ BOUNDS = shapely.union_all([shapely.Polygon(o) for o in (WEST, EAST, *LINK)])
 E = [list(p) for p in shapely.geometry.polygon.orient(shapely.Polygon(BOUNDS.exterior), -1).exterior.coords[:-1]]
 
 
+# The clubhouse stands 16.5 degrees off the grid; `house` reads its own plan, metres north along the front and out toward the course, as src/courses/oakmont-clubhouse.ts does.
+TURN = math.pi / 2 + .288
+def house(x, z, ox=-232, oz=393, turn=TURN): return (ox + x * math.cos(turn) + z * math.sin(turn), oz - x * math.sin(turn) + z * math.cos(turn))
+def solid(x0, x1, z0, z1, base, high, kind='clubhouse', **at): return dict(outline=[house(x, z, **at) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))], base=base, eaves=round(high - base, 2), ridge=round(high - base, 2), roof='flat', kind=kind, hidden=True)
+HOUSE = [solid(-18.9, 20.4, -19.2, -.8, 17, 27.5), solid(4.9, 22.2, -66, -10.5, 16, 26.5), solid(-21, 23.7, -10.4, 4.6, 17, 23.2), solid(-56.6, -21, -19.6, 4.7, 15, 24.5), solid(-32.6, -21.6, -38, -19.6, 17, 25), solid(-21.4, 5.2, -36.2, -10, 17, 23.2),
+         solid(37.8, 56.6, -50, -20.4, 14, 22.05, 'house'), solid(-11.2, 11.2, -8.3, 8.6, 11.5, 22, 'house', ox=-301.6, oz=327.6), solid(-11.2, 11.2, -8.3, 8.6, 10, 20.5, 'house', ox=-303.4, oz=298, turn=math.pi / 2)]
+SHELTERS = [(-291, -147), (324, -205), (474, -181), (381, 16), (-33, -42), (581, 103)]
+# The middle of the turnpike; the map has a line for each carriageway.
+TURNPIKE = [(193, -462), (201, -388), (206.5, -350), (209, -314), (210, -236), (210, -166), (211.5, -28), (212.5, 2), (215, 24), (218, 58), (223, 90), (229.5, 117), (237, 145), (243.5, 173), (260.5, 230), (285, 308), (310.5, 395), (326, 445), (342, 495)]
+
+
 COURSE = dict(
     name='Oakmont', place='Oakmont, Pennsylvania',
     blurb='The hardest course in America: the Church Pews, deep ditches and the fastest greens anywhere, with the turnpike running through the middle.',
@@ -80,7 +91,14 @@ COURSE = dict(
     species=[['hardwood-a', 'hardwood-b'], ['elm-a', 'elm-b', 'hardwood-b'], ['pine-a'], ['pine-b']], treeSets=['trees', 'trees-georgia'],
     look=dict(region='woods', fescue=True, forest=True, plants='bluestem', leaf=[.78, .84, .7], sand='#efeadf', flag='#c22a2e', native=False, reeds=False, birds=True, farTrees=['hardwood-a', 'elm-a', 'hardwood-b'], stars=5),
     teeNames=['Championship', 'Green', 'Blue', 'White'], stimp=13.5,
-    drop=MAP['drop'],
+    drop={**MAP['drop'], 'path': [(200, -100), (217, 10), (220, 40), (-218, 366), (270, 221.7), (285, 275.4)]},
+    paths=[dict(line=TURNPIKE, width=29), *(dict(line=q, width=3) for q in ([(211, 236), (222, 234.6), (231, 232)], [(307, 211.5), (311, 210.4)], [(249, 289), (254, 287)], [(316, 263.6), (320.5, 262)]))],
+    # The survey is of bare earth: two footbridges for the players and Hulton Road cross the cutting.
+    decks=[
+        dict(line=[(229.7, 232.4), (309.8, 210.7)], width=3.6, top=[-2.73, -3.28], thick=.35, kind='cart', rail=1.15), dict(line=[(252.4, 287.5), (318, 262.8)], width=3.6, top=[-3.62, -4.24], thick=.35, kind='cart', rail=1.15),
+        dict(line=[(274, 371.8), (299, 363.2), (360.3, 342)], width=13.5, top=[-.15, -.75, -2.15], thick=.5, kind='road', rail=.95),
+    ],
+    buildings=HOUSE, paint={**{p: dict(drop=True) for p in ((-306.5, 298), (-296, 339), (-278, 356), (-280, 390), (-255, 401))}, **{p: dict(hidden=True, kind='shelter') for p in SHELTERS}},
     add=dict(tee=MAP['tees'] + MAP['range'], bunker=[[list(p) for p in survey.keyhole(o)] for o in MAP['bunkers']], fairway=MAP['fairways'], green=MAP['greens']),
     practice=dict(range=dict(tee=(-372, 141), toward=(-440, -70), width=56, flags=[(75, -12), (115, 14), (150, -8), (190, 10)]), putting=[(-206, 385), (-324, 165)], chipping=[(-493, 62)]),
     credits='Elevation and trees: USGS 3DEP lidar (2024, 2019). Fescue: USDA NAIP photograph. Course outlines, paths and buildings: © OpenStreetMap contributors, Overture Maps Foundation. Horizon: Terrain Tiles, AWS.',
