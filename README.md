@@ -164,7 +164,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course, Royal County Down, Shinnecock Hills, Oakmont, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso, South Lakes | A few dozen people, one small stand | A local sports channel |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Paradise Hills, Arroyo del Oso, South Lakes | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
@@ -445,6 +445,12 @@ Two 18-hole courses in LaFortune Park, Tulsa, sharing one clubhouse, range and s
 - **Worked out:** the main 18's order of play, from its card. No numbered map was found, but the four of its holes that show on the par 3 drawing agree. The back tees on the map are 17 to 55 yards short of the card's Black yardage on the 3rd to 6th, 8th, 9th, 14th, 17th and 18th, and were left where the map has them.
 - **Out of date:** the survey is older than the par 3's rebuild, so its newer greens have the older ground's slopes. The aerial photograph on the 2022 USGS map is older too. Trees that the club's drawing of the new course no longer has were taken out; any planted since are missing.
 - **Guesses:** where each floodlight pole stands and how high it is, from the club's night photographs; the grill's menu and prices, range flags, pins, lines of play and tournament names.
+
+### Paradise Hills
+
+* Measured: USGS MRCOG 2018 one-metre bare-earth lidar and point cloud; the numbered routing, greens, fairway edges, bunkers, mapped tee pads, paths and buildings from OpenStreetMap. May 2024 USDA NAIP imagery traces watered ground, the filled pond and the xeric practice range and target areas.
+* From the club's four-tee scorecard: par 72, Blue 7,040, White 6,580, Silver 5,885 and Red 5,310 yards. Tee markers are located by visible teeing grounds before yardage; some photographed placements are shorter than the printed card. They are not surveyed markers. Red Lawrence's Westside routing and the Sandia skyline are preserved.
+* Inferred: range flags and short-game practice green outlines, clubhouse facade and doors, tee pad shapes absent from the map, species, green speed, sand and flag colours, menus and tournament name. Sources and reproducibility in the [course notes](tools/courses/paradise-hills.md).
 
 ### Ladera and Ladera Executive
 

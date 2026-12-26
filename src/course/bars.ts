@@ -64,6 +64,9 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Royal County Down clubhouse', at: [-470.9, 571.1], toward: [-450, 595], menu: { club: 13, soup: 7, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8, whisky: 9 } },
   ] },
   'cape-kidnappers': { currency: 'NZ$', decor: { wall: '#e6e1d6', panel: '#8f7d65', wood: '#554335', floor: '#706352', seat: '#44534b', awning: '#394b4b', beams: true }, bars: [{ kind: 'room', name: 'Cape Kidnappers Clubhouse', at: [1026.05, 1466.64], toward: [1048, 1422], menu: { club: 22, burger: 26, soup: 15, crisps: 4, water: 4, coffee: 6, tea: 5, beer: 12, wine: 16 } }] },
+  'paradise-hills': { currency: '$', decor: DESERT, bars: [
+    { kind: 'room', name: 'The Office Bar & Grill', at: [261.8, -142.4], toward: [291, -110], menu: { burger: 14, burrito: 10, club: 12, hotdog: 6, crisps: 3, water: 2, sports: 4, coffee: 3, beer: 6, seltzer: 6, transfusion: 9 } },
+  ] },
   'arroyo-del-oso': { currency: '$', decor: DESERT, bars: [
     { kind: 'room', name: 'Clubhouse', at: [92, 367], toward: [50, 350], menu: { burger: 12, burrito: 8, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 9, fireball: 6 } },
   ] },
