@@ -14,6 +14,7 @@ import { createBuildings } from '../buildings';
 import { createCliffs } from '../cliffs';
 import { Debris } from '../debris';
 import type { Settings } from '../graphics';
+import { Backlog } from '../pace';
 import { groundUniforms, type GroundUniforms } from '../ground';
 import { MiniGolfView } from '../minigolf';
 import { PracticeGround } from '../practice';
@@ -275,8 +276,8 @@ export class GpuWorldView implements View {
     ];
   }
   /** Frames handed over and not yet drawn. Safari ends the whole graphics process when work has waited for three seconds. */
-  private waiting = 0;
-  busy(): boolean { return this.waiting >= 3; }
+  private readonly backlog = new Backlog();
+  busy(): boolean { return this.backlog.busy(); }
 
   /** Tall grass gives way to the golfer, the cart and a ball lying in it, and never stands between the eye and the golfer. */
   private part(eye: Vector3, dt: number, wind: { windX: number; windZ: number }): void {
@@ -302,7 +303,7 @@ export class GpuWorldView implements View {
     this.sunlight.update(cam.position, ahead, this.course.height(cam.position.x, cam.position.z), this.parked, (map, at, half) => this.trees.cast(map, at, half, this.sun));
     this.falling.update(dt, cam, this.post.size.y); this.sea?.update(cam.position); this.water.update(r, this.scene, cam, this.time, wind, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
     this.before?.(r as unknown as Painter);
-    this.post.render(this.scene, cam, this.sun, this.time); if (this.open) this.send(); this.waiting++; const done = () => { this.waiting--; }; this.finished().then(done, done);
+    this.post.render(this.scene, cam, this.sun, this.time); if (this.open) this.send(); this.backlog.sent(this.finished());
   }
 }
 /** How finely shadows are softened: the lower the level, the fewer looks. */

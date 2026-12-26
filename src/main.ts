@@ -107,8 +107,10 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
     const from = performance.now(); try { tick(Math.min(0.05, Math.max(0.001, raw))); work += (performance.now() - from - work) * 0.06; missed = 0; } catch (e) {
       // One bad frame is passed over. Only when they keep coming is something really broken.
       if (++missed < 20) { console.error(e); next = requestAnimationFrame(loop); return; }
-      if (!view.fail) throw e;
-      view.fail(`Drawing stopped with an error (${e instanceof Error ? e.message : String(e)}).`); return;
+      const why = e instanceof Error ? e.message : String(e);
+      // WebGL has no other renderer to fall back on, so the player is told, and what they see is something to pass on.
+      if (!view.fail) { notice.textContent = `The game stopped with an error. Reload to carry on. (${why})`; notice.hidden = false; throw e; }
+      view.fail(`Drawing stopped with an error (${why}).`); return;
     }
     if (timed && raw < 0.25 && raw > 0.002) {
       // Held to 30, a smaller picture could not show that it was any faster.

@@ -19,6 +19,11 @@ describe('how the golfers look', () => {
   it('never shows how fast anybody runs', () => {
     for (const f of ['menu', 'board', 'parts']) expect(readFileSync(new URL(`../src/menu/${f}.ts`, import.meta.url), 'utf8')).not.toMatch(/\.run\b/);
   });
+  it('leaves the far shapes whole when a golfer who is far off is let go', () => {
+    const assets = golferAssets(), [first, second, third] = [0, 1, 2].map(() => new Body(assets, undefined, CAST[HECKLER]));
+    first.far(true); second.far(true); first.dispose(); third.far(true);
+    for (const body of [second, third]) for (const m of body.meshes) expect(m.geometry.attributes.position?.count, m.name).toBeGreaterThan(0);
+  });
   it('dresses one body as each golfer in turn, and leaves nothing of the last one behind', () => {
     const body = new Body(golferAssets()), pieces = () => { let n = 0; body.group.traverse(() => { n++; }); return n; };
     body.dress(GOLFER_LOOKS.jerry); const before = pieces(), materials = body.meshes.map((m) => m.material);

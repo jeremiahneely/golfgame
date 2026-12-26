@@ -67,7 +67,7 @@ export class Body {
    * (`view.join`) if the body is already in it.
    */
   dress(look: Look): void {
-    const far = !!this.fine.size; if (far) this.far(false); this.soot(0); this.clean.clear(); this.strip();
+    const far = !!this.fine.size; this.far(false); this.soot(0); this.clean.clear(); this.strip();
     const first = !this.kit, kit = this.kit ??= materials(this.assets, look), fabric = this.fabric ??= new Fabrics(); if (!first) recolour(kit, look);
     const visor = look.hat === 'visor', cap = visor || ['cap', 'trucker', 'backward'].includes(look.hat), bare = bareheaded(look), skin = this.meshes.find((m) => m.name === 'skin')!;
     for (const m of this.meshes) {
@@ -87,6 +87,8 @@ export class Body {
   }
   /** Takes off everything that belongs to one golfer alone. */
   private strip(): void {
+    // A body far off is drawn with a simpler shape that everyone without a face of their own shares. It has to be put back first, or the lines below take that shape to pieces for all of them.
+    this.far(false);
     for (const m of this.worn) { m.removeFromParent(); m.geometry.dispose(); const i = this.headParts.indexOf(m); if (i >= 0) this.headParts.splice(i, 1); } this.worn.length = 0;
     // Whatever a fitted mesh shares with the other golfers is let go first, so that only its own numbers leave the graphics card.
     for (const m of this.meshes) { const base = this.shape.get(m)!, g = m.geometry; if (g === base) continue; m.geometry = base; const all = new Set(Object.values(base.attributes)); for (const [k, a] of Object.entries(g.attributes)) if (all.has(a)) g.deleteAttribute(k); g.setIndex(null); g.dispose(); }
