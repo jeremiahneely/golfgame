@@ -347,7 +347,7 @@ input:not([type=range]) { font: inherit; font-size: 20px; font-weight: 650; colo
   .backdrop::after { background: linear-gradient(rgba(8, 15, 12, .4), transparent 30%, transparent 48%, rgba(8, 15, 12, .9) 76%); }
   [data-screen=home] .wordmark { font-size: 13.4vw; } [data-screen=home] .wordmark span { display: inline; }
   nav { grid-template-columns: 1fr 1fr; width: 100%; } nav button { min-height: 60px; font-size: 24px; text-align: center; padding: 0 12px; } nav button:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
-  .more { position: static; display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 14px; } .more button { min-height: 52px; font-size: 17px; }
+  .more { position: static; display: grid; grid-template-columns: repeat(2, 1fr); gap: 0; margin-top: 14px; } .more button { min-height: 52px; font-size: 17px; }
   header:has(.tabs) { grid-template-columns: auto minmax(0, 1fr); } .tabs .seg { gap: 0; justify-content: space-between; } header .tabs button { font-stretch: 90%; white-space: nowrap; }
   header .wordmark { display: none; }
   .course { flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 14px; margin-bottom: 16px; }
