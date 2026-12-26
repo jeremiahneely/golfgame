@@ -6,6 +6,14 @@ import type { Course } from '../course/course';
 import { BALL_RADIUS, HOLE_DEPTH, HOLE_RADIUS, PIN_HEIGHT, PIN_RADIUS } from '../physics/types';
 import { port } from './port';
 
+/**
+ * The least width, in screen pixels, that a thing is drawn at `d` metres. A pin or a ball seen true to size is soon thinner than a pixel and
+ * flickers or is lost, so each has a floor. The floor narrows with distance too, or far things look enormous.
+ */
+export const leastWidth = (d: number, full: number, near: number, least: number): number => Math.max(least, Math.min(full, full * (near / Math.max(d, 1e-3)) ** 0.45));
+export const pinPixels = (d: number): number => leastWidth(d, 1.1, 20, 0.6);
+export const ballPixels = (d: number): number => leastWidth(d, 4.2, 6, 1.2);
+
 export class Flag {
   readonly group = new Group();
   private readonly cloth: Mesh;
@@ -67,9 +75,10 @@ diffuseColor.rgb *= (0.96 + 0.045*weave)*(1.0-0.14*hem);`);
   /** `pixel` is the size of a screen pixel at one metre, used to keep the flag visible from the tee. */
   update(time: number, windX: number, windZ: number, eye: Vector3, pixel: number): void {
     const d = eye.distanceTo(this.group.position);
-    const thick = Math.max(1, (0.8 * pixel * d) / PIN_RADIUS), seen = HOLE_RADIUS * 2 > pixel * d * 0.5; for (const m of this.hole) m.visible = seen;
+    const thick = Math.max(1, (pinPixels(d) * pixel * d) / (2 * PIN_RADIUS)), seen = HOLE_RADIUS * 2 > pixel * d * 0.5; for (const m of this.hole) m.visible = seen;
     this.stick.scale.set(thick, 1, thick);
-    this.cloth.scale.setScalar(Math.min(1.9, Math.max(1, d / 55)));
+    // The cloth is close to its real size: only a little larger far off, to show its colour.
+    this.cloth.scale.setScalar(Math.min(1.3, Math.max(1, d / 110)));
     this.time.value = time; this.wind.value = Math.min(1, 0.15 + Math.hypot(windX, windZ) / 7);
     this.cloth.rotation.y = Math.atan2(-windZ, windX) + Math.sin(time * 0.7) * 0.12;
   }
@@ -99,9 +108,9 @@ export class BallView {
     m.position.set(pos.x, pos.y, pos.z);
     const speed = Math.hypot(vel.x, vel.z);
     if (speed > 0.01) m.rotateOnWorldAxis(AXIS.set(vel.z / speed, 0, -vel.x / speed), (speed / BALL_RADIUS) * Math.min(dt, 0.02));
-    // Never let the ball shrink below a couple of pixels, or it cannot be followed.
-    const pixel = (2 * Math.tan((fov * Math.PI) / 360) * camera.distanceTo(m.position)) / viewHeight;
-    const k = Math.max(1, (2.1 * pixel) / BALL_RADIUS);
+    // Never let the ball shrink to nothing, or it cannot be followed.
+    const d = camera.distanceTo(m.position), pixel = (2 * Math.tan((fov * Math.PI) / 360) * d) / viewHeight;
+    const k = Math.max(1, (ballPixels(d) * pixel) / (2 * BALL_RADIUS));
     m.scale.setScalar(k);
     const ground = this.course.height(pos.x, pos.z), lift = Math.max(0, pos.y - BALL_RADIUS - ground);
     const s = this.sun, size = BALL_RADIUS * 2.7 * k + lift * 0.03;
