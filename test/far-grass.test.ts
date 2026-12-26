@@ -36,7 +36,7 @@ describe('far gorse', () => {
     } finally { engine.gpu = was; }
   });
   it('is uneven, within the measure of a mound, and light', () => {
-    for (const [sides, sprays, most] of [[5, 2, 60], [3, 1, 36]]) {
+    for (const [sides, sprays, most] of [[4, 1, 42], [3, 1, 36]]) {
       const g = crown(rng(5), sides, sprays), p = g.attributes.position; expect(g.index!.count / 3).toBeLessThanOrEqual(most);
       for (let i = 0; i < p.count; i++) { expect(Math.hypot(p.getX(i), p.getZ(i))).toBeLessThan(0.85); expect(p.getY(i)).toBeLessThan(0.75); }
       for (const v of g.index!.array) expect(v).toBeLessThan(p.count);

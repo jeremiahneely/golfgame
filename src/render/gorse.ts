@@ -49,7 +49,7 @@ export class Gorse {
     if (!this.bushes.length) return;
     const bloom = 0.03, material = gorseMaterial(map, this.focus), n = this.bushes.length, full = trees > 30;
     // A bush close by is three to a dozen clumps.
-    [mound(random, 8, 4, full ? 64 : 34, full ? 0.36 : 0.4, bloom), mound(random, 8, 3, full ? 30 : 18, full ? 0.36 : 0.42, bloom * 0.6), ...(engine.gpu ? [full ? crown(random, 5, 2) : crown(random, 4, 1), crown(random, 3, 1)] : [mound(random, 6, 2, 4, 0.46, 0)])].forEach((g, i) => {
+    [mound(random, 8, 4, full ? 64 : 34, full ? 0.36 : 0.4, bloom), mound(random, 8, 3, full ? 30 : 18, full ? 0.36 : 0.42, bloom * 0.6), ...(engine.gpu ? [crown(random, 4, 1), crown(random, 3, 1)] : [mound(random, 6, 2, 4, 0.46, 0)])].forEach((g, i) => {
       const m = new InstancedMesh(g, material, i === CLOSE ? Math.min(6000, n * 14) : n); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, SHADES[0]); m.count = 0;
       m.castShadow = i < FAR; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m);
     });
@@ -84,7 +84,7 @@ export class Gorse {
     for (const { b, d } of seen) {
       if (d < near && shown[CLOSE] < room - 14) { for (const c of this.clumps(b)) { this.meshes[CLOSE].setMatrixAt(shown[CLOSE], c); this.meshes[CLOSE].setColorAt(shown[CLOSE]++, b.tint); } continue; }
       // In WebGPU the change to the furthest shape is strewn over a stretch, always further out, so that no line of it runs across a hillside.
-      const k = d < (engine.gpu ? mid * (1 + 0.25 * ((b.seed % 97) / 97)) : mid) ? WHOLE : engine.gpu && d > FAINT ? DISTANT : FAR; this.meshes[k].setMatrixAt(shown[k], b.matrix); this.meshes[k].setColorAt(shown[k]++, b.tint);
+      const k = d < (engine.gpu ? mid * (1 + 0.1 * ((b.seed % 97) / 97)) : mid) ? WHOLE : engine.gpu && d > FAINT ? DISTANT : FAR; this.meshes[k].setMatrixAt(shown[k], b.matrix); this.meshes[k].setColorAt(shown[k]++, b.tint);
     }
     this.meshes.forEach((m, i) => { m.count = shown[i]; m.visible = shown[i] > 0; send(m.instanceMatrix, shown[i]); send(m.instanceColor!, shown[i]); });
   }
