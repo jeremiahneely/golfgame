@@ -130,14 +130,14 @@ export class GpuWorldView implements View {
    * Hands a few things to the graphics card before they are first drawn: their shaders, shapes and pictures. Keep the lots small, so that a phone is
    * never asked to hold hundreds of half-built shaders at once.
    */
-  private prepare(some: Object3D[]): Promise<void> {
+  private prepare(some: Object3D[], scene: Scene = this.scene): Promise<void> {
     // A stand-in parent that the real ones never hear of. Things out of sight or not shown yet are built too, or they would stop the game when they come.
     const r = this.renderer, lot = new Group(), were = some.map((o) => [o.visible, o.frustumCulled]), depth = r.depth, target = r.getRenderTarget(); lot.children = some; lot.matrixWorldAutoUpdate = false; lot.layers.enableAll();
     for (const o of some) { o.visible = true; o.frustumCulled = false; }
     // Three takes "has a depth buffer" from the canvas here, not from the target. Left at that, it would build every shader again for the first frame.
     // It lists what there is to do before it first pauses, so everything can go straight back.
     r.depth = true; r.setRenderTarget(this.post.target);
-    try { return r.compileAsync(lot, this.camera, this.scene); } finally { r.setRenderTarget(target); r.depth = depth; some.forEach((o, k) => { [o.visible, o.frustumCulled] = were[k]; }); }
+    try { return r.compileAsync(lot, this.camera, scene); } finally { r.setRenderTarget(target); r.depth = depth; some.forEach((o, k) => { [o.visible, o.frustumCulled] = were[k]; }); }
   }
 
   /** Scenery within `reach` metres of the hole that the graphics card has not been given yet, the nearest last. */
@@ -201,6 +201,18 @@ export class GpuWorldView implements View {
 
   private room: Room | null = null;
   goIn(r: Room | null, who: Object3D): void { const was = this.room; this.room = r; if (r === was) return; (r ? r.scene : this.scene).add(who); this.sunlight.indoors(who, !!r); this.relight(); }
+  /** Clubhouses whose shaders are built, and the one being built. */
+  private readonly furnished = new WeakSet<Room>(); private furnishing: Room | null = null;
+  indoorsReady(): boolean { return !!this.room && this.furnished.has(this.room); }
+  /**
+   * Builds the clubhouse's shaders a few at a time, as the course's were. Left to the first frame indoors, they are all built in one go, and Safari
+   * ends its graphics process when that takes more than three seconds.
+   */
+  private async furnish(room: Room): Promise<void> {
+    this.furnishing = room; room.scene.updateMatrixWorld(true); const all = samples(room.scene);
+    try { for (let i = 0; i < all.length; i += 4) await this.prepare(all.slice(i, i + 4), room.scene); } catch { /* then they are built when they are first seen */ }
+    this.furnished.add(room); if (this.furnishing === room) this.furnishing = null;
+  }
   lookOut(r: Room, bar: Bar): void { r.lookOut(this.renderer as unknown as Painter, this.scene, bar, [...this.actors, this.guide.group, this.beads.mesh, this.tracer.mesh]); }
 
   movePin(): void {
@@ -278,7 +290,7 @@ export class GpuWorldView implements View {
   render(dt: number, wind: { windX: number; windZ: number }): void {
     const cam = this.camera, r = this.renderer; r.info.reset();
     this.time += dt; this.reedTime.value = this.time_.value = this.uniforms.uSeaTime.value = this.time; cam.updateMatrixWorld();
-    if (this.room) { this.room.update(dt); this.post.render(this.room.scene, cam, cam.getWorldDirection(AHEAD).negate(), this.time); return; }
+    if (this.room) { this.room.update(dt); if (!this.furnished.has(this.room)) { if (this.room.ready && this.furnishing !== this.room) void this.furnish(this.room); return; } this.post.render(this.room.scene, cam, cam.getWorldDirection(AHEAD).negate(), this.time); return; }
     const pixel = (2 * Math.tan((cam.fov * Math.PI) / 360)) / Math.max(1, r.domElement.clientHeight);
     this.flag.update(this.time, wind.windX, wind.windZ, cam.position, pixel); if (this.beads.mesh.visible) this.beads.update(this.time);
     for (const f of this.others) f.update(this.time, wind.windX, wind.windZ, cam.position, pixel);

@@ -989,7 +989,7 @@ export class Game {
   }
   /** Things that go on wherever the golfer is. */
   private digest(dt: number): void {
-    const e = this.explorer, d = this.door; this.sip.update(dt); if (d && this.now > d.at) { if (!d.light) { d.then(); d.light = this.now + 0.2; d.last = this.now + 5; if (this.door === null) this.door = d; } else if (this.now > d.light && (this.state !== 'inside' || this.room?.ready || this.now > d.last)) { this.door = null; this.hud.fade(false); } }
+    const e = this.explorer, d = this.door; this.sip.update(dt); if (d && this.now > d.at) { if (!d.light) { d.then(); d.light = this.now + 0.2; d.last = this.now + 60; if (this.door === null) this.door = d; } else if (this.now > d.light && (this.state !== 'inside' || (this.view.indoorsReady?.() ?? this.room?.ready) || this.now > d.last)) { this.door = null; this.hud.fade(false); } }
     const fit = e.cartState !== 'gone', near = fit && !this.mini && (this.state === 'walk' ? e.driving || Math.hypot(e.cartAt.x - e.at.x, e.cartAt.z - e.at.z) < (e.walkingOnly ? 7 : 4) : this.state === 'plan' && Math.hypot(e.cartAt.x - this.ball.pos.x, e.cartAt.z - this.ball.pos.z) < 18) && !e.crashing && !this.hud.modalOpen, out = !this.mini && !e.crashing && !this.hud.modalOpen && !this.finished && (this.state === 'plan' || this.state === 'walk'); this.fare.reach(out, near, fit, this.coming);
     if (!fit && this.fare.state.cooler.length) this.lost = Math.max(this.lost, this.fare.lose());
     const s = e.stagger, calm = STILL_EYES.matches ? 0.25 : 1; if (this.state !== 'walk') s.update(dt); this.rig.roll = s.roll * calm; this.rig.nod = s.nod * calm; this.view.double = this.state === 'dead' ? 0 : s.double * calm;

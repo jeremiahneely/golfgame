@@ -130,6 +130,8 @@ td:last-child, th:last-child { text-align: right; }
 }
 /* A menu at the bar, or the cooler: beside the view on a wide screen, below it on a phone. */
 .fade { position: absolute; inset: calc(-1 * max(60px, env(safe-area-inset-top))); background: #050706; opacity: 0; transition: opacity .25s; pointer-events: none; } .fade.on { opacity: 1; }
+/* A door that is slow to open says so, so that the dark is not taken for a fault. */
+.fade.on::after { content: 'One moment…'; position: absolute; inset: 0; display: grid; place-items: center; color: #e9ece4; opacity: 0; animation: patience .3s 1.5s forwards; } @keyframes patience { to { opacity: .8; } }
 .cooler { position: relative; } .cooler b[hidden] { display: none; } .cooler b { position: absolute; right: 3px; top: 3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--go); color: var(--go-ink); font-size: 12px; line-height: 18px; }
 .fare { position: absolute; right: max(14px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 66px); bottom: max(14px, env(safe-area-inset-bottom)); width: 400px; height: max-content; max-height: calc(100% - 90px); display: grid; grid-template-rows: auto auto minmax(0, 1fr); background: rgba(13, 21, 18, .86); }
 .fare:not([hidden]) { animation: rise .25s ease-out; }
