@@ -47,7 +47,7 @@ These are three separate choices, along with the time of day.
 - **Weather** (`src/course/weather.ts`) is drawn from what a course really gets. `tools/climate.py` reads six years (2018 to 2023) of hourly reports from the airport nearest each course, out of NOAA's Integrated Surface Database (public domain), and writes `src/course/climate.json`: how common each kind of weather is in each part of the day over the months a course is played, which way the wind blows in it before and after noon, how hard, and the usual temperatures. The menus only offer what a course really sees. Snow and frost are offered where winter brings them. `rollDay` draws a day, and `weatherAt` says what it is like at each hole.
 - **Time of day.** Each hole takes a quarter of an hour, so the sun, the light, the temperature and the wind change during a round, fog lifts and frost thaws. The last putt always drops before dark. LaFortune's par 3 stays under its lights, and Balloon Fiesta Park stays at the mass ascension.
 - **Pins** are easy, fair, hard or Sunday. Each green ranks its own five spots by how near the edge and the trouble they are.
-- **Conditions** are how the course was set up: soft, normal, firm or fast. The weather works on top: rain slows and softens greens, wet grass holds the ball back, snow stops it, frozen ground throws it on.
+- **Conditions** are how the course was set up: poor, soft, normal, firm or fast. Poor is a course left to go to seed: see [below](#a-course-in-poor-condition). The weather works on top: rain slows and softens greens, wet grass holds the ball back, snow stops it, frozen ground throws it on.
 - **Tournaments** make the pins harder from day to day; the weather is drawn anew each day. Tee times are given out, morning and afternoon halves swap before the cut, and the leaders go last at the weekend.
 
 `src/render/sun.ts` holds what stands over a course at the moment as numbers that both renderers share, so a change of weather never builds a shader. The sky is the same photograph, turned and stretched until its sun stands where the real one does, with clear blue or a closed cover of cloud laid over it. Snow, frost and water lie on every lit material (`weatherOn` in `actorShadow.ts`, `lies` in `gpu/material.ts`), but not on people; what falls is `falling.ts`.
@@ -55,6 +55,16 @@ These are three separate choices, along with the time of day.
 **A new course** needs its id in `PLACES` in `src/course/weather.ts`, or the tests fail. Somewhere with a climate of its own also needs a line in `tools/climate.py` with the nearest station; run `python3 tools/climate.py` after.
 
 Estimated: how the cloud over New Zealand is divided, because its station does not report it, and how much each kind of weather changes the greens and the ground.
+
+### A course in poor condition
+
+Dead patches with bare soil at their hearts, clumps of weeds and lumps cover the short grass, the same ones for everybody on every visit. `src/course/blight.ts` says where, in whole-number hashing written three times (TypeScript for the ball, GLSL and WGSL for the picture), so what a player sees is what the ball meets. Change all three together, and raise `VERSION` in `src/net/protocol.ts`.
+
+- **Rolling:** lumps tilt the ground under the ball, weeds grab it and bare soil lets it run. The caddie's line for a putt reads the slope but not the lumps.
+- **Landing:** a ball kicks off at random, a little anywhere and a lot in a patch. Bare soil bounces it on, weeds deaden it. The shot pattern allows for this.
+- **Looks:** the whole course is drawn as kept to no more than about 1.5 stars. Pitch marks stay unmended.
+
+Tournaments are never played on one. All the numbers are guesses, tuned by feel and not measured.
 
 ## Leaderboard
 

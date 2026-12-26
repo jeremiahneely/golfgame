@@ -54,6 +54,8 @@ export interface View {
   indoorsReady?(): boolean;
   /** Changes the weather that is seen: sky, light, haze, what falls and what lies on the ground. */
   weather(w: Weather, balloons: boolean): void;
+  /** Whether the course is in poor condition: patchy greens, bare soil and weeds. */
+  condition(poor: boolean): void;
   movePin(): void; relight(): void;
   apply(next: Settings): void; focus(distance: number | null, blur?: number): void;
   resize(width: number, height: number): void; scaleResolution(k: number): void;

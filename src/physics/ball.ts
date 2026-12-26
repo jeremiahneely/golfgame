@@ -2,6 +2,7 @@ import {
   BALL_MASS, BALL_RADIUS as R, G, HOLE_DEPTH, HOLE_RADIUS, PIN_HEIGHT, PIN_RADIUS, rng,
   type Conditions, type SurfaceId, type V3, type World,
 } from './types';
+import type { Blight } from '../course/blight';
 
 export type BallMode = 'air' | 'ground' | 'cup' | 'rest' | 'holed' | 'water' | 'ob';
 export type BallEvent =
@@ -61,6 +62,9 @@ const SURFACES: Record<SurfaceId, SurfaceProps> = {
   sand: { roll: 8, bounce: 0.18, give: 1.6, friction: 0.8, keep: 0.45 },
   water: { roll: 8, bounce: 0, give: 1, friction: 1 },
 };
+
+/** Short grass, where the patches of a course in poor condition show and matter. */
+const MOWN: readonly SurfaceId[] = ['green', 'fringe', 'fairway', 'tee'];
 
 /** Links turf is thin and dry over sand, so the ball bounds and runs on where the ground sends it. */
 const LINKS: Partial<Record<SurfaceId, SurfaceProps>> = {
@@ -275,6 +279,8 @@ export class BallSim {
     this.slope(this.pos.x, this.pos.z, this.grad);
     // A boulder can send it anywhere.
     if (surface === 'rock') { this.grad.x += (this.random() - 0.5) * 0.9; this.grad.z += (this.random() - 0.5) * 0.9; }
+    // On poor turf a ball kicks off lumps that nobody could have seen, most of all where the grass is dead or gone to weeds.
+    const ill = this.ailing(surface); if (ill) { const kick = 0.16 + 0.3 * Math.max(ill.thin, ill.weed); this.grad.x += (this.random() - 0.5) * kick; this.grad.z += (this.random() - 0.5) * kick; }
     let nx = -this.grad.x, ny = 1, nz = -this.grad.z;
     const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
     let vn = -(v.x * nx + v.y * ny + v.z * nz);
@@ -287,7 +293,7 @@ export class BallSim {
     const vt = Math.hypot(tx, ty, tz);
     if (vt > 1e-6) {
       const incidence = Math.atan2(vt, vn) * (180 / Math.PI);
-      const give = props.give * (1.25 - 0.5 * this.cond.firmness);
+      const give = props.give * (1.25 - 0.5 * this.cond.firmness) * (ill ? 1 - 0.55 * ill.bare + 0.3 * ill.weed : 1);
       const tilt = Math.min(24, 15.4 * (speed / 18.6) * (incidence / 44.4) * give) * (Math.PI / 180);
       const c = Math.cos(tilt), s = Math.sin(tilt);
       nx = c * nx - (s * tx) / vt; ny = c * ny - (s * ty) / vt; nz = c * nz - (s * tz) / vt;
@@ -295,7 +301,7 @@ export class BallSim {
       tx = v.x + vn * nx; ty = v.y + vn * ny; tz = v.z + vn * nz;
     }
     const e0 = vn <= 20 ? 0.51 - 0.0375 * vn + 0.000903 * vn * vn : 0.12;
-    const e = e0 * props.bounce * (0.85 + 0.3 * this.cond.firmness);
+    const e = e0 * props.bounce * (0.85 + 0.3 * this.cond.firmness) * (ill ? 1 + 0.35 * ill.bare - 0.4 * ill.weed : 1);
 
     // Friction either stops the contact point slipping or saturates.
     const ux = tx - R * (w.y * nz - w.z * ny);
@@ -324,6 +330,9 @@ export class BallSim {
     const dry = (this.world.links && LINKS[surface]) || SURFACES[surface], { wet = 0, snow = 0 } = this.cond; if ((!wet && !snow) || SHELTERED.includes(surface)) return dry;
     return this.softened[surface] ??= weathered(dry, wet, snow);
   }
+  private readonly ill: Blight = { thin: 0, bare: 0, weed: 0 };
+  /** What ails the turf under the ball, on a course in poor condition. */
+  private ailing(surface: SurfaceId): Blight | null { const b = this.cond.poor && MOWN.includes(surface) ? this.world.blight : undefined; return b ? b.at(this.pos.x, this.pos.z, this.ill) : null; }
   private rollDeceleration(surface: SurfaceId): number {
     const green = stimpDeceleration(this.cond.stimp);
     return surface === 'green' || surface === 'carpet' ? green : Math.max(green, this.turf(surface).roll);
@@ -342,9 +351,11 @@ export class BallSim {
     if (surface === 'water' && p.y - R < this.world.waterLevel(p.x, p.z)) { this.enterWater(); return; }
     set(this.lastDry, p.x, p.y, p.z);
     this.slope(p.x, p.z, g); this.world.wear?.tilt(p.x, p.z, g);
+    const ill = this.ailing(surface); if (ill) this.world.blight!.tilt(p.x, p.z, g);
     const slope = 1 / (1 + g.x * g.x + g.z * g.z);
     const gx = -G * g.x * slope, gz = -G * g.z * slope;
-    const resist = this.rollDeceleration(surface);
+    // Weeds grab the ball, and bare soil lets it run.
+    const resist = this.rollDeceleration(surface) * (ill ? 1 + 1.5 * ill.weed - 0.3 * ill.bare : 1);
 
     // Slip at the contact patch: zero once the ball is truly rolling.
     const ux = v.x + R * w.z, uz = v.z - R * w.x;

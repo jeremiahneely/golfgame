@@ -8,6 +8,7 @@ import { mix, closedCurve, openCurve, fbm, smoothstep, type Point } from './shap
 import { bayOf, houseOf, placeBars, type Bar } from './bars';
 import { practiceAreas, type Area } from './practice';
 import { Wear } from './wear';
+import { blightAt, lumpTilt } from './blight';
 import { Fence, Home } from './homes';
 import { grade, Road, Roads, strip } from './roads';
 import { Structures } from './structures';
@@ -56,6 +57,7 @@ export class Course implements World {
   readonly bars: Bar[];
   /** Everything that has been done to the ground. */
   readonly wear = new Wear(this);
+  readonly blight = { at: blightAt, tilt: lumpTilt };
   readonly holes: Hole[];
   /** The mini golf, on the one course that has any. */
   readonly mini: MiniGolf | null = null;

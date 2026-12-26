@@ -1,4 +1,4 @@
-import { FogExp2, Group, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, setConsoleFunction, type BufferAttribute, type Material, type Object3D, type Texture } from 'three';
+import { FogExp2, Group, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, type Vector4, setConsoleFunction, type BufferAttribute, type Material, type Object3D, type Texture } from 'three';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { Unfit } from '../backend';
 import type { Trial } from '../bench';
@@ -15,7 +15,7 @@ import { createCliffs } from '../cliffs';
 import { Debris } from '../debris';
 import type { Settings } from '../graphics';
 import { Backlog } from '../pace';
-import { groundUniforms, type GroundUniforms } from '../ground';
+import { neglected, groundUniforms, type GroundUniforms } from '../ground';
 import { MiniGolfView } from '../minigolf';
 import { PracticeGround } from '../practice';
 import { AimGuide, BallView, Flag, SlopeBeads, Tracer, teeMarkers } from '../props';
@@ -224,6 +224,7 @@ export class GpuWorldView implements View {
     this.terrain.pierce(c.pin.x, c.pin.z); this.relight();
   }
   relight(): void { this.sunlight.stale(); }
+  condition(poor: boolean): void { neglected(this.uniforms, this.course, poor); (this.ground.mownTint.value as Vector4).w = this.uniforms.uWorn.value + 2 * this.uniforms.uPoor.value; }
   weather(w: Weather, balloons: boolean): void {
     if (this.balloons) this.balloons.group.visible = balloons; this.falling.set(w); this.ball.seen(w.id === 'snow'); outdoors(airOf(this.course.data));
     if (!setAir(this.course.data, w)) return; const { light: day, clouds, look } = airOf(this.course.data);

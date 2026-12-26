@@ -7,12 +7,16 @@ import { TREE_SPECS } from '../course/treeSpecs';
 import { smoothstep } from '../course/shapes';
 import type { Assets } from './assets';
 import { MARKS_GLSL } from './marks';
+import { BLIGHT_GLSL } from '../course/blight';
 
 /** Height in metres of the tallest prairie grass the shaders can be told of. */
 export const TALL = 1.6;
 
 /** How worn a course of so many stars looks, from 0 for five stars to 1 for one. */
 export const wornBy = (stars = 5): number => Math.max(0, Math.min(1, (5 - stars) / 4));
+
+/** Shows a course in poor condition, or as it is kept otherwise. Neglect wears the rest of the course down too. */
+export function neglected(u: GroundUniforms, course: Course, poor: boolean): void { const worn = wornBy(course.data.look?.stars); u.uPoor.value = poor ? 1 : 0; u.uWorn.value = poor ? Math.max(worn, 0.85) : worn; }
 
 /** Shared by the terrain and the grass blades, so blades grow out of matching turf. */
 export const GROUND_GLSL = /* glsl */`
@@ -34,10 +38,15 @@ uniform vec4 uTintRough;
 uniform float uBasalt;
 // How far the course is from tournament condition: 0 pristine, 1 hardly looked after.
 uniform float uWorn;
+// 1 where the course is in poor condition: see src/course/blight.ts.
+uniform float uPoor;
 // 1 on the links of St Andrews, with their turf-walled bunkers and paths of trodden grit.
 uniform float uRevet;
+${BLIGHT_GLSL}
+// Metres a pixel spans, for whoever draws whole pixels of ground.
+float turfFoot = 0.0;
 vec2 fieldUv(vec2 p) { return (p - uArea.xy) * uArea.zw; }
-struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie, rock, bald; };
+struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie, rock, bald, weed; };
 vec3 lin(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
 // Prairie: metres at full scale, how far gusts have travelled with where the tufts end, and the wind's direction and strength.
 const float PRAIRIE_TALL = ${TALL.toFixed(2)}; uniform vec4 uGust, uWind;
@@ -84,6 +93,14 @@ vec3 wornTurf(vec3 c, inout Turf t, float worn, float path, vec4 n1, vec4 n2, ve
   float divots = t.tee * smoothstep(0.64 - 0.15 * worn, 0.78 - 0.15 * worn, near.g * 0.45 + n3.b * 0.3 + wide.r * 0.25);
   t.bald = clamp(max(max(bare, verge), divots) * smoothstep(0.1, 0.6, worn), 0.0, 1.0) * (1.0 - t.green);
   return mix(c, mix(lin(128., 106., 78.), lin(168., 144., 110.), n3.r), t.bald * 0.85);
+}
+/** Lays the patches of a poor course over its short grass. xyz of ill is thin, bare and weed. */
+vec3 ailing(vec3 c, inout Turf t, vec3 ill, vec4 n2, vec4 n3) {
+  c = mix(c, mix(lin(96., 112., 54.), lin(146., 140., 84.), smoothstep(0.3, 0.7, n2.g * 0.5 + n3.b * 0.5)), t.green * 0.55);  // hungry, and never one colour
+  c = mix(c, mix(lin(148., 132., 84.), lin(188., 168., 116.), n3.g), ill.x * 0.75);
+  c = mix(c, mix(lin(58., 80., 36.), lin(88., 108., 50.), n3.a), ill.z * 0.7);
+  c = mix(c, mix(lin(118., 98., 68.), lin(156., 132., 96.), n3.r), ill.y * 0.85);
+  t.bald = max(t.bald, ill.y); t.weed = ill.z; return c;
 }
 Turf turfAt(vec2 p) {
   vec2 uv = fieldUv(p);
@@ -154,6 +171,7 @@ Turf turfAt(vec2 p) {
   t.duff *= 1.0 - max(t.short_, t.green);
   t.bald = 0.0;
   if (worn > 0.0) { c = wornTurf(c, t, worn, (g.g - 0.5) * 6.0, n1, n2, n3, wide, near); t.bald *= (1.0 - t.sand) * (1.0 - t.path); }
+  t.weed = 0.0; if (uPoor > 0.5) { c = ailing(c, t, blightSeen(p, turfFoot) * max(t.short_, t.green) * (1.0 - t.sand) * (1.0 - t.path), n2, n3); }
   vec3 dirt = mix(lin(176., 150., 118.), lin(203., 178., 144.), clamp(0.5 + macro * 1.3, 0.0, 1.0));
   dirt = mix(dirt, mix(lin(112., 90., 66.), lin(160., 134., 102.), clamp(0.5 + macro * 1.5, 0.0, 1.0)), min(uForest, 1.0));
   // Pale quartz sand under fallen wiregrass and stray needles, and the needles lie over it beneath the pines.
@@ -263,7 +281,7 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uPin: { value: new Vector2(course.pin.x, course.pin.z) },
     uTintMown: { value: new Vector3(...(course.data.look?.tint?.mown ?? [1, 1, 1])) },
     uTintRough: { value: new Vector4(...(course.data.look?.tint?.rough ?? [1, 1, 1]), course.data.look?.heather ? 1 : 0) },
-    uBasalt: { value: course.data.look?.basalt ? 1 : 0 }, uWorn: { value: wornBy(course.data.look?.stars) },
+    uBasalt: { value: course.data.look?.basalt ? 1 : 0 }, uWorn: { value: wornBy(course.data.look?.stars) }, uPoor: { value: 0 },
     uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.plants === 'wiregrass' ? 2 : course.data.look?.plants === 'bluestem' ? 1.25 : course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
     uOcean: { value: course.data.sea === undefined ? 0 : 1 }, uCoastAxis: { value: coastAxis }, uSeaTime: { value: 0 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
@@ -349,6 +367,7 @@ vec3 gNormal; float gRough;`)
       .replace('#include <map_fragment>', /* glsl */`
 vec2 p = vGround.xz;
 if (distance(p, uPin) < 0.054) discard;
+turfFoot = 0.5 * max(length(dFdx(p)), length(dFdy(p)));
 Turf turf = turfAt(p);
 float dist = length(vViewPosition);
 float mid = smoothstep(6.0, 30.0, dist), far = smoothstep(30.0, 110.0, dist);
@@ -531,6 +550,8 @@ bump = mix(bump, 0.9 * (1.0 - far * 0.6), turf.rock * turf.waste);
 if (turf.rock * turf.waste > 0.02) nt.xy += (read(uNoise, p, 2.6).rg - 0.5) * 0.9 * turf.rock;
 vec2 cut = marked ? marksTilt(p, mix(0.009, 0.075, smoothstep(3.5, 8.0, dist))) : vec2(0.0);
 gNormal = vec3(nt.x, 0.0, nt.y) * bump - vec3(cut.x, 0.0, cut.y);
+// Lumps are drawn steeper than they roll, or they would hardly show.
+if (uPoor > 0.5 && trim > 0.5 && dist < 26.0) gNormal.xz -= clamp(lumpTilt(p) * 2.0, -0.4, 0.4) * trim * (1.0 - turf.sand) * smoothstep(26.0, 12.0, dist);
 // The rake's teeth leave ridges across the way the sand falls from the lip.
 if (raked > 0.0) {
 float area = gX.x * gY.y - gX.y * gY.x;

@@ -38,13 +38,15 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   area: vec4f, marksWindow: vec4f, sandColor: vec3f, gust: vec4f, extra: vec4f, coast: vec2f) -> mat4x4f {
   const flags = ${constant(flags)}; const sea = ${constant(sea)};
   // Wear stays a number sent along, so that courses of every condition share one shader.
-  let worn = extra.w; let mownTint = vec4f(${constant(mownTint)}.rgb, worn); const roughTint = ${constant(roughTint)};
+  // Two more than it stands for a course in poor condition.
+  let poor = step(1.5, extra.w); let worn = extra.w - 2.0 * poor; let mownTint = vec4f(${constant(mownTint)}.rgb, worn); const roughTint = ${constant(roughTint)};
   let p = w.xz; let uv = (p - area.xy) * area.zw; let toEye = eye - w; let dist = length(toEye); let v = toEye / max(dist, 0.001); let foot = max(length(dx), length(dy));
   let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let b = textureSampleLevel(cover, coverS, uv, 0, 0.0); let g = textureSampleLevel(cover, coverS, uv, 1, 0.0);
   // The finest octave fades to its mean where a pixel covers several of its spots, or the sum of the two would draw stripes of its own.
   let n1 = noiseAt(noise, noiseS, p, 0); let n2 = freely(noise, noiseS, turned(p, 0.62, -0.78) / 23.1 + vec2f(0.37, 0.82), foot / 23.1); let n3 = textureSampleLevel(noise, noiseS, turned(p, 0.80, 0.60) / 2.97 + vec2f(0.71, 0.23), levelOf(noise, foot / 2.97));
   var wide = vec4f(0.5); var near = vec4f(0.5); if (worn > 0.0) { wide = wearAt(noise, noiseS, p, 0, foot); near = wearAt(noise, noiseS, p, 1, foot); }
-  var t = turfOf(p, a, b, g, n1, n2, n3, wide, near, flags, mownTint, roughTint);
+  var ill = vec4f(0.0); if (poor > 0.5) { ill = vec4f(blightSeen(p, foot * 0.5), 1.0); }
+  var t = turfOf(p, a, b, g, n1, n2, n3, wide, near, flags, mownTint, roughTint, ill);
   let plain = extra.x > 0.5;
   // The upright face of a revetted bunker is stacked turf, not sand.
   let wall = sea.z * smoothstep(-0.3, -0.05, a.b) * smoothstep(1.35, 0.95, a.b) * smoothstep(0.9, 0.74, up.y); t.sand *= 1.0 - wall;
@@ -77,6 +79,8 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
     rough = mix(0.86, 0.74, trim); shine = mix(0.4, 0.62, trim); edge = mix(0.18, 0.3, trim);
     glow = c * vec3f(1.05, 1.12, 0.38) * mix(0.75, 0.32, trim) * grassy;
   }
+  // Lumps are drawn steeper than they roll, or they would hardly show.
+  if (poor > 0.5 && trim > 0.5 && dist < 26.0) { tilt -= clamp(lumpTilt(p) * 2.0, vec2f(-0.4), vec2f(0.4)) * trim * (1.0 - t.sand) * smoothstep(26.0, 12.0, dist); }
   if (t.prairie > 0.0) {
     let open = smoothstep(8.0, gust.w * 0.8, dist); let wave = textureSampleLevel(noise, noiseS, (p - gust.xy) / 47.0, 0.0).r;
     c *= mix(1.0, mix(0.42, 1.0 + (t2.g - 0.5) * 0.9 + (t1.r - 0.5) * 0.5 + (wave - 0.5) * 0.7 * gust.z, open), t.prairie);
@@ -212,7 +216,7 @@ export const treeShade = (g: GroundNodes) => (p: Node): Node => {
 
 export function terrainMaterial(assets: Assets, course: Course, u: GroundUniforms, g: GroundNodes, size: number, lean: boolean): { material: NaturalMaterial; pictures: Texture[] } {
   const m = new NaturalMaterial(), fine = detail(assets, size), pic = texture(fine), grid = u.uGrid ?? (u.uGrid = { value: 0 });
-  const at = varying(positionWorld, 'vGround'), up = normalize(varying(normalLocal, 'vUpward')), extra = uniform(new Vector4()).onRenderUpdate(() => EXTRA.set(u.uPlain.value as number, grid.value as number, u.uSeaTime.value as number, u.uWorn.value as number));
+  const at = varying(positionWorld, 'vGround'), up = normalize(varying(normalLocal, 'vUpward')), extra = uniform(new Vector4()).onRenderUpdate(() => EXTRA.set(u.uPlain.value as number, grid.value as number, u.uSeaTime.value as number, (u.uWorn.value as number) + 2 * (u.uPoor.value as number)));
   const s = surface(g.flags.value, g.sea.value, g.mownTint.value, g.roughTint.value, lean)({
     w: at, up, eye: cameraPosition, dx: dFdx(at.xz), dy: dFdy(at.xz), ...g.maps, fine: pic, fineS: sampler(pic), area: g.area, marksWindow: g.window,
     sandColor: uniform(new Color(course.data.look?.sand ?? '#c4ae8a')), gust: g.gust, extra, coast: uniform(u.uCoastAxis.value as Vector2),

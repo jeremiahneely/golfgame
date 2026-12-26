@@ -1,7 +1,7 @@
 /** What the game and the room server say to each other. worker/ is the other end. */
 
 /** Raised whenever an old copy of the game could no longer play with a new one. */
-export const VERSION = 2;
+export const VERSION = 3;
 /** A foursome. */
 export const SEATS = 4;
 /** Letters and numbers that nobody mixes up when a code is read out. */
