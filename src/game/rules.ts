@@ -44,8 +44,9 @@ export const PINS: Record<PinsId, { name: string; hint: string; hard: number }> 
 };
 export const PIN_LEVELS = Object.keys(PINS) as PinsId[];
 /** How the course has been set up, whatever the weather then does to it. */
-export type GroundId = 'soft' | 'normal' | 'firm' | 'fast';
-export const GROUNDS: Record<GroundId, { name: string; hint: string; stimp: number; firmness: number; hard: number }> = {
+export type GroundId = 'poor' | 'soft' | 'normal' | 'firm' | 'fast';
+export const GROUNDS: Record<GroundId, { name: string; hint: string; stimp: number; firmness: number; hard: number; poor?: boolean }> = {
+  poor: { name: 'Poor', hint: 'Patchy, neglected greens that knock putts off line, and turf that sends shots anywhere.', stimp: 8.5, firmness: 0.45, hard: 0.06, poor: true },
   soft: { name: 'Soft', hint: 'Slow greens that hold any shot, and little run on the fairways.', stimp: 9, firmness: 0.3, hard: -0.02 },
   normal: { name: 'Normal', hint: 'An ordinary day.', stimp: 10, firmness: 0.5, hard: 0 },
   firm: { name: 'Firm', hint: 'Quicker greens. Shots bounce on and run out.', stimp: 11, firmness: 0.7, hard: 0.02 },
@@ -61,7 +62,7 @@ export function dealPins(holes: readonly Pick<Hole, 'ranked'>[], level: PinsId, 
 export function conditionsOn(course: { elevation: number; stimp?: number }, ground: GroundId, w: Weather): Conditions {
   const g = GROUNDS[ground], k = WEATHER[w.id];
   return { windX: w.windX, windZ: w.windZ, airDensity: airDensity(course.elevation, (w.f - 32) / 1.8), wet: w.id === 'frost' ? 0.35 * (1 - w.much) : (k.wet ?? 0) * w.much, snow: k.snow ?? 0,
-    stimp: Math.round(Math.max(7, Math.min(13, g.stimp + (course.stimp ?? 10) - 10 + (k.stimp ?? 0) * w.much)) * 10) / 10, firmness: Math.max(0.05, Math.min(0.95, g.firmness + (k.firm ?? 0) * w.much)) };
+    stimp: Math.round(Math.max(7, Math.min(13, g.stimp + (course.stimp ?? 10) - 10 + (k.stimp ?? 0) * w.much)) * 10) / 10, firmness: Math.max(0.05, Math.min(0.95, g.firmness + (k.firm ?? 0) * w.much)), poor: !!g.poor };
 }
 /** Strokes a hole that a day costs everybody, over an ordinary one with a breeze. */
 export const hardship = (pins: PinsId, ground: GroundId, w: Pick<Weather, 'id' | 'mph'>): number => PINS[pins].hard + GROUNDS[ground].hard + (WEATHER[w.id].hard ?? 0) + 0.006 * (Math.min(35, w.mph) - 9);

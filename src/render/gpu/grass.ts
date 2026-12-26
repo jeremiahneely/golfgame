@@ -30,9 +30,10 @@ fn sow(cell: vec2f, gap: f32, ring: vec4f, eye: vec3f, look: mat4x4f, focus: vec
   if (d > 1.5 && (q.w < -slack || abs(q.x) > q.w * 1.03 + slack * wide * 1.2 || q.y < -q.w * 1.03 - slack * 2.0 - 0.6)) { return none; }
   let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let b = textureSampleLevel(cover, coverS, uv, 0, 0.0); let g = textureSampleLevel(cover, coverS, uv, 1, 0.0);
   let n1 = noiseAt(noise, noiseS, p, 0); let n2 = noiseAt(noise, noiseS, p, 1); let n3 = noiseAt(noise, noiseS, p, 2); 
-  var broad = vec4f(0.5); var close = vec4f(0.5); if (mownTint.w > 0.0) { broad = wearAt(noise, noiseS, p, 0, 0.0); close = wearAt(noise, noiseS, p, 1, 0.0); }
-  let t = turfOf(p, a, b, g, n1, n2, n3, broad, close, flags, mownTint, roughTint);
-  if (a.a > -0.35 || t.green > 0.4 || t.sand > 0.4 || t.path > 0.4) { return none; }
+  let poor = step(1.5, mownTint.w); let worn = mownTint.w - 2.0 * poor; var ill = vec4f(0.0); if (poor > 0.5) { ill = vec4f(blightSeen(p, 0.0), 1.0); }
+  var broad = vec4f(0.5); var close = vec4f(0.5); if (worn > 0.0) { broad = wearAt(noise, noiseS, p, 0, 0.0); close = wearAt(noise, noiseS, p, 1, 0.0); }
+  let t = turfOf(p, a, b, g, n1, n2, n3, broad, close, flags, vec4f(mownTint.rgb, worn), roughTint, ill);
+  if (a.a > -0.35 || (t.green > 0.4 && t.weed < 0.5) || t.sand > 0.4 || t.path > 0.4) { return none; }
   let clump = textureSampleLevel(noise, noiseS, turned(p, 0.88, 0.47) / 1.71, 0.0); var push = vec2f(0.0); var len = 0.0; var deep = 0.0; var color = t.color;
   let outer = smoothstep(ring.z, ring.z * 0.7, d);
   if (t.prairie > 0.3) {
@@ -45,7 +46,7 @@ fn sow(cell: vec2f, gap: f32, ring: vec4f, eye: vec3f, look: mat4x4f, focus: vec
   } else {
     if (ring.x > 50.0) { return none; }
     // Rough stands in clumps, longest where no mower comes. Close-cut turf is only a nap, and is drawn no further than it can be made out.
-    let wild = 0.030 + 0.085 * clump.r * n2.g * 1.7 + 0.02 * h3; len = mix(wild * (1.0 + 0.5 * mownTint.w * clump.g), 0.012 + 0.010 * mownTint.w * clump.g, t.trim); len = mix(len, 0.09 + 0.14 * clump.g, t.dry * 0.75); len += 0.05 * smoothstep(-0.6, -0.05, a.b) * (1.0 - t.sand) * (1.0 - t.trim);
+    let wild = 0.030 + 0.085 * clump.r * n2.g * 1.7 + 0.02 * h3; len = mix(wild * (1.0 + 0.5 * worn * clump.g), 0.012 + 0.010 * worn * clump.g + 0.012 * t.weed, t.trim); len = mix(len, 0.09 + 0.14 * clump.g, t.dry * 0.75); len += 0.05 * smoothstep(-0.6, -0.05, a.b) * (1.0 - t.sand) * (1.0 - t.trim);
     let scrap = t.waste * max(flags.x * flags.y, step(0.07, clump.a * clump.a));
     if (h3 < max(max(max(t.duff * 0.85, t.bald * 0.92), scrap), max(t.rock * t.waste, t.tee * 0.5))) { return none; }
     if (t.trim > 0.5 && (d > 7.0 || (t.tee > 0.6 && d > 5.0))) { return none; }
@@ -158,7 +159,7 @@ export class GpuGrass {
     this.spots.forEach((v, i) => { const b = bodies[i]; if (b) v.set(b.x, b.z, b.r, b.r < 0.6 ? 1 : 0); else v.set(1e6, 1e6, 1, 0); });
     this.focus.value.copy(focus); this.eye.value.copy(eye); this.look.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     // Only a change of view, or of who stands in the grass, plants it afresh.
-    const now = [...this.look.value.elements.map((v: number) => v.toFixed(3)), ...bodies.flatMap((b) => [b.x.toFixed(2), b.z.toFixed(2)]), (this.uniforms.uMarksAt.value as Vector4).x].join(); if (now === this.seen) return; this.seen = now;
+    const now = [...this.look.value.elements.map((v: number) => v.toFixed(3)), ...bodies.flatMap((b) => [b.x.toFixed(2), b.z.toFixed(2)]), (this.uniforms.uMarksAt.value as Vector4).x, this.uniforms.uWorn.value, this.uniforms.uPoor.value].join(); if (now === this.seen) return; this.seen = now;
     for (const r of this.rings) { r.aim(eye); this.renderer.compute(r.jobs as never); r.recount(this.renderer); }
   }
   dispose(): void { for (const r of this.rings) r.dispose(); }
