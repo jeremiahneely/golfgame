@@ -2,11 +2,13 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, G
 import { BRUSH, overhangs, pathsNear } from '../course/clearance';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
-import { port } from './port';
+import { engine, port } from './port';
 import { coverage, send } from './trees';
 
-/** How round a bush is seen: its clumps one by one, then the whole of it as one mound, then a plain mound with a ragged top. */
+/** How round a bush is seen: its clumps one by one, then the whole of it as one mound, then a plain mound with a ragged top, or in WebGPU a thicket of several crowns. */
 const CLOSE = 0, WHOLE = 1, FAR = 2;
+/** In WebGPU a simpler thicket takes over again where a bush is a few pixels high. */
+const DISTANT = 3, FAINT = 230;
 /** Metres between the bushes of a thicket, and how deep the course's long grass is, in metres, where the ground belongs to gorse. */
 const STEP = 3.4, THICK = 0.8;
 interface Bush { x: number; z: number; r: number; wide: number; seed: number; tint: Color; matrix: Matrix4; clumps?: Matrix4[] }
@@ -47,9 +49,9 @@ export class Gorse {
     if (!this.bushes.length) return;
     const bloom = 0.03, material = gorseMaterial(map, this.focus), n = this.bushes.length, full = trees > 30;
     // A bush close by is three to a dozen clumps.
-    [mound(random, 8, 4, full ? 64 : 34, full ? 0.36 : 0.4, bloom), mound(random, 8, 3, full ? 30 : 18, full ? 0.36 : 0.42, bloom * 0.6), mound(random, 6, 2, 4, 0.46, 0)].forEach((g, i) => {
+    [mound(random, 8, 4, full ? 64 : 34, full ? 0.36 : 0.4, bloom), mound(random, 8, 3, full ? 30 : 18, full ? 0.36 : 0.42, bloom * 0.6), ...(engine.gpu ? [full ? crown(random, 5, 2) : crown(random, 4, 1), crown(random, 3, 1)] : [mound(random, 6, 2, 4, 0.46, 0)])].forEach((g, i) => {
       const m = new InstancedMesh(g, material, i === CLOSE ? Math.min(6000, n * 14) : n); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, SHADES[0]); m.count = 0;
-      m.castShadow = i !== FAR; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m);
+      m.castShadow = i < FAR; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m);
     });
   }
 
@@ -75,13 +77,14 @@ export class Gorse {
   update(eye: { x: number; z: number }, reach: number): void {
     if (!this.meshes.length || (this.drawn === reach && Math.hypot(eye.x - this.lastX, eye.z - this.lastZ) < 7)) return;
     this.drawn = reach; this.lastX = eye.x; this.lastZ = eye.z;
-    const shown = [0, 0, 0], room = this.meshes[CLOSE].instanceMatrix.count, near = reach * 0.42, mid = reach * 1.35;
+    const shown = [0, 0, 0, 0], room = this.meshes[CLOSE].instanceMatrix.count, near = reach * 0.42, mid = reach * 1.35;
     // Nearest first, so that what a bush hides is never worked out.
     const seen: { b: Bush; d: number }[] = []; for (const b of this.bushes) { const d = Math.hypot(b.x - eye.x, b.z - eye.z); if (d < 200 + b.r * 200) seen.push({ b, d }); }
     seen.sort((p, q) => p.d - q.d);
     for (const { b, d } of seen) {
       if (d < near && shown[CLOSE] < room - 14) { for (const c of this.clumps(b)) { this.meshes[CLOSE].setMatrixAt(shown[CLOSE], c); this.meshes[CLOSE].setColorAt(shown[CLOSE]++, b.tint); } continue; }
-      const k = d < mid ? WHOLE : FAR; this.meshes[k].setMatrixAt(shown[k], b.matrix); this.meshes[k].setColorAt(shown[k]++, b.tint);
+      // In WebGPU the change to the furthest shape is strewn over a stretch, always further out, so that no line of it runs across a hillside.
+      const k = d < (engine.gpu ? mid * (1 + 0.25 * ((b.seed % 97) / 97)) : mid) ? WHOLE : engine.gpu && d > FAINT ? DISTANT : FAR; this.meshes[k].setMatrixAt(shown[k], b.matrix); this.meshes[k].setColorAt(shown[k]++, b.tint);
     }
     this.meshes.forEach((m, i) => { m.count = shown[i]; m.visible = shown[i] > 0; send(m.instanceMatrix, shown[i]); send(m.instanceColor!, shown[i]); });
   }
@@ -118,6 +121,36 @@ export function mound(random: () => number, round: number, rows: number, cards: 
     }
     index.push(j, j + 1, j + 2, j, j + 2, j + 3);
   }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
+  g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('ao', new BufferAttribute(new Float32Array(ao), 1)); g.setIndex(index); return g;
+}
+
+/**
+ * A thicket seen from afar, to the same measure as a mound: three crowns of different heights grown together, each of `sides` faces with `sprays`, standing out of its top, and dark where they
+ * meet. A single dome turns into a ball there, however ragged its edge.
+ */
+export function crown(random: () => number, sides: number, sprays: number): BufferGeometry {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], ao: number[] = [], index: number[] = [], out = new Vector3(), up = new Vector3(), side = new Vector3();
+  const heads = [[0.06, 0.06, 0.28, 0.55], [-0.22, 0.08, 0.23, 0.43], [0.10, -0.22, 0.22, 0.35]], n = sides + 1, broad = 1 + 0.16 / sprays;
+  heads.forEach(([x, z, r, tall], h) => {
+    // A wall, a shoulder and a tip.
+    const first = pos.length / 3, turn = h * 1.9;
+    for (let k = 0; k < 2; k++) for (let i = 0; i <= sides; i++) {
+      const a = turn + ((i % sides) / sides) * 6.2832, l = r * (k ? 0.74 : 1.08) * (0.86 + 0.28 * Math.abs(Math.sin((i % sides) * 2.3 + h + k))), y = k ? tall * 0.66 : -0.1; out.set(Math.cos(a) * 0.9 + x * 1.4, k ? 0.75 : 0.3, Math.sin(a) * 0.9 + z * 1.4).normalize();
+      pos.push(x + Math.cos(a) * l, y, z + Math.sin(a) * l); nor.push(out.x, out.y, out.z); uv.push(0.51 + 0.48 * Math.abs(((i / sides + h * 0.37) % 1) * 2 - 1), 0.012 + (k ? 0.33 : 0)); ao.push(k ? 0.62 : 0.14);
+      if (i < sides) { if (k) { index.push(first + n + i, first + n * 2, first + n + 1 + i); continue; } const j = first + i, u = j + n; index.push(j, u, j + 1, j + 1, u, u + 1); }
+    }
+    pos.push(x, tall, z); nor.push(x * 0.5, 1, z * 0.5); uv.push(0.75, 0.47); ao.push(0.86);
+    // One spray on top, and others round the shoulder, leaning out.
+    for (let c = 0; c < sprays; c++) {
+      const a = turn + c * 2.1 + random() * 0.8, lean = c ? 0.75 : 0.15, s = r * (1.5 + random() * 0.4), j = pos.length / 3; out.set(Math.cos(a) * lean, 1, Math.sin(a) * lean).normalize(); up.copy(out); side.set(-Math.sin(a), 0, Math.cos(a));
+      const px = x + Math.cos(a) * r * lean * 0.55, pz = z + Math.sin(a) * r * lean * 0.55, py = tall * (c ? 0.42 : 0.62), cell = c % 2;
+      for (let k = 0; k < 4; k++) { const u = k === 1 || k === 2 ? 1 : 0, v = k > 1 ? 1 : 0, w = (u - 0.5) * s, t = v * s * 0.62; pos.push(px + side.x * w + up.x * t, py + up.y * t, pz + side.z * w + up.z * t); nor.push(out.x * 0.7 + side.x * (u - 0.5) * 0.6, 0.75, out.z * 0.7 + side.z * (u - 0.5) * 0.6); uv.push((cell + 0.006 + u * 0.988) / 2, 0.5 + (0.006 + v * 0.988) / 2); ao.push(v ? 0.95 : 0.5); }
+      index.push(j, j + 1, j + 2, j, j + 2, j + 3);
+    }
+  });
+  // Fewer sprays make a narrower bush, and it has to stand as broad as the shape before it.
+  for (let i = 0; i < pos.length; i += 3) { pos[i] *= broad; pos[i + 2] *= broad; }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
   g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('ao', new BufferAttribute(new Float32Array(ao), 1)); g.setIndex(index); return g;
 }
