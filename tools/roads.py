@@ -31,13 +31,13 @@ FRAMES = {
     'ladera': LADERA, 'ladera-executive': LADERA, 'lafortune': LAFORTUNE, 'lafortune-par3': LAFORTUNE, 'little-miami': (26916, (728330, 4334840)), 'lofoten-links': (25833, mapped('lofoten-links')), 'los-altos': ALTOS, 'los-altos-short': ALTOS,
     'macdonald': (26914, mapped('macdonald')), 'oakmont': (26917, (599600, 4487200)), 'old-macdonald': (26910, (387200, 4784500)), 'paako-ridge': (26913, (379200, 3896500)), 'pacific-dunes': (26910, (386900, 4784000)),
     'pebble-beach': (26910, (594600, 4047200), (math.cos(TURN), math.sin(TURN))), 'pinehurst-2': (26917, (639950, 3895350)), 'prairie-dunes': (26914, (601000, 4216800)), 'puerto-del-sol': (26913, (353100, 3881100)),
-    'sandia': (26913, (357600, 3897280)), 'sheep-ranch': (26910, mapped('sheep-ranch')), 'shinnecock': (26918, (715600, 4530400)), 'south-lakes': (26915, (230650, 3991200)), 'southern-hills': (26915, (234450, 3996050)),
+    'royal-county-down': (29902, (338600, 332500)), 'sandia': (26913, (357600, 3897280)), 'sheep-ranch': (26910, mapped('sheep-ranch')), 'shinnecock': (26918, (715600, 4530400)), 'south-lakes': (26915, (230650, 3991200)), 'southern-hills': (26915, (234450, 3996050)),
     'st-andrews': (27700, (350459, 717041), (-1312, 1899)), 'st-andrews-balgove': (27700, (349300, 717650)), 'st-andrews-castle': (27700, mapped('st-andrews-castle')), 'st-andrews-craigtoun': (27700, (347900, 714500)),
     'st-andrews-eden': (27700, (349575, 717800)), 'st-andrews-jubilee': (27700, (350150, 717350)), 'st-andrews-new': (27700, (350000, 717300)), 'st-andrews-strathtyrum': (27700, (349500, 717750), (-1, 0)),
     'sunningdale-old': (27700, mapped('sunningdale-old')), 'tapatio-springs': (32614, mapped('tapatio-springs')), 'tex-consolver': (26914, mapped('tex-consolver')), 'tpc-sawgrass': (26917, (462230, 3340715)),
     'tpc-scottsdale': (26912, (415060, 3722640)), 'unm-championship': (26913, (351000, 3878250)), 'unm-north': (26913, (352300, 3885000)), 'westman-islands': (3057, (434500, 327200)),
 }
-LEFT = ('st-andrews', 'sunningdale', 'cape-kidnappers', 'kawana')  # people drive on the left
+LEFT = ('st-andrews', 'sunningdale', 'cape-kidnappers', 'kawana', 'royal-county-down')  # people drive on the left
 # Speed in metres a second where no limit is mapped, and seconds between vehicles in one lane.
 KINDS = dict(motorway=(29, 6), trunk=(24, 8), primary=(20, 9), secondary=(18, 11), tertiary=(15.6, 18), unclassified=(11, 40), residential=(11, 45), living_street=(5, 80), service=(4.5, 60))
 MOST = 4  # roads a course

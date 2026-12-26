@@ -4,7 +4,7 @@ import { COURSES } from './helpers';
 
 describe('walking-only courses', () => {
   it('are the ones that are walked in real life', () => {
-    const walked = ['augusta', 'balloon-fiesta-park', 'bandon-dunes', 'bandon-preserve', 'bandon-trails', 'bethpage-black', 'kawana-fuji', 'old-macdonald', 'pacific-dunes', 'sheep-ranch', 'shortys', 'st-andrews-balgove', 'st-andrews-castle', 'st-andrews-eden', 'st-andrews-jubilee', 'st-andrews-new', 'st-andrews-strathtyrum', 'st-andrews', 'sunningdale-old'];
+    const walked = ['augusta', 'balloon-fiesta-park', 'bandon-dunes', 'bandon-preserve', 'bandon-trails', 'bethpage-black', 'kawana-fuji', 'old-macdonald', 'pacific-dunes', 'royal-county-down', 'sheep-ranch', 'shortys', 'st-andrews-balgove', 'st-andrews-castle', 'st-andrews-eden', 'st-andrews-jubilee', 'st-andrews-new', 'st-andrews-strathtyrum', 'st-andrews', 'sunningdale-old'];
     expect(COURSES.filter(walkingOnly)).toEqual(walked.filter((id) => COURSES.includes(id))); for (const id of walked) expect(caddieLook(id).name).toBeTruthy();
   });
   it('knows where in a round there is food', () => {

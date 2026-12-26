@@ -93,7 +93,7 @@ export class Gorse {
  * A mound a metre across and 0.6 high: a body of `round` by `rows` faces, then `cards` sprays of about `size` over it. Everything is lit
  * as one rounded mass, and darkens toward the ground.
  */
-function mound(random: () => number, round: number, rows: number, cards: number, size: number, bloom: number): BufferGeometry {
+export function mound(random: () => number, round: number, rows: number, cards: number, size: number, bloom: number): BufferGeometry {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], ao: number[] = [], index: number[] = [], out = new Vector3(), up = new Vector3(), side = new Vector3();
   const lump = Array.from({ length: (rows + 1) * round }, () => 0.84 + random() * 0.3), at = (i: number, k: number) => {
     const e = (k / rows) * Math.PI * 0.5, a = (i / round) * 6.2832, l = k === rows ? 1 : lump[k * round + (i % round)]; return [Math.cos(a) * Math.cos(e) * 0.42 * l, Math.sin(e) * 0.47 * l - (k ? 0 : 0.12), Math.sin(a) * Math.cos(e) * 0.42 * l] as const;

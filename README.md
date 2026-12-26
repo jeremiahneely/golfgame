@@ -36,6 +36,8 @@ The title screen stays short: Continue when there is something to continue, Play
 
 ## Courses
 
+To add one, follow [docs/adding-a-course.md](docs/adding-a-course.md); friends send theirs as pull requests, as [CONTRIBUTING.md](CONTRIBUTING.md) says, and [docs/reviewing-a-course.md](docs/reviewing-a-course.md) is for whoever checks them. `node tools/course-check.mjs <id>` lists what a course still lacks.
+
 Each course is a small Python file in `tools/courses`, described in `tools/courses/README.md`. `tools/fetch_course.py <id>` reads it, downloads the survey data and writes its ground, its data and the card the course picker finds. `src/courses/<id>.ts` can add landmarks. `COURSE=<id> npx vitest run every-course` tests one course alone. What has to be true of any course is in `test/every-course.ts`, its scorecard goes in `test/cards.ts`, and what is true of that course only goes in `test/courses/<id>.ts`.
 
 ## Weather, pins and course conditions
@@ -111,7 +113,7 @@ Public roads beside and through a course carry traffic, and nothing keeps a golf
 
 ## Walking-only courses
 
-Augusta National, the Old Course, Bethpage Black, Bandon Dunes and the pitch and putt at Balloon Fiesta Park are walked. `src/course/walking.ts` names them; add a course id there, with the caddie's clothes, to make it walking only. On these there is no cart and no drinks cart. A caddie (`src/game/looper.ts`) follows with the clubs and carries whatever is bought at the clubhouse or a turn window. Before the first tee, and again at each tee beside a place to buy, a reminder says how far the next one is. It can be dismissed, or turned off in Settings.
+Augusta National, the Old Course, Royal County Down, Bethpage Black, Bandon Dunes and the pitch and putt at Balloon Fiesta Park are walked. `src/course/walking.ts` names them; add a course id there, with the caddie's clothes, to make it walking only. On these there is no cart and no drinks cart. A caddie (`src/game/looper.ts`) follows with the clubs and carries whatever is bought at the clubhouse or a turn window. Before the first tee, and again at each tee beside a place to buy, a reminder says how far the next one is. It can be dismissed, or turned off in Settings.
 
 ## Other golfers
 Two to four at a time, other people play the course ahead of you and behind you, and some practise on the range and the putting green. They are in `src/people`, and `Other golfers` in the settings turns them off.
@@ -160,7 +162,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
-| Championship, four rounds | Augusta National, the Old Course, Shinnecock Hills, Oakmont, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
+| Championship, four rounds | Augusta National, the Old Course, Royal County Down, Shinnecock Hills, Oakmont, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso, South Lakes | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
@@ -495,6 +497,14 @@ The four city courses use surveyed terrain, aerial-checked outlines, official ca
 - [MacDonald Golf Course](tools/courses/macdonald.md)
 - [Tex Consolver](tools/courses/tex-consolver.md)
 
+### Royal County Down
+
+The Championship Links at Newcastle, Northern Ireland, below the Mountains of Mourne: eighteen holes, the range, a putting green and a chipping green. `tools/courses/royal-county-down.md` has the sources and every guess.
+
+- **Planting:** gorse, heather, marram and fescue are told apart in a colour and infrared photograph of 2021. The heather is drawn by `src/courses/royal-county-down.ts` from `src/courses/planting/royal-county-down.json`.
+- **Look:** `look.moor` gives the horizon green fields, dark woods, heather moor and screes. The game's own haze stays off it (`userData.painted`).
+- **Landmarks:** the clubhouse, the starter's hut, the flags on the terrace, the Slieve Donard hotel and the striped posts that show the line of the blind drives.
+
 ## Credits
 
-Elevation and lidar: USGS 3DEP; for St Andrews, © Crown copyright Scottish Government and Fugro (2021), Open Government Licence v3.0. Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Swing: MultiSenseGolf, Harvard Dataverse, doi:10.7910/DVN/LCCLLW (CC0). Sky, leaves, stone, sand and dry grass: Poly Haven (CC0). Audio: the project owner’s filmed club strikes plus recorded Foley and field recordings from Freesound (CC0 and CC BY), OpenRCT2 (CC BY 4.0), TDC FOOTSTEPS (CC0), public-domain U.S. wildlife audio, and other credited sources. Full attribution and adaptation notes: [audio recording sources and licenses](public/assets/sounds-CREDITS.txt). The earlier synthesized Wyzowl kit sounds are no longer used. Ball collectors: recordings by Gammelsmurfen778, qubodup, pickanothername, soundofsong, FartMuffin and Sadiquecat (all CC0; links in `tools/recordings/collector/SOURCES.md`). Cart crashes: golf bag by Aaron Port (Cornwallis89), and recordings by Pól, qubodup, egomassive, F3ather, unfa, loganzsound, craigsmith, Wigglesworth, Rvgerxini and rubberduck (all CC0; sources in `public/assets/sounds-CREDITS.txt`). Club strikes: recorded by the game's owner. Robin: National Park Service. Red-winged blackbird: U.S. Fish and Wildlife Service (both public domain). Font: Archivo (OFL).
+Elevation and lidar: USGS 3DEP; for St Andrews, © Crown copyright Scottish Government and Fugro (2021), Open Government Licence v3.0; for Royal County Down, NI 3D Coastal Survey 2021 (DAERA) and OSNI lidar 2010, © Crown copyright and database right, Open Government Licence v3.0. Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Swing: MultiSenseGolf, Harvard Dataverse, doi:10.7910/DVN/LCCLLW (CC0). Sky, leaves, stone, sand and dry grass: Poly Haven (CC0). Audio: the project owner’s filmed club strikes plus recorded Foley and field recordings from Freesound (CC0 and CC BY), OpenRCT2 (CC BY 4.0), TDC FOOTSTEPS (CC0), public-domain U.S. wildlife audio, and other credited sources. Full attribution and adaptation notes: [audio recording sources and licenses](public/assets/sounds-CREDITS.txt). The earlier synthesized Wyzowl kit sounds are no longer used. Ball collectors: recordings by Gammelsmurfen778, qubodup, pickanothername, soundofsong, FartMuffin and Sadiquecat (all CC0; links in `tools/recordings/collector/SOURCES.md`). Cart crashes: golf bag by Aaron Port (Cornwallis89), and recordings by Pól, qubodup, egomassive, F3ather, unfa, loganzsound, craigsmith, Wigglesworth, Rvgerxini and rubberduck (all CC0; sources in `public/assets/sounds-CREDITS.txt`). Club strikes: recorded by the game's owner. Robin: National Park Service. Red-winged blackbird: U.S. Fish and Wildlife Service (both public domain). Font: Archivo (OFL).

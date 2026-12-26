@@ -138,6 +138,8 @@ export interface Look {
   stars?: number;
   /** True on heathland, where purple-brown heather grows in drifts through the rough. */
   heather?: boolean;
+  /** True on the coast of County Down: green fields, white houses, and heather moor on the mountains above. */
+  moor?: boolean;
   /** Wooded country with gorse beside its holes, where the survey found shrubs. */
   gorse?: boolean;
   /** True where the exposed rock is black volcanic basalt. */

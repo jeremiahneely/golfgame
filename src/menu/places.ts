@@ -20,7 +20,7 @@ const WORLD: Record<string, Record<string, readonly Named[]>> = {
     East: [['Cincinnati', 39.13, -84.36], ['Augusta', 33.5, -82.02], ['Pinehurst', 35.19, -79.47], ['Ponte Vedra', 30.2, -81.39], ['Pittsburgh', 40.53, -79.83], ['Long Island', 40.75, -73.45], ['The Hamptons', 40.9, -72.44]],
   },
   Europe: {
-    Scotland: [['St Andrews', 56.34, -2.81, 30]], England: [['Sunningdale', 51.38, -0.64, 40]], Iceland: [['Westman Islands', 63.44, -20.3]],
+    Scotland: [['St Andrews', 56.34, -2.81, 30]], England: [['Sunningdale', 51.38, -0.64, 40]], 'Northern Ireland': [['Newcastle', 54.22, -5.88]], Iceland: [['Westman Islands', 63.44, -20.3]],
     Norway: [['Lofoten', 68.34, 14.14, 100]], Switzerland: [['Crans-Montana', 46.3, 7.46]],
   },
   'Asia Pacific': { Japan: [['Izu', 34.95, 139.14]], 'New Zealand': [['Hawke’s Bay', -39.65, 177.04]] },

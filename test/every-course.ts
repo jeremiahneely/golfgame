@@ -32,7 +32,7 @@ import { COURSES, STEP, conditions, held, loadCourse, onFoot, play, sceneAt, ste
 const FACTS = import.meta.glob<{ default: Facts }>('./courses/*.ts', { eager: true });
 const MENU = json as unknown as MenuData;
 /** Courses that let a ball run on as links turf does. */
-const LINKS = ['st-andrews', 'st-andrews-new', 'st-andrews-jubilee', 'st-andrews-eden', 'st-andrews-strathtyrum', 'st-andrews-balgove', 'st-andrews-castle', 'bandon-dunes', 'pacific-dunes', 'bandon-trails', 'old-macdonald', 'sheep-ranch', 'bandon-preserve', 'shortys', 'cape-kidnappers', 'lofoten-links', 'westman-islands'];
+const LINKS = ['st-andrews', 'st-andrews-new', 'st-andrews-jubilee', 'st-andrews-eden', 'st-andrews-strathtyrum', 'st-andrews-balgove', 'st-andrews-castle', 'bandon-dunes', 'pacific-dunes', 'bandon-trails', 'old-macdonald', 'sheep-ranch', 'bandon-preserve', 'shortys', 'cape-kidnappers', 'lofoten-links', 'westman-islands', 'royal-county-down'];
 /** The parts of a practice ground the real course has, where that is not all of them. */
 const GROUNDS: Record<string, string[]> = { 'unm-north': ['putting'], 'kawana-fuji': ['putting'], 'arthur-b-sim': ['putting', 'chipping'] };
 /** Real ranges that are this short, in yards. */

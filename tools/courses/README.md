@@ -1,4 +1,6 @@
-# Adding a course
+# Course files: the reference
+
+New here? Start with [docs/adding-a-course.md](../../docs/adding-a-course.md), which has the whole way from finding data to the pull request. This page explains every key, and is for searching.
 
 1. Write `tools/courses/<id>.py` with a `COURSE` dictionary, including its practice ground, and a `HOLES` list. `dam9.py` is the smallest complete example.
 2. Run `python tools/fetch_course.py <id>`. Downloads are kept in `/tmp/course-cache/<id>`; delete a file there to fetch it again.

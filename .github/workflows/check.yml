@@ -1,0 +1,38 @@
+# Checks every pull request. It runs a stranger's code, so it may read this repository and nothing else: no secrets, no publishing.
+name: Check
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # The summary is made by main's own copy of the tool, not by the one in the pull request.
+      - name: What it changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if git show "$BASE:tools/course-check.mjs" > "$RUNNER_TEMP/course-check.mjs" 2>/dev/null; then
+            node "$RUNNER_TEMP/course-check.mjs" --review "$BASE" HEAD > "$RUNNER_TEMP/changes.txt"
+          else echo 'No summary: main does not have the tool yet.' > "$RUNNER_TEMP/changes.txt"; fi
+          cat "$RUNNER_TEMP/changes.txt"
+          { echo '````text'; head -c 60000 "$RUNNER_TEMP/changes.txt"; echo; echo '````'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Types and build
+        run: npm run build
+      - name: The whole suite
+        run: npm test
