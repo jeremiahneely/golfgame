@@ -44,8 +44,11 @@ class Joinery {
 /** The inside of a clubhouse: a scene of its own, drawn instead of the course while the player is in it. */
 export class Room {
   readonly scene = new Scene();
-  /** What the windows look out on. */
-  private readonly outside = new WebGLRenderTarget(1024, 512, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthTexture: new DepthTexture(1024, 512, FloatType) });
+  /**
+   * What the windows look out on. With WebGPU a shader is built for one number of samples, so this takes the same four as the film does. With any
+   * other number every shader of the course is built again, all at once, and a phone gives up.
+   */
+  private readonly outside = new WebGLRenderTarget(1024, 512, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthTexture: new DepthTexture(1024, 512, FloatType), samples: engine.gpu ? 4 : 0 });
   /** True once every picture is in. */
   ready = false;
   private readonly light = new DirectionalLight(0xfff0d8, 5.5);
