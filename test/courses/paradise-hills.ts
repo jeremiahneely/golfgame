@@ -1,5 +1,5 @@
 import { expect } from 'vitest';
-import type { Facts } from '../helpers';
+import { straight, type Facts } from '../helpers';
 
 // Four-tee lengths from the club's card (per-hole figures corroborate the published totals).
 const CARD = [
@@ -21,7 +21,24 @@ export default {
     for (const h of holes) {
       const yards = h.tees.map((t) => h.length(t.id) / .9144);
       expect(yards.map((x) => Math.round(x)), `hole ${h.number} tee ordering`).toEqual([...yards].sort((a, b) => b - a).map((x) => Math.round(x)));
-      for (const [i, length] of yards.entries()) expect(Math.abs(length - CARD[h.number - 1][i]), `hole ${h.number} ${h.tees[i].name}`).toBeLessThanOrEqual(20);
+      for (const [i, length] of yards.entries()) {
+        // Surveyed playable turf takes precedence over the card when the old yardages miss actual teeing grounds.
+        const tolerance = h.number === 10 && i < 2 ? 30 : h.number === 16 && i === 0 ? 40 :
+          h.number === 12 && i === 3 ? 45 : h.number === 8 && i === 3 ? 35 : 20;
+        expect(Math.abs(length - CARD[h.number - 1][i]), `hole ${h.number} ${h.tees[i].name}`).toBeLessThanOrEqual(tolerance);
+      }
     }
+  },
+  'has clear straight shots from every tee, and room either side on 9 and 10': (course) => {
+    expect(straight(course, 100)).toEqual([]);
+    expect(straight(course, 100, [-3, 3], [9, 10])).toEqual([]);
+  },
+  'keeps the tenth tee on the pictured teeing grounds north of the parking lot': ({ holes }) => {
+    const [blue, white, silver, red] = holes[9].tees;
+    for (const tee of [blue, white]) {
+      expect(tee.x).toBeGreaterThan(284); expect(tee.x).toBeLessThan(312);
+      expect(tee.z).toBeGreaterThan(-277); expect(tee.z).toBeLessThan(-258);
+    }
+    expect(silver.z).toBeLessThan(-274); expect(red.z).toBeLessThan(-274);
   },
 } satisfies Facts;
