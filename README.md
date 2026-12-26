@@ -449,7 +449,7 @@ Two 18-hole courses in LaFortune Park, Tulsa, sharing one clubhouse, range and s
 ### Paradise Hills
 
 * Measured: USGS MRCOG 2018 one-metre bare-earth lidar and point cloud; the numbered routing, greens, fairway edges, bunkers, mapped tee pads, paths and buildings from OpenStreetMap. May 2024 USDA NAIP imagery traces watered ground, the filled pond and the xeric practice range and target areas.
-* From the club's four-tee scorecard: par 72, Blue 7,040, White 6,580, Silver 5,885 and Red 5,310 yards. Missing tee markers are inferred from flat clear grass and the card, not surveyed markers. Red Lawrence's Westside routing and the Sandia skyline are preserved.
+* From the club's four-tee scorecard: par 72, Blue 7,040, White 6,580, Silver 5,885 and Red 5,310 yards. Tee markers are located by visible teeing grounds before yardage; some photographed placements are shorter than the printed card. They are not surveyed markers. Red Lawrence's Westside routing and the Sandia skyline are preserved.
 * Inferred: range flags and short-game practice green outlines, clubhouse facade and doors, tee pad shapes absent from the map, species, green speed, sand and flag colours, menus and tournament name. Sources and reproducibility in the [course notes](tools/courses/paradise-hills.md).
 
 ### Ladera and Ladera Executive
