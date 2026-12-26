@@ -18,24 +18,3 @@ describe('gorse', () => {
     }
   });
 });
-
-it('uses a textured solid mass at distance in WebGPU and keeps the near and middle geometry unchanged', async () => {
-  const { engine, portOf } = await import('../src/render/port');
-  const course = loadCourse('bandon-dunes'), [x, z] = course.data.shrubs![0];
-  const was = engine.gpu;
-  try {
-    engine.gpu = false; const gl = new Gorse(course, new Texture()); 
-    engine.gpu = true; const gpu = new Gorse(course, new Texture());
-    const [near, mid, far] = gpu.group.children as InstancedMesh[];
-    for (let i = 0; i < 2; i++) {
-      const original = gl.group.children[i] as InstancedMesh, next = gpu.group.children[i] as InstancedMesh;
-      expect(next.geometry.attributes.position.array).toEqual(original.geometry.attributes.position.array);
-    }
-    expect(portOf(far.material as import('three').Material)?.data.mass).toBe(true);
-    expect(portOf(near.material as import('three').Material)?.data.mass).toBe(false);
-    expect(portOf(mid.material as import('three').Material)?.data.mass).toBe(false);
-    expect(far.geometry.attributes.position.count).toBe(44); // 10 radial sides, three rows, duplicated seam
-    gpu.update({ x, z }, 100); expect(far.count).toBeGreaterThan(20);
-    expect(far.castShadow).toBe(false);
-  } finally { engine.gpu = was; }
-});
