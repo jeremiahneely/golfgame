@@ -12,6 +12,9 @@ const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.max(lo, M
 export class StancePicture {
   readonly element = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   private now: Setup = { face: 0, ball: 0, hands: 0 };
+  /** A left-hander's stance is the same picture in a mirror. */
+  set left(v: boolean) { this.mirrored = v; this.element.style.transform = v ? 'scaleX(-1)' : ''; }
+  private mirrored = false;
   constructor(private readonly change: (c: Partial<Setup>) => void) {
     const e = this.element; e.setAttribute('viewBox', '0 0 124 168'); e.setAttribute('class', 'stance'); e.setAttribute('aria-hidden', 'true');
     e.innerHTML = `<path class="line" d="M${LINE} 164V10M${LINE - 5} 16L${LINE} 8L${LINE + 5} 16"/>
@@ -20,11 +23,11 @@ export class StancePicture {
       <circle class="ball" r="6.500" cx="${LINE}" data-p="ball"/><circle class="hands" r="7" cx="${GRIP}" data-p="hands"/>`;
     let drag: { x: number; y: number; from: Setup; what: 'hands' | 'ball' | 'face' | null; hands: boolean } | null = null;
     e.addEventListener('pointerdown', (p) => {
-      e.setPointerCapture(p.pointerId); p.preventDefault(); const r = e.getBoundingClientRect(), hands = ((p.clientX - r.left) / r.width) * 124 < (GRIP + LINE) / 2 - 2;
+      e.setPointerCapture(p.pointerId); p.preventDefault(); const r = e.getBoundingClientRect(), across = ((p.clientX - r.left) / r.width) * 124, hands = (this.mirrored ? 124 - across : across) < (GRIP + LINE) / 2 - 2;
       drag = { x: p.clientX, y: p.clientY, from: { ...this.now }, what: hands ? 'hands' : null, hands };
     });
     e.addEventListener('pointermove', (p) => {
-      if (!drag) return; const k = 124 / e.getBoundingClientRect().width, dx = (p.clientX - drag.x) * k, dy = (p.clientY - drag.y) * k, f = drag.from;
+      if (!drag) return; const k = 124 / e.getBoundingClientRect().width, dx = (p.clientX - drag.x) * k * (this.mirrored ? -1 : 1), dy = (p.clientY - drag.y) * k, f = drag.from;
       // The first few pixels say whether the ball is being moved or the face turned.
       if (!drag.what) { if (Math.hypot(dx, dy) < 5) return; drag.what = Math.abs(dx) > Math.abs(dy) ? 'face' : 'ball'; }
       const next = drag.what === 'face' ? { face: Math.round(clamp(f.face + dx * 0.8, SETUP_RANGE.face)) } : drag.what === 'ball' ? { ball: half(clamp(f.ball - dy / INCH, SETUP_RANGE.ball)) } : { hands: half(clamp(f.hands - dy / INCH, SETUP_RANGE.hands)) };

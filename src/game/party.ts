@@ -11,7 +11,8 @@ import { carry } from '../net/voice';
 import { standing, type Blow, type Member, type Move, type View } from '../net/protocol';
 import { FALL, JOG, WALK, type Act, type Stroke } from '../people/acts';
 import { Person, type Group } from '../people/field';
-import { CREW_COLOURS, REGULARS } from '../people/look';
+import { CREW_COLOURS, rowOf } from '../people/look';
+import { playerBy } from '../physics/player';
 import type { Others } from '../people/others';
 import { CLUBS } from '../physics/shot';
 import { YARD } from '../physics/types';
@@ -63,10 +64,11 @@ export class Party {
   sync(v: View): void {
     for (const m of v.members) {
       if (m.seat === this.link.you) continue; let mate = this.mates.get(m.seat);
-      if (mate && mate.name !== m.name) { this.drop(mate); mate = undefined; }
+      // Seen as whoever they have chosen to play.
+      const row = rowOf(playerBy(m.golfer).id); if (mate && (mate.name !== m.name || mate.person.who !== row)) { this.drop(mate); mate = undefined; }
       if (!mate) {
         const cart = this.barn.twin(CREW_COLOURS[m.seat]), dark = new Mesh(SHEET, this.shadow); dark.renderOrder = -1; dark.layers.set(1); dark.visible = cart.group.visible = false; this.view.join(cart.group); this.view.scene.add(cart.group, dark);
-        this.mates.set(m.seat, { seat: m.seat, name: m.name, person: new Person(REGULARS + m.seat, this.group, m.name), track: new Track(), shown: null, cart, shade: dark, struck: '', rammed: 0, ran: 0, ball: false, deaths: m.deaths ?? 0, spite: 0 });
+        this.mates.set(m.seat, { seat: m.seat, name: m.name, person: new Person(row, this.group, m.name), track: new Track(), shown: null, cart, shade: dark, struck: '', rammed: 0, ran: 0, ball: false, deaths: m.deaths ?? 0, spite: 0 });
       } else { if ((m.deaths ?? 0) > mate.deaths) this.onDeath(m.name); mate.deaths = m.deaths ?? 0; }
       // Whoever has just arrived has seen nothing yet.
       if (m.here && !this.here.has(m.seat)) this.force = true;

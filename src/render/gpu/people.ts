@@ -1,4 +1,4 @@
-import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Color, type IUniform, type MeshStandardMaterial, type Texture, type Vector2, type Vector3 } from 'three';
+import { DataTexture, FloatType, NearestFilter, RGBAFormat, type IUniform, type MeshStandardMaterial, type Texture, type Vector2, type Vector3 } from 'three';
 import { NodeMaterial, PhysicalLightingModel } from 'three/webgpu';
 import { FALL, RISE } from '../../people/acts';
 import { PART } from '../../people/figure';
@@ -6,7 +6,7 @@ import { DOWN } from '../gallery';
 import { live } from './material';
 import { makers } from './ports';
 import {
-  type Node, Discard, Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cross, dFdx, dFdy, diffuseColor, dot, float, frontFacing, fwidth, length, materialColor, materialNormal, max, mix, normalGeometry,
+  type Node, Discard, Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cross, dFdx, dFdy, diffuseColor, dot, float, frontFacing, fwidth, length, materialColor, materialNormal, max, min, mix, normalGeometry,
   normalLocal, normalView, normalViewGeometry, normalize, oneMinus, positionGeometry, positionLocal, positionView, reference, referenceAttribute, reflect, sign, smoothstep, texture, textureLevel, uniform, uv, varying, vec2, vec3, vec4, wgslFn,
 } from './tsl';
 
@@ -267,26 +267,64 @@ fn kitCap(c0: vec3f, p: vec3f, front: bool) -> vec3f {
 };
 const PLAIN_BAND: Node = wgslFn(/* wgsl */`fn kitBand(c: vec3f, v: f32) -> vec3f { return c * (1.0 + vec3f(1.6, 4.2, 2.1) * seamStripe(v - 0.456, 0.013)); }`, [SEAM]);
 /** The other golfers' clothes: OTHERS in actors/wardrobe.ts. */
+const BLOOMS: Node = wgslFn(/* wgsl */`
+fn blooms(p: vec2f, ground: vec3f, petal: vec3f, leaf: vec3f, wide: f32) -> vec3f {
+  var c = ground; let soft = max(0.012, wide * 14.0);
+  for (var layer = 0; layer < 2; layer++) {
+    var q = p * select(12.5, 17.0, layer == 0) + f32(layer) * vec2f(0.37, 0.61); let row = floor(q.y); q.x += 0.5 * (row - 2.0 * floor(row / 2.0));
+    let id = floor(q); let f = fract(q) - 0.5; let h = fract(sin(dot(id, vec2f(12.9898, 78.233))) * 43758.5453); let a = atan2(f.y, f.x) + h * 6.283; let r = length(f);
+    if (layer == 0) { c = mix(c, leaf, 1.0 - smoothstep(-soft, soft, r - 0.42 * pow(abs(cos(a * 1.5)), 0.6))); }
+    else if (h > 0.25) { c = mix(c, petal * (0.75 + 0.5 * r / 0.36), 1.0 - smoothstep(-soft, soft, r - 0.36 * (0.72 + 0.28 * abs(cos(a * 2.5))))); c = mix(c, vec3f(0.75, 0.5, 0.06), 1.0 - smoothstep(-soft, soft, r - 0.075)); }
+  }
+  return c;
+}`);
+/** `how` is the pattern, bare arms, the mark on the chest and whether the sleeve has a hem. */
 const THEIR_SHIRT: Node = wgslFn(/* wgsl */`
-fn theirShirt(c: vec3f, p: vec3f, dye0: vec3f, trim: vec3f, sleeves: vec3f, cut: f32, bare: f32) -> vec3f {
+fn theirShirt(c0: vec3f, p: vec3f, dye0: vec3f, trim: vec3f, sleeves: vec3f, accent: vec3f, how: vec4f, folds: f32) -> vec3f {
+  let cut = how.x; let bare = how.y; var c = c0;
+  // Everything that asks how fast it changes from pixel to pixel is worked out first, outside the branches.
+  let fineX = fwidth(p.x); let fineY = fwidth(p.y); let ribs = hoopBands(p.y * 150.0, 0.25); let gather = hoopBands(abs(p.x) * 160.0, 0.25); let paneX = hoopBands(p.x * 19.0, 0.035) + hoopBands(p.y * 19.0, 0.035); let paneY = hoopBands(p.x * 19.0 + 0.5, 0.03) + hoopBands(p.y * 19.0 + 0.5, 0.03);
+  let slant = p.y + 0.62 * p.x - 1.3; let slantLine = seamStripe(slant + 0.022, 0.0055); let lie = abs(p.x) - 0.082 - 0.05 * smoothstep(1.3, 1.5, p.y); let strapWide = seamStripe(lie, 0.0145); let strapIn = seamStripe(lie, 0.0115); let clip = seamStripe(p.y - 1.088, 0.01);
+  let pocketTop = seamStripe(p.y - 1.215, 0.0016); let pocketSide = seamStripe(abs(p.x) - 0.075 - 0.45 * max(0.0, 1.215 - p.y), 0.0016); let cord = seamStripe(abs(p.x) - 0.026 - 0.05 * (1.52 - p.y), 0.0028); let mark = monogram((p.xy - vec2f(0.094, 1.438)) * 0.8) * step(0.103, p.z);
   let arm = abs(p.x); let hem = dot(vec2f(arm, -p.y) - vec2f(0.215, -1.492), vec2f(0.65, 0.76)); let sleeve = smoothstep(0.231, 0.257, arm);
   let wide = hoopBands(p.y * 9.0, 0.2); let thin = hoopBands(p.y * 60.0, 0.17); var dye = dye0;
   if (cut >= 0.5) {
     if (cut < 1.5) { dye = mix(dye, trim, wide); } else if (cut < 2.5) { dye = mix(dye, trim, thin); } else if (cut < 3.5) { dye = mix(dye, trim, smoothstep(1.4, 1.404, p.y - 0.13 * arm)); }
-    else { let q = p.xy * vec2f(9.0, 6.0); let d = abs(fract(q.x) - 0.5) + abs(fract(q.y) - 0.5); dye = mix(dye, trim, smoothstep(0.5, 0.48, d) * (1.0 - sleeve) * step(0.0, p.z) * 0.85); }
+    else if (cut < 4.5) { let q = p.xy * vec2f(9.0, 6.0); let d = abs(fract(q.x) - 0.5) + abs(fract(q.y) - 0.5); dye = mix(dye, trim, smoothstep(0.5, 0.48, d) * (1.0 - sleeve) * step(0.0, p.z) * 0.85); }
+    else if (cut < 5.5) { dye = blooms(vec2f(p.x + 0.7 * p.z * sign(p.x), p.y), dye, trim, accent, fineY); }
+    else if (cut < 6.5) { let k = abs(sin(arm * 95.0 + 1.1 * sin(p.y * 120.0))); dye *= mix(1.0, 0.72 + 0.4 * k, 1.0 - smoothstep(0.004, 0.012, fineX)) * (1.0 - 0.25 * ribs * step(p.y, 1.1)); }
+    else if (cut < 7.5) { dye = mix(dye, trim, smoothstep(-0.0008, 0.0008, slant)); dye = mix(dye, accent, slantLine); }
+    else if (cut < 8.5) {
+      let front = step(0.03, p.z); let pocket = max(pocketTop * step(arm, 0.075), pocketSide * step(p.y, 1.215) * step(1.1, p.y)); dye *= 1.0 - 0.45 * pocket * front - 0.22 * gather * step(p.y, 1.095) * (1.0 - sleeve);
+      dye = mix(dye, trim, front * cord * step(1.36 + 0.02 * step(0.0, p.x), p.y) * step(p.y, 1.53));
+    }
+    else if (cut < 9.5) { let strap = strapWide * (1.0 - sleeve); dye = mix(dye, accent * (0.72 + 0.28 * strapIn), strap); dye = mix(dye, vec3f(0.55, 0.42, 0.16), strap * clip); }
+    else { dye = mix(mix(dye, trim, min(1.0, paneX)), accent, min(1.0, paneY) * 0.8); }
   }
+  // The game's mark, and the fine rib of a good polo.
+  let rib = 0.5 + 0.5 * cos(p.y * 418.88); dye *= 1.0 + 0.16 * how.z * rib * rib * (1.0 - smoothstep(0.002, 0.009, fineY)); dye = mix(dye, trim, how.z * mark);
+  // A knitted top has no buttons.
+  if ((cut > 5.5 && cut < 6.5) || (cut > 7.5 && cut < 8.5)) { c = mix(c, vec3f(0.86) * folds, (1.0 - smoothstep(0.024, 0.036, arm)) * step(1.36, p.y) * step(0.0, p.z)); }
   let cuff = smoothstep(0.162, 0.166, hem) * sleeve;
-  dye = mix(dye, trim, sleeve * seamStripe(hem - 0.158, 0.004));
+  dye = mix(dye, trim, sleeve * seamStripe(hem - 0.158, 0.004) * how.w);
   dye = mix(dye, sleeves, cuff);
   return mix(c, vec3f(1.0), cuff * bare) * dye;
-}`, [HOOPS, SEAM]);
+}`, [HOOPS, SEAM, MONOGRAM, BLOOMS]);
+/** A trucker's hat has netting behind, and a cap worn backward shows the forehead above its strap. `kind` is 1 for the one and -1 for the other. */
+const THEIR_CAP: Node = wgslFn(/* wgsl */`
+fn theirCap(c0: vec3f, p: vec3f, trim: vec3f, crest: f32, kind: f32) -> vec3f {
+  let bill = step(0.115, p.z) * (1.0 - step(1.767, p.y)); let net = vec2f(atan2(p.x, p.z - 0.056) * 34.0, p.y * 330.0); let far = 1.0 - smoothstep(0.3, 0.9, fwidth(net.y)); let mark = monogram((p.xy - vec2f(0.0, 1.787)) * 0.54) * step(0.136, p.z); let mesh = max(0.0, kind);
+  var c = mix(c0, trim * (1.0 - 0.6 * far * (1.0 - smoothstep(0.12, 0.34, length(fract(net) - 0.5)))), mesh * (1.0 - smoothstep(0.093, 0.0945, p.z)) * step(1.752, p.y));
+  c = mix(c, trim, mesh * bill); c = mix(c, trim, crest * mark); return c * (1.0 - 0.18 * bill);
+}`, [SEAM, MONOGRAM]);
 const THEIR_TROUSERS: Node = wgslFn(/* wgsl */`
-fn theirTrousers(c0: vec3f, p: vec3f, dye: vec3f, trim: vec3f, plaid: f32) -> vec3f {
+fn theirTrousers(c0: vec3f, p: vec3f, dye: vec3f, trim: vec3f, accent: vec3f, plaid: f32, cut: f32, belted: f32) -> vec3f {
   let q = vec2f(atan2(p.z - 0.02, abs(p.x) - 0.1) * 0.09, p.y) * 14.0;
   let warp = hoopBands(q.x, 0.2) + hoopBands(q.y, 0.2); let line = hoopBands(q.x + 0.5, 0.03) + hoopBands(q.y + 0.5, 0.03);
   var c = c0; if (plaid > 0.5) { c = mix(mix(c, c * dye * 1.3, warp * 0.5), trim, min(1.0, line) * 0.7); }
+  let piping = seamStripe(p.z - 0.022, 0.006) * step(0.1, abs(p.x)) * step(p.y, 1.02); if (cut > 6.5 && cut < 7.5) { c = mix(c, accent, piping); }
   let y = p.y - 1.049; let belt = seamStripe(y, 0.018); let buckle = seamStripe(y, 0.016) * seamStripe(p.x, 0.026) * step(0.11, p.z);
-  return mix(c, mix(vec3f(0.05, 0.03, 0.02), vec3f(0.43, 0.49, 0.51), buckle), belt);
+  return mix(c, mix(vec3f(0.05, 0.03, 0.02), vec3f(0.43, 0.49, 0.51), buckle), belt * belted);
 }`, [HOOPS, SEAM]);
 
 const LEATHER: Record<'shoe' | 'glove', Node> = {
@@ -322,7 +360,7 @@ fn faceShape(position: vec3f, under: f32, woman: f32) -> vec3f {
   return t;
 }`);
 const FACE_PAINT: Node = wgslFn(/* wgsl */`
-fn facePaint(c0: vec3f, face: vec3f, beard: f32, woman: f32, stubble: vec3f, own: vec3f) -> vec3f {
+fn facePaint(c0: vec3f, face: vec3f, beard: f32, woman: f32, shaven: f32, age: f32, stubble: vec3f, own: vec3f) -> vec3f {
   // Millimetres. Jaw, chin and upper lip, clear of the mouth.
   var c = c0; let f = face * 1000.0; let a = abs(f.x); let top = 1664.0 + 0.62 * max(0.0, a - 22.0);
   let jaw = smoothstep(top + 9.0, top - 5.0, f.y) * smoothstep(1600.0, 1624.0, f.y) * smoothstep(40.0, 70.0, f.z);
@@ -331,10 +369,15 @@ fn facePaint(c0: vec3f, face: vec3f, beard: f32, woman: f32, stubble: vec3f, own
   let grain = 0.72 + 0.28 * fract(sin(dot(floor(f.xy * 3.0), vec2f(12.9898, 78.233))) * 43758.5453);
   c = mix(c, stubble, clamp(max(jaw, lip) * (1.0 - mouth), 0.0, 1.0) * beard * grain);
   // Clear skin where the picture has a shadow of a beard, and a little colour on the lips and cheeks.
-  c = mix(c, own * vec3f(0.6, 0.32, 0.215), woman * max(jaw, lip) * (1.0 - mouth) * 0.85);
+  c = mix(c, own * vec3f(0.6, 0.32, 0.215), shaven * max(jaw, lip) * (1.0 - mouth) * 0.85);
   c = mix(c, own * vec3f(0.5, 0.115, 0.115), woman * mouth * 0.7 * step(120.0, f.z));
   let k = (a - 42.0) / 15.0; let j = (f.y - 1700.0) / 13.0;
-  return c * mix(vec3f(1.0), vec3f(1.1, 0.93, 0.93), woman * exp(-k * k - j * j));
+  c *= mix(vec3f(1.0), vec3f(1.1, 0.93, 0.93), woman * exp(-k * k - j * j));
+  // Age: across the forehead, from the nose to the corners of the mouth, beside the eyes and beneath them.
+  let bend = f.y + 2.0 * sin(f.x * 0.11); let b1 = (bend - 1772.0) / 1.1; let b2 = (bend - 1780.0) / 1.1; let b3 = (bend - 1788.0) / 1.1; let brow = (exp(-b1 * b1) + 0.9 * exp(-b2 * b2) + 0.6 * exp(-b3 * b3)) * (1.0 - smoothstep(24.0, 40.0, a));
+  let e = (a - 19.0 - 0.36 * (1700.0 - f.y)) / 1.7; let fold = exp(-e * e) * smoothstep(1662.0, 1674.0, f.y) * (1.0 - smoothstep(1694.0, 1704.0, f.y));
+  let g = (abs(f.y - 1737.0) - 0.35 * (a - 50.0)) / 0.9; let crow = exp(-g * g) * smoothstep(50.0, 55.0, a) * (1.0 - smoothstep(60.0, 68.0, a)); let h = (f.y - 1726.0 - 0.012 * (a - 32.0) * (a - 32.0)) / 1.6; let bag = exp(-h * h) * smoothstep(17.0, 24.0, a) * (1.0 - smoothstep(42.0, 50.0, a));
+  return c * (vec3f(1.0) - age * step(90.0, f.z + 30.0 * step(50.0, a)) * min(0.6, brow * 0.3 + fold * 0.42 + crow * 0.3 + bag * 0.32) * vec3f(0.8, 1.0, 1.0));
 }`);
 
 /** Skin: a warm wrap where the light runs out, no shine inside folds, and a little warm scatter in light from the ground. */
@@ -403,15 +446,15 @@ makers({
   glove: (_, __, { like }) => leather(like, 'glove'),
   cloth: (_, data, { like }) => {
     const d = data as unknown as { kind: Kind; panel: Kind | 'work'; weave: number; knit: Texture; own?: Look }, m = like() as Made;
-    const rest = varying(positionGeometry, 'vRest'), woven = varying(uv(), 'vCloth'), u = d.own, v = (name: string, type: string): Node => live(u![name] as IUniform, type);
+    const u = d.own, rest = varying(u ? attribute('rest', 'vec3') : positionGeometry, 'vRest'), woven = varying(uv(), 'vCloth'), v = (name: string, type: string): Node => live(u![name] as IUniform, type);
     if (u) reshape(m, (p) => SHAPED({ p0: p, b: live(u.uBuild as IUniform, 'vec2') }));
     // Worked out once, for the colour and the slope alike.
     const folds: Node = d.kind === 'shirt' ? SHIRT_FOLDS({ p: rest }).toVar('folds') : d.kind === 'trousers' ? TROUSER_FOLDS({ p: rest }).toVar('folds') : float(0);
     let c: Node = materialColor.rgb; if (d.kind !== 'plain') c = c.mul(SHADE[d.kind]({ p: rest, folds: d.kind === 'shirt' ? folds.w : folds }));
     if (u) {
-      if (d.kind === 'shirt') c = THEIR_SHIRT({ c, p: rest, dye0: v('uDye', 'color'), trim: v('uTrim', 'color'), sleeves: v('uArm', 'color'), cut: v('uCut', 'float'), bare: v('uBare', 'float') });
-      else if (d.kind === 'trousers') c = THEIR_TROUSERS({ c0: c, p: rest, dye: v('uDye', 'color'), trim: v('uTrim', 'color'), plaid: v('uPlaid', 'float') });
-      else if (d.kind === 'cap') c = c.mul(oneMinus(rest.z.greaterThanEqual(0.115).and(rest.y.lessThan(1.767)).toFloat().mul(0.18)));
+      if (d.kind === 'shirt') c = THEIR_SHIRT({ c0: c, p: rest, dye0: v('uDye', 'color'), trim: v('uTrim', 'color'), sleeves: v('uArm', 'color'), accent: v('uAccent', 'color'), how: vec4(v('uCut', 'float'), v('uBare', 'float'), v('uCrest', 'float'), v('uHem', 'float')), folds: SHADE.shirt({ p: rest, folds: folds.w }) });
+      else if (d.kind === 'trousers') c = THEIR_TROUSERS({ c0: c, p: rest, dye: v('uDye', 'color'), trim: v('uTrim', 'color'), accent: v('uAccent', 'color'), plaid: v('uPlaid', 'float'), cut: v('uCut', 'float'), belted: v('uBelt', 'float') });
+      else if (d.kind === 'cap') { const kind = v('uMesh', 'float'), plain = THEIR_CAP({ c0: c, p: rest, trim: v('uTrim', 'color'), crest: v('uCrest', 'float'), kind }); c = Fn(() => { Discard(kind.lessThan(-0.5).and(rest.z.lessThan(0)).and(rest.y.greaterThan(1.757)).and(length(vec2(rest.x.div(0.036), rest.y.sub(1.757).div(0.034))).lessThan(1))); return plain; })(); }
     } else if (d.panel === 'plain') c = PLAIN_BAND({ c, v: woven.y });
     else if (d.panel === 'cap') c = PANELS.cap({ c0: c, p: rest, front: frontFacing });
     else if (d.panel === 'trousers') c = PANELS.trousers({ c0: c, p: rest });
@@ -425,13 +468,13 @@ makers({
       if (d.kind !== 'plain') {
         const across = (f: Node): Node => {
           if (d.kind !== 'shirt') return f(HEIGHT[d.kind as 'trousers' | 'cap']({ p: rest, folds }));
-          // Bare skin has no folds.
-          let deep: Node = float(0.0085); if (u) { const arm = abs(rest.x), hem = dot(vec2(arm, rest.y.negate()).sub(vec2(0.215, -1.492)), vec2(0.65, 0.76)); deep = deep.mul(oneMinus(smoothstep(0.162, 0.166, hem).mul(smoothstep(0.231, 0.257, arm)).mul(v('uBare', 'float')))); }
-          return dot(folds.xyz, f(rest)).mul(deep);
+          return dot(folds.xyz, f(rest)).mul(0.0085);
         };
         const px = dFdx(positionView), py = dFdy(positionView), rx = cross(py, n), ry = cross(n, px), area = dot(px, rx);
         const slope = sign(area).mul(rx.mul(across(dFdx)).add(ry.mul(across(dFdy))));
         n.assign(normalize(n.mul(abs(area)).sub(slope)));
+        // Bare skin has no weave and no folds.
+        if (u && d.kind === 'shirt') { const arm = abs(rest.x), hem = dot(vec2(arm, rest.y.negate()).sub(vec2(0.215, -1.492)), vec2(0.65, 0.76)); n.assign(normalize(mix(n, normalView, smoothstep(0.162, 0.166, hem).mul(smoothstep(0.231, 0.257, arm)).mul(v('uBare', 'float'))))); }
       }
       return n;
     })();
@@ -439,8 +482,9 @@ makers({
   },
   // The irises move inside their sockets, and hold a small sky reflection even when the brim cuts off the sun.
   eyes: (_, data, { like }) => {
-    const { map, gaze } = data as unknown as { map: Texture; gaze: Vector2 }, m = like() as Made; m.map = null;
-    m.colorNode = materialColor.mul(texture(map, uv().sub(uniform(gaze))));
+    const { map, gaze, iris } = data as unknown as { map: Texture; gaze: Vector2; iris: IUniform }, m = like() as Made; m.map = null;
+    const at = uv().sub(uniform(gaze)), white = materialColor.mul(texture(map, at)), tint = live(iris, 'color'), out = min(length(at.sub(vec2(0.7055, 0.7035))), length(at.sub(vec2(0.2935, 0.2975))));
+    m.colorNode = vec4(mix(white.rgb, tint.mul(dot(white.rgb, vec3(0.3, 0.59, 0.11))).mul(26), oneMinus(smoothstep(0.106, 0.119, out)).mul(tint.r.add(tint.g).add(tint.b).greaterThan(0.001).toFloat())), 1);
     const ray = reflect(normalize(positionView), normalView);
     m.emissiveNode = vec3(0.23, 0.26, 0.31).mul(smoothstep(0.989, 0.999, dot(ray, normalize(vec3(-0.33, 0.03, 1)))));
     return m;
@@ -448,13 +492,13 @@ makers({
   // Both sides of each hair card share an outward normal.
   hair: (_, __, { like }) => { const m = like() as Made; m.normalNode = normalViewGeometry; return m; },
   skin: (from, data, { like }) => {
-    const d = data as unknown as { beard?: number; stubble?: Color; under?: number; woman?: number }, m = like() as Made;
+    const marks = (data as unknown as { marks?: Record<string, IUniform> }).marks, m = like() as Made;
     m.setupLightingModel = () => new SkinLight();
-    if (d.beard !== undefined) {
-      // Values, not numbers written into the shader, or every new face would need a shader of its own.
-      const woman = uniform(d.woman!);
-      reshape(m, (p) => FACE_SHAPE({ position: p, under: uniform(d.under!), woman }));
-      m.colorNode = vec4(FACE_PAINT({ c0: materialColor.rgb, face: varying(positionGeometry, 'vFace'), beard: uniform(d.beard), woman, stubble: uniform(d.stubble!), own: reference('color', 'color', from as MeshStandardMaterial) }), 1);
+    if (marks) {
+      // Values that are read again for every picture, so that a new face needs no shader of its own.
+      const v = (name: string, type = 'float'): Node => live(marks[name], type);
+      reshape(m, (p) => FACE_SHAPE({ position: p, under: v('uUnder'), woman: v('uShape') }));
+      m.colorNode = vec4(FACE_PAINT({ c0: materialColor.rgb, face: varying(attribute('rest', 'vec3'), 'vFace'), beard: v('uBeard'), woman: v('uWoman'), shaven: v('uShaven'), age: v('uAge'), stubble: v('uStubble', 'color'), own: reference('color', 'color', from as MeshStandardMaterial) }), 1);
     }
     return m;
   },

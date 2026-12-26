@@ -209,7 +209,8 @@ header h1 { margin: 0; font: var(--wide); font-size: clamp(24px, 2.7vw, 40px); f
 .screen .small { font-size: 14px; color: var(--dim); }
 .foot { margin-top: auto; padding-top: 18px; }
 /* The way on stays in reach while a long page scrolls beneath it. */
-#menu:is([data-screen=setup], [data-screen=friends], [data-screen=golfer]) .foot { position: sticky; bottom: calc(max(18px, env(safe-area-inset-bottom)) * -1); z-index: 1; margin-inline: calc(var(--side) * -1); margin-bottom: calc(max(18px, env(safe-area-inset-bottom)) * -1); padding: 26px var(--side) max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(9, 16, 13, .94) 45%); }
+#menu:is([data-screen=setup], [data-screen=friends], [data-screen=golfer]) .foot { position: sticky; bottom: calc(max(18px, env(safe-area-inset-bottom)) * -1); z-index: 1; margin-inline: calc(var(--side) * -1); margin-bottom: calc(max(18px, env(safe-area-inset-bottom)) * -1); padding: 26px var(--side) max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(9, 16, 13, .94) 45%); pointer-events: none; } .foot > * { pointer-events: auto; }
+[data-screen=golfer] .screen { scroll-padding-bottom: 100px; }
 .foot .buttons { justify-content: end; grid-auto-columns: minmax(200px, auto); }
 .foot button { min-height: 58px; padding: 6px 26px; font-size: 18px; font-weight: 750; font-stretch: var(--narrow); }
 .buttons small { display: block; font-size: 14px; font-weight: 500; font-stretch: 100%; opacity: .85; }
@@ -271,19 +272,24 @@ header h1 { margin: 0; font: var(--wide); font-size: clamp(24px, 2.7vw, 40px); f
 .seg { grid-auto-columns: minmax(0, 1fr); }
 .sheet { display: grid; gap: 16px; }
 .sheet .coursemap { height: min(46vh, 520px); }
-.golfers { display: grid; gap: 4px; margin-left: calc(var(--side) * -1); }
-.golfers button { min-height: 58px; padding: 0 20px 0 var(--side); text-align: left; font: var(--wide); font-size: 22px; font-stretch: var(--narrow); font-weight: 700; background: none; border-radius: 0 var(--r) var(--r) 0; }
-.golfers button[aria-pressed=true] { background: var(--go); color: var(--go-ink); }
-.split > .about { display: grid; gap: 16px; } .split > .about h2 { font-size: clamp(28px, 2.9vw, 46px); }
+/* All the golfers, the one chosen, and what they can do. */
+.choosing { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 1fr); gap: clamp(24px, 3.4vw, 64px); align-items: start; }
+.faces { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.faces button { position: relative; display: block; padding: 0 0 7px; min-height: 0; overflow: hidden; background: rgba(244, 243, 236, .1); }
+.faces img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; margin-bottom: 6px; }
+.faces b { display: block; padding: 0 2px; font-size: 15px; font-weight: 700; font-stretch: var(--narrow); white-space: nowrap; } .faces span { position: absolute; top: 3px; right: 6px; font-size: 13px; font-weight: 700; font-stretch: var(--narrow); font-variant-numeric: tabular-nums; color: var(--ink); text-shadow: 0 1px 4px rgba(8, 15, 12, .8); }
+.faces button[aria-pressed=true] { background: var(--go); color: var(--go-ink); box-shadow: 0 0 0 3px var(--go); }
+.portrait { display: block; height: min(100vh - 240px, 600px); width: auto; aspect-ratio: 4 / 5; object-fit: cover; border-radius: var(--r); background: rgba(244, 243, 236, .08); }
+.choosing .about { display: grid; gap: 22px; } .named { display: grid; gap: 8px; } .named h2 { font-size: clamp(28px, 2.9vw, 46px); line-height: 1; } .named p:first-of-type { color: var(--ink); font-weight: 650; } .bars { display: grid; gap: 12px; }
+/* The golfer being played, on the pages that lead to a round. */
+.playing { display: grid; grid-template-columns: 56px auto minmax(0, 1fr) 24px; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0 12px 0 0; text-align: left; overflow: hidden; }
+.playing img { width: 56px; height: 56px; object-fit: cover; } .playing b { font-size: 18px; font-weight: 750; font-stretch: var(--narrow); white-space: nowrap; } .playing span { font-size: 14px; opacity: .8; white-space: nowrap; }
+.playing svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; opacity: .7; }
 .bar { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 14px; }
 .track { height: 8px; border-radius: 2px; background: rgba(244, 243, 236, .18); overflow: hidden; } .track i, .progress i { display: block; height: 100%; background: var(--ink); transform-origin: 0 50%; transition: transform .35s ease-out; }
 
 @media (min-width: 1100px) and (min-height: 600px) {
   .form .seg button { min-height: 50px; font-size: 15px; }
-  /* The golfer stands between the list and the numbers. */
-  #menu[data-screen=golfer] .backdrop::after { background: linear-gradient(90deg, rgba(8, 15, 12, .92) 8%, rgba(8, 15, 12, .55) 28%, transparent 44%, transparent 52%, rgba(8, 15, 12, .7) 68%, rgba(8, 15, 12, .94) 84%); }
-  [data-screen=golfer] .backdrop img { transform: scale(1.12) translateX(-5.3%); }
-  [data-screen=golfer] .split { grid-template-columns: 27% 27%; justify-content: space-between; } [data-screen=golfer] .foot { background: none !important; }
 }
 
 /* Records */
@@ -315,12 +321,11 @@ select { font: inherit; font-size: 16px; font-weight: 650; color: var(--ink); ba
 @media (prefers-reduced-motion: no-preference) {
   .backdrop img { animation: fade .8s ease-out; } @keyframes fade { from { opacity: 0; } }
   [data-screen=home] .backdrop img { animation: fade .8s ease-out, drift 14s ease-out forwards; transform-origin: 70% 55%; } @keyframes drift { from { scale: 1.06; } to { scale: 1; } }
-  nav button, .golfers button { transition: background-color .12s; }
+  nav button, .faces button { transition: background-color .12s; }
 }
 @media (hover: hover) {
-  .golfers button:hover { background: rgba(244, 243, 236, .14); } .golfers button[aria-pressed=true]:hover { background: var(--go); } .tile:hover img { opacity: 1; }
+  .faces button:hover { background: rgba(244, 243, 236, .2); } .faces button[aria-pressed=true]:hover { background: var(--go); } .tile:hover img { opacity: 1; }
 }
-@media (max-width: 1100px) { .six .seg { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .many .seg { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); }
 
 /* Playing with friends: the room before a round, and everybody else during one. `--shirt` is a friend's colour. */
@@ -351,7 +356,10 @@ input:not([type=range]) { font: inherit; font-size: 20px; font-weight: 650; colo
   .tile { aspect-ratio: 16 / 10; } .tile span { font-size: 14px; padding: 18px 9px 7px; }
   .foot .buttons { grid-auto-columns: minmax(0, 1fr); } .foot button { padding: 6px 12px; }
   .split { grid-template-columns: minmax(0, 1fr); } .sheet .coursemap { height: 260px; }
-  .golfers { margin-left: 0; grid-template-columns: 1fr 1fr; gap: 8px; } .golfers button { font-size: 16px; min-height: 52px; padding: 0 12px; border-radius: var(--r); background: rgba(244, 243, 236, .12); }
+  .choosing { grid-template-columns: 116px minmax(0, 1fr); gap: 16px 14px; flex: none; } .choosing .portrait { width: 116px; height: auto; } .choosing .about { display: contents; } .named { gap: 6px; } .named h2 { font-size: 27px; } .named p { font-size: 15px; line-height: 1.35; }
+  .choosing .portrait, .named { order: -2; } .choosing .stats, .bars { order: -1; } .choosing .stats { display: grid; gap: 8px; align-content: space-between; } .choosing .stats b { font-size: 20px; } .choosing .stats span { font-size: 13px; }
+  .bars { gap: 6px; align-content: space-between; } .bars .bar { grid-template-columns: 74px 1fr; gap: 8px; font-size: 14px; }
+  .faces { grid-column: 1 / -1; gap: 7px; } .faces b { font-size: 14px; } .faces button { padding-bottom: 4px; } .faces img { margin-bottom: 3px; }
   .course-record { grid-template-columns: minmax(0, 1fr); gap: 12px; } .course-record img { aspect-ratio: 16 / 6; object-fit: cover; }
 }
 @media (max-width: 360px) { header:has(.tabs) { gap: 8px; } header .tabs button { font-size: 14px; font-stretch: var(--narrow); } }
@@ -365,7 +373,7 @@ input:not([type=range]) { font: inherit; font-size: 20px; font-weight: 650; colo
   header { margin-bottom: 10px; } .back { width: 44px; min-height: 44px; }
   .course { margin-bottom: 10px; } .course .about { gap: 4px; } .course .about h2 { font-size: 30px; } .course .about p:not(.place) { display: none; } .stats b { font-size: 19px; }
   .strip { grid-auto-columns: minmax(118px, 1fr); } .tile { aspect-ratio: auto; height: 60px; } .tile span { padding: 14px 8px 6px; font-size: 14px; } .foot { padding-top: 10px; } .foot button { min-height: 46px; font-size: 16px; }
-  .lower h2 { font-size: 40px; } .lower .tip { min-height: 0; } .golfers button { min-height: 44px; font-size: 17px; } .split > .about { gap: 10px; }
+  .lower h2 { font-size: 40px; } .lower .tip { min-height: 0; } .choosing { grid-template-columns: minmax(0, 1.25fr) 128px minmax(0, 1fr); gap: 18px; } .choosing .portrait { height: 160px; width: 128px; } .choosing .about { gap: 10px; } .named { gap: 4px; } .named h2 { font-size: 24px; } .named p { font-size: 14px; line-height: 1.3; } .bars { gap: 4px; } .bars .bar { font-size: 13px; } .faces { gap: 6px; } .faces b { font-size: 13px; line-height: 1.3; } .faces button { padding-bottom: 5px; } .faces img { margin-bottom: 4px; }
 }
 .scorecard.mini tr:nth-child(2) { font-size: inherit; color: inherit; }
 

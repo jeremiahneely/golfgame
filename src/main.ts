@@ -1,5 +1,8 @@
 import { Cart } from './actors/cart';
 import { Golfer } from './actors/golfer';
+import { loadOptions } from './game/options';
+import { GOLFER_LOOKS } from './people/golfers';
+import { playerBy } from './physics/player';
 import { BACKENDS } from './game/graphicsMenu';
 import type { Backend } from './render/view';
 import { Course } from './course/course';
@@ -62,6 +65,8 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   // Building shaders is most of the wait with WebGPU, and next to none of it with WebGL. The bar is shared out to match.
   stage('course built'); progress(share); await paint();
   const golfer: Golfer = new Golfer(assets.golfer, { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), cart = new Cart();
+  // Dressed before the shaders are built, so that they are built for what is worn.
+  golfer.become(GOLFER_LOOKS[playerBy(loadOptions().player).id]);
   for (const c of CLUBS) golfer.setup(c.id, c.loft);
   const collectors = new Collectors(course, assets.golfer, golfer, view.debris); view.scene.add(collectors.group);
   const others = new Others(course, assets.golfer, golfer); others.quality = levels(graphics, display.auto).effects; others.dress = (g) => view.join(g.group); view.before = (r) => others.draw(r); view.scene.add(others.group, others.gallery.group); others.gallery.dress = (g) => view.join(g); if (others.gallery.visitors.length) others.gallery.set(null, course, eventOf(course.data.id));

@@ -107,13 +107,14 @@ export class Crowd {
 }
 const M = new Matrix4(), P = new Vector3(), Q = new Quaternion(), S = new Vector3(), UP = new Vector3(0, 1, 0);
 
-/** A row of colours for each look. The fourth numbers hold everything else that tells them apart. */
+/** A row of colours for each look. The fourth numbers hold everything else that tells them apart.
+ * Hats and shirts that only a golfer seen up close has become the nearest thing the crowd can wear. */
 export function palette(cast: readonly Look[]): DataTexture {
-  const d = new Float32Array(cast.length * 8 * 4), hats = ['cap', 'bucket', 'straw', 'none'];
+  const d = new Float32Array(cast.length * 8 * 4), hats = ['cap', 'bucket', 'straw', 'none'], plainer: Record<number, number> = { 5: 4, 7: 3 };
   cast.forEach((l, y) => {
     const put = (x: number, c: Color, a: number) => d.set([c.r, c.g, c.b, a], (y * 8 + x) * 4), hair = new Color(l.hair).multiplyScalar(0.4);
-    put(0, flesh(l).multiplyScalar(0.85), l.beard); put(1, new Color(l.shirt), l.pattern); put(2, new Color(l.trim), l.belly); put(3, new Color(l.trousers), l.woman ? 1 : 0);
-    put(4, new Color(l.shoes).multiplyScalar(0.8), l.glasses ? 1 : 0); put(5, hair, l.plaid ? 1 : 0); put(6, new Color(l.hat === 'straw' ? 0xdcc48c : l.hatColour), hats.indexOf(l.hat)); put(7, bareArm(l), l.sleeve === null ? 1 : 0);
+    put(0, flesh(l).multiplyScalar(0.85), l.beard); put(1, new Color(l.shirt), l.pattern > 4 ? plainer[l.pattern] ?? 0 : l.pattern); put(2, new Color(l.trim), l.belly); put(3, new Color(l.trousers), l.woman ? 1 : 0);
+    put(4, new Color(l.shoes).multiplyScalar(0.8), l.glasses ? 1 : 0); put(5, hair, l.plaid ? 1 : 0); put(6, new Color(l.hat === 'straw' ? 0xdcc48c : l.hatColour), Math.max(0, hats.indexOf(l.hat))); put(7, bareArm(l), l.sleeve === null ? 1 : 0);
   });
   const t = new DataTexture(d, 8, cast.length, RGBAFormat, FloatType); t.minFilter = t.magFilter = NearestFilter; t.needsUpdate = true; return t;
 }

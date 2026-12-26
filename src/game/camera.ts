@@ -51,14 +51,14 @@ export class CameraRig {
   }
 
   /** Behind the ball, a little closer for a `short` shot, and right of the target line, so the golfer stands to the left of it and never covers it. */
-  address(ball: { x: number; y: number; z: number }, aim: number, distance: number, putting: boolean, short = false): void {
+  address(ball: { x: number; y: number; z: number }, aim: number, distance: number, putting: boolean, short = false, left = false): void {
     const h = (aim * Math.PI) / 180, fx = Math.sin(h), fz = -Math.cos(h);
-    const tall = this.camera.aspect < 1, over = putting ? 0.7 : tall ? 0.5 : 0.6, usual = (putting ? 3.1 : short ? 3.5 : 4.7) + (tall ? 0.7 : 0), back = this.room(ball, fx, fz, usual, over);
+    const tall = this.camera.aspect < 1, side = left ? -1 : 1, over = side * (putting ? 0.7 : tall ? 0.5 : 0.6), usual = (putting ? 3.1 : short ? 3.5 : 4.7) + (tall ? 0.7 : 0), back = this.room(ball, fx, fz, usual, over);
     // With its back to a wall the eye goes up instead.
     const up = (putting ? 1.95 : short ? 1.7 : 1.85) + (usual - back) * 0.3;
     const reach = Math.max(6, Math.min(distance, 60));
     // Turning a little to the left keeps the golfer in a narrow picture, and clear of the panel in a wide one.
-    const turn = reach * (tall ? 0.085 : 0.13), tx = ball.x + fx * reach + fz * turn, tz = ball.z + fz * reach - fx * turn;
+    const turn = side * reach * (tall ? 0.085 : 0.13), tx = ball.x + fx * reach + fz * turn, tz = ball.z + fz * reach - fx * turn;
     const x = ball.x - fx * back - fz * over, z = ball.z - fz * back + fx * over;
     let level = this.floor(tx, tz) + (putting ? 0 : 0.6), y = this.floor(x, z) + up;
     if (!putting) {

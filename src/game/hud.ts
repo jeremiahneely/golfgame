@@ -25,6 +25,9 @@ export class Hud {
   private readonly $: Record<string, HTMLElement> = {};
   readonly stick = { x: 0, y: 0 };
   private readonly stance: StancePicture;
+  private left = false;
+  /** Which side of the ball the golfer stands. */
+  hand(left: boolean): void { this.left = left; this.stance.left = left; }
 
   constructor(private readonly on: HudHandlers, pad: SwingPad) {
     this.root.innerHTML = `
@@ -177,7 +180,7 @@ export class Hud {
     if (touch) this.setup(d);
     this.$.sliders.classList.toggle('one', putt);
     this.input('power').value = String(Math.round(d.power * 100)); this.$.powerout.textContent = `${Math.round(d.power * 100)}%`;
-    this.input('shape').value = String(d.shape); this.$.shapeout.textContent = ['Big draw', 'Draw', 'Straight', 'Fade', 'Big fade'][d.shape + 2];
+    this.input('shape').value = String(d.shape); this.$.shapeout.textContent = ['Big draw', 'Draw', 'Straight', 'Fade', 'Big fade'][(this.left ? -d.shape : d.shape) + 2];
     // Equal slider travel for equal change in pace, not distance.
     const [lo, hi] = paceRange;
     this.input('pace').value = String(Math.round(((Math.sqrt(d.pace) - Math.sqrt(lo)) / (Math.sqrt(hi) - Math.sqrt(lo))) * 1000));

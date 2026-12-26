@@ -9,6 +9,7 @@ import { BallSim, type BallEvent } from '../physics/ball';
 import { CLUBS, PUTTER, SETUP_RANGE, judgeLie, riskOf, typeBy, type Execution, type Lie, type Setup } from '../physics/shot';
 import { WORST_BALL, WORST_FRIEND, add, healed, hurt, left, level, nameOf, piled, severity, worsened, type Injury } from '../physics/injury';
 import { playerBy } from '../physics/player';
+import { GOLFER_LOOKS } from '../people/golfers';
 import { BALL_RADIUS, FOOT, YARD, rng, type Conditions, type SurfaceId } from '../physics/types';
 import type { View as WorldView } from '../render/view';
 import type { Sound } from './audio';
@@ -219,7 +220,7 @@ export class Game {
   /** What goes on the leaderboard for a card with every hole filled in. */
   private slipFor(r: Round, scores: readonly number[], id: string, counts = true, name?: string): HTMLElement {
     const c = this.course, holes = holesOf(c.holes, r.part), pars = holes.map((h) => h.par);
-    return finishSlip({ card: { id, name: name ?? this.options.name, course: c.data.id, part: r.part, holes: holes.length, tee: r.tee, weather: r.day.id, pins: r.level, ground: r.ground, golfer: r.player, help: r.help ?? this.options.help, strokes: scores.reduce((a, b) => a + b, 0), par: pars.reduce((a, b) => a + b, 0), spent: this.fare.state.tab, money: houseOf(c.data.id)?.currency ?? '$', at: Date.now() },
+    return finishSlip({ card: { id, name: name ?? this.options.name, course: c.data.id, part: r.part, holes: holes.length, tee: r.tee, weather: r.day.id, pins: r.level, ground: r.ground, golfer: playerBy(r.player).level, help: r.help ?? this.options.help, strokes: scores.reduce((a, b) => a + b, 0), par: pars.reduce((a, b) => a + b, 0), spent: this.fare.state.tab, money: houseOf(c.data.id)?.currency ?? '$', at: Date.now() },
       course: c.data.name, scores, pars, counts, named: (n) => { this.options.name = n; saveOptions(this.options); } });
   }
   /** The same slip for as long as the group's card is on screen, which is redrawn as friends finish. */
@@ -325,7 +326,9 @@ export class Game {
   /** Makes every distance follow from who is playing and what hurts. */
   private feel(): void {
     const r = this.round ?? this.waiting, f = this.fare.state; if (r) { r.hurts = [...this.hurts]; r.carts = this.carts; r.fare = f; }
-    this.caddie.player = affected(hurt(playerBy(this.round?.player ?? this.options.player), this.hurts), f); this.explorer.stagger.sway = this.fare.tipsy; this.hud.mood(feeling(f));
+    const who = playerBy(this.round?.player ?? this.options.player); this.explorer.pace = who.run;
+    if (this.golfer.become(GOLFER_LOOKS[who.id])) this.view.join(this.golfer.group); this.hud.hand(who.left);
+    this.caddie.player = affected(hurt(who, this.hurts), f); this.explorer.stagger.sway = this.fare.tipsy; this.hud.mood(feeling(f));
     const n = this.hurts.length; this.hud.hurt(n ? `${n > 1 ? `${n} injuries` : nameOf(this.hurts[0])}, ${Math.round((1 - left(this.hurts)) * 100)}% shorter` : '');
   }
   private wreckage(v: number, at: Vector3, solid: boolean): void {
@@ -1718,12 +1721,12 @@ export class Game {
         if (this.restAt && this.now > this.restAt) { this.hud.hideToast(); this.restAt = 0; }
         this.growPattern();
         if (this.browse(dt)) { this.settle = 1.1; this.swingClub(dt); break; }
-        this.rig.address(b.pos, this.decision.aim, this.distance, this.putting, !!this.setup);
+        this.rig.address(b.pos, this.decision.aim, this.distance, this.putting, !!this.setup, this.golfer.left);
         this.settle -= dt; this.rig.update(dt, this.settle > 0 ? 3.2 : 9, this.settle > 0 ? 3.8 : 12);
         this.swingClub(dt);
         break;
       case 'strike':
-        this.rig.address(b.pos, this.decision.aim, this.distance, this.putting, !!this.setup); this.rig.update(dt, 9, 12);
+        this.rig.address(b.pos, this.decision.aim, this.distance, this.putting, !!this.setup, this.golfer.left); this.rig.update(dt, 9, 12);
         this.swingClub(dt);
         break;
       case 'flight': {

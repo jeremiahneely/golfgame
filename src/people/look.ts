@@ -1,11 +1,18 @@
 import { rng } from '../physics/types';
+import { GOLFER_LOOKS } from './golfers';
 
-export type Hat = 'cap' | 'bucket' | 'straw' | 'none';
+export type Hat = 'cap' | 'bucket' | 'straw' | 'none' | 'visor' | 'trucker' | 'backward' | 'beanie';
+/** A haircut of its own, for a head that shows it. `ring` is what is left round a bald crown, `set` is short and curled, and `back` is drawn back into a ponytail. */
+export type Cut = 'fade' | 'short' | 'swept' | 'messy' | 'curls' | 'mop' | 'set' | 'ring' | 'back' | 'braids' | 'bob' | 'long' | 'shaved';
+/** What makes a face somebody's own, each from about -1 to 1 with 0 for the shared one. */
+export interface Face { jaw?: number; chin?: number; cheeks?: number; nose?: number; bridge?: number; lips?: number }
 /** What one golfer looks like. Colours are sRGB numbers. */
 export interface Look {
   /** First name, for messages. */
   name: string;
   woman: boolean;
+  /** Plays left-handed. */
+  left?: boolean;
   /** Wears her hair down, not in a ponytail. */
   mane?: boolean;
   /** Has no use for a golf glove. */
@@ -17,12 +24,32 @@ export interface Look {
   skin: number; hair: number; beard: number;
   hat: Hat; hatColour: number; glasses: boolean;
   shirt: number; trim: number;
-  /** 0 plain, 1 wide hoops, 2 fine stripes, 3 a contrast yoke, 4 argyle. */
+  /** 0 plain, 1 wide hoops, 2 fine stripes, 3 a contrast yoke, 4 argyle, 5 a loud print, 6 cable knit, 7 cut on the slant, 8 a hooded top, 9 braces over a plain shirt, 10 a windowpane check. */
   pattern: number;
   /** Forearms: bare, or in sleeves of this colour. */
   sleeve: number | null;
   trousers: number; plaid: boolean;
   shoes: number;
+  // The rest is only for the golfers to choose from, who are seen close up.
+  cut?: Cut; face?: Face; iris?: number;
+  /** How wide in the shoulder and thick in the arm, from 0 to 1. */
+  broad?: number;
+  /** Lines in the face, from 0 to 1. */
+  age?: number;
+  /** How close the shave is, from 0 for the picture's own shadow of a beard to 1. */
+  shaven?: number;
+  /** Length in millimetres of a real beard and of a moustache. */
+  whiskers?: number; moustache?: number;
+  /** Colour of the frames of a pair of clear glasses. */
+  specs?: number;
+  /** A third colour, for prints and piping. */
+  accent?: number;
+  /** The game's mark on the chest and hat. */
+  crest?: boolean;
+  /** Colour of the stones in a watchband, and of earrings. */
+  watch?: number; earrings?: number;
+  /** Radians the hat sits crooked. */
+  tilt?: number;
 }
 
 const SKIN = [0xffffff, 0xf6dfd0, 0xeccfb4, 0xd8b090, 0xb98e6c, 0x9a7254, 0x836047];
@@ -55,6 +82,9 @@ const CREW: readonly Look[] = ([['cap', 0xf3f1e9, 0x2a3140, 1, 0x6a4a33], ['buck
 }));
 /** The man in `heckler.ts`. */
 const DAVE: Look = { name: 'Sleepless Dave', woman: false, bare: true, tall: 1.02, belly: 0, skin: 0xd9a88c, hair: 0x7a6a52, beard: 0.55, hat: 'cap', hatColour: 0x6b7a4a, glasses: false, shirt: 0xb9b39a, trim: 0x8a7f63, pattern: 0, sleeve: null, trousers: 0x5d6470, plaid: false, shoes: 0xd8d2c4 };
-/** The regulars, then the crew from `REGULARS` on, then the heckler. */
-export const CAST: readonly Look[] = [...Array.from({ length: REGULARS }, (_, i) => lookFor(i + 1)), ...CREW, DAVE];
-export const HECKLER = CAST.length - 1;
+const CHOSEN = Object.keys(GOLFER_LOOKS);
+/** The regulars, then the crew from `REGULARS` on, then the heckler, then the golfers to choose from. */
+export const CAST: readonly Look[] = [...Array.from({ length: REGULARS }, (_, i) => lookFor(i + 1)), ...CREW, DAVE, ...Object.values(GOLFER_LOOKS)];
+export const HECKLER = REGULARS + CREW.length;
+/** The row of `CAST` that a golfer from the menu is on. Somebody unknown gets the first of the crew. */
+export const rowOf = (golferId: string): number => { const i = CHOSEN.indexOf(golferId); return i < 0 ? REGULARS : HECKLER + 1 + i; };

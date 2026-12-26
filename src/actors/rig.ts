@@ -26,6 +26,14 @@ export class Pose {
   readonly hands: [HandPose, HandPose] = [hand(), hand()];
 
   copy(p: Pose): this { return this.blend(p, 1); }
+  /** Swaps left for right: the same picture as this pose seen on a body drawn in a mirror. */
+  mirror(): this {
+    this.hip.x *= -1; for (const q of [this.pelvis, this.chest, this.head]) reflect(q);
+    for (const pair of [this.feet, this.hands]) pair.reverse();
+    for (const l of [...this.feet, ...this.hands]) { l.at.x *= -1; reflect(l.turn); }
+    for (const f of this.feet) f.knee.x *= -1; for (const h of this.hands) { h.elbow.x *= -1; h.collar.x *= -1; }
+    return this;
+  }
   /** Rewrites the pose for a group that has moved: `m` carries the old space into the new one. */
   within(m: Matrix4): this {
     const q = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(m));
@@ -48,6 +56,8 @@ export class Pose {
 const foot = (): FootPose => ({ at: new Vector3(), turn: new Quaternion(), toe: 0, knee: new Vector3(0, 0, 1) });
 const hand = (): HandPose => ({ at: new Vector3(), turn: new Quaternion(), elbow: new Vector3(0, 0, -1), curl: 0.3, joined: 0, putt: 0, collar: new Vector3() });
 
+/** A turn as it looks in a mirror that swaps x. */
+export const reflect = (q: Quaternion): Quaternion => q.set(q.x, -q.y, -q.z, q.w);
 export const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 export const about = (axis: Vector3, angle: number): Quaternion => new Quaternion().setFromAxisAngle(axis, angle);
 /** Tilts and turns a trunk: turned about its own long axis first, then bent forward, then to the side (positive leans to +x). */

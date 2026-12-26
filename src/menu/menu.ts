@@ -9,7 +9,7 @@ import { TIMES, choiceAt, isTime, timesAt, weatherHint, weatherName, weathersAt 
 import { GROUNDS, PINS, isGround, isPins, nth, toPar } from '../game/rules';
 import { settingsPages } from '../game/settings';
 import { MIC, voicePanel } from '../game/voicePanel';
-import { PLAYERS, playerBy } from '../physics/player';
+import { PLAYERS, handicap, levelName, playerBy, type Player } from '../physics/player';
 import { Link, REASONS, lastRoom, openRoom, type Why } from '../net/link';
 import { CODE, NAME, SEATS, standing, tidyCode, tidyName, type View } from '../net/protocol';
 import { CREW_COLOURS } from '../people/look';
@@ -20,7 +20,7 @@ import { Globe } from './globe';
 import { atlas, type Place } from './places';
 import json from './menu-data.json';
 import { arrows, box, buttons, el, segment, wordmark, type Choice } from './parts';
-import { Backdrop, thumb } from './pictures';
+import { Backdrop, portrait, thumb } from './pictures';
 
 const DATA = json as unknown as MenuData;
 const { parts: PARTS } = atlas(CARDS.map((c) => ({ id: c.id, place: c.place, at: DATA.courses[c.id].at }))), PLACES = PARTS.flatMap((p) => p.regions.flatMap((r) => r.places));
@@ -54,6 +54,8 @@ export class Menu {
   /** The room of friends the player is in, and what went wrong when there is none. */
   private link: Link | null = null; private trouble = ''; private code = ''; private busy = false;
   private failed = false;
+  /** Where choosing a golfer began, and how far down that page was. */
+  private asked: { from: Screen; at: number } = { from: 'home', at: 0 };
   private tip = Math.floor(Math.random() * TIPS.length);
   /** Shows the courses again when the kind of play changes. */
   private repaint: () => void = () => {};
@@ -75,14 +77,14 @@ export class Menu {
   open(screen: Screen, course?: string): void {
     this.root.hidden = false; this.screen = screen; if (course) { this.card = CARDS.find((c) => c.id === course) ?? this.card; this.place = PLACES.find((p) => p.ids.includes(this.card.id)) ?? null; }
     this.root.dataset.screen = screen === 'courses' && !this.place ? 'globe' : screen;
-    if (screen === 'home') this.backdrop.tour(this.card.id); else if (screen === 'courses' && !this.place) this.backdrop.rest(); else this.backdrop.show(this.card.id, screen === 'courses' || screen === 'setup' || screen === 'friends' ? 'view' : 'golfer');
+    if (screen === 'home') this.backdrop.tour(this.card.id); else if (screen === 'courses' && !this.place) this.backdrop.rest(); else this.backdrop.show(this.card.id, ['courses', 'setup', 'friends', 'golfer'].includes(screen) ? 'view' : 'golfer');
     this.body.replaceChildren(...{ home: () => this.home(), friends: () => this.friends(), courses: () => this.courses(), setup: () => this.setup(), golfer: () => this.golfer(), records: () => this.records(), settings: () => this.settings() }[screen]());
     this.body.scrollTop = 0;
     this.body.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true });
   }
   /** Goes to the globe, to choose where to play. */
   private choose(mode: Menu['mode']): void { this.mode = mode; this.place = null; this.open('courses'); }
-  private back(): void { if (this.root.dataset.screen === 'globe' && this.globe?.out()) return; if (this.screen === 'courses' && this.place) { this.place = null; this.open('courses'); } else if (this.screen !== 'home' && this.screen !== 'loading') { if (this.screen === 'friends' && this.link) this.depart(); this.open(this.screen === 'setup' ? 'courses' : this.screen === 'courses' && this.mode === 'friends' ? 'friends' : 'home'); } }
+  private back(): void { if (this.root.dataset.screen === 'globe' && this.globe?.out()) return; if (this.screen === 'courses' && this.place) { this.place = null; this.open('courses'); } else if (this.screen === 'golfer') { const { from, at } = this.asked; this.open(from); this.body.scrollTop = at; } else if (this.screen !== 'home' && this.screen !== 'loading') { if (this.screen === 'friends' && this.link) this.depart(); this.open(this.screen === 'setup' ? 'courses' : this.screen === 'courses' && this.mode === 'friends' ? 'friends' : 'home'); } }
 
   async play(course: string, start: Start): Promise<void> {
     this.globe?.dispose(); this.globe = null;
@@ -136,7 +138,7 @@ export class Menu {
       ['Play now', () => this.choose('round')],
       ['Multiplayer', () => { this.trouble = ''; const again = !this.link && lastRoom(); this.open('friends'); if (again) void this.enter(again); }]);
     play.querySelector('button')!.dataset.first = '';
-    const more = list('div', ['Golfer', () => this.open('golfer')], ['Records', () => this.open('records')], ['Settings', () => this.open('settings')]); more.className = 'more';
+    const more = list('div', ['Golfer', () => this.who()], ['Records', () => this.open('records')], ['Settings', () => this.open('settings')]); more.className = 'more';
     return [wordmark('h1'), play, more];
   }
 
@@ -150,7 +152,7 @@ export class Menu {
   private async enter(code: string | null): Promise<void> {
     if (this.busy) return; const o = this.shell.options; this.busy = true; this.trouble = ''; this.refresh();
     try {
-      const link = new Link(code ?? await openRoom(), { name: tidyName(o.name), golfer: o.player }); await link.ready(); this.link = link; this.code = link.code; link.onView = (v) => this.heard(v); link.onChange = () => { if (link.over && this.link === link) { this.link = null; if (link.over !== 'left') this.trouble = REASONS[link.over]; } this.refresh(); };
+      const link = new Link(code ?? await openRoom(), { name: tidyName(o.name), golfer: playerBy(o.player).id }); await link.ready(); this.link = link; this.code = link.code; link.onView = (v) => this.heard(v); link.onChange = () => { if (link.over && this.link === link) { this.link = null; if (link.over !== 'left') this.trouble = REASONS[link.over]; } this.refresh(); };
       // Whoever opens a room starts from the course they played last.
       if (link.host && !link.view!.setup) this.propose();
     } catch (e) { this.trouble = REASONS[(e as Error).message as Why] ?? (code ? REASONS.unreachable : 'Rooms could not be reached. Playing with friends works at the game’s own web address.'); }
@@ -183,11 +185,11 @@ export class Menu {
     const at = new URL(location.href); at.search = ''; at.hash = ''; at.searchParams.set('join', link.code); const share = async () => {
       const text = `Play golf with me. Room ${link.code}`; try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Realm Golf+', text, url: at.href }); else { await navigator.clipboard.writeText(at.href); send.textContent = 'Link copied'; } } catch (e) { if ((e as Error).name !== 'AbortError') send.textContent = at.href; }
     }, send = buttons([{ label: 'Send the link', act: () => { void share(); } }]).querySelector('button')!;
-    const golfers = segment('You play as', PLAYERS.map((p) => [p.id, p.name] as const), playerBy(me.golfer).id, (id) => { o.player = id; saveOptions(o); link.me = { name: me.name, golfer: id }; link.send({ k: 'me', name: me.name, golfer: id }); }); golfers.classList.add('six');
+    const golfer = this.playing('You play as', playerBy(me.golfer));
     const what: HTMLElement[] = card && d && s ? [el('h2', card.name), el('p', `${{ all: `${d.holes.length} holes`, front: 'Front nine', back: 'Back nine' }[s.part]}, ${(d.tees.find((t) => t.id === s.tee)?.name ?? s.tee).toLowerCase()} tees. ${((t, w) => `${timesAt(s.course).length ? `${TIMES[t]}, ` : ''}${w === 'forecast' ? 'weather as it comes' : weatherName(w, s.course).toLowerCase()}`)(isTime(s.time) ? s.time : 'morning', choiceAt(s.course, isTime(s.time) ? s.time : 'morning', s.weather))}, ${PINS[isPins(s.pins) ? s.pins : 'fair'].name.toLowerCase()} pins, ${GROUNDS[isGround(s.ground) ? s.ground : 'normal'].name.toLowerCase()} course.`)] : [el('p', card || !s ? `${lead} is choosing a course.` : 'This course is not in your copy of the game. Reload the page.')];
     if (link.host) what.push(buttons([{ label: 'Change course', act: () => this.choose('friends') }])); const alone = v.members.filter((m) => m.here).length < 2;
     const go: HTMLElement = link.host ? buttons([{ label: alone ? 'Tee off alone' : 'Tee off together', go: true, act: () => link.send({ k: 'start' }) }]) : box('waiting', `${lead} says when you tee off.`); if (link.host) { go.querySelector('button')!.disabled = !s; go.querySelector('button')!.dataset.first = ''; }
-    return [this.header('Your room'), box('split friends', box('form', box('invite', box('', el('span', 'Room code'), el('b', link.code)), send), list, voicePanel(link.voice, o, v.members.filter((m) => m.seat !== link.you), false), ...(link.on ? [] : [el('p', 'Reconnecting to the room.', 'trouble')]), ...trouble), box('form', box('way', ...what), golfers)), box('foot', go)];
+    return [this.header('Your room'), box('split friends', box('form', box('invite', box('', el('span', 'Room code'), el('b', link.code)), send), list, voicePanel(link.voice, o, v.members.filter((m) => m.seat !== link.you), false), ...(link.on ? [] : [el('p', 'Reconnecting to the room.', 'trouble')]), ...trouble), box('form', box('way', ...what), golfer)), box('foot', go)];
   }
 
   /** The microphone beside a name in the room. It lights up while they talk. */
@@ -257,14 +259,14 @@ export class Menu {
     const ground = () => pick('ground', 'Conditions', Object.entries(GROUNDS).map(([id, g]) => [id, g.name] as const), () => GROUNDS[o.ground].hint);
     const draw = () => {
       const holes = pick('hole', 'Hole', d.holes.map((h) => [String(h.number), String(h.number)] as const)); holes[0].classList.add('holes');
-      const golfers = pick('player', 'Golfer', PLAYERS.map((p) => [p.id, p.name] as const), () => { const [drive, iron] = d.carries[o.player]; return `${playerBy(o.player).label}. Here a clean drive carries ${drive} yards and a 7 iron ${iron}.`; }); golfers[0].classList.add('six');
+      const me = playerBy(o.player), [drive, iron] = d.carries[me.id], golfer = [this.playing('Golfer', me), el('p', `Here a clean drive carries ${drive} yards and a 7 iron ${iron}.`)];
       if (practice) {
         const areas = segment('Where', d.practice.areas.map((a) => [a.kind, a.name] as const), this.area.kind, (v) => { o.area = v; draw(); }), kind = this.area.kind;
-        form.replaceChildren(...(d.practice.areas.length > 1 ? [areas] : []), ...(kind === 'range' ? [] : pick('drill', kind === 'putting' ? 'Putts' : 'Chips', DRILLS)), ...golfers, ...weather()); tell(); return;
+        form.replaceChildren(...(d.practice.areas.length > 1 ? [areas] : []), ...(kind === 'range' ? [] : pick('drill', kind === 'putting' ? 'Putts' : 'Chips', DRILLS)), ...golfer, ...weather()); tell(); return;
       }
       form.replaceChildren(
         ...(single ? holes : tour ? [] : long ? pick('part', 'Holes', [['all', 'All 18'], ['front', 'Front nine'], ['back', 'Back nine']] satisfies [Part, string][]) : []),
-        ...pick('tee', 'Tees', d.tees.map((t) => [t.id, t.name] as const)).map((r) => { if (d.tees.length > 3) r.classList.add('many'); return r; }), ...(this.mode === 'friends' ? [] : golfers),
+        ...pick('tee', 'Tees', d.tees.map((t) => [t.id, t.name] as const)).map((r) => { if (d.tees.length > 3) r.classList.add('many'); return r; }), ...(this.mode === 'friends' ? [] : golfer),
         ...(single
           ? [...pick('pin', 'Pin', d.pins.map((p) => [p.id, p.name] as const)).map((r) => { r.classList.add('many'); return r; }), ...weather(), ...ground()]
           : tour ? [...(e.rounds > 1 ? pick('format', 'Play', [['final', 'Final round'], ['full', e.rounds === 2 ? 'Both rounds' : 'All four rounds']] satisfies [Format, string][], () => (o.format === 'final' ? 'You start the last day a few strokes behind the leader.' : e.rounds === 4 ? 'Half the field goes home after two rounds. Leave after any hole and come back to it.' : 'Everybody starts level. Leave after any hole and come back to it.')) : []),
@@ -287,19 +289,25 @@ export class Menu {
     return o;
   }
 
+  /** Goes to choose a golfer, and comes back here afterwards. */
+  private who(): void { this.asked = { from: this.screen as Screen, at: this.body.scrollTop }; this.open('golfer'); }
+  /** The golfer being played, as a button that goes to choose another. */
+  private playing(label: string, p: Player): HTMLElement {
+    const b = el('button', '', 'playing'); b.append(portrait(p.id, true), el('b', p.name), el('span', `${handicap(p.hcp)} handicap`)); b.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>');
+    b.setAttribute('aria-label', `${label}: ${p.name}, ${handicap(p.hcp)} handicap. Change`); b.onclick = () => this.who(); return box('row', el('span', label), b);
+  }
   private golfer(): Node[] {
-    const o = this.shell.options, list = box('golfers'), about = box('about');
-    const pick = (id: string) => {
-      o.player = id; saveOptions(o); const p = playerBy(id), g = DATA.golfers[id];
-      list.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
-      // Bars compare the golfers with each other: full is the best of the six.
-      const bar = (label: string, v: number) => { const i = el('i'), row = box('bar', el('span', label), box('track', i)); i.style.transform = `scaleX(${Math.max(0.06, Math.min(1, v))})`; return row; };
-      about.replaceChildren(el('h2', p.label), el('p', p.hint), stats([['Driver carry', `${g.drive} yd`], ['7 iron carry', `${g.iron} yd`]]), el('p', 'At sea level. The ball flies further at altitude.', 'small'),
-        bar('Power', (p.speed - 0.7) / 0.3), bar('Accuracy', PLAYERS[0].aim / p.aim), bar('Contact', PLAYERS[0].strike / p.strike), bar('Putting', PLAYERS[0].putt / p.putt));
+    const o = this.shell.options, faces = box('faces'), picture = portrait(playerBy(o.player).id), about = box('about'); picture.className = 'portrait';
+    const show = (p: Player) => {
+      const g = DATA.golfers[p.id], bar = (label: string, v: number) => { const i = el('i'), row = box('bar', el('span', label), box('track', i)); i.style.transform = `scaleX(${v})`; return row; };
+      faces.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === p.id))); if (!picture.src.endsWith(`/${p.id}.webp`)) picture.src = portrait(p.id).src;
+      about.replaceChildren(box('named', el('h2', p.name), el('p', `${p.age}, ${p.left ? 'left' : 'right'}-handed, ${handicap(p.hcp)} handicap`), el('p', p.hint)), stats([['Driver carry', `${g.drive} yd`], ['7 iron carry', `${g.iron} yd`]]),
+        box('bars', ...Object.entries(ABILITIES).map(([label, of]) => bar(label, share(of, p)))));
     };
-    for (const p of PLAYERS) { const b = el('button', p.label); b.dataset.id = p.id; b.onclick = () => pick(p.id); if (p.id === playerBy(o.player).id) b.dataset.first = ''; list.append(b); }
-    pick(playerBy(o.player).id);
-    return [this.header('Golfer'), box('split', list, about), box('foot', buttons([{ label: 'Done', go: true, act: () => this.back() }]))];
+    const choose = (p: Player) => { o.player = p.id; saveOptions(o); if (this.link?.mine) { const { name } = this.link.mine; this.link.me = { name, golfer: p.id }; this.link.send({ k: 'me', name, golfer: p.id }); } show(p); };
+    for (const p of PLAYERS) { const b = el('button'); b.append(portrait(p.id, true), el('b', p.name.split(' ')[0]), el('span', handicap(p.hcp))); b.setAttribute('aria-label', `${p.name}, ${handicap(p.hcp)} handicap`); b.dataset.id = p.id; b.onclick = () => choose(p); if (p.id === playerBy(o.player).id) b.dataset.first = ''; faces.append(b); }
+    show(playerBy(o.player));
+    return [this.header('Golfer'), box('choosing', faces, picture, about), box('foot', buttons([{ label: 'Done', go: true, act: () => this.back() }]))];
   }
 
   /** The player's own bests, or the board everybody is on. */
@@ -313,13 +321,13 @@ export class Menu {
       const cup = this.shell.options.cups[c.id]; if (!rows.length && !r && !cup) continue;
       const table = el('table', '', 'num');
       for (const { k: [, part, tee, player], over } of rows) {
-        const tr = el('tr'); tr.append(el('td', `${{ all: `${d.holes.length} holes`, front: 'Front nine', back: 'Back nine' }[part as Part] ?? ''}, ${(d.tees.find((t) => t.id === tee)?.name ?? tee).toLowerCase()} tees`), el('td', playerBy(player).label), el('td', toPar(over), over < 0 ? 'under' : '')); table.append(tr);
+        const tr = el('tr'); tr.append(el('td', `${{ all: `${d.holes.length} holes`, front: 'Front nine', back: 'Back nine' }[part as Part] ?? ''}, ${(d.tees.find((t) => t.id === tee)?.name ?? tee).toLowerCase()} tees`), el('td', levelName(player)), el('td', toPar(over), over < 0 ? 'under' : '')); table.append(tr);
       }
       const side = box('entry', el('h2', c.name)); if (cup) side.append(el('p', `${eventOf(c.id).name}: ${cup.wins ? `won ${cup.wins === 1 ? 'once' : `${cup.wins} times`}` : cup.best < 900 ? `best finish ${nth(cup.best)}` : 'entered'}, ${cup.played === 1 ? 'one start' : `${cup.played} starts`}.`, cup.wins ? 'cupline won' : 'cupline')); if (rows.length) side.append(table);
       if (r) side.append(buttons([{ label: 'Continue your round', hint: this.where(c, r), act: () => { void this.play(c.id, r); } }], 'stack'));
       list.append(box('course-record', thumb(c.id), side));
     }
-    if (!list.childElementCount) list.append(box('empty', el('h2', 'No rounds yet'), el('p', 'Finish a round and your best score for that course, golfer and set of tees is kept here.'), buttons([{ label: 'Play a round', go: true, act: () => this.choose('round') }])));
+    if (!list.childElementCount) list.append(box('empty', el('h2', 'No rounds yet'), el('p', 'Finish a round and your best score for that course, handicap and set of tees is kept here.'), buttons([{ label: 'Play a round', go: true, act: () => this.choose('round') }])));
     return [this.header('Records', tabs), list];
   }
 
@@ -332,6 +340,13 @@ export class Menu {
 const RIVALS: Record<Rivals, string> = { relaxed: 'They leave the door open.', level: 'As good as the golfer you play as. A steady round keeps you in it.', fierce: 'You will need birdies.' };
 /** Who turns up at each size of event, and who shows it. */
 const CROWDS = { major: 'Grandstands, ropes ten deep and every shot on national television.', tour: 'A travelling tour, a good crowd and a full television crew.', regional: 'A few hundred locals, one small stand and the regional sports channel.', local: 'Friends in folding chairs, a cooler, and somebody streaming it from their phone.' };
+
+/** What the bars on the golfer screen measure. Each number is better the smaller it is, so distance is turned over. */
+const ABILITIES: Record<string, (p: Player) => number> = {
+  Power: (p) => 1 / DATA.golfers[p.id].drive, Accuracy: (p) => p.aim * Math.cbrt(p.driver * p.irons * p.wedges) * (1 + p.slice * 0.05), Contact: (p) => p.strike, Putting: (p) => p.putt,
+};
+/** How full a bar is: the best of all the golfers fills it, and the worst leaves a sliver. */
+function share(of: (p: Player) => number, p: Player): number { const all = PLAYERS.map((q) => Math.log(of(q))), best = Math.min(...all), worst = Math.max(...all); return 0.06 + 0.94 * (worst - Math.log(of(p))) / (worst - best); }
 
 function stats(list: [string, string][]): HTMLElement { return box('stats num', ...list.map(([k, v]) => box('', el('b', v), el('span', k)))); }
 /** What a course has to practise on. */
