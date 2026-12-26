@@ -10,9 +10,14 @@ export interface TreeSpec { id: string; evergreen: boolean; height: number; trun
   /** Drawn in full from this many times further off than other trees. */
   near?: number;
   /** File in public/assets that holds the model, `trees` unless it says otherwise. */
-  set?: string }
+  set?: string;
+  /** The species this one is a copy of, with its crown lifted onto a longer trunk. */
+  from?: string }
 
-export const TREE_SPECS: readonly TreeSpec[] = [
+/** How far up its height the crown of a lifted tree starts. */
+export const LIFTED = 0.55;
+
+const GROWN: readonly TreeSpec[] = [
   { id: 'pine-a', evergreen: true, height: 14, trunkRadius: 0.2, canopyBottom: 2, canopyRadius: 3 },
   { id: 'pine-b', evergreen: true, height: 11, trunkRadius: 0.17, canopyBottom: 1.4, canopyRadius: 2.6 },
   { id: 'elm-a', evergreen: false, height: 13, trunkRadius: 0.24, canopyBottom: 3.2, canopyRadius: 4.3 },
@@ -58,3 +63,7 @@ export const TREE_SPECS: readonly TreeSpec[] = [
   { id: 'monterey-a', evergreen: true, height: 25, trunkRadius: 0.4, canopyBottom: 11.6, canopyRadius: 4.2, lean: 0.4, bole: 16, set: 'trees-cypress' },
   { id: 'monterey-b', evergreen: true, height: 18, trunkRadius: 0.32, canopyBottom: 6, canopyRadius: 4.15, lean: 0.4, bole: 12, set: 'trees-cypress' },
 ];
+
+/** Every species, then the lifted copies that stand beside cart paths: the same crown, squeezed up clear of a cart. */
+export const TREE_SPECS: readonly TreeSpec[] = [...GROWN, ...GROWN.filter((s) => !s.shrub && s.canopyBottom < s.height * LIFTED)
+  .map((s) => ({ ...s, id: `${s.id}-up`, from: s.id, canopyBottom: s.height * LIFTED }))];

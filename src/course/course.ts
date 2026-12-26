@@ -12,6 +12,7 @@ import { Fence, Home } from './homes';
 import { grade, Road, Roads, strip } from './roads';
 import { Structures } from './structures';
 import { Coliseum } from './coliseum';
+import { type Stood, makeRoom, pathsNear } from './clearance';
 import { TREE_SPECS } from './treeSpecs';
 
 export interface PlacedTree { x: number; y: number; z: number; variant: number; scale: number;
@@ -342,20 +343,23 @@ export class Course implements World {
     const random = rng(47525);
     const duff = this.fields.duff;
     const lists = (this.data.species ?? DEFAULT_SPECIES).map((ids) => ids.map((id) => { const i = TREE_SPECS.findIndex((s) => s.id === id); if (i < 0) throw new Error(`No tree called ${id} in treeSpecs.ts`); return { s: TREE_SPECS[i], i }; }));
-    const slope = { x: 0, y: 0, z: 0 };
-    for (const [x, z, height, radius, list, turn] of this.data.trees) {
+    const slope = { x: 0, y: 0, z: 0 }, pathNear = pathsNear(this.data.paths);
+    for (const [atX, atZ, tall, radius, list, turn] of this.data.trees) {
+      let x = atX, z = atZ, height = tall;
       const kinds = lists[list];
-      const { s, i } = kinds[(random() * kinds.length) | 0];
-      const scale = height / s.height;
-      const spread = Math.max(0.8, Math.min(1.7, radius / (s.canopyRadius * scale)));
+      const { s: grown, i: own } = kinds[(random() * kinds.length) | 0], scale0 = height / grown.height;
+      const path = pathNear(x, z), stood: Stood = { x, z, height, variant: own, brush: false, spread: Math.max(0.8, Math.min(1.7, radius / (grown.canopyRadius * scale0))) };
+      if (path) makeRoom(stood, path, pathNear, (px, pz) => this.height(px, pz), this.data.look?.region);
+      ({ x, z, height } = stood);
+      const { variant: i, spread, brush } = stood, s = TREE_SPECS[i], scale = height / s.height;
       const y = this.height(x, z) - 0.12;
       const any = random() * Math.PI * 2, rotation = turn ?? any, off = (s.lean ?? 0) * scale * spread;
       // The survey takes ledges and brush on a cliff for trees. Few stand there.
       if (this.rock && this.crag(x, z) > 0.3) { this.groundGradient(x, z, slope); if (random() > (Math.hypot(slope.x, slope.z) > 0.5 ? 0.12 : 0.25) || y < this.data.sea! + 3) continue; }
       this.trees.push({ x, y, z, variant: i, scale, spread, rotation });
-      const r = s.canopyRadius * scale * spread;
-      this.addCollider({ x, z, base: y, trunkRadius: s.shrub ? 0 : s.trunkRadius * scale * spread, canopyBottom: s.canopyBottom * scale, canopyTop: height, canopyRadius: r, ...(s.lean ? { trunkTop: s.bole! * scale, leanX: Math.cos(rotation) * off, leanZ: -Math.sin(rotation) * off } : {}) });
-      if (!s.evergreen || s.shrub) continue;
+      const r = s.canopyRadius * scale * spread, shrub = brush || s.shrub;
+      this.addCollider({ x, z, base: y, trunkRadius: shrub ? 0 : s.trunkRadius * scale * spread, canopyBottom: brush ? 0 : s.canopyBottom * scale, canopyTop: height, canopyRadius: r, ...(s.lean && !brush ? { trunkTop: s.bole! * scale, leanX: Math.cos(rotation) * off, leanZ: -Math.sin(rotation) * off } : {}) });
+      if (!s.evergreen || shrub) continue;
       const reach = Math.ceil((r * 1.15) / duff.cell);
       const cx = Math.round((x - duff.minX) / duff.cell), cz = Math.round((z - duff.minZ) / duff.cell);
       for (let iz = Math.max(0, cz - reach); iz <= Math.min(duff.nz - 1, cz + reach); iz++) {

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { doorstep, houseOf } from '../src/course/bars';
+import { BRUSH, HEADROOM, pathsNear } from '../src/course/clearance';
 import { drivable as clearOfAll, laps } from '../src/course/collecting';
 import type { Course } from '../src/course/course';
 import { rangeLine } from '../src/course/practice';
@@ -17,6 +18,7 @@ import { ITEMS } from '../src/physics/refreshment';
 import { CLUBS, PERFECT, PUTTER, SHOT_TYPES, judgeLie, runToRest } from '../src/physics/shot';
 import { YARD, rng } from '../src/physics/types';
 import { SHAPE, type Vehicle } from '../src/course/roads';
+import { TREE_SPECS } from '../src/course/treeSpecs';
 import { stops, walkingOnly } from '../src/course/walking';
 import { EVENTS } from '../src/tour/events';
 import { layOut } from '../src/tour/gallery';
@@ -49,6 +51,8 @@ export function checkEveryCourse(part: number, parts: number): void {
     const sound = (wrong: string[]) => { const news = wrong.filter((w) => !listed.delete(w)); expect(news, news.join('\n')).toEqual([]); };
     it('is as its scorecard says', () => { sound(card(id, at.course)); expect(at.course.links).toBe(LINKS.includes(id)); });
     it('has tees, pins and fairways that can be played', () => { sound([...tees(at.course), ...pins(at.course), ...trees(at.course)]); });
+    // One pushed off a path may, rarely, come to rest beside another.
+    it('has cart paths with a clear view ahead', () => { const wrong = blocked(at.course); expect(wrong.length, wrong.join('\n')).toBeLessThanOrEqual(1); });
     it('can be got away from every tee', () => { sound(openings(at.course)); });
     it('can be played in about par', () => { sound(rounds(at.course)); });
     it('has its practice ground and its bar within reach on foot', () => { expect(at.course.areas.map((a) => a.kind)).toEqual(GROUNDS[id] ?? ['range', 'putting', 'chipping']); sound(onTheWay(at.course)); });
@@ -63,6 +67,15 @@ export function checkEveryCourse(part: number, parts: number): void {
 }
 
 type Spot = { x: number; z: number };
+/** Trees that stand on a cart path, or whose crowns hang between the driver and the way ahead: neither looked over nor driven under. */
+function blocked(c: Course): string[] {
+  const near = pathsNear(c.data.paths);
+  return c.trees.flatMap((t) => {
+    const p = near(t.x, t.z), s = TREE_SPECS[t.variant], tall = s.height * t.scale; if (!p || tall <= BRUSH + 0.01) return [];
+    const foot = t.y - c.height(p.x, p.z), hides = p.gap < s.canopyRadius * t.scale * t.spread && foot + s.canopyBottom * t.scale < HEADROOM - 0.2 && foot + tall > BRUSH + 0.3;
+    return hides || p.gap < 0 ? [`${s.id} at ${t.x.toFixed(1)}, ${t.z.toFixed(1)} blocks a cart path`] : [];
+  });
+}
 const apart = (a: Spot, b: Spot): number => Math.hypot(a.x - b.x, a.z - b.z);
 const trunkBy = (c: Course, p: Spot, room: number): boolean => c.treesNear(p.x, p.z).some((t) => apart(t, p) < t.trunkRadius + room);
 
