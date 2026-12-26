@@ -145,7 +145,7 @@ def sand():
 
 
 # Teeing grounds the work added or lengthened: middle, length along the hole, width, and the way they face in degrees clockwise from north.
-NEW_TEES = [(660.5, 161, 22, 9, -12), (494, -357, 13, 9, 172), (-45, -124, 16, 8, 212), (396.5, 232, 18, 8, 12), (-226.6, 227, 9, 7, 3), (394.5, -319, 14, 8, 194), (187, 111, 15, 9, 250), (-270.5, -147, 14, 8, 182)]
+NEW_TEES = [(660.5, 161, 22, 9, -12), (500.5, -338.5, 31, 13, 176), (-45, -124, 16, 8, 212), (396.5, 232, 18, 8, 12), (-226.6, 227, 9, 7, 3), (394.5, -319, 14, 8, 194), (187, 111, 15, 9, 250), (-270.5, -147, 14, 8, 182)]
 
 
 def pad(x, y, long, wide, turn):
@@ -197,7 +197,8 @@ def fescue():
     wild = nd.gaussian_filter(brown, 1.5) > .5; wild = nd.binary_opening(nd.binary_closing(wild, iterations=4), iterations=3)
     outer = burn([shapely.Polygon(o['outer']) for o in MAP['fescue']]); mown = burn([shapely.Polygon(o['outer'], o['inner']) for o in MAP['fescue']])
     y, x = np.ogrid[N0 - N:N0 - S, W - E0:E - E0]; hills = (x < 188) & (y < 225) & ~((x < -285) & (y > -150))  # outside it is wild too, but for the practice ground and round the clubhouse
-    return np.where(outer | hills, ~mown, wild & ~woods())
+    yard = (x < -190) & (y > 268) | (x < -120) & (y > 395)  # lawns and flower beds, whatever colour the photograph gives them
+    return np.where(outer | hills, ~mown, wild & ~woods()) & ~yard
 
 
 def ditches():
@@ -212,7 +213,7 @@ def plant(turf_, built, hard, edge):
     pits = burn([shapely.Polygon(o) for o in MAP['bunkers']]); islands = burn([shapely.Polygon(o) for o in MAP['islands']], .5); isle = nd.zoom(nd.gaussian_filter(islands.astype(np.float32), .5), .5, order=1) > .3
     wild = fescue() | ditches(); wild &= ~near(turf_, 2.5) & ~near(built, 5) & ~near(hard, 1.2) & ~near(pits, 1.6) & burn([edge])
     grass = np.where(wild, np.clip(.52 + .12 * noise(9, 18) + .08 * noise(2.2, 19), .3, .85), 0)
-    return np.maximum(nd.gaussian_filter(grass, .6), np.where(isle, .72 + .06 * noise(1.5, 20), 0)).astype(np.float32), []
+    return np.maximum(nd.gaussian_filter(grass, .6), np.where(isle, 1.08 + .1 * noise(1.5, 20), 0)).astype(np.float32), []
 
 
 def keyhole(o):
@@ -228,7 +229,7 @@ def outline(p): return [[round(x, 2), round(y, 2)] for x, y in list(shapely.geom
 
 
 if __name__ == '__main__':
-    out, islands = sand(); one = shapely.union_all(out); g = greens(one); t = [p for p in mapped('tee') if 4000 > p.area > 55] + [pad(*q) for q in NEW_TEES]
+    out, islands = sand(); one = shapely.union_all(out); g = greens(one); t = [p for p in mapped('tee') if 4000 > p.area > 55] + [pad(*q) for q in NEW_TEES]; t = list(shapely.union_all(t).geoms)
     f = fairways(one, g, t); rough = [p.simplify(.4) for p in mapped('rough') if p.area > 200]
     json.dump(dict(bunkers=[outline(p) for p in out], islands=[outline(p) for p in islands], greens=[outline(p) for p in g], tees=[outline(p) for p in t], fairways=[outline(p) for p in f], range=[outline(p.simplify(.4)) for p in mapped('tee') if p.area >= 4000],
                    fescue=[dict(outer=outline(p), inner=[outline(shapely.Polygon(r)) for r in p.interiors]) for p in rough], drop={k: [[round(v, 2) for v in p.representative_point().coords[0]] for p in mapped(k)] for k in ('bunker', 'green', 'tee', 'fairway')}), open(HERE / 'oakmont-map.json', 'w'), separators=(',', ':'))

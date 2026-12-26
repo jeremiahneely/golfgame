@@ -595,7 +595,21 @@ def line(points): return [[round(x, 2), round(z, 2)] for x, z in place(points)]
 decks = [{**d, 'line': line(d['line']), **({'passage': {**d['passage'], 'line': line(d['passage']['line'])}} if 'passage' in d else {})} for d in COURSE.get('decks', [])]
 
 # ---------------------------------------------------------------- write
-def out_shapes(kind): return [{k: v for k, v in dict(outline=points(s['poly']), hole=s['hole'], colour=s['colour']).items() if v} for s in shapes[kind]]
+def rounded(ring):
+    """A closed run of points with its corners cut twice, as the game rounds the outlines that it is given in few points."""
+    q = np.array(ring.coords)[:-1]
+    for _ in range(2): n = np.roll(q, -1, 0); q = np.stack([q * .75 + n * .25, q * .25 + n * .75], 1).reshape(-1, 2)
+    return [(round(a, 2), round(b, 2)) for a, b in q]
+def slit(poly):
+    """The outline of sand with islands of grass in it. A cut of no width runs in to each island, round it, and back; the game looks past the cut."""
+    if not poly.interiors: return points(poly)
+    edge = rounded(poly.exterior)
+    for ring in sorted(poly.interiors, key=lambda r: shapely.LineString(edge).distance(shapely.Polygon(r))):
+        hole = rounded(ring); d = np.hypot(*(np.array(edge)[:, None] - np.array(hole)[None]).transpose(2, 0, 1)); i, j = np.unravel_index(d.argmin(), d.shape)
+        edge = edge[:i + 1] + hole[j:] + hole[:j + 1] + edge[i:]
+    assert len(edge) > 200, 'the game rounds shorter outlines, which would bend the cuts'
+    return [list(p) for p in edge]
+def out_shapes(kind): return [{k: v for k, v in dict(outline=(slit if kind == 'bunker' else points)(s['poly']), hole=s['hole'], colour=s['colour']).items() if v} for s in shapes[kind]]
 HEIGHT = .002 if np.abs(heights).max() < 65 else .004  # metres to a step, so 16 bits always reach
 heading = math.degrees(math.atan2(fwd[0], fwd[1])) % 360
 def loops(kind): return [points(p) for p in added.get(kind, [])]
