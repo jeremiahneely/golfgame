@@ -83,6 +83,8 @@ export class Explorer {
   private readonly car = { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, steer: 0, roll: 0, lift: 0, liftV: 0, sway: 0, swayV: 0, dive: 0, diveV: 0, bumped: 0, warned: false, health: 1, tip: 0, tipV: 0, side: 0, vy: 0, air: 0, dead: false };
   /** What drink is doing to the golfer's balance. */
   readonly stagger = new Stagger();
+  /** How fast this golfer runs, against the usual. */
+  pace = 1;
   readonly round: Surroundings;
   /** The cart while nobody is in control of it, and afterwards where it came to rest. */
   private wreck: Wreck | null = null;
@@ -461,7 +463,7 @@ export class Explorer {
     const c = this.course, l = Math.min(1, Math.hypot(i.ahead, i.right));
     let want = 0;
     if (l > 0.08) {
-      want = i.sprint ? 4.2 : l < 0.55 ? 0.7 + l * 0.9 : 1.55;
+      want = i.sprint ? 4.2 * this.pace : l < 0.55 ? 0.7 + l * 0.9 : 1.55;
       const s = c.surface(this.at.x, this.at.z); if (s === 'sand') want *= 0.62; else if (s === 'rough') want *= 0.94;
       want *= this.stagger.pace; const heading = this.orbit + Math.atan2(i.right, i.ahead) + this.stagger.veer, facing = Math.PI - heading, turn = turnTo(this.yaw, facing), rate = MathUtils.lerp(11, 6.5, Math.min(1, this.speed / 6));
       const step = turn * ease(rate, dt); this.yaw += step;

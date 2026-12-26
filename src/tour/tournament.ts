@@ -1,4 +1,5 @@
 import { rollDay, weatherAt, type Day } from '../course/weather';
+import { byHandicap, playerBy } from '../physics/player';
 import { YARD, rng } from '../physics/types';
 import { settled, type Round } from '../game/round';
 import { PIN_LEVELS, expectedStrokes, hardship, type GroundId, type PinsId } from '../game/rules';
@@ -41,12 +42,16 @@ const SURNAMES = ['Tillery', 'Okonjo', 'Brannick', 'Lindqvist', 'Marchetti', 'Va
 const MEN = ['Anders', 'Beck', 'Caleb', 'Dario', 'Emmett', 'Felix', 'Grant', 'Hideo', 'Ivan', 'Jonah', 'Kofi', 'Lars', 'Marcus', 'Nico', 'Owen', 'Pablo', 'Quinn', 'Rafael', 'Seth', 'Tomas', 'Umar', 'Victor', 'Wesley', 'Xavi', 'Yusuf', 'Zane', 'Alec', 'Bruno', 'Callum', 'Desmond', 'Elias', 'Finn', 'Gideon', 'Hugo', 'Isaac', 'Joaquin', 'Kenji', 'Liam', 'Malik', 'Niall'];
 const WOMEN = ['Annika', 'Bea', 'Camila', 'Dana', 'Elena', 'Freya', 'Grace', 'Hana', 'Ines', 'Jade', 'Keiko', 'Lucia', 'Maya', 'Nadia', 'Olive', 'Paula', 'Rosa', 'Sofia', 'Tess', 'Uma', 'Vera', 'Willa', 'Yara', 'Zoe', 'Astrid', 'Bianca', 'Carmen', 'Daphne', 'Esme', 'Fiona', 'Greta', 'Holly', 'Imani', 'Joy', 'Kira', 'Lena', 'Mina', 'Nora', 'Paige', 'Renee'];
 /** Strokes a hole over a tour player's average, and how much one hole differs from the next, for each golfer. Measured by letting the caddie play the courses. */
-const LEVEL: Record<string, [extra: number, spread: number]> = { tour: [0.15, 0.66], scratch: [0.38, 0.7], five: [0.5, 0.74], ten: [0.62, 0.78], eighteen: [0.95, 0.92], high: [1.45, 1.05] };
+/** Handicap, what rivals of that level take over an expert on a hole, and how far their scores spread. */
+const LEVEL: readonly (readonly [hcp: number, extra: number, spread: number])[] = [[-5, 0.15, 0.66], [0, 0.38, 0.7], [5, 0.5, 0.74], [10, 0.62, 0.78], [18, 0.95, 0.92], [28, 1.45, 1.05], [36, 1.85, 1.15]];
+function levelOf(player: string): [extra: number, spread: number] {
+  const { hcp } = playerBy(player); return [byHandicap(hcp, LEVEL.map((l) => [l[0], l[1]] as const)), byHandicap(hcp, LEVEL.map((l) => [l[0], l[2]] as const))];
+}
 
 const bell = (r: () => number): number => Math.sqrt(-2 * Math.log(1 - r() * 0.999999)) * Math.cos(2 * Math.PI * r());
 /** What a golfer of this level takes on a hole on average. `harder` is what the day adds. */
 export function typical(e: TourEvent, h: TourHole, player: string, harder: number): number {
-  const [extra] = LEVEL[player] ?? LEVEL.scratch; return expectedStrokes('tee', h.yards * YARD) + e.hard + extra * Math.max(0.4, Math.min(1.15, 0.35 + (0.65 * h.yards) / 420)) + harder;
+  const [extra] = levelOf(player); return expectedStrokes('tee', h.yards * YARD) + e.hard + extra * Math.max(0.4, Math.min(1.15, 0.35 + (0.65 * h.yards) / 420)) + harder;
 }
 function score(mean: number, spread: number, par: number, r: () => number): number { return Math.max(par === 5 ? 3 : 2, Math.min(par + 5, Math.round(mean + spread * bell(r)))); }
 
@@ -76,7 +81,7 @@ export class Field {
   private readonly n: number; private readonly par: number;
   constructor(readonly event: TourEvent, private readonly holes: readonly TourHole[], private readonly tour: Tour) {
     this.n = holes.length; this.par = parOf(holes); const r = rng(tour.seed), deal = <T>(l: readonly T[]): T[] => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    const whos = deal(Array.from({ length: REGULARS }, (_, i) => i)), last = deal(SURNAMES), men = deal(MEN), women = deal(WOMEN), [, spread] = LEVEL[tour.player] ?? LEVEL.scratch, all: Rival[] = [];
+    const whos = deal(Array.from({ length: REGULARS }, (_, i) => i)), last = deal(SURNAMES), men = deal(MEN), women = deal(WOMEN), [, spread] = levelOf(tour.player), all: Rival[] = [];
     for (let id = 0; id < event.field; id++) {
       const first = (lookFor(whos[id] + 1).woman ? women : men)[id], skill = 0.062 * bell(r) + EASE[tour.rivals], own = rng((tour.seed ^ Math.imul(id + 1, 0x9e3779b1)) >>> 0);
       const cards = Array.from({ length: event.rounds }, (_, d) => { const form = 0.05 * bell(own), harder = harderOn(event, tour, d); return holes.map((h) => score(typical(event, h, tour.player, harder) + skill + form, spread * (h.par === 3 ? 0.88 : 1), h.par, own)); });
@@ -121,7 +126,7 @@ export class Field {
     return rank(rows);
   }
   /** What a rival takes in the `k`th hole of a playoff, which goes back to the last. */
-  extra(id: number, k: number): number { const h = this.holes[this.n - 1], [, spread] = LEVEL[this.tour.player] ?? LEVEL.scratch; return score(typical(this.event, h, this.tour.player, harderOn(this.event, this.tour, this.tour.day)) + EASE[this.tour.rivals], spread, h.par, rng((this.tour.seed ^ Math.imul(id + 7, 0x85ebca6b) ^ Math.imul(k + 1, 0xc2b2ae35)) >>> 0)); }
+  extra(id: number, k: number): number { const h = this.holes[this.n - 1], [, spread] = levelOf(this.tour.player); return score(typical(this.event, h, this.tour.player, harderOn(this.event, this.tour, this.tour.day)) + EASE[this.tour.rivals], spread, h.par, rng((this.tour.seed ^ Math.imul(id + 7, 0x85ebca6b) ^ Math.imul(k + 1, 0xc2b2ae35)) >>> 0)); }
   /** A rival worth going over to see: near the top, and just finished a hole in a way worth showing. */
   story(scores: readonly number[], seen: ReadonlySet<string>): { rival: Rival; hole: number; score: number; row: Row } | null {
     const rows = this.board(scores), top = rows.filter((r) => !r.you && r.place <= 8 && r.thru > 0); let best: { rival: Rival; hole: number; score: number; row: Row } | null = null, most = -Infinity;

@@ -3,7 +3,7 @@ import { WEATHER } from '../course/weather';
 import { GROUNDS, PINS, dayWords, toPar } from '../game/rules';
 import { HELP_NAMES, coursesPlayed, overOf, roundsOn, send, sign, waiting, type Card, type Played } from '../net/board';
 import { NAME, tidyName } from '../net/protocol';
-import { PLAYERS, playerBy } from '../physics/player';
+import { levelHandicap, levelName } from '../physics/player';
 import type { MenuData } from './data';
 import { box, el } from './parts';
 
@@ -30,7 +30,7 @@ export function leaderboard(data: MenuData, named: (name: string) => void): HTML
       // Level scores share a place.
       if (!i || overOf(c) !== overOf(rows[i - 1])) rank = i + 1;
       const tee = data.courses[c.course]?.tees.find((t) => t.id === c.tee)?.name ?? c.tee;
-      const about = [playerBy(c.golfer).label, dayWords(c), `Caddie: ${HELP_NAMES[c.help]}`, `Spent ${c.money}${c.spent % 1 ? c.spent.toFixed(2) : c.spent}`, `${tee} tees`, new Date(c.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })];
+      const about = [levelName(c.golfer), dayWords(c), `Caddie: ${HELP_NAMES[c.help]}`, `Spent ${c.money}${c.spent % 1 ? c.spent.toFixed(2) : c.spent}`, `${tee} tees`, new Date(c.at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })];
       const li = box('rank', el('b', String(rank), 'place num'), box('who', el('b', c.name), el('small', about.join(' · '))), box('total num', el('b', toPar(overOf(c)), overOf(c) < 0 ? 'under' : ''), el('small', String(c.strokes)))); li.setAttribute('role', 'listitem'); return li;
     }));
   };
@@ -44,7 +44,7 @@ export function leaderboard(data: MenuData, named: (name: string) => void): HTML
     filters.replaceChildren(
       select('Course', 'course', played.map((p) => [p.course, CARDS.find((c) => c.id === p.course)?.name ?? p.course]), () => { void open(); }),
       select('Holes', 'holes', holes.map((h) => [h, h]), show),
-      select('Golfer', 'golfer', [['', 'Any'], ...PLAYERS.map((p): [string, string] => [p.id, p.label])], show),
+      select('Handicap', 'golfer', [['', 'Any'], ...[...new Set(rounds.map((c) => c.golfer))].sort((a, b) => levelHandicap(a) - levelHandicap(b)).map((id): [string, string] => [id, levelName(id)])], show),
       ...some('Weather', 'weather', WEATHER), ...some('Pins', 'pins', PINS), ...some('Conditions', 'ground', GROUNDS),
       select('Caddie help', 'help', [['', 'Any'], ...Object.entries(HELP_NAMES)], show));
   };

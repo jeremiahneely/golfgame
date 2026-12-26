@@ -1,0 +1,31 @@
+import { existsSync, readFileSync } from 'node:fs';
+import type { BufferAttribute } from 'three';
+import { describe, expect, it } from 'vitest';
+import { Body } from '../src/actors/body';
+import { GOLFER_LOOKS } from '../src/people/golfers';
+import { CAST, HECKLER, rowOf } from '../src/people/look';
+import { PLAYERS } from '../src/physics/player';
+import { golferAssets } from './golferFixture';
+
+describe('how the golfers look', () => {
+  it('gives everybody a look and a picture of their own', () => {
+    expect(Object.keys(GOLFER_LOOKS).sort()).toEqual(PLAYERS.map((p) => p.id).sort());
+    const rows = PLAYERS.map((p) => rowOf(p.id)); expect(new Set([...rows, HECKLER]).size).toBe(PLAYERS.length + 1);
+    for (const p of PLAYERS) {
+      const l = CAST[rowOf(p.id)]; expect(l).toBe(GOLFER_LOOKS[p.id]); expect(l.tall).toBeGreaterThanOrEqual(0.93); expect(l.tall).toBeLessThanOrEqual(1.07);
+      for (const f of ['', '-face']) expect(existsSync(new URL(`../public/menu/golfers/${p.id}${f}.webp`, import.meta.url)), p.id).toBe(true);
+    }
+  });
+  it('never shows how fast anybody runs', () => {
+    for (const f of ['menu', 'board', 'parts']) expect(readFileSync(new URL(`../src/menu/${f}.ts`, import.meta.url), 'utf8')).not.toMatch(/\.run\b/);
+  });
+  it('dresses one body as each golfer in turn, and leaves nothing of the last one behind', () => {
+    const body = new Body(golferAssets()), pieces = () => { let n = 0; body.group.traverse(() => { n++; }); return n; };
+    body.dress(GOLFER_LOOKS.jerry); const before = pieces(), materials = body.meshes.map((m) => m.material);
+    for (const p of PLAYERS) {
+      body.dress(GOLFER_LOOKS[p.id]);
+      for (const m of body.meshes) for (const k of ['position', 'normal']) expect((m.geometry.attributes[k] as BufferAttribute).array.every(Number.isFinite), `${p.id} ${m.name} ${k}`).toBe(true);
+    }
+    body.dress(GOLFER_LOOKS.jerry); expect(pieces()).toBe(before); expect(body.meshes.map((m) => m.material)).toEqual(materials);
+  });
+});

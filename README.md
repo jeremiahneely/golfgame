@@ -81,7 +81,9 @@ A course file lists its holes: par, stroke index, where to find each tee and gre
 
 ## Golfer profiles
 
-`src/physics/player.ts` holds six golfers, from tour player to 28 handicap. Each has a clubhead speed and a spread of face, path and strike. Distances were fitted to Shot Scope's published averages by handicap, and directions to the errors by scoring level in Broadie (2008). Scratch is the standard player: two drives in three finish within about 12 yards of the line.
+`src/physics/player.ts` holds twenty golfers, from +8 to 36 handicap. Each starts from the averages for their handicap (clubhead speed and a spread of face, path and strike) and has strengths and weaknesses of their own. Scores are kept by handicap, not by golfer. Distances were fitted to Shot Scope's published averages by handicap, and directions to the errors by scoring level in Broadie (2008). Scratch is the standard player: two drives in three finish within about 12 yards of the line. A left-hander is drawn and swung in a mirror (`Golfer.left`), and each golfer also has a running speed that the menus never show.
+
+**How they look.** `src/people/golfers.ts` has a `Look` for each golfer, and `Body.dress()` puts one on. `src/actors/build.ts` shapes the figure and face, `hair.ts` grows hair and beards, and `wardrobe.ts` paints clothes and makes hats, glasses and the rest. After changing any of them, take the pictures for the menus again with `tools/golfer-portraits.mjs`, which writes `public/menu/golfers`. A new golfer needs a line in both files and a picture.
 
 ## Crashing the cart
 

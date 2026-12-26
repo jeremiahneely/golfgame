@@ -1,8 +1,9 @@
-import { BufferAttribute, Color, DoubleSide, MathUtils, MeshPhysicalMaterial, MeshStandardMaterial, Vector2, Vector3, type BufferGeometry } from 'three';
+import { BufferAttribute, Color, DoubleSide, MathUtils, MeshPhysicalMaterial, MeshStandardMaterial, Vector2, Vector3, type BufferGeometry, type IUniform } from 'three';
 import type { Body, GolferAssets } from './body';
 import type { Look } from '../people/look';
 import { smooth } from './smooth';
 import { port } from '../render/port';
+import { hairColour } from './hair';
 
 const { smoothstep, clamp } = MathUtils;
 
@@ -65,23 +66,27 @@ export function shapePortrait(g: BufferGeometry, name: string) {
  * Move the irises inside the sockets, leaving the highlight on the cornea. */
 class Eyes extends MeshStandardMaterial {
   readonly gaze = new Vector2();
+  /** Colour of the iris. Black leaves the picture's own brown. */
+  readonly iris: IUniform<Color> = { value: new Color(0) };
   last = -1;
   readonly local = new Vector3();
 
   constructor(tex: GolferAssets['tex']) {
     super({ map: tex.eyes, roughness: .25, color: 0xd2c4b8 });
     this.onBeforeCompile = (s) => {
-      s.uniforms.uGaze = { value: this.gaze };
+      s.uniforms.uGaze = { value: this.gaze }; s.uniforms.uIris = this.iris;
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nuniform vec2 uGaze;')
         .replace('#include <uv_vertex>', '#include <uv_vertex>\nvMapUv -= uGaze;');
-      s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', /* glsl */`#include <aomap_fragment>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uIris;').replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+        { float d = min(distance(vMapUv, vec2(.7055, .7035)), distance(vMapUv, vec2(.2935, .2975))), lit = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uIris * lit * 7., step(.001, uIris.r + uIris.g + uIris.b) * smoothstep(.119, .106, d)); }`).replace('#include <aomap_fragment>', /* glsl */`#include <aomap_fragment>
         // Small sky reflection even when the brim cuts off direct sunlight.
         vec3 ray = reflect(-normalize(vViewPosition), normal);
         float glint = smoothstep(.989, .999, dot(ray, normalize(vec3(-.33, .03, 1.))));
         reflectedLight.indirectSpecular += vec3(.23, .26, .31) * glint;`);
     };
-    port(this, 'eyes', { map: tex.eyes, gaze: this.gaze });
+    port(this, 'eyes', { map: tex.eyes, gaze: this.gaze, iris: this.iris });
   }
 }
 
@@ -110,7 +115,7 @@ export function aimEyes(body: Body, seconds: number, target: { x: number; y: num
 /** Other golfers than the player have a `look`: their own skin, hair and perhaps a beard, on the same pictures. */
 export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
   const hair = new MeshPhysicalMaterial({
-    map: tex.hair, alphaTest: .28, alphaToCoverage: true, roughness: .8, specularIntensity: .14, side: DoubleSide, color: look?.hair ?? 0xb39b81,
+    map: tex.hair, alphaTest: .28, alphaToCoverage: true, roughness: .8, specularIntensity: .14, side: DoubleSide, color: 0xb39b81,
   });
   hair.onBeforeCompile = s => {
     // Both sides of each hair card share an outward normal.
@@ -121,20 +126,19 @@ export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
     map: tex.skin, bumpMap: tex.skin, bumpScale: .27, color: 0xf4e7df, roughness: .59,
     specularIntensity: .5, sheen: .11, sheenRoughness: .6, sheenColor: new Color(.9, .35, .22),
   });
-  if (look) skin.color.multiply(new Color(look.skin));
   // Warm wrap at the light terminator. Keep the actor shadow over the face.
-  const beard = { value: look?.beard ?? 0 }, stubble = { value: new Color(look?.hair ?? 0).multiplyScalar(.55) };
+  const marks: FaceMarks = { uBeard: { value: 0 }, uStubble: { value: new Color() }, uUnder: { value: 0 }, uWoman: { value: 0 }, uShape: { value: 0 }, uShaven: { value: 0 }, uAge: { value: 0 } };
   if (look) skin.customProgramCacheKey = () => 'skin-other';
   skin.onBeforeCompile = (s) => {
     if (look) {
-      Object.assign(s.uniforms, { uBeard: beard, uStubble: stubble, uUnder: { value: look.hat === 'cap' ? 0 : 0.2 }, uWoman: { value: look.woman ? 1 : 0 } });
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uUnder, uWoman;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvFace = position;
+      Object.assign(s.uniforms, marks);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rest; varying vec3 vFace; uniform float uUnder, uShape;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvFace = rest;
 { // A narrower jaw, a smaller chin and nose, and fuller lips.
-  vec3 f = position * 1000.0; float a = abs(f.x), on = uWoman * smoothstep(60.0, 95.0, f.z), low = smoothstep(1702.0, 1648.0, f.y) * smoothstep(1604.0, 1622.0, f.y);
-  transformed.x *= 1.0 - on * low * 0.23; transformed.x *= 1.0 - uWoman * 0.1 * smoothstep(1520.0, 1560.0, f.y) * smoothstep(1650.0, 1615.0, f.y); transformed.y += on * 0.009 * smoothstep(1660.0, 1630.0, f.y) * smoothstep(1600.0, 1622.0, f.y) * smoothstep(55.0, 20.0, a);
+  vec3 f = position * 1000.0; float a = abs(f.x), on = uShape * smoothstep(60.0, 95.0, f.z), low = smoothstep(1702.0, 1648.0, f.y) * smoothstep(1604.0, 1622.0, f.y);
+  transformed.x *= 1.0 - on * low * 0.23; transformed.x *= 1.0 - uShape * 0.1 * smoothstep(1520.0, 1560.0, f.y) * smoothstep(1650.0, 1615.0, f.y); transformed.y += on * 0.009 * smoothstep(1660.0, 1630.0, f.y) * smoothstep(1600.0, 1622.0, f.y) * smoothstep(55.0, 20.0, a);
   float nose = exp(-pow((f.y - 1702.0) / 15.0, 2.0) - pow(a / 15.0, 2.0)) * smoothstep(135.0, 160.0, f.z); transformed.z -= on * nose * 0.008; transformed.x *= 1.0 - on * nose * 0.26;
   float lips = exp(-pow((f.y - 1669.0) / 7.0, 2.0) - pow(a / 17.0, 2.0)); transformed.z += on * lips * 0.0024; }\n{ float under = smoothstep(1.758, 1.785, position.y); transformed.xz = mix(transformed.xz, vec2(0.0, 0.05), uUnder * under); }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uBeard, uWoman; uniform vec3 uStubble;').replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uBeard, uWoman, uShaven, uAge; uniform vec3 uStubble;').replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
         {
           // Millimetres. Jaw, chin and upper lip, clear of the mouth.
           vec3 f = vFace * 1000.0; float a = abs(f.x), top = 1664.0 + 0.62 * max(0.0, a - 22.0);
@@ -145,9 +149,14 @@ export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
           diffuseColor.rgb = mix(diffuseColor.rgb, uStubble, clamp(max(jaw, lip) * (1.0 - mouth), 0.0, 1.0) * uBeard * grain);
           // Clear skin where the picture has a shadow of a beard, and a little colour on the lips and cheeks.
           vec3 clear = diffuse * vec3(0.6, 0.32, 0.215);
-          diffuseColor.rgb = mix(diffuseColor.rgb, clear, uWoman * max(jaw, lip) * (1.0 - mouth) * 0.85);
+          diffuseColor.rgb = mix(diffuseColor.rgb, clear, uShaven * max(jaw, lip) * (1.0 - mouth) * 0.85);
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * vec3(0.5, 0.115, 0.115), uWoman * mouth * 0.7 * step(120.0, f.z));
           diffuseColor.rgb *= mix(vec3(1.0), vec3(1.1, 0.93, 0.93), uWoman * exp(-pow((a - 42.0) / 15.0, 2.0) - pow((f.y - 1700.0) / 13.0, 2.0)));
+          // Age: across the forehead, from the nose to the corners of the mouth, beside the eyes and beneath them.
+          float bend = f.y + 2.0 * sin(f.x * 0.11), brow = (exp(-pow((bend - 1772.0) / 1.1, 2.0)) + exp(-pow((bend - 1780.0) / 1.1, 2.0)) * 0.9 + exp(-pow((bend - 1788.0) / 1.1, 2.0)) * 0.6) * smoothstep(40.0, 24.0, a);
+          float fold = exp(-pow((a - 19.0 - 0.36 * (1700.0 - f.y)) / 1.7, 2.0)) * smoothstep(1662.0, 1674.0, f.y) * smoothstep(1704.0, 1694.0, f.y);
+          float crow = exp(-pow((abs(f.y - 1737.0) - 0.35 * (a - 50.0)) / 0.9, 2.0)) * smoothstep(50.0, 55.0, a) * smoothstep(68.0, 60.0, a), bag = exp(-pow((f.y - 1726.0 + 0.012 * (a - 32.0) * (a - 32.0) * -1.0) / 1.6, 2.0)) * smoothstep(17.0, 24.0, a) * smoothstep(50.0, 42.0, a);
+          diffuseColor.rgb *= 1.0 - uAge * step(90.0, f.z + 30.0 * step(50.0, a)) * min(0.6, brow * 0.3 + fold * 0.42 + crow * 0.3 + bag * 0.32) * vec3(0.8, 1.0, 1.0);
         }`);
     }
     s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', /* glsl */`#include <aomap_fragment>
@@ -170,12 +179,24 @@ reflectedLight.directSpecular *= cavity;
 // A little warm scatter in reflected ground light under the cap.
 reflectedLight.indirectDiffuse *= vec3(1.12, .98, 1.02);`);
   };
-  port(skin, 'skin', look ? { beard: beard.value, stubble: stubble.value, under: look.hat === 'cap' ? 0 : 0.2, woman: look.woman ? 1 : 0 } : {});
-  return {
+  port(skin, 'skin', look ? { marks } : {}); skin.userData.marks = marks;
+  const made = {
     skin,
     eyes: new Eyes(tex),
-    brows: new MeshStandardMaterial({ map: tex.brows, color: look ? new Color(look.hair).multiplyScalar(.7) : 0x705341, transparent: true, opacity: look?.woman ? .62 : 1, depthWrite: false, roughness: .9 }),
-    lashes: new MeshStandardMaterial({ map: tex.lashes, color: look?.woman ? 0x1c1410 : 0x594232, transparent: true, opacity: look?.woman ? .95 : .46, depthWrite: false, roughness: .9, side: DoubleSide }),
+    brows: new MeshStandardMaterial({ map: tex.brows, color: 0x705341, transparent: true, opacity: 1, depthWrite: false, roughness: .9 }),
+    lashes: new MeshStandardMaterial({ map: tex.lashes, color: 0x594232, transparent: true, opacity: .46, depthWrite: false, roughness: .9, side: DoubleSide }),
     hair,
   };
+  if (look) makeUp(made, look); return made;
+}
+type FaceMarks = Record<'uBeard' | 'uUnder' | 'uWoman' | 'uShape' | 'uShaven' | 'uAge', IUniform<number>> & { uStubble: IUniform<Color> };
+/** Gives the face and hair that `portraitMaterials` made for a look the colours of this one. */
+export function makeUp(m: Record<string, MeshStandardMaterial>, l: Look): void {
+  const marks = m.skin.userData.marks as FaceMarks, true_ = hairColour(l), dark = !!l.face;
+  m.skin.color.set(0xf4e7df).multiply(new Color(l.skin));
+  // The picture of the hair is very dark, so its tint is worked out from what the hair should look like.
+  m.hair.color.set(true_.r / .062, true_.g / .044, true_.b / .033);
+  marks.uBeard.value = l.beard; marks.uStubble.value.copy(dark ? true_ : new Color(l.hair).multiplyScalar(.55)); marks.uUnder.value = l.face || l.hat === 'cap' ? 0 : .2; marks.uWoman.value = l.woman ? 1 : 0; marks.uShape.value = l.woman && !l.face ? 1 : 0; marks.uShaven.value = l.woman ? 1 : l.shaven ?? 0; marks.uAge.value = l.age ?? 0;
+  m.brows.color.copy(dark ? true_.clone().multiplyScalar(1.15) : new Color(l.hair).multiplyScalar(.7)); m.brows.opacity = l.woman ? .62 : 1; m.lashes.color.set(l.woman ? 0x1c1410 : 0x594232); m.lashes.opacity = l.woman ? .95 : .46;
+  if (m.eyes instanceof Eyes) m.eyes.iris.value.set(l.iris ?? 0);
 }

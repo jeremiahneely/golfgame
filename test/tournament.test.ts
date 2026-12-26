@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import json from '../src/menu/menu-data.json';
 import type { MenuData } from '../src/menu/data';
 import { CARDS } from '../src/course/catalogue';
-import { PLAYERS } from '../src/physics/player';
 import { EVENTS } from '../src/tour/events';
 import { Field, YOU, endDay, loadTour, newTour, pinsOn, saveTour, suddenDeath, type Tour, type TourHole } from '../src/tour/tournament';
 
@@ -18,8 +17,8 @@ describe('tournaments', () => {
   it('plays the same tournament again from the same seed', () => { const a = new Field(EVENTS.sandia, holesOf('sandia'), start('sandia', 9)), b = new Field(EVENTS.sandia, holesOf('sandia'), start('sandia', 9)); expect(a.board([4, 4], 0.4)).toEqual(b.board([4, 4], 0.4)); });
   it('suits its field to the golfer being played', () => {
     for (const id of Object.keys(EVENTS)) {
-      const mean = (player: string) => { let n = 0, s = 0; for (let k = 0; k < 6; k++) { const f = new Field(EVENTS[id], holesOf(id), start(id, k * 31 + 1, { player })); for (const r of f.board([], 0, true)) if (!r.you) { s += (r.today * 18) / holesOf(id).length; n++; } } return s / n; }, all = PLAYERS.map((p) => mean(p.id));
-      for (let i = 1; i < all.length; i++) expect(all[i], `${id} ${PLAYERS[i].id}`).toBeGreaterThan(all[i - 1]); expect(all[0], id).toBeGreaterThan(-9); expect(all[0], id).toBeLessThan(9); expect(all[5], id).toBeLessThan(42);
+      const mean = (player: string) => { let n = 0, s = 0; for (let k = 0; k < 6; k++) { const f = new Field(EVENTS[id], holesOf(id), start(id, k * 31 + 1, { player })); for (const r of f.board([], 0, true)) if (!r.you) { s += (r.today * 18) / holesOf(id).length; n++; } } return s / n; }, levels = ['tour', 'scratch', 'five', 'ten', 'eighteen', 'high'], all = levels.map(mean);
+      for (let i = 1; i < all.length; i++) expect(all[i], `${id} ${levels[i]}`).toBeGreaterThan(all[i - 1]); expect(all[0], id).toBeGreaterThan(-9); expect(all[0], id).toBeLessThan(9); expect(all[5], id).toBeLessThan(42);
     }
   });
   it('gets harder with fiercer rivals', () => { const best = (rivals: 'relaxed' | 'level' | 'fierce') => { let s = 0; for (let k = 0; k < 20; k++) s += new Field(EVENTS.augusta, holesOf('augusta'), start('augusta', k + 1, { rivals })).board([], 0, true).find((r) => !r.you)!.total; return s / 20; }; expect(best('relaxed')).toBeGreaterThan(best('level')); expect(best('level')).toBeGreaterThan(best('fierce')); });

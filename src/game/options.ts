@@ -1,4 +1,5 @@
 import type { AreaKind } from '../course/practice';
+import { playerBy } from '../physics/player';
 import type { Part } from './round';
 import { isTime, isWeather, type TimeId, type WeatherChoice } from '../course/weather';
 import { fromDay, isGround, isPins, type GroundId, type PinsId } from './rules';
@@ -15,7 +16,7 @@ export interface Cup { played: number; wins: number; best: number }
 export type Help = 'full' | 'numbers' | 'off';
 /** Everything the player has chosen, remembered between visits. */
 export interface Options { swing: SwingStyle; between: 'walk' | 'skip'; help: Help; sound: 'on' | 'off'; others: 'on' | 'off'; /** The reminder to pack food and drink on courses without carts. */ stockUp: 'on' | 'off'; /** Which friends are heard on the course. */ voices: 'near' | 'all'; name: string; player: string; part: Part; tee: string; /** When to play, in what, and how the course is set up: each on its own. */ time: TimeId; weather: WeatherChoice; pins: PinsId; ground: GroundId; hole: number; pin: string; area: AreaKind; drill: Drill; bests: Record<string, number>; tv: Coverage; format: Format; rivals: Rivals; /** Tournaments finished, by course. */ cups: Record<string, Cup> }
-const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', others: 'on', stockUp: 'on', voices: 'near', name: '', player: 'scratch', part: 'all', tee: 'middle', time: 'morning', weather: 'forecast', pins: 'fair', ground: 'normal', hole: 1, pin: 'middle', area: 'range', drill: 'mixed', bests: {}, tv: 'full', format: 'final', rivals: 'level', cups: {} };
+const DEFAULTS: Options = { swing: 'drag', between: 'walk', help: 'numbers', sound: 'on', others: 'on', stockUp: 'on', voices: 'near', name: '', player: 'grace', part: 'all', tee: 'middle', time: 'morning', weather: 'forecast', pins: 'fair', ground: 'normal', hole: 1, pin: 'middle', area: 'range', drill: 'mixed', bests: {}, tv: 'full', format: 'final', rivals: 'level', cups: {} };
 
 /** Settings from when the Dam 9 was the only course, with best scores kept by tee alone. */
 export const fromDam9 = (old: Partial<Options>): Partial<Options> => ({ ...old, bests: Object.fromEntries(Object.entries(old.bests ?? {}).map(([tee, n]) => [`dam9|all|${tee}|scratch`, n])) });
@@ -33,7 +34,9 @@ const FITS: Record<Exclude<keyof Options, 'bests' | 'cups'>, (v: unknown) => boo
 export function optionsFrom(saved: unknown): Options {
   const from = object(saved) ? saved : {}, s: Obj = { ...fromDay(from.day), ...from }, kept = Object.entries(FITS).filter(([k, fits]) => fits(s[k])).map(([k]) => [k, s[k]]);
   const bests = Object.entries(object(s.bests) ? s.bests : {}).filter(([, n]) => count(n)), cups = Object.entries(object(s.cups) ? s.cups : {}).filter(([, c]) => object(c) && count(c.played) && count(c.wins) && count(c.best));
-  return { ...DEFAULTS, ...Object.fromEntries(kept), bests: Object.fromEntries(bests), cups: Object.fromEntries(cups) } as Options;
+  const out = { ...DEFAULTS, ...Object.fromEntries(kept), bests: Object.fromEntries(bests), cups: Object.fromEntries(cups) } as Options;
+  // A save from before golfers had names chose a level of play; it gets the golfer who stands for that level.
+  out.player = playerBy(out.player).id; return out;
 }
 export function loadOptions(): Options {
   try { const now = localStorage.getItem('veeter'); return optionsFrom(now ? JSON.parse(now) : fromDam9(JSON.parse(localStorage.getItem('dam9') ?? '{}') as Partial<Options>)); } catch { return optionsFrom(null); }
@@ -41,4 +44,4 @@ export function loadOptions(): Options {
 export function saveOptions(o: Options): void { try { localStorage.setItem('veeter', JSON.stringify(o)); } catch { /* private windows */ } }
 
 /** Which best score a round counts towards. */
-export function record(course: string, r: { player: string; part: Part; tee: string }): string { return [course, r.part, r.tee, r.player].join('|'); }
+export function record(course: string, r: { player: string; part: Part; tee: string }): string { return [course, r.part, r.tee, playerBy(r.player).level].join('|'); }

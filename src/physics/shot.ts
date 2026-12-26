@@ -28,6 +28,14 @@ export const CLUBS: readonly Club[] = [
 ];
 export const PUTTER = CLUBS[CLUBS.length - 1];
 
+const wood = (c: Club): boolean => c.loft <= 18;
+/** How widely this golfer scatters with this club. */
+const bag = (p: Player, c: Club): number => (wood(c) ? p.driver : c.loft >= 46 ? p.wedges : p.irons);
+/** Ball speed against a tour player's, with this club. */
+const pace = (p: Player, c: Club): number => p.speed * (wood(c) ? p.long : 1);
+/** The extra scatter from where the ball lies, as this golfer feels it. */
+const lieSpread = (p: Player, lie: Lie): number => 1 + (lie.spread - 1) * (lie.surface === 'sand' ? p.sand : p.escape);
+
 export type ShotTypeId = 'full' | 'knockdown' | 'chip' | 'pitch' | 'flop' | 'splash';
 /** How the golfer sets up to a short shot. */
 export interface Setup {
@@ -146,13 +154,15 @@ export interface Execution {
 export const PERFECT: Execution = { power: 0, face: 0, path: 0, strike: 1 };
 
 export function randomExecution(plan: ShotPlan, random: () => number): Execution {
-  const k = plan.lie.spread * riskOf(plan), p = plan.player;
+  const p = plan.player, k = lieSpread(p, plan.lie) * riskOf(plan), own = bag(p, plan.club);
   // Longer clubs are harder to square up. The driver's low loft then turns the same miss into more curve.
-  const length = (0.75 + (60 - plan.club.loft) / 75) * p.aim;
+  const length = (0.75 + (60 - plan.club.loft) / 75) * p.aim * own;
+  // A slice grows with the length of the club, and a short shot has none.
+  const slice = (plan.type.setup || plan.club === PUTTER ? 0 : p.slice * Math.max(0.2, (50 - plan.club.loft) / 40)) * (p.left ? -1 : 1);
   return {
-    power: gaussian(random) * 0.016 * k * p.length,
-    face: gaussian(random) * 0.68 * k * length,
-    path: gaussian(random) * 0.77 * k * length,
+    power: gaussian(random) * 0.016 * k * p.length * (plan.club.loft >= 46 ? p.wedges : 1),
+    face: gaussian(random) * 0.68 * k * length + slice * 0.35,
+    path: gaussian(random) * 0.77 * k * length - slice,
     strike: 1 - Math.abs(gaussian(random)) * 0.02 * k * p.strike,
   };
 }
@@ -221,7 +231,7 @@ const SPRING = 1.78 * 0.867;
 function touch(plan: ShotPlan, setup: Setup, ex: Execution): { speed: number; launch: number; omega: number; tilt: number } {
   const { lie } = plan, d = deliver(plan.club, lie, setup), miss = 1 - Math.min(1, Math.max(0.6, ex.strike)), thin = d.sit > 0;
   // A sole that digs hits it fat and short. One that skids catches it thin: low, hot and with little spin.
-  let head = WEDGE_SPEED * plan.type.speed * Math.max(0.03, plan.power + ex.power) * plan.player.speed * d.through * (thin ? 1 + miss * 0.4 : 1 - miss * 2);
+  let head = WEDGE_SPEED * plan.type.speed * Math.max(0.03, plan.power + ex.power) * pace(plan.player, plan.club) * d.through * (thin ? 1 + miss * 0.4 : 1 - miss * 2);
   let normal: number, along: number, launch: number;
   if (lie.surface === 'sand' || (lie.surface === 'waste' && plan.type.id === 'splash')) {
     // The club never touches the ball: it goes in behind, and a cushion of sand carries the ball out. More sand is softer and spins less.
@@ -235,7 +245,7 @@ function touch(plan: ShotPlan, setup: Setup, ex: Execution): { speed: number; la
   }
   if (thin) { launch -= miss * 130; along *= 1 - miss * 1.5; }
   // The body lines up left of the target to let an open face point at it, so the club cuts across the ball.
-  return { speed: Math.hypot(normal, along), launch, omega: (2.2 * along) / BALL_RADIUS, tilt: Math.atan(Math.sin((setup.face * 0.4 + ex.face - ex.path * 0.6) * RAD)) };
+  return { speed: Math.hypot(normal, along), launch, omega: (2.2 * along) / BALL_RADIUS, tilt: Math.atan(Math.sin((setup.face * 0.4 * (plan.player.left ? -1 : 1) + ex.face - ex.path * 0.6) * RAD)) };
 }
 
 export function launchConditions(plan: ShotPlan, ex: Execution): { vel: V3; spin: V3 } {
@@ -246,12 +256,12 @@ export function launchConditions(plan: ShotPlan, ex: Execution): { vel: V3; spin
   if (setup) { const t = touch(plan, setup, ex); return build(t.speed, Math.max(2, t.launch + lie.launch + uphill) * RAD, heading, t.omega, t.tilt); }
   const power = Math.max(0.03, plan.power + ex.power);
   const strike = Math.min(1, Math.max(0.6, ex.strike));
-  const speed = club.ballSpeed * MPH * plan.player.speed * type.speed * power * lie.speed * strike;
+  const speed = club.ballSpeed * MPH * pace(plan.player, club) * type.speed * power * lie.speed * strike;
   // Softer swings launch a touch higher with much less spin.
   const effort = Math.min(1, power);
-  const launch = type.launch(club) + lie.launch + (1 - effort) * 3
+  const launch = type.launch(club) * plan.player.flight + lie.launch + (1 - effort) * 3
     + uphill - (1 - strike) * 25;
-  const rpm = club.spin * type.spin * lie.spin * (0.25 + 0.75 * effort) * (0.5 + 0.5 * strike) * plan.player.speed;
+  const rpm = club.spin * type.spin * lie.spin * (0.25 + 0.75 * effort) * (0.5 + 0.5 * strike) * pace(plan.player, club);
   const spinLoft = Math.max(12, club.loft * 0.95);
 
   // Ball starts mostly where the face points and curves away from the path.

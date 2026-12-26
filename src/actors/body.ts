@@ -1,11 +1,13 @@
 import {
-  Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh, Vector3, type Texture,
+  Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh, Vector3, type IUniform, type Mesh, type Texture,
 } from 'three';
 import { lengthen, tuck } from './sleeve';
 import { STITCH, PANELS, leather, tailor } from './kit';
-import { portraitMaterials, shapePortrait } from './portrait';
+import { makeUp, portraitMaterials, shapePortrait } from './portrait';
 import type { Look } from '../people/look';
-import { BUILD, OTHERS, flesh, headwear } from './wardrobe';
+import { BUILD, Fabrics, OTHERS, bareheaded, flesh, headwear } from './wardrobe';
+import { fitted, reversed } from './build';
+import { Skull } from './hair';
 import { smooth } from './smooth';
 import { bendPalm, knuckles } from './knuckles';
 import { port } from '../render/port';
@@ -31,11 +33,11 @@ export class Body {
   readonly rest: Record<string, { head: Vector3; tail: Vector3 }> = {};
   readonly meshes: SkinnedMesh[] = [];
   /** Hidden when the camera sits inside the head. */
-  readonly headParts: SkinnedMesh[] = [];
+  readonly headParts: Mesh[] = [];
 
   /** Every golfer shares one set of shapes and pictures, so `like` is only a promise. Without `wear` this is the player; with a `Look` it is somebody else altogether. */
-  constructor(assets: GolferAssets, _like?: Body, wear?: Wear | Look) {
-    const data = { ...assets.data, bones: knuckles(assets.data.bones) }, list: Bone[] = [], look = wear && 'name' in wear ? wear : undefined, work = wear && !('name' in wear) ? wear : undefined;
+  constructor(private readonly assets: GolferAssets, _like?: Body, wear?: Wear | Look) {
+    const data = { ...assets.data, bones: knuckles(assets.data.bones) }, list: Bone[] = [], look = wear && 'name' in wear ? wear : undefined, work = wear && !look ? wear as Wear : undefined;
     data.bones.forEach(([name, parent, hx, hy, hz, tx, ty, tz], i) => {
       const b = new Bone(); b.name = name;
       this.rest[name] = { head: new Vector3(hx, hy, hz), tail: new Vector3(tx, ty, tz) };
@@ -45,16 +47,52 @@ export class Body {
       list[i] = b; this.bones[name] = b;
     });
     const inverses = data.bones.map((b) => new Matrix4().makeTranslation(-b[2], -b[3], -b[4]));
-    const skeleton = new Skeleton(list, inverses), material = materials(assets, look, work);
+    const skeleton = new Skeleton(list, inverses), material = look ? {} : materials(assets, undefined, work);
     for (const { name, geometry } of shapes(assets, data, this.rest)) {
       const m = new SkinnedMesh(geometry, material[name]);
       m.bind(skeleton, new Matrix4()); m.frustumCulled = false; m.name = name;
-      if (look && look.hat !== 'cap' && name === 'cap') m.visible = false;
-      this.group.add(m); this.meshes.push(m);
-      if (['cap', 'hair', 'eyes', 'brows', 'lashes', 'collar'].includes(name)) this.headParts.push(m);
+      this.group.add(m); this.meshes.push(m); this.shape.set(m, geometry);
+      if (FACE.includes(name)) this.headParts.push(m);
     }
-    if (look) for (const o of headwear(look, this.rest.head.head)) this.bones.head.add(o);
+    if (look) this.dress(look);
   }
+  /** The shared shape of each mesh, whatever this golfer has made of it. */
+  private readonly shape = new Map<SkinnedMesh, BufferGeometry>();
+  private readonly worn: Mesh[] = [];
+  private fabric: Fabrics | null = null; private kit: Record<string, MeshStandardMaterial> | null = null;
+
+  /**
+   * Turns this body into a golfer, in place and as often as needed. The first time replaces the materials, and later times only change
+   * their colours, so no shader has to be built again. With WebGL, whatever casts light on the scene has to be shown the new materials
+   * (`view.join`) if the body is already in it.
+   */
+  dress(look: Look): void {
+    const far = !!this.fine.size; if (far) this.far(false); this.soot(0); this.clean.clear(); this.strip();
+    const first = !this.kit, kit = this.kit ??= materials(this.assets, look), fabric = this.fabric ??= new Fabrics(); if (!first) recolour(kit, look);
+    const visor = look.hat === 'visor', cap = visor || ['cap', 'trucker', 'backward'].includes(look.hat), bare = bareheaded(look), skin = this.meshes.find((m) => m.name === 'skin')!;
+    for (const m of this.meshes) {
+      if (first) { const old = m.material as MeshStandardMaterial | undefined; m.material = kit[m.name]; if (old && !Object.values(kit).includes(old)) old.dispose(); }
+      const base = this.shape.get(m)!, brim = m.name === 'cap' && base.attributes.position.getZ(0) > 0.11;
+      m.geometry = m.name === 'cap' && look.hat === 'backward' ? reversed(base) : look.face ? fitted(base, m.name, look) : base;
+      // What is not worn leaves the list as well, or showing the face again would bring it back.
+      const on = m.name === 'cap' ? cap && (brim || !visor) : m.name === 'hair' ? !bare && look.cut !== 'shaved' : m.name === 'collar' ? look.pattern !== 8 : true, i = this.headParts.indexOf(m);
+      m.visible = on; if (on && i < 0 && FACE.includes(m.name)) this.headParts.push(m); else if (!on && i >= 0) this.headParts.splice(i, 1);
+    }
+    // Hats and hair fall under the same shadows as the shirt.
+    const like = this.meshes.find((m) => m.name === 'shirt')!;
+    for (const { mesh, bone } of headwear(look, this.rest, fabric, skin, () => skullOf(this.shape.get(skin)!))) {
+      if (mesh.castShadow) mesh.layers.mask = like.layers.mask; mesh.castShadow = mesh.castShadow && (like.castShadow || like.layers.mask === 1); this.bones[bone].add(mesh); this.worn.push(mesh); if (bone === 'head') this.headParts.push(mesh);
+    }
+    if (far) this.far(true);
+  }
+  /** Takes off everything that belongs to one golfer alone. */
+  private strip(): void {
+    for (const m of this.worn) { m.removeFromParent(); m.geometry.dispose(); const i = this.headParts.indexOf(m); if (i >= 0) this.headParts.splice(i, 1); } this.worn.length = 0;
+    // Whatever a fitted mesh shares with the other golfers is let go first, so that only its own numbers leave the graphics card.
+    for (const m of this.meshes) { const base = this.shape.get(m)!, g = m.geometry; if (g === base) continue; m.geometry = base; const all = new Set(Object.values(base.attributes)); for (const [k, a] of Object.entries(g.attributes)) if (all.has(a)) g.deleteAttribute(k); g.setIndex(null); g.dispose(); }
+  }
+  /** Lets go of all that this body does not share with others. */
+  dispose(): void { this.strip(); this.fabric?.dispose(); this.fabric = null; for (const m of this.meshes) { (m.material as MeshStandardMaterial).dispose(); m.skeleton.dispose(); } }
   private fine = new Map<SkinnedMesh, BufferGeometry>();
   /** Draws a body that is far off with about a fifth of the triangles, and without eyes. */
   far(yes: boolean): void {
@@ -68,6 +106,9 @@ export class Body {
     for (const { material: m } of this.meshes) if (m instanceof MeshStandardMaterial) { if (!this.clean.has(m)) this.clean.set(m, m.color.clone()); m.color.copy(this.clean.get(m)!).multiplyScalar(1 - 0.86 * k); }
   }
 }
+const FACE = ['cap', 'hair', 'eyes', 'brows', 'lashes', 'collar'];
+const SKULLS = new WeakMap<BufferGeometry, Skull>();
+function skullOf(skin: BufferGeometry): Skull { let s = SKULLS.get(skin); if (!s) SKULLS.set(skin, s = new Skull(skin)); return s; }
 const COARSE = new WeakMap<BufferGeometry, BufferGeometry>();
 /** The same surface with every point within a small cell drawn at one of them. Made once for each shape. */
 function coarse(g: BufferGeometry, cell = 0.022): BufferGeometry {
@@ -106,6 +147,8 @@ export function shapes(assets: GolferAssets, data: GolferData, rest: Body['rest'
     if (p.name === 'glove') cuff(g, rest['wrist.L'].head, axis, index('wrist.L'), ['lowerarm01.L', 'lowerarm02.L'].map(index));
     tailor(g, p.name);
     shapePortrait(g, p.name);
+    // Where each point was before anybody's figure moved it, which is where seams, prints and beards are drawn.
+    g.setAttribute('rest', g.attributes.position);
     out.push({ name: p.name, geometry: g });
   }
   MADE.set(assets, out); return out;
@@ -209,7 +252,7 @@ function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: nu
   const own = look && OTHERS.uniforms(look), pattern = look ? OTHERS.panels[kind] : PANELS[panel];
   m.onBeforeCompile = (s) => {
     s.uniforms.uKnit = { value: tex.knit }; if (look) Object.assign(s.uniforms, own);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vCloth; varying vec3 vRest;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvCloth = uv; vRest = position;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth; varying vec3 vRest;${look ? ' attribute vec3 rest;' : ''}`).replace('#include <uv_vertex>', `#include <uv_vertex>\nvCloth = uv; vRest = ${look ? 'rest' : 'position'};`);
     if (look) s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec2 uBuild;\n${BUILD}`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = shaped(transformed, uBuild);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth; varying vec3 vRest; uniform sampler2D uKnit;\n${look ? OTHERS.head : ''}${STITCH}\n${CREASES}${kind === 'shirt' ? SHIRT_CREASES : ''}`)
       .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
@@ -219,11 +262,19 @@ normal = normalize(normal + vec3(knit * 0.11 * (1.0 - smoothstep(0.14, 0.5, thre
 ${kind === 'plain' ? '' : `${kind === 'shirt' ? `vec2 rise = vec2(dot(creases.xyz, dFdx(vRest)), dot(creases.xyz, dFdy(vRest))) * 0.0085${look ? ' * clothed' : ''};` : `float fold = ${kind}Height(vRest); vec2 rise = vec2(dFdx(fold), dFdy(fold));`}
 vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), rx = cross(py, normal), ry = cross(normal, px); float area = dot(px, rx);
 vec3 slope = sign(area) * (rise.x * rx + rise.y * ry);
-normal = normalize(abs(area) * normal - slope);`}`)
+normal = normalize(abs(area) * normal - slope);${kind === 'shirt' && look ? '\nnormal = normalize(mix(nonPerturbedNormal, normal, clothed));' : ''}`}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${kind === 'plain' ? '' : kind === 'shirt' ? 'vec4 creases = shirtFolds(vRest); diffuseColor.rgb *= shirtShade(vRest, creases.w);' : `diffuseColor.rgb *= ${kind}Shade(vRest);`}\n{ vec3 p = vRest; ${pattern} }`);
   };
   m.customProgramCacheKey = () => `cloth${weave}${folds}${panel}${look ? 'other' : ''}`;
-  return port(m, 'cloth', { kind, panel, weave, knit: tex.knit, own });
+  m.userData.own = own; return port(m, 'cloth', { kind, panel, weave, knit: tex.knit, own });
+}
+
+/** Dyes clothes that were made for one look to suit another. */
+function recolour(kit: Record<string, MeshStandardMaterial>, l: Look): void {
+  makeUp(kit, l); kit.shoes.color.set(l.shoes); if (l.bare) kit.glove.color.copy(flesh(l)); else kit.glove.color.set(0xe5e7e1); const next = OTHERS.uniforms(l);
+  for (const [name, colour] of [['shirt', 0xffffff], ['collar', l.trim], ['trousers', l.trousers], ['cap', l.hatColour]] as const) {
+    const m = kit[name] as MeshPhysicalMaterial, own = m.userData.own as Record<string, IUniform>; m.color.set(colour); m.sheenColor.set(colour).lerp(new Color(0xffffff), 0.5); for (const [k, u] of Object.entries(next)) own[k].value = u.value;
+  }
 }
 
 function materials({ tex }: GolferAssets, look?: Look, own?: Wear): Record<string, MeshStandardMaterial> {
