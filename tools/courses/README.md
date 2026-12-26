@@ -45,7 +45,7 @@ Heights are metres above the ground at `toward`.
 | `walled` | Outlines of water with upright timber for banks; drawn by `src/render/bulkhead.ts`. `tpc-sawgrass.py` finds them in its survey |
 | `level_ponds` | True where water is mapped or added in pieces that meet, so they share one level |
 | `floor` | Lowest height above the sea's datum on the coarse horizon, for elevation tiles that hold the sea bed |
-| `clear_paths` | True to plant no trunk on a cart path |
+| `clear_paths` | True to plant no trunk on a cart path. Not needed to keep the view open: `src/course/clearance.ts` does that for every course when it loads, by lifting low crowns over a cart path, cutting desert and dune growth beside it down to brush, and stepping trunks off the pavement. It needs `paths` to be complete, with real roads marked `road` |
 | `stadium` | Stands round one hole, such as the 16th at TPC Scottsdale: the hole, its middle, and each stand as a line of points with its depth, levels and suites. `src/course/coliseum.ts` makes them solid and fills the seats |
 | `join_water` | Closes gaps up to this many metres in mapped water, for a stream drawn in pieces between its bridges |
 | `sea` | Height of the sea above the survey's datum, in metres. Draws it to the horizon. With `look.shore`, a rocky ocean coast, as at Pebble Beach (`pebble_beach_survey.py`) |

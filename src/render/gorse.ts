@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Vector3, type Texture } from 'three';
+import { BRUSH, overhangs, pathsNear } from '../course/clearance';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 import { port } from './port';
@@ -26,11 +27,14 @@ export class Gorse {
 
   /** `trees` is how far off trees are drawn in full, which tells a phone's settings from a computer's. */
   constructor(private readonly course: Course, map: Texture, trees = 50) {
-    const random = rng(9173), heights = course.heights, taken = new Set<number>(), cell = (x: number, z: number) => Math.floor(x / STEP) * 65536 + Math.floor(z / STEP);
+    const random = rng(9173), heights = course.heights, taken = new Set<number>(), cell = (x: number, z: number) => Math.floor(x / STEP) * 65536 + Math.floor(z / STEP), pathNear = pathsNear(course.data.paths);
     // Those the survey found, nudged off the even rows some of them were noted in, and never over mown grass, sand or a path.
     const add = (x: number, z: number, r: number, least: number, shy: number): void => {
       const room = -Math.max(...(['fairway', 'green', 'tee', 'sand', 'path'] as const).map((k) => course.fields[k].bilinear(x, z))); if (room < shy || course.fields.water.bilinear(x, z) > -r) return;
-      const wide = Math.max(r * least, Math.min(r * (3.7 + random() * 0.9), 2 * room)), tall = r * (1.35 + random() * 0.7), shade = 0.78 + random() * 0.36;
+      let wide = Math.max(r * least, Math.min(r * (3.7 + random() * 0.9), 2 * room)), tall = r * (1.35 + random() * 0.7);
+      const shade = 0.78 + random() * 0.36;
+      // Beside a cart path it is kept low enough to see over. The clumps seen close up grow from `r`, so that is cut down too.
+      const path = overhangs(pathNear, x, z, wide, tall); if (path) { tall = BRUSH; r = Math.min(r, 0.55); wide = Math.min(wide, Math.max(1.2, 2 * path.gap)); }
       this.bushes.push({ x, z, r, wide, seed: (random() * 1e9) | 0, tint: SHADES[(random() * SHADES.length) | 0].clone().multiplyScalar(shade), matrix: this.stand(x, z, wide, tall, wide * (0.85 + random() * 0.3), random() * 6.283) });
       for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (!i || !j) taken.add(cell(x + i * 1.2, z + j * 1.2));
     };

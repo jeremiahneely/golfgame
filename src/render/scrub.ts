@@ -1,5 +1,6 @@
 import { type Texture, BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { send } from './trees';
+import { BRUSH, overhangs, pathsNear } from '../course/clearance';
 import type { Course } from '../course/course';
 import { noise } from '../course/coast';
 import { smoothstep } from '../course/shapes';
@@ -50,11 +51,14 @@ export class Scrub {
   }
 
   private map(course: Course, leafy: MeshStandardMaterial, more: readonly V[] = []): void {
-    const random = rng(9173), heath = !!course.data.look?.gorse, links = course.links || heath, gorse = heath || (links && !course.shore), f = course.fields;
+    const random = rng(9173), heath = !!course.data.look?.gorse, links = course.links || heath, gorse = heath || (links && !course.shore), f = course.fields, pathNear = pathsNear(course.data.paths);
     for (const [x, z, r] of course.data.shrubs ?? []) {
       // In a wood, what grows far from the holes is only undergrowth.
       if (f.water.bilinear(x, z) > -r || (heath && !beside(course, x, z, 60))) continue;
-      const wide = r * (gorse ? 3.5 : links ? 3.1 : 2.2), tall = r * (1.28 + random() * 0.76) * (gorse ? 1.3 : 1), matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.74 + random() * 0.48), tall, wide * (0.8 + random() * 0.36)));
+      let wide = r * (gorse ? 3.5 : links ? 3.1 : 2.2), tall = r * (1.28 + random() * 0.76) * (gorse ? 1.3 : 1);
+      // Beside a cart path it is kept low enough to see over, and off the pavement.
+      const path = overhangs(pathNear, x, z, wide, tall); if (path) { tall = BRUSH; wide = Math.min(wide, Math.max(1, 2 * path.gap)); }
+      const matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.74 + random() * 0.48), tall, wide * (0.8 + random() * 0.36)));
       this.mapped.push({ x, z, far: r * 330, matrix, tint: new Color(SHADES[(random() * SHADES.length) | 0]).multiplyScalar(0.75 + random() * 0.4) });
     }
     for (const { x, y, z } of more) {
