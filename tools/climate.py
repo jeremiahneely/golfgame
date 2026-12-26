@@ -38,6 +38,7 @@ PLACES = {
     'monterey': ('72491523259', -8, ALL, DAY),
     'bandon': ('72691724284', -8, ALL, DAY),
     'st-andrews': ('03171099999 03163499999', 0, range(4, 11), DAY),
+    'newcastle': ('03924099999 03917099999', 0, range(4, 11), DAY),
     'sunningdale': ('03772099999', 0, range(4, 11), DAY),
     'lofoten': ('01141099999 01161099999', 1, range(5, 10), DAY),
     'heimaey': ('04146099999 04048099999', -1, range(5, 10), DAY),

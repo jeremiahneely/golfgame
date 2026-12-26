@@ -298,6 +298,16 @@ fn horizonLand(land: vec3f, lie: vec4f, up0: f32, eye: vec3f, window: vec4f, fla
     let dune = mix(lin(116., 122., 70.), lin(182., 166., 112.), smoothstep(0.35, 0.65, n1.b * 0.6 + n2.b * 0.4));
     c = mix(dune, firs, smoothstep(50.0, 210.0, r + (n2.r - 0.5) * 160.0)); c = mix(c, dune, smoothstep(0.66, 0.74, n2.b * 0.55 + n3.r * 0.45) * 0.7);
     c = mix(c, firs, smoothstep(0.35, 0.65, lie.y)); c = mix(c, mix(firs, lin(134., 128., 116.), n4.g), smoothstep(0.35, 0.65, lie.w) * 0.7);
+  if (uCoast > 1.5) {
+    // Below the Mournes: small green fields between hedges, a dark forest on the lower slopes, then heather moor and pale screes above it.
+    let q = p / 190.0 + (n3.rg - 0.5) * 0.7; let f = abs(fract(q) - 0.5); let pick = fract(sin(dot(floor(q), vec2f(12.9898, 78.233))) * 43758.5453);
+    let field = mix(mix(lin(88., 122., 54.), lin(122., 140., 74.), pick), lin(54., 66., 40.), smoothstep(0.44, 0.47, max(f.x, f.y)) * 0.8);
+    let moor = mix(mix(lin(66., 50., 46.), lin(92., 70., 60.), n1.g), lin(98., 100., 56.), smoothstep(0.40, 0.60, n2.b * 0.5 + n3.g * 0.3 + n4.r * 0.2));
+    c = mix(field, dune, smoothstep(420.0, 120.0, r) * step(lie.z + lie.y + lie.w, 0.5)); c = mix(c, firs, smoothstep(0.35, 0.65, lie.y));
+    c = mix(c, firs, smoothstep(45.0, 80.0, land.y + (n2.r - 0.5) * 60.0) * smoothstep(0.34, 0.5, n3.b * 0.5 + n2.g * 0.5 + 0.12)); c = mix(c, moor, smoothstep(150.0, 230.0, land.y + (n2.g - 0.5) * 120.0));
+    c = mix(c, lin(146., 140., 134.), smoothstep(380.0, 800.0, land.y + (n2.b - 0.5) * 260.0) * smoothstep(0.46, 0.62, n1.b * 0.5 + n4.g * 0.5) * 0.4);
+    c = mix(c, mix(lin(128., 126., 116.), lin(168., 164., 154.), n4.g), smoothstep(0.35, 0.65, lie.w) * 0.75);
+  }
     c = mix(c, shoreColour(p, beachAt, pale, ocean, axis, noise, noiseS), max(smoothstep(0.35, 0.65, lie.x), smoothstep(5.0, 2.5, beachAt) * step(r, 6000.0)));
   } else if (uCoast > 0.5) {
     // The end of Long Island: oak and pine woods with fields, houses and beach let into them.
@@ -321,7 +331,7 @@ fn horizonLand(land: vec3f, lie: vec4f, up0: f32, eye: vec3f, window: vec4f, fla
   let up = land.y; let steep = 1.0 - smoothstep(0.62, 0.86, up0 + (n2.g - 0.5) * 0.2);
   if (uLinks + uPinon < 0.5 && uShore < 0.5) { c = mix(c, mix(rock, wood, smoothstep(0.35, 0.7, n2.r + (n1.a - 0.5) * 0.7)), smoothstep(260.0, 520.0, up)); }
   c = mix(c, wood, smoothstep(850.0, 1250.0, up + (n2.b - 0.5) * 500.0) * 0.85 * (1.0 - uPinon));
-  c = mix(c, rock, steep * smoothstep(330.0, 600.0, up) * (1.0 - 0.6 * uPinon));
+  c = mix(c, rock, steep * smoothstep(330.0, 600.0, up) * select(1.0, 0.25, uCoast > 1.5) * (1.0 - 0.6 * uPinon));
   return vec4f(c * (0.82 + 0.36 * n4.r), 1.0);
 }`, [TURF, SHORE_COLOUR]);
 
@@ -479,7 +489,7 @@ makers({
       for (let i = -4; i <= 4; i++) { const a = bearing.add(i * 0.011 * 6.2831853); sum = sum.add(sky.photo(vec3(sin(a).mul(Math.cos(up)), Math.sin(up), cos(a).negate().mul(Math.cos(up)))).div(9)); }
       return sky.weather(sum, normalize(vec3(ray.x, length(ray.xz).mul(Math.tan(up)), ray.z)));
     })();
-    m.outputNode = vec4(mix(output.rgb, air.mul(0.92), oneMinus(exp(max(length(ray).sub(2500), 0).div(-6500)))), output.a);
+    m.outputNode = vec4(mix(output.rgb, air.mul(0.92), oneMinus(exp(max(length(ray).sub(2500), 0).div(d.kinds[2] > 1.5 ? -24000 : -6500)))), output.a);
     return m;
   },
   town: (from, data, { like }) => {

@@ -53,7 +53,7 @@ export function createHorizon(assets: Assets, uniforms: GroundUniforms, course: 
   const h = course.heights;
   const window4 = new Vector4(h.minX + 0.6, h.minZ + 0.6, h.minX + (h.nx - 1) * h.cell - 0.6, h.minZ + (h.nz - 1) * h.cell - 0.6);
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, ...skyUniforms(course.data), uBare: { value: course.data.look?.bareEdge ? 1 : 0 }, uGrassland: { value: course.data.look?.region === 'prairie' ? 1 : 0 }, uCoast: { value: course.data.look?.fescue ? 1 : 0 }, uPinon: { value: course.data.look?.pinon ? 1 : 0 } });
+    Object.assign(s.uniforms, uniforms, { uWindow: { value: window4 }, uSky: { value: assets.tex.sky }, ...skyUniforms(course.data), uBare: { value: course.data.look?.bareEdge ? 1 : 0 }, uGrassland: { value: course.data.look?.region === 'prairie' ? 1 : 0 }, uCoast: { value: course.data.look?.moor ? 2 : course.data.look?.fescue ? 1 : 0 }, uPinon: { value: course.data.look?.pinon ? 1 : 0 } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLie; varying vec4 vLie; varying vec3 vLand;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position; vLie = aLie;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLand; varying vec4 vLie; uniform vec4 uWindow; uniform float uTide, uBare, uGrassland, uCoast, uPinon;\n${GROUND_GLSL}\n${BEACH_GLSL}\n${SKY_GLSL}`)
       .replace('#include <map_fragment>', /* glsl */`
@@ -111,6 +111,16 @@ if (uShore > 0.5) {
   vec3 dune = mix(lin(116., 122., 70.), lin(182., 166., 112.), smoothstep(0.35, 0.65, n1.b * 0.6 + n2.b * 0.4));
   c = mix(dune, firs, smoothstep(50.0, 210.0, r + (n2.r - 0.5) * 160.0)); c = mix(c, dune, smoothstep(0.66, 0.74, n2.b * 0.55 + n3.r * 0.45) * 0.7);
   c = mix(c, firs, smoothstep(0.35, 0.65, vLie.y)); c = mix(c, mix(firs, lin(134., 128., 116.), n4.g), smoothstep(0.35, 0.65, vLie.w) * 0.7);
+  if (uCoast > 1.5) {
+    // Below the Mournes: small green fields between hedges, a dark forest on the lower slopes, then heather moor and pale screes above it.
+    vec2 q = p / 190.0 + (n3.rg - 0.5) * 0.7; vec2 f = abs(fract(q) - 0.5); float pick = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 field = mix(mix(lin(88., 122., 54.), lin(122., 140., 74.), pick), lin(54., 66., 40.), smoothstep(0.44, 0.47, max(f.x, f.y)) * 0.8);
+    vec3 moor = mix(mix(lin(66., 50., 46.), lin(92., 70., 60.), n1.g), lin(98., 100., 56.), smoothstep(0.40, 0.60, n2.b * 0.5 + n3.g * 0.3 + n4.r * 0.2));
+    c = mix(field, dune, smoothstep(420.0, 120.0, r) * step(vLie.z + vLie.y + vLie.w, 0.5)); c = mix(c, firs, smoothstep(0.35, 0.65, vLie.y));
+    c = mix(c, firs, smoothstep(45.0, 80.0, vLand.y + (n2.r - 0.5) * 60.0) * smoothstep(0.34, 0.5, n3.b * 0.5 + n2.g * 0.5 + 0.12)); c = mix(c, moor, smoothstep(150.0, 230.0, vLand.y + (n2.g - 0.5) * 120.0));
+    c = mix(c, lin(146., 140., 134.), smoothstep(380.0, 800.0, vLand.y + (n2.b - 0.5) * 260.0) * smoothstep(0.46, 0.62, n1.b * 0.5 + n4.g * 0.5) * 0.4);
+    c = mix(c, mix(lin(128., 126., 116.), lin(168., 164., 154.), n4.g), smoothstep(0.35, 0.65, vLie.w) * 0.75);
+  }
   c = mix(c, coastalColor(p, vLand.y - uTide, mix(lin(206., 190., 154.), lin(222., 208., 176.), n1.r)), max(smoothstep(0.35, 0.65, vLie.x), smoothstep(5.0, 2.5, vLand.y - uTide) * step(r, 6000.0)));
 } else if (uCoast > 0.5) {
   // The end of Long Island: oak and pine woods with fields, houses and beach let into them.
@@ -135,12 +145,12 @@ float up = vLand.y;
 float steep = 1.0 - smoothstep(0.62, 0.86, normalize(vNormal * mat3(viewMatrix)).y + (n2.g - 0.5) * 0.2);
 if (uLinks + uPinon < 0.5 && uShore < 0.5) c = mix(c, mix(rock, wood, smoothstep(0.35, 0.7, n2.r + (n1.a - 0.5) * 0.7)), smoothstep(260.0, 520.0, up));
 c = mix(c, wood, smoothstep(850.0, 1250.0, up + (n2.b - 0.5) * 500.0) * 0.85 * (1.0 - uPinon));
-c = mix(c, rock, steep * smoothstep(330.0, 600.0, up) * (1.0 - 0.6 * uPinon));
+c = mix(c, rock, steep * smoothstep(330.0, 600.0, up) * (uCoast > 1.5 ? 0.25 : 1.0) * (1.0 - 0.6 * uPinon));
 diffuseColor.rgb = c * (0.82 + 0.36 * n4.r);`)
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.2;')
       // Far land fades into the very sky behind it, so there is never a hard line at the horizon.
       .replace('#include <fog_fragment>', /* glsl */`
-vec3 ray = vLand - cameraPosition; float haze = 1.0 - exp(-length(ray) / 6500.0);
+vec3 ray = vLand - cameraPosition; float haze = 1.0 - exp(-length(ray) / (uCoast > 1.5 ? 11000.0 : 6500.0));
 // Averaged along the horizon, or each cloud low in the sky would streak the land below it.
 vec3 air = vec3(0.0); float bearing = atan(ray.x, -ray.z) / 6.2831853;
 for (int i = -4; i <= 4; i++) air += skyPhoto(bearing + float(i) * 0.011, 0.0308) / 9.0;
@@ -148,7 +158,7 @@ air = skyWeather(air, normalize(vec3(ray.x, 0.0308 * length(ray.xz), ray.z)));
 gl_FragColor.rgb = mix(gl_FragColor.rgb, air * 0.92, haze);`);
   };
   const look = course.data.look;
-  port(m, 'horizon', { ground: uniforms, sky: assets.tex.sky, course: course.data, window: window4, kinds: [look?.bareEdge ? 1 : 0, look?.region === 'prairie' ? 1 : 0, look?.fescue ? 1 : 0, look?.pinon ? 1 : 0], river: byRiver ? riverAt(course.data) : null });
+  port(m, 'horizon', { ground: uniforms, sky: assets.tex.sky, course: course.data, window: window4, kinds: [look?.bareEdge ? 1 : 0, look?.region === 'prairie' ? 1 : 0, look?.moor ? 2 : look?.fescue ? 1 : 0, look?.pinon ? 1 : 0], river: byRiver ? riverAt(course.data) : null });
   return new Mesh(g, m);
 }
 
@@ -181,7 +191,7 @@ else {
   };
   port(material, 'town', { eaves: links ? EAVES : 1 });
   const h = course.heights, inside = (x: number, z: number) => x > h.minX && z > h.minZ && x < h.minX + (h.nx - 1) * h.cell && z < h.minZ + (h.nz - 1) * h.cell;
-  const random = rng(5), walls = course.shore ? STUCCO : course.links && !course.dunes ? SANDSTONE : course.data.look?.region === 'prairie' || course.data.look?.fescue ? BOARDS : STUCCO, q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
+  const random = rng(5), walls = course.shore || course.data.look?.moor ? STUCCO : course.links && !course.dunes ? SANDSTONE : course.data.look?.region === 'prairie' || course.data.look?.fescue ? BOARDS : STUCCO, q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
   // A large town is kept in blocks, so that streets out of view cost nothing.
   const blocks = new Map<string, CourseData['town']>(), size = links ? 420 : Infinity;
   for (const b of course.data.town) { const k = `${Math.floor(b[0] / size)},${Math.floor(b[1] / size)}`, l = blocks.get(k); if (l) l.push(b); else blocks.set(k, [b]); }

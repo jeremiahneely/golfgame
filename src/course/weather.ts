@@ -48,6 +48,7 @@ const PLACES: Record<string, Place> = {
   farmingdale: place(40.75, -73.45, -4, ['bethpage-black']),
   monterey: place(36.57, -121.95, -7, ['pebble-beach']), bandon: place(43.2, -124.4, -7, ['bandon-dunes', 'bandon-preserve', 'bandon-trails', 'old-macdonald', 'pacific-dunes', 'sheep-ranch', 'shortys']),
   'st-andrews': place(56.35, -2.8, 1, ['st-andrews', 'st-andrews-balgove', 'st-andrews-castle', 'st-andrews-craigtoun', 'st-andrews-eden', 'st-andrews-jubilee', 'st-andrews-new', 'st-andrews-strathtyrum']), sunningdale: place(51.4, -0.6, 1, ['sunningdale-old']),
+  newcastle: place(54.22, -5.88, 1, ['royal-county-down']),
   lofoten: place(68.3, 14, 2, ['lofoten-links'], 14), heimaey: place(63.4, -20.3, 0, ['westman-islands']), 'crans-montana': place(46.3, 7.5, 2, ['crans-sur-sierre']), izu: place(34.9, 139.1, 9, ['kawana-fuji']), 'hawkes-bay': place(-39.6, 177, 13, ['cape-kidnappers'], -9),
 };
 const HOME = new Map(Object.entries(PLACES).flatMap(([at, { courses }]) => courses.map((id) => [id, at] as const)));

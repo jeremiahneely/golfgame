@@ -23,6 +23,8 @@ const WALKING: Readonly<Record<string, Look>> = {
   'st-andrews-strathtyrum': caddie('Archie', 0x1f2c4d, 0x2a3140, 0x1f2c4d, 0x1f2c4d),
   'st-andrews-balgove': caddie('Archie', 0x1f2c4d, 0x2a3140, 0x1f2c4d, 0x1f2c4d),
   'st-andrews-castle': caddie('Archie', 0x1f2c4d, 0x2a3140, 0x1f2c4d, 0x1f2c4d),
+  // The caddies at Newcastle wear red jackets under a dark vest.
+  'royal-county-down': caddie('Seamus', 0xb3262c, 0x2b2d33, 0xb3262c, 0x1b1c1e),
   // The state park keeps carts for its other four courses. Its caddies wear white bibs over a dark shirt.
   'bethpage-black': caddie('Vinnie', 0xf1f0ea, 0x3b3d42, 0x1b1c1e, 0x26272b),
   'bandon-dunes': caddie('Mac', 0x2f4a3a, 0x6d7278, 0x26262a, 0x2f4a3a),
