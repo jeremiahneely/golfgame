@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { spacing } from '../src/render/pace';
+import { Backlog, PATIENCE, spacing } from '../src/render/pace';
 
 /** Frames a second drawn on a screen of `hz`, when every refresh closer than `least` milliseconds to the last drawn one is skipped. */
 function drawn(hz: number, least: number): number {
@@ -17,5 +17,21 @@ describe('frame pacing', () => {
   it('halves behind a panel', () => { expect([60, 90, 120].map((hz) => drawn(hz, spacing({ ...at, panel: true })))).toEqual([30, 30, 30]); });
   it('holds 30 everywhere with battery saver on', () => {
     for (const touch of [true, false]) expect([60, 90, 120].map((hz) => drawn(hz, spacing({ ...at, touch, saver: true })))).toEqual([30, 30, 30]);
+  });
+});
+
+describe('holding frames back for the graphics card', () => {
+  const never = new Promise<void>(() => {});
+  it('waits for a card that is three frames behind', async () => {
+    let drawn = () => {}; const slow = new Promise<void>((r) => { drawn = r; }), b = new Backlog(() => 0);
+    for (let i = 0; i < 3; i++) b.sent(slow);
+    expect(b.busy()).toBe(true);
+    drawn(); await slow; expect(b.busy()).toBe(false);
+  });
+  it('does not stand still for good when the reports never come', () => {
+    let t = 0; const b = new Backlog(() => t);
+    for (let i = 0; i < 3; i++) b.sent(never);
+    t = PATIENCE; expect(b.busy()).toBe(true);
+    t = PATIENCE + 1; expect(b.busy()).toBe(false);
   });
 });
