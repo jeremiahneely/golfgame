@@ -45,11 +45,12 @@ float actorShadow(vec3 world) {
   float light = 1.0;
   for (int i = 0; i < ${SLOTS}; i++) {
     vec3 q = (uActorMatrix[i] * vec4(world, 1.0)).xyz;
-    if (uActorInfo[i].x < 0.5 || q.x < 0.02 || q.x > 0.98 || q.y < 0.02 || q.y > 0.98 || q.z > 1.0) continue;
+    if (uActorInfo[i].x < 0.5 || q.x < 0.02 || q.x > 0.98 || q.y < 0.02 || q.y > 0.98) continue;
     // Stable local penumbra: use the caster's depth to estimate separation
     // from the receiver, and lock the Vogel pattern to the shadow texel grid.
     // The extra tap is made only inside an actor's small shadow footprint.
-    float texel = uActorInfo[i].y, d = q.z - uActorInfo[i].z, sum = 0.0;
+    // Under a low sun the ground runs on past the far end of the map, where it is still shaded by whatever the map holds.
+    float texel = uActorInfo[i].y, d = min(q.z, 1.0) - uActorInfo[i].z, sum = 0.0;
     float blocker = texture2D(uActorMap, vec2((q.x + float(i)) / ${SLOTS}.0, q.y)).r;
     float separation = clamp((d - blocker) * ${DEPTH}.0, 0.0, 4.0);
     float radius = clamp((0.008 + 0.008 * separation) / max(uActorInfo[i].w, 0.5), texel * 1.2, texel * 3.8);
