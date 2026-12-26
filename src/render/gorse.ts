@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, G
 import { BRUSH, overhangs, pathsNear } from '../course/clearance';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
-import { engine, port } from './port';
+import { port } from './port';
 import { coverage, send } from './trees';
 
 /** How round a bush is seen: its clumps one by one, then the whole of it as one mound, then a plain mound with a ragged top. */
@@ -47,8 +47,8 @@ export class Gorse {
     if (!this.bushes.length) return;
     const bloom = 0.03, material = gorseMaterial(map, this.focus), n = this.bushes.length, full = trees > 30;
     // A bush close by is three to a dozen clumps.
-    [mound(random, 8, 4, full ? 64 : 34, full ? 0.36 : 0.4, bloom), mound(random, 8, 3, full ? 30 : 18, full ? 0.36 : 0.42, bloom * 0.6), (engine.gpu ? mound(random, 10, 3, 0, 0, 0) : mound(random, 6, 2, 4, 0.46, 0))].forEach((g, i) => {
-      const m = new InstancedMesh(g, engine.gpu && i === FAR ? gorseMaterial(map, this.focus, true) : material, i === CLOSE ? Math.min(6000, n * 14) : n); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, SHADES[0]); m.count = 0;
+    [mound(random, 8, 4, full ? 64 : 34, full ? 0.36 : 0.4, bloom), mound(random, 8, 3, full ? 30 : 18, full ? 0.36 : 0.42, bloom * 0.6), mound(random, 6, 2, 4, 0.46, 0)].forEach((g, i) => {
+      const m = new InstancedMesh(g, material, i === CLOSE ? Math.min(6000, n * 14) : n); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, SHADES[0]); m.count = 0;
       m.castShadow = i !== FAR; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m);
     });
   }
@@ -81,7 +81,7 @@ export class Gorse {
     seen.sort((p, q) => p.d - q.d);
     for (const { b, d } of seen) {
       if (d < near && shown[CLOSE] < room - 14) { for (const c of this.clumps(b)) { this.meshes[CLOSE].setMatrixAt(shown[CLOSE], c); this.meshes[CLOSE].setColorAt(shown[CLOSE]++, b.tint); } continue; }
-      const stagger = engine.gpu ? 0.87 + ((b.seed % 101) / 100) * 0.26 : 1; const k = d < mid * stagger ? WHOLE : FAR; this.meshes[k].setMatrixAt(shown[k], b.matrix); this.meshes[k].setColorAt(shown[k]++, b.tint);
+      const k = d < mid ? WHOLE : FAR; this.meshes[k].setMatrixAt(shown[k], b.matrix); this.meshes[k].setColorAt(shown[k]++, b.tint);
     }
     this.meshes.forEach((m, i) => { m.count = shown[i]; m.visible = shown[i] > 0; send(m.instanceMatrix, shown[i]); send(m.instanceColor!, shown[i]); });
   }
@@ -122,7 +122,7 @@ export function mound(random: () => number, round: number, rows: number, cards: 
   g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('ao', new BufferAttribute(new Float32Array(ao), 1)); g.setIndex(index); return g;
 }
 
-function gorseMaterial(map: Texture, focus: { value: Vector3 }, mass = false): MeshStandardMaterial {
+function gorseMaterial(map: Texture, focus: { value: Vector3 }): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ map, side: DoubleSide, roughness: 0.85, alphaTest: 0.4, alphaToCoverage: true });
   m.onBeforeCompile = (s) => {
     s.uniforms.uFocus = focus;
@@ -143,5 +143,5 @@ float glow = pow(max(0.0, dot(normalize(vViewPosition), -directionalLights[0].di
 reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.05, 0.5) * directLight.color * (0.04 + glow * 0.4) * vAo * RECIPROCAL_PI;
 #endif`);
   };
-  m.customProgramCacheKey = () => 'gorse'; return port(m, 'gorse', { map, focus, mass });
+  m.customProgramCacheKey = () => 'gorse'; return port(m, 'gorse', { map, focus });
 }

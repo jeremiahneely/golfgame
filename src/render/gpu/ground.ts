@@ -78,16 +78,9 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
     glow = c * vec3f(1.05, 1.12, 0.38) * mix(0.75, 0.32, trim) * grassy;
   }
   if (t.prairie > 0.0) {
-    // Under the near blades one sees dark thatch. Far away (especially from above) one sees
-    // the canopy, not the soil between a few blades. Give the ground the same averaged palette,
-    // broad clump shade and muted wind as the patch cards, independent of their geometry budget.
-    let canopy = max(smoothstep(11.0, 56.0, dist), smoothstep(0.45, 0.82, v.y) * smoothstep(12.0, 30.0, dist));
-    let wave = textureSampleLevel(noise, noiseS, (p - gust.xy) / 47.0, levelOf(noise, foot / 47.0)).r;
-    let mass = 0.91 + (t1.r - 0.5) * 0.26 + (t2.g - 0.5) * 0.30 + (wave - 0.5) * 0.16 * gust.z;
-    let tops = t.color * mass * mix(0.95, 1.09, 1.0 - v.y);
-    c = mix(c, mix(c * 0.42, tops, canopy), t.prairie);
-    tilt = mix(tilt, (t1.rg - 0.5) * 0.20 + (t2.gb - 0.5) * 0.13, t.prairie * canopy);
-    rough = mix(rough, 0.88, t.prairie * canopy); shine = mix(shine, 0.25, t.prairie * canopy);
+    let open = smoothstep(8.0, gust.w * 0.8, dist); let wave = textureSampleLevel(noise, noiseS, (p - gust.xy) / 47.0, 0.0).r;
+    c *= mix(1.0, mix(0.42, 1.0 + (t2.g - 0.5) * 0.9 + (t1.r - 0.5) * 0.5 + (wave - 0.5) * 0.7 * gust.z, open), t.prairie);
+    tilt += ((t1.rg - 0.5) * 0.35 + (t2.gb - 0.5) * 0.3) * t.prairie;
   }
 
   // Bare ground: needles under trees, dry grass, paths, and desert of gravel over sand with darker crust.

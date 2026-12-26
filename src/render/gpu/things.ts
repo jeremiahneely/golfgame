@@ -412,17 +412,8 @@ makers({
     return m;
   },
   gorse: (from, data) => {
-    const { map, focus, mass } = data as unknown as { map: Texture; focus: IUniform; mass?: boolean }, m = natural(from); m.map = null; m.alphaTest = 0;
-    const at = varying(uv(), 'vSpray');
-    if (mass) {
-      // A distant bush is a solid, ragged crown textured with the existing opaque mass of shoots.
-      // Avoid subpixel spray tests, backlighting spikes and screen-space holes in the crown.
-      const pic = texture(map, at).bias(0.2).toVar(), ao = varying(attribute('ao', 'float'), 'vGorseMassAo');
-      m.alphaToCoverage = false; m.colorNode = vec4(pic.rgb.mul(ao.mul(0.72).add(0.48)), 1);
-      m.normalNode = normalViewGeometry; m.specularNode = float(0.18); m.edgeNode = float(0.08);
-      m.aoNode = mix(0.65, 1.0, ao); m.throughNode = diffuseColor.rgb.mul(vec3(0.27, 0.29, 0.12)); return m;
-    }
-    const pic = texture(map, at).bias(-0.5).toVar(), shrunk = length(fwidth(at.mul((map.image as ImageBitmap).width))).toVar(), grit = interleavedGradientNoise(screenCoordinate.xy);
+    const { map, focus } = data as unknown as { map: Texture; focus: IUniform }, m = natural(from); m.map = null; m.alphaTest = 0;
+    const at = varying(uv(), 'vSpray'), pic = texture(map, at).bias(-0.5).toVar(), shrunk = length(fwidth(at.mul((map.image as ImageBitmap).width))).toVar(), grit = interleavedGradientNoise(screenCoordinate.xy);
     // Crisp shoots close by. Smaller than a pixel, the picture's own blur stands for the share of light that gets through.
     const cut = pic.a.sub(0.42).div(max(fwidth(pic.a), 0.02)).add(0.5), way = live(focus, 'vec3').sub(cameraPosition).toVar(), here = positionWorld.sub(cameraPosition).toVar(), along = saturate(dot(here, way).div(max(dot(way, way), 0.01)));
     // Shoots thin out right in front of the lens, and wherever they would hide the golfer.
