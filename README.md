@@ -47,7 +47,7 @@ These are three separate choices, along with the time of day.
 - **Weather** (`src/course/weather.ts`) is drawn from what a course really gets. `tools/climate.py` reads six years (2018 to 2023) of hourly reports from the airport nearest each course, out of NOAA's Integrated Surface Database (public domain), and writes `src/course/climate.json`: how common each kind of weather is in each part of the day over the months a course is played, which way the wind blows in it before and after noon, how hard, and the usual temperatures. The menus only offer what a course really sees. Snow and frost are offered where winter brings them. `rollDay` draws a day, and `weatherAt` says what it is like at each hole.
 - **Time of day.** Each hole takes a quarter of an hour, so the sun, the light, the temperature and the wind change during a round, fog lifts and frost thaws. The last putt always drops before dark. LaFortune's par 3 stays under its lights, and Balloon Fiesta Park stays at the mass ascension.
 - **Pins** are easy, fair, hard or Sunday. Each green ranks its own five spots by how near the edge and the trouble they are.
-- **Conditions** are how the course was set up: soft, normal, firm or fast. The weather works on top: rain slows and softens greens, wet grass holds the ball back, snow stops it, frozen ground throws it on.
+- **Conditions** are how the course was set up: poor, soft, normal, firm or fast. Poor is a course left to go to seed: see [below](#a-course-in-poor-condition). The weather works on top: rain slows and softens greens, wet grass holds the ball back, snow stops it, frozen ground throws it on.
 - **Tournaments** make the pins harder from day to day; the weather is drawn anew each day. Tee times are given out, morning and afternoon halves swap before the cut, and the leaders go last at the weekend.
 
 `src/render/sun.ts` holds what stands over a course at the moment as numbers that both renderers share, so a change of weather never builds a shader. The sky is the same photograph, turned and stretched until its sun stands where the real one does, with clear blue or a closed cover of cloud laid over it. Snow, frost and water lie on every lit material (`weatherOn` in `actorShadow.ts`, `lies` in `gpu/material.ts`), but not on people; what falls is `falling.ts`.
@@ -55,6 +55,16 @@ These are three separate choices, along with the time of day.
 **A new course** needs its id in `PLACES` in `src/course/weather.ts`, or the tests fail. Somewhere with a climate of its own also needs a line in `tools/climate.py` with the nearest station; run `python3 tools/climate.py` after.
 
 Estimated: how the cloud over New Zealand is divided, because its station does not report it, and how much each kind of weather changes the greens and the ground.
+
+### A course in poor condition
+
+Dead patches with bare soil at their hearts, clumps of weeds and lumps cover the short grass, the same ones for everybody on every visit. `src/course/blight.ts` says where, in whole-number hashing written three times (TypeScript for the ball, GLSL and WGSL for the picture), so what a player sees is what the ball meets. Change all three together, and raise `VERSION` in `src/net/protocol.ts`.
+
+- **Rolling:** lumps tilt the ground under the ball, weeds grab it and bare soil lets it run. The caddie's line for a putt reads the slope but not the lumps.
+- **Landing:** a ball kicks off at random, a little anywhere and a lot in a patch. Bare soil bounces it on, weeds deaden it. The shot pattern allows for this.
+- **Looks:** the whole course is drawn as kept to no more than about 1.5 stars. Pitch marks stay unmended.
+
+Tournaments are never played on one. All the numbers are guesses, tuned by feel and not measured.
 
 ## Leaderboard
 
@@ -164,7 +174,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course, Royal County Down, Shinnecock Hills, Oakmont, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Arroyo del Oso, South Lakes | A few dozen people, one small stand | A local sports channel |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Paradise Hills, Arroyo del Oso, South Lakes | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
@@ -446,6 +456,12 @@ Two 18-hole courses in LaFortune Park, Tulsa, sharing one clubhouse, range and s
 - **Worked out:** the main 18's order of play, from its card. No numbered map was found, but the four of its holes that show on the par 3 drawing agree. The back tees on the map are 17 to 55 yards short of the card's Black yardage on the 3rd to 6th, 8th, 9th, 14th, 17th and 18th, and were left where the map has them.
 - **Out of date:** the survey is older than the par 3's rebuild, so its newer greens have the older ground's slopes. The aerial photograph on the 2022 USGS map is older too. Trees that the club's drawing of the new course no longer has were taken out; any planted since are missing.
 - **Guesses:** where each floodlight pole stands and how high it is, from the club's night photographs; the grill's menu and prices, range flags, pins, lines of play and tournament names.
+
+### Paradise Hills
+
+* Measured: USGS MRCOG 2018 one-metre bare-earth lidar and point cloud; the numbered routing, greens, fairway edges, bunkers, mapped tee pads, paths and buildings from OpenStreetMap. May 2024 USDA NAIP imagery traces watered ground, the filled pond and the xeric practice range and target areas.
+* From the club's four-tee scorecard: par 72, Blue 7,040, White 6,580, Silver 5,885 and Red 5,310 yards. Tee markers are located by visible teeing grounds before yardage; some photographed placements are shorter than the printed card. They are not surveyed markers. Red Lawrence's Westside routing and the Sandia skyline are preserved.
+* Inferred: range flags and short-game practice green outlines, clubhouse facade and doors, tee pad shapes absent from the map, species, green speed, sand and flag colours, menus and tournament name. Sources and reproducibility in the [course notes](tools/courses/paradise-hills.md).
 
 ### Ladera and Ladera Executive
 

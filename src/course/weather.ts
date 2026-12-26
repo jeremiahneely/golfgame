@@ -39,7 +39,7 @@ const CLIMATES = CLIMATE as unknown as Record<string, Climate>;
 interface Place { lat: number; lon: number; clock: number; sun: number; courses: string[] }
 const place = (lat: number, lon: number, clock: number, courses: string[], sun = 9): Place => ({ lat, lon, clock, sun, courses });
 const PLACES: Record<string, Place> = {
-  albuquerque: place(35.15, -106.6, -6, ['dam9', 'arroyo-del-oso', 'ladera', 'ladera-executive', 'los-altos', 'los-altos-short', 'puerto-del-sol', 'unm-north', 'paako-ridge']),
+  albuquerque: place(35.15, -106.6, -6, ['dam9', 'arroyo-del-oso', 'ladera', 'ladera-executive', 'paradise-hills', 'los-altos', 'los-altos-short', 'puerto-del-sol', 'unm-north', 'paako-ridge']),
   fiesta: place(35.15, -106.6, -6, ['sandia', 'unm-championship'], -5), launch: place(35.19, -106.6, -6, ['balloon-fiesta-park'], -5), 'santa-fe': place(35.65, -106.35, -6, ['cochiti']),
   scottsdale: place(33.64, -111.9, -7, ['tpc-scottsdale', 'bad-little-nine']), tulsa: place(36.1, -95.9, -5, ['bailey-ranch', 'blackjack-ridge', 'lafortune', 'south-lakes', 'southern-hills']), 'tulsa-night': place(36.1, -95.9, -5, ['lafortune-par3']),
   wichita: place(37.7, -97.3, -5, ['arthur-b-sim', 'auburn-hills', 'macdonald', 'tex-consolver']), hutchinson: place(38.1, -97.9, -5, ['prairie-dunes']), 'san-antonio': place(29.7, -98.5, -5, ['canyon-springs', 'tapatio-springs']),

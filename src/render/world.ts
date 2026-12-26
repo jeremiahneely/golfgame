@@ -11,7 +11,7 @@ import type { Assets } from './assets';
 import { SHADE } from './gallery';
 import { Grass } from './grass';
 import type { Settings } from './graphics';
-import { groundUniforms, terrainMaterial, type GroundUniforms } from './ground';
+import { neglected, groundUniforms, terrainMaterial, type GroundUniforms } from './ground';
 import { AimGuide, BallView, Flag, SlopeBeads, Tracer, teeMarkers } from './props';
 import { PracticeGround } from './practice';
 import { MiniGolfView } from './minigolf';
@@ -166,6 +166,8 @@ export class WorldView implements View {
     this.light.color.copy(day.color); this.light.intensity = SUN_INTENSITY * day.sun; this.scene.environmentIntensity = 0.95 * day.ambient; (this.scene.fog as FogExp2).color.copy(day.haze); this.actorShadows.cloud.z = 0.62 * clouds;
     this.skylight = skyEnvironment(this.renderer, this.sky); this.scene.environment = this.skylight.texture; this.scene.add(this.sky); was.dispose(); this.actorShadows.stale(); this.lit.set(1e9, 0, 0);
   }
+
+  condition(poor: boolean): void { neglected(this.uniforms, this.course, poor); }
 
   movePin(): void {
     const c = this.course;

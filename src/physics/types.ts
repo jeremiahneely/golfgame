@@ -1,3 +1,5 @@
+import type { Blight } from '../course/blight';
+
 /**
  * Units are SI. Axes follow three.js: +x is right of the target line,
  * +y is up, and the hole plays toward -z.
@@ -38,6 +40,8 @@ export interface World {
   links?: boolean;
   /** Depth of tall grass in metres, where the course has any. */
   tall?(x: number, z: number): number;
+  /** What ails the short grass at a spot, for a day in poor condition. */
+  blight?: { at(x: number, z: number, out: Blight): Blight; tilt(x: number, z: number, out: { x: number; z: number }): void };
   /** Buildings, bridges and tunnels, where the course has any. */
   /** Ruts that a rolling ball feels. */
   wear?: { tilt(x: number, z: number, out: { x: number; z: number }): void };
@@ -56,6 +60,8 @@ export interface Conditions {
   firmness: number;
   /** How wet the ground is, and how far it lies under snow, 0 to 1. Dry and bare when left out. */
   wet?: number; snow?: number;
+  /** True where the course is in poor condition: patchy, lumpy greens and turf that throws a ball about. */
+  poor?: boolean;
 }
 
 export const G = 9.81;

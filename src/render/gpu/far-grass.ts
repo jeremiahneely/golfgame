@@ -62,7 +62,9 @@ fn sowFar(cell: vec2f, gap: f32, ring: vec4f, wide: f32, eye: vec3f, look: mat4x
   if (q.w < 1.0 || abs(q.x) > q.w * 1.02 + wide * 0.5 * across || abs(q.y) > q.w * 1.02 + 3.0) { return none; }
   let g = textureSampleLevel(cover, coverS, uv, 1, 0.0); if (g.a * ${TALL.toFixed(2)} < 0.08) { return none; }
   let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let b = textureSampleLevel(cover, coverS, uv, 0, 0.0); let n1 = noiseAt(noise, noiseS, p, 0); let n2 = noiseAt(noise, noiseS, p, 1); let n3 = noiseAt(noise, noiseS, p, 2);
-  let t = turfOf(p, a, b, g, n1, n2, n3, vec4f(0.5), vec4f(0.5), flags, mownTint, roughTint); if (a.a > -0.35 || t.prairie < 0.3 || max(max(t.green, t.sand), t.path) > 0.4) { return none; }
+  // Two more than it stands for a course in poor condition, whose sick patches are on mown turf alone.
+  let worn = mownTint.w - 2.0 * step(1.5, mownTint.w);
+  let t = turfOf(p, a, b, g, n1, n2, n3, vec4f(0.5), vec4f(0.5), flags, vec4f(mownTint.rgb, worn), roughTint, vec4f(0.0)); if (a.a > -0.35 || t.prairie < 0.3 || max(max(t.green, t.sand), t.path) > 0.4) { return none; }
   // As tall as the blades would be.
   var len = t.deep * (0.55 + 0.75 * n3.r) * (0.7 + 0.8 * h2 * h2) * (1.0 - flags.x * mix(0.75 * smoothstep(0.72, 0.95, t.deep), 0.5 * smoothstep(0.8, 1.05, t.deep), flags.y));
   for (var i = 0; i < 3; i++) { let body = select(select(b2, b1, i == 1), b0, i == 0); len *= 1.0 - 0.8 * (1.0 - smoothstep(body.z * 0.55, body.z + wide * 0.4, distance(p, body.xy))); }

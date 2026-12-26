@@ -30,6 +30,11 @@ export class Wear {
   version = 0;
   constructor(private readonly course: Course) {}
 
+  private neglected = false;
+  /** On a course in poor condition nobody mends pitch marks, and nobody fills divots. */
+  get poor(): boolean { return this.neglected; }
+  set poor(v: boolean) { if (v !== this.neglected) { this.neglected = v; this.old.clear(); this.version++; } }
+
   add(m: Mark): Mark {
     const k = key(m.x, m.z), l = this.cells.get(k); if (l) l.push(m); else this.cells.set(k, [m]);
     this.order.push(m); this.version++;
@@ -86,7 +91,7 @@ export class Wear {
     for (let i = 0; i < 9; i++) {
       const x = x0 + random() * CELL, z = z0 + random() * CELL, r = random(), a = random() * Math.PI * 2, seed = random();
       const green = f.green.bilinear(x, z), tee = f.tee.bilinear(x, z), fairway = f.fairway.bilinear(x, z);
-      if (green > 0.6) { if (r < 0.2) out.push({ shape: 'pitch', x, z, angle: a, long: 0.02 + 0.014 * seed, wide: 0.018 + 0.01 * seed, deep: 0.0006, bare: 0, press: 0, scar: 0.35 + 0.4 * seed, seed }); }
+      if (green > 0.6) { if (this.neglected && r < 0.45) out.push({ shape: 'pitch', x, z, angle: a, long: 0.026 + 0.016 * seed, wide: 0.022 + 0.012 * seed, deep: 0.003 + 0.003 * seed, bare: 0.55 * seed, press: 0, scar: 0.3 * (1 - seed), seed }); else if (r < 0.2) out.push({ shape: 'pitch', x, z, angle: a, long: 0.02 + 0.014 * seed, wide: 0.018 + 0.01 * seed, deep: 0.0006, bare: 0, press: 0, scar: 0.35 + 0.4 * seed, seed }); }
       else if (tee > 0.5) { if (r < 0.2) out.push(this.scar(x, z, seed, random())); }
       else if (fairway > 0.8 && r < 0.012 + 0.07 * busy) out.push(this.scar(x, z, seed, random()));
     }
@@ -95,7 +100,7 @@ export class Wear {
   private scar(x: number, z: number, seed: number, fresh: number): Mark {
     let best = this.course.holes[0], d = Infinity; for (const h of this.course.holes) { const q = Math.min(...h.tees.map((t) => Math.hypot(t.x - x, t.z - z)), Math.hypot(h.centre.x - x, h.centre.z - z)); if (q < d) { d = q; best = h; } }
     const to = Math.hypot(best.centre.x - x, best.centre.z - z) < 30 ? 0 : Math.atan2(best.centre.z - z, best.centre.x - x);
-    return { shape: 'divot', x, z, angle: to + (seed - 0.5) * 0.7, long: 0.06 + 0.06 * seed, wide: 0.034 + 0.018 * fresh, deep: 0.003, bare: fresh > 0.8 ? 0.6 : 0, press: 0, scar: fresh > 0.8 ? 0.2 : 0.4 + 0.5 * fresh, seed };
+    return { shape: 'divot', x, z, angle: to + (seed - 0.5) * 0.7, long: 0.06 + 0.06 * seed, wide: 0.034 + 0.018 * fresh, deep: 0.003, bare: fresh > (this.neglected ? 0.3 : 0.8) ? 0.6 : 0, press: 0, scar: fresh > (this.neglected ? 0.3 : 0.8) ? 0.2 : 0.4 + 0.5 * fresh, seed };
   }
 }
 

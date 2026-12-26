@@ -141,9 +141,9 @@ export class Caddie {
     return { power: e.power * scale, face: e.face * scale, path: e.path * scale, strike: 1 - (1 - e.strike) * scale };
   }
 
-  /** Rolling path of a putt as aimed, for the full-help setting. */
+  /** Rolling path of a putt as aimed, for the full-help setting. It reads the slopes, but nobody can read the lumps of a poor green. */
   puttPath(d: Decision, from: Spot, lie: Lie): Spot[] {
-    const sim = new BallSim(this.course, this.cond);
+    const sim = new BallSim(this.course, { ...this.cond, poor: false });
     sim.place(from.x, from.z, from.y);
     this.strike(sim, d, from, lie, PERFECT);
     const out: Spot[] = [{ x: from.x, z: from.z }];

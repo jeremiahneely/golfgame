@@ -599,7 +599,7 @@ export class Game {
     this.hud.ahead(null); this.rush = null; this.practice = this.waiting = null; this.startMini(loadMini(c.data.id, c.mini!.holes.length)?.mini ?? []);
   }
   private startMini(scores: readonly number[]): void {
-    this.round = null; this.weather = { ...this.weather, mph: 0, windX: 0, windZ: 0 }; this.cond = { ...conditionsOn(this.course.data, 'normal', STILL), windX: 0, windZ: 0 }; this.caddie.cond = this.cond; this.feel();
+    this.round = null; this.weather = { ...this.weather, mph: 0, windX: 0, windZ: 0 }; this.cond = { ...conditionsOn(this.course.data, 'normal', STILL), windX: 0, windZ: 0 }; this.caddie.cond = this.cond; this.neglect(); this.feel();
     this.mini = new MiniGame(this.course.mini!, scores); if (!scores.length) saveMini(this.course.data.id, null);
     this.sound.unlock(); this.hud.close(); this.hud.hideToast(); this.hud.mini(true); this.hud.chrome(true);
     this.nextCarpet(); this.startPlan(true); this.introduce(); this.rig.cut(); this.golfer.cut(); this.explorer.park(this.ball.pos, this.aim);
@@ -717,8 +717,10 @@ export class Game {
   private card(r: Round): HTMLElement { return scorecard(holesOf(this.course.holes, r.part).map((h) => ({ number: h.number, par: h.par, yards: Math.round(h.length(r.tee) / YARD) })), r.scores); }
   /** Sets the weather, and how the course plays in it. */
   private setDay(d: Day, ground: GroundId, hole = 0): void {
-    const w = this.weather = weatherAt(this.course.data, d, hole); this.balloonsUp = flying(d); this.cond = conditionsOn(this.course.data, ground, w); this.caddie.cond = this.cond; this.view.weather(w, this.balloonsUp);
+    const w = this.weather = weatherAt(this.course.data, d, hole); this.balloonsUp = flying(d); this.cond = conditionsOn(this.course.data, ground, w); this.caddie.cond = this.cond; this.view.weather(w, this.balloonsUp); this.neglect();
   }
+  /** Shows the course in the condition it plays in. */
+  private neglect(): void { this.course.wear.poor = !!this.cond.poor; this.view.condition(!!this.cond.poor); }
   private balloonsUp = true;
   /** Moves the day on to the hole about to be played. */
   private passTime(r: Round): void { this.setDay(r.day, r.ground, Math.min(r.scores.length, r.pins.length - 1)); this.feel(); }
