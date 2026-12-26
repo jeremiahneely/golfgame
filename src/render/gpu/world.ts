@@ -286,7 +286,7 @@ export class GpuWorldView implements View {
     if (ball.y - this.course.height(ball.x, ball.z) < 0.3) bodies.push({ x: ball.x, z: ball.z, r: 0.5 });
     if (golfer?.visible) bodies.push({ x: golfer.position.x, z: golfer.position.z, r: 0.95 }); if (cart?.visible) bodies.push({ x: cart.position.x, z: cart.position.z, r: 2.1 });
     if (golfer?.visible && golfer.position.distanceTo(eye) < 14) FOCUS.copy(golfer.position).setY(golfer.position.y + 0.9); else FOCUS.copy(ball.distanceTo(eye) < 45 ? ball : eye);
-    this.grass.update(this.camera, this.time, dt, wind, bodies, FOCUS);
+    this.grass.update(this.camera, this.post.size.y / this.scale, this.time, dt, wind, bodies, FOCUS);
   }
 
   render(dt: number, wind: { windX: number; windZ: number }): void {

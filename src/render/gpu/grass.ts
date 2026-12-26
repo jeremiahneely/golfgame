@@ -1,16 +1,18 @@
 import { BufferAttribute, DoubleSide, Group, InstancedBufferGeometry, Matrix4, Mesh, Vector2, Vector3, Vector4, type PerspectiveCamera } from 'three';
-import { IndirectStorageBufferAttribute, StorageInstancedBufferAttribute, type ComputeNode, type WebGPURenderer } from 'three/webgpu';
+import { StorageInstancedBufferAttribute, type ComputeNode, type WebGPURenderer } from 'three/webgpu';
 import type { Course } from '../../course/course';
 import { rng } from '../../physics/types';
 import type { GroundUniforms } from '../ground';
 import type { Body } from '../prairie';
+import { Count } from './count';
+import { BLADES_END, FarGrass, handover, lastBlade } from './far-grass';
 import type { GroundNodes } from './ground';
 import { NaturalMaterial } from './material';
 import { Fn, If, atomicAdd, atomicStore, attribute, cameraPosition, float, instanceIndex, int, sampler, storage, texture, transformNormalToView, uint, uniform, uniformArray, varying, vec2, vec4, wgslFn, type Node } from './tsl';
 import { TURF } from './turf';
 
 /** One belt round the eye: how far apart its tufts stand, how many blades each has, points up a blade, and a blade's width at the foot. */
-interface Belt { from: number; to: number; gap: number; blades: number; rows: number; width: number; tall: number }
+interface Belt { from: number; to: number; gap: number; blades: number; rows: number; width: number; tall: number; /** Ends where the far grass begins. */ last?: boolean }
 const BODIES = 3, ROOM = 60000;
 
 /**
@@ -86,23 +88,17 @@ fn blade(root: vec4f, tone: vec4f, state: vec4f, blade: vec4f, kind: vec2f, eye:
   return mat4x4f(vec4f(at, 1.0), vec4f(n, 0.0), vec4f(c, mix(u, 0.5 + 0.5 * u, state.w)), vec4f(0.0));
 }`, [TURF]);
 
-/**
- * Apple's browser engine, which every browser on an iPhone uses. Before Safari 27.3, drawing again and again with a count that the graphics card
- * wrote itself could hang it. There the count is read back and the draw is an ordinary one, a frame or two behind.
- */
-const APPLE = typeof navigator !== 'undefined' && !!navigator.vendor?.startsWith('Apple');
-
 class Ring {
-  private readonly counter: IndirectStorageBufferAttribute; private readonly room: number; private asking = false; private again = false;
+  readonly count: Count;
   readonly mesh: Mesh; readonly jobs: ComputeNode[]; private readonly corner = uniform(new Vector2()); readonly side: number;
   constructor(readonly belt: Belt, grass: GpuGrass) {
     const { from, to, gap, blades, rows, width } = belt, side = this.side = Math.ceil((to * 2) / gap / 16) * 16, room = Math.min(ROOM, Math.ceil(side * side * 0.42)), g = tuft(blades, rows, gap), g3 = grass.nodes;
-    const draw = new IndirectStorageBufferAttribute(new Uint32Array([g.index!.count, 0, 0, 0, 0]), 5), count = storage(draw, 'uint', 5).toAtomic();
+    this.count = new Count(g, room); const count = storage(this.count.buffer, 'uint', 5).toAtomic();
     const cells = new StorageInstancedBufferAttribute(room * 3, 4), out = storage(cells, 'vec4', room * 3), corner = this.corner;
     const height = texture(g3.height.value).level(0);
     const sow = Fn(() => {
       const i = instanceIndex, cell = vec2(float(i.mod(uint(side))), float(i.div(uint(side)))).add(corner);
-      const s = SOW({ cell, gap: float(gap), ring: vec4(from, to, grass.reach, belt.tall), eye: grass.eye, look: grass.look, focus: grass.focus, b0: grass.bodies.element(int(0)), b1: grass.bodies.element(int(1)), b2: grass.bodies.element(int(2)), area: g3.area, flags: g3.flags, mownTint: g3.mownTint, roughTint: g3.roughTint, window: g3.window, ...g3.maps, height, heightS: sampler(height) }).toVar('tuft');
+      const s = SOW({ cell, gap: float(gap), ring: vec4(from, belt.last ? grass.last : to, grass.reach, belt.tall), eye: grass.eye, look: grass.look, focus: grass.focus, b0: grass.bodies.element(int(0)), b1: grass.bodies.element(int(1)), b2: grass.bodies.element(int(2)), area: g3.area, flags: g3.flags, mownTint: g3.mownTint, roughTint: g3.roughTint, window: g3.window, ...g3.maps, height, heightS: sampler(height) }).toVar('tuft');
       If(s.element(3).x.greaterThan(0.5), () => { const n = atomicAdd(count.element(uint(1)), uint(1)).toVar(); If(n.lessThan(uint(room)), () => { const k = n.mul(3).toVar(); out.element(k).assign(s.element(0)); out.element(k.add(1)).assign(s.element(1)); out.element(k.add(2)).assign(s.element(2)); }); });
     })().compute(side * side, [8, 8, 1] as never);
     const reset = Fn(() => { atomicStore(count.element(uint(1)), uint(0)); })().compute(1); this.jobs = [reset, sow] as ComputeNode[];
@@ -113,14 +109,7 @@ class Ring {
     m.side = DoubleSide; m.positionNode = Fn(() => b.element(0).xyz)(); const tint = varying(b.element(2), 'vBlade'), n = varying(b.element(1).xyz, 'vLean'), up = tint.w;
     m.colorNode = vec4(tint.xyz.mul(up.sqrt().mul(1.02).add(0.3)), 1); m.normalNode = transformNormalToView(n.normalize()); m.roughnessNode = float(0.62); m.metalnessNode = float(0); m.specularNode = up.mul(0.75); m.edgeNode = float(0.3); m.aoNode = up.mul(0.6).add(0.45);
     m.throughNode = tint.xyz.mul(vec4(1.1, 1.2, 0.42, 1).xyz).mul(up.mul(0.9).add(0.1));
-    this.counter = draw; this.room = room; if (APPLE) g.instanceCount = 0; else g.setIndirect(draw);
     this.mesh = new Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.layers.set(1); this.mesh.matrixAutoUpdate = false;
-  }
-  /** Asks how many tufts were planted. Those left over from the frame before stand where grass stood then, so a late answer shows only as a blade or two. */
-  recount(r: WebGPURenderer): void {
-    if (!APPLE) return; if (this.asking) { this.again = true; return; }
-    this.asking = true; this.again = false;
-    r.getArrayBufferAsync(this.counter).then((b) => { (this.mesh.geometry as InstancedBufferGeometry).instanceCount = Math.min(this.room, new Uint32Array(b as ArrayBuffer)[1]); }, () => {}).finally(() => { this.asking = false; if (this.again) this.recount(r); });
   }
   aim(eye: Vector3): void { const g = this.belt.gap; this.corner.value.set(Math.floor(eye.x / g) - this.side / 2, Math.floor(eye.z / g) - this.side / 2); }
   dispose(): void { this.mesh.geometry.dispose(); (this.mesh.material as NaturalMaterial).dispose(); for (const j of this.jobs) (j as unknown as { dispose(): void }).dispose(); }
@@ -143,24 +132,30 @@ function tuft(blades: number, rows: number, gap: number): InstancedBufferGeometr
 export class GpuGrass {
   readonly group = new Group(); private readonly rings: Ring[];
   readonly eye = uniform(new Vector3()); readonly look = uniform(new Matrix4()); readonly focus = uniform(new Vector3()); readonly time = uniform(0); readonly reach: number;
+  /** Where the last of the blades end, and what stands beyond them. */
+  readonly last = uniform(1); private readonly far: FarGrass | null = null; private readonly most: number;
   private readonly spots = Array.from({ length: BODIES }, () => new Vector4(1e6, 1e6, 1, 0)); readonly bodies: Node = uniformArray(this.spots as never, 'vec4'); private seen = '';
 
   constructor(private readonly renderer: WebGPURenderer, private readonly course: Course, private readonly uniforms: GroundUniforms, readonly nodes: GroundNodes, density: number) {
     const k = Math.sqrt(0.8 / density), far = density > 0.6 ? 55 : density > 0.35 ? 36 : 22; this.reach = far;
     const belts: Belt[] = [{ from: 0, to: 7.5, gap: 0.048 * k, blades: 4, rows: 3, width: 0.0021 * k, tall: density > 0.35 ? 0.2 : 0.15 }, { from: 7.5, to: 20, gap: 0.115 * k, blades: 6, rows: 2, width: 0.0075 * k, tall: 0.38 }, { from: 20, to: far, gap: 0.27 * k, blades: 7, rows: 2, width: 0.024 * k, tall: 0.7 }];
-    if (course.prairie) belts.push({ from: far, to: far * 2.9, gap: 0.8 * k, blades: 16, rows: 2, width: 0.032 * k, tall: 1 }); (uniforms.uGust.value as Vector4).w = course.prairie ? far * 2.9 : far;
+    if (course.prairie) belts.push({ from: far, to: Math.min(far * 2.9, BLADES_END), gap: 0.8 * k, blades: 16, rows: 2, width: 0.032 * k, tall: 1, last: true }); (uniforms.uGust.value as Vector4).w = course.prairie ? far * 2.9 : far;
     this.rings = belts.map((b) => new Ring(b, this)); for (const r of this.rings) this.group.add(r.mesh);
+    this.most = this.last.value = far * 2.9; if (course.prairie) this.group.add((this.far = new FarGrass(this, density)).group);
   }
-  update(camera: PerspectiveCamera, time: number, dt: number, wind: { windX: number; windZ: number }, bodies: readonly Body[], focus: Vector3): void {
+  /** `pixels` is how many the picture is high. */
+  update(camera: PerspectiveCamera, pixels: number, time: number, dt: number, wind: { windX: number; windZ: number }, bodies: readonly Body[], focus: Vector3): void {
     const eye = camera.position, speed = Math.hypot(wind.windX, wind.windZ), gust = this.uniforms.uGust.value as Vector4, blow = this.uniforms.uWind.value as Vector4;
     // Waves travel a little slower than the wind. The pattern repeats, so the distance can too.
     gust.x = (gust.x + wind.windX * 0.85 * dt) % 47; gust.y = (gust.y + wind.windZ * 0.85 * dt) % 47; blow.set(wind.windX / (speed || 1), wind.windZ / (speed || 1), Math.min(1, 0.12 + speed / 11), 0); this.time.value = time;
     this.group.visible = eye.y - this.course.height(eye.x, eye.z) < (this.course.prairie ? 70 : 28); if (!this.group.visible) return;
     this.spots.forEach((v, i) => { const b = bodies[i]; if (b) v.set(b.x, b.z, b.r, b.r < 0.6 ? 1 : 0); else v.set(1e6, 1e6, 1, 0); });
     this.focus.value.copy(focus); this.eye.value.copy(eye); this.look.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const hand = handover(pixels / (2 * Math.tan((camera.fov * Math.PI) / 360)), this.most); this.last.value = lastBlade(hand); if (this.far) this.far.from = hand;
     // Only a change of view, or of who stands in the grass, plants it afresh.
-    const now = [...this.look.value.elements.map((v: number) => v.toFixed(3)), ...bodies.flatMap((b) => [b.x.toFixed(2), b.z.toFixed(2)]), (this.uniforms.uMarksAt.value as Vector4).x, this.uniforms.uWorn.value, this.uniforms.uPoor.value].join(); if (now === this.seen) return; this.seen = now;
-    for (const r of this.rings) { r.aim(eye); this.renderer.compute(r.jobs as never); r.recount(this.renderer); }
+    const now = [...this.look.value.elements.map((v: number) => v.toFixed(3)), ...bodies.flatMap((b) => [b.x.toFixed(2), b.z.toFixed(2)]), (this.uniforms.uMarksAt.value as Vector4).x, this.uniforms.uWorn.value, this.uniforms.uPoor.value, hand].join(); if (now === this.seen) return; this.seen = now;
+    for (const r of this.rings) { r.aim(eye); this.renderer.compute(r.jobs as never); r.count.read(this.renderer); }
+    this.far?.plant(this.renderer, eye);
   }
-  dispose(): void { for (const r of this.rings) r.dispose(); }
+  dispose(): void { for (const r of this.rings) r.dispose(); this.far?.dispose(); }
 }
