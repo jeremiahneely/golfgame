@@ -18,6 +18,13 @@ const { SITE = 'http://localhost:4173', WIDTH = 1600, HEIGHT = 900, QUALITY = 'h
 /** Metres right, up and forward of a spot on a hole, looking down the hole. `from` is the tee, the green, or a share of the way along. */
 const GOLFER = { from: 'tee', at: [-0.9, 1.0, -4.4], look: [-7, 0, 30], fov: 40, swing: 1.75 };
 const SHOTS = {
+  // Tall-grass LOD: eye-level fairway/rough and elevated shots use the same camera on both renderers.
+  'canopy-pacific-tee': { course: 'pacific-dunes', hole: 4, from: 'tee', at: [1, 1.8, -4], look: [0, 2, 145], fov: 44 },
+  'canopy-pacific-rough': { course: 'pacific-dunes', hole: 4, from: 0.4, at: [12, 1.8, 0], look: [30, 1.0, 110], fov: 44 },
+  'canopy-pacific-far': { course: 'pacific-dunes', hole: 4, from: 'green', at: [0, 30, -130], look: [0, -1, 50], fov: 44 },
+  'canopy-prairie-tee': { course: 'prairie-dunes', hole: 8, from: 'tee', at: [1, 1.8, -4], look: [0, 1, 140], fov: 44 },
+  'canopy-prairie-rough': { course: 'prairie-dunes', hole: 8, from: 0.4, at: [14, 1.8, 0], look: [36, 1.0, 100], fov: 44 },
+  'canopy-prairie-far': { course: 'prairie-dunes', hole: 8, from: 'green', at: [0, 30, -130], look: [0, -1, 50], fov: 44 },
   'castle-tee': { course: 'st-andrews-castle', hole: 17, ...GOLFER },
   'castle-cliff': { course: 'st-andrews-castle', hole: 17, from: 'green', at: [30, 15, -72], look: [-6, -5, 10], fov: 44 },
   'castle-green': { course: 'st-andrews-castle', hole: 17, from: 'green', at: [2, 1.6, -14], look: [0, 0.4, 0], fov: 45 },
