@@ -12,6 +12,7 @@ import { CLUBS, judgeLie, typeBy } from '../src/physics/shot';
 import { airDensity } from '../src/physics/types';
 import { golferAssets } from './golferFixture';
 import { loadCourse } from './helpers';
+import { walkingOnly } from '../src/course/walking';
 
 const DT = 1 / 60;
 /** A course with a driver at the wheel, and what happens to them. */
@@ -124,4 +125,17 @@ it('counts each cart written off once, and sends none to somebody barred', () =>
   expect(wrecks).toBeLessThanOrEqual(2); dam.e.onWrecked = null;
   dam.e.barred = true; dam.e.reset(); expect(dam.e.cartState).toBe('gone'); expect(dam.e.call()).toBe(false); dam.e.tidy({ x: OPEN.x, z: OPEN.z }, 0, 1); expect(dam.e.cartState).toBe('gone'); expect(dam.e.nearCart).toBe(false); expect(dam.cart.group.visible).toBe(false);
   dam.e.barred = false; dam.e.reset(); expect(dam.e.cartState).toBe('fine'); expect(dam.cart.group.visible).toBe(true);
+});
+it('carries a cart over every bridge of Greatest Hits: Links, both ways', () => {
+  const d = driver('fantasy-links'); expect(walkingOnly('fantasy-links')).toBe(false); expect(d.course.data.decks.length).toBe(3);
+  for (const deck of d.course.data.decks) for (const line of [deck.line, [...deck.line].reverse()]) {
+    const [a, b] = line, l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], end = line[line.length - 1]; let short = Infinity, low = Infinity;
+    d.at(a[0] - u[0] * 4, a[1] - u[1] * 4, Math.atan2(u[0], u[1]), 3);
+    for (let i = 0; i < 60 * 60 && short > 1.5; i++) {
+      const at = d.e.at, near = line.reduce((n, p, k) => (Math.hypot(p[0] - at.x, p[1] - at.z) < Math.hypot(line[n][0] - at.x, line[n][1] - at.z) ? k : n), 0), to = line[Math.min(near + 1, line.length - 1)];
+      const turn = Math.atan2(Math.sin(Math.atan2(to[0] - at.x, to[1] - at.z) - d.car.yaw), Math.cos(Math.atan2(to[0] - at.x, to[1] - at.z) - d.car.yaw));
+      d.run(DT, Math.hypot(d.car.vx, d.car.vz) < 5 ? 0.5 : 0, Math.max(-1, Math.min(1, -turn * 2))); short = Math.min(short, Math.hypot(end[0] - at.x, end[1] - at.z)); low = Math.min(low, at.y);
+    }
+    expect(short, `from ${a}`).toBeLessThan(1.6); expect(d.downs).toEqual([]); expect(low, `from ${a}`).toBeGreaterThan(Math.min(...deck.top) - 0.8);
+  }
 });

@@ -180,7 +180,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
-| Championship, four rounds | Augusta National, the Old Course, Royal County Down, Royal Portrush, Shinnecock Hills, Oakmont, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
+| Championship, four rounds | Augusta National, the Old Course, Royal County Down, Royal Portrush, Greatest Hits: Links, Shinnecock Hills, Oakmont, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Paradise Hills, Arroyo del Oso, South Lakes, Royal Portrush Valley | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
@@ -535,6 +535,13 @@ The Championship Links at Newcastle, Northern Ireland, below the Mountains of Mo
 - **Planting:** gorse, heather, marram and fescue are told apart in a colour and infrared photograph of 2021. The heather is drawn by `src/courses/royal-county-down.ts` from `src/courses/planting/royal-county-down.json`.
 - **Look:** `look.moor` gives the horizon green fields, dark woods, heather moor and screes. The game's own haze stays off it (`userData.painted`).
 - **Landmarks:** the clubhouse, the starter's hut, the flags on the terrace, the Slieve Donard hotel and the striped posts that show the line of the blind drives.
+
+### Greatest Hits: Links
+
+Eighteen real seaside holes, from Machrihanish's 1st to Pebble Beach's 18th, on a headland that is invented. Each hole keeps the ground of its own survey, turned and moved but not stretched; what lies between them is made up. [Its notes](tools/courses/fantasy-links.md) list where each hole comes from and every guess.
+
+- **Two turfs.** `look.lawns` marks the parkland on a links: the four holes from Pebble Beach and Cypress Point are striped and run as parkland does (`Course.parkland`). Areas under `soft` have bunkers with sloping banks where the rest are revetted.
+- **A long coast.** On a course with more than 150 blocks of cliff, the far ones are drawn in groups from fewer corners (`src/render/cliffs.ts`).
 
 ## Credits
 

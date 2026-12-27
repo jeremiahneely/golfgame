@@ -1,7 +1,9 @@
 import type { StadiumData } from './coliseum';
 import type { Point } from './shapes';
 
-export interface Outline { outline: Point[]; hole?: string; colour?: string }
+export interface Outline { outline: Point[]; hole?: string; colour?: string;
+  /** A bunker with sloping banks on a course whose others are revetted. */
+  soft?: boolean }
 
 /** One hole of the course. `green` counts into `CourseData.greens`; tees run from the longest to the shortest. */
 export interface HoleData {
@@ -146,6 +148,8 @@ export interface Look {
   basalt?: boolean;
   /** True where bunkers have upright faces of stacked turf. */
   revetted?: boolean;
+  /** Parts of a links whose turf is ordinary parkland, mown in stripes and slower underfoot, on a course made up of holes from both. */
+  lawns?: Point[][];
   /** True on a rocky ocean coast: bare ground is beach where `beach` says so and rock elsewhere, and surf breaks along it. */
   shore?: boolean;
   /** Exposed glacial bedrock and tight boulder fields, rather than turf-draped sedimentary cliff brows. */

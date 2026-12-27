@@ -7,7 +7,8 @@ export const MARKS = { near: 11, far: 72 };
 
 /**
  * What grows and lies at a spot, from the course's own maps. Written once in WGSL because the ground, the blades that stand on it and the
- * compute pass that plants them all have to agree. `flags` holds links, fescue, forest and rocky shore. A forest a little over 1 has stripes, paved paths and bluestem.
+ * compute pass that plants them all have to agree. `flags` holds links, fescue, forest and rocky shore. A forest a little over 1 has stripes, paved paths and bluestem;
+ * a mere trace of it (MIXED in ground.ts) marks a links with stretches of ordinary turf, for which the needles' channel stands.
  */
 export const TURF: Node = wgsl(/* wgsl */`
 struct Turf { color: vec3f, nap: vec2f, green: f32, fair: f32, trim: f32, sand: f32, dry: f32, duff: f32, tee: f32, waste: f32, path: f32, tarmac: f32, prairie: f32, rock: f32, deep: f32, bald: f32, weed: f32 };
@@ -81,7 +82,7 @@ fn wornTurf(c0: vec3f, green: f32, tee: f32, worn: f32, path: f32, m1: vec4f, m2
 }
 /** \`a\` holds signed distances to green, fairway, sand and water. \`b\` and \`g\` are the two layers of cover. The last number of mownTint is how worn the course is, from 0 to 1. \`ill\` holds the thin, bare and weedy patches of a course in poor condition, and in w whether it is in one. */
 fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4f, wide: vec4f, near: vec4f, flags: vec4f, mownTint: vec4f, roughTint: vec4f, ill: vec4f) -> Turf {
-  let links = flags.x; let fescue = flags.y; let shore = flags.w; let dune = links * fescue; let worn = mownTint.w; let soft = worn * worn; let hill = step(1.5, flags.z);  // hill: sandhills of longleaf and wiregrass
+  let mixed = step(0.001, flags.z) * step(flags.z, 0.01); let lawn = mixed * b.b; let links = flags.x * (1.0 - lawn); let fescue = flags.y * (1.0 - lawn); let shore = flags.w; let dune = links * fescue; let worn = mownTint.w; let soft = worn * worn; let hill = step(1.5, flags.z);  // hill: sandhills of longleaf and wiregrass
   let striped = (1.0 - links) * (1.0 - fescue * (1.0 - parkOf(flags))) * (1.0 - 0.75 * hill) * (1.0 - smoothstep(0.13, 0.24, worn));  // only courses above four stars are striped
   let wob = (n3.r - 0.5) * 0.35; var t: Turf;
   // Tired mowers and fewer of them: one cut runs into the next, and edges wander.
@@ -89,7 +90,7 @@ fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4
   let fringe = smoothstep(-0.05 - 0.5 * soft, 0.05 + 0.5 * soft, a.r + 1.4 + wob * (0.4 + 2.0 * worn)); t.fair = smoothstep(-0.1 - 2.4 * soft, 0.1 + 2.4 * soft, a.g + wob * (1.0 + 2.0 * worn + 2.2 * hill) + (n2.r - 0.5) * 4.0 * soft);
   t.tee = smoothstep(-0.05 - 0.3 * soft, 0.05 + 0.3 * soft, (b.r - 0.5) * 8.0 + wob * (0.3 + 1.5 * worn)); t.sand = smoothstep(-0.03, 0.05, a.b + wob * (0.45 + 0.9 * worn));
   if (worn > 0.3) { t.sand *= 1.0 - 0.9 * smoothstep(0.3, 0.8, worn) * smoothstep(0.50, 0.58, near.b * 0.55 + n3.g * 0.45) * smoothstep(1.6, 0.2, a.b); }  // weeds creep in from the lip
-  t.duff = b.b * smoothstep(0.25, 0.6, n2.g * 0.6 + n3.g * 0.4 + b.b * 0.35);
+  t.duff = (1.0 - mixed) * b.b * smoothstep(0.25, 0.6, n2.g * 0.6 + n3.g * 0.4 + b.b * 0.35);
   t.dry = clamp(b.g * 1.25 + (n2.b - 0.5) * 0.5 * step(0.05, b.g), 0.0, 1.0);
   t.waste = smoothstep(0.38, 0.62, g.r + (n2.r - 0.5) * 0.5 + (n3.g - 0.5) * 0.35); t.rock = g.a * shore;
   t.path = smoothstep(-0.03, 0.05, (g.g - 0.5) * 6.0 + wob * 0.35); t.tarmac = g.b;
@@ -105,10 +106,10 @@ fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4
   var green = mix(lin(74., 104., 47.), lin(98., 126., 62.), clamp(0.46 + (0.07 * (cutA - 0.5) + 0.03 * (cutB - 0.5)) * striped + fineTone, 0.0, 1.0));
   var collar = lin(66., 91., 39.) * (1.0 + tone * 0.2);
   var teeC = mix(lin(66., 92., 39.), lin(92., 116., 54.), clamp(0.46 + 0.14 * (cutA - 0.5) * striped + tone * 0.45, 0.0, 1.0));
-  if (dune > 0.5) {
+  if (dune > 0.0) {
     let parch = clamp(0.5 + tone * 0.95, 0.0, 1.0);
-    fairway = mix(fairway, mix(lin(98., 106., 46.), lin(154., 143., 80.), parch), 0.72); green = mix(green, mix(lin(104., 116., 54.), lin(130., 134., 68.), clamp(0.5 + fineTone, 0.0, 1.0)), 0.68);
-    collar = mix(collar, fairway, 0.75); teeC = mix(teeC, fairway, 0.75); rough = mix(rough, mix(lin(98., 100., 48.), lin(164., 144., 90.), parch), 0.72);
+    fairway = mix(fairway, mix(lin(98., 106., 46.), lin(154., 143., 80.), parch), 0.72 * dune); green = mix(green, mix(lin(104., 116., 54.), lin(130., 134., 68.), clamp(0.5 + fineTone, 0.0, 1.0)), 0.68 * dune);
+    collar = mix(collar, fairway, 0.75 * dune); teeC = mix(teeC, fairway, 0.75 * dune); rough = mix(rough, mix(lin(98., 100., 48.), lin(164., 144., 90.), parch), 0.72 * dune);
   }
   // One line of sprinklers down the middle: green there, and drier toward the sand on either side.
   fairway = mix(fairway, mix(lin(110., 114., 58.), lin(148., 138., 84.), n3.g), hill * (0.05 + 0.50 * smoothstep(7.0, 0.0, a.g + (n2.b - 0.5) * 7.0) * smoothstep(3.0, 9.0, -a.r)));
@@ -132,10 +133,10 @@ fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4
   t.nap = vec2f(0.0, 1.0) * (stripe * 2.0 - 1.0) * 0.8 + vec2f(0.574, -0.819) * smoothstep(-0.15, 0.15, weave) * 0.45;
   t.nap = mix(t.nap * t.fair, vec2f(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
   t.nap = mix(t.nap, vec2f(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.2 + vec2f(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.08, t.green) * (1.0 - t.sand) * striped;
-  t.deep = g.a * ${TALL.toFixed(2)} * (1.0 - shore); t.prairie = smoothstep(0.1, 0.32, t.deep + wob * 0.22) * step(0.004, t.deep);
+  t.deep = g.a * ${TALL.toFixed(2)} * (1.0 - shore * (1.0 - mixed * (1.0 - smoothstep(0.02, 0.12, g.r)))); t.prairie = smoothstep(0.1, 0.32, t.deep + wob * 0.22) * step(0.004, t.deep);
   if (t.prairie > 0.0) { c = mix(c, prairieColor(t.deep, n1, n2, n3, flags), t.prairie); }
   let living = (1.0 - t.waste) * (1.0 - t.path) * (1.0 - t.sand); let mown = max(t.trim, t.green);
-  c *= mix(vec3f(1.0), mix(roughTint.rgb, mownTint.rgb, mown), living);
+  c *= mix(vec3f(1.0), mix(roughTint.rgb, mownTint.rgb, mown), living * (1.0 - lawn));
   // Heather is dark stems under a haze of bloom, in clumps with ragged edges.
   if (roughTint.a > 0.0) { c = mix(c, mix(mix(lin(58., 56., 40.), lin(84., 74., 58.), n3.a), lin(126., 92., 114.), smoothstep(0.42, 0.66, n3.g)), living * (1.0 - mown) * 0.88 * smoothstep(0.5, 0.6, n2.a * 0.45 + n1.b * 0.3 + n3.r * 0.25)); }
   // Even well-watered grass is more grey than paint, as photographs taken on a clear day show.
