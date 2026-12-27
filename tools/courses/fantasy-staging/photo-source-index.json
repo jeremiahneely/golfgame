@@ -1,0 +1,810 @@
+{
+  "purpose": "Direct-source links for photographs of all 36 holes. Images are for individual visual reference, not public redistribution or texture use; see licensed photo pack for reusable images. Direct CDN URLs may change; source pages are retained.",
+  "hole_count": 36,
+  "holes": [
+    {
+      "course": "links",
+      "number": 1,
+      "source_id": "machrihanish-01",
+      "source_course": "machrihanish",
+      "source_hole": 1,
+      "photos": [
+        {
+          "page_url": "https://www.skysports.com/golf/the-open/news/14862/8651959",
+          "direct_public_image_url": "https://e2.365dm.com/13/05/1600x900/Machrihanish-GC-1st-660x350_2944377.jpg",
+          "publisher_domain": "www.skysports.com",
+          "width": 1600,
+          "height": 900,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 2,
+      "source_id": "lahinch-04",
+      "source_course": "lahinch",
+      "source_hole": 4,
+      "photos": [
+        {
+          "page_url": "https://www.golfersjournal.com/editorial/the-klondyke/?srsltid=AfmBOopHa2N3OufZ6Dn18D9p4_MDGAa1upk9T01LSEJgUmOO3bYtKT9m",
+          "direct_public_image_url": "https://media.golfersjournal.com/wp-content/uploads/2020/04/23142851/Lahinch_4th__0185.jpg",
+          "publisher_domain": "www.golfersjournal.com",
+          "width": 2560,
+          "height": 1707,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 3,
+      "source_id": "royal-dornoch-14",
+      "source_course": "royal-dornoch",
+      "source_hole": 14,
+      "photos": [
+        {
+          "page_url": "https://golfcoursegurus.com/photos/scotland/royaldornoch%28championship%29/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/scotland/royaldornoch%28championship%29/large/Royal%20Dornoch%20(Championship)%2014th%20approach.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1024,
+          "height": 768,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://golfcoursegurus.com/photos/scotland/royaldornoch%28championship%29/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/scotland/royaldornoch%28championship%29/large/Royal%20Dornoch%20(Championship)%2014th.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1024,
+          "height": 768,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 4,
+      "source_id": "cape-kidnappers-15",
+      "source_course": "cape-kidnappers",
+      "source_hole": 15,
+      "photos": [
+        {
+          "page_url": "https://golfcoursegurus.com/photos/newzealand/capekidnappers/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/newzealand/capekidnappers/large/Cape%20Kidnappers%2015th%20aerial%20cliff.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1006,
+          "height": 768,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://golfcoursegurus.com/photos/newzealand/capekidnappers/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/newzealand/capekidnappers/large/Cape%20Kidnappers%2015th%20fairway.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1024,
+          "height": 768,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://golfcoursegurus.com/photos/newzealand/capekidnappers/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/newzealand/capekidnappers/large/Cape%20Kidnappers%2015th%20green%20ocean.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1024,
+          "height": 768,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 5,
+      "source_id": "royal-troon-08",
+      "source_course": "royal-troon",
+      "source_hole": 8,
+      "photos": [
+        {
+          "page_url": "https://www.theopen.com/latest/colin-montgomerie-royal-troon-memories",
+          "direct_public_image_url": "https://www.theopen.com/-/media/images---news-articles/2024/07/royal-troon-8th-hole.jpg?ch=965&cw=1440&cx=0&cy=0&hash=C063BD611793CF7E209209B723B2AF53",
+          "publisher_domain": "www.theopen.com",
+          "width": 1440,
+          "height": 965,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://www.pgatour.com/article/news/latest/2024/07/21/postage-stamp-par-3-eighth-measures-100-yards-sunday-at-the-british-open-championship-royal-troon",
+          "direct_public_image_url": "https://res.cloudinary.com/pgatour-prod/w_1036%2Ch_583%2Cc_fill%2Cf_auto%2Cq_auto/pgatour/news/editorial/2024/07/21/postage-stamp.jpg",
+          "publisher_domain": "www.pgatour.com",
+          "width": 1036,
+          "height": 583,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 6,
+      "source_id": "royal-county-down-09",
+      "source_course": "royal-county-down",
+      "source_hole": 9,
+      "photos": [
+        {
+          "page_url": "https://www.planetgolf.com/courses/northern-ireland/the-royal-county-down-golf-club",
+          "direct_public_image_url": "https://www.planetgolf.com/uploads/courses/rcd9-1486100439.jpg",
+          "publisher_domain": "www.planetgolf.com",
+          "width": 1200,
+          "height": 900,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://www.thetravellinggolfer.com.au/www/international/golf-tours-ireland",
+          "direct_public_image_url": "https://www.thetravellinggolfer.com.au/www/images/Royal_County_Down-_hole_9.jpg",
+          "publisher_domain": "www.thetravellinggolfer.com.au",
+          "width": 1200,
+          "height": 680,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 7,
+      "source_id": "ballybunion-11",
+      "source_course": "ballybunion",
+      "source_hole": 11,
+      "photos": [
+        {
+          "page_url": "https://golfcoursegurus.com/photos/ireland/ballybunion%28old%29/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/ireland/ballybunion%28old%29/large/Ballybunion%20(Old)%2011th%20green%202025.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1024,
+          "height": 682,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://golfcoursegurus.com/photos/ireland/ballybunion%28old%29/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/ireland/ballybunion%28old%29/large/Ballybunion%20(Old)%2011th%20tee%202025.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1024,
+          "height": 682,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 8,
+      "source_id": "pebble-beach-07",
+      "source_course": "pebble-beach",
+      "source_hole": 7,
+      "photos": [
+        {
+          "page_url": "https://golfcoursegurus.com/photos/california/pebblebeach/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/california/pebblebeach/large/Pebble-Beach-7th.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1024,
+          "height": 768,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 9,
+      "source_id": "pebble-beach-08",
+      "source_course": "pebble-beach",
+      "source_hole": 8,
+      "photos": [
+        {
+          "page_url": "https://golfcoursegurus.com/photos/california/pebblebeach/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/california/pebblebeach/large/Pebble-Beach-8th-green.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1024,
+          "height": 768,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://golfcoursegurus.com/photos/california/pebblebeach/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/california/pebblebeach/large/Pebble-Beach-8th.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1024,
+          "height": 768,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 10,
+      "source_id": "carnoustie-06",
+      "source_course": "carnoustie",
+      "source_hole": 6,
+      "photos": [
+        {
+          "page_url": "https://www.golfmonthly.com/features/blogs/armchair-architect-6th-hole-carnoustie-150546",
+          "direct_public_image_url": "https://cdn.mos.cms.futurecdn.net/Zu7QjrSbQZWmy7opzyvaHQ.jpg",
+          "publisher_domain": "www.golfmonthly.com",
+          "width": 630,
+          "height": 398,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 11,
+      "source_id": "cabot-cliffs-16",
+      "source_course": "cabot-cliffs",
+      "source_hole": 16,
+      "photos": [
+        {
+          "page_url": "https://golfcoursegurus.com/photos/novascotia/cabotcliffs/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/novascotia/cabotcliffs/large/Cabot-Cliffs-16th-hole.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1024,
+          "height": 683,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://golfcoursegurus.com/photos/novascotia/cabotcliffs/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/novascotia/cabotcliffs/large/Cabot-Cliffs-16th-tee.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1024,
+          "height": 683,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 12,
+      "source_id": "cypress-point-16",
+      "source_course": "cypress-point",
+      "source_hole": 16,
+      "photos": [
+        {
+          "page_url": "https://championships.usga.org/walkercup/2025/galleries/course-tour-of-cypress-point-club.html",
+          "direct_public_image_url": "https://res.cloudinary.com/usga-single-app/image/upload/f_auto%2Cfl_lossy%2Cq_auto/c_fill%2Cdpr_2.0%2Cg_center/v1736202802/championships/walkercup/gallery/2025/cypress-point-tour/16_25WC_DJI_20241030102338_0114_D.jpg",
+          "publisher_domain": "championships.usga.org",
+          "width": 7303,
+          "height": 4108,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 13,
+      "source_id": "carnoustie-18",
+      "source_course": "carnoustie",
+      "source_hole": 18,
+      "photos": [
+        {
+          "page_url": "https://tmigolf.com/the-fairway-philosopher/winners-of-the-open-at-carnoustie",
+          "direct_public_image_url": "https://images.squarespace-cdn.com/content/v1/5d76b1450221fc62d097bae3/1580158926873-6H5H4WP6BJKBCWEC7E17/Carnoustie%2B18th%2Bhole%2Bopen.jpg",
+          "publisher_domain": "tmigolf.com",
+          "width": 1200,
+          "height": 1600,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 14,
+      "source_id": "royal-portrush-16",
+      "source_course": "royal-portrush",
+      "source_hole": 16,
+      "photos": [
+        {
+          "page_url": "https://www.theopen.com/latest/calamity-corner-royal-portrush-profile",
+          "direct_public_image_url": "https://www.theopen.com/-/media/images/royal-portrush/2019/course-images/royal-portrush-2019-overview-16th.jpg?hash=F49A4EA7BBD9C5D5FD2DD959631FAA63&w=720",
+          "publisher_domain": "www.theopen.com",
+          "width": 720,
+          "height": 540,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://www.si.com/golf/calamity-corner-daunting-controversial-par-3-british-open",
+          "direct_public_image_url": "https://images2.minutemediacdn.com/image/upload/c_crop%2Cw_5147%2Ch_2895%2Cx_133%2Cy_462/c_fill%2Cw_720%2Car_16%3A9%2Cf_auto%2Cq_auto%2Cg_auto/images/voltaxMediaLibrary/mmsport/si/01k0a24gfqhp0n8c4nmz.jpg",
+          "publisher_domain": "www.si.com",
+          "width": 720,
+          "height": 405,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 15,
+      "source_id": "turnberry-10",
+      "source_course": "turnberry",
+      "source_hole": 10,
+      "photos": [
+        {
+          "page_url": "https://www.thetravellinggolfer.com.au/course-report/turnberry",
+          "direct_public_image_url": "https://www.thetravellinggolfer.com.au/images/Scotland/Turnberry_Resort-_Ailsa_course-_hole_10.jpg",
+          "publisher_domain": "www.thetravellinggolfer.com.au",
+          "width": 1200,
+          "height": 546,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 16,
+      "source_id": "north-berwick-13",
+      "source_course": "north-berwick",
+      "source_hole": 13,
+      "photos": [
+        {
+          "page_url": "https://golfcoursegurus.com/reviews/north-berwick-golf-club-west-links/",
+          "direct_public_image_url": "https://golfcoursegurus.com/photos/scotland/northberwick/large/North%20Berwick%2013th%20green.jpg",
+          "publisher_domain": "golfcoursegurus.com",
+          "width": 1024,
+          "height": 768,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 17,
+      "source_id": "st-andrews-17",
+      "source_course": "st-andrews",
+      "source_hole": 17,
+      "photos": [
+        {
+          "page_url": "https://www.theopen.com/st-andrews-150th-open/course-guide",
+          "direct_public_image_url": "https://www.theopen.com/-/media/images/st-andrews-hole-by-hole/st-andrews-course-guide-17.jpg?ch=478&cw=800&cx=0&cy=0&hash=D8EF0AB90E3F0D80268DAD9AD8B87EBC1928A947",
+          "publisher_domain": "www.theopen.com",
+          "width": 1226,
+          "height": 732,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://www.visitscotland.com/info/tours/summer-classic-a2ec082e",
+          "direct_public_image_url": "https://d1km7u9ubck4j.cloudfront.net/production-upgrade-2024/8558cb408c1d76621371888657d2eb1d/conversions/5c9a10141c8ab-HD.jpg",
+          "publisher_domain": "www.visitscotland.com",
+          "width": 1920,
+          "height": 1080,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "links",
+      "number": 18,
+      "source_id": "pebble-beach-18",
+      "source_course": "pebble-beach",
+      "source_hole": 18,
+      "photos": [
+        {
+          "page_url": "https://www.flickr.com/photos/135361730%40N07/29143349612/",
+          "direct_public_image_url": "https://live.staticflickr.com/8834/29143349612_e2345e9917_b.jpg",
+          "publisher_domain": "www.flickr.com",
+          "width": 1024,
+          "height": 683,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://www.golfchannel.com/news/us-open-hole-hole-look-pebble-beach",
+          "direct_public_image_url": "https://assets.golfchannel.com/dims4/default/ebe5fad/2147483647/strip/true/crop/2048x1377%2B0%2B0/resize/900x605%21/quality/90/?url=https%3A%2F%2Fnbc-sports-production-nbc-sports.s3.us-east-1.amazonaws.com%2Fbrightspot%2F49%2Fd0%2Fe83b217c80d931bae57490e3e43e%2Fgettyimages-915802718.jpg",
+          "publisher_domain": "www.golfchannel.com",
+          "width": 900,
+          "height": 605,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 1,
+      "source_id": "royal-melbourne-06",
+      "source_course": "royal-melbourne",
+      "source_hole": 6,
+      "photos": [
+        {
+          "page_url": "https://www.royalmelbourne.com.au/courses/the-west-course/",
+          "direct_public_image_url": "https://www.royalmelbourne.com.au/wp-content/uploads/2023/02/RoyalMelbourne_Feb23_WilliamWatt-101.jpg",
+          "publisher_domain": "www.royalmelbourne.com.au",
+          "width": 2500,
+          "height": 1872,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://www.royalmelbourne.com.au/courses/the-west-course/",
+          "direct_public_image_url": "https://www.royalmelbourne.com.au/wp-content/uploads/2022/12/RoyalMelbourneGolfClub_West1-9_WilliamWatt-29.jpg",
+          "publisher_domain": "www.royalmelbourne.com.au",
+          "width": 2500,
+          "height": 1665,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 2,
+      "source_id": "pinehurst-2-02",
+      "source_course": "pinehurst-2",
+      "source_hole": 2,
+      "photos": [
+        {
+          "page_url": "https://tigergolftraveler.com/2015/07/13/pinehurst-resort-country-club-no-2/",
+          "direct_public_image_url": "https://tigergolftraveler.com/wp-content/uploads/2014/12/pcc-2-1.jpg",
+          "publisher_domain": "tigergolftraveler.com",
+          "width": 3264,
+          "height": 2448,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://tigergolftraveler.com/2015/07/13/pinehurst-resort-country-club-no-2/",
+          "direct_public_image_url": "https://tigergolftraveler.com/wp-content/uploads/2014/12/pcc-2-3.jpg",
+          "publisher_domain": "tigergolftraveler.com",
+          "width": 3264,
+          "height": 2448,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 3,
+      "source_id": "banff-springs-04",
+      "source_course": "banff-springs",
+      "source_hole": 4,
+      "photos": [
+        {
+          "page_url": "https://canadianrockiesgolf.ca/canadian-rockies-golf-story-behind-legendary-devils-cauldron/",
+          "direct_public_image_url": "https://canadianrockiesgolf.ca/wp-content/uploads/2013/10/Banff-Springs-Devils-Cauldron.jpg",
+          "publisher_domain": "canadianrockiesgolf.ca",
+          "width": 690,
+          "height": 1024,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://www.golfpass.com/travel-advisor/articles/tour-calgary-a-guide-to-the-stampede-citys-top-tourist-attractions-golf-courses",
+          "direct_public_image_url": "https://golf-pass.brightspotcdn.com/dims4/default/d9da4fc/2147483647/strip/true/crop/1080x645%2B0%2B82/resize/1440x860%21/format/webp/quality/90/?url=https%3A%2F%2Fgolf-pass-brightspot.s3.amazonaws.com%2F24%2Ff0%2F682f8567be82518a781dd8f1e72a%2Fp.php",
+          "publisher_domain": "www.golfpass.com",
+          "width": 1440,
+          "height": 860,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 4,
+      "source_id": "bethpage-black-04",
+      "source_course": "bethpage-black",
+      "source_hole": 4,
+      "photos": [
+        {
+          "page_url": "https://www.thefriedegg.com/videos/breaking-down-bethpages-par-5-4th-hole",
+          "direct_public_image_url": "https://cdn.prod.website-files.com/67ab6ef769ff843db623d709/68c9c331a8b70e3a237fb716_4-DJI_20250813124326_0025_D.jpg",
+          "publisher_domain": "www.thefriedegg.com",
+          "width": 2800,
+          "height": 1573,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://www.pgatour.com/article/news/needtoknow/2025/09/18/nine-things-to-know-about-bethpage-black-site-of-the-2025-ryder-cup",
+          "direct_public_image_url": "https://res.cloudinary.com/pgatour-prod/pgatour/news/editorial/2025/09/18/bethpage/bethpage-4.jpg",
+          "publisher_domain": "www.pgatour.com",
+          "width": 9504,
+          "height": 6336,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 5,
+      "source_id": "oakmont-03",
+      "source_course": "oakmont",
+      "source_hole": 3,
+      "photos": [
+        {
+          "page_url": "https://golf.com/travel/oakmont-fun-facts-history-ben-hogan-henry-fownes/",
+          "direct_public_image_url": "https://golf.com/wp-content/uploads/2025/06/Oakmont-church-pews.jpg?width=1280",
+          "publisher_domain": "golf.com",
+          "width": 1280,
+          "height": 720,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://www.golfmonthly.com/courses/golfs-famous-bunkers-138982",
+          "direct_public_image_url": "https://cdn.mos.cms.futurecdn.net/rvFx5CsxMLHDv5BSiWQ57T-2560-80.jpg",
+          "publisher_domain": "www.golfmonthly.com",
+          "width": 2560,
+          "height": 1440,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 6,
+      "source_id": "merion-18",
+      "source_course": "merion",
+      "source_hole": 18,
+      "photos": [
+        {
+          "page_url": "https://www.usopen.com/u-s--open-future-sites.mobile.html",
+          "direct_public_image_url": "https://res.cloudinary.com/usga/image/upload/f_auto%2Cfl_lossy%2Cq_auto/c_fill%2Cdpr_2.0%2Cg_center/v1634843702/usga/images/championships/2022/curtis-cup/galleries/course-tour/18_Merion.jpg",
+          "publisher_domain": "www.usopen.com",
+          "width": 4674,
+          "height": 2629,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 7,
+      "source_id": "riviera-06",
+      "source_course": "riviera",
+      "source_hole": 6,
+      "photos": [
+        {
+          "page_url": "https://coursereviewandjournal.com/2026/01/25/course-review-the-riviera-country-club/",
+          "direct_public_image_url": "https://coursereviewandjournal.com/wp-content/uploads/2026/01/PXL_20250712_195513957-1024x697.jpg",
+          "publisher_domain": "coursereviewandjournal.com",
+          "width": 1024,
+          "height": 697,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://www.pgatour.com/article/news/latest/2026/02/16/a-look-back-at-100-years-of-the-riviera-country-club-and-the-genesis-invitational",
+          "direct_public_image_url": "https://res.cloudinary.com/pgatour-prod/w_1992,h_1121,c_fill,f_auto,q_auto,e_sharpen:80/pgatour/news/editorial/2026/02/16/riviera-immersive/modern-scenics/1.jpg",
+          "publisher_domain": "www.pgatour.com",
+          "width": 1992,
+          "height": 1121,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 8,
+      "source_id": "riviera-10",
+      "source_course": "riviera",
+      "source_hole": 10,
+      "photos": [
+        {
+          "page_url": "https://www.thetravellinggolfer.com.au/course-report/riviera",
+          "direct_public_image_url": "https://www.thetravellinggolfer.com.au/images/Riviera_GC-_hole_10_from_the_Ben_Hogan_room.jpg",
+          "publisher_domain": "www.thetravellinggolfer.com.au",
+          "width": 1200,
+          "height": 750,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://thegolfnewsnet.com/ryan_ballengee/2024/02/14/riviera-country-clubs-10th-hole-green-lay-up-103172/",
+          "direct_public_image_url": "https://thegolfnewsnet.com/wp-content/uploads/2017/02/riviera_10th_hole_022315_0-990x556.jpg",
+          "publisher_domain": "thegolfnewsnet.com",
+          "width": 990,
+          "height": 556,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 9,
+      "source_id": "pine-valley-07",
+      "source_course": "pine-valley",
+      "source_hole": 7,
+      "photos": [
+        {
+          "page_url": "https://www.greengrassgolfdesign.com/current/2017/1/18/my-visit-to-pine-valley-and-what-i-learned-while-i-was-there",
+          "direct_public_image_url": "https://images.squarespace-cdn.com/content/v1/5388e29fe4b03f8993fbd902/1484779677913-Z5SA4CEG5PMQFBEG1B8P/PV%2Bhole%2B7%2Bhells%2Bhalf%2Bacre.jpg",
+          "publisher_domain": "www.greengrassgolfdesign.com",
+          "width": 1024,
+          "height": 768,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 10,
+      "source_id": "kawana-fuji-11",
+      "source_course": "kawana-fuji",
+      "source_hole": 11,
+      "photos": [
+        {
+          "page_url": "https://mygolfjournal.com/kawana-fuji-course-japan/",
+          "direct_public_image_url": "https://i0.wp.com/mygolfjournal.com/wp-content/uploads/2016/05/dsc00483.jpg?fit=1200%2C800&ssl=1",
+          "publisher_domain": "mygolfjournal.com",
+          "width": 1200,
+          "height": 800,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 11,
+      "source_id": "augusta-11",
+      "source_course": "augusta",
+      "source_hole": 11,
+      "photos": [
+        {
+          "page_url": "https://www.geoffshackelford.com/homepage/2022/4/5/quadrilateral-monday-at-the-masters-first-look-at-the-11th-hole",
+          "direct_public_image_url": "https://images.squarespace-cdn.com/content/v1/5a00ee59914e6b9803131e8f/f9240968-ef68-40b9-a560-c3dcadb1e421/IMG_6913.jpg",
+          "publisher_domain": "www.geoffshackelford.com",
+          "width": 2500,
+          "height": 1441,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://twitter.com/TheMasters/status/1644052358517903360",
+          "direct_public_image_url": "https://pbs.twimg.com/media/Fs05zMHWIAI_Xdr.jpg",
+          "publisher_domain": "twitter.com",
+          "width": 1200,
+          "height": 800,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 12,
+      "source_id": "augusta-12",
+      "source_course": "augusta",
+      "source_hole": 12,
+      "photos": [
+        {
+          "page_url": "https://weather.com/sports-recreation/golf/news/2026-04-06-masters-forecast-augusta-2026-past-extreme-weather",
+          "direct_public_image_url": "https://s.w-x.co/the-masters-12th-hole-getty-2026.jpg?format=auto&optimize=medium&quality=60&width=1600",
+          "publisher_domain": "weather.com",
+          "width": 1600,
+          "height": 900,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 13,
+      "source_id": "augusta-13",
+      "source_course": "augusta",
+      "source_hole": 13,
+      "photos": [
+        {
+          "page_url": "https://www.si.com/golf/media-lottery-play-augusta-national-every-second-special",
+          "direct_public_image_url": "https://images2.minutemediacdn.com/image/upload/c_fill%2Cw_1200%2Car_4%3A3%2Cf_auto%2Cq_auto%2Cg_auto/images/ImagnImages/mmsport/si/01js0134frd9cs3sy909.jpg",
+          "publisher_domain": "www.si.com",
+          "width": 1200,
+          "height": 900,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://www.inkl.com/news/see-the-changes-to-no-13-at-augusta-national-that-will-make-the-masters-hole-harder",
+          "direct_public_image_url": "https://images.inkl.com/s3/article/lead_image/18182937/USP-PGA_-The-Masters-Practice-Round-1-1-scaled.jpg",
+          "publisher_domain": "www.inkl.com",
+          "width": 2560,
+          "height": 1707,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://twitter.com/TheMasters/status/1644354356932739073",
+          "direct_public_image_url": "https://pbs.twimg.com/media/Fs4YtsAX0AAgzoa.jpg",
+          "publisher_domain": "twitter.com",
+          "width": 1200,
+          "height": 800,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 14,
+      "source_id": "sunningdale-old-10",
+      "source_course": "sunningdale-old",
+      "source_hole": 10,
+      "photos": [
+        {
+          "page_url": "https://golfclubatlas.com/course-profile/sunningdale-old/",
+          "direct_public_image_url": "https://golfclubatlas.com/wp-content/uploads/2014/12/IMG_6623-2-1024x576.jpg",
+          "publisher_domain": "golfclubatlas.com",
+          "width": 1024,
+          "height": 576,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://golfclubatlas.com/course-profile/sunningdale-old/",
+          "direct_public_image_url": "https://golfclubatlas.com/wp-content/uploads/2014/12/IMG_6639-2-1024x576.jpg",
+          "publisher_domain": "golfclubatlas.com",
+          "width": 1024,
+          "height": 576,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 15,
+      "source_id": "crans-sur-sierre-07",
+      "source_course": "crans-sur-sierre",
+      "source_hole": 7,
+      "photos": [
+        {
+          "page_url": "https://golfcrans.ch/fr/photos/seve-ballesteros-course-58",
+          "direct_public_image_url": "https://golfcrans.ch/media/image/0/thumb/iu4a0172.jpg",
+          "publisher_domain": "golfcrans.ch",
+          "width": 799,
+          "height": 600,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://golfcrans.ch/fr/photos/seve-ballesteros-course-58",
+          "direct_public_image_url": "https://golfcrans.ch/media/image/0/thumb/iu4a0173-4.jpg",
+          "publisher_domain": "golfcrans.ch",
+          "width": 900,
+          "height": 600,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 16,
+      "source_id": "tpc-sawgrass-17",
+      "source_course": "tpc-sawgrass",
+      "source_hole": 17,
+      "photos": [
+        {
+          "page_url": "https://www.theplayers.com/",
+          "direct_public_image_url": "https://www.theplayers.com/media_14673661e73a971d93aefc54ffc13e5ac8351bca6.jpg?format=jpg&optimize=medium&width=750",
+          "publisher_domain": "www.theplayers.com",
+          "width": 750,
+          "height": 1125,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        },
+        {
+          "page_url": "https://www.pgatour.com/article/news/latest/2025/03/14/the-players-championship-how-to-watch-round-3-coverage-details-live-scores-tee-times-golf-channel-tpc-sawgraass-stadium-course",
+          "direct_public_image_url": "https://res.cloudinary.com/pgatour-prod/w_1036%2Ch_583%2Cc_fill%2Cf_auto%2Cq_auto/pgatour/news/editorial/2025/03/13/htw-images/htw-scenic-players-3.jpg",
+          "publisher_domain": "www.pgatour.com",
+          "width": 1036,
+          "height": 583,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 17,
+      "source_id": "valderrama-18",
+      "source_course": "valderrama",
+      "source_hole": 18,
+      "photos": [
+        {
+          "page_url": "https://www.valderrama.com/golf-course/",
+          "direct_public_image_url": "https://cdn-eilok.nitrocdn.com/NApbAVZuibiGqqtihVERkdNlUCULsETK/assets/images/optimized/rev-0f45ffd/www.valderrama.com/wp-content/uploads/2020/04/990x1182_H18-1-640x480_c.jpg",
+          "publisher_domain": "www.valderrama.com",
+          "width": 640,
+          "height": 480,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    },
+    {
+      "course": "parkland",
+      "number": 18,
+      "source_id": "winged-foot-18",
+      "source_course": "winged-foot",
+      "source_hole": 18,
+      "photos": [
+        {
+          "page_url": "https://www.si.com/golf/news/feature-2020-09-14-2020-u-s-open-winged-foot-stays-step-ahead",
+          "direct_public_image_url": "https://www.si.com/.image/c_fill%2Ccs_srgb%2Cfl_progressive%2Ch_400%2Cq_auto%3Agood%2Cw_620/MjAzNzAxMjU5Mjg3MDc4ODAy/winged-foot-gc-west-course-18th-hole-.jpg",
+          "publisher_domain": "www.si.com",
+          "width": 620,
+          "height": 400,
+          "rights_status": "reference only; image bytes not included except separately licensed photo pack"
+        }
+      ]
+    }
+  ]
+}
