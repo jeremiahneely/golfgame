@@ -9,6 +9,9 @@ describe('drink', () => {
   it('makes a golfer luckier for a drink or two, then takes it away', () => {
     expect(luck(fresh())).toBe(0); expect(luck(after(2))).toBeGreaterThan(luck(after(1))); expect(luck(after(6))).toBeLessThan(0.1);
   });
+  it('loses the luck long before the drink', () => {
+    const later = wearOff(after(3), 5); expect(luck(after(3))).toBeGreaterThan(0.6); expect(luck(later)).toBeLessThan(0.1); expect(later.drink).toBeGreaterThan(1.5); expect(luck(after(1, 'beer', later))).toBeGreaterThan(0.3);
+  });
   it('costs a little strength with every drink', () => {
     const left = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => strength(after(n)));
     left.slice(1).forEach((v, i) => expect(v).toBeLessThan(left[i])); expect(left[2]).toBeGreaterThan(0.95); expect(left[7]).toBeLessThan(0.75);
@@ -19,7 +22,7 @@ describe('drink', () => {
   it('wears off with holes played, and with nothing else', () => {
     const d = after(4).drink;
     for (const id of ['water', 'sports', 'coffee', 'tea', 'soup', 'burger', 'club']) expect(after(1, id, after(4)).drink).toBe(d);
-    expect(wearOff(after(4)).drink).toBeCloseTo(d - 0.55); expect(wearOff(after(2), 4).drink).toBe(0);
+    expect(wearOff(after(4)).drink).toBeCloseTo(d - 0.25); expect(wearOff(after(2), 4).drink).toBeCloseTo(after(2).drink - 1); expect(wearOff(after(2), 8).drink).toBe(0);
   });
   it('puts a golfer out, and then out for good', () => {
     expect(after(7).due).toBe(0); expect(after(8).due).toBe(1); expect(after(10).due).toBe(2); expect(after(12, 'water', after(7)).due).toBe(0);

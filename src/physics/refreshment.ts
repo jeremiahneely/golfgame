@@ -46,19 +46,23 @@ export const ITEMS: ReadonlyMap<string, Item> = new Map(list.map((i) => [i.id, i
 export interface Condition { drink: number; empty: number; cooler: string[]; tab: number; had: number; caffeine: number;
   /** What is still being digested, in the same measure as `food`. */
   belly: number;
+  /** What is left of the lift from the latest drinks, which goes long before they do. */
+  buzz: number;
   /** Drunk too much just now and about to find out: 1 to pass out, 2 for the end of the round. */
   due: 0 | 1 | 2;
   /** Holes still to be slept through, where friends have to wait for each one. */
   asleep: number }
-export const fresh = (): Condition => ({ drink: 0, empty: 0, cooler: [], tab: 0, had: 0, caffeine: 0, belly: 0, due: 0, asleep: 0 });
+export const fresh = (): Condition => ({ drink: 0, empty: 0, cooler: [], tab: 0, had: 0, caffeine: 0, belly: 0, buzz: 0, due: 0, asleep: 0 });
 /** Most the cooler on a cart holds. */
 export const COOLER = 8;
 /** Drink at which the lights go out, and past which there is no getting up again that day. */
 export const BLACKOUT = 7.5, FINISHED = 10;
 /** The most caffeine that does anything, and the most that is read back from storage. */
 const WIRED = 8, ABSURD = 99;
-/** What a hole walked off takes away. */
-const SOBERS = 0.55, CALMS = 0.12;
+/** What a hole walked off takes away. A liver clears about one drink an hour, and a hole takes about a quarter of one. */
+const SOBERS = 0.25, CALMS = 0.12;
+/** The lift from a drink fades faster than the drink, and there is no use for more of it than the luckiest amount. */
+const FADES = 0.6, LIFT = 3;
 
 /** A straight line through each pair of points. */
 function along(points: readonly (readonly [number, number])[], x: number): number {
@@ -104,7 +108,7 @@ export function tiredness(c: Condition, p: Pick<Player, 'hcp'>, start: number, n
   return Math.max(0, Math.min(1, (AWAKE - now) / (AWAKE - EARLY))) * Math.max(0, 1 - c.caffeine / 0.6);
 }
 
-export const luck = (c: Condition): number => along(LUCK, c.drink);
+export const luck = (c: Condition): number => Math.min(along(LUCK, c.drink), along(LUCK, c.buzz));
 export const sway = (c: Condition): number => along(SWAY, felt(c));
 /** Share of every distance that drink, hunger and an early start leave. */
 export const strength = (c: Condition, tired = 0): number => { const d = felt(c); return along(POWER, d) * Math.exp(-DRAINS * Math.max(0, d - 7.5)) * (1 - 0.12 * hunger(c)) * (1 - 0.12 * stuffed(c)) * (1 - 0.04 * tired); };
@@ -127,10 +131,10 @@ export function consume(c: Condition, i: Item, weight = AVERAGE_WEIGHT): Conditi
   const share = AVERAGE_WEIGHT / weight;
   const h = hunger(c), hit = (i.alcohol ?? 0) * share * (c.empty < 2 ? 0.85 : 1 + 0.3 * h), drink = c.drink + hit;
   const due = !i.alcohol ? c.due : drink >= FINISHED ? 2 : drink >= BLACKOUT && c.due < 1 ? 1 : c.due;
-  return { ...c, drink, due, caffeine: Math.min(WIRED, c.caffeine + (i.caffeine ?? 0)), belly: c.belly + (i.food ?? 0) * share, empty: Math.max(0, Math.min(c.empty, STARVED) - (i.food ?? 0)), had: c.had + (i.alcohol ? 1 : 0) };
+  return { ...c, drink, due, buzz: Math.min(LIFT, c.buzz + hit), caffeine: Math.min(WIRED, c.caffeine + (i.caffeine ?? 0)), belly: c.belly + (i.food ?? 0) * share, empty: Math.max(0, Math.min(c.empty, STARVED) - (i.food ?? 0)), had: c.had + (i.alcohol ? 1 : 0) };
 }
 /** Another hole on. */
-export const wearOff = (c: Condition, holes = 1): Condition => ({ ...c, drink: Math.max(0, c.drink - SOBERS * holes), caffeine: Math.max(0, c.caffeine - CALMS * holes), belly: Math.max(0, c.belly - DIGESTS * holes), empty: c.empty + holes });
+export const wearOff = (c: Condition, holes = 1): Condition => ({ ...c, drink: Math.max(0, c.drink - SOBERS * holes), buzz: Math.max(0, c.buzz - FADES * holes), caffeine: Math.max(0, c.caffeine - CALMS * holes), belly: Math.max(0, c.belly - DIGESTS * holes), empty: c.empty + holes });
 
 /** Carry grows with the ball speed to about this power. */
 const CARRY = 1.85;
@@ -143,5 +147,5 @@ export function affected(p: Player, c: Condition, tired = 0): Player {
 /** Read back from storage, leaving out anything that makes no sense. */
 export function conditionFrom(v: unknown): Condition {
   const c = (v ?? {}) as Partial<Condition>, n = (x: unknown, most: number) => (typeof x === 'number' && x > 0 ? Math.min(most, x) : 0);
-  return { drink: n(c.drink, ABSURD), belly: n(c.belly, ABSURD), caffeine: n(c.caffeine, WIRED), due: c.due === 1 || c.due === 2 ? c.due : 0, asleep: Math.round(n(c.asleep, 99)), empty: n(c.empty, 99), tab: n(c.tab, 1e4), had: Math.round(n(c.had, 999)), cooler: Array.isArray(c.cooler) ? c.cooler.filter((i) => ITEMS.has(i)).slice(0, COOLER) : [] };
+  return { drink: n(c.drink, ABSURD), belly: n(c.belly, ABSURD), buzz: n(c.buzz, LIFT), caffeine: n(c.caffeine, WIRED), due: c.due === 1 || c.due === 2 ? c.due : 0, asleep: Math.round(n(c.asleep, 99)), empty: n(c.empty, 99), tab: n(c.tab, 1e4), had: Math.round(n(c.had, 999)), cooler: Array.isArray(c.cooler) ? c.cooler.filter((i) => ITEMS.has(i)).slice(0, COOLER) : [] };
 }
