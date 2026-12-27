@@ -17,6 +17,7 @@ EXTENT = (-740, 890, -640, 590)
 WEST, SOUTH, EAST, NORTH = 286755, 439805, 288395, 441045
 SEA = -.6
 CACHE = Path(os.environ.get('COURSE_CACHE', '/tmp/course-cache')) / 'royal-portrush'
+SHARED = CACHE  # downloads that both courses of the club use
 ARC = 'https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services'
 REGIONAL = 'https://opendatani.blob.core.windows.net/lpslidar/Coleraine-Portstewart-Portrush_15_03_2010.zip'
 HALF = 20037508.3427892
@@ -25,7 +26,7 @@ MERC = Transformer.from_crs(29902, 3857, always_xy=True)
 
 
 def tile(row, col):
-    path = CACHE / 'tiles' / f'dtm-{row}-{col}.tile'
+    path = SHARED / 'tiles' / f'dtm-{row}-{col}.tile'
     if not path.exists():
         url = f'{ARC}/Full_NI_Elevation/ImageServer/tile/18/{row}/{col}'
         for attempt in range(3):
@@ -71,7 +72,7 @@ def coastal():
 
 def regional():
     result = np.full((NORTH - SOUTH, EAST - WEST), np.nan, dtype=np.float32)
-    path = CACHE / 'regional.zip'
+    path = SHARED / 'regional.zip'
     if not path.exists():
         part = path.with_suffix('.part')
         urllib.request.urlretrieve(REGIONAL, part)
@@ -97,7 +98,7 @@ def regional():
 
 
 def surveys():
-    (CACHE / 'tiles').mkdir(parents=True, exist_ok=True)
+    (SHARED / 'tiles').mkdir(parents=True, exist_ok=True)
     path = CACHE / 'surveys.npz'
     if not path.exists():
         np.savez_compressed(path, coastal=coastal(), regional=regional())
@@ -178,6 +179,28 @@ BOX = WEST, SOUTH, EAST, NORTH
 SHAPE = NORTH - SOUTH, EAST - WEST
 
 
+def window(name, box, extent):
+    """Another course on the same links: its own piece of the survey, in the same frame."""
+    global CACHE, BOX, SHAPE, WEST, SOUTH, EAST, NORTH, EXTENT
+    CACHE = SHARED.parent / name
+    CACHE.mkdir(parents=True, exist_ok=True)
+    BOX = WEST, SOUTH, EAST, NORTH = box
+    SHAPE, EXTENT = (NORTH - SOUTH, EAST - WEST), extent
+
+
+# The clubhouse, the lodge by the 1st tee of the Dunluce Links and the greenkeepers' sheds, and the stands and tents of a
+# championship that the map still has. None of the stands is in the photograph of 2021.
+CLUBHOUSE, LODGE, BARN, SHED = (-559.2, 376.5), (-538, 257), (-5, -41), (-361, 148)
+STANDS = [(-446, 376), (-372, 274), (-257, 288), (-248, 60), (-269, 83), (-284, 96), (-127, 51), (-138, 388), (-67, 174), (-288, -146)]
+PAINT = {CLUBHOUSE: dict(kind='clubhouse', hidden=True, roof='hip', eaves=6.4, ridge=12), LODGE: dict(hidden=True, eaves=2.9, ridge=5.4),
+         BARN: dict(kind='shed', wall='#7f8d84', roofColour='#8b988f'), SHED: dict(kind='shed', wall='#8a9189', roofColour='#c3c8c2'),
+         **{at: dict(drop=True) for at in STANDS}}
+# How the land looks, and who is to be thanked for it, on both courses.
+LOOK = dict(region='dunes', fescue=True, moor=True, tint=dict(mown=[.72, .98, .70], rough=[.88, .98, .78]), leaf=[.6, .68, .6], farTrees=['pine-b', 'elm-a'],
+            sand='#cfb18c', native=False, reeds=False, birds=True)
+CREDITS = 'Lidar and aerial photography: DAERA and Bluesky (2021), and OSNI (2010). Contains public sector information licensed under the Open Government Licence v3.0. Course outlines: © OpenStreetMap contributors, ODbL. Buildings and roads: Overture Maps. Horizon: Terrain Tiles, AWS.'
+
+
 def strand(ground):
     """The first rise above the upper strand, following the curve of East Strand to Whiterocks."""
     from shapely import LineString
@@ -213,7 +236,7 @@ def mosaic(service, level, box, step):
     import io
     from PIL import Image
 
-    name = CACHE / f'{service.split("/")[0]}-{level}-{"-".join(map(str, box))}-{step}.npy'
+    name = SHARED / f'{service.split("/")[0]}-{level}-{"-".join(map(str, box))}-{step}.npy'
     if name.exists():
         return np.load(name)
     west, south, east, north = box
@@ -331,47 +354,154 @@ def plant(turf, built, hard, edge, sand, paths, greens, ground, wet):
     return nd.gaussian_filter(depth, .6).astype(np.float32), spots
 
 
-# The White Rocks and the cliffs toward Dunluce, and the Skerries: west, south, east, north, and metres a cell.
-PIECES = dict(whiterocks=(288388, 440480, 291298, 442380, 6), skerries=(286200, 442520, 288240, 443080, 6))
+# The White Rocks and the cliffs toward Dunluce, and the Skerries: west, south, east, north, metres a cell, and the finest and the
+# coarsest step in height that the shape may miss, near the course and a mile and a half away.
+PIECES = dict(whiterocks=(288388, 440480, 291298, 442380, 2, .26, 2.2), skerries=(286200, 442520, 288240, 443080, 2, .8, .8))
+PICTURES = Path(__file__).resolve().parents[2] / 'public/assets'
+
+
+def shape(high, land, tolerance):
+    """The fewest points that keep every edge of a cliff: starts with a coarse net and adds the worst miss in each block until none is left."""
+    from scipy.interpolate import LinearNDInterpolator
+    from scipy.spatial import Delaunay
+
+    ny, nx = high.shape
+    want = nd.binary_dilation(land, np.ones((3, 3)))
+    rows, cols = np.mgrid[:ny, :nx]
+    keep = np.zeros((ny, nx), bool)
+    keep[::24, ::24] = True
+    keep[[0, 0, -1, -1], [0, -1, 0, -1]] = True
+    for size in (24, 12, 8, 6, 5, 4, 4, 3, 3, 3):
+        points = np.argwhere(keep)
+        net = Delaunay(points)
+        miss = np.abs(LinearNDInterpolator(net, high[keep])(rows, cols) - high)
+        miss = np.where(want & ~keep, miss / tolerance, 0)
+        block = nd.maximum_filter(miss, size)
+        add = (miss == block) & (miss > 1)
+        if not add.any():
+            break
+        keep |= add
+    points = np.argwhere(keep)
+    faces = Delaunay(points).simplices
+    middle = points[faces].mean(1).astype(int)
+    faces = faces[want[middle[:, 0], middle[:, 1]]]
+    # All turn the same way, seen from above.
+    a, b, c = (points[faces[:, i]] for i in range(3))
+    turn = (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0]) - (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1])
+    faces[turn > 0] = faces[turn > 0][:, ::-1]
+    return points, faces[turn != 0]
+
+
+def short(numbers):
+    """Whole numbers from 0 up as bytes, seven bits in each, so that small ones take a single byte."""
+    out = bytearray()
+    for n in map(int, numbers):
+        while n > 127:
+            out.append(n & 127 | 128)
+            n >>= 7
+        out.append(n)
+    return bytes(out)
+
+
+def signed(a):
+    return np.where(a < 0, -2 * a - 1, 2 * a)
 
 
 def coast():
-    """Writes the shape and the colour of the cliffs and the islands, for src/courses/royal-portrush.ts to draw beyond the course."""
+    """Writes the shape of the cliffs and the islands, and the photograph that lies on the cliffs' grass, for src/courses/royal-portrush.ts to draw beyond the course."""
     import base64
     import json
 
     out = {}
-    for name, (west, south, east, north, cell) in PIECES.items():
+    for name, (west, south, east, north, cell, fine, rough) in PIECES.items():
         box = west, south, east, north
-        high = mosaic('Full_NI_Elevation/ImageServer', 17, box, 2)
-        rgb = mosaic(COLOUR, 17, box, 2)
-        k = cell // 2
-        ny, nx = high.shape[0] // k, high.shape[1] // k
-        cut = high[:ny*k, :nx*k].reshape(ny, k, nx, k)
-        with np.errstate(all='ignore'):
-            import warnings
-            warnings.simplefilter('ignore')
-            h = np.nanmean(cut, axis=(1, 3))
-        paint = rgb[:ny*k, :nx*k].reshape(ny, k, nx, k, 3).mean((1, 3))
-        land = np.isfinite(h) & (h > SEA + .2) & (paint.sum(-1) > 25)
+        high, paint = mosaic('Full_NI_Elevation/ImageServer', 17, box, cell), mosaic(COLOUR, 17, box, cell)
+        land = np.isfinite(high) & (high > SEA + .2) & (paint.sum(-1) > 12)
         label, _ = nd.label(land, np.ones((3, 3)))
-        land &= np.bincount(label.ravel())[label] > 3
-        # One cell round the land goes down into the sea, or into the hill where the survey ends.
-        ring = nd.binary_dilation(land, np.ones((3, 3))) & ~land
-        steps = np.zeros((ny, nx), np.uint8)
-        steps[land] = np.clip(np.round((h[land] + 1) * 3), 2, 255)
-        steps[ring] = 1
-        near = nd.distance_transform_edt(~land, return_distances=False, return_indices=True)
-        paint = paint[tuple(near)]
-        five = lambda a: np.clip(np.round(a / 8), 0, 31).astype(np.uint16)
-        packed = five(paint[..., 0]) << 10 | five(paint[..., 1]) << 5 | five(paint[..., 2])
-        kept = steps > 0
-        flat = np.r_[False, kept.ravel(), False]
-        runs = np.diff(np.r_[0, np.flatnonzero(flat[1:] != flat[:-1])]).tolist()
-        pack = lambda a: base64.b64encode(a.tobytes()).decode()
-        out[name] = dict(x=west - ORIGIN[0], z=ORIGIN[1] - north, cell=cell, nx=nx, nz=ny, runs=runs, high=pack(steps[kept]), paint=pack(packed[kept].astype('<u2')))
-        print(name, 'vertices', int(kept.sum()), 'top', round(float(np.nanmax(h)), 1))
+        land &= np.bincount(label.ravel())[label] > 12
+        # Round the land the shape goes down into the sea, or into the hill where the survey ends.
+        high = np.where(land, high, SEA - 3.5)
+        rows, cols = np.mgrid[:high.shape[0], :high.shape[1]]
+        far = np.hypot(west + cols * cell - EAST, north - rows * cell - ORIGIN[1] - 400)
+        points, faces = shape(high, land, fine + (rough - fine) * np.clip(far / 2500, 0, 1))
+        spot = np.c_[points[:, 1] * cell, high[points[:, 0], points[:, 1]], points[:, 0] * cell]
+        a, b, c = (spot[faces[:, i]] for i in range(3))
+        flat = np.cross(b - a, c - a)
+        steep = np.abs(flat[:, 1]) / np.linalg.norm(flat, axis=1)
+        dry = spot[faces][..., 1].max(1) > SEA + 1.2
+        rock = (steep < .68) & dry
+        # Neighbours stand together, bare rock first. A corner is named by how long ago it was new, which is nearly always a small number.
+        middle = points[faces].mean(1) // 40
+        order = np.lexsort((points[faces][..., 1].mean(1), middle[:, 0], middle[:, 1], ~rock))
+        faces = faces[order]
+        name_of, corners, marks = {}, [], []
+        for v in faces.ravel().tolist():
+            if v not in name_of:
+                name_of[v] = len(corners)
+                corners.append(v)
+                marks.append(0)
+            else:
+                marks.append(len(corners) - name_of[v])
+        used = points[corners]
+        level = np.round((high[used[:, 0], used[:, 1]] - (SEA - 3.5)) * 10).astype(int)
+        step = lambda v: signed(np.diff(v, prepend=0))
+        pack = lambda v: base64.b64encode(short(v)).decode()
+        out[name] = dict(x=west - ORIGIN[0], z=ORIGIN[1] - north, cell=cell, low=round(SEA - 3.5, 2), nx=high.shape[1], nz=high.shape[0], count=len(used), rock=int(rock.sum()),
+                         cols=pack(step(used[:, 1])), rows=pack(step(used[:, 0])), high=pack(step(level)), faces=pack(marks))
+        if name == 'skerries':  # low rock and thin turf: a colour a corner is enough
+            five = np.clip(np.round(nd.uniform_filter(paint, (3, 3, 1))[used[:, 0], used[:, 1]] / 8), 0, 31).astype(np.uint16)
+            out[name]['paint'] = base64.b64encode((five[:, 0] << 10 | five[:, 1] << 5 | five[:, 2]).astype('<u2').tobytes()).decode()
+        else:
+            drape(paint, land, far)
+        print(name, 'corners', len(used), 'faces', len(faces), 'rock', int(rock.sum()), 'top', round(float(high.max()), 1))
     COAST.write_text(json.dumps(out, separators=(',', ':')) + '\n')
+
+
+def drape(paint, land, far):
+    """The photograph for the grass above the cliffs. The low sun of that day left black shadows behind every edge, which are lifted, as the game throws its own."""
+    from PIL import Image
+
+    lin = (np.clip(paint, 0, 255) / 255) ** 2.2
+    near = nd.distance_transform_edt(~land, return_distances=False, return_indices=True)
+    lin = lin[tuple(near)]
+    light = lin @ [.3, .59, .11] + 1e-4
+    wide = np.exp(nd.gaussian_filter(np.log(light), 5))
+    even = .15 * (light / wide) ** 1.2 * (np.maximum(wide, .02) / .118) ** .33
+    hue = lin / light[..., None]
+    dark = np.clip((.035 - light) / .03, 0, 1)[..., None]  # what a shadow says about colour is mostly blue sky
+    turf = np.array([1.27, 1.0, .36])
+    hue = hue * (.4 - .35 * dark) + turf * (.6 + .35 * dark)
+    out = even[..., None] * hue * [1.08, 1.02, .82]
+    sand = nd.gaussian_filter(((wide > .2) & (hue[..., 0] > 1.1 * hue[..., 2])).astype(float), 1.5)[..., None]  # as pale as the strand in front of it
+    out = out * (1 - sand) + light[..., None] ** .5 * np.array([.62, .53, .41]) * sand
+    haze = (.17 * (1 - np.exp(-far / 2600)))[..., None]
+    out = out * (1 - haze) + np.array([.397, .503, .597]) * haze
+    image = (np.clip(out, 0, 1) ** (1 / 2.2) * 255).round().astype(np.uint8)
+    Image.fromarray(image).save(PICTURES / 'royal-portrush-coast.webp', quality=78, method=6)
+
+
+def cliff_face(size=512, seed=5):
+    """A tile of weathered rock, drawn by rule: upright joints, broken ledges and stains. Grey, as the game gives it the colour of chalk or basalt."""
+    from PIL import Image
+
+    rng = np.random.default_rng(seed)
+    soft = lambda sy, sx: (lambda v: v / v.std())(nd.gaussian_filter(rng.normal(size=(size, size)), (sy, sx), mode='wrap'))
+    yy, xx = np.mgrid[:size, :size]
+    warp = 9 * soft(40, 12) + 3 * soft(9, 5)
+    tone = .8 + .05 * soft(1.2, 1) + .06 * soft(26, 5) + .05 * soft(5, 30)
+    edges = np.sort(rng.choice(np.arange(0, size, 13), 17, replace=False)) + rng.uniform(-4, 4, 17)
+    away = np.min([np.abs((xx + warp - e + size / 2) % size - size / 2) for e in edges], axis=0)
+    owner = np.argmin([(xx + warp - e) % size for e in edges], axis=0)
+    tone *= rng.uniform(.86, 1.08, 17)[owner]  # every pillar has its own light
+    tone *= 1 - .5 * np.exp(-(away / 1.7) ** 2) * np.clip(.6 + .5 * soft(20, 6), 0, 1)
+    for ledge in np.sort(rng.choice(np.arange(0, size, 24), 11, replace=False)):
+        off = (yy - ledge + 7 * soft(3, 45) + size / 2) % size - size / 2
+        strength = np.clip(.45 + .5 * soft(4, 22), 0, 1)
+        tone *= 1 - .42 * np.exp(-(off / 1.6) ** 2) * strength
+        tone *= 1 + .12 * np.exp(-((off + 4) / 2.4) ** 2) * strength
+    grey = np.clip(tone, .16, 1)
+    rgb = np.stack([grey, grey * .985, grey * .955], -1)
+    Image.fromarray((rgb ** (1 / 2.2) * 255).round().astype(np.uint8)).save(PICTURES / 'cliff.webp', quality=74, method=6)
 
 
 def pines(woods, seed=11):
@@ -399,7 +529,7 @@ def around(e, n, ground):
 
     inside = (e >= WEST) & (e <= EAST) & (n >= SOUTH) & (n <= NORTH)
     out = np.where(inside, map_coordinates(ground, [NORTH - n - .5, e - WEST - .5], order=1, mode='nearest'), offshore(e, n))
-    for west, south, east, north, _ in PIECES.values():
+    for west, south, east, north, *_ in PIECES.values():
         high, step = mosaic('Full_NI_Elevation/ImageServer', 15, (west, south, east, north), 6), 6
         rows, cols = np.mgrid[:high.shape[0], :high.shape[1]]
         sea = np.isfinite(offshore(west + (cols + .5) * step, north - (rows + .5) * step))

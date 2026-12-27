@@ -37,10 +37,10 @@ Long grass comes from the shape of the ground: marram on the crests and along th
 
 - **Clubhouse:** its plan is mapped (OpenStreetMap). The north front, with its arches, bands of glass, terraces, chimneys and clay roofs, follows a photograph. Heights are judged from it. The other three sides are guessed.
 - **Lodge by the 1st tee:** plan mapped; walls, roof and white lantern after a photograph seen from the road.
-- **White Rocks, the cliffs to Dunluce and the Skerries:** heights and colours of the 2021 survey on 6 m cells (`survey.coast`), stored in `src/courses/planting/royal-portrush.json`. Steep faces take the colour of rock instead: white limestone low down for the first mile and dark basalt above and beyond. Where one gives way to the other is a guess.
+- **White Rocks, the cliffs to Dunluce and the Skerries:** heights of the 2021 survey on 2 m cells, thinned to the corners that keep every edge within 0.26 m near the course and 2.2 m at Dunluce (`survey.coast`), stored in `src/courses/planting/royal-portrush.json`. The turf above the cliffs carries the survey's own photograph, `royal-portrush-coast.webp`, with its shadows lifted. Bare rock is drawn in facets under `cliff.webp`, a tile of joints and ledges drawn by rule (`survey.cliff_face`), in the colour of its stone: white limestone low down for the first mile and dark basalt above and beyond. Where one gives way to the other, and the pale scars on the hill, are guesses after a photograph from the 6th green.
 - **Dunluce Castle:** placed from the photograph above, about a mile and a half from the 5th green, and only a rough outline of walls and towers.
 - **Striped poles** behind the 10th and 17th greens and **white stones** at the 5th and 10th are named in the club's guide or seen in photographs. Their exact spots are guessed.
 - **Caravans** across Dunluce Road are the mapped plans, painted white.
-- Ten mapped buildings are left out (`STANDS`): championship stands and tents that the 2021 photograph does not show.
+- Ten mapped buildings are left out (`survey.STANDS`): championship stands and tents that the 2021 photograph does not show.
 
 The course was compared with photographs hole by hole in software rendering. It has not been tried on a phone or a graphics card.

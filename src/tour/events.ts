@@ -39,6 +39,7 @@ export const EVENTS: Record<string, TourEvent> = {
   'southern-hills': { name: 'The Pink Hill Championship', tier: 'major', channel: 'Realm Sports', main: '#1d2b52', ink: '#fbf1ea', mark: '#f0b7a4', rounds: 4, field: 39, hard: 0.15, from: WORLD },
   oakmont: { name: 'The Steel City Championship', tier: 'major', channel: 'Realm Sports', main: '#17392d', ink: '#f5f2e6', mark: '#d8b04a', rounds: 4, field: 39, hard: 0.3, from: WORLD },
   'royal-portrush': { name: 'The Causeway Coast Championship', tier: 'major', channel: 'Realm Sports', main: '#25413c', ink: '#f6f2e6', mark: '#d5b67f', rounds: 4, field: 39, hard: 0.25, from: WORLD },
+  'royal-portrush-valley': { name: 'The East Strand Open', tier: 'regional', channel: 'Realm Sports', main: '#25413c', ink: '#f6f2e6', mark: '#d5b67f', rounds: 2, field: 23, hard: 0.1, from: WORLD },
   'royal-county-down': { name: 'The Mourne Championship', tier: 'major', channel: 'Realm Sports', main: '#24344f', ink: '#f6f2e6', mark: '#d9b24c', rounds: 4, field: 39, hard: 0.25, from: WORLD },
   'bethpage-black': { name: 'The Empire State Championship', tier: 'major', channel: 'Realm Sports', main: '#16181c', ink: '#f7f5ee', mark: '#d23a3f', rounds: 4, field: 39, hard: 0.25, from: WORLD },
   'pinehurst-2': { name: 'The Sandhills National Championship', tier: 'major', channel: 'Realm Sports', main: '#1c4a3a', ink: '#f8f3e4', mark: '#e3b45c', rounds: 4, field: 39, hard: 0.2, from: WORLD },

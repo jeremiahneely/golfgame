@@ -63,6 +63,9 @@ const HOUSES: Record<string, House> = {
   'royal-portrush': { currency: '£', decor: SCOTLAND, bars: [
     { kind: 'room', name: 'Royal Portrush clubhouse', at: [-559.2, 376.5], toward: [-550, 350], menu: { club: 13, soup: 7, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8, whisky: 9 } },
   ] },
+  'royal-portrush-valley': { currency: '£', decor: { ...SCOTLAND, seat: '#2c4468', awning: '#2c4468' }, bars: [
+    { kind: 'room', name: 'Valley clubhouse', at: [-1011, 242], toward: [-990, 205], menu: { club: 10, soup: 6, crisps: 2, water: 2, tea: 2, coffee: 3, ale: 5, wine: 7, whisky: 7 } },
+  ] },
   'royal-county-down': { currency: '£', decor: { ...SCOTLAND, seat: '#7c2429', awning: '#7c2429' }, bars: [
     { kind: 'room', name: 'Royal County Down clubhouse', at: [-470.9, 571.1], toward: [-450, 595], menu: { club: 13, soup: 7, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8, whisky: 9 } },
   ] },
