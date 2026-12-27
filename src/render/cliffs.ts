@@ -10,7 +10,7 @@ import { port } from './port';
 /** Metres of coast gathered into one mesh, so that what is out of view costs nothing. */
 const BLOCK = 90;
 /** A coast of more blocks than this is thinned from so many metres off, its corners gathered every few metres. */
-const LONG = 95, AFAR = 450, GATHER = 2.8;
+const LONG = 150, AFAR = 450, GATHER = 2.8;
 /** How far the ordinary ground is let down where a cliff is drawn over it, so that it never shows through. */
 export const LET_DOWN = 1.7;
 /** Where the rock begins to be drawn, as a share of `Course.crag`. */

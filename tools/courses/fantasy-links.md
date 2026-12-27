@@ -76,4 +76,6 @@ The range of Bandon Dunes, 302 yards, with its Big Putt and two chipping greens,
 
 `python tools/fetch_course.py fantasy-links`, then `MENU_COURSES=fantasy-links npm run assets:menu`. There are no public roads, so `tools/roads.py` has nothing to do. Delete `dem-*` in the cache after any change to the ground.
 
+Golf carts are allowed, as the owner asked, and a test drives one over each bridge.
+
 The course has been seen only in software rendering. Nobody has played it on a phone or a graphics card.

@@ -541,7 +541,7 @@ The Championship Links at Newcastle, Northern Ireland, below the Mountains of Mo
 Eighteen real seaside holes, from Machrihanish's 1st to Pebble Beach's 18th, on a headland that is invented. Each hole keeps the ground of its own survey, turned and moved but not stretched; what lies between them is made up. [Its notes](tools/courses/fantasy-links.md) list where each hole comes from and every guess.
 
 - **Two turfs.** `look.lawns` marks the parkland on a links: the four holes from Pebble Beach and Cypress Point are striped and run as parkland does (`Course.parkland`). Areas under `soft` have bunkers with sloping banks where the rest are revetted.
-- **A long coast.** On a course with more than 95 blocks of cliff, the far ones are drawn in groups from fewer corners (`src/render/cliffs.ts`).
+- **A long coast.** On a course with more than 150 blocks of cliff, the far ones are drawn in groups from fewer corners (`src/render/cliffs.ts`).
 
 ## Credits
 
