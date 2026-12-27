@@ -6,7 +6,7 @@ import type { Course } from '../course/course';
 import type { Hole } from '../course/hole';
 import { choiceAt, clockAt, flying, isTime, rollDay, weatherAt, weatherNow, type Day, type Weather } from '../course/weather';
 import { BallSim, type BallEvent } from '../physics/ball';
-import { CLUBS, PUTTER, SETUP_RANGE, judgeLie, riskOf, typeBy, type Execution, type Lie, type Setup } from '../physics/shot';
+import { CLUBS, PUTTER, SETUP_RANGE, judgeLie, riskOf, typeBy, type Execution, type Lie, type Setup, type Club } from '../physics/shot';
 import { WORST_BALL, WORST_FRIEND, add, healed, hurt, left, level, nameOf, piled, severity, worsened, type Injury } from '../physics/injury';
 import { playerBy } from '../physics/player';
 import { GOLFER_LOOKS } from '../people/golfers';
@@ -24,8 +24,9 @@ import { cause, delivery, describe, lucky, opening, taunt } from './crashes';
 import { Explorer, type Crash, type Steering } from './explore';
 import { Fare, cutOff, stumbled, whiffed, type Coming } from './fare';
 import type { Display } from './graphicsMenu';
-import { Hud } from './hud';
+import { type ClubChoice, Hud } from './hud';
 import { YardageMap } from './map';
+import { CourseMap } from './overview';
 import { MiniGame, loadMini, miniRecord, saveMini } from './minigolf';
 import { STROKES } from '../people/acts';
 import type { Group, News, Person, You } from '../people/field';
@@ -106,6 +107,7 @@ export class Game {
   private readonly hud: Hud;
   private readonly rig: CameraRig;
   private readonly map: YardageMap;
+  private overview: CourseMap | null = null;
   private readonly caddie: Caddie;
   private random = rng((Date.now() ^ 0x5bd1e995) >>> 0);
   private cond: Conditions;
@@ -176,7 +178,7 @@ export class Game {
     this.explorer.onUp = () => this.getUp();
     this.map = new YardageMap(course);
     this.hud = new Hud({
-      club: (s) => this.changeClub(s),
+      club: (s) => this.changeClub(s), clubs: () => this.clubChoices(), pick: (id) => { const c = CLUBS.find((k) => k.id === id); if (c && this.state === 'plan' && this.playable(c)) this.pickClub(c); },
       type: (t) => this.decide(this.fitted({ type: t, setup: undefined })),
       setup: (c) => this.adjust(c),
       shape: (v) => this.decide({ shape: v }),
@@ -779,14 +781,25 @@ export class Game {
 
   private paceRange(): [number, number] { return [0.6, Math.max(6, this.distance * 2.2)]; }
 
+  private playable(club: Club): boolean { return club === PUTTER || this.caddie.allowedTypes(club, this.lie).length > 0; }
   private changeClub(step: number): void {
     if (this.mini) return;
     let i = CLUBS.indexOf(this.decision.club) + step;
-    while (CLUBS[i] && CLUBS[i] !== PUTTER && !this.caddie.allowedTypes(CLUBS[i], this.lie).length) i += step;
-    const club = CLUBS[Math.max(0, Math.min(CLUBS.length - 1, i))];
+    while (CLUBS[i] && !this.playable(CLUBS[i])) i += step;
+    if (CLUBS[i]) this.pickClub(CLUBS[i]);
+  }
+  private pickClub(club: Club): void {
     const types = this.caddie.allowedTypes(club, this.lie);
     const type = types.includes(this.decision.type) ? this.decision.type : types[0] ?? this.decision.type;
     this.decide(this.fitted({ club, type, setup: type === this.decision.type ? this.decision.setup : undefined }));
+  }
+  /** Every club that can be played from this lie, with how far a full one flies. */
+  private clubChoices(): ClubChoice[] {
+    if (this.mini || this.state !== 'plan') return [];
+    return CLUBS.filter((c) => this.playable(c)).map((c) => {
+      const types = this.caddie.allowedTypes(c, this.lie), full = types.find((t) => t.id === 'full') ?? types[0];
+      return { id: c.id, name: c.name, note: c === PUTTER ? '' : `${Math.round(this.caddie.stockCarry(c, full, 1, this.lie) / YARD)} yd`, chosen: c === this.decision.club };
+    });
   }
   /** A change of club or shot, with a swing long enough for the hole where a short shot is involved. Full swings keep their length. */
   private fitted(change: Partial<Decision>): Partial<Decision> {
@@ -861,6 +874,8 @@ export class Game {
     if (this.bookOpen) { this.closeBook(); return; }
     if (this.hud.modalOpen || this.state === 'flight') return;
     this.bookOpen = true;
+    // On foot or in the cart there is no shot to plan, so the book opens on the whole course.
+    if (this.state === 'walk' || this.state === 'inside') { this.showCourseMap(); return; }
     const shade = el('div', '', 'book'), sheet = el('div', '', 'sheet'), facts = el('div', '', 'facts num');
     if (this.help !== 'off') for (const f of this.putting ? this.puttFacts() : this.caddie.numbers(this.ball.pos, this.decision, this.lie)) { const s = el('span', `${f.label} `); s.append(el('b', f.value)); facts.append(s); }
     const note = el('div', this.putting ? 'Contour lines are two inches of height apart. Tap to aim.' : this.help === 'off' ? 'Tap the map to aim there.' : this.help === 'full' ? 'Dots show where a normal swing finishes, wind included. Tap to aim.' : 'Dots show where a normal swing finishes with no wind. Tap to aim.', 'facts');
@@ -870,12 +885,25 @@ export class Game {
     note.style.maxWidth = facts.style.maxWidth = `${this.bookSize()[0]}px`;
     this.drawBook();
   }
-  private closeBook(): void { this.bookOpen = false; this.hud.close(); }
+  private closeBook(): void { this.bookOpen = false; this.overview?.close(); this.hud.close(); }
+  private showCourseMap(): void {
+    const e = this.explorer, c = this.course, map = this.overview ??= new CourseMap(c);
+    const carts = this.drinks.all.filter((s) => s.at.out && s.at.mode !== 'away').map((s) => ({ x: s.at.x, z: s.at.z }));
+    const shade = el('div', '', 'book overview'), sheet = el('div', '', 'sheet');
+    sheet.append(map.canvas, map.controls(() => this.closeBook()));
+    shade.append(sheet); this.hud.overlay(shade);
+    map.open({
+      tee: this.round?.tee ?? c.hole.tees[c.hole.tees.length >> 1].id, hole: this.practice || !this.round ? null : c.hole.number,
+      me: { x: e.at.x, z: e.at.z, facing: e.facing }, ball: this.finished ? null : this.ball.pos,
+      cart: e.walkingOnly || e.driving || e.cartState === 'gone' ? null : e.cartAt, drinks: carts,
+      friends: this.party ? this.party.labels().map((l) => ({ x: l.x, z: l.z, name: l.name, colour: l.colour })) : [],
+    });
+  }
   private bookSize(): [number, number] {
     const close = this.distance < 32 && this.state !== 'walk', h = Math.min(innerHeight - 190, close ? 460 : 640), w = Math.min(innerWidth - 48, close ? h : h * 0.62);
     return [Math.max(180, w), Math.max(160, h)];
   }
-  private drawBook(): void { if (this.bookOpen) this.map.draw(...this.bookSize(), { ball: this.ball.pos, target: this.target(), dots: this.pattern, path: this.path, me: this.state === 'walk' ? this.explorer.at : null }); }
+  private drawBook(): void { if (this.bookOpen && this.overview?.canvas.isConnected) this.overview.resize(); else if (this.bookOpen) this.map.draw(...this.bookSize(), { ball: this.ball.pos, target: this.target(), dots: this.pattern, path: this.path, me: this.state === 'walk' ? this.explorer.at : null }); }
   private pickOnMap(p: Spot): void {
     if (this.state !== 'plan') return;
     this.decide({ aim: this.caddie.headingTo(this.ball.pos, p) });

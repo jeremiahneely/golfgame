@@ -153,7 +153,7 @@ export class Caddie {
 
   headingTo(from: Spot, to: Spot): number { return (Math.atan2(to.x - from.x, from.z - to.z) * 180) / Math.PI; }
 
-  allowedTypes(club: Club, lie: Lie): ShotType[] { return SHOT_TYPES.filter((t) => t.allowed(club, lie.surface)); }
+  allowedTypes(club: Club, lie: Lie): ShotType[] { return lie.surface === 'green' && club !== PUTTER ? [] : SHOT_TYPES.filter((t) => t.allowed(club, lie.surface)); }
 
   /** The longest club worth trying from a lie. */
   private longest(lie: Lie): Club {

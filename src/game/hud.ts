@@ -10,8 +10,10 @@ const ICONS = {
   book: '<path d="M4 5l5-2 6 2 5-2v16l-5 2-6-2-5 2zM9 3v16M15 5v16"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
 };
+/** A club that can be played from where the ball lies, for the list under its name. */
+export interface ClubChoice { id: string; name: string; note: string; chosen: boolean }
 export interface HudHandlers {
-  club(step: number): void; type(t: ShotType): void; shape(v: number): void; power(v: number): void; pace(v: number): void; setup(change: Partial<Setup>): void;
+  club(step: number): void; clubs(): ClubChoice[]; pick(id: string): void; type(t: ShotType): void; shape(v: number): void; power(v: number): void; pace(v: number): void; setup(change: Partial<Setup>): void;
   nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; swipe(): void; cart(): void; find(): void; ask(): void; hold(): void; mic(): void;
 }
 
@@ -47,7 +49,7 @@ export class Hud {
       <div class="ahead panel" data-id="ahead" role="status" hidden><p><b data-id="aheadtitle"></b><span data-id="aheadbody"></span></p><button data-id="hold"></button><button class="go" data-id="ask">Ask to play through</button></div>
       <div class="toast panel" data-id="toast" role="status" hidden><b></b><span></span></div>
       <section class="plan panel" data-id="plan" aria-label="Plan your shot" hidden>
-        <div class="clubrow"><button data-id="less" aria-label="Longer club">&lsaquo;</button><div><b data-id="club"></b><span class="num" data-id="carry"></span></div><button data-id="more" aria-label="Shorter club">&rsaquo;</button></div>
+        <div class="clubrow"><button data-id="less" aria-label="Longer club">&lsaquo;</button><button class="clubpick" data-id="clubpick" aria-haspopup="listbox" aria-expanded="false"><b data-id="club"></b><span class="num" data-id="carry"></span></button><button data-id="more" aria-label="Shorter club">&rsaquo;</button></div>
         <div class="facts num" data-id="facts"></div>
         <div class="chips" data-id="types"></div>
         <div class="setup" data-id="setup" hidden>
@@ -67,6 +69,7 @@ export class Hud {
         </div>
         <div class="act"><button data-id="left" aria-label="Aim left">&lsaquo;</button><button data-id="scout">Walk</button><button class="go" data-id="ready">Step up</button><button data-id="right" aria-label="Aim right">&rsaquo;</button></div>
       </section>
+      <div class="clubmenu" data-id="clubmenu" role="listbox" aria-label="Clubs" hidden></div>
       <section class="swing panel" data-id="swing" aria-label="Swing" hidden><p data-id="swinghint"></p><button data-id="back">Back</button></section>
       <section class="walk" data-id="walk" hidden>
         <div class="stick" data-id="stick"><i></i></div>
@@ -78,7 +81,7 @@ export class Hud {
     this.root.querySelectorAll<HTMLElement>('[data-id]').forEach((e) => { this.$[e.dataset.id!] = e; });
     this.$.swing.append(pad.element);
     const click = (id: string, f: () => void) => this.$[id].addEventListener('click', f);
-    click('less', () => on.club(-1)); click('more', () => on.club(1)); click('ready', on.ready); click('scout', on.scout); click('back', on.back);
+    click('clubpick', () => this.clubMenu(!!this.$.clubmenu.hidden)); this.$.clubmenu.addEventListener('keydown', (e) => this.menuKey(e)); click('less', () => on.club(-1)); click('more', () => on.club(1)); click('ready', on.ready); click('scout', on.scout); click('back', on.back);
     click('bookbtn', on.book); click('menubtn', on.menu); click('skip', on.skip); this.$.swipe.addEventListener('pointerdown', (e) => { e.preventDefault(); on.swipe(); }); this.$.swipe.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); on.swipe(); } }); click('cart', on.cart); click('findgo', on.find); click('ask', on.ask); click('hold', on.hold); click('micbtn', () => { on.mic(); this.$.micbtn.blur(); });
     this.hold('left', () => on.nudge(-1)); this.hold('right', () => on.nudge(1));
     const slide = (id: string, f: (v: number) => void) => this.input(id).addEventListener('input', (e) => f(Number((e.target as HTMLInputElement).value)));
@@ -112,7 +115,38 @@ export class Hud {
     for (const e of ['pointerup', 'pointercancel'] as const) s.addEventListener(e, () => set(0, 0));
   }
 
-  show(...ids: ('plan' | 'swing' | 'walk')[]): void { this.measured = false; for (const id of ['plan', 'swing', 'walk'] as const) this.$[id].hidden = !ids.includes(id); if (!ids.includes('walk')) { this.stick.x = this.stick.y = 0; } }
+  private readonly outside = (e: Event): void => { const t = e.target as Node; if (!this.$.clubmenu.contains(t) && !this.$.clubpick.contains(t)) this.clubMenu(false); };
+  /** The list of clubs, which opens upward from the club's name, or beside the panel on a screen too short for that. */
+  private clubMenu(open: boolean): void {
+    const menu = this.$.clubmenu, list = open ? this.on.clubs() : [];
+    menu.hidden = !list.length; this.$.clubpick.setAttribute('aria-expanded', String(!menu.hidden));
+    removeEventListener('pointerdown', this.outside, true);
+    if (menu.hidden) return;
+    addEventListener('pointerdown', this.outside, true);
+    menu.replaceChildren(...list.map((c) => {
+      const b = document.createElement('button'), name = document.createElement('b'), note = document.createElement('span');
+      name.textContent = c.name; note.textContent = c.note; note.className = 'num'; b.append(name, note);
+      b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(c.chosen));
+      b.onclick = () => { this.clubMenu(false); this.on.pick(c.id); this.$.clubpick.focus({ preventScroll: true }); };
+      return b;
+    }));
+    const at = this.$.clubpick.getBoundingClientRect(), panel = this.$.plan.getBoundingClientRect(), wide = menu.offsetWidth, beside = at.top < 320 && panel.right + wide + 16 < innerWidth;
+    menu.style.left = `${beside ? panel.right + 8 : Math.max(8, at.left + at.width / 2 - wide / 2)}px`;
+    menu.style.bottom = beside ? '8px' : `${innerHeight - at.top + 8}px`;
+    menu.style.maxHeight = `${beside ? innerHeight - 16 : at.top - 16}px`;
+    const chosen = menu.querySelector<HTMLElement>('[aria-selected=true]'); chosen?.focus({ preventScroll: true }); chosen?.scrollIntoView({ block: 'nearest' });
+  }
+  /** Keys pressed in the list are its own, so that Space picks a club and does not start the swing. */
+  private menuKey(e: KeyboardEvent): void {
+    e.stopPropagation();
+    if (e.key === 'Escape') { this.clubMenu(false); this.$.clubpick.focus({ preventScroll: true }); return; }
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const all = [...this.$.clubmenu.querySelectorAll('button')], at = all.indexOf(document.activeElement as HTMLButtonElement);
+    all[Math.max(0, Math.min(all.length - 1, at + (e.key === 'ArrowUp' ? -1 : 1)))]?.focus();
+  }
+
+  show(...ids: ('plan' | 'swing' | 'walk')[]): void { this.clubMenu(false); this.measured = false; for (const id of ['plan', 'swing', 'walk'] as const) this.$[id].hidden = !ids.includes(id); if (!ids.includes('walk')) { this.stick.x = this.stick.y = 0; } }
   chrome(on: boolean): void { for (const id of ['card', 'windbox', 'bookbtn', 'menubtn']) this.$[id].hidden = !on; if (!on) this.$.tag.hidden = this.$.mark.hidden = true; }
   /** Sizes are asked for on every frame, and looked up only after something could have changed them. */
   private measured = false; private readonly size = { width: 0, plan: 0, swing: 0 };
@@ -172,6 +206,9 @@ export class Hud {
     this.$.club.textContent = d.club.name;
     this.$.carry.textContent = touch ? `Flies ${Math.round(touch.carry / YARD)} yd, rolls ${Math.round(touch.roll / YARD)} on the level` : putt ? `Level roll ${(d.pace / FOOT).toFixed(0)} ft` : `Carries ${Math.round(carry / YARD)} yd in still air`;
     (this.$.less as HTMLButtonElement).disabled = d.club === CLUBS[0]; (this.$.more as HTMLButtonElement).disabled = putt;
+    // On the green it is the putter and nothing else.
+    const only = lie.surface === 'green'; if (only) (this.$.less as HTMLButtonElement).disabled = true; (this.$.clubpick as HTMLButtonElement).disabled = only;
+    this.$.clubpick.classList.toggle('only', only);
     this.$.facts.replaceChildren(...[{ label: 'Lie', value: lie.label }, ...facts].map((f) => { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = f.value; s.append(`${f.label} `, b); return s; }));
     this.$.types.hidden = putt;
     this.$.types.replaceChildren(...types.map((t) => { const b = document.createElement('button'); b.textContent = t.name; b.title = t.hint; b.setAttribute('aria-pressed', String(t === d.type)); b.onclick = () => this.on.type(t); return b; }));
@@ -248,7 +285,7 @@ export class Hud {
   dialog(content: (Node | string)[]): HTMLElement {
     const shade = document.createElement('div'), d = document.createElement('div');
     shade.className = 'shade'; d.className = 'dialog'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true');
-    d.append(...content); shade.append(d); this.$.modal.replaceChildren(shade);
+    d.append(...content); shade.append(d); this.clubMenu(false); this.$.modal.replaceChildren(shade);
     // Keys work straight away, starting from the main button.
     (d.querySelector<HTMLElement>('button.go') ?? d.querySelector('button'))?.focus({ preventScroll: true });
     return d;
@@ -258,5 +295,5 @@ export class Hud {
     const w = document.createElement('div'), b = document.createElement('b'), p = document.createElement('p'); w.className = 'wasted'; b.textContent = 'Wasted'; p.textContent = taunt; w.append(b, p); w.setAttribute('role', 'alert'); this.$.modal.replaceChildren(w);
     document.body.classList.add('dead');
   }
-  overlay(node: HTMLElement): void { this.$.modal.replaceChildren(node); }
+  overlay(node: HTMLElement): void { this.clubMenu(false); this.$.modal.replaceChildren(node); }
 }

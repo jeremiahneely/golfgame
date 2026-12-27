@@ -26,6 +26,10 @@ describe('caddie', () => {
     const wedge = CLUBS.find((k) => k.id === 'lw')!;
     expect(c.stockCarry(wedge, typeBy('flop'), 1, lie)).toBeLessThan(c.stockCarry(wedge, SHOT_TYPES[0], 1, lie));
   });
+  it('allows only the putter on the green', () => {
+    const c = new Caddie(course, still), green = judgeLie('green', 0, () => 0.5);
+    expect(CLUBS.filter((k) => k !== PUTTER && c.allowedTypes(k, green).length)).toEqual([]);
+  });
   it('brings a shaped shot back to the target', () => {
     const c = new Caddie(course, still);
     const d = c.firstGuess(tee, lie);
