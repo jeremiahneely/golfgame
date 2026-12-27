@@ -29,6 +29,8 @@ export interface Player {
   slice: number;
   /** How fast they run on foot, against the usual. It goes with how athletic they are and is never shown to the player. */
   run: number;
+  /** Shaking hands, from 0 to 1, which spoils short shots. Nobody is born with it. */
+  jitter?: number;
 }
 
 /** Handicap, ball speed, aim, strike, length and putting: the averages everybody is built on. */
