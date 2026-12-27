@@ -1,6 +1,5 @@
-import { DataTexture, DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, NearestFilter, NoBlending, NormalBlending, RedFormat, RGBAFormat, UnsignedByteType, Vector2, Vector3, Vector4, type Object3D, type PerspectiveCamera, type Scene } from 'three';
-import { BlendMode, NodeMaterial, QuadMesh, RenderTarget, type WebGPURenderer } from 'three/webgpu';
-import { mrt, uniform as objectUniform } from 'three/tsl';
+import { DataTexture, DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, NearestFilter, NoBlending, RedFormat, RGBAFormat, Vector2, Vector3, Vector4, type PerspectiveCamera, type Scene } from 'three';
+import { NodeMaterial, QuadMesh, RenderTarget, type WebGPURenderer } from 'three/webgpu';
 import { type Node, Fn, If, Loop, abs, clamp, cos, cross, dot, exp, float, fract, interleavedGradientNoise, ivec2, length, log2, mat3, max, min, mix, normalize, pow, saturate, screenCoordinate, select, sin, smoothstep, sqrt, step, texture, textureLoad, uniform, uv, vec2, vec3, vec4 } from './tsl';
 import { GLARE, LIT, UNLIT, type NightLight } from '../lamps';
 
@@ -39,78 +38,44 @@ export class Film {
   private readonly quad = new QuadMesh(undefined as never); private readonly jobs: Record<'flat' | 'occlude' | 'smooth' | 'blur' | 'grade' | 'finish', NodeMaterial>; private readonly downs: NodeMaterial[] = []; private readonly ups: NodeMaterial[] = [];
   private readonly u = { unproject: uniform(new Matrix4()), project: uniform(new Matrix4()), sunView: uniform(new Vector3()), clip: uniform(new Vector2()), lens: uniform(this.lens), aspect: uniform(1), sunAt: uniform(new Vector3()), time: uniform(0), double: uniform(0), steps: uniform(8), sharp: uniform(1) };
   /** The view the shade was made for, to find each point again a frame later. */
-  private readonly before = uniform(new Matrix4()); private readonly shadeOn = uniform(0);
-  private previousScene: Scene | null = null;
-  private readonly actors = new WeakSet<Object3D>();
-  private readonly actor = objectUniform(0).onObjectUpdate(({ object }) => {
-    for (let o: Object3D | null = object; o; o = o.parent) if (this.actors.has(o)) return 1;
-    return 0;
-  });
-  private readonly sceneOutputs = mrt({
-    // Only surfaces that write depth can replace the label for a sample.
-    actorMask: Fn((builder: { material: NodeMaterial }) => builder.material.depthWrite ? vec4(this.actor, 0, 0, 1) : vec4(0))(),
-  }).setBlendMode('actorMask', new BlendMode(NormalBlending)).setClearColor('actorMask', 0x000000);
-
-  trackActor(root: Object3D): void { this.actors.add(root); }
+  private readonly before = uniform(new Matrix4()); private readonly eyeBefore = uniform(new Vector3()); private readonly shadeOn = uniform(0);
 
   constructor(private readonly renderer: WebGPURenderer, samples: number, steps: number) {
     const target = (o: object = {}) => new RenderTarget(1, 1, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, ...o });
-    this.scene = target({ count: 2, depthBuffer: true, samples, depthTexture: new DepthTexture(1, 1, FloatType) }); const depth = this.scene.depthTexture!; depth.minFilter = depth.magFilter = NearestFilter;
-    this.scene.texture.name = 'output';
-    const mask = this.scene.textures[1];
-    mask.name = 'actorMask'; mask.type = UnsignedByteType;
-    // The fragment output needs alpha for blending, but the mask itself uses one byte per sample.
-    Object.assign(mask, { internalFormat: 'r8unorm' satisfies GPUTextureFormat });
+    this.scene = target({ depthBuffer: true, samples, depthTexture: new DepthTexture(1, 1, FloatType) }); const depth = this.scene.depthTexture!; depth.minFilter = depth.magFilter = NearestFilter;
     this.flat = target({ type: FloatType, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter }); this.rawShade = target(); this.shade = target({ minFilter: NearestFilter, magFilter: NearestFilter }); this.graded = target(); this.soft = target();
     for (let i = 0; i < LEVELS; i++) { this.glow.push(target()); this.glowUp.push(target()); }
     this.occlusion = steps;
     const u = this.u, pass = (fragment: Node): NodeMaterial => { const m = new NodeMaterial(); m.fragmentNode = fragment; m.depthTest = m.depthWrite = false; m.blending = NoBlending; m.fog = false; return m; };
 
-    // Distance ahead of the eye, at half size. A negative value tags a footprint with any actor coverage.
+    // Distance ahead of the eye, at half size.
     const distanceOf = (raw: Node): Node => u.clip.y.div(max(raw.add(u.clip.x), 1e-9));
-    const flat = pass(Fn(() => {
-      const at = ivec2(screenCoordinate.xy.floor().mul(2)).toVar(), last = ivec2(this.full).sub(1);
-      const covered = (x: number, y: number): Node => textureLoad(mask, min(at.add(ivec2(x, y)), last)).r.greaterThan(0);
-      const actor = covered(0, 0).or(covered(1, 0)).or(covered(0, 1)).or(covered(1, 1));
-      const z = min(distanceOf(textureLoad(depth, at).r), 6e4);
-      return vec4(select(actor, z.negate(), z), 0, 0, 1);
-    })());
+    const flat = pass(Fn(() => vec4(min(distanceOf(textureLoad(depth, ivec2(screenCoordinate.xy.floor().mul(2))).r), 6e4), 0, 0, 1))());
     const flatAt = (at: Node): Node => texture(this.flat.texture, clamp(at, 0.001, 0.999)).level(0).r;
     // A point in front of the eye, from where it is in the picture and how far off.
     const point = (at: Node, z: Node): Node => { const q = u.unproject.mul(vec4(at.x.mul(2).sub(1), float(1).sub(at.y.mul(2)), 0.5, 1)); const d = q.xyz.div(q.w); return d.mul(z.div(d.z.negate())); };
     const where = (p: Node): Node => { const q = u.project.mul(vec4(p, 1)); return vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5))); };
 
     const occlude = pass(Fn(() => {
-      const here = uv(), z = flatAt(here).toVar(), out = vec4(1, 1, abs(z), step(0, z)).toVar();
+      const here = uv(), z = flatAt(here).toVar(), out = vec4(1, 1, z, 1).toVar();
       If(z.greaterThan(0.08).and(z.lessThan(220)), () => {
         const px = vec2(1).div(vec2(this.pixels)).toVar(), p = point(here, z).toVar();
-        const tangent = (offset: Node): Node => {
-          const a = here.add(offset), b = here.sub(offset);
-          const za = flatAt(a).toVar(), zb = flatAt(b).toVar();
-          // Ignore actors when estimating the normal. If neither neighbour is static, use the centre depth.
-          const useB = zb.greaterThan(0).and(za.lessThan(0).or(abs(zb.sub(z)).lessThanEqual(abs(za.sub(z))))).toVar();
-          const depth = select(useB, zb, select(za.greaterThan(0), za, z));
-          const side = point(select(useB, b, a), depth).sub(p).toVar();
-          return select(useB, side.negate(), side);
-        };
-        const n = normalize(cross(tangent(vec2(px.x, 0)), tangent(vec2(0, px.y.negate())))).toVar();
+        const side = (o: Node): Node => { const at = here.add(o); return point(at, flatAt(at)); };
+        const r = side(vec2(px.x, 0)).sub(p).toVar(), l = p.sub(side(vec2(px.x.negate(), 0))).toVar(), t = side(vec2(0, px.y.negate())).sub(p).toVar(), b = p.sub(side(vec2(0, px.y))).toVar();
+        const n = normalize(cross(select(abs(r.z).lessThan(abs(l.z)), r, l), select(abs(t.z).lessThan(abs(b.z)), t, b))).toVar();
         const spin = interleavedGradientNoise(screenCoordinate.xy).mul(6.2832).toVar(), sum = float(0).toVar(), reach = z.mul(0.03).add(0.35).toVar();
         const wide = clamp(reach.mul(u.project.element(1).y).mul(0.5).div(z), px.y.mul(3), 0.16).toVar();
         Loop({ start: 0, end: u.steps.toInt(), type: 'int' }, ({ i }: { i: Node }) => {
           const k = float(i).add(0.5).div(u.steps), a = float(i).mul(2.39996).add(spin), at = here.add(vec2(cos(a).div(u.aspect), sin(a)).mul(wide).mul(k.mul(k).mul(0.8).add(k.mul(0.2)))).toVar();
-          const sampled = flatAt(at).toVar();
-          If(sampled.greaterThan(0), () => {
-            const v = point(at, sampled).sub(p).toVar(), d = length(v).toVar();
-            sum.addAssign(max(0, dot(v, n).div(max(d, 0.01)).sub(z.mul(0.0004).add(0.06))).mul(float(1).sub(smoothstep(reach.mul(0.5), reach.mul(1.4), d))));
-          });
+          const v = point(at, flatAt(at)).sub(p).toVar(), d = length(v).toVar();
+          sum.addAssign(max(0, dot(v, n).div(max(d, 0.01)).sub(z.mul(0.0004).add(0.06))).mul(float(1).sub(smoothstep(reach.mul(0.5), reach.mul(1.4), d))));
         });
         out.x.assign(mix(saturate(float(1).sub(sum.mul(2.3).div(u.steps))), 1, smoothstep(120, 220, z)));
         // A short walk toward the sun finds what the shadow maps are too coarse for: the ball, blades, the lip of a bunker.
         const far = z.mul(0.035).add(0.06).min(1.4).toVar(), hit = float(0).toVar(), dither = interleavedGradientNoise(screenCoordinate.yx.add(17)).toVar();
         Loop(7, ({ i }: { i: Node }) => {
-          const q = p.add(n.mul(z.mul(0.0015))).add(u.sunView.mul(far.mul(float(i).add(dither).add(0.15).div(7)))).toVar();
-          const sampled = flatAt(where(q)).toVar(), behind = q.z.negate().sub(sampled).toVar();
-          If(sampled.greaterThan(0).and(behind.greaterThan(z.mul(0.0012).add(0.002))).and(behind.lessThan(far.mul(0.6).add(0.03))), () => { hit.assign(max(hit, float(1).sub(float(i).div(9)))); });
+          const q = p.add(n.mul(z.mul(0.0015))).add(u.sunView.mul(far.mul(float(i).add(dither).add(0.15).div(7)))).toVar(), at = where(q), behind = q.z.negate().sub(flatAt(at)).toVar();
+          If(behind.greaterThan(z.mul(0.0012).add(0.002)).and(behind.lessThan(far.mul(0.6).add(0.03))), () => { hit.assign(max(hit, float(1).sub(float(i).div(9)))); });
         });
         out.y.assign(float(1).sub(hit.mul(float(1).sub(smoothstep(30, 70, z)))));
       });
@@ -118,13 +83,12 @@ export class Film {
     })());
     // Nearest neighbours of the same distance share their noise out between them.
     const smooth = pass(Fn(() => {
-      const here = uv(), px = vec2(1).div(vec2(this.pixels)), mid = textureLoad(this.rawShade.texture, ivec2(screenCoordinate.xy)).toVar(), sum = vec2(0).toVar(), total = float(0).toVar();
+      const here = uv(), px = vec2(1).div(vec2(this.pixels)), mid = texture(this.rawShade.texture, here).toVar(), sum = vec2(0).toVar(), total = float(0).toVar();
       Loop({ start: -2, end: 1, type: 'int', condition: '<=', name: 'x' }, { start: -2, end: 1, type: 'int', condition: '<=', name: 'y' }, ({ x, y }: { x: Node; y: Node }) => {
-        const s = texture(this.rawShade.texture, here.add(vec2(float(x).add(0.5), float(y).add(0.5)).mul(px))).level(0).toVar();
-        const w = max(float(1).sub(abs(s.z.sub(mid.z)).div(mid.z.mul(0.04).add(0.03))), 0.001).mul(step(0.999, s.a));
+        const s = texture(this.rawShade.texture, here.add(vec2(float(x).add(0.5), float(y).add(0.5)).mul(px))).level(0).toVar(), w = max(float(1).sub(abs(s.z.sub(mid.z)).div(mid.z.mul(0.04).add(0.03))), 0.001);
         sum.addAssign(s.xy.mul(w)); total.addAssign(w);
       });
-      return vec4(select(total.greaterThan(0), sum.div(max(total, 0.001)), vec2(1)), mid.z, mid.a);
+      return vec4(sum.div(total), mid.z, 1);
     })());
 
     let from: Node = this.scene.texture;
@@ -147,7 +111,7 @@ export class Film {
     }
 
     // How far out of focus a distance is, 0 to 1. Only what lies behind the subject softens.
-    const blurry = (at: Node): Node => saturate(abs(flatAt(at)).sub(u.lens.x).div(u.lens.x.mul(1.5).add(4)));
+    const blurry = (at: Node): Node => saturate(flatAt(at).sub(u.lens.x).div(u.lens.x.mul(1.5).add(4)));
     const blur = pass(Fn(() => {
       const here = blurry(uv()).toVar(), spin = interleavedGradientNoise(screenCoordinate.xy).mul(6.2832).toVar(), sum = vec4(0, 0, 0, 0.001).toVar();
       Loop(26, ({ i }: { i: Node }) => {
@@ -199,11 +163,10 @@ export class Film {
   shadeAt(world: Node): Node {
     return Fn(() => {
       const out = vec2(1).toVar();
-      // Actors are lit by the current frame's shadow maps. Their world positions cannot reproject a previous pose.
-      If(this.shadeOn.greaterThan(0.5).and(this.actor.lessThan(0.5)), () => {
+      If(this.shadeOn.greaterThan(0.5), () => {
         const q = this.before.mul(vec4(world, 1)).toVar(), at = vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5))).toVar();
         const s = texture(this.shade.texture, at).level(0).toVar(), z = q.w, seen = step(abs(at.x.sub(0.5)), 0.5).mul(step(abs(at.y.sub(0.5)), 0.5)).mul(step(0, z)).mul(float(1).sub(smoothstep(0.05, 0.12, abs(s.z.sub(z)).div(z.add(0.4)))));
-        out.assign(mix(vec2(1), s.xy, seen.mul(s.a)));
+        out.assign(mix(vec2(1), s.xy, seen));
       });
       return out;
     })();
@@ -213,17 +176,10 @@ export class Film {
   private steps = 0;
   /** Samples of soft shading a pixel; 0 leaves it out. */
   set occlusion(n: number) { this.steps = n; this.u.steps.value = Math.max(1, n); if (!n) this.shadeOn.value = 0; }
-  /** Uses the same colour and actor outputs for drawing and shader preparation. */
-  withSceneTarget<T>(draw: () => T): T {
-    const r = this.renderer, target = r.getRenderTarget(), outputs = r.getMRT();
-    const face = r.getActiveCubeFace(), level = r.getActiveMipmapLevel();
-    r.setRenderTarget(this.scene); r.setMRT(this.sceneOutputs);
-    try { return draw(); } finally { r.setMRT(outputs); r.setRenderTarget(target, face, level); }
-  }
+  get target(): RenderTarget { return this.scene; }
 
   resize(width: number, height: number): void {
     const w = Math.max(16, Math.round(width)), h = Math.max(16, Math.round(height)); if (this.size.x === w && this.size.y === h) return;
-    this.shadeOn.value = 0;
     const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
     this.size.set(w, h); this.full.value.set(w, h); this.pixels.value.set(hw, hh); this.scene.setSize(w, h); this.graded.setSize(w, h);
     for (const t of [this.flat, this.rawShade, this.shade, this.soft]) t.setSize(hw, hh);
@@ -238,16 +194,15 @@ export class Film {
   /** How much of the sun gets through to dazzle the lens. */
   glare = 1;
   render(scene: Scene, camera: PerspectiveCamera, sun: Vector3, time: number): void {
-    const u = this.u, j = this.jobs;
-    if (this.plain || this.previousScene !== scene) this.shadeOn.value = 0;
-    this.withSceneTarget(() => this.renderer.render(scene, camera));
+    const r = this.renderer, u = this.u, j = this.jobs;
+    r.setRenderTarget(this.scene); r.render(scene, camera);
     const e = camera.projectionMatrix.elements;
     // Distance is k / (z + j) for the projection three makes.
     u.clip.value.set(e[10], e[14]); u.unproject.value.copy(camera.projectionMatrixInverse); u.project.value.copy(camera.projectionMatrix); u.aspect.value = this.size.x / this.size.y; u.time.value = (time * 60) % 97; u.sunView.value.copy(sun).transformDirection(camera.matrixWorldInverse);
     if (this.plain) { this.draw(j.grade, null); return; }
     const lens = this.lens.y > 0;
     if (this.steps || lens) this.draw(j.flat, this.flat);
-    if (this.steps) { this.draw(j.occlude, this.rawShade); this.draw(j.smooth, this.shade); this.before.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.previousScene = scene; this.shadeOn.value = 1; }
+    if (this.steps) { this.draw(j.occlude, this.rawShade); this.draw(j.smooth, this.shade); this.before.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.eyeBefore.value.copy(camera.position); this.shadeOn.value = 1; }
     this.downs.forEach((m, i) => this.draw(m, this.glow[i])); for (let i = LEVELS - 2; i >= 0; i--) this.draw(this.ups[i], this.glowUp[i]);
     if (lens) this.draw(j.blur, this.soft);
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = sun.dot(camera.getWorldDirection(AHEAD)); at.project(camera); u.sunAt.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, this.nightMap ? 0 : Math.max(0, facing) * this.glare); this.lamp.world.value.copy(camera.matrixWorld);

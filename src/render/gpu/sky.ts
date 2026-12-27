@@ -47,8 +47,7 @@ export function createSky(map: Texture, course: CourseData, sun: Vector3): { mes
   m.side = BackSide; m.depthWrite = m.depthTest = false; m.fog = false;
   // The far end of the depth range is zero.
   m.vertexNode = Fn(() => { const p = cameraProjectionMatrix.mul(vec4(mat3(cameraViewMatrix).mul(dir), 1)); return vec4(p.xy, 0, p.w); })();
-  // Use the usual output path so the sky can share the film's colour attachments.
-  m.outputNode = Fn(() => {
+  m.fragmentNode = Fn(() => {
     const d = normalize(dir).toVar(), c = at.weather(at.photo(d), d).toVar(), s = max(dot(d, toSun), 0).toVar();
     c.addAssign(vec3(1, 0.93, 0.8).mul(mix(vec3(1), vec3(1, 0.75, 0.45), look.y)).mul(smoothstep(0.99994, 0.99997, s).mul(60).add(pow(s, 900).mul(2.5))).mul(disc).mul(look.z.mul(look.z)));
     const low = exp(max(d.y, 0).mul(-30));
