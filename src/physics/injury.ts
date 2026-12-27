@@ -47,6 +47,8 @@ export const left = (all: readonly Injury[]): number => all.reduce((k, i) => k *
 
 /** Being hurt already makes the next one worse. */
 export const worsened = (bad: number, all: readonly Injury[]): number => bad + 0.25 * Math.max(0, ...all.map((i) => i.bad));
+/** Whether a crash in the cart, one that would do `bad` to somebody unhurt, finishes off a golfer with all of these. Every injury still hurting counts, and a golfer badly enough hurt can die at half the speed. */
+export const fatal = (bad: number, all: readonly Injury[]): boolean => worsened(bad, all) >= 1 || bad * Math.min(2, 1 + 0.5 * all.reduce((n, i) => n + i.bad, 0)) >= 1;
 /** Adds an injury. A second one of the same kind makes the first worse instead of standing beside it. */
 export function add(all: readonly Injury[], kind: CrashKind, bad: number): Injury[] {
   const old = all.find((i) => i.kind === kind), sum = Math.min(0.99, old ? Math.max(old.bad, bad) + 0.4 * Math.min(old.bad, bad) : bad);

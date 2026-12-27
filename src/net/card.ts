@@ -1,5 +1,6 @@
 import { isWeather, type WeatherId } from '../course/weather';
 import { fromDay, isGround, isPins, type GroundId, type PinsId } from '../game/rules';
+import { TAB_MOST } from '../physics/refreshment';
 import { tidyName, whole, word } from './protocol';
 
 // What a finished round on the friends' leaderboard looks like. The server checks cards with the same rules, so nothing here needs a browser.
@@ -23,6 +24,10 @@ export const lengthOf = (c: Card): string => PARTS[c.part] || `${c.holes} holes`
 /** US dollars to one unit of what the courses charge in: the UK government's consular rates for December 2026, rounded. Only used to put spending in order. */
 const DOLLARS: Record<string, number> = { $: 1, '£': 1.36, '¥': 0.0062, 'CHF ': 1.19, 'NOK ': 0.1, 'NZ$': 0.55, 'kr ': 0.008 };
 export const dollarsOf = (c: Card): number => c.spent * (DOLLARS[c.money] ?? 1);
+/** A new fleet cart for a golf course, in US dollars: what councils buying them in 2024 and 2025 paid came to about $6,000 each. */
+const CART_DOLLARS = 6000;
+/** What a wrecked cart costs to replace in the money a course charges in. */
+export const cartPrice = (money: string): number => Math.round(CART_DOLLARS / (DOLLARS[money] ?? 1) / 10) * 10;
 
 /** The orders that all rounds can be put in. */
 export const SORTS = { best: 'Best score', worst: 'Worst score', most: 'Most spent', least: 'Least spent', new: 'Newest' } as const;
@@ -56,6 +61,6 @@ export function cardFrom(v: unknown, now: number): Card | null {
   if (!name || !word(c.course) || !['all', 'front', 'back'].includes(c.part) || !word(c.tee) || !word(c.golfer) || !['full', 'numbers', 'off'].includes(c.help)) return null;
   const set = isWeather(c.weather) && isPins(c.pins) && isGround(c.ground); if (!set && !fromDay(c.day)) return null;
   if (!whole(c.holes, 1, 19) || !whole(c.strokes, c.holes, c.holes * 30) || !whole(c.par, c.holes * 2, c.holes * 7)) return null;
-  if (typeof c.spent !== 'number' || !(c.spent >= 0 && c.spent <= 100_000) || typeof c.money !== 'string' || c.money.length > 4 || !Number.isFinite(c.at)) return null;
+  if (typeof c.spent !== 'number' || !(c.spent >= 0 && c.spent <= TAB_MOST) || typeof c.money !== 'string' || c.money.length > 4 || !Number.isFinite(c.at)) return null;
   return { id: c.id, name, course: c.course, part: c.part, holes: c.holes, tee: c.tee, ...(set ? { weather: c.weather, pins: c.pins, ground: c.ground } : { day: c.day }), golfer: c.golfer, help: c.help, strokes: c.strokes, par: c.par, spent: Math.round(c.spent * 100) / 100, money: c.money, at: Math.min(now, Math.max(0, c.at)) };
 }

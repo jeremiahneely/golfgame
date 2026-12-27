@@ -46,13 +46,17 @@ export const ITEMS: ReadonlyMap<string, Item> = new Map(list.map((i) => [i.id, i
 export interface Condition { drink: number; empty: number; cooler: string[]; tab: number; had: number; caffeine: number;
   /** What is still being digested, in the same measure as `food`. */
   belly: number;
+  /** Drinks still sloshing about, of any sort. */
+  fluid: number;
   /** What is left of the lift from the latest drinks, which goes long before they do. */
   buzz: number;
   /** Drunk too much just now and about to find out: 1 to pass out, 2 for the end of the round. */
   due: 0 | 1 | 2;
   /** Holes still to be slept through, where friends have to wait for each one. */
   asleep: number }
-export const fresh = (): Condition => ({ drink: 0, empty: 0, cooler: [], tab: 0, had: 0, caffeine: 0, belly: 0, buzz: 0, due: 0, asleep: 0 });
+export const fresh = (): Condition => ({ drink: 0, empty: 0, cooler: [], tab: 0, had: 0, caffeine: 0, belly: 0, fluid: 0, buzz: 0, due: 0, asleep: 0 });
+/** Far past any real tab, a wrecked cart priced in yen included. */
+export const TAB_MOST = 1e7;
 /** Most the cooler on a cart holds. */
 export const COOLER = 8;
 /** Drink at which the lights go out, and past which there is no getting up again that day. */
@@ -82,12 +86,16 @@ const SWAY = [[2.4, 0], [4, 0.3], [6, 0.72], [7.5, 1]] as const;
 
 /** What a hole digests, the load at which a golfer starts to drag, the one where it is as bad as it gets, and the one past which nothing more goes down. */
 const DIGESTS = 3, HEAVY = 24, BLOATED = 50, BURSTING = 60;
+/** The most drinks the stomach holds at once, and how many a hole makes room for. Set far above a thirsty round, so that it only stops somebody buying drinks to run up the tab. */
+const HOLDS = 20, DRAINS_OFF = 2;
+/** No room for another drink. */
+export const brimming = (c: Condition): boolean => c.fluid >= HOLDS;
 /** 0 for comfortable and 1 for barely able to turn. */
 export const stuffed = (c: Condition): number => Math.max(0, Math.min(1, (c.belly - HEAVY) / (BLOATED - HEAVY)));
 /** A meal, as against a drink with sugar in it. */
 export const solid = (i: Item): boolean => (i.food ?? 0) > 2;
 /** Why this will not go down, or an empty string. */
-export const refused = (c: Condition, i: Item): string => (solid(i) && c.belly >= BURSTING ? 'Not another bite' : '');
+export const refused = (c: Condition, i: Item): string => (solid(i) ? (c.belly >= BURSTING ? 'Not another bite' : '') : brimming(c) ? 'Not another drop' : '');
 /** Holes without food before it starts to tell, and the number at which it is as bad as it gets. */
 const PECKISH = 5, STARVED = 17;
 /** 0 for a full stomach and 1 for the last hole of a round without a bite. */
@@ -131,10 +139,10 @@ export function consume(c: Condition, i: Item, weight = AVERAGE_WEIGHT): Conditi
   const share = AVERAGE_WEIGHT / weight;
   const h = hunger(c), hit = (i.alcohol ?? 0) * share * (c.empty < 2 ? 0.85 : 1 + 0.3 * h), drink = c.drink + hit;
   const due = !i.alcohol ? c.due : drink >= FINISHED ? 2 : drink >= BLACKOUT && c.due < 1 ? 1 : c.due;
-  return { ...c, drink, due, buzz: Math.min(LIFT, c.buzz + hit), caffeine: Math.min(WIRED, c.caffeine + (i.caffeine ?? 0)), belly: c.belly + (i.food ?? 0) * share, empty: Math.max(0, Math.min(c.empty, STARVED) - (i.food ?? 0)), had: c.had + (i.alcohol ? 1 : 0) };
+  return { ...c, drink, due, buzz: Math.min(LIFT, c.buzz + hit), caffeine: Math.min(WIRED, c.caffeine + (i.caffeine ?? 0)), belly: c.belly + (i.food ?? 0) * share, fluid: c.fluid + (solid(i) ? 0 : share), empty: Math.max(0, Math.min(c.empty, STARVED) - (i.food ?? 0)), had: c.had + (i.alcohol ? 1 : 0) };
 }
 /** Another hole on. */
-export const wearOff = (c: Condition, holes = 1): Condition => ({ ...c, drink: Math.max(0, c.drink - SOBERS * holes), buzz: Math.max(0, c.buzz - FADES * holes), caffeine: Math.max(0, c.caffeine - CALMS * holes), belly: Math.max(0, c.belly - DIGESTS * holes), empty: c.empty + holes });
+export const wearOff = (c: Condition, holes = 1): Condition => ({ ...c, drink: Math.max(0, c.drink - SOBERS * holes), buzz: Math.max(0, c.buzz - FADES * holes), caffeine: Math.max(0, c.caffeine - CALMS * holes), belly: Math.max(0, c.belly - DIGESTS * holes), fluid: Math.max(0, c.fluid - DRAINS_OFF * holes), empty: c.empty + holes });
 
 /** Carry grows with the ball speed to about this power. */
 const CARRY = 1.85;
@@ -147,5 +155,5 @@ export function affected(p: Player, c: Condition, tired = 0): Player {
 /** Read back from storage, leaving out anything that makes no sense. */
 export function conditionFrom(v: unknown): Condition {
   const c = (v ?? {}) as Partial<Condition>, n = (x: unknown, most: number) => (typeof x === 'number' && x > 0 ? Math.min(most, x) : 0);
-  return { drink: n(c.drink, ABSURD), belly: n(c.belly, ABSURD), buzz: n(c.buzz, LIFT), caffeine: n(c.caffeine, WIRED), due: c.due === 1 || c.due === 2 ? c.due : 0, asleep: Math.round(n(c.asleep, 99)), empty: n(c.empty, 99), tab: n(c.tab, 1e4), had: Math.round(n(c.had, 999)), cooler: Array.isArray(c.cooler) ? c.cooler.filter((i) => ITEMS.has(i)).slice(0, COOLER) : [] };
+  return { drink: n(c.drink, ABSURD), belly: n(c.belly, ABSURD), fluid: n(c.fluid, ABSURD), buzz: n(c.buzz, LIFT), caffeine: n(c.caffeine, WIRED), due: c.due === 1 || c.due === 2 ? c.due : 0, asleep: Math.round(n(c.asleep, 99)), empty: n(c.empty, 99), tab: n(c.tab, TAB_MOST), had: Math.round(n(c.had, 999)), cooler: Array.isArray(c.cooler) ? c.cooler.filter((i) => ITEMS.has(i)).slice(0, COOLER) : [] };
 }

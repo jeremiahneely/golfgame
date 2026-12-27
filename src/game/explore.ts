@@ -92,6 +92,10 @@ export class Explorer {
     /** How far round the eye still has to go to see past the cart. */
     swing: number; trip?: boolean; by?: string } | null = null;
   private fume = 0;
+  /** The pro shop will send no more carts, so once this one is gone the golfer walks. */
+  barred = false;
+  /** A cart has just been written off. Called once for each. */
+  onWrecked: (() => void) | null = null;
   /** True while a wrecked cart has to stay where it lies, because the golfer is only away for a while. */
   leave = false;
   /** Other machines about, which neither the golfer nor the cart can go through. */
@@ -148,8 +152,11 @@ export class Explorer {
   restore(s: ReturnType<Explorer['save']>): void { this.start(s.at.x, s.at.y, s.at.z, s.yaw, s.orbit); this.club = s.club; if (s.car && !this.wreck && !this.car.dead) Object.assign(this.car, s.car, { health: this.car.health }); this.settled = false; this.easeIn = 0; }
 
   /** Forgets any crash and has a new cart ready, for a fresh start. */
-  reset(): void { this.climb = null; this.mode = 'foot'; this.leave = false; this.crash = null; this.wreck = null; this.fresh(); this.settled = false; }
-  private fresh(): void { this.cart.mend(); Object.assign(this.car, { health: 1, dead: false, tip: 0, tipV: 0, side: 0, vy: 0, air: 0 }); }
+  reset(): void { this.climb = null; this.mode = 'foot'; this.leave = false; this.crash = null; this.wreck = null; if (this.barred) this.remove(); else this.fresh(); this.settled = false; }
+  /** No cart at all: out of sight, and too far off to be walked into. */
+  private remove(): void { this.cart.group.visible = false; this.cart.group.position.set(FAR, 0, FAR); this.cart.group.updateMatrixWorld(true); Object.assign(this.car, { x: FAR, y: 0, z: FAR, vx: 0, vz: 0, health: 0, dead: true }); }
+  private scrap(): void { const c = this.car; c.health = 0; if (c.dead) return; c.dead = true; this.onWrecked?.(); }
+  private fresh(): void { this.cart.group.visible = !this.walkingOnly; this.cart.mend(); Object.assign(this.car, { health: 1, dead: false, tip: 0, tipV: 0, side: 0, vy: 0, air: 0 }); }
   /** Has a new cart brought to wherever the golfer is. False when nobody could get one there. */
   call(): boolean { const x = this.car.x, z = this.car.z; this.park(this.at, Math.PI - this.yaw, 3.5); return x !== this.car.x || z !== this.car.z; }
   /** Heaves the cart back onto its wheels where it lies. */
@@ -210,7 +217,7 @@ export class Explorer {
     if (!k?.aboard || k.kind === 'sink' || v < 5) return;
     k.bad = Math.max(k.bad, severity(solid ? 'hit' : 'fall', v)); k.speed = Math.max(k.speed, v); if (solid) k.kind = 'hit'; this.throwOut(0.8);
   }
-  private hurtCart(by: number): void { const c = this.car; c.health = Math.max(0, c.health - by); if (c.health < 0.12) { c.health = 0; c.dead = true; } }
+  private hurtCart(by: number): void { const c = this.car; c.health = Math.max(0, c.health - by); if (c.health < 0.12) this.scrap(); }
 
   /** Moves a cart that nobody is driving, until it lies still. */
   private tumble(dt: number): void {
@@ -219,9 +226,9 @@ export class Explorer {
       const deep = w.under; w.step(dt); w.place(g.position, g.quaternion); g.updateMatrixWorld(true);
       if (!wet && w.wet > 0) { const v = w.v.length(); this.onSplash?.(w.at.x, w.level, w.at.z, v); this.drown(v); } else if (w.wet > 0 && deep < 0.97 && w.under >= 0.97) this.onSplash?.(w.at.x, w.level, w.at.z, 2);
       c.x = w.at.x; c.y = g.position.y; c.z = w.at.z; const f = FORE.set(0, 0, 1).applyQuaternion(w.turn); if (Math.hypot(f.x, f.z) > 0.3) c.yaw = Math.atan2(f.x, f.z);
-      if (w.wet > 1.2 && w.under > 0.12) { c.dead = true; c.health = 0; }
+      if (w.wet > 1.2 && w.under > 0.12) this.scrap();
       if (w.rested) {
-        if (this.course.fenced(c.x, c.z)) c.dead = true;
+        if (this.course.fenced(c.x, c.z)) this.scrap();
         // Landed on its wheels after all, so it stands like any other parked cart.
         if (w.up > 0.8 && !w.under && !this.course.structures.near(c.x, c.z)) { this.wreck = null; Object.assign(c, { vx: 0, vz: 0, vy: 0, air: 0, steer: 0, y: this.course.stand(c.x, c.z, c.y) }); this.settled = false; }
       }
@@ -296,7 +303,7 @@ export class Explorer {
 
   /** Parks the cart on good ground beside `spot`, clear of the line toward `aim` (radians) and of the view behind it. */
   park(spot: Spot, aim: number, near = 6.5): void {
-    if (this.leave || this.walkingOnly) return;
+    if (this.leave || this.walkingOnly || (this.barred && this.car.dead)) return;
     const c = this.course, fx = Math.sin(aim), fz = -Math.cos(aim);
     for (let r = near + this.slot * 3.2; r < 60; r += 1.5) for (const side of [1, -1]) for (const back of [0.5, 2, -1.5, 4]) {
       const x = spot.x - fz * side * r - fx * back, z = spot.z + fx * side * r - fz * back, s = c.surface(x, z);
@@ -442,7 +449,7 @@ export class Explorer {
 
   /** Rests the four wheels on the ground. */
   private idleCart(dt: number): void {
-    if (this.walkingOnly) return;
+    if (this.walkingOnly || this.car.x === FAR) return;
     if (this.wreck) { this.tumble(dt); return; }
     if (this.settled) return;
     const c = this.car, g = this.course, sin = Math.sin(c.yaw), cos = Math.cos(c.yaw), h = (side: number, end: number) => g.stand(c.x + cos * side + sin * end, c.z - sin * side + cos * end, c.y);
@@ -566,4 +573,6 @@ export class Explorer {
   /** Seconds left of a gentler camera, for taking over from another view. */
   easeIn = 0;
 }
+/** Where a cart that nobody has is kept. */
+const FAR = 1e6;
 const UP = new Vector3(0, 1, 0), FORE = new Vector3();

@@ -1,7 +1,7 @@
 import { houseOf, type Bar } from '../course/bars';
 import { walkingOnly } from '../course/walking';
 import { arrows, box, el } from '../menu/parts';
-import { BLACKOUT, COOLER, ITEMS, consume, felt, fresh, hunger, jitters, luck, refused, solid, stage, stuffed, strength, sway, type Condition, type Item, type ItemKind } from '../physics/refreshment';
+import { BLACKOUT, COOLER, ITEMS, brimming, consume, felt, fresh, hunger, jitters, luck, refused, solid, stage, stuffed, strength, sway, type Condition, type Item, type ItemKind } from '../physics/refreshment';
 
 const ICON: Record<ItemKind, string> = {
   can: '<path d="M8 4h8l1.5 2.5v11L16 20H8l-1.5-2.5v-11zM6.5 9h11M6.5 15h11"/>', pint: '<path d="M6.5 4h11L16 20H8zM7 8.5h10"/>', glass: '<path d="M6 5h12l-1.5 14h-9zM6.5 9h11M14 9l3-6"/>', dram: '<path d="M6.5 9h11L16.5 19h-9zM7 13.5h10"/>',
@@ -58,7 +58,9 @@ export class Fare {
   lose(): number { const n = this.state.cooler.length; if (n) { this.state = { ...this.state, cooler: [] }; this.close(); this.on.changed(); } return n; }
 
   private get money(): string { return houseOf(this.course)!.currency; }
-  price(v: number): string { return `${this.money}${v % 1 ? v.toFixed(2) : v}`; }
+  price(v: number): string { return `${this.money}${v % 1 ? v.toFixed(2) : v.toLocaleString('en-US')}`; }
+  /** Puts something other than food and drink on the tab. */
+  charge(v: number): void { this.state = { ...this.state, tab: this.state.tab + v }; this.on.changed(); if (this.open) this.draw(); }
   private buy(i: Item, price: number, to: 'hand' | 'cart'): void {
     if (to === 'cart' ? !this.cart || this.state.cooler.length >= COOLER : !!refused(this.state, i)) return;
     this.state = { ...this.state, tab: this.state.tab + price }; this.on.sold(i, to); if (to === 'cart') { this.state = { ...this.state, cooler: [...this.state.cooler, i.id] }; this.on.changed(); } else this.have(i); this.draw();
@@ -71,7 +73,7 @@ export class Fare {
     const head = box('head', box('', el('h2', bar ? b!.name : 'Food and drink'), el('p', bar ? `Tab ${this.price(c.tab)}. ${this.walking ? 'Bag' : 'Cart'} ${this.cart ? `${c.cooler.length} of ${COOLER}` : 'gone'}.` : !this.cart ? 'Your cooler went with the cart.' : !c.cooler.length ? (this.walking ? 'The bag your caddie carries is empty.' : 'The cooler on your cart is empty.') : this.near ? `${this.walking ? 'In the bag' : 'Cooler'} ${c.cooler.length} of ${COOLER}.` : this.walking ? 'Your caddie has these. Wait for them to catch up.' : 'Your cooler is on the cart. Go back to it to get at this.'))), shut = el('button', bar ? 'Done' : 'Close'); shut.onclick = () => this.close(); shut.dataset.k = 'shut'; head.append(shut);
     const meter = (name: string, v: number, text: string, bad = false) => { const m = box(`meter${bad ? ' low' : ''}`, el('span', name), el('b', text)), t = box('gauge'), f = el('i'); f.style.width = `${Math.round(v * 100)}%`; t.append(f); m.append(t); return m; };
     const food = 1 - hunger(c), off = strength(c), l = luck(c), s = stage(c);
-    const how = box('how', meter('Luck', l / 0.8, s >= 4 ? 'Spent' : l > 0.6 ? 'High' : l > 0.25 ? 'Up' : s >= 3 ? 'Fading' : l > 0 ? 'A little' : 'Usual', s >= 3), meter('Strength', (off - 0.6) / 0.4, `${Math.round(off * 100)}%`, off < 0.93), meter('Stomach', Math.max(0.03, food * Math.max(0.35, 1 - c.empty / 14)), stuffed(c) > 0.5 ? 'Bloated' : stuffed(c) ? 'Sluggish' : food < 0.34 ? 'Starving' : food < 0.7 ? 'Hungry' : c.empty > 5 ? 'Peckish' : 'Fine', food < 0.7 || stuffed(c) > 0), meter('Balance', 1 - sway(c), ['Steady', 'Steady', 'Loose', 'Going', 'Gone'][s], s >= 2), meter('Caffeine', Math.min(1, c.caffeine / 3.5), jitters(c) > 0.5 ? 'Shaking' : jitters(c) ? 'Jittery' : c.caffeine >= 0.6 ? 'Alert' : c.caffeine > 0 ? 'A little' : 'None', jitters(c) > 0));
+    const how = box('how', meter('Luck', l / 0.8, s >= 4 ? 'Spent' : l > 0.6 ? 'High' : l > 0.25 ? 'Up' : s >= 3 ? 'Fading' : l > 0 ? 'A little' : 'Usual', s >= 3), meter('Strength', (off - 0.6) / 0.4, `${Math.round(off * 100)}%`, off < 0.93), meter('Stomach', Math.max(0.03, food * Math.max(0.35, 1 - c.empty / 14)), stuffed(c) > 0.5 ? 'Bloated' : stuffed(c) ? 'Sluggish' : brimming(c) ? 'Full of drink' : food < 0.34 ? 'Starving' : food < 0.7 ? 'Hungry' : c.empty > 5 ? 'Peckish' : 'Fine', food < 0.7 || stuffed(c) > 0 || brimming(c)), meter('Balance', 1 - sway(c), ['Steady', 'Steady', 'Loose', 'Going', 'Gone'][s], s >= 2), meter('Caffeine', Math.min(1, c.caffeine / 3.5), jitters(c) > 0.5 ? 'Shaking' : jitters(c) ? 'Jittery' : c.caffeine >= 0.6 ? 'Alert' : c.caffeine > 0 ? 'A little' : 'None', jitters(c) > 0));
     const list = box('list'), row = (i: Item, right: string, ...go: HTMLButtonElement[]) => { list.append(box('item', icon(i.kind), box('what', el('b', i.name), el('small', refused(c, i) || i.note)), el('span', right, 'num'), box('go2', ...go))); }, act = (k: string, label: string, name: string, f: () => void, can = true, main = false) => { const x = el('button', label, main ? 'go' : ''); x.disabled = !can; x.dataset.k = k; x.setAttribute('aria-label', `${label}: ${name}`); x.onclick = f; return x; };
     if (bar) for (const [title, eats] of [['Food', true], ['Drinks', false]] as const) {
       const all = Object.entries(b!.menu).map(([id, price]) => [ITEMS.get(id)!, price] as const).filter(([i]) => solid(i) === eats); if (all.length) list.append(el('h3', title));
@@ -95,6 +97,7 @@ function effect(was: Condition, now: Condition, i: Item): { title: string; body:
     if (b > a) return [{ title: '', body: '' }, { title: i.name, body: 'You feel lucky, and a touch weaker.' }, { title: 'Tipsy', body: 'Still lucky. The cart has started to wander.' }, { title: 'Drunk', body: 'The luck is running out. So is your balance.' }, { title: 'Plastered', body: 'You are no use to anybody now.' }][b];
     return { title: i.name, body: b === 1 ? 'More luck, a little less strength.' : pick(b === 4 ? ['Nobody is impressed.', 'The ground is getting closer.', 'You told the bin your life story.'] : ['That one was not needed.', 'It tasted like a good idea.', 'Your swing just got longer. And looser.']) };
   }
+  if (brimming(now) && !brimming(was)) return { title: i.name, body: 'That is all you can hold for now.' };
   if (stuffed(now) > stuffed(was)) return { title: i.name, body: stuffed(was) ? 'You can hardly bend over.' : 'That was too much. You feel heavy.' };
   if (fed > 0.05) return { title: i.name, body: hunger(now) ? 'Better. You could eat more.' : 'Your strength is back, and your hands are steady.' };
   if (i.food) return { title: i.name, body: `That will keep you going for ${i.food > 9 ? 'the rest of the round' : `about ${Math.round(i.food)} holes`}.` };

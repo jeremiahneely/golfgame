@@ -240,8 +240,8 @@ export class Hud {
   hideToast(): void { this.$.toast.hidden = true; }
   /** Names the button beside the main one while planning. */
   aside(label: string): void { this.$.scout.textContent = label; }
-  walkInfo(text: string, skip: string, cart: string | null, hint: string): void {
-    put(this.$.walktext, text); put(this.$.skip, skip); put(this.$.hint, hint); hide(this.$.hint, !hint);
+  walkInfo(text: string, skip: string | null, cart: string | null, hint: string): void {
+    put(this.$.walktext, text); hide(this.$.skip, skip === null); if (skip) put(this.$.skip, skip); put(this.$.hint, hint); hide(this.$.hint, !hint);
     hide(this.$.cart, cart === null); if (cart) put(this.$.cart, cart);
   }
 
