@@ -45,6 +45,8 @@ PLACES = {
     'heimaey': ('04146099999 04048099999', -1, range(5, 10), DAY),
     'crans-montana': ('06724099999 06720099999', 1, range(6, 11), DAY),
     'izu': ('47668099999 47735099999', 9, ALL, DAY),
+    # An island that does not exist, with the weather of Santa Maria, the nearest of the Azores in latitude.
+    'mid-atlantic': ('08515099999', -1, ALL, DAY),
     'hawkes-bay': ('93373099999 93292099999', 12, (10, 11, 12, 1, 2, 3, 4), DAY),
 }
 # How often a kind has to come up, among all the hours it could be played in, before a course offers it: a day or two a season.

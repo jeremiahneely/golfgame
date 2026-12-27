@@ -25,7 +25,7 @@ TURN = math.radians(140)
 # Projection, where the frame's zero lies in it, and which way the frame's -z runs when that is not north. As in tools/courses.
 FRAMES = {
     'paradise-hills': (26913, (346300, 3896100)), 'arroyo-del-oso': (26913, (357000, 3890000)), 'arthur-b-sim': (32614, mapped('arthur-b-sim')), 'auburn-hills': (26914, mapped('auburn-hills')), 'augusta': (26917, (405000, 3707300)),
-    'bad-little-nine': (26912, mapped('bad-little-nine')), 'bailey-ranch': (26915, (243000, 4019000)), 'balloon-fiesta-park': (26913, (354380, 3895750)), 'bandon-dunes': BANDON, 'bandon-preserve': BANDON, 'bandon-trails': BANDON,
+    'fantasy-parkland': (32624, (589000, 4051000)), 'bad-little-nine': (26912, mapped('bad-little-nine')), 'bailey-ranch': (26915, (243000, 4019000)), 'balloon-fiesta-park': (26913, (354380, 3895750)), 'bandon-dunes': BANDON, 'bandon-preserve': BANDON, 'bandon-trails': BANDON,
     'shortys': BANDON, 'bethpage-black': (26918, (631100, 4511950), (SQ, SQ)), 'blackjack-ridge': (26914, (760900, 4005850)), 'canyon-springs': (26914, (550500, 3282650)), 'cape-kidnappers': (2193, (1945800, 5604300)),
     'carroll-national': (26915, (348759, 4658000)), 'cochiti': (26913, (377684.5, 3948040), (39.6, 91.8)), 'crans-sur-sierre': (2056, (2602000, 1128000)), 'dam9': (26913, (357402, 3890064), (-147, -10)), 'kawana-fuji': (6676, mapped('kawana-fuji')),
     'ladera': LADERA, 'ladera-executive': LADERA, 'lafortune': LAFORTUNE, 'lafortune-par3': LAFORTUNE, 'little-miami': (26916, (728330, 4334840)), 'lofoten-links': (25833, mapped('lofoten-links')), 'los-altos': ALTOS, 'los-altos-short': ALTOS,

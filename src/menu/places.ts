@@ -23,6 +23,7 @@ const WORLD: Record<string, Record<string, readonly Named[]>> = {
     Scotland: [['St Andrews', 56.34, -2.81, 30]], England: [['Sunningdale', 51.38, -0.64, 40]], 'Northern Ireland': [['Newcastle', 54.22, -5.88], ['Portrush', 55.2, -6.64]], Iceland: [['Westman Islands', 63.44, -20.3]],
     Norway: [['Lofoten', 68.34, 14.14, 100]], Switzerland: [['Crans-Montana', 46.3, 7.46]],
   },
+  'The Realm': { 'North Atlantic': [['Greatest Hits: Parkland', 36.6, -38]] },
   'Asia Pacific': { Japan: [['Izu', 34.95, 139.14]], 'New Zealand': [['Hawke’s Bay', -39.65, 177.04]] },
 };
 const REACH = 60;
