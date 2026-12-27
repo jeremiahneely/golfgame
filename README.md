@@ -172,7 +172,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
-| Championship, four rounds | Augusta National, the Old Course, Royal County Down, Shinnecock Hills, Oakmont, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
+| Championship, four rounds | Augusta National, the Old Course, Royal County Down, Royal Portrush, Shinnecock Hills, Oakmont, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Paradise Hills, Arroyo del Oso, South Lakes | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
@@ -513,6 +513,10 @@ The four city courses use surveyed terrain, aerial-checked outlines, official ca
 - [Arthur B. Sim](tools/courses/arthur-b-sim.md)
 - [MacDonald Golf Course](tools/courses/macdonald.md)
 - [Tex Consolver](tools/courses/tex-consolver.md)
+
+### Royal Portrush
+
+The Dunluce Links at Portrush, Northern Ireland, use the 2021 DAERA coastal lidar and 2010 OSNI lidar where the newer survey misses the first tee area. The club’s regular par-72 routing uses three tee sets. See [the survey notes](tools/courses/royal-portrush.md) for the sources and post-survey changes.
 
 ### Royal County Down
 
