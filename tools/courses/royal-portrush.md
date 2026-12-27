@@ -38,7 +38,7 @@ Long grass comes from the shape of the ground: marram on the crests and along th
 - **Clubhouse:** its plan is mapped (OpenStreetMap). The north front, with its arches, bands of glass, terraces, chimneys and clay roofs, follows a photograph. Heights are judged from it. The other three sides are guessed.
 - **Lodge by the 1st tee:** plan mapped; walls, roof and white lantern after a photograph seen from the road.
 - **White Rocks, the cliffs to Dunluce and the Skerries:** heights and colours of the 2021 survey on 6 m cells (`survey.coast`), stored in `src/courses/planting/royal-portrush.json`. Steep faces take the colour of rock instead: white limestone low down for the first mile and dark basalt above and beyond. Where one gives way to the other is a guess.
-- **Dunluce Castle:** placed from the photograph above, a mile and three quarters off, and only a rough outline of walls and towers.
+- **Dunluce Castle:** placed from the photograph above, about a mile and a half from the 5th green, and only a rough outline of walls and towers.
 - **Striped poles** behind the 10th and 17th greens and **white stones** at the 5th and 10th are named in the club's guide or seen in photographs. Their exact spots are guessed.
 - **Caravans** across Dunluce Road are the mapped plans, painted white.
 - Ten mapped buildings are left out (`STANDS`): championship stands and tents that the 2021 photograph does not show.
