@@ -159,11 +159,13 @@ export function randomExecution(plan: ShotPlan, random: () => number): Execution
   const length = (0.75 + (60 - plan.club.loft) / 75) * p.aim * own;
   // A slice grows with the length of the club, and a short shot has none.
   const slice = (plan.type.setup || plan.club === PUTTER ? 0 : p.slice * Math.max(0.2, (50 - plan.club.loft) / 40)) * (p.left ? -1 : 1);
+  // Jittery hands matter where the swing is small.
+  const shake = plan.type.setup ? 1 + 1.3 * (p.jitter ?? 0) : 1;
   return {
-    power: gaussian(random) * 0.016 * k * p.length * (plan.club.loft >= 46 ? p.wedges : 1),
-    face: gaussian(random) * 0.68 * k * length + slice * 0.35,
-    path: gaussian(random) * 0.77 * k * length - slice,
-    strike: 1 - Math.abs(gaussian(random)) * 0.02 * k * p.strike,
+    power: gaussian(random) * 0.016 * k * p.length * (plan.club.loft >= 46 ? p.wedges : 1) * shake,
+    face: gaussian(random) * 0.68 * k * length * shake + slice * 0.35,
+    path: gaussian(random) * 0.77 * k * length * shake - slice,
+    strike: 1 - Math.abs(gaussian(random)) * 0.02 * k * p.strike * shake,
   };
 }
 

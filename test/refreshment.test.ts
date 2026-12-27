@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ITEMS, affected, airshot, conditionFrom, consume, fresh, hunger, luck, mood, refused, stage, strength, sway, wearOff, type Condition } from '../src/physics/refreshment';
+import { ITEMS, affected, airshot, conditionFrom, consume, felt, fresh, hunger, jitters, luck, stuffed, tiredness, mood, refused, stage, strength, sway, wearOff, type Condition } from '../src/physics/refreshment';
 import { SCRATCH } from '../src/physics/player';
 
 const item = (id: string) => ITEMS.get(id)!;
@@ -16,9 +16,22 @@ describe('drink', () => {
   it('leaves balance alone at first and wrecks it in the end', () => {
     expect(sway(after(2))).toBe(0); expect(airshot(after(3))).toBe(0); expect(sway(after(7))).toBeGreaterThan(0.85); expect(airshot(after(7))).toBeGreaterThan(0.1); expect(stage(after(7))).toBe(4);
   });
-  it('is refused in the end, and wears off', () => {
-    expect(refused(after(3), item('beer'))).toBe(''); expect(refused(after(7), item('beer'))).not.toBe(''); expect(refused(after(7), item('water'))).toBe('');
-    expect(wearOff(after(2), 3).drink).toBe(0);
+  it('wears off with holes played, and with nothing else', () => {
+    const d = after(4).drink;
+    for (const id of ['water', 'sports', 'coffee', 'tea', 'soup', 'burger', 'club']) expect(after(1, id, after(4)).drink).toBe(d);
+    expect(wearOff(after(4)).drink).toBeCloseTo(d - 0.55); expect(wearOff(after(2), 4).drink).toBe(0);
+  });
+  it('puts a golfer out, and then out for good', () => {
+    expect(after(7).due).toBe(0); expect(after(8).due).toBe(1); expect(after(10).due).toBe(2); expect(after(12, 'water', after(7)).due).toBe(0);
+    expect(refused(after(12), item('beer'))).toBe('');
+  });
+  it('has no floor under the strength it takes', () => {
+    expect(strength(after(16))).toBeLessThan(strength(after(12))); expect(strength(after(30))).toBeLessThan(0.1); expect(strength(after(30))).toBeGreaterThan(0);
+  });
+  it('is hidden a little by coffee, though not from the liver', () => {
+    const drunk = after(5), with1 = after(1, 'coffee', drunk), with9 = after(9, 'coffee', drunk);
+    expect(with1.drink).toBe(drunk.drink); expect(sway(with1)).toBeLessThan(sway(drunk)); expect(strength(with1)).toBeGreaterThan(strength(drunk)); expect(felt(with9)).toBeCloseTo(drunk.drink - 0.7);
+    expect(after(9, 'coffee', after(8)).due).toBe(1);
   });
   it('hits harder on an empty stomach', () => { expect(after(1, 'beer', { ...fresh(), empty: 16 }).drink).toBeGreaterThan(after(1, 'beer', fresh()).drink); });
 });
@@ -30,6 +43,26 @@ describe('hunger', () => {
     const p = affected(SCRATCH, at(17)); expect(p.putt / SCRATCH.putt).toBeGreaterThan(2); expect(p.aim / SCRATCH.aim).toBeLessThan(1.2); expect(p.speed).toBeLessThan(SCRATCH.speed);
   });
   it('is put right by eating at the turn', () => { const fed = consume(wearOff(fresh(), 9), item('hotdog')); expect(hunger(wearOff(fed, 5))).toBe(0); expect(hunger(wearOff(fed, 8))).toBeLessThan(0.3); });
+});
+
+describe('caffeine', () => {
+  it('gives the shakes, most to somebody sober', () => {
+    expect(jitters(after(1, 'coffee'))).toBe(0); expect(jitters(after(3, 'coffee'))).toBeGreaterThan(0.5); expect(jitters(after(3, 'coffee', after(3)))).toBeLessThan(jitters(after(3, 'coffee')));
+    const p = affected(SCRATCH, after(3, 'coffee')); expect(p.putt).toBeGreaterThan(SCRATCH.putt * 1.5); expect(p.jitter).toBeGreaterThan(0.5); expect(p.aim).toBe(SCRATCH.aim);
+  });
+  it('wakes an amateur who is up early, and pros need none', () => {
+    const am = { hcp: 0 }, pro = { hcp: -5 };
+    expect(tiredness(fresh(), am, 7, 7)).toBe(1); expect(tiredness(fresh(), am, 9.8, 9.8)).toBe(0); expect(tiredness(fresh(), am, 7, 11)).toBe(0); expect(tiredness(fresh(), pro, 7, 7)).toBe(0);
+    expect(tiredness(after(1, 'coffee'), am, 7, 7)).toBe(0); expect(tiredness(after(1, 'tea'), am, 7, 7)).toBeLessThan(0.2);
+    expect(affected(SCRATCH, fresh(), 1).putt).toBeGreaterThan(SCRATCH.putt); expect(mood(fresh(), 1)).toContain('Tired');
+  });
+});
+
+describe('eating too much', () => {
+  it('makes a golfer sluggish, and in the end nothing more goes down', () => {
+    expect(stuffed(after(1, 'burger'))).toBe(0); const heavy = after(3, 'burger'); expect(stuffed(heavy)).toBeGreaterThan(0.5); expect(strength(heavy)).toBeLessThan(0.95); expect(mood(heavy)).toContain('Bloated');
+    expect(refused(after(4, 'burger'), item('burger'))).toBe(''); const full = after(5, 'burger'); expect(refused(full, item('burger'))).not.toBe(''); expect(refused(full, item('coffee'))).toBe(''); expect(stuffed(wearOff(full, 16))).toBe(0);
+  });
 });
 
 it('throws out nonsense read back from storage', () => {

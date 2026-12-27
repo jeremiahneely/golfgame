@@ -94,7 +94,8 @@ function schedule(course: string, id: WeatherId, start: TimeId | number, holes: 
   return { start: hour, pace: clamp((down - 0.35 - hour) / Math.max(1, holes), 0, 0.25) };
 }
 /** The time on the course's own clocks. */
-export function clockAt(course: string, hour: number): string { const p = at(course), t = Math.round((((hour - p.lon / 15 + p.clock) % 24) + 24) * 6) % 144, h = Math.floor(t / 6); return `${h % 12 || 12}:${t % 6}0 ${h < 12 ? 'AM' : 'PM'}`; }
+export function clockHour(course: string, hour: number): number { const p = at(course); return (((hour - p.lon / 15 + p.clock) % 24) + 24) % 24; }
+export function clockAt(course: string, hour: number): string { const t = Math.round(clockHour(course, hour) * 6) % 144, h = Math.floor(t / 6); return `${h % 12 || 12}:${t % 6}0 ${h < 12 ? 'AM' : 'PM'}`; }
 
 /** Draws a day from a course's climate. The same numbers always give the same day. `start` is a part of the day, or an hour that has been given out. */
 export function rollDay(course: string, start: TimeId | number, choice: WeatherChoice, holes: number, random: () => number, but: readonly WeatherId[] = []): Day {
