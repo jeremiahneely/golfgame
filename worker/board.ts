@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { Card, Played } from '../src/net/card';
+import { pageOf, type Card, type Page, type Played, type Query } from '../src/net/card';
 
 /** Far more rounds than friends will ever play, and far less than the free storage holds. */
 const MOST = 20_000;
@@ -29,6 +29,11 @@ export class Board extends DurableObject {
 
   async list(course: string): Promise<Card[]> {
     return this.ctx.storage.sql.exec<{ card: string }>('SELECT card FROM rounds WHERE course = ? ORDER BY over, at LIMIT 1000', course).toArray().map((r) => JSON.parse(r.card) as Card);
+  }
+
+  /** A page of rounds from every course. There are few enough to sort them all each time. */
+  async browse(q: Query): Promise<Page> {
+    return pageOf(this.ctx.storage.sql.exec<{ card: string }>('SELECT card FROM rounds').toArray().map((r) => JSON.parse(r.card) as Card), q);
   }
 
   async courses(): Promise<Played[]> {

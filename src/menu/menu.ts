@@ -138,7 +138,7 @@ export class Menu {
       ['Play now', () => this.choose('round')],
       ['Multiplayer', () => { this.trouble = ''; const again = !this.link && lastRoom(); this.open('friends'); if (again) void this.enter(again); }]);
     play.querySelector('button')!.dataset.first = '';
-    const more = list('div', ['Records', () => this.open('records')], ['Settings', () => this.open('settings')]); more.className = 'more';
+    const more = list('div', ['Leaderboard', () => this.open('records')], ['Settings', () => this.open('settings')]); more.className = 'more';
     return [wordmark('h1'), play, more];
   }
 
@@ -311,10 +311,10 @@ export class Menu {
   }
 
   /** The player's own bests, or the board everybody is on. */
-  private recordsTab: 'mine' | 'board' = 'mine';
+  private recordsTab: 'mine' | 'board' = 'board';
   private records(): Node[] {
-    const tabs = segment<Menu['recordsTab']>('Records', [['mine', 'Your records'], ['board', 'Leaderboard']], this.recordsTab, (v) => { this.recordsTab = v; this.open('records'); }); tabs.classList.add('tabs');
-    if (this.recordsTab === 'board') return [this.header('Records', tabs), leaderboard(DATA, (name) => { this.shell.options.name = name; saveOptions(this.shell.options); })];
+    const tabs = segment<Menu['recordsTab']>('Leaderboard', [['board', 'Leaderboard'], ['mine', 'Your records']], this.recordsTab, (v) => { this.recordsTab = v; this.open('records'); }); tabs.classList.add('tabs');
+    if (this.recordsTab === 'board') return [this.header('Leaderboard', tabs), leaderboard(DATA, (name) => { this.shell.options.name = name; saveOptions(this.shell.options); })];
     const { bests } = this.shell.options, list = box('records');
     for (const c of CARDS) {
       const d = DATA.courses[c.id], r = this.saved(c), rows = Object.entries(bests).map(([k, over]) => ({ k: k.split('|'), over })).filter((x) => x.k[0] === c.id && x.k.length > 2).sort((a, b) => a.over - b.over);
@@ -328,7 +328,7 @@ export class Menu {
       list.append(box('course-record', thumb(c.id), side));
     }
     if (!list.childElementCount) list.append(box('empty', el('h2', 'No rounds yet'), el('p', 'Finish a round and your best score for that course, handicap and set of tees is kept here.'), buttons([{ label: 'Play a round', go: true, act: () => this.choose('round') }])));
-    return [this.header('Records', tabs), list];
+    return [this.header('Leaderboard', tabs), list];
   }
 
   private settings(): Node[] {

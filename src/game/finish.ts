@@ -20,7 +20,7 @@ export function finishSlip(f: Finished): HTMLElement {
   const post = async (name: string): Promise<void> => {
     said.textContent = 'Adding it to the leaderboard.';
     const sent = await send();
-    said.textContent = sent.has(f.card.id) ? `On the leaderboard as ${name}. See it under Records.` : 'The leaderboard could not be reached. This round is kept on this device and sent later.';
+    said.textContent = sent.has(f.card.id) ? `On the leaderboard as ${name}. See it under Leaderboard on the main menu.` : 'The leaderboard could not be reached. This round is kept on this device and sent later.';
   };
   const row = box('slipbuttons');
   if (!f.counts) said.textContent = 'A hole was picked up, so this round is not on the leaderboard.';

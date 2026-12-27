@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardFrom, type Card } from '../src/net/board';
+import { cardFrom, pageOf, queryFrom, type Card } from '../src/net/board';
 import { HOME, recap } from '../src/game/recap';
 
 const card: Card = { id: 'abcdefgh-1234', name: 'Ann', course: 'dam9', part: 'all', holes: 9, tee: 'middle', weather: 'rain', pins: 'sunday', ground: 'firm', golfer: 'ten', help: 'numbers', strokes: 38, par: 36, spent: 12, money: '$', at: 1000 };
@@ -25,5 +25,21 @@ describe('the leaderboard', () => {
   it('takes a whole round of the six holes at Balloon Fiesta Park', () => {
     const six: Card = { ...card, id: 'abcdefgh-6666', course: 'balloon-fiesta-park', holes: 6, strokes: 20, par: 18, spent: 0 }; expect(cardFrom(six, 5000)).toEqual(six);
     expect(recap(six, 'Balloon Fiesta Park', [3, 2, 3, 4, 3, 5], Array(6).fill(3)).split('\n').slice(3, 5)).toEqual(['🟩🐦🟩🟨🟩🟥', HOME]);
+  });
+  it('takes what every course charges in', () => {
+    for (const money of ['$', '£', '¥', 'CHF ', 'NOK ', 'NZ$', 'kr ']) expect(cardFrom({ ...card, money }, 5000)).toEqual({ ...card, money });
+  });
+  it('pages the latest rounds and puts all of them in order', () => {
+    const r = (id: string, at: number, strokes: number, spent: number, money: string, more: Partial<Card> = {}): Card => ({ ...card, id, at, strokes, spent, money, ...more });
+    const all = [r('a', 1, 40, 2000, 'kr '), r('b', 2, 34, 12, '£'), r('c', 3, 36, 15, '$'), r('d', 4, 36, 0, '$', { course: 'sandia', holes: 18, par: 36 }), r('e', 5, 45, 1800, '¥')];
+    const ask = (q: Record<string, string>) => pageOf(all, queryFrom((k) => q[k] ?? null)), ids = (q: Record<string, string>) => ask(q).rounds.map((c) => c.id).join('');
+    expect(ids({})).toBe('edcba'); expect(ids({ sort: 'best' })).toBe('bdcae'); expect(ids({ sort: 'worst' })).toBe('eadcb');
+    // 2000 kr is $16, £12 is $16.32 and ¥1800 is $11.16.
+    expect(ids({ sort: 'most' })).toBe('baced'); expect(ids({ sort: 'least' })).toBe('decab');
+    expect(ids({ size: '5', page: '9' })).toBe('edcba'); expect(ask({ size: '5', page: '9' }).page).toBe(1);
+    expect(ids({ course: 'sandia' })).toBe('d'); expect(ids({ length: '9 holes', sort: 'best' })).toBe('bcae'); expect(ask({}).lengths).toEqual(['9 holes', '18 holes']);
+    const many = Array.from({ length: 30 }, (_, i) => r(`m${i}`, i, 36, 0, '$')), third = pageOf(many, queryFrom((k) => ({ last: '25', size: '10', page: '3' })[k] ?? null));
+    expect([third.total, third.page, third.rounds.length, third.rounds[0].at]).toEqual([25, 3, 5, 9]);
+    expect(queryFrom((k) => ({ sort: 'toString', last: '7', size: '9999', page: '-2' })[k] ?? null)).toEqual({ sort: 'new', last: 0, size: 10, page: 1, course: '', length: '' });
   });
 });
