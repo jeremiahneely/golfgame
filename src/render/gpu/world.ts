@@ -121,7 +121,7 @@ export class GpuWorldView implements View {
   /** Seconds since the course opened, for anything that moves by itself. */
   private readonly time_ = { value: 0 };
 
-  addActor(o: Object3D, size: number, lift: number): void { o.userData.dry = true; this.scene.add(o); this.actors.push(o); this.sunlight.add(o, size, lift); }
+  addActor(o: Object3D, size: number, lift: number): void { o.userData.dry = true; this.scene.add(o); this.actors.push(o); this.sunlight.add(o, size, lift); this.post.trackActor(o); }
   parked: (o: Object3D) => boolean = () => false;
   before: ((r: Painter) => void) | null = null;
   /** Builds what a newcomer needs beside the running game, a piece at a time. */
@@ -133,12 +133,12 @@ export class GpuWorldView implements View {
    */
   private prepare(some: Object3D[], scene: Scene = this.scene): Promise<void> {
     // A stand-in parent that the real ones never hear of. Things out of sight or not shown yet are built too, or they would stop the game when they come.
-    const r = this.renderer, lot = new Group(), were = some.map((o) => [o.visible, o.frustumCulled]), depth = r.depth, target = r.getRenderTarget(); lot.children = some; lot.matrixWorldAutoUpdate = false; lot.layers.enableAll();
+    const r = this.renderer, lot = new Group(), were = some.map((o) => [o.visible, o.frustumCulled]), depth = r.depth; lot.children = some; lot.matrixWorldAutoUpdate = false; lot.layers.enableAll();
     for (const o of some) { o.visible = true; o.frustumCulled = false; }
     // Three takes "has a depth buffer" from the canvas here, not from the target. Left at that, it would build every shader again for the first frame.
     // It lists what there is to do before it first pauses, so everything can go straight back.
-    r.depth = true; r.setRenderTarget(this.post.target);
-    try { return r.compileAsync(lot, this.camera, scene); } finally { r.setRenderTarget(target); r.depth = depth; some.forEach((o, k) => { [o.visible, o.frustumCulled] = were[k]; }); }
+    r.depth = true;
+    try { return this.post.withSceneTarget(() => r.compileAsync(lot, this.camera, scene)); } finally { r.depth = depth; some.forEach((o, k) => { [o.visible, o.frustumCulled] = were[k]; }); }
   }
 
   /** Scenery within `reach` metres of the hole that the graphics card has not been given yet, the nearest last. */

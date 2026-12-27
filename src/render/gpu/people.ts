@@ -433,7 +433,7 @@ makers({
     m.vertexNode = cameraProjectionMatrix.mul(cameraViewMatrix).mul(vec4(w, 1));
     const at = varying(tileAt(slope.z, across).add(positionGeometry.xy.mul(0.5)).add(0.5).div(vec2(across, down)), 'vTile'), far3 = varying(vec3(positionGeometry.xy, t.div(2.2).clamp(0, 1)), 'vFar');
     const tiles = texture(d.uTiles.value as Texture);
-    m.fragmentNode = Fn(() => {
+    m.outputNode = Fn(() => {
       Discard(max(abs(far3.x), abs(far3.y)).greaterThan(0.93));
       // Softer the further it falls. A picture drawn on the card is kept top row first here.
       const r = vec2(1 / (tile * across), 1 / (tile * down)).mul(far3.z.mul(1.6).add(0.6)), c = vec2(at.x, oneMinus(at.y)), read = (o: Node): Node => textureLevel(tiles, c.add(o), 0).r;
