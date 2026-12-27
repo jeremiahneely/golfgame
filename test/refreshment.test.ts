@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ITEMS, affected, airshot, conditionFrom, consume, felt, fresh, hunger, jitters, luck, stuffed, tiredness, mood, refused, stage, strength, sway, wearOff, type Condition } from '../src/physics/refreshment';
-import { SCRATCH } from '../src/physics/player';
+import { SCRATCH, playerBy } from '../src/physics/player';
 
 const item = (id: string) => ITEMS.get(id)!;
 const after = (n: number, id = 'beer', c: Condition = { ...fresh(), empty: 3 }): Condition => { for (let i = 0; i < n; i++) c = consume(c, item(id)); return c; };
@@ -62,6 +62,16 @@ describe('eating too much', () => {
   it('makes a golfer sluggish, and in the end nothing more goes down', () => {
     expect(stuffed(after(1, 'burger'))).toBe(0); const heavy = after(3, 'burger'); expect(stuffed(heavy)).toBeGreaterThan(0.5); expect(strength(heavy)).toBeLessThan(0.95); expect(mood(heavy)).toContain('Bloated');
     expect(refused(after(4, 'burger'), item('burger'))).toBe(''); const full = after(5, 'burger'); expect(refused(full, item('burger'))).not.toBe(''); expect(refused(full, item('coffee'))).toBe(''); expect(stuffed(wearOff(full, 16))).toBe(0);
+  });
+});
+
+describe('weight', () => {
+  const down = (who: string, id: string, n: number): Condition => { let c: Condition = { ...fresh(), empty: 3 }; for (let i = 0; i < n; i++) c = consume(c, item(id), playerBy(who).weight); return c; };
+  it('lets a heavy golfer drink and eat more than a light one', () => {
+    for (const light of ['priya', 'trevor']) {
+      expect(down('tank', 'beer', 8).due).toBe(0); expect(down(light, 'beer', 7).due).toBe(1);
+      expect(refused(down('tank', 'burger', 6), item('burger'))).toBe(''); expect(refused(down(light, 'burger', 4), item('burger'))).not.toBe('');
+    }
   });
 });
 

@@ -30,6 +30,8 @@ export interface FareEvents {
  */
 export class Fare {
   state: Condition = fresh();
+  /** What the golfer weighs, which the game keeps up to date. */
+  weight?: number;
   readonly root = box('fare panel'); readonly button = el('button', '', 'icon cooler');
   private bar: Bar | null = null; private open: 'bar' | 'cooler' | null = null; private cart = true; private near = false;
   /** No carts on this course: the caddie carries everything, and no drinks cart comes. */
@@ -62,7 +64,7 @@ export class Fare {
     this.state = { ...this.state, tab: this.state.tab + price }; this.on.sold(i, to); if (to === 'cart') { this.state = { ...this.state, cooler: [...this.state.cooler, i.id] }; this.on.changed(); } else this.have(i); this.draw();
   }
   private take(i: Item): void { const at = this.state.cooler.indexOf(i.id); if (at < 0 || refused(this.state, i)) return; this.state = { ...this.state, cooler: this.state.cooler.filter((_, k) => k !== at) }; this.have(i); this.draw(); }
-  private have(i: Item): void { const was = this.state; this.state = consume(was, i); this.on.changed(); this.on.had(i, effect(was, this.state, i)); }
+  private have(i: Item): void { const was = this.state; this.state = consume(was, i, this.weight); this.on.changed(); this.on.had(i, effect(was, this.state, i)); }
 
   private draw(first = false): void {
     const c = this.state, bar = this.open === 'bar', b = this.bar, focus = document.activeElement instanceof HTMLElement && this.root.contains(document.activeElement) ? document.activeElement.dataset.k : undefined, scroll = this.root.querySelector('.list')?.scrollTop ?? 0;
