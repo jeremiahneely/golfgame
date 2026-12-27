@@ -1,0 +1,89 @@
+{
+  "links_clubhouse": {
+    "candidate_anchor_m": [
+      81.57838699055415,
+      -71.50587545870994
+    ],
+    "candidate_rotation_deg": 15.0,
+    "other_hole_access_overlap_m2": 0.0,
+    "outside_land_m2": 0.0,
+    "walk_corridor_overlap_m2": 0.0,
+    "note": "Only main footprint fit tested, facade orientation to verify. No routing modifications."
+  },
+  "landmark_conflicts": [
+    {
+      "hole": "machrihanish-01",
+      "name": "Tee pro shop and village frontage",
+      "other_hole_overlap_m2": {},
+      "outside_land_m2": 4.6
+    },
+    {
+      "hole": "royal-county-down-09",
+      "name": "Slieve Donard Hotel spire",
+      "other_hole_overlap_m2": {},
+      "outside_land_m2": 7503.0
+    },
+    {
+      "hole": "royal-county-down-09",
+      "name": "Clubhouse and starter hut",
+      "other_hole_overlap_m2": {},
+      "outside_land_m2": 1079.9
+    },
+    {
+      "hole": "carnoustie-18",
+      "name": "Carnoustie Golf Hotel with clock",
+      "other_hole_overlap_m2": {
+        "pebble-beach-18": 434.8
+      },
+      "outside_land_m2": 0.0
+    },
+    {
+      "hole": "turnberry-10",
+      "name": "Turnberry Lighthouse, keeper houses and castle ruins",
+      "other_hole_overlap_m2": {},
+      "outside_land_m2": 2499.2
+    },
+    {
+      "hole": "pebble-beach-18",
+      "name": "The Lodge at Pebble Beach",
+      "other_hole_overlap_m2": {
+        "royal-portrush-16": 2580.6
+      },
+      "outside_land_m2": 0.0
+    },
+    {
+      "hole": "pebble-beach-18",
+      "name": "Stone seawall along left edge",
+      "other_hole_overlap_m2": {},
+      "outside_land_m2": 25022.0
+    },
+    {
+      "hole": "augusta-11",
+      "name": "Hogan Bridge panorama and nearby cabin candidates",
+      "other_hole_overlap_m2": {
+        "kawana-fuji-11": 956.1
+      },
+      "outside_land_m2": 0.0
+    },
+    {
+      "hole": "crans-sur-sierre-07",
+      "name": "Alpine resort building blocks",
+      "other_hole_overlap_m2": {
+        "tpc-sawgrass-17": 15.5,
+        "valderrama-18": 936.8
+      },
+      "outside_land_m2": 0.0
+    }
+  ],
+  "parkland_clubhouse": {
+    "native_anchor_m": [
+      -52.944977442904836,
+      184.37423414005468
+    ],
+    "distance_to_hub_m": 107.7,
+    "other_hole_overlap_m2": {},
+    "outside_land_m2": 0.0,
+    "walk_corridor_overlap_m2": 0.0
+  },
+  "note": "Fit screen only on current horizontal routing; off-property landmarks are allowable backdrop if consistent with coast and sightline. Resolve overlap before gameplay construction; do not crop real play geometry."
+}

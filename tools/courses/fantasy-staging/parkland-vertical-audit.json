@@ -1,0 +1,177 @@
+{
+  "purpose": "diagnostic only; do not bake these offsets; use true source local differences, audit a single water datum before construction",
+  "group_vertical_translation_m": {
+    "royal-melbourne-06": -17.065,
+    "pinehurst-2-02": -129.003,
+    "banff-springs-04": -1333.268,
+    "bethpage-black-04": -14.77,
+    "oakmont-03": -264.113,
+    "merion-18": -66.096,
+    "riviera-06": -23.854,
+    "riviera-10": -55.173,
+    "pine-valley-07": -22.229,
+    "kawana-fuji-11": -0.001,
+    "augusta-11": -30.609,
+    "sunningdale-old-10": -56.942,
+    "crans-sur-sierre-07": -1423.162,
+    "tpc-sawgrass-17": 18.704,
+    "valderrama-18": -71.059,
+    "winged-foot-18": -31.263
+  },
+  "connectors": [
+    {
+      "from": 1,
+      "to": 2,
+      "vertical_delta_m": 1.73,
+      "straight_line_grade_pct": 1.7,
+      "minimum_path_length_at_10pct_m": 17.3,
+      "needs_grade_design": false,
+      "planning_only": true
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "vertical_delta_m": 2.32,
+      "straight_line_grade_pct": 2.0,
+      "minimum_path_length_at_10pct_m": 23.2,
+      "needs_grade_design": false,
+      "planning_only": true
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "vertical_delta_m": 1.32,
+      "straight_line_grade_pct": 1.5,
+      "minimum_path_length_at_10pct_m": 13.2,
+      "needs_grade_design": false,
+      "planning_only": true
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "vertical_delta_m": 1.12,
+      "straight_line_grade_pct": 1.4,
+      "minimum_path_length_at_10pct_m": 11.2,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "vertical_delta_m": 0.99,
+      "straight_line_grade_pct": 1.3,
+      "minimum_path_length_at_10pct_m": 9.9,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 6,
+      "to": 7,
+      "vertical_delta_m": 0.95,
+      "straight_line_grade_pct": 1.3,
+      "minimum_path_length_at_10pct_m": 9.5,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 7,
+      "to": 8,
+      "vertical_delta_m": 1.14,
+      "straight_line_grade_pct": 1.4,
+      "minimum_path_length_at_10pct_m": 11.4,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 8,
+      "to": 9,
+      "vertical_delta_m": 1.08,
+      "straight_line_grade_pct": 1.3,
+      "minimum_path_length_at_10pct_m": 10.8,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 9,
+      "to": 10,
+      "vertical_delta_m": 30.06,
+      "straight_line_grade_pct": 18.8,
+      "minimum_path_length_at_10pct_m": 300.6,
+      "needs_grade_design": true,
+      "planning_only": false
+    },
+    {
+      "from": 10,
+      "to": 11,
+      "vertical_delta_m": 2.47,
+      "straight_line_grade_pct": 3.3,
+      "minimum_path_length_at_10pct_m": 24.7,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 11,
+      "to": 12,
+      "vertical_delta_m": 2.95,
+      "straight_line_grade_pct": 5.7,
+      "minimum_path_length_at_10pct_m": 29.5,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 12,
+      "to": 13,
+      "vertical_delta_m": 7.01,
+      "straight_line_grade_pct": 8.1,
+      "minimum_path_length_at_10pct_m": 70.1,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 13,
+      "to": 14,
+      "vertical_delta_m": 7.48,
+      "straight_line_grade_pct": 5.7,
+      "minimum_path_length_at_10pct_m": 74.8,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 14,
+      "to": 15,
+      "vertical_delta_m": 2.49,
+      "straight_line_grade_pct": 3.3,
+      "minimum_path_length_at_10pct_m": 24.9,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 15,
+      "to": 16,
+      "vertical_delta_m": 3.17,
+      "straight_line_grade_pct": 3.7,
+      "minimum_path_length_at_10pct_m": 31.7,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 16,
+      "to": 17,
+      "vertical_delta_m": 5.49,
+      "straight_line_grade_pct": 4.9,
+      "minimum_path_length_at_10pct_m": 54.9,
+      "needs_grade_design": false,
+      "planning_only": true
+    },
+    {
+      "from": 17,
+      "to": 18,
+      "vertical_delta_m": 2.93,
+      "straight_line_grade_pct": 3.6,
+      "minimum_path_length_at_10pct_m": 29.3,
+      "needs_grade_design": false,
+      "planning_only": true
+    }
+  ],
+  "unresolved": "Parkland vertical shifts preserve source slopes and native Amen Corner grouping; adjust invented links after user approval. Coarse planning surfaces cannot be built until fine bare-earth coverage is obtained."
+}

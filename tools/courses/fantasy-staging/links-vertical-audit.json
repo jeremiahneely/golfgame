@@ -1,0 +1,178 @@
+{
+  "purpose": "diagnostic only; do not bake these offsets; use true source local differences, audit a single water datum before construction",
+  "group_vertical_translation_m": {
+    "machrihanish-01": 0.0,
+    "lahinch-04": 0.001,
+    "royal-dornoch-14": 74.104,
+    "cape-kidnappers-15": -0.001,
+    "royal-troon-08": 36.66,
+    "royal-county-down-09": 23.525,
+    "ballybunion-11": 0.0,
+    "pebble-beach-07": -1.19,
+    "carnoustie-06": 17.643,
+    "cabot-cliffs-16": -0.0,
+    "cypress-point-16": 0.0,
+    "carnoustie-18": 4.453,
+    "royal-portrush-16": -7.033,
+    "turnberry-10": 0.0,
+    "north-berwick-13": -0.0,
+    "st-andrews-17": 0.064,
+    "pebble-beach-18": -1.19
+  },
+  "connectors": [
+    {
+      "from": 1,
+      "to": 2,
+      "vertical_delta_m": 5.6,
+      "straight_line_grade_pct": 4.5,
+      "minimum_path_length_at_10pct_m": 56.0,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "vertical_delta_m": 75.37,
+      "straight_line_grade_pct": 47.1,
+      "minimum_path_length_at_10pct_m": 753.7,
+      "needs_grade_design": true,
+      "planning_only": false
+    },
+    {
+      "from": 3,
+      "to": 4,
+      "vertical_delta_m": 75.37,
+      "straight_line_grade_pct": 47.1,
+      "minimum_path_length_at_10pct_m": 753.7,
+      "needs_grade_design": true,
+      "planning_only": false
+    },
+    {
+      "from": 4,
+      "to": 5,
+      "vertical_delta_m": -96.91,
+      "straight_line_grade_pct": -23.9,
+      "minimum_path_length_at_10pct_m": 969.1,
+      "needs_grade_design": true,
+      "planning_only": false
+    },
+    {
+      "from": 5,
+      "to": 6,
+      "vertical_delta_m": -9.2,
+      "straight_line_grade_pct": -7.4,
+      "minimum_path_length_at_10pct_m": 92.0,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 6,
+      "to": 7,
+      "vertical_delta_m": -15.07,
+      "straight_line_grade_pct": -9.4,
+      "minimum_path_length_at_10pct_m": 150.7,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 7,
+      "to": 8,
+      "vertical_delta_m": 8.07,
+      "straight_line_grade_pct": 6.5,
+      "minimum_path_length_at_10pct_m": 80.7,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 8,
+      "to": 9,
+      "vertical_delta_m": -0.12,
+      "straight_line_grade_pct": -0.6,
+      "minimum_path_length_at_10pct_m": 1.2,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 9,
+      "to": 10,
+      "vertical_delta_m": 4.62,
+      "straight_line_grade_pct": 1.5,
+      "minimum_path_length_at_10pct_m": 46.2,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 10,
+      "to": 11,
+      "vertical_delta_m": 4.23,
+      "straight_line_grade_pct": 3.4,
+      "minimum_path_length_at_10pct_m": 42.3,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 11,
+      "to": 12,
+      "vertical_delta_m": -14.94,
+      "straight_line_grade_pct": -10.8,
+      "minimum_path_length_at_10pct_m": 149.4,
+      "needs_grade_design": true,
+      "planning_only": false
+    },
+    {
+      "from": 12,
+      "to": 13,
+      "vertical_delta_m": 0.81,
+      "straight_line_grade_pct": 0.6,
+      "minimum_path_length_at_10pct_m": 8.1,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 13,
+      "to": 14,
+      "vertical_delta_m": 2.2,
+      "straight_line_grade_pct": 0.9,
+      "minimum_path_length_at_10pct_m": 22.0,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 14,
+      "to": 15,
+      "vertical_delta_m": 0.64,
+      "straight_line_grade_pct": 0.5,
+      "minimum_path_length_at_10pct_m": 6.4,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 15,
+      "to": 16,
+      "vertical_delta_m": 2.07,
+      "straight_line_grade_pct": 1.7,
+      "minimum_path_length_at_10pct_m": 20.7,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 16,
+      "to": 17,
+      "vertical_delta_m": -0.36,
+      "straight_line_grade_pct": -0.2,
+      "minimum_path_length_at_10pct_m": 3.6,
+      "needs_grade_design": false,
+      "planning_only": false
+    },
+    {
+      "from": 17,
+      "to": 18,
+      "vertical_delta_m": -0.36,
+      "straight_line_grade_pct": -0.2,
+      "minimum_path_length_at_10pct_m": 3.6,
+      "needs_grade_design": false,
+      "planning_only": false
+    }
+  ],
+  "unresolved": "Cape Kidnappers green about 145 m above sea; shared sea-level and low adjacent shoreline holes require longer switchbacks or a deliberately separate elevated terrain zone. Do not squash the hole or silently flatten its cliff. The horizontal plan is not yet final graded terrain."
+}

@@ -1,0 +1,7327 @@
+{
+  "scope": "source route/tee/green ownership audit, excludes unrelated course surfaces but preserves ocean, Rae\u2019s Creek, shared selected holes and natural features; ambiguous hazard ownership remains for aerial check",
+  "new_visible_exclusions": {
+    "tee": 59,
+    "fairway": 41,
+    "green": 33,
+    "bunker": 27
+  },
+  "excluded_feature_records": [
+    {
+      "hole": "machrihanish-01",
+      "source_id": 218700797,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        222,
+        0
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 218700823,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 3
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 592439664,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        164,
+        43,
+        0,
+        0
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 961724005,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        375,
+        0
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 961724020,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 9
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 961724021,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        385,
+        32
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 961724022,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        418,
+        0
+      ],
+      "feature_index": 11
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 962934500,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        149,
+        1,
+        0,
+        179
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 962934503,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        57,
+        1,
+        0,
+        25
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 962934516,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        72,
+        20,
+        0,
+        0
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 962934518,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        52,
+        6,
+        0,
+        69
+      ],
+      "feature_index": 23
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 963067606,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 28
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 963067610,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        131,
+        7,
+        0,
+        136
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 963068850,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 30
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 963068852,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        116,
+        3,
+        0,
+        298
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 962010930,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        73,
+        12,
+        50
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 962934501,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        56,
+        10,
+        31
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "machrihanish-01",
+      "source_id": 962934502,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        67,
+        8,
+        44
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 844340811,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        366,
+        55
+      ],
+      "feature_index": 3
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 844340812,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        354,
+        33
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 844340813,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        327,
+        0
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 844351441,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        395,
+        124
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 844351447,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        448,
+        151
+      ],
+      "feature_index": 7
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 853564319,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        123,
+        63
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007480479,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 13
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007488087,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        127,
+        12,
+        0,
+        330
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007488087,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        127,
+        12,
+        0,
+        330
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007488088,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        90,
+        10,
+        0,
+        262
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007488088,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        90,
+        10,
+        0,
+        262
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007507965,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 24
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007507966,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 25
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007509049,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 34
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1456406476,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        40,
+        0,
+        0,
+        45
+      ],
+      "feature_index": 35
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007480475,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        59,
+        13,
+        238
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007480476,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        90,
+        13,
+        250
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007480477,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        95,
+        13,
+        225
+      ],
+      "feature_index": 11
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007480478,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        61,
+        9,
+        199
+      ],
+      "feature_index": 12
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007480480,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        57,
+        13,
+        144
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007480481,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        53,
+        17,
+        133
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007480482,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        52,
+        18,
+        119
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007480483,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        49,
+        22,
+        99
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007488095,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        93,
+        14,
+        475
+      ],
+      "feature_index": 22
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007507964,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        39,
+        11,
+        421
+      ],
+      "feature_index": 23
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007507969,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        48,
+        9,
+        328
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007507970,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        45,
+        4,
+        337
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007507971,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        34,
+        5,
+        345
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "royal-dornoch-14",
+      "source_id": 1007507973,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        49,
+        0,
+        357
+      ],
+      "feature_index": 32
+    },
+    {
+      "hole": "royal-troon-08",
+      "source_id": 782123121,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 17
+    },
+    {
+      "hole": "royal-troon-08",
+      "source_id": 782144640,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        172,
+        27
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "royal-troon-08",
+      "source_id": 782144641,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        162,
+        60
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "royal-troon-08",
+      "source_id": 782144644,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 20
+    },
+    {
+      "hole": "royal-troon-08",
+      "source_id": 783606423,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        82,
+        0,
+        0,
+        136
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "royal-troon-08",
+      "source_id": 782122492,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        74,
+        13,
+        66
+      ],
+      "feature_index": 7
+    },
+    {
+      "hole": "royal-troon-08",
+      "source_id": 782122493,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        66,
+        14,
+        60
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "royal-troon-08",
+      "source_id": 782122494,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        39,
+        23,
+        29
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "royal-troon-08",
+      "source_id": 782122495,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        32,
+        15,
+        26
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "royal-troon-08",
+      "source_id": 782123115,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        60,
+        13,
+        53
+      ],
+      "feature_index": 11
+    },
+    {
+      "hole": "royal-troon-08",
+      "source_id": 782123116,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        57,
+        11,
+        55
+      ],
+      "feature_index": 12
+    },
+    {
+      "hole": "royal-troon-08",
+      "source_id": 782123118,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        51,
+        10,
+        67
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 490341440,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 3
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 490341441,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 4
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 490416336,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 7
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 672433145,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        392,
+        30
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 672433146,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        222,
+        6,
+        0,
+        216
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 672433147,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        413,
+        46
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 672985478,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        186,
+        7,
+        0,
+        191
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 672985503,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        224,
+        41
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 672985505,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        208,
+        7
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 672985506,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        212,
+        0
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 672985507,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        165,
+        44
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 672985508,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        176,
+        49
+      ],
+      "feature_index": 22
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673199207,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        68,
+        2,
+        0,
+        46
+      ],
+      "feature_index": 23
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673212962,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        418,
+        93
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673212963,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        415,
+        22
+      ],
+      "feature_index": 32
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673212964,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        440,
+        0
+      ],
+      "feature_index": 33
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673212965,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        456,
+        17
+      ],
+      "feature_index": 34
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673212966,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 35
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673212967,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 36
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673212969,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        329,
+        0
+      ],
+      "feature_index": 37
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673212970,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        309,
+        14
+      ],
+      "feature_index": 38
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673212972,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        292,
+        33
+      ],
+      "feature_index": 39
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673212973,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        274,
+        58
+      ],
+      "feature_index": 40
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673212974,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        266,
+        85
+      ],
+      "feature_index": 41
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673489256,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        212,
+        1,
+        0,
+        231
+      ],
+      "feature_index": 42
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 673492417,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 44
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 1568806860,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        272,
+        56
+      ],
+      "feature_index": 46
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 1569120935,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        100,
+        80,
+        0,
+        0
+      ],
+      "feature_index": 47
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 490341438,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        71,
+        7,
+        135
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 490341439,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        58,
+        12,
+        108
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 490341442,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        79,
+        8,
+        75
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 490341443,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        85,
+        3,
+        79
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "lahinch-04",
+      "source_id": 490416348,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        62,
+        44,
+        44
+      ],
+      "feature_index": 13
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "fairways:13",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        97,
+        42,
+        0,
+        0
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "fairways:15",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        106,
+        6,
+        0,
+        46
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "fairways:15",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        106,
+        6,
+        0,
+        46
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "fairways:17",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        138,
+        23,
+        0,
+        68
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "fairways:20",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        79,
+        6,
+        0,
+        254
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "fairways:22",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        118,
+        7,
+        0,
+        256
+      ],
+      "feature_index": 7
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "greens:0",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 8
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "greens:1",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 9
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "greens:13",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 11
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "greens:14",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 12
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:1",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        444,
+        0
+      ],
+      "feature_index": 13
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:2",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        446,
+        0
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:3",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        478,
+        0
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:4",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        414,
+        0
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:5",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        412,
+        0
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:6",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        400,
+        15
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:7",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        238,
+        10
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:8",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        247,
+        0
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:9",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        430,
+        0
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:10",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        279,
+        0
+      ],
+      "feature_index": 22
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:11",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        268,
+        0
+      ],
+      "feature_index": 23
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:17",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        75,
+        0
+      ],
+      "feature_index": 24
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:20",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        56,
+        15
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:21",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        49,
+        0
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:30",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        86,
+        0
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "tees:40",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        72,
+        0
+      ],
+      "feature_index": 32
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "bunkers:36",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        96,
+        13,
+        72
+      ],
+      "feature_index": 33
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "bunkers:37",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        94,
+        10,
+        72
+      ],
+      "feature_index": 34
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "bunkers:59",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        89,
+        16,
+        96
+      ],
+      "feature_index": 40
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "bunkers:60",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        82,
+        9,
+        87
+      ],
+      "feature_index": 41
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "bunkers:75",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        70,
+        10,
+        170
+      ],
+      "feature_index": 42
+    },
+    {
+      "hole": "royal-county-down-09",
+      "source_id": "bunkers:77",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        71,
+        3,
+        161
+      ],
+      "feature_index": 43
+    },
+    {
+      "hole": "ballybunion-11",
+      "source_id": 1416081358,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        91,
+        9,
+        0,
+        35
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "ballybunion-11",
+      "source_id": 1416088715,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 2
+    },
+    {
+      "hole": "ballybunion-11",
+      "source_id": 1416088718,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        330,
+        0
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "ballybunion-11",
+      "source_id": 1416088720,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        302,
+        35
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "ballybunion-11",
+      "source_id": 1416088721,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        315,
+        13
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "ballybunion-11",
+      "source_id": 1456409624,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        77,
+        0,
+        0,
+        30
+      ],
+      "feature_index": 11
+    },
+    {
+      "hole": "ballybunion-11",
+      "source_id": 1456409642,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        126,
+        12,
+        0,
+        88
+      ],
+      "feature_index": 12
+    },
+    {
+      "hole": "ballybunion-11",
+      "source_id": 1568545112,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        87,
+        14,
+        75
+      ],
+      "feature_index": 13
+    },
+    {
+      "hole": "pebble-beach-07",
+      "source_id": "fairways:13",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        79,
+        8,
+        0,
+        74
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "pebble-beach-07",
+      "source_id": "greens:28",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 3
+    },
+    {
+      "hole": "pebble-beach-07",
+      "source_id": "bunkers:62",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        30,
+        8,
+        99
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "pebble-beach-07",
+      "source_id": "bunkers:63",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        42,
+        10,
+        76
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "pebble-beach-07",
+      "source_id": "bunkers:64",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        59,
+        23,
+        121
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "pebble-beach-07",
+      "source_id": "bunkers:65",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        62,
+        33,
+        145
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "fairways:13",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        79,
+        8,
+        0,
+        74
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "fairways:20",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        253,
+        29,
+        0,
+        44
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "greens:28",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 6
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "tees:37",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        328,
+        37
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "tees:38",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        336,
+        18
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "tees:39",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        360,
+        27
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "tees:40",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        351,
+        0
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "tees:41",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        385,
+        0
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "tees:53",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        411,
+        0
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "tees:54",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        369,
+        0
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "tees:55",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        358,
+        8
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "bunkers:62",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        30,
+        8,
+        92
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "bunkers:63",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        42,
+        10,
+        72
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "bunkers:64",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        59,
+        23,
+        45
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "pebble-beach-08",
+      "source_id": "bunkers:65",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        62,
+        33,
+        37
+      ],
+      "feature_index": 32
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "fairways:0",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        116,
+        1,
+        0,
+        321
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "fairways:2",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        104,
+        2,
+        0,
+        292
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "fairways:3",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        60,
+        1,
+        0,
+        140
+      ],
+      "feature_index": 3
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "greens:13",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 4
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "greens:14",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 5
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "tees:74",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        119,
+        0
+      ],
+      "feature_index": 11
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "tees:75",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        116,
+        32
+      ],
+      "feature_index": 12
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:76",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        97,
+        16,
+        234
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:77",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        84,
+        9,
+        217
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:78",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        77,
+        4,
+        207
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:79",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        87,
+        14,
+        215
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:80",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        76,
+        5,
+        200
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:81",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        65,
+        0,
+        183
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:82",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        80,
+        9,
+        136
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:83",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        47,
+        3,
+        173
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:84",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        79,
+        20,
+        147
+      ],
+      "feature_index": 22
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:85",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        76,
+        17,
+        148
+      ],
+      "feature_index": 23
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:103",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        78,
+        24,
+        73
+      ],
+      "feature_index": 26
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:104",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        82,
+        19,
+        73
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "cape-kidnappers-15",
+      "source_id": "bunkers:105",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        81,
+        14,
+        63
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 422694333,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 0
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 422694339,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        145,
+        4,
+        0,
+        241
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 422698195,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 2
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 443673986,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        59,
+        11,
+        0,
+        220
+      ],
+      "feature_index": 3
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 480775692,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        514,
+        14
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 480775693,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        491,
+        0
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 610027433,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        169,
+        5,
+        0,
+        254
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 610027434,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 9
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 610028398,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        13,
+        0
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 611818483,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        71,
+        5,
+        0,
+        271
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 611818484,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 20
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1010765598,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 22
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1010765600,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 23
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1012186874,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        102,
+        2,
+        0,
+        79
+      ],
+      "feature_index": 44
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1012186875,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        86,
+        0,
+        0,
+        29
+      ],
+      "feature_index": 45
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1012186876,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        107,
+        3,
+        0,
+        343
+      ],
+      "feature_index": 46
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1012186877,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        57,
+        6,
+        0,
+        153
+      ],
+      "feature_index": 47
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1012186879,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        47,
+        1,
+        0,
+        79
+      ],
+      "feature_index": 48
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1321956237,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        334,
+        0
+      ],
+      "feature_index": 49
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1321959643,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        50,
+        30
+      ],
+      "feature_index": 51
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1322600161,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        98,
+        46
+      ],
+      "feature_index": 59
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1322624577,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        71,
+        12
+      ],
+      "feature_index": 60
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1322624578,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        51,
+        0
+      ],
+      "feature_index": 61
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1322624587,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        58,
+        3,
+        0,
+        45
+      ],
+      "feature_index": 62
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1322645077,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        390,
+        0
+      ],
+      "feature_index": 63
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1322645078,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        407,
+        9
+      ],
+      "feature_index": 64
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1322645079,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 65
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1322645081,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        580,
+        0
+      ],
+      "feature_index": 66
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1322706279,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 67
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1322708593,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 68
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 610027953,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        73,
+        8,
+        211
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 610027954,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        65,
+        11,
+        192
+      ],
+      "feature_index": 11
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 610027955,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        91,
+        10,
+        220
+      ],
+      "feature_index": 12
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 610027956,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        86,
+        10,
+        202
+      ],
+      "feature_index": 13
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 610027957,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        96,
+        14,
+        204
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 611816989,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        83,
+        6,
+        61
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 611816990,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        89,
+        16,
+        72
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 611816991,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        97,
+        10,
+        78
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011839206,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        75,
+        12,
+        51
+      ],
+      "feature_index": 24
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011839207,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        67,
+        11,
+        42
+      ],
+      "feature_index": 25
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011839208,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        74,
+        9,
+        58
+      ],
+      "feature_index": 26
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011839210,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        47,
+        5,
+        38
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011839215,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        73,
+        12,
+        123
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011839217,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        96,
+        7,
+        143
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011839225,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        49,
+        3,
+        164
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011839226,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        37,
+        10,
+        168
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011839227,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        32,
+        8,
+        114
+      ],
+      "feature_index": 32
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011839228,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        40,
+        1,
+        99
+      ],
+      "feature_index": 33
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011839229,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        34,
+        17,
+        65
+      ],
+      "feature_index": 34
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011839230,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        40,
+        10,
+        70
+      ],
+      "feature_index": 35
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011840939,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        57,
+        14,
+        54
+      ],
+      "feature_index": 36
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011840940,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        93,
+        14,
+        91
+      ],
+      "feature_index": 37
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011840940,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        93,
+        14,
+        89
+      ],
+      "feature_index": 38
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1011840942,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        88,
+        0,
+        72
+      ],
+      "feature_index": 39
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1322086477,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        67,
+        23,
+        43
+      ],
+      "feature_index": 57
+    },
+    {
+      "hole": "carnoustie-06",
+      "source_id": 1322086480,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        77,
+        12,
+        53
+      ],
+      "feature_index": 58
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "fairways:11",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        137,
+        8,
+        0,
+        297
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "fairways:12",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        223,
+        0,
+        0,
+        232
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "fairways:18",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        121,
+        4,
+        0,
+        169
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "greens:29",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 5
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "greens:30",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 6
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "tees:8",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        101,
+        14
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "tees:9",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        155,
+        12
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "tees:10",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        122,
+        0
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "tees:33",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        77,
+        0
+      ],
+      "feature_index": 11
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "tees:34",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        82,
+        22
+      ],
+      "feature_index": 12
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "tees:35",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        55,
+        0
+      ],
+      "feature_index": 13
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "tees:36",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        57,
+        0
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "tees:40",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        91,
+        0
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "tees:61",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        99,
+        47
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "royal-portrush-16",
+      "source_id": "bunkers:29",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        50,
+        9,
+        86
+      ],
+      "feature_index": 22
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 802723572,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        63,
+        8,
+        0,
+        251
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 802723574,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 2
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 802723577,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 3
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 802723583,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        129,
+        4
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 802723584,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        70,
+        0,
+        0,
+        188
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 803022845,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        41,
+        8,
+        0,
+        130
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 803022846,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 7
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 803022863,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        383,
+        0
+      ],
+      "feature_index": 11
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 813245408,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        250,
+        72
+      ],
+      "feature_index": 12
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370348848,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        296,
+        0
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370367441,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        49,
+        1,
+        0,
+        22
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370677334,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        241,
+        16
+      ],
+      "feature_index": 36
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370348847,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        87,
+        16,
+        65
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370348849,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        41,
+        9,
+        34
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370352361,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        41,
+        18,
+        24
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370365872,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        44,
+        15,
+        187
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370370521,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        63,
+        14,
+        64
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370383255,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        56,
+        15,
+        31
+      ],
+      "feature_index": 22
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370399051,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        61,
+        16,
+        183
+      ],
+      "feature_index": 25
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370399052,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        59,
+        25,
+        171
+      ],
+      "feature_index": 26
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370399053,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        34,
+        14,
+        79
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370495918,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        32,
+        14,
+        30
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370495919,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        53,
+        17,
+        61
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370495923,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        45,
+        13,
+        163
+      ],
+      "feature_index": 32
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370495924,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        50,
+        10,
+        175
+      ],
+      "feature_index": 33
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370495928,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        64,
+        9,
+        92
+      ],
+      "feature_index": 34
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370495929,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        53,
+        2,
+        96
+      ],
+      "feature_index": 35
+    },
+    {
+      "hole": "north-berwick-13",
+      "source_id": 1370677335,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        53,
+        0,
+        49
+      ],
+      "feature_index": 37
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 969790426,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 1
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 969790427,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 2
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 969794665,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        536,
+        0
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 969794666,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        548,
+        11
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 969832757,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        187,
+        0
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 969832758,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        234,
+        44
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970106266,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        57,
+        3,
+        0,
+        26
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970106267,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        75,
+        20,
+        0,
+        0
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970106274,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        555,
+        35
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970114285,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        173,
+        3,
+        0,
+        337
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970387049,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        100,
+        3,
+        0,
+        219
+      ],
+      "feature_index": 22
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970387050,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        108,
+        2,
+        0,
+        40
+      ],
+      "feature_index": 23
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970387050,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        108,
+        2,
+        0,
+        40
+      ],
+      "feature_index": 24
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970387051,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        93,
+        14,
+        0,
+        0
+      ],
+      "feature_index": 25
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970710458,
+      "kind": "tee",
+      "reason": "unrelated tee",
+      "comparison_m": [
+        115,
+        104
+      ],
+      "feature_index": 41
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970637674,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        51,
+        9,
+        260
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970637675,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        50,
+        8,
+        236
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970637676,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        90,
+        7,
+        258
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970647769,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        95,
+        4,
+        77
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970647770,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        95,
+        5,
+        75
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970680390,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        81,
+        11,
+        62
+      ],
+      "feature_index": 33
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970710065,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        45,
+        17,
+        261
+      ],
+      "feature_index": 36
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970710066,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        68,
+        9,
+        265
+      ],
+      "feature_index": 37
+    },
+    {
+      "hole": "turnberry-10",
+      "source_id": 970710067,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        72,
+        5,
+        276
+      ],
+      "feature_index": 38
+    },
+    {
+      "hole": "cabot-cliffs-16",
+      "source_id": 1214559849,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        175,
+        0
+      ],
+      "feature_index": 7
+    },
+    {
+      "hole": "cabot-cliffs-16",
+      "source_id": 1214583807,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 8
+    },
+    {
+      "hole": "cabot-cliffs-16",
+      "source_id": 1214552916,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        37,
+        15,
+        98
+      ],
+      "feature_index": 3
+    },
+    {
+      "hole": "cabot-cliffs-16",
+      "source_id": 1214552918,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        32,
+        13,
+        136
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "cabot-cliffs-16",
+      "source_id": 1340974657,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        78,
+        0,
+        117
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 422694325,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 1
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 610022612,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        73,
+        6,
+        0,
+        104
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 610023522,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 11
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 610023523,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        44,
+        1,
+        0,
+        151
+      ],
+      "feature_index": 12
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 610023524,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        44,
+        3,
+        0,
+        67
+      ],
+      "feature_index": 13
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 610026500,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        157,
+        0,
+        0,
+        249
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 610026501,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        461,
+        0
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1011503103,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 21
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1011840956,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 22
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1012854605,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        165,
+        2,
+        0,
+        153
+      ],
+      "feature_index": 23
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1012854606,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        110,
+        0,
+        0,
+        47
+      ],
+      "feature_index": 24
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013144484,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        52,
+        5,
+        0,
+        149
+      ],
+      "feature_index": 25
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013144487,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        98,
+        5,
+        0,
+        38
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013144489,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        90,
+        11,
+        0,
+        230
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013144491,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        95,
+        0
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1322106328,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        341,
+        0
+      ],
+      "feature_index": 41
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1322106329,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        298,
+        10
+      ],
+      "feature_index": 42
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1322385113,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        162,
+        0
+      ],
+      "feature_index": 44
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1322385114,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        144,
+        8
+      ],
+      "feature_index": 45
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1322388600,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        77,
+        0
+      ],
+      "feature_index": 46
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1322388601,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        96,
+        18
+      ],
+      "feature_index": 47
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1322390671,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        13,
+        0
+      ],
+      "feature_index": 48
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1322472164,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 49
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1322472165,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 50
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1322509979,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 51
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 610023867,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        59,
+        11,
+        232
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 610023868,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        54,
+        3,
+        220
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 610023869,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        43,
+        12,
+        212
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 610023870,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        59,
+        12,
+        203
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 610023871,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        53,
+        13,
+        104
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013146244,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        87,
+        9,
+        194
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013146246,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        65,
+        6,
+        55
+      ],
+      "feature_index": 32
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013146247,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        73,
+        10,
+        63
+      ],
+      "feature_index": 33
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013146248,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        53,
+        13,
+        39
+      ],
+      "feature_index": 34
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013146249,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        56,
+        15,
+        41
+      ],
+      "feature_index": 35
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013146250,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        55,
+        22,
+        34
+      ],
+      "feature_index": 36
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013146251,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        73,
+        9,
+        51
+      ],
+      "feature_index": 37
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013146252,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        81,
+        9,
+        65
+      ],
+      "feature_index": 38
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013146253,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        82,
+        13,
+        66
+      ],
+      "feature_index": 39
+    },
+    {
+      "hole": "carnoustie-18",
+      "source_id": 1013146254,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        96,
+        16,
+        78
+      ],
+      "feature_index": 40
+    },
+    {
+      "hole": "cypress-point-16",
+      "source_id": 281740948,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        255,
+        0
+      ],
+      "feature_index": 3
+    },
+    {
+      "hole": "cypress-point-16",
+      "source_id": 281740949,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        249,
+        31
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "cypress-point-16",
+      "source_id": 1138134211,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 13
+    },
+    {
+      "hole": "st-andrews-17",
+      "source_id": "greens:24",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 2
+    },
+    {
+      "hole": "st-andrews-17",
+      "source_id": "greens:32",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 3
+    },
+    {
+      "hole": "st-andrews-17",
+      "source_id": "tees:33",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        329,
+        0
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "st-andrews-17",
+      "source_id": "tees:34",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        364,
+        0
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "st-andrews-17",
+      "source_id": "tees:35",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        328,
+        31
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "st-andrews-17",
+      "source_id": "tees:39",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        107,
+        0
+      ],
+      "feature_index": 7
+    },
+    {
+      "hole": "st-andrews-17",
+      "source_id": "tees:45",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        94,
+        0
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "st-andrews-17",
+      "source_id": "tees:46",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        93,
+        0
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "st-andrews-17",
+      "source_id": "bunkers:54",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        87,
+        20,
+        13
+      ],
+      "feature_index": 13
+    },
+    {
+      "hole": "st-andrews-17",
+      "source_id": "bunkers:61",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        97,
+        26,
+        22
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "st-andrews-17",
+      "source_id": "bunkers:64",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        95,
+        7,
+        23
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "pebble-beach-18",
+      "source_id": "fairways:11",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        44,
+        13,
+        0,
+        0
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "pebble-beach-18",
+      "source_id": "greens:25",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 2
+    },
+    {
+      "hole": "pebble-beach-18",
+      "source_id": "bunkers:67",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        30,
+        0,
+        101
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984165,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 4
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984170,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 8
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984172,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        401,
+        0
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984173,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        413,
+        53
+      ],
+      "feature_index": 11
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984174,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        68,
+        4,
+        0,
+        228
+      ],
+      "feature_index": 12
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809371751,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        279,
+        0
+      ],
+      "feature_index": 25
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809371752,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        106,
+        2,
+        0,
+        29
+      ],
+      "feature_index": 26
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809371761,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        66,
+        4,
+        0,
+        268
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809857898,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 34
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809857899,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        92,
+        0
+      ],
+      "feature_index": 35
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809857900,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        84,
+        7,
+        0,
+        256
+      ],
+      "feature_index": 36
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809857909,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        156,
+        2,
+        0,
+        243
+      ],
+      "feature_index": 37
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984161,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        97,
+        9,
+        66
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984162,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        78,
+        22,
+        49
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984163,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        69,
+        15,
+        38
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984164,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        62,
+        5,
+        30
+      ],
+      "feature_index": 3
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984167,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        75,
+        11,
+        65
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984168,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        78,
+        12,
+        63
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984169,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        34,
+        14,
+        20
+      ],
+      "feature_index": 7
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 808984171,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        71,
+        0,
+        50
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809371746,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        96,
+        9,
+        76
+      ],
+      "feature_index": 23
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809371746,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        96,
+        9,
+        73
+      ],
+      "feature_index": 24
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809371755,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        98,
+        22,
+        68
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809857894,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        56,
+        9,
+        78
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809857895,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        98,
+        11,
+        161
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809857895,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        98,
+        11,
+        164
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809857896,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        74,
+        9,
+        145
+      ],
+      "feature_index": 32
+    },
+    {
+      "hole": "royal-melbourne-06",
+      "source_id": 809857897,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        49,
+        7,
+        124
+      ],
+      "feature_index": 33
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "fairways:7",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        279,
+        22,
+        0,
+        365
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "fairways:44",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        251,
+        23,
+        0,
+        20
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "fairways:45",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        162,
+        5,
+        0,
+        98
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "fairways:46",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        59,
+        1,
+        0,
+        59
+      ],
+      "feature_index": 3
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "fairways:47",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        95,
+        6,
+        0,
+        50
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "fairways:50",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        130,
+        5,
+        0,
+        149
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "fairways:51",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        233,
+        45,
+        0,
+        407
+      ],
+      "feature_index": 7
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "greens:57",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 12
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "greens:58",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 13
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "greens:59",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 14
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:36",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        371,
+        0
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:38",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        350,
+        0
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:39",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        339,
+        0
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:46",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        386,
+        0
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:47",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        378,
+        0
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:48",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        364,
+        0
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:49",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        350,
+        0
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:51",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        328,
+        0
+      ],
+      "feature_index": 22
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:57",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        88,
+        0
+      ],
+      "feature_index": 23
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:58",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        74,
+        0
+      ],
+      "feature_index": 24
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:61",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        52,
+        0
+      ],
+      "feature_index": 25
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:64",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        68,
+        0
+      ],
+      "feature_index": 26
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:65",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        63,
+        0
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:66",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        26,
+        0
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:67",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        50,
+        0
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:68",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        37,
+        0
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "tees:70",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        30,
+        0
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "bunkers:227",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        83,
+        11,
+        79
+      ],
+      "feature_index": 45
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "bunkers:230",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        69,
+        7,
+        50
+      ],
+      "feature_index": 46
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "bunkers:231",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        82,
+        14,
+        64
+      ],
+      "feature_index": 47
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "bunkers:232",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        82,
+        17,
+        71
+      ],
+      "feature_index": 48
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "bunkers:238",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        94,
+        3,
+        94
+      ],
+      "feature_index": 49
+    },
+    {
+      "hole": "pinehurst-2-02",
+      "source_id": "bunkers:239",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        46,
+        6,
+        41
+      ],
+      "feature_index": 50
+    },
+    {
+      "hole": "banff-springs-04",
+      "source_id": 943860143,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 2
+    },
+    {
+      "hole": "banff-springs-04",
+      "source_id": 943860152,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        221,
+        0
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "banff-springs-04",
+      "source_id": 943860153,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        230,
+        27
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "banff-springs-04",
+      "source_id": 943860145,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        91,
+        14,
+        127
+      ],
+      "feature_index": 3
+    },
+    {
+      "hole": "bethpage-black-04",
+      "source_id": "fairways:40",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        42,
+        6,
+        0,
+        15
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "bethpage-black-04",
+      "source_id": "greens:29",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 4
+    },
+    {
+      "hole": "bethpage-black-04",
+      "source_id": "greens:30",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 5
+    },
+    {
+      "hole": "bethpage-black-04",
+      "source_id": "tees:77",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        77,
+        0
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "bethpage-black-04",
+      "source_id": "tees:78",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        94,
+        16
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "bethpage-black-04",
+      "source_id": "tees:79",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        93,
+        0
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "bethpage-black-04",
+      "source_id": "tees:99",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        441,
+        75
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "bethpage-black-04",
+      "source_id": "tees:100",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        374,
+        0
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "bethpage-black-04",
+      "source_id": "tees:101",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        357,
+        0
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "bethpage-black-04",
+      "source_id": "tees:102",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        327,
+        9
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "bethpage-black-04",
+      "source_id": "tees:103",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        314,
+        0
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "bethpage-black-04",
+      "source_id": "bunkers:111",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        52,
+        20,
+        138
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "fairways:1",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        148,
+        5,
+        0,
+        174
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "fairways:2",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        106,
+        0,
+        0,
+        271
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "greens:14",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 3
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "greens:16",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 4
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "tees:40",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        427,
+        0
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "tees:42",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        394,
+        0
+      ],
+      "feature_index": 7
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "tees:44",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        369,
+        0
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "tees:45",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        345,
+        0
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:106",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        92,
+        17,
+        74
+      ],
+      "feature_index": 13
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:142",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        82,
+        11,
+        63
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:146",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        72,
+        0,
+        54
+      ],
+      "feature_index": 25
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:148",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        92,
+        19,
+        74
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:149",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        84,
+        8,
+        65
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:151",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        93,
+        9,
+        72
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:152",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        84,
+        11,
+        60
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:153",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        32,
+        14,
+        128
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:155",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        34,
+        8,
+        137
+      ],
+      "feature_index": 33
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:156",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        38,
+        2,
+        145
+      ],
+      "feature_index": 34
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:158",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        63,
+        5,
+        172
+      ],
+      "feature_index": 36
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:159",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        85,
+        23,
+        197
+      ],
+      "feature_index": 37
+    },
+    {
+      "hole": "oakmont-03",
+      "source_id": "bunkers:160",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        92,
+        23,
+        202
+      ],
+      "feature_index": 38
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 247777353,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        464,
+        0
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 285240132,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 4
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 285240138,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        255,
+        0
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 285240139,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        210,
+        17
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 285240140,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 7
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 285240141,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        32,
+        0,
+        0,
+        18
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 674176453,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 20
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 674184003,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        467,
+        0
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 675740642,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 24
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 1417570522,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        105,
+        77,
+        0,
+        0
+      ],
+      "feature_index": 25
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 285240105,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        39,
+        20,
+        31
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 285240106,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        63,
+        32,
+        51
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 285240107,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        84,
+        31,
+        70
+      ],
+      "feature_index": 3
+    },
+    {
+      "hole": "merion-18",
+      "source_id": 285240142,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        42,
+        13,
+        165
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "riviera-06",
+      "source_id": 778161581,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        201,
+        0
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "riviera-06",
+      "source_id": 778161582,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        200,
+        13
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "riviera-06",
+      "source_id": 778161583,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        207,
+        45
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "riviera-06",
+      "source_id": 1252648480,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 3
+    },
+    {
+      "hole": "riviera-06",
+      "source_id": 1252667689,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 11
+    },
+    {
+      "hole": "riviera-06",
+      "source_id": 1252669106,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        207,
+        76
+      ],
+      "feature_index": 12
+    },
+    {
+      "hole": "riviera-06",
+      "source_id": 1252738878,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        85,
+        5,
+        0,
+        50
+      ],
+      "feature_index": 13
+    },
+    {
+      "hole": "riviera-06",
+      "source_id": 1252738879,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 14
+    },
+    {
+      "hole": "riviera-06",
+      "source_id": 1252742818,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        76,
+        0
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "riviera-06",
+      "source_id": 1252648481,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        48,
+        7,
+        null
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "riviera-06",
+      "source_id": 1252738881,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        39,
+        12,
+        null
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "riviera-06",
+      "source_id": 1252738884,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        46,
+        0,
+        null
+      ],
+      "feature_index": 18
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 777101831,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        96,
+        0
+      ],
+      "feature_index": 3
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 781986202,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        304,
+        0
+      ],
+      "feature_index": 7
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252642813,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 8
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252645956,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        82,
+        62
+      ],
+      "feature_index": 12
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252645957,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        51,
+        30
+      ],
+      "feature_index": 13
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252645958,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        36,
+        0
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252673111,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 20
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252674438,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 26
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252728381,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        274,
+        64
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252745561,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 32
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252745565,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 33
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252745567,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 34
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 789654540,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 36
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252728382,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        278,
+        111
+      ],
+      "feature_index": 37
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252728383,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        170,
+        1,
+        0,
+        208
+      ],
+      "feature_index": 38
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252642814,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        56,
+        7,
+        282
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252642815,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        49,
+        5,
+        253
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252673105,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        84,
+        0,
+        75
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252673107,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        70,
+        17,
+        185
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252673108,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        31,
+        5,
+        176
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252673110,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        40,
+        7,
+        220
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252745558,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        80,
+        13,
+        279
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252745559,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        84,
+        0,
+        281
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 1252745560,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        63,
+        8,
+        283
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "riviera-10",
+      "source_id": 789654539,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        87,
+        32,
+        110
+      ],
+      "feature_index": 35
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672954303,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 18
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672957995,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 24
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672957996,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        569,
+        0
+      ],
+      "feature_index": 25
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672959759,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        76,
+        3,
+        0,
+        140
+      ],
+      "feature_index": 26
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 673095034,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        248,
+        0
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 673095035,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        260,
+        17
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 673095036,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        274,
+        38
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 673129341,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        512,
+        35
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 680728765,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        514,
+        134
+      ],
+      "feature_index": 32
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 680728766,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        529,
+        106
+      ],
+      "feature_index": 33
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 699788841,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 34
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 700317005,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 35
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 1180671223,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        157,
+        100
+      ],
+      "feature_index": 39
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672925267,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        83,
+        0,
+        93
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672925267,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        83,
+        0,
+        86
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672937092,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        79,
+        17,
+        81
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672937093,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        56,
+        19,
+        95
+      ],
+      "feature_index": 3
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672937094,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        47,
+        18,
+        98
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672937095,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        32,
+        10,
+        72
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672954304,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        38,
+        0,
+        21
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672954305,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        48,
+        11,
+        31
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672954306,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        55,
+        9,
+        39
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672954308,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        70,
+        0,
+        53
+      ],
+      "feature_index": 22
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672957994,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        98,
+        4,
+        81
+      ],
+      "feature_index": 23
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 672959760,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        44,
+        14,
+        25
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 863178880,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        64,
+        0,
+        52
+      ],
+      "feature_index": 38
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 1182022994,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        62,
+        10,
+        45
+      ],
+      "feature_index": 43
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 1206002114,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        54,
+        16,
+        62
+      ],
+      "feature_index": 46
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 1206002115,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        53,
+        17,
+        58
+      ],
+      "feature_index": 47
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 1206002117,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        46,
+        16,
+        53
+      ],
+      "feature_index": 48
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 1206006664,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        53,
+        3,
+        38
+      ],
+      "feature_index": 49
+    },
+    {
+      "hole": "pine-valley-07",
+      "source_id": 1206278936,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        76,
+        0,
+        55
+      ],
+      "feature_index": 50
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "fairways:0",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        95,
+        51,
+        0,
+        0
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "fairways:8",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        114,
+        8,
+        0,
+        103
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "fairways:9",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        42,
+        8,
+        0,
+        40
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "fairways:11",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        126,
+        7,
+        0,
+        138
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "fairways:12",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        107,
+        3,
+        0,
+        180
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "greens:0",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 6
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "greens:11",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 7
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "greens:13",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 8
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "greens:14",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 9
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "greens:15",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 10
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "greens:19",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 12
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "tees:2",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        445,
+        0
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "tees:3",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        404,
+        0
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "tees:4",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        366,
+        52
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "tees:19",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        494,
+        51
+      ],
+      "feature_index": 19
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "tees:20",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        503,
+        68
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "tees:48",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        75,
+        0
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "tees:49",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        85,
+        0
+      ],
+      "feature_index": 22
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "bunkers:0",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        95,
+        32,
+        61
+      ],
+      "feature_index": 24
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "bunkers:27",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        97,
+        5,
+        279
+      ],
+      "feature_index": 25
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "bunkers:28",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        94,
+        14,
+        288
+      ],
+      "feature_index": 26
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "bunkers:29",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        48,
+        0,
+        198
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "bunkers:30",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        65,
+        13,
+        193
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "bunkers:31",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        66,
+        11,
+        181
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "bunkers:32",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        55,
+        12,
+        168
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "bunkers:33",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        32,
+        6,
+        166
+      ],
+      "feature_index": 31
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "bunkers:42",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        43,
+        6,
+        144
+      ],
+      "feature_index": 37
+    },
+    {
+      "hole": "kawana-fuji-11",
+      "source_id": "bunkers:43",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        61,
+        14,
+        170
+      ],
+      "feature_index": 38
+    },
+    {
+      "hole": "augusta-11",
+      "source_id": "fairways:5",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        193,
+        8,
+        0,
+        443
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "augusta-11",
+      "source_id": "fairways:17",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        91,
+        4,
+        0,
+        386
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "augusta-11",
+      "source_id": "greens:28",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 5
+    },
+    {
+      "hole": "augusta-11",
+      "source_id": "greens:33",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 6
+    },
+    {
+      "hole": "augusta-11",
+      "source_id": "greens:34",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 7
+    },
+    {
+      "hole": "augusta-11",
+      "source_id": "tees:22",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        67,
+        0
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "augusta-11",
+      "source_id": "bunkers:55",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        87,
+        7,
+        116
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "augusta-13",
+      "source_id": "fairways:17",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        91,
+        4,
+        0,
+        386
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "augusta-13",
+      "source_id": "tees:24",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        308,
+        0
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "augusta-13",
+      "source_id": "tees:25",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        353,
+        0
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "fairways:36",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        76,
+        2,
+        0,
+        110
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "greens:46",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 5
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "greens:57",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 7
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "tees:76",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        488,
+        60
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "tees:77",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        496,
+        72
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "tees:85",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        443,
+        0
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "tees:86",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        388,
+        0
+      ],
+      "feature_index": 11
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "tees:89",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        114,
+        15
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "tees:91",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        139,
+        0
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "bunkers:195",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        86,
+        1,
+        67
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "bunkers:202",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        62,
+        20,
+        111
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "bunkers:203",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        61,
+        10,
+        120
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "bunkers:204",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        52,
+        3,
+        142
+      ],
+      "feature_index": 29
+    },
+    {
+      "hole": "sunningdale-old-10",
+      "source_id": "bunkers:205",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        30,
+        8,
+        149
+      ],
+      "feature_index": 30
+    },
+    {
+      "hole": "crans-sur-sierre-07",
+      "source_id": "fairways:4",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        76,
+        1,
+        0,
+        53
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "crans-sur-sierre-07",
+      "source_id": "fairways:21",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        199,
+        109,
+        0,
+        0
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "crans-sur-sierre-07",
+      "source_id": "greens:7",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 4
+    },
+    {
+      "hole": "crans-sur-sierre-07",
+      "source_id": "tees:22",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        235,
+        0
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "crans-sur-sierre-07",
+      "source_id": "tees:23",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        108,
+        0
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "crans-sur-sierre-07",
+      "source_id": "tees:24",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        132,
+        0
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "crans-sur-sierre-07",
+      "source_id": "bunkers:17",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        81,
+        4,
+        67
+      ],
+      "feature_index": 16
+    },
+    {
+      "hole": "crans-sur-sierre-07",
+      "source_id": "bunkers:18",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        63,
+        4,
+        49
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "tpc-sawgrass-17",
+      "source_id": "fairways:29",
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        113,
+        10,
+        0,
+        153
+      ],
+      "feature_index": 1
+    },
+    {
+      "hole": "tpc-sawgrass-17",
+      "source_id": "greens:41",
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 3
+    },
+    {
+      "hole": "tpc-sawgrass-17",
+      "source_id": "tees:53",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        145,
+        0
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "tpc-sawgrass-17",
+      "source_id": "tees:54",
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        118,
+        0
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "tpc-sawgrass-17",
+      "source_id": "bunkers:122",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        76,
+        1,
+        87
+      ],
+      "feature_index": 9
+    },
+    {
+      "hole": "tpc-sawgrass-17",
+      "source_id": "bunkers:123",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        97,
+        18,
+        123
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "tpc-sawgrass-17",
+      "source_id": "bunkers:124",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        93,
+        9,
+        87
+      ],
+      "feature_index": 11
+    },
+    {
+      "hole": "tpc-sawgrass-17",
+      "source_id": "bunkers:126",
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        93,
+        13,
+        116
+      ],
+      "feature_index": 12
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678332879,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        402,
+        71
+      ],
+      "feature_index": 2
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678332880,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        423,
+        43
+      ],
+      "feature_index": 3
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678332881,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        446,
+        19
+      ],
+      "feature_index": 4
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678332882,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        467,
+        0
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678335774,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        98,
+        1,
+        0,
+        203
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678339754,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        456,
+        50
+      ],
+      "feature_index": 7
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678339755,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        423,
+        81
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678345066,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 9
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678346387,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        77,
+        8,
+        0,
+        186
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678346387,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        77,
+        8,
+        0,
+        186
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678576943,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        146,
+        8,
+        0,
+        299
+      ],
+      "feature_index": 17
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 779438539,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 31
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678969467,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        38,
+        17,
+        208
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678969469,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        96,
+        14,
+        169
+      ],
+      "feature_index": 22
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 678970303,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        88,
+        11,
+        77
+      ],
+      "feature_index": 23
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 679586262,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        41,
+        15,
+        22
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 679590424,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        96,
+        4,
+        88
+      ],
+      "feature_index": 28
+    },
+    {
+      "hole": "valderrama-18",
+      "source_id": 1331622115,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        86,
+        9,
+        80
+      ],
+      "feature_index": 32
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 618681230,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        494,
+        60
+      ],
+      "feature_index": 0
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 618682013,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 1
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 619360912,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        461,
+        21
+      ],
+      "feature_index": 5
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 619898981,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        397,
+        55
+      ],
+      "feature_index": 6
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 619898982,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        383,
+        67
+      ],
+      "feature_index": 7
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 619898983,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        349,
+        94
+      ],
+      "feature_index": 8
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 620162686,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        82,
+        1,
+        0,
+        206
+      ],
+      "feature_index": 10
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 620162694,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        167,
+        101
+      ],
+      "feature_index": 11
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 620162697,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        114,
+        2,
+        0,
+        229
+      ],
+      "feature_index": 14
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 620174779,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        135,
+        9,
+        0,
+        239
+      ],
+      "feature_index": 15
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849324914,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        431,
+        0
+      ],
+      "feature_index": 20
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849324915,
+      "kind": "tee",
+      "reason": "neighbor tee",
+      "comparison_m": [
+        470,
+        40
+      ],
+      "feature_index": 21
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849327619,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 24
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849529640,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 32
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849539750,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 39
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849623450,
+      "kind": "green",
+      "reason": "other green",
+      "comparison_m": null,
+      "feature_index": 44
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849623454,
+      "kind": "fairway",
+      "reason": "neighbor fairway",
+      "comparison_m": [
+        129,
+        58,
+        0,
+        0
+      ],
+      "feature_index": 47
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849327617,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        77,
+        4,
+        60
+      ],
+      "feature_index": 22
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849327618,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        45,
+        6,
+        26
+      ],
+      "feature_index": 23
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849327620,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        64,
+        7,
+        44
+      ],
+      "feature_index": 25
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849327621,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        58,
+        0,
+        38
+      ],
+      "feature_index": 26
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849327622,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        36,
+        9,
+        17
+      ],
+      "feature_index": 27
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849529642,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        46,
+        7,
+        52
+      ],
+      "feature_index": 34
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849623449,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        94,
+        75,
+        34
+      ],
+      "feature_index": 43
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849623452,
+      "kind": "bunker",
+      "reason": "neighbor bunker outside intended miss zone",
+      "comparison_m": [
+        87,
+        28,
+        68
+      ],
+      "feature_index": 46
+    },
+    {
+      "hole": "winged-foot-18",
+      "source_id": 849539753,
+      "kind": "fairway",
+      "reason": "detached off-route feature, user flagged; preserve West 18 primary fairway 619360899",
+      "feature_index": 42
+    }
+  ],
+  "surface_mapping_gates": {
+    "royal-dornoch-14": [
+      "fairway"
+    ],
+    "ballybunion-11": [
+      "tee pads"
+    ],
+    "riviera-10": [
+      "fairway"
+    ]
+  }
+}
