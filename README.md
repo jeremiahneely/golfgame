@@ -104,8 +104,10 @@ A course file lists its holes: par, stroke index, where to find each tee and gre
 - **Tipping.** `tipping()` weighs the pull of a turn against the slope. On the level only a hard turn above about 14 m/s goes over; across a hill much less does. The inside wheels lift and the tyres squeal first, so there is time to let go.
 - **Tumbling.** `Wreck` is a small rigid body that slides, rolls, meets trunks and walls, and floats for a moment. The driver is thrown out as a `Ragdoll` (`src/actors/ragdoll.ts`), which is turned back into an ordinary pose for the rig.
 - **Water.** A creek can be driven through. Past the hubs the motor drowns, and only well out from the bank is a pond deep enough to cover the roof. Pond depths are estimates.
-- **Damage.** Knocks dent the bodywork where they land (`Cart.dent`), slow the cart and make it pull and smoke. A cart on its side can be tipped up; one that is finished is replaced from the walking panel, so nobody is stranded.
+- **Damage.** Knocks dent the bodywork where they land (`Cart.dent`), slow the cart and make it pull and smoke. A cart on its side can be tipped up.
+- **Writing one off.** The first cart of a round that is finished, whoever did it, is replaced from the walking panel, and its price goes on the tab: US$6,000, about what councils paid per car for new fleets, turned into the course's money. It counts toward Most spent. After the second the pro shop sends no more, and there is no skipping walks or jumping to a bar for the rest of the round.
 - **Injuries.** `src/physics/injury.ts` turns a crash into an injury by its kind and speed. Several compound, with no floor under the distance left. An injury is a slower `Player`, so the caddie, the clubs and the shot patterns all follow from it. Light ones heal after a few holes. They are kept with a saved round.
+- **Piling up.** Every injury still hurting makes the next crash in the cart more dangerous. Unhurt, only a flat-out crash can kill. Badly enough hurt, one at around 30 mph can.
 - **Dying.** A flat-out crash into something solid can kill. Playing alone, that ends the round, drops the saved one and leaves the records alone. The words for all of this are in `src/game/crashes.ts`.
 
 ## Roads and traffic
@@ -148,6 +150,7 @@ Every clubhouse has a door you can walk through, and the courses with a halfway 
 - **Early starts.** A round that tees off before 9 AM finds amateurs half asleep until about 10:30 unless they have had caffeine. Golfers of +4 and better are professionals and are not affected.
 - **Hunger** begins after five holes without food. It costs strength, and putting suffers most.
 - **Too much food** makes a golfer sluggish: shorter, wilder and slower on foot. Far enough past that, nothing more goes down until some holes have passed.
+- **Drink** of every sort has its own room in the stomach: twenty at once, two more with each hole, more for a heavy golfer and less for a light one. It is set so high that nobody playing normally meets it, and is there so that the tab cannot be run up on water.
 - **The cooler** in the cart holds eight things, opened with the food button at the top of the screen or `B`. It is lost with a sunk or wrecked cart.
 - **Sharing.** `src/game/fare.ts` keeps all of it: `state` is plain data and is saved with the round, `tipsy` is how drunk somebody looks from 0 to 1, and `Sip.id` is what they have in hand. The clock never stops for a menu.
 

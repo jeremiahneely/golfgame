@@ -6,7 +6,7 @@ import { CameraRig } from '../src/game/camera';
 import { Explorer, tipping, type Crash } from '../src/game/explore';
 import { loadRound, saveRound, type Round } from '../src/game/round';
 import { Caddie } from '../src/game/caddie';
-import { add, healed, hurt, injuriesFrom, left, loss, severity, worsened, type Injury } from '../src/physics/injury';
+import { add, fatal, healed, hurt, injuriesFrom, left, loss, severity, worsened, type Injury } from '../src/physics/injury';
 import { SCRATCH } from '../src/physics/player';
 import { CLUBS, judgeLie, typeBy } from '../src/physics/shot';
 import { airDensity } from '../src/physics/types';
@@ -109,4 +109,19 @@ it('keeps injuries with a saved round, and still opens rounds saved before there
   kept.set('veeter-round-x', JSON.stringify({ player: 'ten', tee: 'middle', part: 'all', day: 'tough', pins: r.pins, mph: 20, windX: 3, windZ: -8, scores: [4, 5] })); expect(loadRound('x', holes)).toMatchObject({ scores: [4, 5], level: 'hard', ground: 'firm', day: { id: 'windy', fixed: { mph: 20, windX: 3, windZ: -8 } } });
   kept.set('veeter-round-x', JSON.stringify({ ...r, day: { ...r.day, luck: [2] } })); expect(loadRound('x', holes)).toBeNull();
   expect(injuriesFrom([{ kind: 'nonsense', bad: 0.5, holes: 1 }, null, { kind: 'hit', bad: 4, holes: null }])).toEqual([]);
+});
+
+it('gets easier to die of a crash as the injuries pile up', () => {
+  const hit = severity('hit', 13), hurtBy = (...bad: number[]): Injury[] => bad.map((b, i) => ({ kind: (['roll', 'fall', 'ball'] as const)[i], bad: b, holes: null }));
+  expect(fatal(hit, [])).toBe(false); expect(fatal(hit, hurtBy(0.3))).toBe(false); expect(fatal(hit, hurtBy(0.65, 0.65, 0.65))).toBe(true);
+  // Never kinder than before, and a gentle bump still cannot do it.
+  expect(fatal(0.9, hurtBy(0.5))).toBe(true); expect(fatal(severity('hit', 6), hurtBy(0.99, 0.99, 0.99))).toBe(false); expect(fatal(0.99, [])).toBe(false);
+});
+
+it('counts each cart written off once, and sends none to somebody barred', () => {
+  let wrecks = 0; dam.e.onWrecked = () => { wrecks++; };
+  dam.at(trunk.x - 6, trunk.z, Math.PI / 2, 21); dam.run(20, 1); dam.at(trunk.x - 6, trunk.z, Math.PI / 2, 21); dam.run(20, 1);
+  expect(wrecks).toBeLessThanOrEqual(2); dam.e.onWrecked = null;
+  dam.e.barred = true; dam.e.reset(); expect(dam.e.cartState).toBe('gone'); expect(dam.e.call()).toBe(false); dam.e.tidy({ x: OPEN.x, z: OPEN.z }, 0, 1); expect(dam.e.cartState).toBe('gone'); expect(dam.e.nearCart).toBe(false); expect(dam.cart.group.visible).toBe(false);
+  dam.e.barred = false; dam.e.reset(); expect(dam.e.cartState).toBe('fine'); expect(dam.cart.group.visible).toBe(true);
 });

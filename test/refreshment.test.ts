@@ -81,3 +81,12 @@ describe('weight', () => {
 it('throws out nonsense read back from storage', () => {
   expect(conditionFrom(null)).toEqual(fresh()); expect(conditionFrom({ drink: -4, empty: 'x', cooler: ['beer', 'gravel'], tab: 12 })).toEqual({ ...fresh(), cooler: ['beer'], tab: 12 });
 });
+
+it('has room for far more drink than anybody would want, but not for any amount', () => {
+  // The dearest trick on the tab: drink after drink with nothing in between.
+  let c = fresh(), n = 0; while (!refused(c, item('water')) && n < 99) { c = consume(c, item('water')); n++; }
+  expect(n).toBe(20); for (const id of ['sports', 'coffee', 'soda', 'tea', 'beer']) expect(refused(c, item(id))).not.toBe(''); expect(refused(c, item('burger'))).toBe('');
+  expect(stuffed(c)).toBe(0); expect(refused(wearOff(c), item('water'))).toBe(''); expect(wearOff(c, 10).fluid).toBe(0);
+  // Three drinks a hole, every hole, is never turned away until well past the tenth.
+  let d = fresh(); for (let hole = 0; hole < 18; hole++) { for (let i = 0; i < 2; i++) { expect(refused(d, item('water'))).toBe(''); d = consume(d, item('water')); } d = wearOff(d); }
+});

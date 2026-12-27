@@ -90,6 +90,8 @@ const CAUSE: Record<CrashKind, (v: string) => string> = {
 };
 export const cause = (c: Crash): string => (c.by ? `${c.kind === 'run' ? 'Run over' : 'Hit'} by ${c.by} doing ${mph(c.speed)}.` : c.mercy && ['hit', 'roll', 'fall'].includes(c.kind) ? `Two golf carts met at ${mph(c.speed)}.` : CAUSE[c.kind](mph(c.speed)));
 
+/** After this many carts written off in a round, the pro shop sends no more. */
+export const CARTS = 2;
 /** What the pro shop says as it hands over the keys to cart number `n`. The first replacement is 1. */
 const SHOP = [
   'The pro shop sent another one. They would like it back.', 'Another cart. The boy who brought it walked home rather than ride with you.', 'The pro shop has started writing things down.',
