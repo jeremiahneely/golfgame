@@ -516,7 +516,7 @@ The four city courses use surveyed terrain, aerial-checked outlines, official ca
 
 ### Royal Portrush
 
-The Dunluce Links at Portrush, Northern Ireland, use the 2021 DAERA coastal lidar and 2010 OSNI lidar where the newer survey misses the first tee area. The club’s regular par-72 routing uses three tee sets. See [the survey notes](tools/courses/royal-portrush.md) for the sources and post-survey changes.
+The Dunluce Links at Portrush, Northern Ireland, use the 2021 DAERA coastal lidar and 2010 OSNI lidar where the newer survey misses the first tee area. The club’s regular par-72 routing uses three tee sets, and is walked with a caddie. The White Rocks, the cliffs to Dunluce and the Skerries beyond it come from the same survey. See [the survey notes](tools/courses/royal-portrush.md) for the sources and post-survey changes.
 
 ### Royal County Down
 

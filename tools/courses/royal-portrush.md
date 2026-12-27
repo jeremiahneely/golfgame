@@ -1,6 +1,6 @@
 # Royal Portrush, Dunluce Links
 
-The club’s regular 18-hole, par-72 layout, with Blue, White and Red tees. This foundation uses the men's stroke indexes and a common par for all tees. The [club hole guide](https://www.royalportrushgolfclub.com/courses/the-dunluce/) lists the Red tee at holes 4 and 9 as par 5, while the [2025 Open guide](https://www.theopen.com/previous-opens/royal-portrush-153rd-open/course-guide) describes the separate par-71 tournament card. Club yardages are in yards.
+The club’s regular 18-hole, par-72 layout, with Blue, White and Red tees. It uses the men's stroke indexes and a common par for all tees. The [club hole guide](https://www.royalportrushgolfclub.com/courses/the-dunluce/) lists the Red tee at holes 4 and 9 as par 5, while the [2025 Open guide](https://www.theopen.com/previous-opens/royal-portrush-153rd-open/course-guide) describes the separate par-71 tournament card. Club yardages are in yards.
 
 | Material | Source |
 | --- | --- |
@@ -17,14 +17,30 @@ The manifest stores mapped feature geometry and tee positions chosen on the mapp
 
 The 2021 surface predates changes covered by [planning case LA01/2023/0815/F](https://causewaycoastandglens.gov.uk/uploads/general/231122_PC_Item_5.4_Major_Item_LA01.2023.0815.F_Royal_Portrush.pdf) and the [2025 superintendent factsheet](https://pgatourmedia.pgatourhq.com/static-assets/page/files/tours/2025/pgatour/theopenchampionship/gCAAFactsSheet/GCSAA.pdf). The Blue tee on 4 follows the regular club card at 479 yards. The added 2025 championship tee and revised contouring on the seventh green need later survey data. The range uses the mapped area northeast of the clubhouse. Its hitting strip and target flags are approximations on measured ground. The [club’s practice page](https://www.royalportrushgolfclub.com/courses/practice/) confirms a long-game area, a putting green and two short-game greens.
 
-For the outer edges of the terrain, nearest surveyed heights carry across gaps outside the hole corridors and mown features. The sea uses an approximate tide and an estimated bed outside the survey. The course uses the game’s links vegetation with the planting described below. The clubhouse is based on the mapped building, with an estimated doorway, and the menu and tournament are fictional.
+The putting green is the one in front of the clubhouse, and the chipping green the bunkered one by the 18th, which is how photographs and the 2021 image show them. Both of the club's courses are [walking only](https://www.royalportrushgolfclub.com/?p=52) but for golfers with a medical note, so the game gives a caddie and no carts. The menu and the tournament are invented.
+
+The 2021 survey ends at the course's edge on the south and east. Within 110 m of it the ground passes over into Terrain Tiles, some 30 m fine, so the caravan park and the hill beside the 3rd and 4th have the right shape and no detail. No green, tee, fairway or bunker lies there. The sea uses an approximate tide and an estimated bed.
 
 Rebuild with the dependencies in [the course guide](../../docs/adding-a-course.md), plus `lerc`. Run `python tools/fetch_course.py royal-portrush`, `python tools/roads.py royal-portrush`, then `MENU_COURSES=royal-portrush npm run assets:menu`. Source tiles and the regional archive are cached under `COURSE_CACHE` or `/tmp/course-cache`.
 
 ## East Strand and the Dunluce rough
 
-The [club aerial](https://www.royalportrushgolfclub.com/wp-content/uploads/2025/03/Dunluce-Highlight.jpg) and [low-light course view](https://www.royalportrushgolfclub.com/wp-content/uploads/2025/03/Dunluce-Course-1.jpg) informed the palette and the contrast between scrub, dune crests and cut turf. Neither photograph is distributed. The fifth green sits above a sandy bank. The white limestone farther east is outside the detailed survey window.
+The palette and the planting were set beside the [club aerial](https://www.royalportrushgolfclub.com/wp-content/uploads/2025/03/Dunluce-Highlight.jpg) and [GolfPass's pictures of all eighteen holes](https://www.golfpass.com/travel-advisor/photo-galleries/hole-by-hole-tour-of-royal-portrushs-dunluce-links-site-of-the-2019-open-championship). No photograph is distributed.
 
-The sand line follows the first sustained rise of the coastal lidar, approximated by the 3.15 m contour and smoothed alongshore. The game represents that out-of-bounds strand as waste sand. The surf direction approximates the eastern stretch of the curved beach. The Overture ocean polygon masks spurious offshore hills in Terrain Tiles beyond the lidar window. No detailed height sample changes.
+The sand line follows the first sustained rise of the coastal lidar, approximated by the 3.15 m contour and smoothed alongshore. The game represents that out-of-bounds strand as waste sand. The surf direction approximates the eastern stretch of the curved beach. The Overture ocean polygon masks spurious offshore hills in Terrain Tiles beyond the lidar window. The map's footpath along the beach is left out, as the game would lay it in asphalt.
 
-The DAERA 2021 Lot1_Ortho_NI MapServer tiles at level 17 provide a colour sample for each 1 m terrain cell. Dark coherent patches away from playing surfaces are interpreted as scrub and drawn with the existing gorse model. Shadows and vegetation can be confused. Species, radii and individual clump positions are estimates. Grass uses the aerial colour and local relief, with a narrow fringe around unmown bunker lips. Its encoded height stays below the 10 cm threshold for intercepting shots. No revetting switch is used because that would reshape the surveyed bunker floors. The club buildings still use generic models.
+Long grass comes from the shape of the ground: marram on the crests and along the strand, tawny fescue on the slopes, lower round the greens. Thickets are where the 2021 colour image is dark and green and its infrared band bright; they are drawn as gorse, though many are bramble or buckthorn. Heights, species and single plants are estimates, as neither survey published its raw echoes. The woods on the hill are mapped, and each tree in them is placed by rule.
+
+## Buildings and coast
+
+`src/courses/royal-portrush.ts` draws these.
+
+- **Clubhouse:** its plan is mapped (OpenStreetMap). The north front, with its arches, bands of glass, terraces, chimneys and clay roofs, follows a photograph. Heights are judged from it. The other three sides are guessed.
+- **Lodge by the 1st tee:** plan mapped; walls, roof and white lantern after a photograph seen from the road.
+- **White Rocks, the cliffs to Dunluce and the Skerries:** heights and colours of the 2021 survey on 6 m cells (`survey.coast`), stored in `src/courses/planting/royal-portrush.json`. Steep faces take the colour of rock instead: white limestone low down for the first mile and dark basalt above and beyond. Where one gives way to the other is a guess.
+- **Dunluce Castle:** placed from the photograph above, a mile and three quarters off, and only a rough outline of walls and towers.
+- **Striped poles** behind the 10th and 17th greens and **white stones** at the 5th and 10th are named in the club's guide or seen in photographs. Their exact spots are guessed.
+- **Caravans** across Dunluce Road are the mapped plans, painted white.
+- Ten mapped buildings are left out (`STANDS`): championship stands and tents that the 2021 photograph does not show.
+
+The course was compared with photographs hole by hole in software rendering. It has not been tried on a phone or a graphics card.
