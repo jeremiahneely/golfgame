@@ -82,8 +82,8 @@ const STILL: Weather = { id: 'sunny', hour: 9, much: 1, mph: 0, from: 0, windX: 
 const RAINFALL: Partial<Record<Weather['id'], number>> = { drizzle: 0.18, rain: 0.42, storm: 0.6 };
 /** Said under a card with holes slept through. */
 const BLACKED = 'Holes you slept through keep this card out of your records and off the leaderboard.';
-/** What somebody who was out cold is found to have taken on a hole: anything from par to twice par. */
-const lostHole = (par: number, random: () => number): number => par + Math.floor(random() * (par + 1));
+/** What somebody who was out cold is found to have taken on a hole: anything from twice par to three times par. */
+const lostHole = (par: number, random: () => number): number => 2 * par + Math.floor(random() * (par + 1));
 /** What to play: a new round, one left unfinished, a single hole, practice, a tournament, or the round in a room of friends. Tees, golfer and conditions come from the options. */
 export type Start = 'round' | 'hole' | 'practice' | Round | Tour | Link;
 export const isTour = (s: Start): s is Tour => typeof s === 'object' && 'rivals' in s;
