@@ -1,0 +1,2426 @@
+[
+  {
+    "provider": "Scottish Government APGB / Scotland orthoimagery view service",
+    "license": "Not confirmed redistributable; APGB high-res imagery is not open data",
+    "source_page": "https://www.data.gov.uk/dataset/c1e282f1-ebf6-44ec-9578-043bb0115c0e/scottish-government-orthoimagery-view-service-wms",
+    "license_url": "https://www.gov.uk/guidance/public-sector-contracts#aerial-photography-great-britain-apgb",
+    "acquisition": "Unknown; varies by survey",
+    "source_native_resolution_m": "Commercial APGB generally 0.125\u20130.25 m",
+    "status": "reference_only",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=55.424691&mlon=-5.728608#map=17/55.424691/-5.728608",
+    "id": "machrihanish-01",
+    "native_epsg": 27700,
+    "native_bbox": [
+      163864.807,
+      620664.502,
+      164460.815,
+      621050.421
+    ],
+    "source_route_epsg": 27700,
+    "source_route": [
+      [
+        163989.807,
+        620789.502
+      ],
+      [
+        164204.401,
+        620836.49
+      ],
+      [
+        164335.815,
+        620925.421
+      ]
+    ],
+    "bbox_wgs84": [
+      -5.733469630791858,
+      55.422817789024776,
+      -5.723746423463271,
+      55.426564904223355
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by Scottish Government APGB / Scotland orthoimagery view service; clipped RGB reference for course research; respect provider terms.",
+    "qa": "Reference only; no image bytes staged; resolve coverage/permission before construction. Do not download paid/restricted imagery or copy third-party map tiles into this public branch."
+  },
+  {
+    "provider": "Scottish Government APGB / Scotland orthoimagery view service",
+    "license": "Not confirmed redistributable; APGB high-res imagery is not open data",
+    "source_page": "https://www.data.gov.uk/dataset/c1e282f1-ebf6-44ec-9578-043bb0115c0e/scottish-government-orthoimagery-view-service-wms",
+    "license_url": "https://www.gov.uk/guidance/public-sector-contracts#aerial-photography-great-britain-apgb",
+    "acquisition": "Unknown; varies by survey",
+    "source_native_resolution_m": "Commercial APGB generally 0.125\u20130.25 m",
+    "status": "reference_only",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=57.885262&mlon=-4.014732#map=17/57.885262/-4.014732",
+    "id": "royal-dornoch-14",
+    "native_epsg": 27700,
+    "native_bbox": [
+      280470.528,
+      889886.931,
+      280802.518,
+      890520.262
+    ],
+    "source_route_epsg": 27700,
+    "source_route": [
+      [
+        280595.528,
+        890395.262
+      ],
+      [
+        280677.518,
+        890011.931
+      ]
+    ],
+    "bbox_wgs84": [
+      -4.017688774994218,
+      57.88237525756347,
+      -4.011775685036267,
+      57.8881490906426
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by Scottish Government APGB / Scotland orthoimagery view service; clipped RGB reference for course research; respect provider terms.",
+    "qa": "Reference only; no image bytes staged; resolve coverage/permission before construction. Do not download paid/restricted imagery or copy third-party map tiles into this public branch."
+  },
+  {
+    "provider": "Scottish Government APGB / Scotland orthoimagery view service",
+    "license": "Not confirmed redistributable; APGB high-res imagery is not open data",
+    "source_page": "https://www.data.gov.uk/dataset/c1e282f1-ebf6-44ec-9578-043bb0115c0e/scottish-government-orthoimagery-view-service-wms",
+    "license_url": "https://www.gov.uk/guidance/public-sector-contracts#aerial-photography-great-britain-apgb",
+    "acquisition": "Unknown; varies by survey",
+    "source_native_resolution_m": "Commercial APGB generally 0.125\u20130.25 m",
+    "status": "reference_only",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=55.519978&mlon=-4.626197#map=17/55.519978/-4.626197",
+    "id": "royal-troon-08",
+    "native_epsg": 27700,
+    "native_bbox": [
+      234118.796,
+      628141.047,
+      234480.598,
+      628399.185
+    ],
+    "source_route_epsg": 27700,
+    "source_route": [
+      [
+        234355.598,
+        628266.047
+      ],
+      [
+        234243.796,
+        628274.185
+      ]
+    ],
+    "bbox_wgs84": [
+      -4.629136577912677,
+      55.51875770741282,
+      -4.623258059785752,
+      55.52119753883192
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by Scottish Government APGB / Scotland orthoimagery view service; clipped RGB reference for course research; respect provider terms.",
+    "qa": "Reference only; no image bytes staged; resolve coverage/permission before construction. Do not download paid/restricted imagery or copy third-party map tiles into this public branch."
+  },
+  {
+    "provider": "Office of Public Works Ireland 2021 Coastal Aerial LiDAR Survey; Tailte \u00c9ireann orthophotos",
+    "license": "OPW coastal survey CC BY 4.0; national imagery licence required outside coverage",
+    "source_page": "https://www.floodinfo.ie/map/floodmaps/",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "acquisition": "2021 coastal aerial survey (27 August\u201324 November 2021)",
+    "source_native_resolution_m": "0.10 m OPW coastal imagery",
+    "source_tiles": [
+      "/coastal_aerial_lidar_survey_2021_sw_coast/ortho_datasets/tiles/itm/100/509000_688000.tif",
+      "/coastal_aerial_lidar_survey_2021_sw_coast/ortho_datasets/tiles/itm/100/508000_688000.tif"
+    ],
+    "status": "bundled",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=52.938181&mlon=-9.350427#map=17/52.938181/-9.350427",
+    "retrieval_urls": [
+      "https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/coastal_aerial_lidar_survey_2021_sw_coast/ortho_datasets/tiles/itm/100/509000_688000.tif",
+      "https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/coastal_aerial_lidar_survey_2021_sw_coast/ortho_datasets/tiles/itm/100/508000_688000.tif"
+    ],
+    "errors": [],
+    "raster": "lahinch-04.tif",
+    "raster_epsg": 2157,
+    "raster_bbox": [
+      508920.391,
+      688092.004,
+      509530.129,
+      688587.834
+    ],
+    "pixel_size_m": [
+      0.34982099827883656,
+      0.349915314043807
+    ],
+    "width": 1743,
+    "height": 1417,
+    "sha256": "21471c80e14aab5cf2facd40151bc3289022993e693255312adebf92fe8bcc6e",
+    "bytes": 594510,
+    "nonzero_percent": 99.85,
+    "coverage_note": "Coastal survey only; inspect black gaps and obtain separate licensed imagery if source does not cover entire playing area.",
+    "id": "lahinch-04",
+    "native_epsg": 2157,
+    "native_bbox": [
+      508920.391,
+      688092.004,
+      509530.129,
+      688587.834
+    ],
+    "source_route_epsg": 2157,
+    "source_route": [
+      [
+        509045.391,
+        688217.004
+      ],
+      [
+        509272.681,
+        688363.309
+      ],
+      [
+        509405.129,
+        688462.834
+      ]
+    ],
+    "bbox_wgs84": [
+      -9.355030772011542,
+      52.93590188493478,
+      -9.345823925539769,
+      52.940460000642645
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Office of Public Works (OPW), Coastal Aerial LiDAR Survey 2021 - South to West Coast of Ireland, \u00a9 Government of Ireland, CC BY 4.0. Clipped RGB.",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "Department of Agriculture, Environment and Rural Affairs (DAERA), Bluesky / NI 2021 Coastal Survey 4 Band Orthophotography (cached display tiles)",
+    "license": "Open Government Licence v3.0 (OpenDataNI catalogue)",
+    "source_page": "https://www.data.gov.uk/dataset/7151880e-0969-4ee6-bf8c-62884f5b91ed/topographic-lidar-4-band-orthophotgraphy",
+    "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "acquisition": "2021 coastal source; other years unknown",
+    "source_native_resolution_m": "0.1m original color infrared orthophotography; 0.597m/pixel Web Mercator display tiles (actual ground spacing lower at NI latitude)",
+    "status": "bundled",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=54.219383&mlon=-5.879412#map=17/54.219383/-5.879412",
+    "retrieval_urls": [
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83893/126787",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83894/126787",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83895/126787",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83896/126787",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83897/126787",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83898/126787",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83899/126787",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83900/126787",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83893/126788",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83894/126788",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83895/126788",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83896/126788",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83897/126788",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83898/126788",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83899/126788",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83900/126788",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83893/126789",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83894/126789",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83895/126789",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83896/126789",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83897/126789",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83898/126789",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83899/126789",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83900/126789",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83893/126790",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83894/126790",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83895/126790",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83896/126790",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83897/126790",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83898/126790",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83899/126790",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83900/126790",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83893/126791",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83894/126791",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83895/126791",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83896/126791",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83897/126791",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83898/126791",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83899/126791",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83900/126791",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83893/126792",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83894/126792",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83895/126792",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83896/126792",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83897/126792",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83898/126792",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83899/126792",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83900/126792",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83893/126793",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83894/126793",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83895/126793",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83896/126793",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83897/126793",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83898/126793",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83899/126793",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/83900/126793"
+    ],
+    "coverage_note": "Visually checked coverage throughout chosen rectangular crop; false color useful for vegetation/site geometry, not natural turf color or material references. Coastal survey does not establish full wider course coverage.",
+    "raster": "royal-county-down-09.tif",
+    "raster_epsg": 3857,
+    "raster_bbox": [
+      -654947.0938758329,
+      7211290.199208414,
+      -654039.4041649438,
+      7212339.416854486
+    ],
+    "pixel_size_m": [
+      0.5971642834796129,
+      0.5971642834784788
+    ],
+    "width": 1520,
+    "height": 1757,
+    "sha256": "13fc728f91d032829239aa28c809cb13b3075df89da0610a6b3727075eebcec2",
+    "bytes": 1026780,
+    "nonzero_percent": 100.0,
+    "id": "royal-county-down-09",
+    "native_epsg": 29902,
+    "native_bbox": [
+      338113.489,
+      331827.143,
+      338627.5,
+      332425.0
+    ],
+    "source_route_epsg": 29902,
+    "source_route": [
+      [
+        338502.5,
+        332300.0
+      ],
+      [
+        338335.0,
+        332110.0
+      ],
+      [
+        338238.489,
+        331952.143
+      ]
+    ],
+    "bbox_wgs84": [
+      -5.883486931538466,
+      54.216629937745644,
+      -5.8753375228138625,
+      54.22213585142351
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Source: DAERA and Bluesky, OGL v3.0; clipped display tiles.",
+    "color_space": "color-infrared false color displayed as RGB; red vegetation is not natural color",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "Office of Public Works Ireland 2021 Coastal Aerial LiDAR Survey; Tailte \u00c9ireann orthophotos",
+    "license": "OPW coastal survey CC BY 4.0; national imagery licence required outside coverage",
+    "source_page": "https://www.floodinfo.ie/map/floodmaps/",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "acquisition": "2021 coastal aerial survey (27 August\u201324 November 2021)",
+    "source_native_resolution_m": "0.10 m OPW coastal imagery",
+    "source_tiles": [
+      "/coastal_aerial_lidar_survey_2021_sw_coast/ortho_datasets/tiles/itm/100/485000_640000.tif",
+      "/coastal_aerial_lidar_survey_2021_sw_coast/ortho_datasets/tiles/itm/100/486000_640000.tif"
+    ],
+    "status": "bundled",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=52.502419&mlon=-9.678838#map=17/52.502419/-9.678838",
+    "retrieval_urls": [
+      "https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/coastal_aerial_lidar_survey_2021_sw_coast/ortho_datasets/tiles/itm/100/485000_640000.tif",
+      "https://s3.eu-west-1.amazonaws.com/catalogue.floodinfo.opw/coastal_aerial_lidar_survey_2021_sw_coast/ortho_datasets/tiles/itm/100/486000_640000.tif"
+    ],
+    "errors": [],
+    "raster": "ballybunion-11.tif",
+    "raster_epsg": 2157,
+    "raster_bbox": [
+      485883.409,
+      640023.875,
+      486158.054,
+      640632.034
+    ],
+    "pixel_size_m": [
+      0.3498662420382403,
+      0.34991887226696494
+    ],
+    "width": 785,
+    "height": 1738,
+    "sha256": "c15a8ad091c1c6c2ce696fa52079b5bdde8c813998f18702436177fd654504a4",
+    "bytes": 408312,
+    "nonzero_percent": 100.0,
+    "coverage_note": "Coastal survey only; inspect black gaps and obtain separate licensed imagery if source does not cover entire playing area.",
+    "id": "ballybunion-11",
+    "native_epsg": 2157,
+    "native_bbox": [
+      485883.409,
+      640023.875,
+      486158.054,
+      640632.034
+    ],
+    "source_route_epsg": 2157,
+    "source_route": [
+      [
+        486008.409,
+        640507.034
+      ],
+      [
+        486029.998,
+        640259.191
+      ],
+      [
+        486033.054,
+        640221.454
+      ],
+      [
+        486017.163,
+        640148.875
+      ]
+    ],
+    "bbox_wgs84": [
+      -9.680963623765418,
+      52.49965880176664,
+      -9.676711971900485,
+      52.505180093005556
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Office of Public Works (OPW), Coastal Aerial LiDAR Survey 2021 - South to West Coast of Ireland, \u00a9 Government of Ireland, CC BY 4.0. Clipped RGB.",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "Latest USDA CONUS NAIP service mosaic, exact flight date not returned by exportImage; retrieve tile-date vector from NAIP GeoHub",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=594688.4657713906%2C4046609.571111668%2C594946.4389503294%2C4046958.306976553&bboxSR=32610&imageSR=32610&size=430%2C582&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "pebble-beach-07.tif",
+    "raster_epsg": 32610,
+    "raster_bbox": [
+      594688.4657713906,
+      4046609.571111668,
+      594946.4389503294,
+      4046958.306976553
+    ],
+    "pixel_size_m": [
+      0.599937625439177,
+      0.5992025169847962
+    ],
+    "width": 430,
+    "height": 582,
+    "sha256": "24bda4e8ce1adf3b1202d91a537c8e7a27d2fe6eea5b8ea0e44c6dfb1e5cd3a4",
+    "bytes": 74703,
+    "nonzero_percent": 100.0,
+    "id": "pebble-beach-07",
+    "native_epsg": 32610,
+    "native_bbox": [
+      594688.4657713906,
+      4046609.571111668,
+      594946.4389503294,
+      4046958.306976553
+    ],
+    "source_route_epsg": 32610,
+    "source_route": [
+      [
+        594813.4657713906,
+        4046833.306976553
+      ],
+      [
+        594821.4389503294,
+        4046734.571111668
+      ]
+    ],
+    "bbox_wgs84": [
+      -121.94187876046576,
+      36.56020130170013,
+      -121.93895342971281,
+      36.56337026813825
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "Latest USDA CONUS NAIP service mosaic, exact flight date not returned by exportImage; retrieve tile-date vector from NAIP GeoHub",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=594717.9330548551%2C4046607.0188523466%2C595288.9630466518%2C4047054.538591958&bboxSR=32610&imageSR=32610&size=952%2C746&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "pebble-beach-08.tif",
+    "raster_epsg": 32610,
+    "raster_bbox": [
+      594717.9330548551,
+      4046607.0188523466,
+      595288.9630466518,
+      4047054.538591958
+    ],
+    "pixel_size_m": [
+      0.599821419954523,
+      0.5998924123479088
+    ],
+    "width": 952,
+    "height": 746,
+    "sha256": "0be1e360d791cbc3cf754d3db38190531d76a4873f4427b38886d1852f536c05",
+    "bytes": 157945,
+    "nonzero_percent": 100.0,
+    "id": "pebble-beach-08",
+    "native_epsg": 32610,
+    "native_bbox": [
+      594717.9330548551,
+      4046607.0188523466,
+      595288.9630466518,
+      4047054.538591958
+    ],
+    "source_route_epsg": 32610,
+    "source_route": [
+      [
+        594842.9330548551,
+        4046732.0188523466
+      ],
+      [
+        595004.7179796336,
+        4046857.79047798
+      ],
+      [
+        595163.9630466518,
+        4046929.538591958
+      ]
+    ],
+    "bbox_wgs84": [
+      -121.94154983521227,
+      36.560144176186014,
+      -121.93511434139172,
+      36.564234733641264
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "Toit\u016b Te Whenua LINZ / Hawke\u2019s Bay 2025\u20132026 0.2m regional aerial orthophotos (2021\u20132022 0.3m fallback if needed)",
+    "license": "Creative Commons Attribution 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source_page": "https://registry.opendata.aws/nz-imagery/",
+    "collection_urls": [
+      "https://nz-imagery.s3-ap-southeast-2.amazonaws.com/hawkes-bay/hawkes-bay_2025-2026_0.2m/rgb/2193/collection.json",
+      "https://nz-imagery.s3-ap-southeast-2.amazonaws.com/hawkes-bay/hawkes-bay_2021-2022_0.3m/rgb/2193/collection.json"
+    ],
+    "acquisition": "2025\u20132026 Hawke\u2019s Bay 0.2m Rural Aerial Photos (latest collection; only this source needed; no older fallback actually used)",
+    "source_native_resolution_m": 0.2,
+    "coverage_note": "Offshore areas and survey gaps may have blank RGB. Original collection is authoritative.",
+    "status": "bundled",
+    "raster": "cape-kidnappers-15.tif",
+    "raster_epsg": 3857,
+    "raster_bbox": [
+      19708596.824256714,
+      -4815593.0955587365,
+      19709511.679938998,
+      -4814382.643556125
+    ],
+    "pixel_size_m": [
+      0.5971642834749608,
+      0.5971642834785452
+    ],
+    "width": 1532,
+    "height": 2027,
+    "sha256": "8f6bb69da9c923b37a6acf39f5fd79d1f5340b76693d3a56f01db683dfb27307",
+    "bytes": 1278344,
+    "nonzero_percent": 100.0,
+    "id": "cape-kidnappers-15",
+    "native_epsg": 2193,
+    "native_bbox": [
+      1947146.8,
+      5602966.49,
+      1947812.781,
+      5603867.517
+    ],
+    "source_route_epsg": 2193,
+    "source_route": [
+      [
+        1947336.8,
+        5603156.49
+      ],
+      [
+        1947622.781,
+        5603677.517
+      ]
+    ],
+    "bbox_wgs84": [
+      177.04533876133934,
+      -39.65264249068732,
+      177.05355494578396,
+      -39.6442738484158
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Source: Toit\u016b Te Whenua Land Information New Zealand (LINZ); Hawke\u2019s Bay regional aerial photos. Edited from original; CC BY 4.0.",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "Scottish Government APGB / Scotland orthoimagery view service",
+    "license": "Not confirmed redistributable; APGB high-res imagery is not open data",
+    "source_page": "https://www.data.gov.uk/dataset/c1e282f1-ebf6-44ec-9578-043bb0115c0e/scottish-government-orthoimagery-view-service-wms",
+    "license_url": "https://www.gov.uk/guidance/public-sector-contracts#aerial-photography-great-britain-apgb",
+    "acquisition": "Unknown; varies by survey",
+    "source_native_resolution_m": "Commercial APGB generally 0.125\u20130.25 m",
+    "status": "reference_only",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=56.490366&mlon=-2.723231#map=17/56.490366/-2.723231",
+    "id": "carnoustie-06",
+    "native_epsg": 27700,
+    "native_bbox": [
+      355178.383,
+      733229.305,
+      355950.248,
+      733522.248
+    ],
+    "source_route_epsg": 27700,
+    "source_route": [
+      [
+        355825.248,
+        733397.248
+      ],
+      [
+        355753.509,
+        733391.733
+      ],
+      [
+        355497.674,
+        733378.604
+      ],
+      [
+        355363.623,
+        733354.305
+      ],
+      [
+        355303.383,
+        733374.724
+      ]
+    ],
+    "bbox_wgs84": [
+      -2.72952252329618,
+      56.48901345583805,
+      -2.716938614210492,
+      56.491718041505386
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by Scottish Government APGB / Scotland orthoimagery view service; clipped RGB reference for course research; respect provider terms.",
+    "qa": "Reference only; no image bytes staged; resolve coverage/permission before construction. Do not download paid/restricted imagery or copy third-party map tiles into this public branch."
+  },
+  {
+    "provider": "Department of Agriculture, Environment and Rural Affairs (DAERA), Bluesky / NI 2021 Coastal Survey 4 Band Orthophotography (cached display tiles)",
+    "license": "Open Government Licence v3.0 (OpenDataNI catalogue)",
+    "source_page": "https://www.data.gov.uk/dataset/7151880e-0969-4ee6-bf8c-62884f5b91ed/topographic-lidar-4-band-orthophotgraphy",
+    "license_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+    "acquisition": "2021 coastal source; other years unknown",
+    "source_native_resolution_m": "0.1m original color infrared orthophotography; 0.597m/pixel Web Mercator display tiles (actual ground spacing lower at NI latitude)",
+    "status": "bundled",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=55.204959&mlon=-6.624570#map=17/55.204959/-6.624570",
+    "retrieval_urls": [
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82652/126245",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82653/126245",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82654/126245",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82655/126245",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82656/126245",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82657/126245",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82652/126246",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82653/126246",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82654/126246",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82655/126246",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82656/126246",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82657/126246",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82652/126247",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82653/126247",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82654/126247",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82655/126247",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82656/126247",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82657/126247",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82652/126248",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82653/126248",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82654/126248",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82655/126248",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82656/126248",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82657/126248",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82652/126249",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82653/126249",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82654/126249",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82655/126249",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82656/126249",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82657/126249",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82652/126250",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82653/126250",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82654/126250",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82655/126250",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82656/126250",
+      "https://tiles-eu1.arcgis.com/kswen6BYexuc1SUk/arcgis/rest/services/Topographic_LiDAR_4_Band_Orthophotgraphy/MapServer/tile/18/82657/126250"
+    ],
+    "coverage_note": "Visually checked coverage throughout chosen rectangular crop; false color useful for vegetation/site geometry, not natural turf color or material references. Coastal survey does not establish full wider course coverage.",
+    "raster": "royal-portrush-16.tif",
+    "raster_epsg": 3857,
+    "raster_bbox": [
+      -737781.5431299061,
+      7401368.784968009,
+      -737105.5531610101,
+      7402124.197786609
+    ],
+    "pixel_size_m": [
+      0.5971642834769542,
+      0.5971642834778595
+    ],
+    "width": 1132,
+    "height": 1265,
+    "sha256": "0b54bab8db2cbeb5f491af1059eaa0cdcb2e39978afb6a42d8e2212a6954ac07",
+    "bytes": 500946,
+    "nonzero_percent": 100.0,
+    "id": "royal-portrush-16",
+    "native_epsg": 29902,
+    "native_bbox": [
+      287429.318,
+      440416.703,
+      287807.46,
+      440840.14
+    ],
+    "source_route_epsg": 29902,
+    "source_route": [
+      [
+        287682.46,
+        440715.14
+      ],
+      [
+        287554.318,
+        440541.703
+      ]
+    ],
+    "bbox_wgs84": [
+      -6.627603942451642,
+      55.2030239008436,
+      -6.621535413337042,
+      55.206893170997155
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Source: DAERA and Bluesky, OGL v3.0; clipped display tiles.",
+    "color_space": "color-infrared false color displayed as RGB; red vegetation is not natural color",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "Scottish Government APGB / Scotland orthoimagery view service",
+    "license": "Not confirmed redistributable; APGB high-res imagery is not open data",
+    "source_page": "https://www.data.gov.uk/dataset/c1e282f1-ebf6-44ec-9578-043bb0115c0e/scottish-government-orthoimagery-view-service-wms",
+    "license_url": "https://www.gov.uk/guidance/public-sector-contracts#aerial-photography-great-britain-apgb",
+    "acquisition": "Unknown; varies by survey",
+    "source_native_resolution_m": "Commercial APGB generally 0.125\u20130.25 m",
+    "status": "reference_only",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=56.059086&mlon=-2.751902#map=17/56.059086/-2.751902",
+    "id": "north-berwick-13",
+    "native_epsg": 27700,
+    "native_bbox": [
+      352980.745,
+      685206.62,
+      353568.717,
+      685578.253
+    ],
+    "source_route_epsg": 27700,
+    "source_route": [
+      [
+        353105.745,
+        685331.62
+      ],
+      [
+        353394.939,
+        685406.709
+      ],
+      [
+        353443.717,
+        685453.253
+      ]
+    ],
+    "bbox_wgs84": [
+      -2.7566546215531456,
+      56.05738763252011,
+      -2.747148823875173,
+      56.060783846650224
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by Scottish Government APGB / Scotland orthoimagery view service; clipped RGB reference for course research; respect provider terms.",
+    "qa": "Reference only; no image bytes staged; resolve coverage/permission before construction. Do not download paid/restricted imagery or copy third-party map tiles into this public branch."
+  },
+  {
+    "provider": "Scottish Government APGB / Scotland orthoimagery view service",
+    "license": "Not confirmed redistributable; APGB high-res imagery is not open data",
+    "source_page": "https://www.data.gov.uk/dataset/c1e282f1-ebf6-44ec-9578-043bb0115c0e/scottish-government-orthoimagery-view-service-wms",
+    "license_url": "https://www.gov.uk/guidance/public-sector-contracts#aerial-photography-great-britain-apgb",
+    "acquisition": "Unknown; varies by survey",
+    "source_native_resolution_m": "Commercial APGB generally 0.125\u20130.25 m",
+    "status": "reference_only",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=55.326933&mlon=-4.840947#map=17/55.326933/-4.840947",
+    "id": "turnberry-10",
+    "native_epsg": 27700,
+    "native_bbox": [
+      219604.912,
+      606996.67,
+      220131.76,
+      607661.535
+    ],
+    "source_route_epsg": 27700,
+    "source_route": [
+      [
+        219729.912,
+        607121.67
+      ],
+      [
+        219930.239,
+        607332.867
+      ],
+      [
+        220006.76,
+        607481.373
+      ],
+      [
+        219990.734,
+        607536.535
+      ]
+    ],
+    "bbox_wgs84": [
+      -4.8453072183034465,
+      55.323853338160504,
+      -4.836586807806112,
+      55.33001323246635
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by Scottish Government APGB / Scotland orthoimagery view service; clipped RGB reference for course research; respect provider terms.",
+    "qa": "Reference only; no image bytes staged; resolve coverage/permission before construction. Do not download paid/restricted imagery or copy third-party map tiles into this public branch."
+  },
+  {
+    "provider": "Province of Nova Scotia Orthophotomap Database (GeoNOVA)",
+    "license": "Digital orthophoto purchase offered; no redistribution permission verified",
+    "source_page": "https://nsgi.novascotia.ca/datalocator/indexing/",
+    "license_url": "https://geonova.novascotia.ca/new-orthophotography-now-available",
+    "acquisition": "Most current provincial 1:10,000 imagery; site acquisition year unverified",
+    "source_native_resolution_m": "0.2 m provincial aerial imagery nominal",
+    "status": "reference_only",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=46.260519&mlon=-61.278752#map=17/46.260519/-61.278752",
+    "id": "cabot-cliffs-16",
+    "native_epsg": 32620,
+    "native_bbox": [
+      632460.311,
+      5124268.673,
+      632844.678,
+      5124598.237
+    ],
+    "source_route_epsg": 32620,
+    "source_route": [
+      [
+        632719.678,
+        5124473.237
+      ],
+      [
+        632585.311,
+        5124393.673
+      ]
+    ],
+    "bbox_wgs84": [
+      -61.281290542298,
+      46.25899953334761,
+      -61.276212626809546,
+      46.26203931796021
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by Province of Nova Scotia Orthophotomap Database (GeoNOVA); clipped RGB reference for course research; respect provider terms.",
+    "qa": "Reference only; no image bytes staged; resolve coverage/permission before construction. Do not download paid/restricted imagery or copy third-party map tiles into this public branch."
+  },
+  {
+    "provider": "Scottish Government APGB / Scotland orthoimagery view service",
+    "license": "Not confirmed redistributable; APGB high-res imagery is not open data",
+    "source_page": "https://www.data.gov.uk/dataset/c1e282f1-ebf6-44ec-9578-043bb0115c0e/scottish-government-orthoimagery-view-service-wms",
+    "license_url": "https://www.gov.uk/guidance/public-sector-contracts#aerial-photography-great-britain-apgb",
+    "acquisition": "Unknown; varies by survey",
+    "source_native_resolution_m": "Commercial APGB generally 0.125\u20130.25 m",
+    "status": "reference_only",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=56.496375&mlon=-2.721143#map=17/56.496375/-2.721143",
+    "id": "carnoustie-18",
+    "native_epsg": 27700,
+    "native_bbox": [
+      355364.695,
+      733844.567,
+      356035.068,
+      734242.114
+    ],
+    "source_route_epsg": 27700,
+    "source_route": [
+      [
+        355489.695,
+        733969.567
+      ],
+      [
+        355722.655,
+        734041.287
+      ],
+      [
+        355910.068,
+        734117.114
+      ]
+    ],
+    "bbox_wgs84": [
+      -2.7266206891909306,
+      56.49455823648831,
+      -2.715665413616104,
+      56.49819272526708
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by Scottish Government APGB / Scotland orthoimagery view service; clipped RGB reference for course research; respect provider terms.",
+    "qa": "Reference only; no image bytes staged; resolve coverage/permission before construction. Do not download paid/restricted imagery or copy third-party map tiles into this public branch."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2024-06-14",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=591390.394%2C4048638.982%2C591840.431%2C4048966.066&bboxSR=32610&imageSR=32610&size=751%2C546&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "cypress-point-16.tif",
+    "raster_epsg": 32610,
+    "raster_bbox": [
+      591390.394,
+      4048638.982,
+      591840.431,
+      4048966.066
+    ],
+    "pixel_size_m": [
+      0.5992503328894956,
+      0.5990549450554294
+    ],
+    "width": 751,
+    "height": 546,
+    "sha256": "d45a40130afad85b89d024400dd63f5b396a50c6fb9a0ae6624845b705060bce",
+    "bytes": 115623,
+    "nonzero_percent": 100.0,
+    "id": "cypress-point-16",
+    "native_epsg": 32610,
+    "native_bbox": [
+      591390.394,
+      4048638.982,
+      591840.431,
+      4048966.066
+    ],
+    "source_route_epsg": 32610,
+    "source_route": [
+      [
+        591715.431,
+        4048841.066
+      ],
+      [
+        591515.394,
+        4048763.982
+      ]
+    ],
+    "bbox_wgs84": [
+      -121.97848765034435,
+      36.5787974660327,
+      -121.97341907351753,
+      36.58178888962656
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_3612125_nw_10_060_20240614",
+        "ST": "CA",
+        "QQDATE": 1718323200000,
+        "year_ts": 2024
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-121.97707580%2C36.57995540&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "Scottish Government APGB / Scotland orthoimagery view service",
+    "license": "Not confirmed redistributable; APGB high-res imagery is not open data",
+    "source_page": "https://www.data.gov.uk/dataset/c1e282f1-ebf6-44ec-9578-043bb0115c0e/scottish-government-orthoimagery-view-service-wms",
+    "license_url": "https://www.gov.uk/guidance/public-sector-contracts#aerial-photography-great-britain-apgb",
+    "acquisition": "Unknown; varies by survey",
+    "source_native_resolution_m": "Commercial APGB generally 0.125\u20130.25 m",
+    "status": "reference_only",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=56.344724&mlon=-2.811051#map=17/56.344724/-2.811051",
+    "id": "st-andrews-17",
+    "native_epsg": 27700,
+    "native_bbox": [
+      349698.0605577803,
+      716928.005074066,
+      350232.9769016024,
+      717523.3782181797
+    ],
+    "source_route_epsg": 27700,
+    "source_route": [
+      [
+        349823.0605577803,
+        717398.3782181797
+      ],
+      [
+        349967.9955527438,
+        717234.9897233739
+      ],
+      [
+        350030.03976716724,
+        717110.0012220764
+      ],
+      [
+        350107.9769016024,
+        717053.005074066
+      ]
+    ],
+    "bbox_wgs84": [
+      -2.8154337776996936,
+      56.34202164205921,
+      -2.806667390706677,
+      56.34742668279467
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by Scottish Government APGB / Scotland orthoimagery view service; clipped RGB reference for course research; respect provider terms.",
+    "qa": "Reference only; no image bytes staged; resolve coverage/permission before construction. Do not download paid/restricted imagery or copy third-party map tiles into this public branch."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2024-06-14",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=593860.2374450846%2C4047077.8772177226%2C594518.5491060369%2C4047562.3939505257&bboxSR=32610&imageSR=32610&size=1098%2C808&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "pebble-beach-18.tif",
+    "raster_epsg": 32610,
+    "raster_bbox": [
+      593860.2374450846,
+      4047077.8772177226,
+      594518.5491060369,
+      4047562.3939505257
+    ],
+    "pixel_size_m": [
+      0.599555246768929,
+      0.5996494217859903
+    ],
+    "width": 1098,
+    "height": 808,
+    "sha256": "b74bb5e93254ad5fdde7b10f8ff6445bd20add0d9df44802a9938f55799fc065",
+    "bytes": 238915,
+    "nonzero_percent": 100.0,
+    "id": "pebble-beach-18",
+    "native_epsg": 32610,
+    "native_bbox": [
+      593860.2374450846,
+      4047077.8772177226,
+      594518.5491060369,
+      4047562.3939505257
+    ],
+    "source_route_epsg": 32610,
+    "source_route": [
+      [
+        594393.5491060369,
+        4047202.8772177226
+      ],
+      [
+        594241.4104125977,
+        4047363.8246251536
+      ],
+      [
+        594068.1690943035,
+        4047437.3939505257
+      ],
+      [
+        593985.2374450846,
+        4047421.3523702472
+      ]
+    ],
+    "bbox_wgs84": [
+      -121.95107553767347,
+      36.56446485795129,
+      -121.94366030699769,
+      36.56889703298486
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_3612125_nw_10_060_20240614",
+        "ST": "CA",
+        "QQDATE": 1718323200000,
+        "year_ts": 2024
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-121.94870826%2C36.56774987&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "Victoria DTP Vicmap Imagery",
+    "license": "High-resolution aerial imagery available through commercial licence; not approved for public repo redistribution",
+    "source_page": "https://www.land.vic.gov.au/maps-and-spatial/spatial-data/vicmap-catalogue/vicmap-imagery",
+    "license_url": "https://www.land.vic.gov.au/maps-and-spatial/spatial-data/how-to-access-spatial-data",
+    "acquisition": "Most recent coordinated imagery; site acquisition year unverified",
+    "source_native_resolution_m": "Unverified",
+    "status": "reference_only",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=-37.967570&mlon=145.037870#map=17/-37.967570/145.037870",
+    "id": "royal-melbourne-06",
+    "native_epsg": 32755,
+    "native_bbox": [
+      327493.432,
+      5795654.451,
+      327798.853,
+      5796279.779
+    ],
+    "source_route_epsg": 32755,
+    "source_route": [
+      [
+        327618.432,
+        5795779.451
+      ],
+      [
+        327667.348,
+        5795986.352
+      ],
+      [
+        327673.853,
+        5796154.779
+      ]
+    ],
+    "bbox_wgs84": [
+      145.03605759468155,
+      -37.97041550048263,
+      145.03968268767832,
+      -37.96472477889782
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by Victoria DTP Vicmap Imagery; clipped RGB reference for course research; respect provider terms.",
+    "qa": "Reference only; no image bytes staged; resolve coverage/permission before construction. Do not download paid/restricted imagery or copy third-party map tiles into this public branch."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2025-07-27",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=639608.0%2C3895327.0%2C640084.268%2C3895973.349&bboxSR=26917&imageSR=26917&size=794%2C1078&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "pinehurst-2-02.tif",
+    "raster_epsg": 26917,
+    "raster_bbox": [
+      639608.0,
+      3895327.0,
+      640084.268,
+      3895973.349
+    ],
+    "pixel_size_m": [
+      0.599833753148665,
+      0.5995816326529956
+    ],
+    "width": 794,
+    "height": 1078,
+    "sha256": "2d89101dd4b992b3cd55e8c8dc5eda5ae27c30e926169846aeac7ff56daa5ed4",
+    "bytes": 284889,
+    "nonzero_percent": 100.0,
+    "id": "pinehurst-2-02",
+    "native_epsg": 26917,
+    "native_bbox": [
+      639608.0,
+      3895327.0,
+      640084.268,
+      3895973.349
+    ],
+    "source_route_epsg": 26917,
+    "source_route": [
+      [
+        639733.0,
+        3895452.0
+      ],
+      [
+        639850.0,
+        3895680.0
+      ],
+      [
+        639959.268,
+        3895848.349
+      ]
+    ],
+    "bbox_wgs84": [
+      -79.46656281662838,
+      35.19116465792857,
+      -79.46122334155174,
+      35.19705713644322
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_3507953_nw_17_030_20250727",
+        "ST": "NC",
+        "QQDATE": 1753574400000,
+        "year_ts": 2025
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-79.46384566%2C35.19437923&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "Parks Canada Banff NP 15 cm orthophoto",
+    "license": "Open Government Licence - Canada",
+    "source_page": "https://open.canada.ca/data/en/dataset/79bd1269-5bce-4cd7-b8d3-7da75b3e777a",
+    "license_url": "https://open.canada.ca/en/open-government-licence-canada",
+    "acquisition": "2025-08-21 to 2025-08-23",
+    "source_native_resolution_m": 0.15,
+    "source_cog": "https://aerial-imagery-canada.s3-ca-central-1.amazonaws.com/national-parks/banff-national-park/Banff-national-park-2025-15cm-RGBN-mosaic.tif",
+    "status": "bundled",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=51.169997&mlon=-115.524854#map=17/51.169997/-115.524854",
+    "retrieval_url": "https://aerial-imagery-canada.s3-ca-central-1.amazonaws.com/national-parks/banff-national-park/Banff-national-park-2025-15cm-RGBN-mosaic.tif",
+    "raster": "banff-springs-04.tif",
+    "raster_epsg": 26911,
+    "raster_bbox": [
+      602942.85,
+      5669587.35,
+      603315.45,
+      5669940.3
+    ],
+    "pixel_size_m": [
+      0.3498591549295556,
+      0.3498017839446841
+    ],
+    "width": 1065,
+    "height": 1009,
+    "sha256": "8f6427cda8e2280a77af4e6ac4296fd31ad13b32da1d18757545ec17d7f832c4",
+    "bytes": 516106,
+    "nonzero_percent": 100.0,
+    "id": "banff-springs-04",
+    "native_epsg": 32611,
+    "native_bbox": [
+      602942.955,
+      5669587.228,
+      603315.619,
+      5669940.249
+    ],
+    "source_route_epsg": 32611,
+    "source_route": [
+      [
+        603067.955,
+        5669815.249
+      ],
+      [
+        603190.619,
+        5669712.228
+      ]
+    ],
+    "bbox_wgs84": [
+      -115.52756865381446,
+      51.168376276567194,
+      -115.52213875327283,
+      51.17161687564226
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Parks Canada, High-Resolution Imagery Banff National Park and Ya Ha Tinda Ranch, 2025, Open Government Licence \u2013 Canada. Cropped and resampled reference.",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2024-09-13",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=631007.017795052%2C4511485.829161337%2C631516.8265041297%2C4512118.292612678&bboxSR=26918&imageSR=26918&size=850%2C1055&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "bethpage-black-04.tif",
+    "raster_epsg": 26918,
+    "raster_bbox": [
+      631007.017795052,
+      4511485.829161337,
+      631516.8265041297,
+      4512118.292612678
+    ],
+    "pixel_size_m": [
+      0.5997749518560629,
+      0.599491423072726
+    ],
+    "width": 850,
+    "height": 1055,
+    "sha256": "2b8fa2ae7a75aa34aa91950a5c4d57fd8b542747efa52f48b71ba994e54523a8",
+    "bytes": 252051,
+    "nonzero_percent": 100.0,
+    "id": "bethpage-black-04",
+    "native_epsg": 26918,
+    "native_bbox": [
+      631007.017795052,
+      4511485.829161337,
+      631516.8265041297,
+      4512118.292612678
+    ],
+    "source_route_epsg": 26918,
+    "source_route": [
+      [
+        631132.017795052,
+        4511610.829161337
+      ],
+      [
+        631282.0092854775,
+        4511750.030202281
+      ],
+      [
+        631345.0124996811,
+        4511910.048466863
+      ],
+      [
+        631391.8265041297,
+        4511993.292612678
+      ]
+    ],
+    "bbox_wgs84": [
+      -73.44829467522486,
+      40.74381564600641,
+      -73.44212546045144,
+      40.74959251346435
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_4007321_nw_18_060_20240913",
+        "ST": "NY",
+        "QQDATE": 1726185600000,
+        "year_ts": 2024
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-73.44420367%2C40.74766332&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2024-05-30",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=600023.738%2C4486916.2%2C600384.81%2C4487578.364&bboxSR=26917&imageSR=26917&size=602%2C1104&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "oakmont-03.tif",
+    "raster_epsg": 26917,
+    "raster_bbox": [
+      600023.738,
+      4486916.2,
+      600384.81,
+      4487578.364
+    ],
+    "pixel_size_m": [
+      0.5997873754153551,
+      0.5997862318839432
+    ],
+    "width": 602,
+    "height": 1104,
+    "sha256": "9c1fa0fca15c380eeb638ece796bdfd369c8ab15ad611d924f6b244ca18da9c4",
+    "bytes": 133291,
+    "nonzero_percent": 100.0,
+    "id": "oakmont-03",
+    "native_epsg": 26917,
+    "native_bbox": [
+      600023.738,
+      4486916.2,
+      600384.81,
+      4487578.364
+    ],
+    "source_route_epsg": 26917,
+    "source_route": [
+      [
+        600259.81,
+        4487041.2
+      ],
+      [
+        600198.0,
+        4487295.0
+      ],
+      [
+        600148.738,
+        4487453.364
+      ]
+    ],
+    "bbox_wgs84": [
+      -79.81909450465965,
+      40.526907782837114,
+      -79.81472737318036,
+      40.53291557327612
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_4007926_SW_18_60_20240530",
+        "ST": "PA",
+        "QQDATE": 1717027200000,
+        "year_ts": 2024
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-79.81697754%2C40.53034225&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2024-06-13",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=473087.644%2C4427854.016%2C473452.187%2C4428550.207&bboxSR=32618&imageSR=32618&size=608%2C1161&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "merion-18.tif",
+    "raster_epsg": 32618,
+    "raster_bbox": [
+      473087.644,
+      4427854.016,
+      473452.187,
+      4428550.207
+    ],
+    "pixel_size_m": [
+      0.5995773026315874,
+      0.5996477174854209
+    ],
+    "width": 608,
+    "height": 1161,
+    "sha256": "3295d1011594501a00825f67ad81f50915e1f378bb6d7ecaa55624d9cccd6eb4",
+    "bytes": 177597,
+    "nonzero_percent": 100.0,
+    "id": "merion-18",
+    "native_epsg": 32618,
+    "native_bbox": [
+      473087.644,
+      4427854.016,
+      473452.187,
+      4428550.207
+    ],
+    "source_route_epsg": 32618,
+    "source_route": [
+      [
+        473212.644,
+        4428425.207
+      ],
+      [
+        473271.537,
+        4428130.871
+      ],
+      [
+        473327.187,
+        4427979.016
+      ]
+    ],
+    "bbox_wgs84": [
+      -75.31531236893142,
+      40.000443289902094,
+      -75.3110128829238,
+      40.0067272758965
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_4007562_SW_18_60_20240613",
+        "ST": "PA",
+        "QQDATE": 1718236800000,
+        "year_ts": 2024
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-75.31314060%2C40.00294350&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2024-05-06",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=360566.221%2C3767546.028%2C360954.502%2C3767906.965&bboxSR=32611&imageSR=32611&size=648%2C602&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "riviera-06.tif",
+    "raster_epsg": 32611,
+    "raster_bbox": [
+      360566.221,
+      3767546.028,
+      360954.502,
+      3767906.965
+    ],
+    "pixel_size_m": [
+      0.5991990740740109,
+      0.5995631229234519
+    ],
+    "width": 648,
+    "height": 602,
+    "sha256": "0a4a586e66f1e4a9d31cde8d2442dcc31cd827c291499442adcc18e800bf35fc",
+    "bytes": 98285,
+    "nonzero_percent": 100.0,
+    "id": "riviera-06",
+    "native_epsg": 32611,
+    "native_bbox": [
+      360566.221,
+      3767546.028,
+      360954.502,
+      3767906.965
+    ],
+    "source_route_epsg": 32611,
+    "source_route": [
+      [
+        360691.221,
+        3767781.965
+      ],
+      [
+        360829.502,
+        3767671.028
+      ]
+    ],
+    "bbox_wgs84": [
+      -118.5105644470204,
+      34.03933213386694,
+      -118.50630171678549,
+      34.04263784533573
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_3411860_se_11_060_20240506",
+        "ST": "CA",
+        "QQDATE": 1714953600000,
+        "year_ts": 2024
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-118.50767539%2C34.04049410&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2024-05-06",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=361301.913%2C3768180.09%2C361631.097%2C3768691.418&bboxSR=32611&imageSR=32611&size=549%2C853&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "riviera-10.tif",
+    "raster_epsg": 32611,
+    "raster_bbox": [
+      361301.913,
+      3768180.09,
+      361631.097,
+      3768691.418
+    ],
+    "pixel_size_m": [
+      0.5996065573770645,
+      0.5994466588513626
+    ],
+    "width": 549,
+    "height": 853,
+    "sha256": "c455e7c139d82f4642e7f37ee3fe400e805a6aa7b62a5dc38899e1733b614dd7",
+    "bytes": 107005,
+    "nonzero_percent": 100.0,
+    "id": "riviera-10",
+    "native_epsg": 32611,
+    "native_bbox": [
+      361301.913,
+      3768180.09,
+      361631.097,
+      3768691.418
+    ],
+    "source_route_epsg": 32611,
+    "source_route": [
+      [
+        361426.913,
+        3768566.418
+      ],
+      [
+        361506.097,
+        3768368.367
+      ],
+      [
+        361503.765,
+        3768305.09
+      ]
+    ],
+    "bbox_wgs84": [
+      -118.50272147429786,
+      34.04514632269334,
+      -118.49907486306734,
+      34.049799863866426
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_3411860_se_11_060_20240506",
+        "ST": "CA",
+        "QQDATE": 1714953600000,
+        "year_ts": 2024
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-118.50045860%2C34.04687080&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2025-07-04",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=501918.566%2C4403729.345%2C502703.442%2C4404224.397&bboxSR=32618&imageSR=32618&size=1309%2C826&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "pine-valley-07.tif",
+    "raster_epsg": 32618,
+    "raster_bbox": [
+      501918.566,
+      4403729.345,
+      502703.442,
+      4404224.397
+    ],
+    "pixel_size_m": [
+      0.5995996944232157,
+      0.5993365617435128
+    ],
+    "width": 1309,
+    "height": 826,
+    "sha256": "ba05b9710c672b6378fb4c12e18053a3b9f21f0e8298c1c799f569e3cc6101ea",
+    "bytes": 364675,
+    "nonzero_percent": 100.0,
+    "id": "pine-valley-07",
+    "native_epsg": 32618,
+    "native_bbox": [
+      501918.566,
+      4403729.345,
+      502703.442,
+      4404224.397
+    ],
+    "source_route_epsg": 32618,
+    "source_route": [
+      [
+        502043.566,
+        4404099.397
+      ],
+      [
+        502337.095,
+        4403988.039
+      ],
+      [
+        502578.442,
+        4403854.345
+      ]
+    ],
+    "bbox_wgs84": [
+      -74.97759434694825,
+      39.78350524403343,
+      -74.9684262658745,
+      39.78796786150682
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_3907409_sw_18_060_20250704",
+        "ST": "NJ",
+        "QQDATE": 1751587200000,
+        "year_ts": 2025
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-74.97270571%2C39.78583720&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "Geospatial Information Authority of Japan (GSI Tiles seamlessphoto)",
+    "license": "GSI Public Data License 1.0; seamlessphoto photo tiles explicitly listed under Section 2 (source attribution only), not basic survey results; note edited raster.",
+    "license_url": "https://maps.gsi.go.jp/development/ichiran.html",
+    "source_page": "https://maps.gsi.go.jp/",
+    "acquisition": "Latest seamlessphoto mosaic as available; survey year may vary tile to tile",
+    "source_native_resolution_m": "Web Mercator z18 resampled tiles, not certified native resolution",
+    "retrieval_urls": [
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232390/103873.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232390/103874.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232390/103875.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232390/103876.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232390/103877.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232390/103878.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232391/103873.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232391/103874.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232391/103875.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232391/103876.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232391/103877.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232391/103878.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232392/103873.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232392/103874.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232392/103875.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232392/103876.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232392/103877.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232392/103878.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232393/103873.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232393/103874.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232393/103875.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232393/103876.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232393/103877.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232393/103878.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232394/103873.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232394/103874.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232394/103875.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232394/103876.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232394/103877.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232394/103878.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232395/103873.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232395/103874.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232395/103875.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232395/103876.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232395/103877.jpg",
+      "https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/18/232395/103878.jpg"
+    ],
+    "status": "bundled",
+    "raster": "kawana-fuji-11.tif",
+    "raster_epsg": 3857,
+    "raster_bbox": [
+      15488902.621059228,
+      4157150.7991317064,
+      15489664.00552066,
+      4157945.6247930154
+    ],
+    "pixel_size_m": [
+      0.5971642834766239,
+      0.5971642834778839
+    ],
+    "width": 1275,
+    "height": 1331,
+    "sha256": "74c7076316e252cbc2418e497f2cebb371a54d7bcf17028e83b57e60aa68c3b1",
+    "bytes": 537551,
+    "nonzero_percent": 100.0,
+    "id": "kawana-fuji-11",
+    "native_epsg": 6676,
+    "native_bbox": [
+      58379.42,
+      -116243.22,
+      58999.427,
+      -115598.898
+    ],
+    "source_route_epsg": 6676,
+    "source_route": [
+      [
+        58504.42,
+        -116118.22
+      ],
+      [
+        58792.6,
+        -115863.8
+      ],
+      [
+        58874.427,
+        -115723.898
+      ]
+    ],
+    "bbox_wgs84": [
+      139.13918162790975,
+      34.95046309798808,
+      139.1460151169588,
+      34.95630708169577
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Created by clipping GSI Tiles (\u5168\u56fd\u6700\u65b0\u5199\u771f\uff08\u30b7\u30fc\u30e0\u30ec\u30b9\uff09 / seamless aerial photograph tiles) of the Geospatial Information Authority of Japan. Source: https://maps.gsi.go.jp/development/ichiran.html; Public Data License 1.0.",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2025-09-25",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=404923.206%2C3706528.066%2C405470.85%2C3707152.97&bboxSR=26917&imageSR=26917&size=913%2C1042&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "augusta-11.tif",
+    "raster_epsg": 26917,
+    "raster_bbox": [
+      404923.206,
+      3706528.066,
+      405470.85,
+      3707152.97
+    ],
+    "pixel_size_m": [
+      0.5998291347206693,
+      0.5997159309022043
+    ],
+    "width": 913,
+    "height": 1042,
+    "sha256": "528581293df8b475ddebf7473ee97762bc2dcb83273c6a2458a727a84cc4c6e7",
+    "bytes": 284257,
+    "nonzero_percent": 100.0,
+    "id": "augusta-11",
+    "native_epsg": 26917,
+    "native_bbox": [
+      404923.206,
+      3706528.066,
+      405470.85,
+      3707152.97
+    ],
+    "source_route_epsg": 26917,
+    "source_route": [
+      [
+        405345.85,
+        3707027.97
+      ],
+      [
+        405180.0,
+        3706780.0
+      ],
+      [
+        405048.206,
+        3706653.066
+      ]
+    ],
+    "bbox_wgs84": [
+      -82.02356756045918,
+      33.494048685295226,
+      -82.01760666591463,
+      33.49973276410649
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_3308240_ne_17_030_20250925",
+        "ST": "GA",
+        "QQDATE": 1758758400000,
+        "year_ts": 2025
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-82.02076390%2C33.49634348&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2025-09-25",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=404830.487%2C3706454.754%2C405148.67%2C3706823.23&bboxSR=26917&imageSR=26917&size=531%2C615&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "augusta-12.tif",
+    "raster_epsg": 26917,
+    "raster_bbox": [
+      404830.487,
+      3706454.754,
+      405148.67,
+      3706823.23
+    ],
+    "pixel_size_m": [
+      0.5992146892654631,
+      0.5991479674793356
+    ],
+    "width": 531,
+    "height": 615,
+    "sha256": "016386caaa4c5aa667c68acbae8678754afe25129f24db0770aeed2a77cdf5e0",
+    "bytes": 99691,
+    "nonzero_percent": 100.0,
+    "id": "augusta-12",
+    "native_epsg": 26917,
+    "native_bbox": [
+      404830.487,
+      3706454.754,
+      405148.67,
+      3706823.23
+    ],
+    "source_route_epsg": 26917,
+    "source_route": [
+      [
+        405023.67,
+        3706698.23
+      ],
+      [
+        404955.487,
+        3706579.754
+      ]
+    ],
+    "bbox_wgs84": [
+      -82.0245305731735,
+      33.4933792942092,
+      -82.02106669437569,
+      33.49673056212263
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_3308240_ne_17_030_20250925",
+        "ST": "GA",
+        "QQDATE": 1758758400000,
+        "year_ts": 2025
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-82.02315926%2C33.49451769&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2025-09-25",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=404611.088%2C3706374.87%2C405073.0%2C3706991.314&bboxSR=26917&imageSR=26917&size=770%2C1028&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "augusta-13.tif",
+    "raster_epsg": 26917,
+    "raster_bbox": [
+      404611.088,
+      3706374.87,
+      405073.0,
+      3706991.314
+    ],
+    "pixel_size_m": [
+      0.5998857142857288,
+      0.5996536964977319
+    ],
+    "width": 770,
+    "height": 1028,
+    "sha256": "09a14c1a764e0803def767605f21f2550bee7f245ccdb9351cc5ab3ae8c5d052",
+    "bytes": 231377,
+    "nonzero_percent": 100.0,
+    "id": "augusta-13",
+    "native_epsg": 26917,
+    "native_bbox": [
+      404611.088,
+      3706374.87,
+      405073.0,
+      3706991.314
+    ],
+    "source_route_epsg": 26917,
+    "source_route": [
+      [
+        404921.59,
+        3706499.87
+      ],
+      [
+        404948.0,
+        3706710.0
+      ],
+      [
+        404940.0,
+        3706765.0
+      ],
+      [
+        404895.0,
+        3706818.0
+      ],
+      [
+        404736.088,
+        3706866.314
+      ]
+    ],
+    "bbox_wgs84": [
+      -82.02691004216618,
+      33.49263933564256,
+      -82.02187269941618,
+      33.498239664719094
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_3308240_ne_17_030_20250925",
+        "ST": "GA",
+        "QQDATE": 1758758400000,
+        "year_ts": 2025
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-82.02334562%2C33.49618690&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "Environment Agency vertical aerial photography / APGB",
+    "license": "Project-specific licensing/coverage not verified; APGB imagery not open",
+    "source_page": "https://environment.data.gov.uk/dataset/dae203a8-ba24-4c54-bab0-866b9faadb58",
+    "license_url": "https://www.gov.uk/guidance/public-sector-contracts#aerial-photography-great-britain-apgb",
+    "acquisition": "Unknown",
+    "source_native_resolution_m": "EA project imagery 0.1\u20130.5 m, coverage not verified",
+    "status": "reference_only",
+    "location_view_url": "https://www.openstreetmap.org/?mlat=51.376979&mlon=-0.642202#map=17/51.376979/-0.642202",
+    "id": "sunningdale-old-10",
+    "native_epsg": 27700,
+    "native_bbox": [
+      494370.49,
+      164779.39,
+      494828.236,
+      165397.576
+    ],
+    "source_route_epsg": 27700,
+    "source_route": [
+      [
+        494495.49,
+        164904.39
+      ],
+      [
+        494585.5,
+        165125.3
+      ],
+      [
+        494703.236,
+        165272.576
+      ]
+    ],
+    "bbox_wgs84": [
+      -0.6455720840130225,
+      51.37416202465548,
+      -0.6388328695193934,
+      51.37979515857009
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by Environment Agency vertical aerial photography / APGB; clipped RGB reference for course research; respect provider terms.",
+    "qa": "Reference only; no image bytes staged; resolve coverage/permission before construction. Do not download paid/restricted imagery or copy third-party map tiles into this public branch."
+  },
+  {
+    "provider": "Federal Office of Topography swisstopo / SWISSIMAGE",
+    "license": "Swiss federal OGD, free use with source attribution",
+    "license_url": "https://www.swisstopo.admin.ch/en/conditions-geodata",
+    "source_page": "https://www.swisstopo.admin.ch/en/orthophotos-swissimage-10-cm",
+    "acquisition": "Latest SWISSIMAGE mosaic as of retrieval, exact acquisition date not returned by GetMap",
+    "source_native_resolution_m": "10/20 cm depending on region",
+    "retrieval_url": "https://wms.geo.admin.ch/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=ch.swisstopo.swissimage&STYLES=&BBOX=2601200.84%2C1127490.901%2C2601650.39%2C1127920.64&WIDTH=1124&HEIGHT=1075&FORMAT=image%2Fjpeg&SRS=EPSG%3A2056",
+    "status": "bundled",
+    "raster": "crans-sur-sierre-07.tif",
+    "raster_epsg": 2056,
+    "raster_bbox": [
+      2601200.84,
+      1127490.901,
+      2601650.39,
+      1127920.64
+    ],
+    "pixel_size_m": [
+      0.3999555160144834,
+      0.39975720930216446
+    ],
+    "width": 1124,
+    "height": 1075,
+    "sha256": "e38a1d22463439ef049ca8bc17f9b4b12aab7ef9a580bca74e7700a94e15c62a",
+    "bytes": 471740,
+    "nonzero_percent": 100.0,
+    "id": "crans-sur-sierre-07",
+    "native_epsg": 2056,
+    "native_bbox": [
+      2601200.84,
+      1127490.901,
+      2601650.39,
+      1127920.64
+    ],
+    "source_route_epsg": 2056,
+    "source_route": [
+      [
+        2601325.84,
+        1127795.64
+      ],
+      [
+        2601498.51,
+        1127710.17
+      ],
+      [
+        2601525.39,
+        1127660.74
+      ],
+      [
+        2601519.693,
+        1127615.901
+      ]
+    ],
+    "bbox_wgs84": [
+      7.454228811399102,
+      46.29882592146239,
+      7.46006472946702,
+      46.30269259606401
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "\u00a9 swisstopo, SWISSIMAGE; source: Federal Office of Topography, clipped RGB.",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2025-10-20",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=462250.949%2C3340184.0%2C462571.0%2C3340542.429&bboxSR=26917&imageSR=26917&size=534%2C598&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "tpc-sawgrass-17.tif",
+    "raster_epsg": 26917,
+    "raster_bbox": [
+      462250.949,
+      3340184.0,
+      462571.0,
+      3340542.429
+    ],
+    "pixel_size_m": [
+      0.5993464419475237,
+      0.5993795986622136
+    ],
+    "width": 534,
+    "height": 598,
+    "sha256": "166d7961391a685b9fdfdf70a847735122ae2a178a98e215acf4c0d78340c9f0",
+    "bytes": 97487,
+    "nonzero_percent": 100.0,
+    "id": "tpc-sawgrass-17",
+    "native_epsg": 26917,
+    "native_bbox": [
+      462250.949,
+      3340184.0,
+      462571.0,
+      3340542.429
+    ],
+    "source_route_epsg": 26917,
+    "source_route": [
+      [
+        462446.0,
+        3340309.0
+      ],
+      [
+        462375.949,
+        3340417.429
+      ]
+    ],
+    "bbox_wgs84": [
+      -81.39216451857538,
+      30.19252533505107,
+      -81.38882695224035,
+      30.195769746214182
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_3008153_ne_17_030_20251020",
+        "ST": "FL",
+        "QQDATE": 1760918400000,
+        "year_ts": 2025
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-81.39086150%2C30.19463571&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "PNOA / Instituto Geogr\u00e1fico Nacional (IGN) Spain",
+    "license": "CC BY 4.0; exact WMS GetCapabilities AccessConstraints: CC BY 4.0 scne.es",
+    "license_url": "https://ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&REQUEST=GetCapabilities",
+    "source_page": "https://pnoa.ign.es/pnoa-imagen/ortofotos-pnoa-anuales",
+    "acquisition": "Latest PNOA WMS mosaic, exact acquisition date not returned by GetMap",
+    "source_native_resolution_m": "Regional orthophotos normally 0.25 m (up to 0.15 m); WMS actual source date/resolution not independently checked",
+    "retrieval_url": "https://ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=OI.OrthoimageCoverage&STYLES=&BBOX=290521.0979987944%2C4017811.9148919834%2C290932.38599879714%2C4018436.034891976&WIDTH=1029&HEIGHT=1561&FORMAT=image%2Fjpeg&CRS=EPSG%3A25830",
+    "status": "bundled",
+    "raster": "valderrama-18.tif",
+    "raster_epsg": 25830,
+    "raster_bbox": [
+      290521.0979987944,
+      4017811.9148919834,
+      290932.38599879714,
+      4018436.034891976
+    ],
+    "pixel_size_m": [
+      0.3996967930055746,
+      0.3998206277979892
+    ],
+    "width": 1029,
+    "height": 1561,
+    "sha256": "18ab1acadeba8536fcc4c85239f3c58dfc8a032fe7ee0aabc7f027da91e0d4e0",
+    "bytes": 504479,
+    "nonzero_percent": 100.0,
+    "id": "valderrama-18",
+    "native_epsg": 32630,
+    "native_bbox": [
+      290521.098,
+      4017811.915,
+      290932.386,
+      4018436.035
+    ],
+    "source_route_epsg": 32630,
+    "source_route": [
+      [
+        290646.098,
+        4018311.035
+      ],
+      [
+        290694.34,
+        4018086.661
+      ],
+      [
+        290754.679,
+        4018015.193
+      ],
+      [
+        290807.386,
+        4017936.915
+      ]
+    ],
+    "bbox_wgs84": [
+      -5.3325692595818674,
+      36.28254857731492,
+      -5.327825872017454,
+      36.28825989501928
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "PNOA / Sistema Cartogr\u00e1fico Nacional (scne.es), CC BY 4.0. Clipped reference from IGN WMS.",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2024-07-02",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=604544.371%2C4534683.093%2C604973.291%2C4535364.86&bboxSR=32618&imageSR=32618&size=715%2C1137&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "winged-foot-18.tif",
+    "raster_epsg": 32618,
+    "raster_bbox": [
+      604544.371,
+      4534683.093,
+      604973.291,
+      4535364.86
+    ],
+    "pixel_size_m": [
+      0.5998881118880077,
+      0.5996191732629662
+    ],
+    "width": 715,
+    "height": 1137,
+    "sha256": "b0ba2b59634e5d35503257be20449a2c13b6c1ea2fad9f8e53d5ab14e49b57b7",
+    "bytes": 201157,
+    "nonzero_percent": 100.0,
+    "id": "winged-foot-18",
+    "native_epsg": 32618,
+    "native_bbox": [
+      604544.371,
+      4534683.093,
+      604973.291,
+      4535364.86
+    ],
+    "source_route_epsg": 32618,
+    "source_route": [
+      [
+        604694.371,
+        4535214.86
+      ],
+      [
+        604729.539,
+        4534957.071
+      ],
+      [
+        604823.291,
+        4534833.093
+      ]
+    ],
+    "bbox_wgs84": [
+      -73.75775490375939,
+      40.956552909432304,
+      -73.75254381339876,
+      40.96274804639639
+    ],
+    "purpose": "source-hole reference (including surroundings), not a placed composite texture",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_4007302_ne_18_060_20240702",
+        "ST": "NY",
+        "QQDATE": 1719878400000,
+        "year_ts": 2024
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-73.75550880%2C40.95905170&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2025-05-22",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=404950.0%2C3707685.0%2C405370.0%2C3708075.0&bboxSR=26917&imageSR=26917&size=700%2C650&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "augusta-tournament-practice.tif",
+    "raster_epsg": 26917,
+    "raster_bbox": [
+      404950.0,
+      3707685.0,
+      405370.0,
+      3708075.0
+    ],
+    "pixel_size_m": [
+      0.6,
+      0.6
+    ],
+    "width": 700,
+    "height": 650,
+    "sha256": "245f004dd25f34c89ab6dd5c119b10f88df438e4eda8f292cf95744fdb32c82e",
+    "bytes": 122155,
+    "nonzero_percent": 100.0,
+    "id": "augusta-tournament-practice",
+    "native_epsg": 26917,
+    "native_bbox": [
+      404950.0,
+      3707685.0,
+      405370.0,
+      3708075.0
+    ],
+    "bbox_wgs84": [
+      -82.02337700789532,
+      33.50448454095848,
+      -82.01881439287237,
+      33.508038907952134
+    ],
+    "purpose": "practice source reference; footprint to verify",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_3308232_se_17_030_20250522",
+        "ST": "SC",
+        "QQDATE": 1747872000000,
+        "year_ts": 2025
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-82.02109570%2C33.50626172&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2024-06-07",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=387360.0%2C4783020.0%2C387960.0%2C4783720.0&bboxSR=26910&imageSR=26910&size=1000%2C1167&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "bandon-practice-center.tif",
+    "raster_epsg": 26910,
+    "raster_bbox": [
+      387360.0,
+      4783020.0,
+      387960.0,
+      4783720.0
+    ],
+    "pixel_size_m": [
+      0.6,
+      0.5998286203941731
+    ],
+    "width": 1000,
+    "height": 1167,
+    "sha256": "eeaf2ee5ab92ef9f54683f9ab8edea39c3478d4ea4dad654c356fffd36d5a771",
+    "bytes": 277249,
+    "nonzero_percent": 100.0,
+    "id": "bandon-practice-center",
+    "native_epsg": 26910,
+    "native_bbox": [
+      387360.0,
+      4783020.0,
+      387960.0,
+      4783720.0
+    ],
+    "bbox_wgs84": [
+      -124.38639234580184,
+      43.191557247889946,
+      -124.37886763533416,
+      43.19794799055606
+    ],
+    "purpose": "practice source reference; footprint to verify",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_4312453_ne_10_060_20240607",
+        "ST": "OR",
+        "QQDATE": 1717718400000,
+        "year_ts": 2024
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-124.38262999%2C43.19475262&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  },
+  {
+    "provider": "USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP)",
+    "license": "US federal public domain",
+    "license_url": "https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery",
+    "source_page": "https://naip-usdaonline.hub.arcgis.com/",
+    "acquisition": "USDA mosaic flight date at one query point (extent may span multiple frames): 2024-06-07",
+    "source_native_resolution_m": "Typically 0.6 m (latest USDA NAIP), actual scene native resolution not specified by exportImage",
+    "retrieval_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/exportImage?bbox=386888.0%2C4783175.0%2C387108.0%2C4783375.0&bboxSR=26910&imageSR=26910&size=367%2C334&format=jpg&f=image",
+    "status": "bundled",
+    "raster": "bandon-punchbowl.tif",
+    "raster_epsg": 26910,
+    "raster_bbox": [
+      386888.0,
+      4783175.0,
+      387108.0,
+      4783375.0
+    ],
+    "pixel_size_m": [
+      0.5994550408719346,
+      0.5988023952095808
+    ],
+    "width": 367,
+    "height": 334,
+    "sha256": "a5ab16590dc5defdf49c568056833f89a025a67ecb34faab98dd4923571b36cf",
+    "bytes": 34675,
+    "nonzero_percent": 100.0,
+    "id": "bandon-punchbowl",
+    "native_epsg": 26910,
+    "native_bbox": [
+      386888.0,
+      4783175.0,
+      387108.0,
+      4783375.0
+    ],
+    "bbox_wgs84": [
+      -124.39212950879066,
+      43.19288205337658,
+      -124.38938178096684,
+      43.19471538928649
+    ],
+    "purpose": "practice source reference; footprint to verify",
+    "retrieved_utc": "2026-12-27",
+    "attribution": "Imagery by USDA Farm Production and Conservation / National Agriculture Imagery Program (NAIP); clipped RGB reference for course research; respect provider terms.",
+    "visible_catalog_items_at_query_point": [
+      {
+        "Name": "m_4312453_ne_10_060_20240607",
+        "ST": "OR",
+        "QQDATE": 1717718400000,
+        "year_ts": 2024
+      }
+    ],
+    "date_query_url": "https://apps.geo.fpac.usda.gov/geo-imagery/rest/services/naip/conus_naip/ImageServer/identify?geometry=-124.39075564%2C43.19379872&geometryType=esriGeometryPoint&sr=4326&returnCatalogItems=true&returnGeometry=false&f=json",
+    "qa": "Georeferenced RGB display/crop; course centerline visual alignment checked in contact sheet. Not an authoritative survey surface or final game texture."
+  }
+]
