@@ -161,7 +161,7 @@ export class Caddie {
     return CLUBS.find((c) => c.id === id)!;
   }
   /** How far a full shot usually runs on down the hole. */
-  private run(club: Club): number { return club.loft < 25 ? (this.course.links ? 18 : 12) : this.course.links ? 8 : 5; }
+  private run(club: Club): number { const links = this.course.links && !this.course.parkland(this.course.greenCentre.x, this.course.greenCentre.z); return club.loft < 25 ? (links ? 18 : 12) : links ? 8 : 5; }
   /** True when the green is within reach of the longest club worth trying. */
   reaches(from: Spot, lie: Lie): boolean {
     const pin = this.course.pin;

@@ -11,7 +11,8 @@ import HEATHER from './planting/royal-county-down.json';
 const RENDER = 0xefece3, TILE = 0x9c5038, LEAD = 0x7f8686, GRANITE = 0x8d8b86, SLATE = 0x565c66, REDBRICK = 0x9a4a38, BAND = 0xc9b79a, BLACK = 0x1c1d1f;
 
 /** Metres east and north of the Irish Grid's (337000, 331000), as in tools/courses/royal-county-down.py. */
-const at = (e: number, n: number): [number, number] => [e - 1600, 1500 - n];
+type At = (e: number, n: number) => [number, number];
+const at: At = (e, n) => [e - 1600, 1500 - n];
 
 /**
  * The clubhouse, the starter's hut, the flags along the terrace, the Slieve Donard hotel, the striped aiming posts of the blind drives, the
@@ -90,11 +91,12 @@ function flags(kit: Kit, course: Course): void {
 }
 
 /** The hotel beyond the first tee: brick ranges under steep slate, corner turrets, and the spire that so many shots at the ninth are aimed at. */
-function hotel(kit: Kit, course: Course): void {
-  const base = lowest(course, [at(1000, 700), at(1060, 740), at(1130, 745), at(1020, 770)]);
+/** `at` places it elsewhere for Greatest Hits: Links, which has its 6th hole from here. */
+export function hotel(kit: Kit, course: Course, at_: At = at): void {
+  const base = lowest(course, [at_(1000, 700), at_(1060, 740), at_(1130, 745), at_(1020, 770)]);
   /** A range between two points of its middle line, `deep` across, with a mansard whose long sides carry dormers. */
   const range = (a: Spot, b: Spot, deep: number, wall: number, top: number, turrets: string) => {
-    const [x0, z0] = at(...a), [x1, z1] = at(...b), l = Math.hypot(x1 - x0, z1 - z0);
+    const [x0, z0] = at_(...a), [x1, z1] = at_(...b), l = Math.hypot(x1 - x0, z1 - z0);
     kit.at((x0 + x1) / 2, base, (z0 + z1) / 2, Math.atan2(-(z1 - z0), x1 - x0));
     kit.box(-l / 2, l / 2, -1, wall, -deep / 2, deep / 2, REDBRICK).box(-l / 2 - 0.12, l / 2 + 0.12, 4.2, 4.5, -deep / 2 - 0.12, deep / 2 + 0.12, BAND).box(-l / 2 - 0.25, l / 2 + 0.25, wall - 0.35, wall, -deep / 2 - 0.25, deep / 2 + 0.25, BAND);
     kit.within(0, 0, 0, 0, () => kit.hip(l + 0.5, deep + 0.5, wall, top, l - 5, deep - 6, SLATE));
@@ -106,11 +108,11 @@ function hotel(kit: Kit, course: Course): void {
   };
   range([1056, 723], [1124, 750], 19, 13, 18.6, '-0.2,0.5 0.12,0.5 0.47,0.45 0.47,-0.45 0.12,-0.5 -0.2,-0.5'); range([1026, 728], [1024, 771], 15.5, 13.2, 19, '0.48,0 '); range([999, 706], [1062, 713], 20, 13, 18.8, '-0.47,0.42 -0.2,0.5 0.42,0.5 -0.47,-0.4');
   // The tower, square to the front range, and its spire with four small ones at its feet.
-  const [x, z] = at(1039, 704); kit.at(x, base, z, 0.11).box(-3.6, 3.6, -1, 22, -3.6, 3.6, REDBRICK).box(-3.85, 3.85, 18.2, 18.6, -3.85, 3.85, BAND).box(-3.9, 3.9, 21.7, 22.2, -3.9, 3.9, BAND);
+  const [x, z] = at_(1039, 704); const [ax, az] = at_(0, 0), [bx, bz] = at_(1, 0); kit.at(x, base, z, 0.11 + Math.atan2(az - bz, bx - ax)).box(-3.6, 3.6, -1, 22, -3.6, 3.6, REDBRICK).box(-3.85, 3.85, 18.2, 18.6, -3.85, 3.85, BAND).box(-3.9, 3.9, 21.7, 22.2, -3.9, 3.9, BAND);
   kit.around(7.2, 7.2, (_, d) => { for (let s = 0; s < 5; s++) kit.window(0, 1 + s * 3.6, d, 2.2, 2.3, false, [3, 2]); kit.window(-1.4, 19, d, 1.3, 2.3, false, [1, 1]).window(1.4, 19, d, 1.3, 2.3, false, [1, 1]); });
   kit.hip(7.6, 7.6, 22.2, 37.2, 0.1, 0.1, 0x8b4a40).pole(0, 0, 37, 40.4, 0.07, BLACK, 6); for (const a of [-3.3, 3.3]) for (const b of [-3.3, 3.3]) kit.within(a, 0, b, 0, () => kit.box(-0.65, 0.65, 21, 23.4, -0.65, 0.65, REDBRICK).hip(1.6, 1.6, 23.4, 26, 0, 0, 0x8b4a40));
   // Kitchens, pool and ballroom, low and flat, on the town's side.
-  kit.at(0, base, 0, 0); const low = (points: [number, number][], h: number, colour: number, roof: number) => { const o = points.map((p) => at(...p)); prism(kit, o, -1, h, colour); const lid = o.map(([a, b]) => [a, b] as Spot); prism(kit, lid, h, h + 0.12, roof); };
+  kit.at(0, base, 0, 0); const low = (points: [number, number][], h: number, colour: number, roof: number) => { const o = points.map((p) => at_(...p)); prism(kit, o, -1, h, colour); const lid = o.map(([a, b]) => [a, b] as Spot); prism(kit, lid, h, h + 0.12, roof); };
   low([[963, 716], [969.6, 748], [1010, 742], [1004, 709]], 5.2, REDBRICK, SLATE); low([[978, 746], [984, 766], [1016, 760], [1012, 742]], 8.8, REDBRICK, 0xb98f80); low([[1064, 700], [1062, 712], [1088, 724], [1092, 712]], 6.6, REDBRICK, SLATE);
 }
 

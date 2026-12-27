@@ -28,6 +28,7 @@ uniform vec4 uArea;
 uniform float uLinks;
 // 1 where the long grass is golden fescue.
 uniform float uFescue;
+// A trace of forest (MIXED) marks a links with stretches of ordinary turf: the needles' channel then says how far a spot is that.
 // 1 among oak woods, where bare ground is brown clay and sandstone. A little over 1 where such a course has stripes, paved paths and bluestem.
 uniform float uForest;
 // 1 on a rocky ocean coast, where the last channel of the second layer says how far bare ground is rock.
@@ -118,7 +119,8 @@ Turf turfAt(vec2 p) {
   vec4 wide = vec4(0.5), near = vec4(0.5);
   if (worn > 0.0) { wide = texture2D(uNoise, mat2(0.28, 0.96, -0.96, 0.28) * p / 37.3 + vec2(0.55, 0.08)); near = texture2D(uNoise, mat2(-0.52, 0.85, -0.85, -0.52) * p / 5.87 + vec2(0.23, 0.91)); }
   if (worn > 0.3) { t.sand *= 1.0 - 0.9 * smoothstep(0.3, 0.8, worn) * smoothstep(0.50, 0.58, near.b * 0.55 + n3.g * 0.45) * smoothstep(1.6, 0.2, a.b); }  // weeds creep in from the lip
-  t.duff = b.b * smoothstep(0.25, 0.6, n2.g * 0.6 + n3.g * 0.4 + b.b * 0.35);
+  float mixed = step(0.001, uForest) * step(uForest, 0.01), lawn = mixed * b.b, links = uLinks * (1.0 - lawn), fescue = uFescue * (1.0 - lawn);
+  t.duff = (1.0 - mixed) * b.b * smoothstep(0.25, 0.6, n2.g * 0.6 + n3.g * 0.4 + b.b * 0.35);
   t.dry = clamp(b.g * 1.25 + (n2.b - 0.5) * 0.5 * step(0.05, b.g), 0.0, 1.0);
   // Desert breaks into the turf in ragged tongues, and paths have crumbling edges.
   t.waste = smoothstep(0.38, 0.62, g.r + (n2.r - 0.5) * 0.5 + (n3.g - 0.5) * 0.35);
@@ -135,13 +137,13 @@ Turf turfAt(vec2 p) {
   rough = mix(rough, lin(125., 119., 72.), smoothstep(0.65, 0.85, n2.a * 0.6 + n1.g * 0.4) * 0.22);
   // Links and native fescue fairways have no artificial mowing bands. Keep
   // the traditional alternating nap only on ordinary maintained parkland.
-  float striped = (1.0 - uLinks) * (1.0 - uFescue * (1.0 - park())) * (1.0 - 0.75 * hill) * (1.0 - smoothstep(0.13, 0.24, worn));  // only courses above four stars are striped
+  float striped = (1.0 - links) * (1.0 - fescue * (1.0 - park())) * (1.0 - 0.75 * hill) * (1.0 - smoothstep(0.13, 0.24, worn));  // only courses above four stars are striped
   float stripe = smoothstep(-0.12, 0.12, sin(p.x * 3.14159 / 2.6));
   // Mowers lay the grass over, one way then the other, so a stripe is mostly a difference in how it catches the light.
   float weave = sin(dot(p, vec2(0.819, 0.574)) * 3.14159 / 2.6);
   vec3 fairway = mix(lin(68., 90., 42.), lin(88., 109., 53.), 0.12 * mix(0.5, stripe, striped) + 0.4 + turfTone * 0.65);
   // Fescue on sand is thinner, drier and mown any way that suits, so stripes hardly show.
-  fairway = mix(fairway, mix(lin(92., 103., 52.), lin(133., 130., 76.), clamp(0.5 + turfTone * 0.65, 0.0, 1.0)), uLinks * 0.62);
+  fairway = mix(fairway, mix(lin(92., 103., 52.), lin(133., 130., 76.), clamp(0.5 + turfTone * 0.65, 0.0, 1.0)), links * 0.62);
   float cutA = smoothstep(-0.2, 0.2, sin((p.x * 0.8 + p.y * 0.6) * 3.14159 / 0.62));
   float cutB = smoothstep(-0.2, 0.2, sin((p.x * 0.6 - p.y * 0.8) * 3.14159 / 0.62));
   vec3 green = mix(lin(82., 107., 56.), lin(99., 123., 68.), 0.47 + (0.065 * (cutA - 0.5) + 0.025 * (cutB - 0.5)) * striped + greenTone);
@@ -149,11 +151,11 @@ Turf turfAt(vec2 p) {
   vec3 teeC = mix(lin(72., 95., 45.), lin(90., 113., 57.), 0.46 + 0.12 * (cutA - 0.5) * striped + turfTone * 0.40);
 
   // On the Oregon dunes tees, fairways and greens are all one dry fescue, olive going to gold, and the rough about them is tawny.
-  float dune = uLinks * uFescue, parch = clamp(0.5 + turfTone * 0.85, 0.0, 1.0);
-  if (dune > 0.5) {
-    fairway = mix(fairway, mix(lin(104., 110., 48.), lin(150., 140., 74.), parch), 0.72);
-    green = mix(green, mix(lin(112., 121., 57.), lin(130., 133., 67.), 0.5 + greenTone), 0.68); collar = mix(collar, fairway, 0.75); teeC = mix(teeC, fairway, 0.75);
-    rough = mix(rough, mix(lin(106., 108., 52.), lin(160., 140., 86.), clamp(0.5 + turfTone * 0.80, 0.0, 1.0)), 0.72) * (0.94 + 0.12 * n3.r);
+  float dune = links * fescue, parch = clamp(0.5 + turfTone * 0.85, 0.0, 1.0);
+  if (dune > 0.0) {
+    fairway = mix(fairway, mix(lin(104., 110., 48.), lin(150., 140., 74.), parch), 0.72 * dune);
+    green = mix(green, mix(lin(112., 121., 57.), lin(130., 133., 67.), 0.5 + greenTone), 0.68 * dune); collar = mix(collar, fairway, 0.75 * dune); teeC = mix(teeC, fairway, 0.75 * dune);
+    rough = mix(rough, mix(lin(106., 108., 52.), lin(160., 140., 86.), clamp(0.5 + turfTone * 0.80, 0.0, 1.0)), 0.72 * dune) * mix(1.0, 0.94 + 0.12 * n3.r, dune);
   }
 
   // One line of sprinklers down the middle: green there, and drier toward the sand on either side.
@@ -193,10 +195,11 @@ Turf turfAt(vec2 p) {
   t.nap = mix(t.nap * fair * striped, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.75, t.tee);
   t.nap = mix(t.nap, vec2(-0.6, 0.8) * (cutA * 2.0 - 1.0) * 0.18 + vec2(0.8, 0.6) * (cutB * 2.0 - 1.0) * 0.07, t.green) * (1.0 - t.sand);
   t.nap *= striped;
-  float deep = g.a * PRAIRIE_TALL * (1.0 - uShore); t.prairie = smoothstep(0.1, 0.32, deep + wob * 0.22) * step(0.004, deep);
+  // Where the coast is part of a mixed course, that channel is rock on bare ground and long grass everywhere else.
+  float deep = g.a * PRAIRIE_TALL * (1.0 - uShore * (1.0 - mixed * (1.0 - smoothstep(0.02, 0.12, g.r)))); t.prairie = smoothstep(0.1, 0.32, deep + wob * 0.22) * step(0.004, deep);
   if (t.prairie > 0.0) c = mix(c, prairieColor(deep, n1, n2, n3), t.prairie);
   float living = (1.0 - t.waste) * (1.0 - t.path) * (1.0 - t.sand), mown = max(t.short_, t.green);
-  c *= mix(vec3(1.0), mix(uTintRough.rgb, uTintMown, mown), living);
+  c *= mix(vec3(1.0), mix(uTintRough.rgb, uTintMown, mown), living * (1.0 - lawn));
   // Heather is dark stems under a haze of bloom, in clumps with ragged edges.
   if (uTintRough.a > 0.0) c = mix(c, mix(mix(lin(58., 56., 40.), lin(84., 74., 58.), n3.a), lin(126., 92., 114.), smoothstep(0.42, 0.66, n3.g)), living * (1.0 - mown) * 0.88 * smoothstep(0.42, 0.52, n2.a * 0.45 + n1.b * 0.3 + n3.r * 0.25));
   t.color = c;
@@ -258,12 +261,12 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
   const mown = course.data.look?.softEdge ? SOFT_EDGE : 1;
   [f.green, f.fairway, f.sand, f.water].forEach((g, c) => { const k = c === 1 ? mown : 1; for (let i = 0; i < n; i++) shapes[i * 4 + c] = DataUtils.toHalfFloat(g.get(i) * k); });
   // Tee distance to four metres either side, dry grass, needles, and tree shade for ground too far off for the shadow map.
-  const cover = new Uint8Array(n * 8), shade = distantShade(course, sun);
+  const cover = new Uint8Array(n * 8), shade = distantShade(course, sun), lawn = course.lawn && lawnMap(course);
   for (let i = 0; i < n; i++) {
-    cover[i * 4] = Math.max(0, Math.min(255, (f.tee.get(i) / 8 + 0.5) * 255)); cover[i * 4 + 1] = f.dry.get(i) * 255; cover[i * 4 + 2] = f.duff.get(i) * 255; cover[i * 4 + 3] = shade[i];
+    cover[i * 4] = Math.max(0, Math.min(255, (f.tee.get(i) / 8 + 0.5) * 255)); cover[i * 4 + 1] = f.dry.get(i) * 255; cover[i * 4 + 2] = lawn ? lawn[i] : f.duff.get(i) * 255; cover[i * 4 + 3] = shade[i];
     const k = (n + i) * 4; cover[k] = f.waste.get(i) * 255; cover[k + 1] = Math.max(0, Math.min(255, (f.path.get(i) / 6 + 0.5) * 255)); cover[k + 2] = f.tarmac.get(i) * 255; if (course.prairie) cover[k + 3] = Math.min(255, (course.prairie.get(i) / TALL) * 255);
   }
-  if (course.rock) for (let i = 0; i < n; i++) cover[(n + i) * 4 + 3] = Math.min(255, course.rock.get(i) * 255);
+  if (course.rock) for (let i = 0; i < n; i++) if (!course.lawn || !course.prairie || f.waste.get(i) > 0.02) cover[(n + i) * 4 + 3] = Math.min(255, course.rock.get(i) * 255);
   const layers = new DataArrayTexture(cover, h.nx, h.nz, 2); layers.minFilter = layers.magFilter = LinearFilter; layers.needsUpdate = true;
   const half = new Uint16Array(n);
   for (let i = 0; i < n; i++) half[i] = DataUtils.toHalfFloat(h.data[i]);
@@ -282,10 +285,19 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
     uTintMown: { value: new Vector3(...(course.data.look?.tint?.mown ?? [1, 1, 1])) },
     uTintRough: { value: new Vector4(...(course.data.look?.tint?.rough ?? [1, 1, 1]), course.data.look?.heather ? 1 : 0) },
     uBasalt: { value: course.data.look?.basalt ? 1 : 0 }, uWorn: { value: wornBy(course.data.look?.stars) }, uPoor: { value: 0 },
-    uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.plants === 'wiregrass' ? 2 : course.data.look?.plants === 'bluestem' ? 1.25 : course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
+    uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.plants === 'wiregrass' ? 2 : course.data.look?.plants === 'bluestem' ? 1.25 : course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : course.lawn ? MIXED : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
     uOcean: { value: course.data.sea === undefined ? 0 : 1 }, uCoastAxis: { value: coastAxis }, uSeaTime: { value: 0 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
   };
+}
+
+/** The trace of forest by which the ground shaders know a links that has ordinary turf on some of its holes. */
+export const MIXED = 0.004;
+/** How far the turf of each cell is ordinary and not a links, 0 to 255, running from one to the other over some strides. */
+function lawnMap(course: Course): Uint8Array {
+  const h = course.heights, out = new Uint8Array(h.nx * h.nz);
+  for (let iz = 0, i = 0; iz < h.nz; iz++) for (let ix = 0; ix < h.nx; ix++, i++) out[i] = 255 * smoothstep(-6, 6, course.lawn!.bilinear(h.minX + ix * h.cell, h.minZ + iz * h.cell));
+  return out;
 }
 
 /** Soft shadows of every tree crown laid along the ground, 255 where the sun is hidden. */

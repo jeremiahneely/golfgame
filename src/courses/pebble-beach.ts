@@ -17,7 +17,7 @@ export function build(course: Course): Group {
 }
 
 /** Looks left from the line of the 18th for the water, every few metres, and walls the edge found there. */
-function seaWall(kit: Kit, course: Course): void {
+export function seaWall(kit: Kit, course: Course): void {
   const hole = course.holes[17], tide = course.data.sea!, edge: { x: number; z: number; top: number; nx: number; nz: number }[] = [];
   for (let s = 45; s <= hole.total + 22; s += 4) {
     const on = hole.point(Math.min(s, hole.total)), was = hole.point(Math.min(s, hole.total) - 6);

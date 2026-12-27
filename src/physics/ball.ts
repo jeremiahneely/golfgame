@@ -325,10 +325,10 @@ export class BallSim {
     if (lift < 0.32) { this.mode = 'ground'; w.y *= 0.3; }
   }
 
-  private readonly softened: Partial<Record<SurfaceId, SurfaceProps>> = {};
+  private readonly softened: [Partial<Record<SurfaceId, SurfaceProps>>, Partial<Record<SurfaceId, SurfaceProps>>] = [{}, {}];
   private turf(surface: SurfaceId): SurfaceProps {
-    const dry = (this.world.links && LINKS[surface]) || SURFACES[surface], { wet = 0, snow = 0 } = this.cond; if ((!wet && !snow) || SHELTERED.includes(surface)) return dry;
-    return this.softened[surface] ??= weathered(dry, wet, snow);
+    const links = this.world.links && !this.world.parkland?.(this.pos.x, this.pos.z), dry = (links && LINKS[surface]) || SURFACES[surface], { wet = 0, snow = 0 } = this.cond; if ((!wet && !snow) || SHELTERED.includes(surface)) return dry;
+    return this.softened[links ? 1 : 0][surface] ??= weathered(dry, wet, snow);
   }
   private readonly ill: Blight = { thin: 0, bare: 0, weed: 0 };
   /** What ails the turf under the ball, on a course in poor condition. */

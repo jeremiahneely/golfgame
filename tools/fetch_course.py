@@ -609,7 +609,8 @@ def slit(poly):
         edge = edge[:i + 1] + hole[j:] + hole[:j + 1] + edge[i:]
     assert len(edge) > 200, 'the game rounds shorter outlines, which would bend the cuts'
     return [list(p) for p in edge]
-def out_shapes(kind): return [{k: v for k, v in dict(outline=(slit if kind == 'bunker' else points)(s['poly']), hole=s['hole'], colour=s['colour']).items() if v} for s in shapes[kind]]
+SOFT = shapely.union_all([shapely.Polygon(place(o)) for o in COURSE.get('soft', [])])  # where a course of revetted bunkers has ordinary ones
+def out_shapes(kind): return [{k: v for k, v in dict(outline=(slit if kind == 'bunker' else points)(s['poly']), hole=s['hole'], colour=s['colour'], soft=kind == 'bunker' and SOFT.contains(s['poly'].representative_point())).items() if v} for s in shapes[kind]]
 HEIGHT = .002 if np.abs(heights).max() < 65 else .004  # metres to a step, so 16 bits always reach
 heading = math.degrees(math.atan2(fwd[0], fwd[1])) % 360
 def loops(kind): return [points(p) for p in added.get(kind, [])]
