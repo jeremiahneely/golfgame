@@ -38,6 +38,8 @@ export interface World {
   loose?(x: number, z: number): boolean;
   /** True where the turf is a links, firm enough for the ball to run on. */
   links?: boolean;
+  /** Stretches of a links that are ordinary turf all the same, on a course made up of holes from both. */
+  parkland?(x: number, z: number): boolean;
   /** Depth of tall grass in metres, where the course has any. */
   tall?(x: number, z: number): number;
   /** What ails the short grass at a spot, for a day in poor condition. */

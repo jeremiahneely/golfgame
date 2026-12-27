@@ -42,6 +42,20 @@ describe('how the ground takes a ball', () => {
   });
 });
 
+describe('a course of holes from links and from parkland', () => {
+  it('gives each its own turf, on dry days and wet', () => {
+    const mixed = { ...land('fairway', { links: true }), parkland: () => true }; expect(run('dr', mixed)).toBeCloseTo(run('dr', land('fairway')), 6); expect(trickle(mixed)).toBeCloseTo(trickle(land('fairway')), 6);
+    // One ball crossing from links turf to parkland in the rain must not carry the softness of the one over to the other.
+    const roll = (split: number): number => { const sim = new BallSim({ ...land('fairway', { links: true }), parkland: (_x, z) => -z > split }, { ...still, wet: 0.6 }); sim.place(0, 0); sim.launch({ x: 0, y: 0, z: -5 }, { x: -5 / 0.021335, y: 0, z: 0 }, true); runToRest(sim); return Math.hypot(sim.pos.x, sim.pos.z); };
+    expect(roll(3)).toBeGreaterThan(roll(-1) + 0.3); expect(roll(3)).toBeLessThan(roll(1e3) - 0.3);
+  });
+  it('plays the Pebble Beach and Cypress Point holes of Greatest Hits: Links as parkland and the other fourteen as links', () => {
+    const course = loadCourse('fantasy-links'), park = course.holes.filter((h) => course.parkland(h.centre.x, h.centre.z)).map((h) => h.number); expect(course.links).toBe(true); expect(park).toEqual([8, 9, 12, 18]);
+    for (const h of course.holes) { const t = h.tees[0]; expect(course.parkland(t.x, t.z), `the ${h.number}th tee`).toBe(park.includes(h.number)); }
+    expect(loadCourse('st-andrews').parkland(0, 0)).toBe(false);
+  });
+});
+
 describe('playing out of the desert', () => {
   const caddie = new Caddie(loadCourse(), still), reach = (l: ReturnType<typeof lie>) => caddie.stockCarry(CLUBS.find((c) => c.id === '7i')!, SHOT_TYPES[0], 1, l);
   it('costs about what sand does, and more when the ball sits down', () => {

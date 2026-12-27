@@ -32,9 +32,9 @@ export function build(course: Course): Group {
   const far = new Kit(); spires(far, at); group.add(far.build());
   return group;
 }
-type At = (e: number, n: number) => [number, number];
+export type At = (e: number, n: number) => [number, number];
 /** Moves the kit to the middle of a wall from p to q, facing out to the right of someone walking that way. Returns its length. */
-type Front = (p: [number, number], q: [number, number], floor?: number | null) => number;
+export type Front = (p: [number, number], q: [number, number], floor?: number | null) => number;
 
 /** Seven centuries old: one low arch of rubble with a paved back and shallow kerbs. */
 function swilcan(kit: Kit, course: Course, at: At, front: Front): void {
@@ -68,7 +68,7 @@ function balustrade(kit: Kit, x0: number, x1: number, y: number, z: number, colo
 }
 
 /** The Royal and Ancient's clubhouse of 1854, looking west down the first fairway. North is to the left of its front. */
-function clubhouse(kit: Kit, front: Front): void {
+export function clubhouse(kit: Kit, front: Front): void {
   const L = front([1490.2, 107.6], [1489.9, 74.9]) / 2, D = 22.4, TOP = 9.4;
   kit.within(0, 0, -D / 2, 0, () => {
     const F = D / 2;
@@ -173,7 +173,7 @@ function caddies(kit: Kit, front: Front): void {
 }
 
 /** The Old Course Hotel, wing by wing from the survey's roof heights. x runs north-west along it and z out toward the 17th fairway. */
-function hotel(kit: Kit, front: Front): Mesh {
+export function hotel(kit: Kit, front: Front): Mesh {
   const point = (u: number, v: number): [number, number] => [921 - 0.447 * u + 0.894 * v, 216 + 0.894 * u + 0.447 * v], u0 = -100, u1 = 119, mid = (u0 + u1) / 2;
   const place = (build: () => void) => { front(point(u0, 0), point(u1, 0)); kit.within(-mid, 0.1, 0, 0, build); };
   const wing = (a: number, b: number, c: number, d: number, top: number, balconies: boolean) => kit.within((a + b) / 2, 0, (c + d) / 2, 0, () => {
@@ -211,14 +211,15 @@ function hotel(kit: Kit, front: Front): Mesh {
 
 /** Rubble walls with a rounded cope, along the lengths that tools/courses/st-andrews.py makes solid. */
 function walls(kit: Kit, course: Course): void {
-  for (const b of course.data.buildings) {
-    if (b.kind !== 'wall') continue;
-    const [p, q, r] = b.outline, w = Math.hypot(q[0] - p[0], q[1] - p[1]) + 0.3, t = Math.hypot(r[0] - q[0], r[1] - q[1]) / 2, a = Math.atan2(p[1] - q[1], q[0] - p[0]), x = (p[0] + r[0]) / 2, z = (p[1] + r[1]) / 2;
-    const n = Math.max(1, Math.round(w / 3)), ux = Math.cos(a), uz = -Math.sin(a);
-    for (let i = 0; i < n; i++) {
-      const u = -w / 2 + ((i + 0.5) * w) / n, px = x + ux * u, pz = z + uz * u, l = w / n / 2 + 0.02;
-      kit.at(px, course.height(px, pz), pz, a).box(-l, l, -0.8, 1.15, -t, t, RUBBLE, 'stone').box(-l, l, 1.15, 1.3, -t - 0.05, t + 0.05, COPE, 'stone');
-    }
+  for (const b of course.data.buildings) if (b.kind === 'wall') rubble(kit, course, b.outline);
+}
+/** One length of it on its outline, `high` metres to the top of its cope. */
+export function rubble(kit: Kit, course: Course, outline: readonly (readonly number[])[], high = 1.3): void {
+  const [p, q, r] = outline, w = Math.hypot(q[0] - p[0], q[1] - p[1]) + 0.3, t = Math.hypot(r[0] - q[0], r[1] - q[1]) / 2, a = Math.atan2(p[1] - q[1], q[0] - p[0]), x = (p[0] + r[0]) / 2, z = (p[1] + r[1]) / 2;
+  const n = Math.max(1, Math.round(w / 3)), ux = Math.cos(a), uz = -Math.sin(a);
+  for (let i = 0; i < n; i++) {
+    const u = -w / 2 + ((i + 0.5) * w) / n, px = x + ux * u, pz = z + uz * u, l = w / n / 2 + 0.02;
+    kit.at(px, course.height(px, pz), pz, a).box(-l, l, -0.8, high - 0.15, -t, t, RUBBLE, 'stone').box(-l, l, high - 0.15, high, -t - 0.05, t + 0.05, COPE, 'stone');
   }
 }
 

@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Group, IcosahedronGeometry, Mesh, MeshDepthMaterial, MeshStandardMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Group, IcosahedronGeometry, LOD, Mesh, MeshDepthMaterial, MeshStandardMaterial, Vector3 } from 'three';
 import { distances, noise, swell } from '../course/coast';
 import type { Course } from '../course/course';
 import { smoothstep } from '../course/shapes';
@@ -9,6 +9,8 @@ import { port } from './port';
 
 /** Metres of coast gathered into one mesh, so that what is out of view costs nothing. */
 const BLOCK = 90;
+/** A coast of more blocks than this is thinned from so many metres off, its corners gathered every few metres. */
+const LONG = 150, AFAR = 450, GATHER = 2.8;
 /** How far the ordinary ground is let down where a cliff is drawn over it, so that it never shows through. */
 export const LET_DOWN = 1.7;
 /** Where the rock begins to be drawn, as a share of `Course.crag`. */
@@ -73,16 +75,36 @@ export function createCliffs(course: Course, assets: Assets, uniforms: GroundUni
   const normal = normals(pos, [...blocks.values()]), material = rockMaterial(assets, uniforms, sea, course.data.look?.bareCoast ? 1 : course.data.look?.basalt ? -1 : 0), shade = new MeshDepthMaterial();
   // What casts the shadow lies a little inside what is seen, or rock that the sun only grazes would be flecked with its own shade.
   shade.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed -= normal * 0.18;'); };
-  for (const list of blocks.values()) {
-    // Each block keeps only its own corners.
+  /** One mesh of its own corners from a run of triangles among all of them. */
+  const piece = (list: readonly number[]): Mesh => {
     const own = new Map<number, number>(), order = new Uint32Array(list.length);
     list.forEach((v, n) => { let k = own.get(v); if (k === undefined) own.set(v, k = own.size); order[n] = k; });
     const P = new Float32Array(own.size * 3), N = new Int8Array(own.size * 4), T = new Uint8Array(own.size * 4);
     for (const [v, k] of own) { for (let c = 0; c < 3; c++) { P[k * 3 + c] = pos[v * 3 + c]; N[k * 4 + c] = normal[v * 3 + c] * 127; } T[k * 4] = tone[v * 2]; T[k * 4 + 1] = tone[v * 2 + 1]; }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(P, 3)); g.setAttribute('normal', new BufferAttribute(N, 4, true)); g.setAttribute('tone', new BufferAttribute(T, 4, true)); g.setIndex(new BufferAttribute(order, 1)); g.computeBoundingSphere();
-    const m = new Mesh(g, material); m.customDepthMaterial = shade; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m);
+    const m = new Mesh(g, material); m.customDepthMaterial = shade; m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; return m;
+  };
+  if (blocks.size <= LONG) { for (const list of blocks.values()) group.add(piece(list)); return group; }
+  // Most of a very long coast is far off at any time. There, nine blocks are drawn as one, from a fraction of their corners.
+  const sheets = new Map<number, number[][]>();
+  for (const [key, list] of blocks) { const k = Math.floor(key / 4096 / 3) * 4096 + Math.floor((key % 4096) / 3), sheet = sheets.get(k); if (sheet) sheet.push(list); else sheets.set(k, [list]); }
+  for (const lists of sheets.values()) {
+    const near = new Group(), far = piece(gathered(lists, pos)), { x, y, z } = far.geometry.boundingSphere!.center, lod = new LOD(); for (const list of lists) near.add(piece(list)); far.castShadow = false; lod.position.set(x, y, z);
+    for (const [part, from] of [[near, 0], [far, AFAR]] as const) { part.position.set(-x, -y, -z); part.updateMatrix(); part.matrixAutoUpdate = false; lod.addLevel(part, from, 0.04); }
+    lod.updateMatrix(); lod.matrixAutoUpdate = false; group.add(lod);
   }
   return group;
+}
+
+/** The triangles of some blocks with their corners gathered every few metres, less those that shrink to nothing. */
+function gathered(lists: readonly number[][], pos: readonly number[]): number[] {
+  const spot = new Map<string, number>(), to = new Map<number, number>(), out: number[] = [];
+  const snap = (v: number): number => {
+    let k = to.get(v); if (k !== undefined) return k;
+    const key = `${Math.round(pos[v * 3] / GATHER)},${Math.round(pos[v * 3 + 1] / GATHER)},${Math.round(pos[v * 3 + 2] / GATHER)}`; k = spot.get(key); if (k === undefined) spot.set(key, k = v); to.set(v, k); return k;
+  };
+  for (const list of lists) for (let i = 0; i < list.length; i += 3) { const a = snap(list[i]), b = snap(list[i + 1]), c = snap(list[i + 2]); if (a !== b && b !== c && a !== c) out.push(a, b, c); }
+  return out;
 }
 
 function normals(pos: number[], lists: number[][]): Float32Array {

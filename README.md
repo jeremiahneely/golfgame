@@ -142,7 +142,7 @@ Every clubhouse has a door you can walk through, and the courses with a halfway 
 
 - **What a course sells and where** is in `src/course/bars.ts`, which also finds a place on the building's wall for the door. `src/render/bars.ts` draws the outside and `src/render/room.ts` the room, whose textures load only when somebody goes in (`tools/room-textures.py`).
 - **The rules** are in `src/physics/refreshment.ts`: what each item does, and how food and drink wear off by the hole. They act through a changed `Player`, as injuries do.
-- **Luck.** A drink or two helps, though nothing on screen says so. Luck gives a shot several fates and keeps the best one. It peaks at two or three drinks and is gone about five holes after the last one, long before the drink itself does. Every drink also takes away strength, with no floor, and past about four the shots get worse instead.
+- **Birdie juice.** Luck gives a shot several fates and keeps the best one. It peaks at two or three drinks and is gone about five holes after the last one, long before the drink itself does. Every drink also takes away strength, with no floor, and past about four the shots get worse instead.
 - **Weight.** Every golfer has one (`player.ts`, never shown), and each drink or plate counts against a 180 lb golfer's, so Tank takes half as much again as most and Priya or Trevor a good deal less. The counts below are for 180 lb.
 - **Only holes sober anybody up,** a quarter of a drink for each one finished, which is the usual one drink an hour at about four holes an hour. Food, water and coffee do not, and nor do balls hit on the practice ground.
 - **Too much.** `src/game/stagger.ts` makes the golfer weave, trip and see double, and pulls the cart's wheel about. A drunk golfer can miss the ball altogether. Nobody is cut off at the bar. At about eight drinks' worth they pass out, sleep through one or two holes with random scores (twice par to three times par), and come to with new injuries. At about ten the round is over. A card with holes slept through counts for no records. With friends, the holes are slept through one at a time as the group reaches them, and are marked as picked up.
@@ -180,7 +180,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
-| Championship, four rounds | Augusta National, the Old Course, Royal County Down, Royal Portrush, Shinnecock Hills, Oakmont, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass, Greatest Hits: Parkland | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
+| Championship, four rounds | Augusta National, the Old Course, Royal County Down, Royal Portrush, Greatest Hits: Links, Shinnecock Hills, Oakmont, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass, Greatest Hits: Parkland | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Paradise Hills, Arroyo del Oso, South Lakes, Royal Portrush Valley | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
@@ -544,6 +544,13 @@ The Championship Links at Newcastle, Northern Ireland, below the Mountains of Mo
 - **Planting:** gorse, heather, marram and fescue are told apart in a colour and infrared photograph of 2021. The heather is drawn by `src/courses/royal-county-down.ts` from `src/courses/planting/royal-county-down.json`.
 - **Look:** `look.moor` gives the horizon green fields, dark woods, heather moor and screes. The game's own haze stays off it (`userData.painted`).
 - **Landmarks:** the clubhouse, the starter's hut, the flags on the terrace, the Slieve Donard hotel and the striped posts that show the line of the blind drives.
+
+### Greatest Hits: Links
+
+Eighteen real seaside holes, from Machrihanish's 1st to Pebble Beach's 18th, on a headland that is invented. Each hole keeps the ground of its own survey, turned and moved but not stretched; what lies between them is made up. [Its notes](tools/courses/fantasy-links.md) list where each hole comes from and every guess.
+
+- **Two turfs.** `look.lawns` marks the parkland on a links: the four holes from Pebble Beach and Cypress Point are striped and run as parkland does (`Course.parkland`). Areas under `soft` have bunkers with sloping banks where the rest are revetted.
+- **A long coast.** On a course with more than 150 blocks of cliff, the far ones are drawn in groups from fewer corners (`src/render/cliffs.ts`).
 
 ## Credits
 

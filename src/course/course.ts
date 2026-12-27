@@ -65,6 +65,8 @@ export class Course implements World {
   readonly areas: Area[];
   /** The hole being played, and where its pin is today. */
   hole: Hole; pin: Pin;
+  /** Distance inside the stretches of ordinary turf on a links, where it has any. */
+  readonly lawn: Grid | null = null;
   /** Distance inside the edge of the golf course. */
   private readonly inside: Grid;
   private readonly pond: Int8Array;
@@ -86,6 +88,7 @@ export class Course implements World {
     this.pond = new Int8Array(nx * nz).fill(-1); if (d.look?.revetted) this.pit = new Int16Array(nx * nz).fill(-1);
 
     this.inside = new Grid(g.x, g.z, 2, Math.floor(((g.nx - 1) * g.cell) / 2) + 1, Math.floor(((g.nz - 1) * g.cell) / 2) + 1);
+    if (d.look?.lawns) { this.lawn = new Grid(g.x, g.z, 2, this.inside.nx, this.inside.nz); this.rasterise(this.lawn, d.look.lawns); }
     this.bakeFields();
     this.bakeHeights(survey, asset.cover); this.pit = undefined;
     const roads = (d.roads ?? []).map((r) => new Road(r, this)); if (roads.length) { const f = this.fields, over = d.decks.map((k) => strip(k.line, k.width / 2 + 2)); grade(roads, this.heights, (x, z) => f.green.bilinear(x, z) > -5 || f.tee.bilinear(x, z) > -2 || f.sand.bilinear(x, z) > -1 || f.water.bilinear(x, z) > 0 || over.some((o) => o(x, z)), (x, z) => over.some((o) => o(x, z))); }
@@ -235,7 +238,7 @@ export class Course implements World {
     for (let i = 0; i < h.data.length; i++) {
       const sand = near[3][i] * FINE, water = pondField[i] * FINE;
       // The survey softens small, sharp features, so give bunkers back their lip.
-      if (floors && sand > -2.5) {
+      if (floors && sand > -2.5 && !d.bunkers[this.pit![i]]?.soft) {
         // A wall of stacked turf stands straight up from flat sand. The survey, taken from the air, shows it as a slope.
         const floor = floors[this.pit![i]] - 0.12, up = h.data[i] + 0.12 * Math.exp(-((sand + 0.5) ** 2) / 0.6);
         h.data[i] = mix(up, Math.min(up, floor + 0.12 * Math.max(0, h.data[i] - floor)), smoothstep(-0.05, 0.95, sand));
@@ -278,6 +281,8 @@ export class Course implements World {
   crag(x: number, z: number): number { const r = this.stony(x, z); return r && r * Math.max(this.fields.waste.bilinear(x, z), smoothstep(-0.6, 0.2, this.fields.water.bilinear(x, z))); }
   /** How far bare ground here is rock, 0 to 1. */
   stony(x: number, z: number): number { return this.rock ? this.rock.bilinear(x, z) : 0; }
+  /** Whether the turf here is ordinary parkland although the course is a links. */
+  parkland(x: number, z: number): boolean { return !!this.lawn && this.lawn.bilinear(x, z) > 0; }
   /** How deep the prairie grass is at a spot, in metres. */
   tall(x: number, z: number): number { return this.prairie ? this.prairie.bilinear(x, z) : 0; }
 

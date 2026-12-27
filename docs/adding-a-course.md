@@ -112,6 +112,8 @@ Traps that cost earlier courses hours:
 - Feature numbers such as `tees:71` belong to one course. When a course borrows holes from several, always check the course as well.
 - Leave steep greens alone unless you know that the survey is wrong.
 - Tile services often have different deepest zoom levels for elevation and for photographs. An empty result usually means one level too deep.
+- A list of `[x, z]` points cannot say that an outline has a hole in it. A ring of rock round an island fills the whole island: cut such shapes into pieces first (`whole` in `tools/courses/fantasy_links_survey.py`).
+- Lidar is level where it found water. A mapped coast often leaves coves out, and they then look like flat wet beaches; take the sea from where the survey is level too.
 
 ## 5. The practice ground
 
