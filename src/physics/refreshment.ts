@@ -57,8 +57,8 @@ export const COOLER = 8;
 export const BLACKOUT = 7.5, FINISHED = 10;
 /** The most caffeine that does anything, and the most that is read back from storage. */
 const WIRED = 8, ABSURD = 99;
-/** What a hole walked off takes away. */
-const SOBERS = 0.55, CALMS = 0.12;
+/** What a hole walked off takes away. A liver clears about one drink an hour, and a hole takes about a quarter of one. */
+const SOBERS = 0.25, CALMS = 0.12;
 
 /** A straight line through each pair of points. */
 function along(points: readonly (readonly [number, number])[], x: number): number {

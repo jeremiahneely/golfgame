@@ -19,7 +19,7 @@ describe('drink', () => {
   it('wears off with holes played, and with nothing else', () => {
     const d = after(4).drink;
     for (const id of ['water', 'sports', 'coffee', 'tea', 'soup', 'burger', 'club']) expect(after(1, id, after(4)).drink).toBe(d);
-    expect(wearOff(after(4)).drink).toBeCloseTo(d - 0.55); expect(wearOff(after(2), 4).drink).toBe(0);
+    expect(wearOff(after(4)).drink).toBeCloseTo(d - 0.25); expect(wearOff(after(2), 4).drink).toBeCloseTo(after(2).drink - 1); expect(wearOff(after(2), 8).drink).toBe(0);
   });
   it('puts a golfer out, and then out for good', () => {
     expect(after(7).due).toBe(0); expect(after(8).due).toBe(1); expect(after(10).due).toBe(2); expect(after(12, 'water', after(7)).due).toBe(0);
