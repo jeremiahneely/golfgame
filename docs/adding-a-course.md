@@ -106,6 +106,7 @@ Traps that cost earlier courses hours:
 - If the map is older than a restoration, trace from the newest elevation: bunkers, ditches and new tees show clearly in the slope.
 - Lidar finds "trees" in power lines, over water and in birds; photographs show shadows as trees.
 - Grandstands from a tournament are often mapped as buildings (`strict=True`).
+- Where a survey ends at the course's edge, do not carry its last heights outward: a hill beside the course turns flat, and houses mapped on it stand as towers. Pass over into Terrain Tiles, as `royal_portrush_survey.py` does.
 - Pieces of one pond must overlap (`level_ponds`), and a course holds at most 127.
 - Leave steep greens alone unless you know that the survey is wrong.
 - Tile services often have different deepest zoom levels for elevation and for photographs. An empty result usually means one level too deep.

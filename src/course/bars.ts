@@ -60,6 +60,9 @@ const HOUSES: Record<string, House> = {
     { kind: 'room', name: 'Sunningdale clubhouse', at: [330.2, -413.58], toward: [323.7, -363.3], menu: { club: 14, soup: 6, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8 } },
     { kind: 'window', name: 'Halfway Hut', at: [-295.9, 693.1], toward: [-296.8, 727.4], menu: { bratwurst: 6, club: 7, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6 } },
   ] },
+  'royal-portrush': { currency: '£', decor: SCOTLAND, bars: [
+    { kind: 'room', name: 'Royal Portrush clubhouse', at: [-559.2, 376.5], toward: [-550, 350], menu: { club: 13, soup: 7, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8, whisky: 9 } },
+  ] },
   'royal-county-down': { currency: '£', decor: { ...SCOTLAND, seat: '#7c2429', awning: '#7c2429' }, bars: [
     { kind: 'room', name: 'Royal County Down clubhouse', at: [-470.9, 571.1], toward: [-450, 595], menu: { club: 13, soup: 7, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8, whisky: 9 } },
   ] },
