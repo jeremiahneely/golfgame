@@ -16,6 +16,37 @@ export interface Played { course: string; rounds: number; last: number }
 
 export const HELP_NAMES: Record<Card['help'], string> = { full: 'Full', numbers: 'Numbers', off: 'None' };
 export const overOf = (c: Card): number => c.strokes - c.par;
+const PARTS: Record<Card['part'], string> = { all: '', front: 'Front nine', back: 'Back nine' };
+/** 9 and 18 holes, and either nine of an 18, are told apart. */
+export const lengthOf = (c: Card): string => PARTS[c.part] || `${c.holes} holes`;
+
+/** US dollars to one unit of what the courses charge in: the UK government's consular rates for December 2026, rounded. Only used to put spending in order. */
+const DOLLARS: Record<string, number> = { $: 1, '£': 1.36, '¥': 0.0062, 'CHF ': 1.19, 'NOK ': 0.1, 'NZ$': 0.55, 'kr ': 0.008 };
+export const dollarsOf = (c: Card): number => c.spent * (DOLLARS[c.money] ?? 1);
+
+/** The orders that all rounds can be put in. */
+export const SORTS = { best: 'Best score', worst: 'Worst score', most: 'Most spent', least: 'Least spent', new: 'Newest' } as const;
+export type Sort = keyof typeof SORTS;
+export const LASTS = [10, 25, 50, 100] as const, SIZES = [5, 10, 25, 50] as const;
+/** A page of rounds from all courses. `last` keeps only that many of the newest before anything else; 0 keeps them all. */
+export interface Query { sort: Sort; last: number; size: number; page: number; course: string; length: string }
+/** One page, how many rounds there are over all pages, and which lengths can be chosen. */
+export interface Page { rounds: Card[]; total: number; page: number; lengths: string[] }
+
+/** A query with everything in order, whatever was asked. */
+export function queryFrom(get: (key: string) => string | null): Query {
+  const sort = get('sort') ?? '', last = Number(get('last')), size = Number(get('size')), page = Math.floor(Number(get('page')));
+  return { sort: Object.hasOwn(SORTS, sort) ? sort as Sort : 'new', last: (LASTS as readonly number[]).includes(last) ? last : 0, size: (SIZES as readonly number[]).includes(size) ? size : 10, page: page > 1 ? page : 1, course: (get('course') ?? '').slice(0, 24), length: (get('length') ?? '').slice(0, 12) };
+}
+
+/** Rounds that compare equal come newest first. A page past the end gives the last one. */
+export function pageOf(cards: readonly Card[], q: Query): Page {
+  const newest = cards.filter((c) => !q.course || c.course === q.course).sort((a, b) => b.at - a.at), recent = q.last ? newest.slice(0, q.last) : newest;
+  const lengths = [...new Set(recent.map(lengthOf))].sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b));
+  const by: Record<Sort, (a: Card, b: Card) => number> = { new: () => 0, best: (a, b) => overOf(a) - overOf(b), worst: (a, b) => overOf(b) - overOf(a), most: (a, b) => dollarsOf(b) - dollarsOf(a), least: (a, b) => dollarsOf(a) - dollarsOf(b) };
+  const rows = recent.filter((c) => !q.length || lengthOf(c) === q.length).sort(by[q.sort]), page = Math.min(q.page, Math.max(1, Math.ceil(rows.length / q.size)));
+  return { rounds: rows.slice((page - 1) * q.size, page * q.size), total: rows.length, page, lengths };
+}
 
 
 /** A card with everything in order, or null. Anybody can send anything. */
@@ -25,6 +56,6 @@ export function cardFrom(v: unknown, now: number): Card | null {
   if (!name || !word(c.course) || !['all', 'front', 'back'].includes(c.part) || !word(c.tee) || !word(c.golfer) || !['full', 'numbers', 'off'].includes(c.help)) return null;
   const set = isWeather(c.weather) && isPins(c.pins) && isGround(c.ground); if (!set && !fromDay(c.day)) return null;
   if (!whole(c.holes, 1, 19) || !whole(c.strokes, c.holes, c.holes * 30) || !whole(c.par, c.holes * 2, c.holes * 7)) return null;
-  if (typeof c.spent !== 'number' || !(c.spent >= 0 && c.spent <= 100_000) || typeof c.money !== 'string' || c.money.length > 3 || !Number.isFinite(c.at)) return null;
+  if (typeof c.spent !== 'number' || !(c.spent >= 0 && c.spent <= 100_000) || typeof c.money !== 'string' || c.money.length > 4 || !Number.isFinite(c.at)) return null;
   return { id: c.id, name, course: c.course, part: c.part, holes: c.holes, tee: c.tee, ...(set ? { weather: c.weather, pins: c.pins, ground: c.ground } : { day: c.day }), golfer: c.golfer, help: c.help, strokes: c.strokes, par: c.par, spent: Math.round(c.spent * 100) / 100, money: c.money, at: Math.min(now, Math.max(0, c.at)) };
 }

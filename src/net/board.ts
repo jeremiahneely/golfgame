@@ -1,4 +1,4 @@
-import type { Card, Played } from './card';
+import type { Card, Page, Played, Query } from './card';
 import { tidyName } from './protocol';
 
 export * from './card';
@@ -13,7 +13,7 @@ export function queue(c: Card): void { hold([...waiting().filter((q) => q.id !==
 /** Puts a name to every round that is waiting for one. */
 export function sign(name: string): void { hold(waiting().map((c) => (c.name ? c : { ...c, name: tidyName(name) }))); }
 
-const api = (course?: string): URL => { const u = new URL('/api/rounds', location.href); if (course) u.searchParams.set('course', course); return u; };
+const api = (ask: Record<string, string> = {}): URL => { const u = new URL('/api/rounds', location.href); for (const [k, v] of Object.entries(ask)) if (v) u.searchParams.set(k, v); return u; };
 
 /** Sends whatever is waiting and has a name. Returns the ids now on the board. */
 export async function send(): Promise<Set<string>> {
@@ -30,9 +30,14 @@ export async function send(): Promise<Set<string>> {
   return sent;
 }
 
-async function read<T>(course?: string): Promise<T> {
-  const r = await fetch(api(course), { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error(`The board answered ${r.status}`); return await r.json() as T;
+async function read<T>(ask?: Record<string, string>): Promise<T> {
+  const r = await fetch(api(ask), { signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error(`The board answered ${r.status}`); return await r.json() as T;
 }
 export const coursesPlayed = async (): Promise<Played[]> => (await read<{ courses: Played[] }>()).courses;
 /** The rounds on a course, best first. */
-export const roundsOn = async (course: string): Promise<Card[]> => (await read<{ rounds: Card[] }>(course)).rounds;
+export const roundsOn = async (course: string): Promise<Card[]> => (await read<{ rounds: Card[] }>({ course })).rounds;
+/** A page of rounds from every course, or from one. */
+export async function browse(q: Query): Promise<Page> {
+  const got = await read<Page>({ view: 'page', ...Object.fromEntries(Object.entries(q).map(([k, v]) => [k, String(v || '')])) });
+  if (!Array.isArray(got.rounds)) throw new Error('The board is out of date'); return got;
+}

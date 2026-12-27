@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { CODE, LETTERS, blowFrom, type Down, type Ice, type Up } from '../src/net/protocol';
 import { Room, type RoomData } from './room';
 import { Board } from './board';
-import { cardFrom } from '../src/net/card';
+import { cardFrom, queryFrom } from '../src/net/card';
 
 export { Board };
 
@@ -41,6 +41,7 @@ async function relayStatus({ TURN_KEY_ID: id, TURN_KEY_API_TOKEN: key }: Env): P
 async function rounds(request: Request, url: URL, env: Env): Promise<Response> {
   const board = env.BOARD.getByName('all'), fresh = { headers: { 'Cache-Control': 'no-store' } };
   if (request.method === 'GET') {
+    if (url.searchParams.get('view') === 'page') return Response.json(await board.browse(queryFrom((k) => url.searchParams.get(k))), fresh);
     const course = url.searchParams.get('course');
     return course ? Response.json({ rounds: await board.list(course.slice(0, 24)) }, fresh) : Response.json({ courses: await board.courses() }, fresh);
   }
