@@ -30,6 +30,8 @@ export interface FareEvents {
  */
 export class Fare {
   state: Condition = fresh();
+  /** What the golfer weighs, which the game keeps up to date. */
+  weight?: number;
   readonly root = box('fare panel'); readonly button = el('button', '', 'icon cooler');
   private bar: Bar | null = null; private open: 'bar' | 'cooler' | null = null; private cart = true; private near = false;
   /** No carts on this course: the caddie carries everything, and no drinks cart comes. */
@@ -62,7 +64,7 @@ export class Fare {
     this.state = { ...this.state, tab: this.state.tab + price }; this.on.sold(i, to); if (to === 'cart') { this.state = { ...this.state, cooler: [...this.state.cooler, i.id] }; this.on.changed(); } else this.have(i); this.draw();
   }
   private take(i: Item): void { const at = this.state.cooler.indexOf(i.id); if (at < 0 || refused(this.state, i)) return; this.state = { ...this.state, cooler: this.state.cooler.filter((_, k) => k !== at) }; this.have(i); this.draw(); }
-  private have(i: Item): void { const was = this.state; this.state = consume(was, i); this.on.changed(); this.on.had(i, effect(was, this.state, i)); }
+  private have(i: Item): void { const was = this.state; this.state = consume(was, i, this.weight); this.on.changed(); this.on.had(i, effect(was, this.state, i)); }
 
   private draw(first = false): void {
     const c = this.state, bar = this.open === 'bar', b = this.bar, focus = document.activeElement instanceof HTMLElement && this.root.contains(document.activeElement) ? document.activeElement.dataset.k : undefined, scroll = this.root.querySelector('.list')?.scrollTop ?? 0;
@@ -90,7 +92,7 @@ function effect(was: Condition, now: Condition, i: Item): { title: string; body:
     if (felt(was) > felt(now)) return { title: i.name, body: 'You feel sharper. You are not, much.' };
   }
   if (i.alcohol) {
-    if (b > a) return [{ title: '', body: '' }, { title: 'Birdie juice', body: 'You feel lucky, and a touch weaker.' }, { title: 'Tipsy', body: 'Still lucky. The cart has started to wander.' }, { title: 'Drunk', body: 'The luck is running out. So is your balance.' }, { title: 'Plastered', body: 'You are no use to anybody now.' }][b];
+    if (b > a) return [{ title: '', body: '' }, { title: i.name, body: 'You feel lucky, and a touch weaker.' }, { title: 'Tipsy', body: 'Still lucky. The cart has started to wander.' }, { title: 'Drunk', body: 'The luck is running out. So is your balance.' }, { title: 'Plastered', body: 'You are no use to anybody now.' }][b];
     return { title: i.name, body: b === 1 ? 'More luck, a little less strength.' : pick(b === 4 ? ['Nobody is impressed.', 'The ground is getting closer.', 'You told the bin your life story.'] : ['That one was not needed.', 'It tasted like a good idea.', 'Your swing just got longer. And looser.']) };
   }
   if (stuffed(now) > stuffed(was)) return { title: i.name, body: stuffed(was) ? 'You can hardly bend over.' : 'That was too much. You feel heavy.' };

@@ -341,7 +341,7 @@ export class Game {
   /** Makes every distance follow from who is playing and what hurts. */
   private feel(): void {
     const r = this.round ?? this.waiting, f = this.fare.state; if (r) { r.hurts = [...this.hurts]; r.carts = this.carts; r.fare = f; }
-    const who = playerBy(this.round?.player ?? this.options.player), day = (this.round ?? this.waiting)?.day ?? this.day, tired = day ? tiredness(f, who, clockHour(this.course.data.id, day.start), clockHour(this.course.data.id, this.weather.hour)) : 0; this.explorer.pace = who.run * (1 - 0.3 * stuffed(f));
+    const who = playerBy(this.round?.player ?? this.options.player), day = (this.round ?? this.waiting)?.day ?? this.day, tired = day ? tiredness(f, who, clockHour(this.course.data.id, day.start), clockHour(this.course.data.id, this.weather.hour)) : 0; this.explorer.pace = who.run * (1 - 0.3 * stuffed(f)); this.fare.weight = who.weight;
     if (this.golfer.become(GOLFER_LOOKS[who.id])) this.view.join(this.golfer.group); this.hud.hand(who.left);
     this.tired = tired; this.caddie.player = affected(hurt(who, this.hurts), f, tired); this.explorer.stagger.sway = this.fare.tipsy; this.hud.mood(feeling(f, tired));
     const n = this.hurts.length; this.hud.hurt(n ? `${n > 1 ? `${n} injuries` : nameOf(this.hurts[0])}, ${Math.round((1 - left(this.hurts)) * 100)}% shorter` : '');
@@ -985,7 +985,7 @@ export class Game {
     const p = this.ball.pos, worth = (e: Execution, seed: number): number => { const o = this.caddie.simulate(this.decision, p, this.lie, e, this.cond, seed); return o.mode === 'holed' ? 0 : o.mode === 'water' || o.mode === 'ob' ? expectedStrokes('rough', this.playing(p)) + 1 : expectedStrokes(this.course.surface(o.end.x, o.end.z), this.playing(o.end)); };
     let best = ex, seed = (this.random() * 1e9) | 0; const plain = worth(ex, seed); let least = plain;
     for (let k = 0; k < 4; k++) { const own = 0.25 + 0.75 * this.random(), n = this.caddie.naturalError(this.decision, p, this.lie, this.random, 0.55), e: Execution = { power: (ex.power - natural.power) * own + n.power, face: (ex.face - natural.face) * own + n.face, path: (ex.path - natural.path) * own + n.path, strike: (ex.strike - natural.strike) * own + n.strike }, s = (this.random() * 1e9) | 0, v = worth(e, s); if (v < least) { least = v; best = e; seed = s; } }
-    this.fate = seed; if (plain - least > 0.22) this.comment = 'Birdie juice did the rest.'; return best;
+    this.fate = seed; return best;
   }
   /** When the lights go out, or zero while they are on. */
   private keel = 0;

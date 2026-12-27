@@ -29,6 +29,8 @@ export interface Player {
   slice: number;
   /** How fast they run on foot, against the usual. It goes with how athletic they are and is never shown to the player. */
   run: number;
+  /** Pounds. It decides how far food and drink go in them. */
+  weight: number;
   /** Shaking hands, from 0 to 1, which spoils short shots. Nobody is born with it. */
   jitter?: number;
 }
@@ -68,38 +70,40 @@ export function levelHandicap(level: string): number {
 export const levelName = (level: string): string => NAMED[level]?.[1] ?? (/^plus\d+$/.test(level) ? `+${level.slice(4)} handicap` : /^h\d+$/.test(level) ? `${level.slice(1)} handicap` : playerBy(level).label);
 export const handicap = (hcp: number): string => (hcp < 0 ? `+${-hcp}` : String(hcp));
 
+/** What a golfer weighs when nothing is said about them, and the weight that food and drink are measured against. */
+export const AVERAGE_WEIGHT = 180;
 /** What sets one golfer apart from the average for their handicap. All are multipliers but `slice`. */
-type Traits = Partial<Pick<Player, 'run' | 'speed' | 'aim' | 'strike' | 'length' | 'putt' | 'long' | 'driver' | 'irons' | 'wedges' | 'escape' | 'sand' | 'flight' | 'slice'>>;
+type Traits = Partial<Pick<Player, 'run' | 'speed' | 'aim' | 'strike' | 'length' | 'putt' | 'long' | 'driver' | 'irons' | 'wedges' | 'escape' | 'sand' | 'flight' | 'slice' | 'weight'>>;
 function golfer(id: string, name: string, age: number, hcp: number, hint: string, t: Traits = {}, left = false): Player {
   return {
     id, name, age, label: name, hint, hcp, level: levelFor(hcp), left,
     speed: average(hcp, 1) * (t.speed ?? 1), aim: average(hcp, 2) * (t.aim ?? 1), strike: average(hcp, 3) * (t.strike ?? 1), length: average(hcp, 4) * (t.length ?? 1), putt: average(hcp, 5) * (t.putt ?? 1),
-    long: t.long ?? 1, driver: t.driver ?? 1, irons: t.irons ?? 1, wedges: t.wedges ?? 1, escape: t.escape ?? 1, sand: t.sand ?? 1, flight: t.flight ?? 1, slice: t.slice ?? 0, run: t.run ?? 1,
+    long: t.long ?? 1, driver: t.driver ?? 1, irons: t.irons ?? 1, wedges: t.wedges ?? 1, escape: t.escape ?? 1, sand: t.sand ?? 1, flight: t.flight ?? 1, slice: t.slice ?? 0, run: t.run ?? 1, weight: t.weight ?? AVERAGE_WEIGHT,
   };
 }
 
 /** Best first. */
 export const PLAYERS: readonly Player[] = [
-  golfer('jaylen', 'Jaylen Cross', 25, -8, 'Overpowering length, towering irons, great escapes, and the putts that matter. The driver can wander.', { speed: 1.012, long: 1.025, driver: 1.3, irons: 0.85, wedges: 0.85, escape: 0.45, sand: 0.7, putt: 0.9, flight: 1.06, run: 1.2 }),
-  golfer('wes', 'Wes Calloway', 29, -7, 'The best iron player there is. Long, very straight and a solid putter.', { irons: 0.65, strike: 0.85, driver: 0.9, escape: 0.85, run: 1.08 }),
-  golfer('cormac', 'Cormac Devlin', 36, -6, 'The best driver of the ball, huge and high. Wedges and putter run hot and cold.', { long: 1.045, driver: 0.75, wedges: 1.2, putt: 1.15, flight: 1.06, run: 1.15 }),
-  golfer('soren', 'Soren Lindqvist', 29, -5, 'Towering irons and a cool head, but an ordinary putter.', { irons: 0.85, putt: 1.2, flight: 1.05, run: 1.12 }),
-  golfer('imani', 'Imani Brooks', 26, -4, 'Rarely misses a fairway, and superb with a wedge. Medium length.', { speed: 0.97, driver: 0.7, wedges: 0.72, run: 1.16 }),
-  golfer('mateo', 'Mateo Arriaga', 23, -2, 'Hugely long and a magician from trouble, but wild off the tee.', { speed: 1.02, long: 1.045, driver: 1.5, escape: 0.45, sand: 0.75, run: 1.14 }, true),
-  golfer('grace', 'Grace Paik', 19, 0, 'A college player with a superb putting stroke. Short off the tee.', { speed: 0.955, putt: 0.7, driver: 0.85, run: 1.08 }),
-  golfer('declan', 'Declan Rafferty', 45, 3, 'A links player who keeps it low and copes with wind, rain and bad lies.', { flight: 0.86, escape: 0.6, run: 0.96 }),
-  golfer('walt', 'Walt Begay', 58, 5, 'A city course legend. Short and straight, and deadly from 100 yards.', { speed: 0.955, aim: 0.78, wedges: 0.65, putt: 0.9, run: 0.88 }),
-  golfer('priya', 'Priya Raman', 34, 7, 'Consistent everywhere and great at nothing.', { aim: 0.93, strike: 0.82, length: 0.85, run: 1.0 }, true),
-  golfer('tank', 'Tank Kowalski', 38, 10, 'An old lineman with the longest drive among the amateurs, and clumsy hands around the green.', { speed: 1.02, long: 1.085, driver: 1.1, wedges: 1.4, length: 1.15, putt: 1.15, run: 1.02 }),
-  golfer('colette', 'Colette Marchand', 52, 12, 'Lovely from a bunker and short with every club.', { speed: 0.94, sand: 0.4, wedges: 0.8, run: 0.9 }),
-  golfer('dale', 'Dale Hutchins', 61, 15, 'A big slice, but holes putts from everywhere.', { slice: 3, putt: 0.65, run: 0.82 }),
-  golfer('kenji', 'Kenji Mori', 41, 18, 'Good irons and a terrible driver.', { irons: 0.72, driver: 1.45, run: 0.98 }),
-  golfer('jerry', 'Jerry Golf', 32, 20, 'Long for his handicap and a good putter. Contact comes and goes, so anything can happen.', { speed: 1.01, long: 1.012, strike: 1.3, aim: 1.08, putt: 0.75, run: 0.95 }),
-  golfer('bev', 'Bev Santangelo', 68, 22, 'A retired teacher. Never far, and never in much trouble.', { speed: 0.92, aim: 0.65, strike: 0.75, run: 0.76 }),
-  golfer('micah', 'Micah Lightgolf', 30, 23, 'Jerry from the other side, and not quite as good.', { speed: 1.01, long: 1.008, strike: 1.3, aim: 1.08, putt: 0.8, run: 0.92 }, true),
-  golfer('tyler', 'Tyler Voss', 24, 25, 'Swings out of his shoes, with the odd flash of brilliance.', { speed: 1.11, long: 1.05, aim: 1.2, strike: 1.3, run: 1.06 }, true),
-  golfer('gus', 'Gus Pappas', 74, 28, 'Tops it, chunks it, then chips in.', { strike: 1.2, wedges: 0.65, run: 0.7 }),
-  golfer('trevor', 'Trevor Thin', 32, 36, 'No redeeming skill whatsoever.', { aim: 1.1, strike: 1.15, wedges: 1.2, putt: 1.2, escape: 1.3, sand: 1.5, slice: 3, run: 0.74 }),
+  golfer('jaylen', 'Jaylen Cross', 25, -8, 'Overpowering length, towering irons, great escapes, and the putts that matter. The driver can wander.', { speed: 1.012, long: 1.025, driver: 1.3, irons: 0.85, wedges: 0.85, escape: 0.45, sand: 0.7, putt: 0.9, flight: 1.06, run: 1.2, weight: 195 }),
+  golfer('wes', 'Wes Calloway', 29, -7, 'The best iron player there is. Long, very straight and a solid putter.', { irons: 0.65, strike: 0.85, driver: 0.9, escape: 0.85, run: 1.08, weight: 205 }),
+  golfer('cormac', 'Cormac Devlin', 36, -6, 'The best driver of the ball, huge and high. Wedges and putter run hot and cold.', { long: 1.045, driver: 0.75, wedges: 1.2, putt: 1.15, flight: 1.06, run: 1.15, weight: 165 }),
+  golfer('soren', 'Soren Lindqvist', 29, -5, 'Towering irons and a cool head, but an ordinary putter.', { irons: 0.85, putt: 1.2, flight: 1.05, run: 1.12, weight: 190 }),
+  golfer('imani', 'Imani Brooks', 26, -4, 'Rarely misses a fairway, and superb with a wedge. Medium length.', { speed: 0.97, driver: 0.7, wedges: 0.72, run: 1.16, weight: 145 }),
+  golfer('mateo', 'Mateo Arriaga', 23, -2, 'Hugely long and a magician from trouble, but wild off the tee.', { speed: 1.02, long: 1.045, driver: 1.5, escape: 0.45, sand: 0.75, run: 1.14, weight: 170 }, true),
+  golfer('grace', 'Grace Paik', 19, 0, 'A college player with a superb putting stroke. Short off the tee.', { speed: 0.955, putt: 0.7, driver: 0.85, run: 1.08, weight: 125 }),
+  golfer('declan', 'Declan Rafferty', 45, 3, 'A links player who keeps it low and copes with wind, rain and bad lies.', { flight: 0.86, escape: 0.6, run: 0.96, weight: 190 }),
+  golfer('walt', 'Walt Begay', 58, 5, 'A city course legend. Short and straight, and deadly from 100 yards.', { speed: 0.955, aim: 0.78, wedges: 0.65, putt: 0.9, run: 0.88, weight: 180 }),
+  golfer('priya', 'Priya Raman', 34, 7, 'Consistent everywhere and great at nothing.', { aim: 0.93, strike: 0.82, length: 0.85, run: 1.0, weight: 130 }, true),
+  golfer('tank', 'Tank Kowalski', 38, 10, 'An old lineman with the longest drive among the amateurs, and clumsy hands around the green.', { speed: 1.02, long: 1.085, driver: 1.1, wedges: 1.4, length: 1.15, putt: 1.15, run: 1.02, weight: 280 }),
+  golfer('colette', 'Colette Marchand', 52, 12, 'Lovely from a bunker and short with every club.', { speed: 0.94, sand: 0.4, wedges: 0.8, run: 0.9, weight: 135 }),
+  golfer('dale', 'Dale Hutchins', 61, 15, 'A big slice, but holes putts from everywhere.', { slice: 3, putt: 0.65, run: 0.82, weight: 235 }),
+  golfer('kenji', 'Kenji Mori', 41, 18, 'Good irons and a terrible driver.', { irons: 0.72, driver: 1.45, run: 0.98, weight: 160 }),
+  golfer('jerry', 'Jerry Golf', 32, 20, 'Long for his handicap and a good putter. Contact comes and goes, so anything can happen.', { speed: 1.01, long: 1.012, strike: 1.3, aim: 1.08, putt: 0.75, run: 0.95, weight: 175 }),
+  golfer('bev', 'Bev Santangelo', 68, 22, 'A retired teacher. Never far, and never in much trouble.', { speed: 0.92, aim: 0.65, strike: 0.75, run: 0.76, weight: 150 }),
+  golfer('micah', 'Micah Lightgolf', 30, 23, 'Jerry from the other side, and not quite as good.', { speed: 1.01, long: 1.008, strike: 1.3, aim: 1.08, putt: 0.8, run: 0.92, weight: 170 }, true),
+  golfer('tyler', 'Tyler Voss', 24, 25, 'Swings out of his shoes, with the odd flash of brilliance.', { speed: 1.11, long: 1.05, aim: 1.2, strike: 1.3, run: 1.06, weight: 180 }, true),
+  golfer('gus', 'Gus Pappas', 74, 28, 'Tops it, chunks it, then chips in.', { strike: 1.2, wedges: 0.65, run: 0.7, weight: 220 }),
+  golfer('trevor', 'Trevor Thin', 32, 36, 'No redeeming skill whatsoever.', { aim: 1.1, strike: 1.15, wedges: 1.2, putt: 1.2, escape: 1.3, sand: 1.5, slice: 3, run: 0.74, weight: 140 }),
 ];
 
 /** Who stands in for a level of play, for rounds and settings saved before golfers had names. */

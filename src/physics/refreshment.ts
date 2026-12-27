@@ -1,4 +1,4 @@
-import type { Player } from './player';
+import { AVERAGE_WEIGHT, type Player } from './player';
 
 export type ItemKind = 'can' | 'pint' | 'glass' | 'dram' | 'cup' | 'bottle' | 'wrap' | 'bag';
 /** Something to eat or drink. */
@@ -11,7 +11,7 @@ export interface Item { id: string; name: string; kind: ItemKind; note: string;
   caffeine?: number }
 
 const list: Item[] = [
-  { id: 'beer', name: 'Beer', kind: 'can', note: 'The original birdie juice.', alcohol: 1 },
+  { id: 'beer', name: 'Beer', kind: 'can', note: 'Cold, and it goes down easily.', alcohol: 1 },
   { id: 'ale', name: 'Pint of ale', kind: 'pint', note: 'Local, and not in a hurry.', alcohol: 1.1 },
   { id: 'seltzer', name: 'Hard seltzer', kind: 'can', note: 'Tastes of nothing, works like beer.', alcohol: 1 },
   { id: 'transfusion', name: 'Transfusion', kind: 'glass', note: 'Vodka, ginger ale and grape juice.', alcohol: 1.4 },
@@ -111,10 +111,10 @@ export const strength = (c: Condition, tired = 0): number => { const d = felt(c)
 /** Chance of missing the ball altogether. */
 export const airshot = (c: Condition): number => { const d = felt(c); return d < 6 ? 0 : Math.min(0.6, 0.08 + 0.08 * (d - 6)); };
 
-/** Sober, on birdie juice, tipsy, drunk or plastered. */
+/** Sober, a drink or two in (which goes unremarked), tipsy, drunk or plastered. */
 export type Stage = 0 | 1 | 2 | 3 | 4;
 export const stage = (c: Condition): Stage => { const d = felt(c); return d < 0.4 ? 0 : d < 3.1 ? 1 : d < 4.5 ? 2 : d < 6 ? 3 : 4; };
-const STAGES = ['', 'Birdie juice', 'Tipsy', 'Drunk', 'Plastered'] as const;
+const STAGES = ['', '', 'Tipsy', 'Drunk', 'Plastered'] as const;
 /** A few words for the corner of the screen, or nothing when all is well. */
 export function mood(c: Condition, tired = 0): string {
   const h = hunger(c), j = jitters(c), s = stuffed(c), out = [STAGES[stage(c)], h > 0.66 ? 'Starving' : h > 0.3 ? 'Hungry' : h > 0 ? 'Peckish' : s > 0.5 ? 'Bloated' : s > 0 ? 'Sluggish' : '', tired > 0.15 ? 'Tired' : '', j > 0.5 ? 'Shaking' : j > 0 ? 'Jittery' : ''].filter(Boolean);
@@ -122,11 +122,12 @@ export function mood(c: Condition, tired = 0): string {
   const off = Math.round((1 - strength(c, tired)) * 100), said = out.join(', ').toLowerCase(); return `${said[0].toUpperCase()}${said.slice(1)}${off ? `, ${off}% shorter` : ''}`;
 }
 
-/** Swallows something. Drink goes further on an empty stomach, and less far on a full one. Nothing but time takes it away again. */
-export function consume(c: Condition, i: Item): Condition {
-  const h = hunger(c), hit = (i.alcohol ?? 0) * (c.empty < 2 ? 0.85 : 1 + 0.3 * h), drink = c.drink + hit;
+/** Swallows something. Drink goes further on an empty stomach, and less far on a full one. Both drink and food go further in a light golfer than a heavy one. Nothing but time takes it away again. */
+export function consume(c: Condition, i: Item, weight = AVERAGE_WEIGHT): Condition {
+  const share = AVERAGE_WEIGHT / weight;
+  const h = hunger(c), hit = (i.alcohol ?? 0) * share * (c.empty < 2 ? 0.85 : 1 + 0.3 * h), drink = c.drink + hit;
   const due = !i.alcohol ? c.due : drink >= FINISHED ? 2 : drink >= BLACKOUT && c.due < 1 ? 1 : c.due;
-  return { ...c, drink, due, caffeine: Math.min(WIRED, c.caffeine + (i.caffeine ?? 0)), belly: c.belly + (i.food ?? 0), empty: Math.max(0, Math.min(c.empty, STARVED) - (i.food ?? 0)), had: c.had + (i.alcohol ? 1 : 0) };
+  return { ...c, drink, due, caffeine: Math.min(WIRED, c.caffeine + (i.caffeine ?? 0)), belly: c.belly + (i.food ?? 0) * share, empty: Math.max(0, Math.min(c.empty, STARVED) - (i.food ?? 0)), had: c.had + (i.alcohol ? 1 : 0) };
 }
 /** Another hole on. */
 export const wearOff = (c: Condition, holes = 1): Condition => ({ ...c, drink: Math.max(0, c.drink - SOBERS * holes), caffeine: Math.max(0, c.caffeine - CALMS * holes), belly: Math.max(0, c.belly - DIGESTS * holes), empty: c.empty + holes });
