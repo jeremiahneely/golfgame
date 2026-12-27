@@ -179,7 +179,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course, Royal County Down, Royal Portrush, Shinnecock Hills, Oakmont, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Paradise Hills, Arroyo del Oso, South Lakes | A few dozen people, one small stand | A local sports channel |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Paradise Hills, Arroyo del Oso, South Lakes, Royal Portrush Valley | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
@@ -522,6 +522,8 @@ The four city courses use surveyed terrain, aerial-checked outlines, official ca
 ### Royal Portrush
 
 The Dunluce Links at Portrush, Northern Ireland, use the 2021 DAERA coastal lidar and 2010 OSNI lidar where the newer survey misses the first tee area. The club’s regular par-72 routing uses three tee sets, and is walked with a caddie. The White Rocks, the cliffs to Dunluce and the Skerries beyond it come from the same survey. See [the survey notes](tools/courses/royal-portrush.md) for the sources and post-survey changes.
+
+**Royal Portrush, Valley Links**, beside it, uses the same survey and scenery. It has the par-71 routing of the years after the 2019 Open's changes, which is what the 2021 survey shows. The club has rearranged some holes since. The hole order was worked out from the card's yardages; [its notes](tools/courses/royal-portrush-valley.md) say how.
 
 ### Royal County Down
 

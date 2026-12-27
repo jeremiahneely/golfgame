@@ -61,10 +61,7 @@ WOODS = [
     [(666, 38), (680, 61), (699, 52), (715, 36), (753, 4), (778, 12), (789, 24), (791, 62), (788, 73), (733, 116), (744, 150), (807, 96), (845, 37), (803, -1), (806, -5), (774, -43), (739, -8)],
     [(570, 107), (608, 163), (673, 215), (674, 205), (686, 179), (683, 176), (672, 177), (659, 171), (700, 134), (672, 109), (654, 127), (639, 112), (654, 88), (652, 81), (634, 58)],
 ]
-CLUBHOUSE, LODGE, CAFE = (-559.2, 376.5), (-538, 257), (874, -310)
-BARN, SHED = (-5, -41), (-361, 148)  # the greenkeepers' sheds
-# Stands and tents of a championship that the map still has. None of them is in the photograph of 2021.
-STANDS = [(-446, 376), (-372, 274), (-257, 288), (-248, 60), (-269, 83), (-284, 96), (-127, 51), (-138, 388), (-67, 174), (-288, -146)]
+CAFE = (874, -310)
 
 COURSE = dict(
     name='Royal Portrush', place='Portrush, Northern Ireland',
@@ -72,19 +69,15 @@ COURSE = dict(
     order=17, opening=16, epsg=29902, origin=survey.ORIGIN,
     toward=(survey.ORIGIN[0], survey.ORIGIN[1] + 1),
     extent=survey.EXTENT, cell=1.25, rings=170, sea=survey.SEA, clear_paths=True, lots=True,
-    look=dict(region='dunes', fescue=True, moor=True, surf=(-150, -674, 730, -507),
-              tint=dict(mown=[.72, .98, .70], rough=[.88, .98, .78]), leaf=[.6, .68, .6], farTrees=['pine-b', 'elm-a'],
-              sand='#cfb18c', native=False, reeds=False, birds=True, flag='#1b1c1e', checks=True),
+    look=dict(survey.LOOK, surf=(-150, -674, 730, -507), flag='#1b1c1e', checks=True),
     teeNames=['Blue', 'White', 'Red'], stimp=10,
     species=[['pine-b', 'monterey-b', 'pine-a'], ['elm-a', 'elm-b']], treeSets=['trees', 'trees-cypress'],
     # src/courses/royal-portrush.ts draws the hidden ones.
-    paint={CLUBHOUSE: dict(kind='clubhouse', hidden=True, roof='hip', eaves=6.4, ridge=12), LODGE: dict(hidden=True, eaves=2.9, ridge=5.4),
-           BARN: dict(kind='shed', wall='#7f8d84', roofColour='#8b988f'), SHED: dict(kind='shed', wall='#8a9189', roofColour='#c3c8c2'),
-           CAFE: dict(wall='#f3f2ec', roofColour='#5b6066'), **{at: dict(drop=True) for at in STANDS}},
+    paint={**survey.PAINT, CAFE: dict(wall='#f3f2ec', roofColour='#5b6066')},
     trees=survey.pines(WOODS),
     add={**mapping['add'], 'sea': list(survey.sea_polygons(wet)), 'waste': [survey.strand(ground)]},
     drop=dict(path=[(710.34, -451.76), (-362.95, -562.11)]),  # the walk along the strand is sand, not asphalt
     grounds=[[(-600, 327), (-510, 327), (-510, 407), (-600, 407)]],
     bounds=mapping['bounds'], paths=mapping['paths'], practice=mapping['practice'],
-    credits='Lidar and aerial photography: DAERA and Bluesky (2021), and OSNI (2010). Contains public sector information licensed under the Open Government Licence v3.0. Course outlines: © OpenStreetMap contributors, ODbL. Buildings and roads: Overture Maps. Horizon: Terrain Tiles, AWS.',
+    credits=survey.CREDITS,
 )

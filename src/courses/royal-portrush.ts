@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, IcosahedronGeometry, Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, TextureLoader, Vector3, type Texture } from 'three';
 import type { Course } from '../course/course';
 import { GLASS, Kit } from './kit';
 import { oblong, prism, type Spot } from './plan';
@@ -14,11 +14,14 @@ const CREAM = 0xdcbf8f, TILE = 0xa24f39, BRICK = 0x94452f, SILL = 0xcdbfa6, FRAM
  */
 export function build(course: Course): Group {
   const kit = new Kit(), group = new Group(), datum = -0.6 - (course.data.sea ?? 0);
-  clubhouse(kit, course); lodge(kit, course); poles(kit, course); stones(kit, course); castle(kit, datum);
-  group.add(kit.build(), coast(COAST.whiterocks, datum, true), coast(COAST.skerries, datum, false));
+  clubhouse(kit, course); lodge(kit, course); poles(kit, course, [10, 17]); stones(kit, course); castle(kit, datum);
+  group.add(kit.build(), coastline(datum));
   // Sea air is clear here: beyond half a mile only the coast's own haze lies on it, painted in `coast`.
   group.userData.painted = 800; return group;
 }
+
+/** The White Rocks, the cliffs to Dunluce, and the Skerries. */
+export const coastline = (datum: number): Group => new Group().add(coast(COAST.whiterocks, datum, 'royal-portrush-coast'), coast(COAST.skerries, datum));
 
 const lowest = (course: Course, spots: readonly Spot[]): number => Math.min(...spots.map(([x, z]) => course.height(x, z)));
 /** Turns of the faces of a house: south, east, north and west. */
@@ -47,7 +50,7 @@ function hipped(kit: Kit, x0: number, x1: number, z0: number, z1: number, y0: nu
   kit.within((x0 + x1) / 2, 0, (z0 + z1) / 2, 0, () => kit.box(-w / 2, w / 2, y0 - 0.2, y0 + 0.02, -d / 2, d / 2, GUTTER).hip(w, d, y0, top, Math.max(0.05, w - short), Math.max(0.05, d - short), colour)); return top;
 }
 
-function clubhouse(kit: Kit, course: Course): void {
+export function clubhouse(kit: Kit, course: Course): void {
   // Here x is roughly east and z roughly south, along the walls of the mapped plan, which lies seven and a half degrees off the grid.
   const cx = -559, cz = 375, turn = -7.6 * (Math.PI / 180), c = Math.cos(turn), s = Math.sin(turn), out = (x: number, z: number): Spot => [cx + x * c + z * s, cz - x * s + z * c];
   const y = lowest(course, [out(-21, -8), out(-21, 13), out(5, -18), out(23, -3), out(23, 14), out(-5, 17)]) + 0.15; kit.at(cx, y, cz, turn);
@@ -83,7 +86,7 @@ function clubhouse(kit: Kit, course: Course): void {
 }
 
 /** The long low lodge beside the first tee, hipped and tiled, with a white lantern and a weather vane on its ridge. */
-function lodge(kit: Kit, course: Course): void {
+export function lodge(kit: Kit, course: Course): void {
   const b = course.data.buildings.find((o) => o.hidden && Math.hypot(o.outline[0][0] + 538, o.outline[0][1] - 257) < 30); if (!b) return;
   let far = 0, turn = 0; b.outline.forEach((p, i) => { const q = b.outline[(i + 1) % b.outline.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l > far) { far = l; turn = Math.atan2(-(q[1] - p[1]), q[0] - p[0]); } });
   const c = Math.cos(turn), s = Math.sin(turn), us = b.outline.map(([x, z]) => x * c - z * s), vs = b.outline.map(([x, z]) => x * s + z * c), u = (Math.min(...us) + Math.max(...us)) / 2, v = (Math.min(...vs) + Math.max(...vs)) / 2, w = Math.max(...us) - Math.min(...us), d = Math.max(...vs) - Math.min(...vs);
@@ -94,8 +97,8 @@ function lodge(kit: Kit, course: Course): void {
 }
 
 /** Black and white poles behind the greens that lie below the line of sight. */
-function poles(kit: Kit, course: Course): void {
-  for (const n of [10, 17]) {
+export function poles(kit: Kit, course: Course, holes: readonly number[]): void {
+  for (const n of holes) {
     const h = course.holes[n - 1], [ax, az] = course.data.holes[n - 1].line.at(-1) ?? course.data.holes[n - 1].tees[0], a = { x: ax, z: az }, l = Math.hypot(h.centre.x - a.x, h.centre.z - a.z), ux = (h.centre.x - a.x) / l, uz = (h.centre.z - a.z) / l;
     let d = 6; while (d < 45 && course.fields.green.bilinear(h.centre.x + ux * d, h.centre.z + uz * d) > -5) d++;
     const x = h.centre.x + ux * d, z = h.centre.z + uz * d; kit.at(x, course.height(x, z), z, 0);
@@ -115,40 +118,52 @@ function stones(kit: Kit, course: Course): void {
 
 type Piece = typeof COAST.whiterocks;
 const bytes = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+/** Whole numbers written seven bits to a byte. */
+const long = (s: string): number[] => { const out: number[] = []; let n = 0, shift = 0; for (const b of bytes(s)) { n |= (b & 127) << shift; if (b > 127) shift += 7; else { out.push(n); n = shift = 0; } } return out; };
+/** The same, holding the step from each to the next, up or down. */
+const steps = (s: string): number[] => { let at = 0; return long(s).map((n) => (at += n & 1 ? -(n + 1) / 2 : n / 2)); };
 
-/** Height of a piece of the coast at a spot, or nothing off its land. `datum` is how far the game's zero lies above the survey's. */
-function heightOn(p: Piece, datum: number, x: number, z: number): number | undefined {
-  const want = Math.floor((z - p.z) / p.cell) * p.nx + Math.floor((x - p.x) / p.cell), high = bytes(p.high); let i = 0, k = 0;
-  for (let r = 0; r < p.runs.length; r++) { const n = p.runs[r]; if (want < i + n) return r % 2 ? high[k + want - i] / 3 - 1 - datum : undefined; if (r % 2) k += n; i += n; }
-  return undefined;
+/** Corners of a piece of the coast in the game's frame, and its faces, the bare rock first. `datum` is how far the game's zero lies above the survey's. */
+function unpack(p: Piece, datum: number): { spots: Float32Array; faces: Uint32Array } {
+  const c = steps(p.cols), r = steps(p.rows), h = steps(p.high), spots = new Float32Array(p.count * 3); let next = 0;
+  for (let i = 0; i < p.count; i++) spots.set([p.x + (c[i] + 0.5) * p.cell, p.low + h[i] / 10 - datum, p.z + (r[i] + 0.5) * p.cell], i * 3);
+  return { spots, faces: Uint32Array.from(long(p.faces), (back) => (back ? next - back : next++)) };
 }
+
+const AIR = new Color(0xa9bccb), hazy = (x: number, z: number): number => 0.17 * (1 - Math.exp(-Math.hypot(x, z) / 2600));
+const picture = (name: string): Texture => { const t = new TextureLoader().load(`${import.meta.env.BASE_URL}assets/${name}.webp`); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t; };
+/** Sea air is painted on already, so the game's own haze stays off. */
+const plain = (map?: Texture): MeshStandardMaterial => { const m = new MeshStandardMaterial({ vertexColors: true, roughness: 0.96, fog: false, ...(map && { map }) }); m.userData.far = true; return m; };
 
 /**
- * Cliffs or islands from the survey. A photograph from above hardly sees a cliff, so steep ground takes the colour of its rock instead:
- * white limestone low down for the first mile, under dark basalt, and basalt alone beyond.
+ * Cliffs or islands from the survey. Turf carries the survey's photograph. That hardly sees a cliff from above, so bare rock is drawn in flat
+ * facets under a tile of joints and ledges, in the colour of its stone: white limestone in the lower part of the first mile, dark basalt over it and beyond.
  */
-function coast(p: Piece, datum: number, limestone: boolean): Mesh {
-  const high = bytes(p.high), raw = bytes(p.paint), index = new Int32Array(p.nx * p.nz).fill(-1), n = high.length, pos = new Float32Array(n * 3), rgb = new Float32Array(n * 3), ids: number[] = [];
-  let i = 0, k = 0; p.runs.forEach((run, r) => { if (r % 2) for (let j = 0; j < run; j++) index[i + j] = k++; i += run; });
-  index.forEach((v, at) => { if (v < 0) return; const c = at % p.nx, r = (at - c) / p.nx; pos.set([p.x + (c + 0.5) * p.cell, high[v] === 1 ? -4 - datum : high[v] / 3 - 1 - datum, p.z + (r + 0.5) * p.cell], v * 3); });
-  for (let r = 0; r + 1 < p.nz; r++) for (let c = 0; c + 1 < p.nx; c++) {
-    const a = index[r * p.nx + c], b = index[r * p.nx + c + 1], d = index[(r + 1) * p.nx + c], e = index[(r + 1) * p.nx + c + 1]; if (a < 0 || b < 0 || d < 0 || e < 0) continue;
-    if (Math.abs(pos[a * 3 + 1] - pos[e * 3 + 1]) < Math.abs(pos[b * 3 + 1] - pos[d * 3 + 1])) ids.push(a, d, e, a, e, b); else ids.push(a, d, b, b, d, e);
+function coast(p: Piece & { paint?: string }, datum: number, turf?: string): Group {
+  const { spots, faces } = unpack(p, datum), group = new Group(), bare = p.rock * 3, grass = new BufferGeometry(), tint = new Color();
+  const rgb = new Float32Array(p.count * 3).fill(1), uv = new Float32Array(p.count * 2), five = p.paint ? new Uint16Array(bytes(p.paint).buffer) : undefined;
+  for (let i = 0; i < p.count; i++) {
+    uv.set([(spots[i * 3] - p.x) / (p.nx * p.cell), 1 - (spots[i * 3 + 2] - p.z) / (p.nz * p.cell)], i * 2); if (!five) continue;
+    tint.setRGB((five[i] >> 10) / 31, ((five[i] >> 5) & 31) / 31, (five[i] & 31) / 31, 'srgb').multiplyScalar(Math.min(1.15, 0.4 / Math.max(tint.r, tint.g, tint.b, 0.01))); tint.r *= 1.2; tint.g *= 1.06; tint.b *= 0.8;
+    tint.lerp(AIR, hazy(spots[i * 3], spots[i * 3 + 2])).toArray(rgb, i * 3);
   }
-  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setIndex(ids); g.computeVertexNormals();
-  const normal = g.getAttribute('normal'), tint = new Color(), rock = new Color(), pale = new Color(0xe6e0cf), dark = new Color(0x7a6d5b), air = new Color(0xa9bccb);
-  for (let v = 0; v < n; v++) {
-    const five = raw[v * 2] | (raw[v * 2 + 1] << 8), x = pos[v * 3], y = pos[v * 3 + 1] + datum, z = pos[v * 3 + 2];
-    tint.setRGB(((five >> 10) & 31) / 31, ((five >> 5) & 31) / 31, (five & 31) / 31, 'srgb'); tint.multiplyScalar(Math.min(limestone ? 1.5 : 1.15, 0.4 / Math.max(tint.r, tint.g, tint.b, 0.01))); tint.r *= 1.2; tint.g *= 1.06; tint.b *= 0.8;
-    const steep = Math.min(1, Math.max(0, (0.8 - normal.getY(v)) / 0.25)), wave = Math.sin(x * 0.021 + z * 0.013) + 0.6 * Math.sin(x * 0.057 - z * 0.041), white = limestone ? Math.min(1, Math.max(0, (24 + 11 * wave - y) / 7)) * Math.min(1, Math.max(0, (2150 - x) / 260)) : 0;
-    rock.copy(dark).lerp(pale, white).multiplyScalar(0.86 + 0.14 * Math.sin(y * 1.9 + wave * 3)); if (y > 0.4) tint.lerp(rock, steep * (limestone ? 0.9 : 0.35)); tint.lerp(air, 0.2 * (1 - Math.exp(-Math.hypot(x, z) / 2600))); rgb.set([tint.r, tint.g, tint.b], v * 3);
+  grass.setAttribute('position', new BufferAttribute(spots, 3)); grass.setAttribute('color', new BufferAttribute(rgb, 3)); grass.setAttribute('uv', new BufferAttribute(uv, 2)); grass.setIndex(new BufferAttribute(faces.slice(bare), 1)); grass.computeVertexNormals();
+  group.add(new Mesh(grass, plain(turf ? picture(turf) : undefined)));
+  const pos = new Float32Array(bare * 3), paint = new Float32Array(bare * 3), tile = new Float32Array(bare * 2), pale = new Color(0xe9dec4), dark = new Color(0x796350), moss = new Color(0x8c8058), a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3(), edge = new Vector3();
+  for (let f = 0; f < bare; f += 3) {
+    [a, b, c].forEach((v, k) => v.fromArray(spots, faces[f + k] * 3)); n.copy(b).sub(a).cross(edge.copy(c).sub(a)).normalize();
+    const x = (a.x + b.x + c.x) / 3, z = (a.z + b.z + c.z) / 3, y = (a.y + b.y + c.y) / 3 + datum, wave = Math.sin(x * 0.021 + z * 0.013) + 0.7 * Math.sin(x * 0.067 - z * 0.041) + 0.5 * Math.sin(x * 0.19 + z * 0.11);
+    const white = turf ? Math.min(1, Math.max(0, (24 + 10 * wave - y) / 3)) * Math.min(1, Math.max(0, (2150 + 160 * wave - x) / 130)) : 0, chip = Math.sin(x * 12.9898 + z * 78.233 + y * 3.7) * 43758.5453, own = 0.88 + 0.2 * (chip - Math.floor(chip));
+    const slope = turf ? Math.min(1, Math.max(0, (y - 34) / 9)) * Math.min(1, Math.max(0, (1750 - x) / 200)) : 0, scar = slope * Math.min(1, Math.max(0, (wave - 1.15) * 5)); // the hill over the beach is grown over, but for a few pale scars
+    tint.copy(dark).lerp(pale, Math.max(white, scar)).multiplyScalar(own).lerp(moss, Math.max(0.8 * (slope - scar), Math.min(0.75, Math.max(0, (n.y - 0.46) / 0.22)) * (1 - 0.6 * white))); if (y < 1.6) tint.multiplyScalar(0.55); tint.lerp(AIR, hazy(x, z));
+    [a, b, c].forEach((v, k) => { v.toArray(pos, (f + k) * 3); tint.toArray(paint, (f + k) * 3); tile.set([(Math.abs(n.x) > Math.abs(n.z) ? v.z : v.x) / 34, v.y / 30], (f + k) * 2); });
   }
-  g.setAttribute('color', new BufferAttribute(rgb, 3)); const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.96, fog: false }); material.userData.far = true; const mesh = new Mesh(g, material); mesh.receiveShadow = false; return mesh;
+  const rock = new BufferGeometry(); rock.setAttribute('position', new BufferAttribute(pos, 3)); rock.setAttribute('color', new BufferAttribute(paint, 3)); rock.setAttribute('uv', new BufferAttribute(tile, 2)); rock.computeVertexNormals();
+  const map = picture('cliff'); map.wrapS = map.wrapT = RepeatWrapping; group.add(new Mesh(rock, plain(map))); return group;
 }
-
 /** Dunluce Castle on its stack, a mile and a half along the cliffs: broken walls, gables and two round towers, as far as they can be made out from the links. */
-function castle(kit: Kit, datum: number): void {
-  const y = heightOn(COAST.whiterocks, datum, 2995, -1005); if (y === undefined) return;
+export function castle(kit: Kit, datum: number): void {
+  const y = 36 - datum; // surveyed
   kit.at(2995, y - 1, -1005, Math.PI / 2); prism(kit, oblong(-22, 14, -9, -8), 0, 7, RUIN); prism(kit, oblong(-22, -21, -9, 12), 0, 8.5, RUIN); prism(kit, oblong(-12, 16, 11, 12), 0, 6, RUIN); prism(kit, oblong(4, 5, -8, 11), 0, 9.5, RUIN);
   for (const [x, z, h] of [[-21, 11, 11], [15, -8, 12.5]]) { const g = new CylinderGeometry(3.4, 3.7, h, 12); g.translate(x, h / 2, z); kit.add(g, RUIN); }
   for (const x of [-15, -6]) kit.within(x, 0, 0, Math.PI / 2, () => kit.faces([[[-4, 0, 0], [4, 0, 0], [4, 7, 0], [0, 11, 0], [-4, 7, 0]], [[-4, 7, 0], [0, 11, 0], [4, 7, 0], [4, 0, 0], [-4, 0, 0]]], RUIN));
