@@ -14,6 +14,8 @@ export interface Round {
   hurts?: Injury[]; carts?: number;
   /** What they have had to eat and drink, and what is in the cooler. */
   fare?: Condition;
+  /** Some of the holes were slept through, so it counts for no records. */
+  blacked?: boolean;
   /** When a hole was last finished. */
   at?: number }
 

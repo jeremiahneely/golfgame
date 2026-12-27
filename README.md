@@ -105,7 +105,7 @@ A course file lists its holes: par, stroke index, where to find each tee and gre
 - **Tumbling.** `Wreck` is a small rigid body that slides, rolls, meets trunks and walls, and floats for a moment. The driver is thrown out as a `Ragdoll` (`src/actors/ragdoll.ts`), which is turned back into an ordinary pose for the rig.
 - **Water.** A creek can be driven through. Past the hubs the motor drowns, and only well out from the bank is a pond deep enough to cover the roof. Pond depths are estimates.
 - **Damage.** Knocks dent the bodywork where they land (`Cart.dent`), slow the cart and make it pull and smoke. A cart on its side can be tipped up; one that is finished is replaced from the walking panel, so nobody is stranded.
-- **Injuries.** `src/physics/injury.ts` turns a crash into an injury by its kind and speed. An injury is a slower `Player`, so the caddie, the clubs and the shot patterns all follow from it. Light ones heal after a few holes. They are kept with a saved round.
+- **Injuries.** `src/physics/injury.ts` turns a crash into an injury by its kind and speed. Several compound, with no floor under the distance left. An injury is a slower `Player`, so the caddie, the clubs and the shot patterns all follow from it. Light ones heal after a few holes. They are kept with a saved round.
 - **Dying.** A flat-out crash into something solid can kill. Playing alone, that ends the round, drops the saved one and leaves the records alone. The words for all of this are in `src/game/crashes.ts`.
 
 ## Roads and traffic
@@ -140,9 +140,13 @@ Every clubhouse has a door you can walk through, and the courses with a halfway 
 
 - **What a course sells and where** is in `src/course/bars.ts`, which also finds a place on the building's wall for the door. `src/render/bars.ts` draws the outside and `src/render/room.ts` the room, whose textures load only when somebody goes in (`tools/room-textures.py`).
 - **The rules** are in `src/physics/refreshment.ts`: what each item does, and how food and drink wear off by the hole. They act through a changed `Player`, as injuries do.
-- **Birdie juice.** Luck gives a shot several fates and keeps the best one. It peaks at two or three drinks. Every drink also takes away strength, and past about four the shots get worse instead. The bar stops serving alcohol to somebody who is drunk enough.
-- **Too much.** `src/game/stagger.ts` makes the golfer weave, trip and see double, and pulls the cart's wheel about. A drunk golfer can miss the ball altogether.
+- **Birdie juice.** Luck gives a shot several fates and keeps the best one. It peaks at two or three drinks. Every drink also takes away strength, with no floor, and past about four the shots get worse instead.
+- **Only holes sober anybody up,** about half a drink for each one finished. Food, water and coffee do not, and nor do balls hit on the practice ground.
+- **Too much.** `src/game/stagger.ts` makes the golfer weave, trip and see double, and pulls the cart's wheel about. A drunk golfer can miss the ball altogether. Nobody is cut off at the bar. At about eight drinks' worth they pass out, sleep through one or two holes with random scores (par to twice par), and come to with new injuries. At about ten the round is over. A card with holes slept through counts for no records. With friends, the holes are slept through one at a time as the group reaches them, and are marked as picked up.
+- **Caffeine.** Coffee, tea and soft drinks hide a little of the drink (it still counts towards passing out). More than about a cup and a half gives the shakes, which spoil putts and short shots, somewhat less after a few drinks.
+- **Early starts.** A round that tees off before 9 AM finds amateurs half asleep until about 10:30 unless they have had caffeine. Golfers of +4 and better are professionals and are not affected.
 - **Hunger** begins after five holes without food. It costs strength, and putting suffers most.
+- **Too much food** makes a golfer sluggish: shorter, wilder and slower on foot. Far enough past that, nothing more goes down until some holes have passed.
 - **The cooler** in the cart holds eight things, opened with the food button at the top of the screen or `B`. It is lost with a sunk or wrecked cart.
 - **Sharing.** `src/game/fare.ts` keeps all of it: `state` is plain data and is saved with the round, `tipsy` is how drunk somebody looks from 0 to 1, and `Sip.id` is what they have in hand. The clock never stops for a menu.
 

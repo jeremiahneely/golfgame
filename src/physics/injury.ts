@@ -41,9 +41,9 @@ export const nameOf = (i: Injury): string => NAMES[i.kind][level(i.bad)];
 /** Legs and back drive a golf swing, so losing them costs more than a sore shoulder. Being wet mostly just feels bad. */
 const WEIGHT: Record<CrashKind, number> = { roll: 1, hit: 0.95, fall: 1.15, sink: 0.6, ball: 0.85, run: 1.05, club: 0.85 };
 /** Share of every distance that an injury takes away. */
-export const loss = (i: Injury): number => Math.min(0.55, (0.02 + 0.44 * i.bad) * WEIGHT[i.kind]);
-/** Share of every distance left with all of these at once. Even a wreck of a golfer can move the ball. */
-export const left = (all: readonly Injury[]): number => Math.max(0.42, all.reduce((k, i) => k * (1 - loss(i)), 1));
+export const loss = (i: Injury): number => (0.02 + 0.44 * i.bad) * WEIGHT[i.kind];
+/** Share of every distance left with all of these at once. Each takes its cut of what the others leave, so there is no floor, though it never reaches nothing. */
+export const left = (all: readonly Injury[]): number => all.reduce((k, i) => k * (1 - loss(i)), 1);
 
 /** Being hurt already makes the next one worse. */
 export const worsened = (bad: number, all: readonly Injury[]): number => bad + 0.25 * Math.max(0, ...all.map((i) => i.bad));

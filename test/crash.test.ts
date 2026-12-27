@@ -98,7 +98,7 @@ it('takes distance away by how bad an injury is and what kind', () => {
 });
 it('adds up injuries and lets the lighter ones heal', () => {
   let all = add([], 'roll', 0.2); all = add(all, 'roll', 0.2); expect(all).toHaveLength(1); expect(all[0].bad).toBeGreaterThan(0.2); all = add(all, 'hit', 0.8); expect(all).toHaveLength(2); expect(worsened(0.5, all)).toBeGreaterThan(0.5);
-  for (let i = 0; i < 9; i++) all = healed(all); expect(all.map((i) => i.kind)).toEqual(['hit']); expect(left(Array.from({ length: 9 }, () => all[0]))).toBeGreaterThan(0.4);
+  for (let i = 0; i < 9; i++) all = healed(all); expect(all.map((i) => i.kind)).toEqual(['hit']); const nine = left(Array.from({ length: 9 }, () => all[0])); expect(nine).toBeGreaterThan(0); expect(nine).toBeLessThan(0.3);
 });
 it('keeps injuries with a saved round, and still opens rounds saved before there were any', () => {
   const kept = new Map<string, string>(); Object.assign(globalThis, { localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) } });

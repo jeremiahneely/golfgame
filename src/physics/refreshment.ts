@@ -7,8 +7,8 @@ export interface Item { id: string; name: string; kind: ItemKind; note: string;
   alcohol?: number;
   /** How many holes it keeps a golfer going. */
   food?: number;
-  /** How much of the drink in someone it helps to clear. */
-  clears?: number }
+  /** Caffeine, where a cup of coffee is 1. */
+  caffeine?: number }
 
 const list: Item[] = [
   { id: 'beer', name: 'Beer', kind: 'can', note: 'The original birdie juice.', alcohol: 1 },
@@ -19,11 +19,11 @@ const list: Item[] = [
   { id: 'wine', name: 'Glass of wine', kind: 'glass', note: 'For a more refined slice.', alcohol: 1.2 },
   { id: 'whisky', name: 'Dram of whisky', kind: 'dram', note: 'Neat. Small, and it means it.', alcohol: 1.3 },
   { id: 'fireball', name: 'Cinnamon whiskey', kind: 'dram', note: 'Always somebody’s idea.', alcohol: 1.3 },
-  { id: 'water', name: 'Water', kind: 'bottle', note: 'Clears the head a little.', clears: 0.5 },
-  { id: 'sports', name: 'Sports drink', kind: 'bottle', note: 'Sugar for a hole or two.', food: 2, clears: 0.4 },
-  { id: 'soda', name: 'Soft drink', kind: 'cup', note: 'Sugar for a hole or two.', food: 2 },
-  { id: 'coffee', name: 'Coffee', kind: 'cup', note: 'Clears the head a little.', clears: 0.5 },
-  { id: 'tea', name: 'Tea', kind: 'cup', note: 'Clears the head a little.', clears: 0.5 },
+  { id: 'water', name: 'Water', kind: 'bottle', note: 'Good for you. Does nothing about the drink.' },
+  { id: 'sports', name: 'Sports drink', kind: 'bottle', note: 'Sugar for a hole or two.', food: 2 },
+  { id: 'soda', name: 'Soft drink', kind: 'cup', note: 'Sugar for a hole or two.', food: 2, caffeine: 0.35 },
+  { id: 'coffee', name: 'Coffee', kind: 'cup', note: 'Wakes you up. Too much gives you the shakes.', caffeine: 1 },
+  { id: 'tea', name: 'Tea', kind: 'cup', note: 'A gentler lift than coffee.', caffeine: 0.5 },
   { id: 'hotdog', name: 'Hot dog', kind: 'wrap', note: 'The turn, in a bun.', food: 9 },
   { id: 'burger', name: 'Green chile cheeseburger', kind: 'wrap', note: 'New Mexico’s answer to everything.', food: 14 },
   { id: 'burrito', name: 'Breakfast burrito', kind: 'wrap', note: 'Egg, potato and green chile.', food: 13 },
@@ -36,19 +36,29 @@ const list: Item[] = [
   { id: 'bratwurst', name: 'Bratwurst', kind: 'wrap', note: 'Mustard, no questions.', food: 11 },
   { id: 'haggisroll', name: 'Pork and haggis sausage roll', kind: 'wrap', note: 'The Old Course’s own.', food: 9 },
   { id: 'macpie', name: 'Macaroni pie', kind: 'wrap', note: 'Pasta in pastry. Do not argue.', food: 11 },
-  { id: 'soup', name: 'Soup of the day', kind: 'cup', note: 'In a cup, the way the caddies have it.', food: 7, clears: 0.2 },
+  { id: 'soup', name: 'Soup of the day', kind: 'cup', note: 'In a cup, the way the caddies have it.', food: 7 },
   { id: 'crisps', name: 'Chips', kind: 'bag', note: 'Better than nothing.', food: 4 },
   { id: 'candy', name: 'Candy bar', kind: 'bag', note: 'Better than nothing.', food: 4 },
 ];
 export const ITEMS: ReadonlyMap<string, Item> = new Map(list.map((i) => [i.id, i]));
 
 /** How somebody is doing: what is in their blood, how long since they ate, what is in the cooler on the cart, and what they owe. */
-export interface Condition { drink: number; empty: number; cooler: string[]; tab: number; had: number }
-export const fresh = (): Condition => ({ drink: 0, empty: 0, cooler: [], tab: 0, had: 0 });
+export interface Condition { drink: number; empty: number; cooler: string[]; tab: number; had: number; caffeine: number;
+  /** What is still being digested, in the same measure as `food`. */
+  belly: number;
+  /** Drunk too much just now and about to find out: 1 to pass out, 2 for the end of the round. */
+  due: 0 | 1 | 2;
+  /** Holes still to be slept through, where friends have to wait for each one. */
+  asleep: number }
+export const fresh = (): Condition => ({ drink: 0, empty: 0, cooler: [], tab: 0, had: 0, caffeine: 0, belly: 0, due: 0, asleep: 0 });
 /** Most the cooler on a cart holds. */
 export const COOLER = 8;
-/** The most drink anyone holds, and where the bar stops serving. */
-const FULL = 9, REFUSED = 6.5;
+/** Drink at which the lights go out, and past which there is no getting up again that day. */
+export const BLACKOUT = 7.5, FINISHED = 10;
+/** The most caffeine that does anything, and the most that is read back from storage. */
+const WIRED = 8, ABSURD = 99;
+/** What a hole walked off takes away. */
+const SOBERS = 0.55, CALMS = 0.12;
 
 /** A straight line through each pair of points. */
 function along(points: readonly (readonly [number, number])[], x: number): number {
@@ -59,56 +69,78 @@ function along(points: readonly (readonly [number, number])[], x: number): numbe
 /** Chance that a shot gets the better of a few fates. Two or three drinks is as lucky as it gets. */
 const LUCK = [[0, 0], [1, 0.4], [2, 0.7], [3, 0.8], [4.5, 0.4], [6, 0.08], [7, 0]] as const;
 const POWER = [[0, 1], [1, 0.985], [2, 0.965], [3, 0.935], [4.5, 0.88], [6, 0.79], [7.5, 0.66]] as const;
+/** Past the end of that table every further drink takes a share of what is left, so there is no floor. */
+const DRAINS = 0.2;
 /** Misses against the same golfer sober. */
 const WILD = [[0, 1], [2, 1], [3, 1.1], [4.5, 1.5], [6, 2.3], [7.5, 3.4]] as const;
 /** Loose balance: nothing for a drink or two, everything when plastered. */
 const SWAY = [[2.4, 0], [4, 0.3], [6, 0.72], [7.5, 1]] as const;
 
+/** What a hole digests, the load at which a golfer starts to drag, the one where it is as bad as it gets, and the one past which nothing more goes down. */
+const DIGESTS = 3, HEAVY = 24, BLOATED = 50, BURSTING = 60;
+/** 0 for comfortable and 1 for barely able to turn. */
+export const stuffed = (c: Condition): number => Math.max(0, Math.min(1, (c.belly - HEAVY) / (BLOATED - HEAVY)));
+/** A meal, as against a drink with sugar in it. */
+export const solid = (i: Item): boolean => (i.food ?? 0) > 2;
+/** Why this will not go down, or an empty string. */
+export const refused = (c: Condition, i: Item): string => (solid(i) && c.belly >= BURSTING ? 'Not another bite' : '');
 /** Holes without food before it starts to tell, and the number at which it is as bad as it gets. */
 const PECKISH = 5, STARVED = 17;
 /** 0 for a full stomach and 1 for the last hole of a round without a bite. */
 export const hunger = (c: Condition): number => Math.max(0, Math.min(1, (c.empty - PECKISH) / (STARVED - PECKISH)));
 
+/** The drink as it shows. A little caffeine hides some of it, though not from the liver. */
+export const felt = (c: Condition): number => Math.max(0, c.drink - 0.35 * Math.min(2, c.caffeine));
+/** 0 for steady hands and 1 for the worst of the shakes. A couple of drinks settle some of it. */
+export const jitters = (c: Condition): number => Math.max(0, Math.min(1, (c.caffeine - 1.5 - 0.5 * Math.min(3, c.drink)) / 2));
+
+/** A golfer of this handicap or better plays for a living and is up early for it. */
+const PRO = -4;
+/** A tee time before this, by the clock, is an early one, and by this the sleep is out of anybody's eyes. */
+const EARLY = 9, AWAKE = 10.5;
+/** How much an amateur is still asleep, from 0 to 1, given when the round began and what the clock says now. Caffeine sees to it. */
+export function tiredness(c: Condition, p: Pick<Player, 'hcp'>, start: number, now: number): number {
+  if (p.hcp <= PRO || start >= EARLY) return 0;
+  return Math.max(0, Math.min(1, (AWAKE - now) / (AWAKE - EARLY))) * Math.max(0, 1 - c.caffeine / 0.6);
+}
+
 export const luck = (c: Condition): number => along(LUCK, c.drink);
-export const sway = (c: Condition): number => along(SWAY, c.drink);
-/** Share of every distance that drink and hunger leave. */
-export const strength = (c: Condition): number => along(POWER, c.drink) * (1 - 0.12 * hunger(c));
+export const sway = (c: Condition): number => along(SWAY, felt(c));
+/** Share of every distance that drink, hunger and an early start leave. */
+export const strength = (c: Condition, tired = 0): number => { const d = felt(c); return along(POWER, d) * Math.exp(-DRAINS * Math.max(0, d - 7.5)) * (1 - 0.12 * hunger(c)) * (1 - 0.12 * stuffed(c)) * (1 - 0.04 * tired); };
 /** Chance of missing the ball altogether. */
-export const airshot = (c: Condition): number => (c.drink < 6 ? 0 : 0.08 + 0.08 * Math.min(1.5, c.drink - 6));
+export const airshot = (c: Condition): number => { const d = felt(c); return d < 6 ? 0 : Math.min(0.6, 0.08 + 0.08 * (d - 6)); };
 
 /** Sober, on birdie juice, tipsy, drunk or plastered. */
 export type Stage = 0 | 1 | 2 | 3 | 4;
-export const stage = (c: Condition): Stage => (c.drink < 0.4 ? 0 : c.drink < 3.1 ? 1 : c.drink < 4.5 ? 2 : c.drink < 6 ? 3 : 4);
+export const stage = (c: Condition): Stage => { const d = felt(c); return d < 0.4 ? 0 : d < 3.1 ? 1 : d < 4.5 ? 2 : d < 6 ? 3 : 4; };
 const STAGES = ['', 'Birdie juice', 'Tipsy', 'Drunk', 'Plastered'] as const;
 /** A few words for the corner of the screen, or nothing when all is well. */
-export function mood(c: Condition): string {
-  const h = hunger(c), out = [STAGES[stage(c)], h > 0.66 ? 'Starving' : h > 0.3 ? 'Hungry' : h > 0 ? 'Peckish' : ''].filter(Boolean);
+export function mood(c: Condition, tired = 0): string {
+  const h = hunger(c), j = jitters(c), s = stuffed(c), out = [STAGES[stage(c)], h > 0.66 ? 'Starving' : h > 0.3 ? 'Hungry' : h > 0 ? 'Peckish' : s > 0.5 ? 'Bloated' : s > 0 ? 'Sluggish' : '', tired > 0.15 ? 'Tired' : '', j > 0.5 ? 'Shaking' : j > 0 ? 'Jittery' : ''].filter(Boolean);
   if (!out.length) return '';
-  const off = Math.round((1 - strength(c)) * 100), said = out.join(', ').toLowerCase(); return `${said[0].toUpperCase()}${said.slice(1)}${off ? `, ${off}% shorter` : ''}`;
+  const off = Math.round((1 - strength(c, tired)) * 100), said = out.join(', ').toLowerCase(); return `${said[0].toUpperCase()}${said.slice(1)}${off ? `, ${off}% shorter` : ''}`;
 }
 
-/** Why the bar will not sell this, or an empty string. */
-export const refused = (c: Condition, i: Item): string => (i.alcohol && c.drink >= REFUSED ? 'You are cut off' : '');
-/** Swallows something. Drink goes further on an empty stomach, and less far on a full one. */
+/** Swallows something. Drink goes further on an empty stomach, and less far on a full one. Nothing but time takes it away again. */
 export function consume(c: Condition, i: Item): Condition {
-  const h = hunger(c), hit = (i.alcohol ?? 0) * (c.empty < 2 ? 0.85 : 1 + 0.3 * h);
-  // Food soaks up a little of what is already there.
-  const clears = (i.clears ?? 0) + (i.food ?? 0) * 0.03;
-  return { ...c, drink: Math.max(0, Math.min(FULL, c.drink + hit - Math.min(clears, c.drink))), empty: Math.max(0, Math.min(c.empty, STARVED) - (i.food ?? 0)), had: c.had + (i.alcohol ? 1 : 0) };
+  const h = hunger(c), hit = (i.alcohol ?? 0) * (c.empty < 2 ? 0.85 : 1 + 0.3 * h), drink = c.drink + hit;
+  const due = !i.alcohol ? c.due : drink >= FINISHED ? 2 : drink >= BLACKOUT && c.due < 1 ? 1 : c.due;
+  return { ...c, drink, due, caffeine: Math.min(WIRED, c.caffeine + (i.caffeine ?? 0)), belly: c.belly + (i.food ?? 0), empty: Math.max(0, Math.min(c.empty, STARVED) - (i.food ?? 0)), had: c.had + (i.alcohol ? 1 : 0) };
 }
 /** Another hole on. */
-export const wearOff = (c: Condition, holes = 1): Condition => ({ ...c, drink: Math.max(0, c.drink - 0.7 * holes), empty: c.empty + holes });
+export const wearOff = (c: Condition, holes = 1): Condition => ({ ...c, drink: Math.max(0, c.drink - SOBERS * holes), caffeine: Math.max(0, c.caffeine - CALMS * holes), belly: Math.max(0, c.belly - DIGESTS * holes), empty: c.empty + holes });
 
 /** Carry grows with the ball speed to about this power. */
 const CARRY = 1.85;
 /** The same golfer in this condition. Hunger is worst on the greens, where hands shake. */
-export function affected(p: Player, c: Condition): Player {
-  const h = hunger(c), wild = along(WILD, c.drink); if (!h && c.drink <= 0) return p;
-  return { ...p, speed: p.speed * strength(c) ** (1 / CARRY), aim: p.aim * wild * (1 + 0.15 * h), strike: p.strike * wild * (1 + 0.15 * h), length: p.length * wild * (1 + 0.2 * h), putt: p.putt * wild * (1 + 2.6 * h) };
+export function affected(p: Player, c: Condition, tired = 0): Player {
+  const h = hunger(c), j = jitters(c), s = stuffed(c), wild = along(WILD, felt(c)) * (1 + 0.25 * tired) * (1 + 0.2 * s); if (!h && !j && !s && !tired && c.drink <= 0) return p;
+  return { ...p, speed: p.speed * strength(c, tired) ** (1 / CARRY), aim: p.aim * wild * (1 + 0.15 * h), strike: p.strike * wild * (1 + 0.15 * h), length: p.length * wild * (1 + 0.2 * h), putt: p.putt * wild * (1 + 2.6 * h) * (1 + 1.6 * j), jitter: j };
 }
 
 /** Read back from storage, leaving out anything that makes no sense. */
 export function conditionFrom(v: unknown): Condition {
   const c = (v ?? {}) as Partial<Condition>, n = (x: unknown, most: number) => (typeof x === 'number' && x > 0 ? Math.min(most, x) : 0);
-  return { drink: n(c.drink, FULL), empty: n(c.empty, 99), tab: n(c.tab, 1e4), had: Math.round(n(c.had, 999)), cooler: Array.isArray(c.cooler) ? c.cooler.filter((i) => ITEMS.has(i)).slice(0, COOLER) : [] };
+  return { drink: n(c.drink, ABSURD), belly: n(c.belly, ABSURD), caffeine: n(c.caffeine, WIRED), due: c.due === 1 || c.due === 2 ? c.due : 0, asleep: Math.round(n(c.asleep, 99)), empty: n(c.empty, 99), tab: n(c.tab, 1e4), had: Math.round(n(c.had, 999)), cooler: Array.isArray(c.cooler) ? c.cooler.filter((i) => ITEMS.has(i)).slice(0, COOLER) : [] };
 }
