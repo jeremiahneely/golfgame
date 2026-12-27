@@ -11,7 +11,7 @@ export interface Item { id: string; name: string; kind: ItemKind; note: string;
   caffeine?: number }
 
 const list: Item[] = [
-  { id: 'beer', name: 'Beer', kind: 'can', note: 'Cold, and it goes down easily.', alcohol: 1 },
+  { id: 'beer', name: 'Beer', kind: 'can', note: 'The original birdie juice.', alcohol: 1 },
   { id: 'ale', name: 'Pint of ale', kind: 'pint', note: 'Local, and not in a hurry.', alcohol: 1.1 },
   { id: 'seltzer', name: 'Hard seltzer', kind: 'can', note: 'Tastes of nothing, works like beer.', alcohol: 1 },
   { id: 'transfusion', name: 'Transfusion', kind: 'glass', note: 'Vodka, ginger ale and grape juice.', alcohol: 1.4 },
@@ -123,13 +123,13 @@ export const strength = (c: Condition, tired = 0): number => { const d = felt(c)
 /** Chance of missing the ball altogether. */
 export const airshot = (c: Condition): number => { const d = felt(c); return d < 6 ? 0 : Math.min(0.6, 0.08 + 0.08 * (d - 6)); };
 
-/** Sober, a drink or two in (which goes unremarked), tipsy, drunk or plastered. */
+/** Sober, on birdie juice, tipsy, drunk or plastered. */
 export type Stage = 0 | 1 | 2 | 3 | 4;
 export const stage = (c: Condition): Stage => { const d = felt(c); return d < 0.4 ? 0 : d < 3.1 ? 1 : d < 4.5 ? 2 : d < 6 ? 3 : 4; };
-const STAGES = ['', '', 'Tipsy', 'Drunk', 'Plastered'] as const;
+const STAGES = ['', 'Birdie juice', 'Tipsy', 'Drunk', 'Plastered'] as const;
 /** A few words for the corner of the screen, or nothing when all is well. */
 export function mood(c: Condition, tired = 0): string {
-  const h = hunger(c), j = jitters(c), s = stuffed(c), out = [STAGES[stage(c)], h > 0.66 ? 'Starving' : h > 0.3 ? 'Hungry' : h > 0 ? 'Peckish' : s > 0.5 ? 'Bloated' : s > 0 ? 'Sluggish' : '', tired > 0.15 ? 'Tired' : '', j > 0.5 ? 'Shaking' : j > 0 ? 'Jittery' : ''].filter(Boolean);
+  const h = hunger(c), j = jitters(c), s = stuffed(c), out = [stage(c) === 1 && luck(c) < 0.1 ? '' : STAGES[stage(c)], h > 0.66 ? 'Starving' : h > 0.3 ? 'Hungry' : h > 0 ? 'Peckish' : s > 0.5 ? 'Bloated' : s > 0 ? 'Sluggish' : '', tired > 0.15 ? 'Tired' : '', j > 0.5 ? 'Shaking' : j > 0 ? 'Jittery' : ''].filter(Boolean);
   if (!out.length) return '';
   const off = Math.round((1 - strength(c, tired)) * 100), said = out.join(', ').toLowerCase(); return `${said[0].toUpperCase()}${said.slice(1)}${off ? `, ${off}% shorter` : ''}`;
 }
