@@ -567,7 +567,9 @@ developmental tour, qualifying school, then the 24-event professional season),
 a 12-event Tour Career, or a four-event Majors Career. All use the same seeded
 tournament engine, with persistent independent rivals instead of a fresh field
 matched to the selected golfer. The four majors retain their identities across
-seasons; Augusta stays fixed and other venues rotate. Choose one, two or all
+seasons; Augusta stays fixed and other venues rotate. U.S. Open and Open Championship events have heavy rough, more
+penal lies and exceptionally quick greens (13.2–15.5 on the Stimpmeter), not
+available in ordinary round setup. Choose one, two or all
 rounds when creating a career. Play, simulate an event or the rest of a saved
 round, skip weeks, or withdraw; a tournament cannot be replayed once recorded
 in a season. Standalone play and tournament saves are unaffected.
