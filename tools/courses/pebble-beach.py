@@ -53,8 +53,11 @@ COURSE = dict(
     extent=EXTENT, cell=1.25, rings=150, sea=survey.SEA, level_tees=True, paths_in=True, strict=True, min_tree=3, lots=True, max_tree=38,
     aerial='CA_Monterey_20211122', ept=['https://s3-us-west-2.amazonaws.com/usgs-lidar-public/CA_FEMA_Z4_B1_2018/'],
     bounds=_map['bounds'], outside=_map['outside'],
-    species=[['cypress-a', 'cypress-b', 'cypress-c'], ['monterey-a', 'monterey-b'], ['cypress-c']], treeSets=['trees-cypress'],
+    species=[['cypress-a', 'cypress-b', 'cypress-c'], ['monterey-a', 'monterey-b'], ['cypress-c'], ['cypress-d']], treeSets=['trees-cypress'],
     look=dict(region='woods', sand='#dcd3bd', reeds=False, birds=True, shore=True, farTrees=['monterey-a', 'monterey-b', 'cypress-b']),
+    # Nothing grows round the 18th's tees. By its green stands one tall cypress, a landmark, which the lidar search found as two crowns.
+    felled=[(-129.5, -189), (-144.5, -176.5), (-148, -169), (-155, -162), (-194.5, -611), (-197, -606.5)],
+    trees=[(-196, -608.5, 20, 6.5, 3)],
     teeNames=['Blue', 'White', 'Red'], stimp=10.5, windFrom=290,
     # The map draws the coves' beaches as bunkers. They are the shore, and part of the bay's hazard.
     drop=dict(bunker=_map['beach_bunkers']),

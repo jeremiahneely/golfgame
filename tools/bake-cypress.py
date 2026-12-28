@@ -78,5 +78,11 @@ if __name__ == '__main__':
     # Monterey pine: a tall stem, bare for half its height, under an open, rounded crown.
     tree('monterey-a', 25, .40, 17, layers([(12.5, 3.4, 4, 1.7), (15.5, 3.6, 5, 2.0), (18.6, 3.2, 5, 2.1), (21.4, 2.0, 4, 2.1), (23.6, 0, 1, 2.2)], .6, 25), 2600, 1.2, PINE, [.8, .85, .95], False, .6, 1, .75)
     tree('monterey-b', 18, .32, 13, layers([(6.4, 3.0, 4, 1.6), (9, 3.4, 5, 1.8), (12, 2.9, 5, 2.0), (14.8, 1.7, 4, 1.9), (16.8, 0, 1, 1.8)], .4, 18), 2400, 1.1, PINE, [.8, .85, .95], False, .4, 1, .75)
+    # The landmark by Pebble Beach's 18th green, shaped by eye from photographs: one straight trunk under ragged, level tiers with sky between them.
+    tree('cypress-d', 20, .72, 14, [(-4.4, 7.8, 1.0, 2.5), (4.6, 8.6, -.8, 2.7), (.8, 8.2, 4.4, 2.3), (-1.4, 7.6, -4.4, 2.2), (.6, 8.8, .4, 2.2),
+                                   (-5.4, 10.8, -1.6, 2.5), (5.2, 11.4, 1.8, 2.4), (-1.0, 11.2, 4.8, 2.4), (1.2, 10.8, -4.8, 2.4), (.4, 11.2, .2, 2.6), (2.8, 10.2, 3.0, 2.0),
+                                   (-4.0, 13.6, 2.2, 2.6), (3.8, 14.2, -2.0, 2.6), (1.4, 13.4, 3.4, 2.3), (-2.2, 14.4, -3.2, 2.3), (-.4, 13.8, .2, 2.5),
+                                   (-2.8, 16.6, -.4, 2.5), (2.8, 16.8, 1.2, 2.3), (.2, 16.2, -2.6, 2.2), (.4, 15.8, 2.0, 2.0), (-.6, 18.6, .4, 2.4), (1.8, 18.0, -.8, 1.8)],
+         5200, 1.15, [.40, .47, .40], GREY, True, .15, 1, .34)
     (OUT / 'trees-cypress.json').write_text(json.dumps(meta, separators=(',', ':')))
     (OUT / 'trees-cypress.b64.txt').write_text(base64.b64encode(blob).decode()); print('bytes', len(blob))
