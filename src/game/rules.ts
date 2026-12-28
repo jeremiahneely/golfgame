@@ -44,14 +44,17 @@ export const PINS: Record<PinsId, { name: string; hint: string; hard: number }> 
 };
 export const PIN_LEVELS = Object.keys(PINS) as PinsId[];
 /** How the course has been set up, whatever the weather then does to it. */
-export type GroundId = 'poor' | 'soft' | 'normal' | 'firm' | 'fast';
-export const GROUNDS: Record<GroundId, { name: string; hint: string; stimp: number; firmness: number; hard: number; poor?: boolean }> = {
+export type NormalGroundId = 'poor' | 'soft' | 'normal' | 'firm' | 'fast';
+export type GroundId = NormalGroundId | 'open-championship';
+export const NORMAL_GROUNDS: Record<NormalGroundId, { name: string; hint: string; stimp: number; firmness: number; hard: number; poor?: boolean }> = {
   poor: { name: 'Poor', hint: 'Patchy, neglected greens that knock putts off line, and turf that sends shots anywhere.', stimp: 8.5, firmness: 0.45, hard: 0.06, poor: true },
   soft: { name: 'Soft', hint: 'Slow greens that hold any shot, and little run on the fairways.', stimp: 9, firmness: 0.3, hard: -0.02 },
   normal: { name: 'Normal', hint: 'An ordinary day.', stimp: 10, firmness: 0.5, hard: 0 },
   firm: { name: 'Firm', hint: 'Quicker greens. Shots bounce on and run out.', stimp: 11, firmness: 0.7, hard: 0.02 },
   fast: { name: 'Fast', hint: 'Baked hard and very quick, as for a major.', stimp: 12, firmness: 0.85, hard: 0.04 },
 };
+/** Reserved for the U.S. Open and The Open in career play. Never offered as ordinary setup. */
+export const GROUNDS = { ...NORMAL_GROUNDS, 'open-championship': { name: 'Open championship', hint: 'Heavy championship rough and exceptionally fast greens.', stimp: 14.5, firmness: 0.85, hard: 0.20 } };
 
 /** Pins for each hole, by name. A hole has more spots than there are levels, so each hole draws which of its harder or easier ones it uses. The same numbers give the same pins, and the same draw on another level never gives the same pin twice. */
 export function dealPins(holes: readonly Pick<Hole, 'ranked'>[], level: PinsId, random: () => number): string[] {
@@ -60,9 +63,9 @@ export function dealPins(holes: readonly Pick<Hole, 'ranked'>[], level: PinsId, 
 
 /** Everything a shot meets on a course with this weather, ground and greens. */
 export function conditionsOn(course: { elevation: number; stimp?: number }, ground: GroundId, w: Weather): Conditions {
-  const g = GROUNDS[ground], k = WEATHER[w.id];
+  const g = GROUNDS[ground], k = WEATHER[w.id], open = ground === 'open-championship';
   return { windX: w.windX, windZ: w.windZ, airDensity: airDensity(course.elevation, (w.f - 32) / 1.8), wet: w.id === 'frost' ? 0.35 * (1 - w.much) : (k.wet ?? 0) * w.much, snow: k.snow ?? 0,
-    stimp: Math.round(Math.max(7, Math.min(13, g.stimp + (course.stimp ?? 10) - 10 + (k.stimp ?? 0) * w.much)) * 10) / 10, firmness: Math.max(0.05, Math.min(0.95, g.firmness + (k.firm ?? 0) * w.much)), poor: !!g.poor };
+    stimp: Math.round(Math.max(open ? 13.2 : 7, Math.min(open ? 15.5 : 13, g.stimp + (course.stimp ?? 10) - 10 + (k.stimp ?? 0) * w.much)) * 10) / 10, firmness: Math.max(0.05, Math.min(0.95, g.firmness + (k.firm ?? 0) * w.much)), poor: 'poor' in g && !!g.poor, ...(open ? { deepRough: true } : {}) };
 }
 /** Strokes a hole that a day costs everybody, over an ordinary one with a breeze. */
 export const hardship = (pins: PinsId, ground: GroundId, w: Pick<Weather, 'id' | 'mph'>): number => PINS[pins].hard + GROUNDS[ground].hard + (WEATHER[w.id].hard ?? 0) + 0.006 * (Math.min(35, w.mph) - 9);
@@ -76,6 +79,7 @@ export function dayWords(c: { course: string; weather?: WeatherId; pins?: PinsId
 }
 export const isPins = (v: unknown): v is PinsId => PIN_LEVELS.includes(v as PinsId);
 export const isGround = (v: unknown): v is GroundId => typeof v === 'string' && Object.hasOwn(GROUNDS, v);
+export const isNormalGround = (v: unknown): v is NormalGroundId => typeof v === 'string' && Object.hasOwn(NORMAL_GROUNDS, v);
 
 export function scoreName(strokes: number, par: number): string {
   if (strokes === 1) return 'Hole in one';
