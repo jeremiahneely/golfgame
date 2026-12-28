@@ -13,7 +13,7 @@ import { createBars } from '../bars';
 import { createBuildings } from '../buildings';
 import { createCliffs } from '../cliffs';
 import { Debris } from '../debris';
-import type { Settings } from '../graphics';
+import { drawRatio, type Settings } from '../graphics';
 import { Backlog } from '../pace';
 import { neglected, groundUniforms, type GroundUniforms } from '../ground';
 import { MiniGolfView } from '../minigolf';
@@ -256,7 +256,7 @@ export class GpuWorldView implements View {
   set grid(v: number) { this.uniforms.uGrid.value = v; }
 
   resize(width: number, height: number): void {
-    this.renderer.setSize(width, height, false); const k = Math.min(devicePixelRatio, this.settings.pixelRatio) * this.scale; this.post.resize(width * k, height * k);
+    this.renderer.setSize(width, height, false); const k = drawRatio(this.settings, devicePixelRatio, width, height) * this.scale; this.post.resize(width * k, height * k);
     this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
   }
   scaleResolution(k: number): void { this.scale = k; }
