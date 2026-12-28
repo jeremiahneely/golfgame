@@ -189,6 +189,18 @@ _hull = shapely.union_all([c.buffer(75) for c in corridor.values()] + [land.prac
 PROPERTY = max(pieces(shapely.Polygon(_hull.exterior).intersection(shapely.box(EXTENT[0] + 6, -EXTENT[3] + 6, EXTENT[1] - 6, -EXTENT[2] + 6))), key=lambda p: p.area).simplify(1)
 
 # ---------------------------------------------------------------- the trees
+# Winged Foot's back tee stands in a grove at home. Jeremiah found the drive too shut in, so the crowns nearest the line are left out.
+OPENED = {17: (8, .05, 110)}  # hole, from 0: metres left clear each side at the tee, how much that widens with each metre, and how far it goes
+
+
+def crowds(tree):
+    """Whether a tree hangs over the back tee or the drive of a hole in OPENED."""
+    for i, (room, wider, far) in OPENED.items():
+        t, to = (np.array(p) * (1, -1) for p in (HOLES[i]['tees'][0], HOLES[i]['line'][0])); f = (to - t) / np.linalg.norm(to - t); d = np.array(tree[:2]) - t; on, off = d @ f, abs(d @ (-f[1], f[0]))
+        if -16 < on < far and off - tree[3] < room + wider * max(on, 0): return True
+    return False
+
+
 def planting():
     out = []; keys = list(corridor); clear = shapely.union_all([*[q.buffer(3.5) for k in ('green', 'fairway', 'tee', 'bunker') for q in shapes[k]], PAVED, *[c.buffer(4) for c in STANDING], shapely.Polygon(land.CAR_PARK).buffer(2), SEA.buffer(5), *[w.buffer(1.5) for w in shapes['water']]]); shapely.prepare(clear)
     for k in keys:
@@ -196,6 +208,7 @@ def planting():
         near = shapely.distance(corridor[k], p); away = np.min([shapely.distance(c, p) for c in others], 0); out += [t for t, a, b in zip(q, near, away) if a <= b and (b > 0)]
     # Each Amen Corner tree was found once for every hole that it stands beside.
     seen = {}; [seen.setdefault((round(t[0], 1), round(t[1], 1)), t) for t in out]; out = list(seen.values())
+    out = [t for t in out if not crowds(t)]
     settled = shapely.union_all([c.buffer(31) for c in corridor.values()]); wild = shapely.box(EXTENT[0] + 5, -EXTENT[3] + 5, EXTENT[1] - 5, -EXTENT[2] - 5).intersection(ISLE.buffer(-9)).difference(shapely.union_all([settled, land.practice_ground().buffer(5)]))
     shore = ISLE.exterior; ocean = shapely.union_all([corridor[k].buffer(135) for k in ('royal-melbourne-06', 'pinehurst-2-02', 'kawana-fuji-11')]); shapely.prepare(ocean); g = land.ground()
     coast = lambda x, y: shapely.distance(shore, shapely.points(x, y))
