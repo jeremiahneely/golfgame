@@ -98,12 +98,12 @@ export class Party {
     }
   }
   private place(m: Mate, s: Shown, dt: number): void {
-    const p = m.person, over = s.over, club = CLUBS.find((c) => c.id === over?.c) ?? CLUBS.find((c) => c.id === '7i')!, u = over?.u, short = u && SHORTS.includes(u[0]) ? { kind: u[0] as Short['kind'], ball: u[1], hands: u[2], face: u[3] } : undefined;
-    p.x = s.x; p.z = s.z; p.y = s.y; p.yaw = s.yaw; p.speed = s.speed; p.over = null; p.stroke = null; p.tipsy = s.tipsy; p.item = s.item; p.thrown = s.thrown ?? null; p.exact = { id: club.id, loft: club.loft, length: over ? Math.max(0.05, Math.min(1, over.r || 0.5)) : 1, short }; p.ball = null;
+    const p = m.person, over = s.over, rolled = !!over?.c.endsWith('~'), club = CLUBS.find((c) => c.id === (rolled ? over!.c.slice(0, -1) : over?.c)) ?? CLUBS.find((c) => c.id === '7i')!, u = over?.u, short = u && SHORTS.includes(u[0]) ? { kind: u[0] as Short['kind'], ball: u[1], hands: u[2], face: u[3] } : undefined;
+    p.x = s.x; p.z = s.z; p.y = s.y; p.yaw = s.yaw; p.speed = s.speed; p.over = null; p.stroke = null; p.tipsy = s.tipsy; p.item = s.item; p.thrown = s.thrown ?? null; p.exact = { id: rolled ? `${club.id}~` : club.id, loft: club.loft, length: over ? Math.max(0.05, Math.min(1, over.r || 0.5)) : 1, short }; p.ball = null;
     const act = (a: Act, t: number) => { p.act = a; p.t = t; }, go = (a: Act, rate: number) => { if (p.act !== a) act(a, 0); p.t += dt * rate; };
     switch (s.act) {
       case 'address': case 'swing': {
-        if (!over) { go('stand', 1); break; } const kind: Stroke = club.id === 'pt' ? 'putt' : short ? 'chip' : club.loft < 21 ? 'drive' : 'iron', [x, y, z] = over.b, heading = (over.h * Math.PI) / 180, hit = Golfer.impact(kind === 'putt', p.exact.length, short);
+        if (!over) { go('stand', 1); break; } const kind: Stroke = club.id === 'pt' || rolled ? 'putt' : short ? 'chip' : club.loft < 21 ? 'drive' : 'iron', [x, y, z] = over.b, heading = (over.h * Math.PI) / 180, hit = Golfer.impact(kind === 'putt', p.exact.length, short);
         p.stroke = { kind, ball: { x, y, z }, heading, hit, end: hit + 3, shot: { from: over.b && { x, y, z }, to: p, rest: p, air: 0, high: 0, roll: 0, holed: false, meant: false, spare: true } }; act(kind, s.act === 'address' ? -1 : s.time);
         // Heard once for each swing, wherever in the backswing the first message caught it.
         const key = `${x} ${z} ${over.h}`; if (s.act === 'address') m.struck = ''; else if (s.time >= hit && m.struck !== key) { m.struck = key; if (s.time < hit + 0.7) { if (kind === 'putt') this.sound.putt(s.ball?.v ?? 2, p); else this.sound.strike(club.id, short ? 0.35 : 0.9 * p.exact.length, this.course.surface(x, z), 0.95, p); } } break;

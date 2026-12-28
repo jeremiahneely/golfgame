@@ -22,6 +22,8 @@ export class SwingPad {
   readonly element: HTMLDivElement;
   private readonly canvas = document.createElement('canvas');
   private target = 1;
+  /** Past this the ball hops, for a wood used to putt. */
+  private limit: number | undefined;
   private active = false;
   private pointer: { id: number; x0: number; y0: number; top: number; topTime: number; topX: number } | null = null;
   private position = 0;
@@ -42,7 +44,7 @@ export class SwingPad {
     addEventListener('keydown', (e) => { if (this.active && e.code === 'Space' && !e.repeat) { e.preventDefault(); this.press(); } }, { signal });
   }
 
-  start(target: number): void { this.target = target; this.active = true; this.drawn = ''; this.reset(); this.cooldown = performance.now() + 250; }
+  start(target: number, limit?: number): void { this.target = target; this.limit = limit; this.active = true; this.drawn = ''; this.reset(); this.cooldown = performance.now() + 250; }
   stop(): void { this.active = false; this.reset(); }
   private reset(): void { this.pointer = null; this.tap = null; this.position = 0; this.side = 0; }
   private get track(): number { return Math.max(110, this.element.clientHeight - 84); }
@@ -107,7 +109,7 @@ export class SwingPad {
   private drawn = '';
   private draw(): void {
     const w = this.element.clientWidth, h = this.element.clientHeight, dpr = Math.min(2, devicePixelRatio);
-    if (!w) return; const key = [w, h, dpr, this.target, this.position, this.side, !!this.pointer, !!this.tap].join(' '); if (key === this.drawn) return; this.drawn = key;
+    if (!w) return; const key = [w, h, dpr, this.target, this.limit, this.position, this.side, !!this.pointer, !!this.tap].join(' '); if (key === this.drawn) return; this.drawn = key;
     const c = this.canvas, g = c.getContext('2d')!;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
@@ -116,6 +118,10 @@ export class SwingPad {
     g.strokeStyle = 'rgba(255,255,255,.22)'; g.lineWidth = 10; line(g, cx, y(0), cx, y(1.1));
     // The good zone around the planned length.
     g.strokeStyle = '#ff5a33'; g.lineWidth = 10; line(g, cx, y(Math.max(0.02, this.target - 0.03)), cx, y(Math.min(1.1, this.target + 0.03)));
+    if (this.limit !== undefined) {
+      g.lineCap = 'butt'; g.strokeStyle = 'rgba(255,176,32,.5)'; g.lineWidth = 10; line(g, cx, y(this.limit), cx, y(1.1));
+      g.strokeStyle = '#ffb020'; g.lineWidth = 3; line(g, cx - 34, y(this.limit), cx + 34, y(this.limit)); g.lineCap = 'round';
+    }
     g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3; line(g, cx - 34, y(this.target), cx - 14, y(this.target)); line(g, cx + 14, y(this.target), cx + 34, y(this.target));
     g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; line(g, cx - 46, y(0), cx + 46, y(0));
     g.fillStyle = '#f6f6f1'; g.beginPath(); g.arc(cx, y(0), 7, 0, 7); g.fill();

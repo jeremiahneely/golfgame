@@ -13,6 +13,8 @@ import { Strokes, impactAt, type ClubPose, type Setup } from './strokes';
 export type { Short } from './finesse';
 
 const MIRROR = new Matrix4().makeScale(-1, 1, 1);
+/** Metres from the hands to the sole, and the shaft's angle, for a wood used to putt. */
+const CHOKED_REACH = 0.93, CHOKED_LIE = 66;
 export interface Ground { height(x: number, z: number): number }
 
 /** The player's character. Callers say what it is doing each frame; it blends from whatever it did before. */
@@ -65,8 +67,11 @@ export class Golfer {
   setup(id: string, loft: number): Setup {
     let s = this.setups.get(id);
     if (!s) {
-      const spec = clubSpec(id, loft); s = this.strokes.setup(spec); this.setups.set(id, s);
-      const c = buildClub(spec); c.visible = false; this.clubs.set(id, c); this.group.add(c);
+      // `dr~` is a driver held to putt with: stood up more, and gripped down the shaft to a putter's reach.
+      const putting = id.endsWith('~'), own = clubSpec(putting ? id.slice(0, -1) : id, loft), full = putting ? { ...own, lie: CHOKED_LIE } : own;
+      const spec = putting ? { ...full, length: CHOKED_REACH, putting } : full; s = this.strokes.setup(spec); this.setups.set(id, s);
+      let c = buildClub(full); if (putting) { c.position.y = full.length - spec.length; c = new Group().add(c); }
+      c.visible = false; this.clubs.set(id, c); this.group.add(c);
     }
     return s;
   }
@@ -206,7 +211,7 @@ export class Golfer {
     const sx = this.group.scale.x, sz = this.group.scale.z;
     for (const f of w.feet) { const d = Math.max(-0.3, Math.min(0.3, this.ground.height(at.x + f.at.x * sx * cos + f.at.z * sz * sin, at.z - f.at.x * sx * sin + f.at.z * sz * cos) - ground)); f.at.y += d / sz; sum += d / sz / 2; }
     w.hip.y += Math.min(0.02, sum) * 0.5;
-    const watchBall = this.looking < 0.3 && (time === null || time < Golfer.impact(id === 'pt', length, short) + 0.1);
+    const watchBall = this.looking < 0.3 && (time === null || time < Golfer.impact(id === 'pt' || id.endsWith('~'), length, short) + 0.1);
     this.finish(dt, 0, watchBall ? ball : null);
   }
   private looking = 0;

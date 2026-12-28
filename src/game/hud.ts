@@ -1,4 +1,4 @@
-import { CLUBS, PUTTER, SETUP_RANGE, type Lie, type Setup, type ShotType } from '../physics/shot';
+import { CLUBS, PUTTER, SETUP_RANGE, isPutt, type Lie, type Setup, type ShotType } from '../physics/shot';
 import { FOOT, YARD } from '../physics/types';
 import type { Decision, Touch } from './caddie';
 import { StancePicture } from './stancePicture';
@@ -202,18 +202,15 @@ export class Hud {
 
   plan(d: Decision, lie: Lie, types: ShotType[], carry: number, facts: { label: string; value: string }[], paceRange: [number, number], touch: Touch | null, advice: string): void {
     this.measured = false;
-    const putt = d.club === PUTTER;
+    const putt = isPutt(d);
     this.$.club.textContent = d.club.name;
     this.$.carry.textContent = touch ? `Flies ${Math.round(touch.carry / YARD)} yd, rolls ${Math.round(touch.roll / YARD)} on the level` : putt ? `Level roll ${(d.pace / FOOT).toFixed(0)} ft` : `Carries ${Math.round(carry / YARD)} yd in still air`;
-    (this.$.less as HTMLButtonElement).disabled = d.club === CLUBS[0]; (this.$.more as HTMLButtonElement).disabled = putt;
-    // On the green it is the putter and nothing else.
-    const only = lie.surface === 'green'; if (only) (this.$.less as HTMLButtonElement).disabled = true; (this.$.clubpick as HTMLButtonElement).disabled = only;
-    this.$.clubpick.classList.toggle('only', only);
+    (this.$.less as HTMLButtonElement).disabled = d.club === CLUBS[0]; (this.$.more as HTMLButtonElement).disabled = d.club === PUTTER;
     this.$.facts.replaceChildren(...[{ label: 'Lie', value: lie.label }, ...facts].map((f) => { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = f.value; s.append(`${f.label} `, b); return s; }));
     this.$.types.hidden = putt;
     this.$.types.replaceChildren(...types.map((t) => { const b = document.createElement('button'); b.textContent = t.name; b.title = t.hint; b.setAttribute('aria-pressed', String(t === d.type)); b.onclick = () => this.on.type(t); return b; }));
     this.$.powerbox.hidden = this.$.shapebox.hidden = putt; this.$.pacebox.hidden = !putt;
-    this.$.setup.hidden = !touch; this.$.sliders.hidden = !!touch; this.$.advice.hidden = !touch || !advice; this.$.advice.textContent = advice;
+    this.$.setup.hidden = !touch; this.$.sliders.hidden = !!touch; this.$.advice.hidden = !advice; this.$.advice.textContent = advice;
     if (touch) this.setup(d);
     this.$.sliders.classList.toggle('one', putt);
     this.input('power').value = String(Math.round(d.power * 100)); this.$.powerout.textContent = `${Math.round(d.power * 100)}%`;

@@ -6,7 +6,7 @@ import { fuse } from './fuse';
 
 export type ClubKind = 'driver' | 'wood' | 'hybrid' | 'iron' | 'wedge' | 'putter';
 /** How each club is built: metres and degrees. `lie` is the shaft's angle from the ground at address. */
-export interface ClubSpec { kind: ClubKind; length: number; lie: number; loft: number }
+export interface ClubSpec { kind: ClubKind; length: number; lie: number; loft: number; /** A wood held to putt with. */ putting?: boolean }
 
 const SPECS: Record<string, ClubSpec> = {
   dr: { kind: 'driver', length: 1.14, lie: 50.5, loft: 10.5 },
