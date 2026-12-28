@@ -65,6 +65,7 @@ import { GROUNDS, PINS, conditionsOn, dealPins, expectedStrokes, isGround, isPin
 import { Scars } from './scars';
 import { SwingPad, type SwingResult } from './swing';
 import { Show } from '../tour/show';
+import { finishCareerTour } from '../tour/career';
 import { Field, endDay, saveTour, suddenDeath, type Outcome, type Tour } from '../tour/tournament';
 import type { Ascent, Burst } from '../course/ascent';
 import type { Fan } from '../tour/gallery';
@@ -74,7 +75,7 @@ type State = 'tv' | 'plan' | 'swing' | 'strike' | 'flight' | 'rest' | 'walk' | '
 /** What the game needs from the page around it. */
 export interface Shell { signal: AbortSignal; options: Options; display: Display;
   /** Goes back to the menus. `setup` opens them where a hole is chosen. */
-  leave(to: 'home' | 'setup' | 'room'): void;
+  leave(to: 'home' | 'setup' | 'room' | 'career'): void;
   /** Loads the course afresh and carries on, after the device took the graphics away. */
   restart(course: string, start: Start): void }
 /** The air before any day has been drawn. */
@@ -313,16 +314,16 @@ export class Game {
     const slip = r.blacked ? [el('p', BLACKED)] : [this.slipFor(r, r.scores, crypto.randomUUID())];
     const day = t.day, o = endDay(t, s.field, e), me = o.place, stands = `You are ${me.tied ? 'tied for' : ''} ${nth(me.place)}, on ${against(me.total)}.`.replace('  ', ' '); if (!r.blacked) this.keepBest(r);
     if (o.what === 'won' || o.what === 'over') { this.crowned(o.what === 'won', { place: me.place, winner: o.winner, rows: o.rows, detail: `You finished on ${against(me.total)}${o.what === 'over' ? `, ${me.tied ? 'tied for ' : ''}${nth(me.place)}` : ''}.` }, [...lead, ...slip]); return; }
-    if (o.what === 'cut') { saveTour(c.data.id, null); this.count(false, me.place); this.hud.dialog([...lead, el('h1', 'Missed the cut'), el('p', `The cut fell at ${against(o.line!)}, and you are on ${against(me.total)}. Your week ends here.`), s.table(10, o.line, o.rows), this.card(r), ...slip, buttons([{ label: 'Leave', act: () => this.quit() }, { label: 'Enter again', go: true, act: () => again(s.again(fate())) }])]).classList.add('wide'); return; }
+    if (o.what === 'cut') { if (t.career) finishCareerTour(t, 'cut', o.rows); else { saveTour(c.data.id, null); this.count(false, me.place); } this.hud.dialog([...lead, el('h1', 'Missed the cut'), el('p', `The cut fell at ${against(o.line!)}, and you are on ${against(me.total)}. Your week ends here.`), s.table(10, o.line, o.rows), this.card(r), ...slip, buttons(t.career ? [{ label: 'Back to career', go: true, act: () => this.quit() }] : [{ label: 'Leave', act: () => this.quit() }, { label: 'Enter again', go: true, act: () => again(s.again(fate())) }])]).classList.add('wide'); return; }
     saveTour(c.data.id, t);
     if (o.what === 'playoff') { this.hud.dialog([...lead, el('h1', 'Playoff'), el('p', `You are level with ${and(o.rows.filter((q) => q.place === 1 && !q.you).map((q) => q.name))}. Sudden death: the ${nth(hole.number)} again, until somebody wins it.`), s.table(8, null, o.rows), ...slip, buttons([leave, { label: `Back to the ${nth(hole.number)} tee`, go: true, act: () => again(t) }])]).classList.add('wide'); return; }
     this.hud.dialog([...lead, el('h1', `Round ${day + 1} is in`), el('p', `${stands}${o.line !== undefined ? ` You made the cut, which fell at ${against(o.line)}.` : ''} Tomorrow you go off at ${clockAt(c.data.id, new Field(e, s.holes, t).tee)}${t.day > 1 || t.day === e.rounds - 1 ? ', with the leaders last' : ''}.`), s.table(10, o.line ?? null, o.rows), this.card(r), ...slip, buttons([leave, { label: t.day === e.rounds - 1 ? 'On to the final round' : `On to round ${t.day + 1}`, go: true, act: () => again(t) }])]).classList.add('wide');
   }
   /** The end of a tournament, one way or the other. */
   private crowned(won: boolean, o: { place: number; winner: string; rows: Outcome['rows']; detail: string }, slip: Node[] = []): void {
-    const s = this.show!, e = s.event, r = this.round!; saveTour(this.course.data.id, null); this.count(won, o.place); if (won) { this.sound.applause(1, 1); this.others.gallery.applaud(1, 0.7, 14); }
+    const s = this.show!, e = s.event, r = this.round!; if (s.tour.career) finishCareerTour(s.tour, 'played', o.rows, { place: o.place, won }); else { saveTour(this.course.data.id, null); this.count(won, o.place); } if (won) { this.sound.applause(1, 1); this.others.gallery.applaud(1, 0.7, 14); }
     const cup = box('cup'); cup.innerHTML = CUP; cup.style.setProperty('--mark', e.mark);
-    this.hud.dialog([...(won ? [cup] : []), el('h1', won ? 'You win' : o.place <= 3 ? `${nth(o.place)} place` : `Finished ${nth(o.place)}`), el('p', `${o.detail} ${won ? `${e.name} is yours.` : `${o.winner} wins ${e.name.replace(/^The/, 'the')}.`}`), s.table(10, null, o.rows), this.card(r), ...slip, buttons([{ label: 'Done', act: () => this.quit() }, { label: won ? 'Defend it' : 'Enter again', go: true, act: () => { this.hud.close(); this.begin(s.again(fate())); } }])]).classList.add('wide', ...(won ? ['won'] : []));
+    this.hud.dialog([...(won ? [cup] : []), el('h1', won ? 'You win' : o.place <= 3 ? `${nth(o.place)} place` : `Finished ${nth(o.place)}`), el('p', `${o.detail} ${won ? `${e.name} is yours.` : `${o.winner} wins ${e.name.replace(/^The/, 'the')}.`}`), s.table(10, null, o.rows), this.card(r), ...slip, buttons(s.tour.career ? [{ label: 'Back to career', go: true, act: () => this.quit() }] : [{ label: 'Done', act: () => this.quit() }, { label: won ? 'Defend it' : 'Enter again', go: true, act: () => { this.hud.close(); this.begin(s.again(fate())); } }])]).classList.add('wide', ...(won ? ['won'] : []));
   }
   /** Keeps how tournaments on this course have gone. */
   private count(won: boolean, place: number): void { const id = this.course.data.id, old = this.options.cups[id]; this.options.cups = { ...this.options.cups, [id]: { played: (old?.played ?? 0) + 1, wins: (old?.wins ?? 0) + (won ? 1 : 0), best: Math.min(old?.best ?? 999, place) } }; saveOptions(this.options); }
@@ -411,7 +412,7 @@ export class Game {
     this.hud.ahead(null); this.rush = null;
     // Whatever was being played is over, including a round saved at the last tee.
     this.after = this.show ? this.show.again(fate()) : this.outside ? (typeof this.outside.start === 'object' ? 'round' : this.outside.start) : this.practice && !this.waiting ? 'practice' : this.round || this.waiting ? 'round' : 'hole';
-    if (this.practice) this.options.area = this.practice.kind; if (this.show) saveTour(this.course.data.id, null); else if (this.after === 'round' && !this.party) saveRound(this.course.data.id, null); this.show?.hand();
+    if (this.practice) this.options.area = this.practice.kind; if (this.show?.tour.career) finishCareerTour(this.show.tour, 'withdrawn'); else if (this.show) saveTour(this.course.data.id, null); else if (this.after === 'round' && !this.party) saveRound(this.course.data.id, null); this.show?.hand();
     this.fare.close(); this.keys.clear(); this.hud.close(); this.hud.hideToast(); this.hud.chrome(false); this.end = { crash: c, at: this.now, shown: 0 }; this.state = 'dead';
   }
   /** Lets it sink in, then the word, then the bill. */
@@ -421,7 +422,7 @@ export class Game {
     if (e.shown !== 1 || t < 5.2) return;
     e.shown = 2; if (this.party) { this.revive(e.crash); return; } const r = this.round, n = r?.scores.length ?? 0, who = playerBy(r?.player ?? this.options.player), over = r ? overPar(this.course.holes, r) : 0, score = !n ? '' : ` They were ${over === 0 ? 'level par' : over > 0 ? `${over} over` : `${-over} under`} after ${n === 1 ? 'one hole' : `${n} holes`}. It does not count.`;
     this.hud.dialog([el('h1', this.show ? 'Withdrawn' : 'Did not finish'), el('p', `${who.label}, on the ${this.practice ? 'practice ground' : nth(this.course.hole.number)}. ${cause(e.crash)}${score}`), ...(r && n ? [this.card(r)] : []),
-      buttons([{ label: 'Leave', act: () => this.quit() }, { label: this.show ? 'Enter again' : this.after === 'round' ? 'Start a new round' : 'Try again', go: true, act: () => { this.hud.close(); this.begin(this.after); } }])]);
+      buttons(this.show?.tour.career ? [{ label: 'Back to career', go: true, act: () => this.quit() }] : [{ label: 'Leave', act: () => this.quit() }, { label: this.show ? 'Enter again' : this.after === 'round' ? 'Start a new round' : 'Try again', go: true, act: () => { this.hud.close(); this.begin(this.after); } }])]);
     document.body.classList.add('dead');
   }
 
@@ -1049,9 +1050,9 @@ export class Game {
     // There is nothing to sleep through in sudden death, or after the last hole.
     if (s?.tour.extra || r.scores.length >= holes.length) done = true;
     if (done) {
-      const n = r.scores.length, over = overPar(c.holes, r); this.state = 'done'; this.hud.show(); if (s) saveTour(c.data.id, null); else saveRound(c.data.id, null);
+      const n = r.scores.length, over = overPar(c.holes, r); this.state = 'done'; this.hud.show(); if (s?.tour.career) finishCareerTour(s.tour, 'withdrawn'); else if (s) saveTour(c.data.id, null); else saveRound(c.data.id, null);
       this.hud.dialog([el('h1', s ? 'Withdrawn' : 'Did not finish'), el('p', `You drank far too much and could not be woken.${n ? ` You were ${over === 0 ? 'level par' : over > 0 ? `${over} over` : `${-over} under`} after ${n === 1 ? 'one hole' : `${n} holes`}. It does not count.` : ''}`), ...(n ? [this.card(r)] : []),
-        buttons([{ label: 'Leave', act: () => { this.round = null; this.quit(); } }, { label: s ? 'Enter again' : 'Start a new round', go: true, act: () => { this.hud.close(); this.begin(s ? s.again(fate()) : 'round'); } }])]);
+        buttons(s?.tour.career ? [{ label: 'Back to career', go: true, act: () => this.quit() }] : [{ label: 'Leave', act: () => { this.round = null; this.quit(); } }, { label: s ? 'Enter again' : 'Start a new round', go: true, act: () => { this.hud.close(); this.begin(s ? s.again(fate()) : 'round'); } }])]);
       return;
     }
     const lost = Math.min(holes.length - r.scores.length, this.random() < 0.5 ? 1 : 2), said: Node[] = [];
@@ -1812,7 +1813,7 @@ export class Game {
     } else content.push(table, buttons([{ label: 'Change setup', act: () => this.quit('setup') }, { label: 'Play it again', go: true, act: () => this.startSingle() }]));
     this.hud.dialog(content);
   }
-  private quit(to: 'home' | 'setup' | 'room' = 'home'): void { if (this.state === 'inside') { this.comeOut(); this.state = 'done'; } this.fare.close(); this.away = true; if (this.state === 'dead') this.state = 'done'; this.keys.clear(); this.bookOpen = false; this.hud.close(); this.shell.leave(to); }
+  private quit(to: 'home' | 'setup' | 'room' | 'career' = 'home'): void { if (this.state === 'inside') { this.comeOut(); this.state = 'done'; } this.fare.close(); this.away = true; if (this.state === 'dead') this.state = 'done'; this.keys.clear(); this.bookOpen = false; this.hud.close(); this.shell.leave(to === 'home' && this.show?.tour.career ? 'career' : to); }
 
   private showMenu(): void {
     if (this.hud.modalOpen) { this.bookOpen = false; if (this.state !== 'done' && this.state !== 'dead') this.hud.close(); return; }
