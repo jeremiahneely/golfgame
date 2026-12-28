@@ -84,12 +84,12 @@ function golfer(id: string, name: string, age: number, hcp: number, hint: string
 
 /** Best first. */
 export const PLAYERS: readonly Player[] = [
-  golfer('jaylen', 'Jaylen Cross', 25, -8, 'Overpowering length, towering irons, great escapes, and the putts that matter. The driver can wander.', { speed: 1.012, long: 1.025, driver: 1.3, irons: 0.85, wedges: 0.85, escape: 0.45, sand: 0.7, putt: 0.9, flight: 1.06, run: 1.2, weight: 195 }),
-  golfer('wes', 'Wes Calloway', 29, -7, 'The best iron player there is. Long, very straight and a solid putter.', { irons: 0.65, strike: 0.85, driver: 0.9, escape: 0.85, run: 1.08, weight: 205 }),
-  golfer('cormac', 'Cormac Devlin', 36, -6, 'The best driver of the ball, huge and high. Wedges and putter run hot and cold.', { long: 1.045, driver: 0.75, wedges: 1.2, putt: 1.15, flight: 1.06, run: 1.15, weight: 165 }),
+  golfer('jaylen', 'Jaylen Cross', 25, -8, 'Overpowering length, towering irons, great escapes, and the putts that matter. The driver can wander.', { speed: 1.105, long: 0.988, driver: 1.3, irons: 0.85, wedges: 0.85, escape: 0.45, sand: 0.7, putt: 0.9, flight: 1.06, run: 1.2, weight: 195 }),
+  golfer('wes', 'Wes Calloway', 29, -7, 'The best iron player there is. Long, very straight and a solid putter.', { speed: 1.05, long: 0.983, irons: 0.65, strike: 0.85, driver: 0.9, escape: 0.85, run: 1.08, weight: 205 }),
+  golfer('cormac', 'Cormac Devlin', 36, -6, 'The best driver of the ball, huge and high. Wedges and putter run hot and cold.', { speed: 1.133, long: 0.983, driver: 0.75, wedges: 1.2, putt: 1.15, flight: 1.06, run: 1.15, weight: 165 }),
   golfer('soren', 'Soren Lindqvist', 29, -5, 'Towering irons and a cool head, but an ordinary putter.', { irons: 0.85, putt: 1.2, flight: 1.05, run: 1.12, weight: 190 }),
   golfer('imani', 'Imani Brooks', 26, -4, 'Rarely misses a fairway, and superb with a wedge. Medium length.', { speed: 0.97, driver: 0.7, wedges: 0.72, run: 1.16, weight: 145 }),
-  golfer('mateo', 'Mateo Arriaga', 23, -2, 'Hugely long and a magician from trouble, but wild off the tee.', { speed: 1.02, long: 1.045, driver: 1.5, escape: 0.45, sand: 0.75, run: 1.14, weight: 170 }, true),
+  golfer('mateo', 'Mateo Arriaga', 23, -2, 'Hugely long and a magician from trouble, but wild off the tee.', { speed: 1.08, long: 1.034, driver: 1.5, escape: 0.45, sand: 0.75, run: 1.14, weight: 170 }, true),
   golfer('grace', 'Grace Paik', 19, 0, 'A college player with a superb putting stroke. Short off the tee.', { speed: 0.955, putt: 0.7, driver: 0.85, run: 1.08, weight: 125 }),
   golfer('declan', 'Declan Rafferty', 45, 3, 'A links player who keeps it low and copes with wind, rain and bad lies.', { flight: 0.86, escape: 0.6, run: 0.96, weight: 190 }),
   golfer('walt', 'Walt Begay', 58, 5, 'A city course legend. Short and straight, and deadly from 100 yards.', { speed: 0.955, aim: 0.78, wedges: 0.65, putt: 0.9, run: 0.88, weight: 180 }),

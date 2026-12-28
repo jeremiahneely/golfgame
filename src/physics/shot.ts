@@ -6,33 +6,40 @@ export interface Club {
   id: string; name: string; short: string;
   /** Ball speed (mph), launch (degrees) and spin (rpm) for a full, clean strike. */
   ballSpeed: number; launch: number; spin: number; loft: number;
+  /** Ball speed (mph) for today's average tour player, who is longer than `ballSpeed` says. */
+  tour: number;
 }
 
-/** Launch figures follow the PGA Tour averages; a Player's `speed` scales them down. */
+/**
+ * A Player's `speed` scales these down. `ballSpeed` is what amateurs are scaled from. `tour` follows Trackman's 2023 PGA
+ * Tour averages, with the wedges a little over them because the flight model is short on a wedge.
+ */
 export const CLUBS: readonly Club[] = [
-  { id: 'dr', name: 'Driver', short: 'Dr', ballSpeed: 167, launch: 12, spin: 2600, loft: 10 },
-  { id: '3w', name: '3 wood', short: '3w', ballSpeed: 158, launch: 9.2, spin: 3655, loft: 15 },
-  { id: '5w', name: '5 wood', short: '5w', ballSpeed: 152, launch: 9.4, spin: 4350, loft: 18 },
-  { id: 'hy', name: 'Hybrid', short: 'Hy', ballSpeed: 146, launch: 10.2, spin: 4437, loft: 20 },
-  { id: '4i', name: '4 iron', short: '4i', ballSpeed: 137, launch: 11, spin: 4836, loft: 22 },
-  { id: '5i', name: '5 iron', short: '5i', ballSpeed: 132, launch: 12.1, spin: 5361, loft: 25 },
-  { id: '6i', name: '6 iron', short: '6i', ballSpeed: 127, launch: 14.1, spin: 6231, loft: 28 },
-  { id: '7i', name: '7 iron', short: '7i', ballSpeed: 120, launch: 16.3, spin: 7097, loft: 32 },
-  { id: '8i', name: '8 iron', short: '8i', ballSpeed: 115, launch: 18.1, spin: 7998, loft: 36 },
-  { id: '9i', name: '9 iron', short: '9i', ballSpeed: 109, launch: 20.4, spin: 8647, loft: 41 },
-  { id: 'pw', name: 'Pitching wedge', short: 'PW', ballSpeed: 102, launch: 24.2, spin: 9304, loft: 46 },
-  { id: 'gw', name: 'Gap wedge', short: 'GW', ballSpeed: 96, launch: 26, spin: 9700, loft: 50 },
-  { id: 'sw', name: 'Sand wedge', short: 'SW', ballSpeed: 88, launch: 29, spin: 10000, loft: 55 },
-  { id: 'lw', name: 'Lob wedge', short: 'LW', ballSpeed: 78, launch: 32, spin: 10200, loft: 60 },
-  { id: 'pt', name: 'Putter', short: 'Pt', ballSpeed: 0, launch: 0, spin: 0, loft: 3 },
+  { id: 'dr', name: 'Driver', short: 'Dr', ballSpeed: 167, launch: 12, spin: 2600, loft: 10, tour: 171 },
+  { id: '3w', name: '3 wood', short: '3w', ballSpeed: 158, launch: 9.2, spin: 3655, loft: 15, tour: 162 },
+  { id: '5w', name: '5 wood', short: '5w', ballSpeed: 152, launch: 9.4, spin: 4350, loft: 18, tour: 156 },
+  { id: 'hy', name: 'Hybrid', short: 'Hy', ballSpeed: 146, launch: 10.2, spin: 4437, loft: 20, tour: 149 },
+  { id: '4i', name: '4 iron', short: '4i', ballSpeed: 137, launch: 11, spin: 4836, loft: 22, tour: 140 },
+  { id: '5i', name: '5 iron', short: '5i', ballSpeed: 132, launch: 12.1, spin: 5361, loft: 25, tour: 135 },
+  { id: '6i', name: '6 iron', short: '6i', ballSpeed: 127, launch: 14.1, spin: 6231, loft: 28, tour: 130 },
+  { id: '7i', name: '7 iron', short: '7i', ballSpeed: 120, launch: 16.3, spin: 7097, loft: 32, tour: 123 },
+  { id: '8i', name: '8 iron', short: '8i', ballSpeed: 115, launch: 18.1, spin: 7998, loft: 36, tour: 118 },
+  { id: '9i', name: '9 iron', short: '9i', ballSpeed: 109, launch: 20.4, spin: 8647, loft: 41, tour: 112 },
+  { id: 'pw', name: 'Pitching wedge', short: 'PW', ballSpeed: 102, launch: 24.2, spin: 9304, loft: 46, tour: 108 },
+  { id: 'gw', name: 'Gap wedge', short: 'GW', ballSpeed: 96, launch: 26, spin: 9700, loft: 50, tour: 103 },
+  { id: 'sw', name: 'Sand wedge', short: 'SW', ballSpeed: 88, launch: 29, spin: 10000, loft: 55, tour: 96 },
+  { id: 'lw', name: 'Lob wedge', short: 'LW', ballSpeed: 78, launch: 32, spin: 10200, loft: 60, tour: 86 },
+  { id: 'pt', name: 'Putter', short: 'Pt', ballSpeed: 0, launch: 0, spin: 0, loft: 3, tour: 0 },
 ];
 export const PUTTER = CLUBS[CLUBS.length - 1];
 
 const wood = (c: Club): boolean => c.loft <= 18;
 /** How widely this golfer scatters with this club. */
 const bag = (p: Player, c: Club): number => (wood(c) ? p.driver : c.loft >= 46 ? p.wedges : p.irons);
-/** Ball speed against a tour player's, with this club. */
-const pace = (p: Player, c: Club): number => p.speed * (wood(c) ? p.long : 1);
+/** How much of the way from `ballSpeed` to `tour` a golfer goes: all of it at tour level, none from scratch up. */
+const touring = (p: Player): number => Math.max(0, Math.min(1, -p.hcp / 5));
+/** Ball speed against `Club.ballSpeed`, with this club. */
+const pace = (p: Player, c: Club): number => p.speed * (wood(c) ? p.long : 1) * (c.ballSpeed ? 1 + touring(p) * (c.tour / c.ballSpeed - 1) : 1);
 /** The extra scatter from where the ball lies, as this golfer feels it. */
 const lieSpread = (p: Player, lie: Lie): number => 1 + (lie.spread - 1) * (lie.surface === 'sand' ? p.sand : p.escape);
 

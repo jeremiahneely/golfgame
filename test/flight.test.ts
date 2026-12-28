@@ -26,6 +26,7 @@ function strike(mph: number, launch: number, rpm: number, cond = calm, tilt = 0)
 describe('ball flight', () => {
   // Trackman PGA Tour averages: ball speed, launch, spin, carry (yd), apex (yd).
   it.each([
+    ['driver', 171, 10.4, 2545, 282, 35],
     ['3 wood', 158, 9.2, 3655, 243, 30],
     ['5 wood', 152, 9.4, 4350, 230, 31],
     ['4 iron', 137, 11, 4836, 203, 30],
