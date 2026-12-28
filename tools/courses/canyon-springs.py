@@ -51,9 +51,9 @@ for g in (turf, paved, edge, drives, view): shapely.prepare(g)
 def species(x, z, h, r, solid):
     p = shapely.Point(x, z)
     if turf.contains(p) or paved.contains(p) or drives.contains(p) or view.contains(p) or r < 1.2 or h < 2.4: return None
-    # Surveyed live oaks beside the championship tees of #4 and #11 need limbing up.
+    # Surveyed live oaks beside the championship tees of holes 4, 11 and 15 need limbing up.
     # Keep their trunks and crown sizes, but give the tee and opening drive clearance.
-    if any(math.hypot(x - a, z - b) < 0.8 for a, b in ((-11, 554.5), (0.5, 554.5), (642.5, -201.5))): return 2
+    if any(math.hypot(x - a, z - b) < 0.8 for a, b in ((-11, 554.5), (0.5, 554.5), (642.5, -201.5), (-585, -586.5))): return 2
     far = edge.distance(p)
     # Nobody walks the woods well beyond the property: a third of those trees stand for the rest. The gardens along it keep all theirs.
     if far > 100 and (int(x * 7) + int(z * 3)) % 3: return None
@@ -80,3 +80,22 @@ COURSE = dict(
     credits='Ground, trees and every roofline: Texas StratMap lidar, 2021 (TxGIO). Greens, tees, bunkers, fairways, water and paths: © OpenStreetMap contributors, Overture Maps Foundation. Pools, streets and dry grass: USDA NAIP aerial photograph, 2022. Horizon: Terrain Tiles, AWS.',
 )
 HOLES = [dict(par=h['par'], index=h['index'], card=h['card'], green=tuple(h['green']), tees=[tuple(t) for t in h['tees']], line=[tuple(p) for p in h['line']], exact=True) for h in MAP['holes']]
+
+
+def grade_tees(heights, gx, gz):
+    """Level only hole 15's shared Black/Blue pad. Feather the grade back to survey.
+
+    The 2 m terrain grid smooths the steep back edge into the Black tee, so the
+    flat plateau needs to extend three metres past the mapped mown edge before
+    a four-metre smooth runout. Preserve the neighbouring White pad and all
+    terrain beyond seven metres of this pad. No marker or routing moves.
+    """
+    tee = shapely.Point(HOLES[14]['tees'][0])
+    pad = next(shapely.Polygon(o) for o in MAP['tees'] if shapely.Polygon(o).contains(tee))
+    x0, z0, x1, z1 = pad.bounds
+    k = (gx >= x0 - 7) & (gx <= x1 + 7) & (gz >= z0 - 7) & (gz <= z1 + 7)
+    off = shapely.distance(pad, shapely.points(gx[k], gz[k]))
+    level = float(np.median(heights[k][off == 0]))
+    mix = np.clip((7 - off) / 4, 0, 1)
+    mix = mix * mix * (3 - 2 * mix)
+    heights[k] = heights[k] * (1 - mix) + level * mix
