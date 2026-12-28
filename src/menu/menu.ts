@@ -6,7 +6,7 @@ import type { Display } from '../game/graphicsMenu';
 import { DRILLS, record, saveOptions, type Options } from '../game/options';
 import { holesOf, loadRound, overPar, scorecard, type Part, type Round } from '../game/round';
 import { TIMES, choiceAt, isTime, timesAt, weatherHint, weatherName, weathersAt } from '../course/weather';
-import { GROUNDS, PINS, isGround, isPins, nth, toPar } from '../game/rules';
+import { GROUNDS, NORMAL_GROUNDS, PINS, isNormalGround, isPins, nth, toPar } from '../game/rules';
 import { settingsPages } from '../game/settings';
 import { MIC, voicePanel } from '../game/voicePanel';
 import { PLAYERS, handicap, levelName, playerBy, type Player } from '../physics/player';
@@ -193,7 +193,7 @@ export class Menu {
       const text = `Play golf with me. Room ${link.code}`; try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Realm Golf+', text, url: at.href }); else { await navigator.clipboard.writeText(at.href); send.textContent = 'Link copied'; } } catch (e) { if ((e as Error).name !== 'AbortError') send.textContent = at.href; }
     }, send = buttons([{ label: 'Send the link', act: () => { void share(); } }]).querySelector('button')!;
     const golfer = this.playing('You play as', playerBy(me.golfer));
-    const what: HTMLElement[] = card && d && s ? [el('h2', card.name), el('p', `${{ all: `${d.holes.length} holes`, front: 'Front nine', back: 'Back nine' }[s.part]}, ${(d.tees.find((t) => t.id === s.tee)?.name ?? s.tee).toLowerCase()} tees. ${((t, w) => `${timesAt(s.course).length ? `${TIMES[t]}, ` : ''}${w === 'forecast' ? 'weather as it comes' : weatherName(w, s.course).toLowerCase()}`)(isTime(s.time) ? s.time : 'morning', choiceAt(s.course, isTime(s.time) ? s.time : 'morning', s.weather))}, ${PINS[isPins(s.pins) ? s.pins : 'fair'].name.toLowerCase()} pins, ${GROUNDS[isGround(s.ground) ? s.ground : 'normal'].name.toLowerCase()} course.`)] : [el('p', card || !s ? `${lead} is choosing a course.` : 'This course is not in your copy of the game. Reload the page.')];
+    const what: HTMLElement[] = card && d && s ? [el('h2', card.name), el('p', `${{ all: `${d.holes.length} holes`, front: 'Front nine', back: 'Back nine' }[s.part]}, ${(d.tees.find((t) => t.id === s.tee)?.name ?? s.tee).toLowerCase()} tees. ${((t, w) => `${timesAt(s.course).length ? `${TIMES[t]}, ` : ''}${w === 'forecast' ? 'weather as it comes' : weatherName(w, s.course).toLowerCase()}`)(isTime(s.time) ? s.time : 'morning', choiceAt(s.course, isTime(s.time) ? s.time : 'morning', s.weather))}, ${PINS[isPins(s.pins) ? s.pins : 'fair'].name.toLowerCase()} pins, ${GROUNDS[isNormalGround(s.ground) ? s.ground : 'normal'].name.toLowerCase()} course.`)] : [el('p', card || !s ? `${lead} is choosing a course.` : 'This course is not in your copy of the game. Reload the page.')];
     if (link.host) what.push(buttons([{ label: 'Change course', act: () => this.choose('friends') }])); const alone = v.members.filter((m) => m.here).length < 2;
     const go: HTMLElement = link.host ? buttons([{ label: alone ? 'Tee off alone' : 'Tee off together', go: true, act: () => link.send({ k: 'start' }) }]) : box('waiting', `${lead} says when you tee off.`); if (link.host) { go.querySelector('button')!.disabled = !s; go.querySelector('button')!.dataset.first = ''; }
     return [this.header('Your room'), box('split friends', box('form', box('invite', box('', el('span', 'Room code'), el('b', link.code)), send), list, voicePanel(link.voice, o, v.members.filter((m) => m.seat !== link.you), false), ...(link.on ? [] : [el('p', 'Reconnecting to the room.', 'trouble')]), ...trouble), box('form', box('way', ...what), golfer)), box('foot', go)];
@@ -263,7 +263,7 @@ export class Menu {
       const times = timesAt(d.id), when = times.length ? [segment('Time', times.map((t) => [t, TIMES[t]] as const), o.time, (t) => { o.time = t; o.weather = choiceAt(d.id, t, o.weather); draw(); })] : [];
       const rows = pick('weather', 'Weather', [['forecast', 'Forecast'], ...weathersAt(d.id, o.time).map((w) => [w, weatherName(w, d.id)] as const)], () => weatherHint(d.id, o.time, o.weather)); for (const r of [...when, rows[0]]) r.classList.add('many'); return [...when, ...rows];
     };
-    const ground = () => pick('ground', 'Conditions', Object.entries(GROUNDS).map(([id, g]) => [id, g.name] as const), () => GROUNDS[o.ground].hint);
+    const ground = () => pick('ground', 'Conditions', Object.entries(NORMAL_GROUNDS).map(([id, g]) => [id, g.name] as const), () => GROUNDS[o.ground].hint);
     const draw = () => {
       const holes = pick('hole', 'Hole', d.holes.map((h) => [String(h.number), String(h.number)] as const)); holes[0].classList.add('holes');
       const me = playerBy(o.player), [drive, iron] = d.carries[me.id], golfer = [this.playing('Golfer', me), el('p', `Here a clean drive carries ${drive} yards and a 7 iron ${iron}.`)];

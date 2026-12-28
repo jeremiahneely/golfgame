@@ -82,6 +82,7 @@ export class CareerMenu {
       ];
       const copy = box('career-next-copy', el('p', `Week ${e.week} of 32 · Event ${c.cursor + 1} of ${c.schedule.length}`, 'career-kicker'), el('h2', e.name),
         el('p', `${courseName(e.course)} · ${t.career!.event.rounds} ${t.career!.event.rounds === 1 ? 'round' : 'rounds'} · ${t.career!.event.field + 1} golfers`),
+        ...(t.career?.event.setup === 'open' ? [el('p', 'Open championship setup · heavy rough · greens running 13.2–15.5', 'career-lock')] : []),
         ...(e.purse ? [el('p', `${money(e.purse)} purse`)] : []),
         ...(c.active ? [el('p', c.active.extra ? 'In a playoff' : `Round ${t.day + 1}, ${t.round?.scores.length ?? 0} holes completed`)] : []),
         ...(reason ? [el('p', reason, 'career-lock')] : []), buttons(choices));
