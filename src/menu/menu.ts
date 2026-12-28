@@ -1,7 +1,7 @@
 import { CARDS, type Card } from '../course/catalogue';
 import type { Start } from '../game/game';
 import { TIERS, eventOf, type TourEvent } from '../tour/events';
-import { Field, loadTour, newTour, placed, roundsOf, saveTour, type Format, type Rivals, type Tour, type TourHole } from '../tour/tournament';
+import { Field, eventForTour, loadTour, newTour, placed, roundsOf, saveTour, type Format, type Rivals, type Tour, type TourHole } from '../tour/tournament';
 import type { Display } from '../game/graphicsMenu';
 import { DRILLS, record, saveOptions, type Options } from '../game/options';
 import { holesOf, loadRound, overPar, scorecard, type Part, type Round } from '../game/round';
@@ -17,6 +17,8 @@ import { leaderboard } from './board';
 import { courseMap, fetchMaps, practiceMap } from './courseMap';
 import type { AreaInfo, CourseInfo, MenuData } from './data';
 import { Globe } from './globe';
+import { CareerMenu } from './careerMenu';
+import { loadCareer } from '../tour/careerState';
 import { atlas, type Place } from './places';
 import json from './menu-data.json';
 import { arrows, box, buttons, el, segment, wordmark, type Choice } from './parts';
@@ -24,7 +26,7 @@ import { Backdrop, portrait, thumb } from './pictures';
 
 const DATA = json as unknown as MenuData;
 const { parts: PARTS } = atlas(CARDS.map((c) => ({ id: c.id, place: c.place, at: DATA.courses[c.id].at }))), PLACES = PARTS.flatMap((p) => p.regions.flatMap((r) => r.places));
-type Screen = 'home' | 'friends' | 'courses' | 'setup' | 'golfer' | 'records' | 'settings';
+type Screen = 'home' | 'friends' | 'courses' | 'setup' | 'golfer' | 'records' | 'settings' | 'career';
 /** Loads a course and starts play, reporting how far it has got from 0 to 1. */
 export type Launch = (course: string, start: Start, progress: (f: number) => void) => Promise<void>;
 
@@ -44,6 +46,7 @@ export class Menu {
   private readonly root = document.getElementById('menu')!;
   private readonly body = box('screen');
   private readonly backdrop = new Backdrop();
+  private readonly careerMenu: CareerMenu;
   private screen: Screen | 'loading' = 'home';
   private card: Card;
   /** The destination whose courses are being looked at; none while the globe is up. */
@@ -61,6 +64,7 @@ export class Menu {
   private repaint: () => void = () => {};
 
   constructor(private readonly shell: { options: Options; display: Display }, private readonly launch: Launch, private readonly mute: (muted: boolean) => void) {
+    this.careerMenu = new CareerMenu(this.shell.options, (t) => { void this.play(t.course, t); }, () => this.open('career'));
     this.root.replaceChildren(this.backdrop.element, this.body);
     // No course is the default: with nothing played yet, the title picture picks one.
     this.card = this.latest()?.card ?? CARDS[Math.floor(Math.random() * CARDS.length)];
@@ -78,7 +82,7 @@ export class Menu {
     this.root.hidden = false; this.screen = screen; if (course) { this.card = CARDS.find((c) => c.id === course) ?? this.card; this.place = PLACES.find((p) => p.ids.includes(this.card.id)) ?? null; }
     this.root.dataset.screen = screen === 'courses' && !this.place ? 'globe' : screen;
     if (screen === 'home') this.backdrop.tour(this.card.id); else if (screen === 'courses' && !this.place) this.backdrop.rest(); else this.backdrop.show(this.card.id, ['courses', 'setup', 'friends', 'golfer'].includes(screen) ? 'view' : 'golfer');
-    this.body.replaceChildren(...{ home: () => this.home(), friends: () => this.friends(), courses: () => this.courses(), setup: () => this.setup(), golfer: () => this.golfer(), records: () => this.records(), settings: () => this.settings() }[screen]());
+    this.body.replaceChildren(...{ home: () => this.home(), friends: () => this.friends(), courses: () => this.courses(), setup: () => this.setup(), golfer: () => this.golfer(), records: () => this.records(), settings: () => this.settings(), career: () => [this.header('Career'), ...this.careerMenu.render()] }[screen]());
     this.body.scrollTop = 0;
     this.body.querySelector<HTMLElement>('[data-first]')?.focus({ preventScroll: true });
   }
@@ -92,7 +96,7 @@ export class Menu {
     const bar = el('i'), info = this.info, hole = start === 'practice' ? null : start === 'hole' ? info.holes[this.shell.options.hole - 1] : start === 'round' ? holesOf(info.holes, this.shell.options.part)[0] : start instanceof Link ? holesOf(info.holes, start.view!.setup!.part)[start.view!.hole] : 'rivals' in start ? info.holes[Math.min(info.holes.length - 1, start.round?.scores.length ?? 0)] : holesOf(info.holes, start.part)[start.scores.length];
     this.screen = 'loading'; this.failed = false; this.root.hidden = false; this.root.dataset.screen = 'loading'; this.backdrop.show(course, 'view');
     const track = box('progress', bar); track.setAttribute('role', 'progressbar'); track.setAttribute('aria-label', 'Loading the course');
-    this.body.replaceChildren(wordmark(), box('lower', typeof start === 'object' && 'rivals' in start ? named(eventOf(course)) : el('h2', this.card.name), el('p', hole ? `On the way to the ${nth(hole.number)}${hole.name ? `, ${hole.name}` : ''}. Par ${hole.par}.` : `On the way to the ${this.area.name.toLowerCase()}.`), track, el('p', TIPS[this.tip++ % TIPS.length], 'tip')));
+    this.body.replaceChildren(wordmark(), box('lower', typeof start === 'object' && 'rivals' in start ? named(eventForTour(start)) : el('h2', this.card.name), el('p', hole ? `On the way to the ${nth(hole.number)}${hole.name ? `, ${hole.name}` : ''}. Par ${hole.par}.` : `On the way to the ${this.area.name.toLowerCase()}.`), track, el('p', TIPS[this.tip++ % TIPS.length], 'tip')));
     try {
       await this.launch(course, start, (f) => { bar.style.transform = `scaleX(${f})`; track.setAttribute('aria-valuenow', String(Math.round(f * 100))); });
       this.root.hidden = true; this.backdrop.rest(); this.body.replaceChildren();
@@ -130,12 +134,15 @@ export class Menu {
 
   // ------------------------------------------------------------------ screens
 
-  /** The title: carry on, play now, or play with others. Kinds of play are chosen with the course, so new ones do not belong here. */
+  /** The title: carry on, choose a round, manage a career, or play with others. */
   private home(): Node[] {
-    const now = this.latest(), cup = this.latestTour(), last = cup && (!now || (cup.tour.at ?? 0) > (now.round.at ?? 0)) ? () => this.play(cup.card.id, cup.tour) : now && (() => this.play(now.card.id, now.round));
+    const now = this.latest(), cup = this.latestTour(), career = loadCareer()?.active;
+    const resumable = [...(now ? [{ at: now.round.at ?? 0, act: () => this.play(now.card.id, now.round) }] : []), ...(cup ? [{ at: cup.tour.at ?? 0, act: () => this.play(cup.card.id, cup.tour) }] : []), ...(career ? [{ at: career.at ?? 0, act: () => this.play(career.course, career) }] : [])];
+    const last = resumable.sort((a, b) => b.at - a.at)[0]?.act;
     const list = (tag: 'nav' | 'div', ...items: [string, () => void][]) => { const e = el(tag); for (const [label, act] of items) { const b = el('button', label); b.onclick = act; b.onpointerenter = (p) => { if (p.pointerType === 'mouse') b.focus({ preventScroll: true }); }; e.append(b); } return e; };
     const play = list('nav', ...(last ? [['Continue', () => { void last(); }] as [string, () => void]] : []),
       ['Play now', () => this.choose('round')],
+      ['Career', () => this.open('career')],
       ['Multiplayer', () => { this.trouble = ''; const again = !this.link && lastRoom(); this.open('friends'); if (again) void this.enter(again); }]);
     play.querySelector('button')!.dataset.first = '';
     const more = list('div', ['Leaderboard', () => this.open('records')], ['Settings', () => this.open('settings')]); more.className = 'more';
