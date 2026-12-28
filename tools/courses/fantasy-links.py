@@ -198,7 +198,7 @@ def plant(turf, built, hard, edge):
 GROVE = [(-95, 128, 11, 7), (-104, 122, 12, 7), (-100, 112, 10, 6), (-96, 88, 11, 7), (-104, 84, 12, 7), (-90, 92, 9, 5), (-84, 30, 12, 7), (-94, 38, 13, 7), (-104, 28, 13, 8), (-92, 18, 12, 7), (-80, 16, 11, 6), (-100, 10, 12, 7), (-84, 42, 10, 6), (-104, 46, 11, 6),
          (-60, -14, 11, 6), (-50, -18, 12, 7), (-38, -16, 11, 6), (-26, -14, 11, 6), (-14, -16, 12, 7), (-2, -17, 12, 6), (10, -16, 11, 6), (22, -14, 10, 6), (34, -14, 10, 6), (48, -14, 9, 5), (-56, -30, 13, 7), (-40, -32, 13, 7), (-24, -30, 13, 7), (-8, -32, 13, 7), (8, -31, 13, 7), (24, -30, 12, 7), (40, -30, 11, 6)]
 def cypresses():
-    out = [t for id in ('pebble-beach-07', 'pebble-beach-08', 'pebble-beach-18') for t in theirs(id, 'trees')]; land_ = LAND.buffer(-6); taken = shapely.union_all([holes()[k].envelope for k in holes() if k not in survey.PARKLAND]); clear = shapely.union_all(MADE['green'] + MADE['tee'] + MADE['fairway']).buffer(3)
+    out = [t for id in ('pebble-beach-07', 'pebble-beach-08', 'pebble-beach-18') for t in [[*t[:4], 0 if t[4] == 3 else t[4]] for t in theirs(id, 'trees')]]; land_ = LAND.buffer(-6); taken = shapely.union_all([holes()[k].envelope for k in holes() if k not in survey.PARKLAND]); clear = shapely.union_all(MADE['green'] + MADE['tee'] + MADE['fairway']).buffer(3)
     for x, y, h, r in GROVE: out.append([*at('cypress-point-16', (x, y))[0], h, r, 0])
     seen = []
     for x, z, h, r, k in out:

@@ -64,6 +64,7 @@ const GROWN: readonly TreeSpec[] = [
   { id: 'cypress-c', evergreen: true, height: 7, trunkRadius: 0.3, canopyBottom: 1, canopyRadius: 3.35, lean: 0.4, bole: 2.2, set: 'trees-cypress' },
   { id: 'monterey-a', evergreen: true, height: 25, trunkRadius: 0.4, canopyBottom: 11.6, canopyRadius: 4.2, lean: 0.4, bole: 16, set: 'trees-cypress' },
   { id: 'monterey-b', evergreen: true, height: 18, trunkRadius: 0.32, canopyBottom: 6, canopyRadius: 4.15, lean: 0.4, bole: 12, set: 'trees-cypress' },
+  { id: 'cypress-d', evergreen: true, height: 20, trunkRadius: 0.62, canopyBottom: 7.4, canopyRadius: 5.5, near: 1.4, set: 'trees-cypress' },
 ];
 
 /** Every species, then the lifted copies that stand beside cart paths: the same crown, squeezed up clear of a cart. */
