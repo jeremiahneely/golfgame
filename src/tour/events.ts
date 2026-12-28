@@ -9,6 +9,8 @@ export interface TourEvent {
   classic?: true;
   /** Rounds when it is played in full, and how many golfers enter besides the player. */
   rounds: 1 | 2 | 4; field: number;
+  /** The two Open championships in a career have their own severe course preparation. */
+  setup?: 'open';
   /** Strokes a hole this course costs over what its yardage says, measured with the game's own golfers. */
   hard: number;
   /** Where the golfers come from: countries for a big event, towns for a small one. */

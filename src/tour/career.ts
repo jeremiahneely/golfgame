@@ -13,8 +13,8 @@ export const REGIONS: Record<CareerRegion, string> = { southwest: 'Southwest', '
 export const MAJORS: Record<Major, string> = { masters: 'The Masters', pga: 'PGA Championship', 'us-open': 'U.S. Open', open: 'The Open Championship' };
 const majorOrder: Major[] = ['masters', 'pga', 'us-open', 'open'];
 const venues: Record<Major, string[]> = {
-  masters: ['augusta'], pga: ['southern-hills', 'bethpage-black', 'oakmont'],
-  'us-open': ['pebble-beach', 'pinehurst-2', 'shinnecock', 'oakmont'], open: ['st-andrews', 'royal-portrush'],
+  masters: ['augusta'], pga: ['southern-hills', 'tpc-sawgrass', 'tpc-scottsdale', 'oakmont'],
+  'us-open': ['pebble-beach', 'pinehurst-2', 'shinnecock', 'oakmont', 'bethpage-black'], open: ['st-andrews', 'royal-portrush', 'royal-county-down', 'sunningdale-old'],
 };
 const rotate = <T>(a: readonly T[], n: number): T[] => [...a.slice(n % a.length), ...a.slice(0, n % a.length)];
 const local: Record<CareerRegion, string[]> = {
@@ -23,7 +23,7 @@ const local: Record<CareerRegion, string[]> = {
   international: ['st-andrews-balgove', 'st-andrews-strathtyrum', 'st-andrews-eden', 'westman-islands', 'royal-portrush-valley', 'bandon-preserve', 'shortys', 'st-andrews-new', 'sunningdale-old'],
 };
 const developmental = ['unm-championship', 'paako-ridge', 'canyon-springs', 'tapatio-springs', 'carroll-national', 'prairie-dunes', 'st-andrews-jubilee', 'st-andrews-craigtoun', 'bandon-trails', 'old-macdonald', 'royal-portrush-valley', 'westman-islands', 'cochiti', 'sandia'];
-const professional = ['tpc-scottsdale', 'tpc-sawgrass', 'prairie-dunes', 'bandon-dunes', 'pacific-dunes', 'sheep-ranch', 'bandon-trails', 'old-macdonald', 'cape-kidnappers', 'kawana-fuji', 'crans-sur-sierre', 'sunningdale-old', 'lofoten-links', 'royal-county-down', 'st-andrews-castle', 'st-andrews-new', 'st-andrews-jubilee', 'fantasy-links', 'fantasy-parkland', 'st-andrews-craigtoun', 'paako-ridge'];
+const professional = ['tpc-scottsdale', 'tpc-sawgrass', 'prairie-dunes', 'bandon-dunes', 'pacific-dunes', 'sheep-ranch', 'bandon-trails', 'old-macdonald', 'cape-kidnappers', 'kawana-fuji', 'crans-sur-sierre', 'sunningdale-old', 'lofoten-links', 'royal-county-down', 'st-andrews-castle', 'st-andrews-new', 'st-andrews-jubilee', 'fantasy-links', 'fantasy-parkland', 'st-andrews-craigtoun', 'paako-ridge', 'tapatio-springs', 'unm-championship', 'royal-portrush-valley'];
 const seasonWeeks = [2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 29, 32];
 const tourWeeks = [3, 6, 8, 11, 14, 17, 20, 22, 24, 26, 29, 32];
 const majorWeeks = [8, 14, 20, 26];
@@ -110,10 +110,10 @@ export function careerTee(c: Career, e: CareerEvent): string {
   return tees[c.level === 'amateur' && tees.length > 2 ? 1 : 0].id;
 }
 export function careerTournament(c: Career, e: CareerEvent): Tour {
-  const base = eventOf(e.course), field: CareerRival[] = rotate(c.roster[c.level], ((c.seed + e.week * 7 + c.season * 13) >>> 0) % c.roster[c.level].length).slice(0, base.field);
+  const base = eventOf(e.course), field: CareerRival[] = rotate(c.roster[c.level], ((c.seed + e.week * 7 + c.season * 13) >>> 0) % c.roster[c.level].length).slice(0, e.major ? 39 : base.field);
   const rounds = Math.min(c.rounds, e.qualifying ? 2 : c.level === 'professional' ? 4 : base.rounds) as 1 | 2 | 4;
   const event: TourEvent = { ...base, name: e.name, rounds, field: field.length,
-    tier: e.major ? 'major' : c.level === 'professional' ? 'tour' : c.level === 'developmental' ? 'regional' : base.tier === 'local' ? 'local' : 'regional' };
+    setup: e.major === 'us-open' || e.major === 'open' ? 'open' : undefined, tier: e.major ? 'major' : c.level === 'professional' ? 'tour' : c.level === 'developmental' ? 'regional' : base.tier === 'local' ? 'local' : 'regional' };
   const tee = careerTee(c, e), seed = (c.seed ^ Math.imul(e.week, 0x85ebca6b) ^ Math.imul(c.season, 0x9e3779b1)) >>> 0;
   const t = newTour(e.course, event, { format: 'full', player: c.player, rivals: 'level', tee }, careerCourseHoles(e.course, tee), seed);
   t.career = { id: c.id, eventId: e.id, name: c.name, event, field };

@@ -84,7 +84,7 @@ export const roundsOf = (e: TourEvent, f: Format): number => (f === 'full' ? e.r
 /** The pins get harder as a tournament goes on: over all four levels in four days. */
 export const pinsOn = (e: TourEvent, day: number): PinsId => (e.rounds === 4 ? PIN_LEVELS[day] : day ? 'hard' : 'fair');
 /** The course is kept the same all week, and the greatest tournaments like it firm. */
-export const groundFor = (e: TourEvent): GroundId => (e.tier === 'major' ? 'firm' : 'normal');
+export const groundFor = (e: TourEvent): GroundId => (e.setup === 'open' ? 'open-championship' : e.tier === 'major' ? 'firm' : 'normal');
 /** Each day's weather is whatever comes, for everybody alike. Nobody would play a tournament in snow. */
 export const dayOf = (t: Pick<Tour, 'course' | 'seed'>, day: number, tee: number, holes: number): Day => rollDay(t.course, tee, 'forecast', holes, rng(t.seed + day * 101 + 7), ['snow', 'frost']);
 /** Taken at noon for everybody. */
