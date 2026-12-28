@@ -51,9 +51,9 @@ for g in (turf, paved, edge, drives, view): shapely.prepare(g)
 def species(x, z, h, r, solid):
     p = shapely.Point(x, z)
     if turf.contains(p) or paved.contains(p) or drives.contains(p) or view.contains(p) or r < 1.2 or h < 2.4: return None
-    # Two surveyed live oaks beside the championship tee of #4 need limbing up.
+    # Surveyed live oaks beside the championship tees of #4 and #11 need limbing up.
     # Keep their trunks and crown sizes, but give the tee and opening drive clearance.
-    if any(math.hypot(x - a, z - b) < 0.8 for a, b in ((-11, 554.5), (0.5, 554.5))): return 2
+    if any(math.hypot(x - a, z - b) < 0.8 for a, b in ((-11, 554.5), (0.5, 554.5), (642.5, -201.5))): return 2
     far = edge.distance(p)
     # Nobody walks the woods well beyond the property: a third of those trees stand for the rest. The gardens along it keep all theirs.
     if far > 100 and (int(x * 7) + int(z * 3)) % 3: return None
