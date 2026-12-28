@@ -271,6 +271,9 @@ if COURSE.get('level_tees'):
         c[:2] *= min(1, 1 / 80 / max(np.hypot(*c[:2]), 1e-9)); flat = c[0] * (gx[k] - gx[k][on].mean()) + c[1] * (gz[k] - gz[k][on].mean()) + c[2]
         mix = np.clip((3.6 - off) / 3, 0, 1); mix = mix * mix * (3 - 2 * mix); heights[k] = h_ * (1 - mix) + flat * mix
 
+# A course may specify a small, surveyed-grid grading correction without moving its tees.
+if hasattr(config, 'grade_tees'): config.grade_tees(heights, gx, gz)
+
 # ---------------------------------------------------------------- practice
 def practice(plan):
     """The range, putting greens and chipping greens of a course, checked against its outlines."""
