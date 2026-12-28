@@ -30,3 +30,15 @@ it('Canyon Springs #4 keeps the championship tee clear without removing the surv
   expect(nearby.every(tree => tree.canopyBottom > 3)).toBe(true);
   expect(straight(course, 100, [-5, -3, 0, 3, 5], [4])).toEqual([]);
 });
+
+
+it('Canyon Springs #11 keeps the championship tee camera clear of the oak behind it', () => {
+  const course = loadCourse('canyon-springs');
+  course.play(11);
+  const tee = course.hole.tees[0], a = course.hole.heading(tee);
+  const eye = { x: tee.x - Math.sin(a) * 3, z: tee.z + Math.cos(a) * 3 };
+  const tree = course.treesNear(eye.x, eye.z).find(oak => Math.hypot(oak.x - 642.5, oak.z + 201.5) < 0.2);
+  expect(tree).toBeDefined();
+  expect(tree!.canopyBottom).toBeGreaterThan(3);
+  expect(straight(course, 100, [-5, -3, 0, 3, 5], [11])).toEqual([]);
+});
