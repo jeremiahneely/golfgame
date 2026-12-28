@@ -1,10 +1,11 @@
 import { rollDay, weatherAt, type Day } from '../course/weather';
-import { byHandicap, playerBy } from '../physics/player';
+import { byHandicap, playerBy, PLAYERS } from '../physics/player';
 import { YARD, rng } from '../physics/types';
 import { settled, type Round } from '../game/round';
 import { PIN_LEVELS, expectedStrokes, hardship, type GroundId, type PinsId } from '../game/rules';
 import { REGULARS, lookFor } from '../people/look';
-import type { TourEvent } from './events';
+import { eventOf, type TourEvent } from './events';
+import { saveCareerTour, type CareerLevel } from './careerState';
 
 /** The last round alone, close behind the leader, or every round from the start. */
 export type Format = 'final' | 'full';
@@ -13,6 +14,8 @@ export type Rivals = 'relaxed' | 'level' | 'fierce';
 const EASE: Record<Rivals, number> = { relaxed: 0.24, level: 0.08, fierce: -0.07 };
 
 /** A tournament being played. The rivals' scores all follow from the seed, so only the player's are kept. */
+export interface CareerRival { id: number; name: string; short: string; who: number; from: string; player: string; skill: number }
+export interface CareerEntry { id: string; eventId: string; name: string; event: TourEvent; field: CareerRival[]; simulated?: boolean }
 export interface Tour {
   course: string; seed: number; format: Format; rivals: Rivals; player: string; tee: string;
   /** Which round is being played, from 0. */
@@ -23,8 +26,9 @@ export interface Tour {
   round: Round | null;
   /** The rivals still tied with the player, and holes of the playoff so far. */
   extra?: { ids: number[]; played: number } | null;
-  at?: number;
+  at?: number; career?: CareerEntry;
 }
+export const eventForTour = (t: Tour): TourEvent => t.career?.event ?? eventOf(t.course);
 export interface TourHole { par: number; yards: number }
 export interface Rival { id: number; name: string; short: string; who: number; from: string;
   /** Holes ahead of the player on the course today; negative is behind. */
@@ -41,6 +45,21 @@ export const YOU = -1;
 const SURNAMES = ['Tillery', 'Okonjo', 'Brannick', 'Lindqvist', 'Marchetti', 'Vandermeer', 'Achterberg', 'Castellane', 'Dunmore', 'Eastwick', 'Fairbourne', 'Granthorpe', 'Haverlock', 'Ibarrola', 'Jessopp', 'Kowalik', 'Larkspur', 'Montano', 'Nakahara', 'Ostrander', 'Pemberley', 'Quintero', 'Rasmus', 'Sandovar', 'Thackeray', 'Underhill', 'Villareal', 'Whitlow', 'Yarborough', 'Zelinka', 'Abernath', 'Blackmoor', 'Corrigan', 'Delacroix', 'Espinel', 'Fenwick', 'Galloway', 'Hathorne', 'Ingersoll', 'Jaramillo'];
 const MEN = ['Anders', 'Beck', 'Caleb', 'Dario', 'Emmett', 'Felix', 'Grant', 'Hideo', 'Ivan', 'Jonah', 'Kofi', 'Lars', 'Marcus', 'Nico', 'Owen', 'Pablo', 'Quinn', 'Rafael', 'Seth', 'Tomas', 'Umar', 'Victor', 'Wesley', 'Xavi', 'Yusuf', 'Zane', 'Alec', 'Bruno', 'Callum', 'Desmond', 'Elias', 'Finn', 'Gideon', 'Hugo', 'Isaac', 'Joaquin', 'Kenji', 'Liam', 'Malik', 'Niall'];
 const WOMEN = ['Annika', 'Bea', 'Camila', 'Dana', 'Elena', 'Freya', 'Grace', 'Hana', 'Ines', 'Jade', 'Keiko', 'Lucia', 'Maya', 'Nadia', 'Olive', 'Paula', 'Rosa', 'Sofia', 'Tess', 'Uma', 'Vera', 'Willa', 'Yara', 'Zoe', 'Astrid', 'Bianca', 'Carmen', 'Daphne', 'Esme', 'Fiona', 'Greta', 'Holly', 'Imani', 'Joy', 'Kira', 'Lena', 'Mina', 'Nora', 'Paige', 'Renee'];
+/** Career golfers have fixed names and skill, independent of the player's selected profile. */
+export function careerRoster(seed: number, level: CareerLevel): CareerRival[] {
+  const group = ['amateur', 'developmental', 'professional'].indexOf(level), r = rng((seed ^ Math.imul(group + 1, 0x85ebca6b)) >>> 0);
+  const first = level === 'professional' ? 0 : level === 'developmental' ? 4 : 7;
+  const limit = level === 'professional' ? 7 : level === 'developmental' ? 10 : 16;
+  const countries = ['USA', 'ENG', 'IRL', 'SCO', 'JPN', 'AUS', 'CAN', 'SWE', 'NZL', 'ESP', 'MEX', 'NOR'];
+  const rotation = (r() * REGULARS) | 0;
+  return Array.from({ length: REGULARS }, (_, i) => {
+    const who = (i + rotation) % REGULARS, short = SURNAMES[(i + 13 * group) % SURNAMES.length];
+    const name = (lookFor(who + 1).woman ? WOMEN : MEN)[(i + 7 * group) % REGULARS] + ' ' + short;
+    return { id: group * REGULARS + i, name, short, who, from: countries[(r() * countries.length) | 0],
+      player: PLAYERS[first + ((r() * (limit - first)) | 0)].id, skill: (r() - 0.5) * 0.16 };
+  });
+}
+
 /** Strokes a hole over a tour player's average, and how much one hole differs from the next, for each golfer. Measured by letting the caddie play the courses. */
 /** Handicap, what rivals of that level take over an expert on a hole, and how far their scores spread. */
 const LEVEL: readonly (readonly [hcp: number, extra: number, spread: number])[] = [[-5, 0.15, 0.66], [0, 0.38, 0.7], [5, 0.5, 0.74], [10, 0.62, 0.78], [18, 0.95, 0.92], [28, 1.45, 1.05], [36, 1.85, 1.15]];
@@ -55,11 +74,17 @@ export function typical(e: TourEvent, h: TourHole, player: string, harder: numbe
 }
 function score(mean: number, spread: number, par: number, r: () => number): number { return Math.max(par === 5 ? 3 : 2, Math.min(par + 5, Math.round(mean + spread * bell(r)))); }
 
+export function careerCard(e: TourEvent, holes: readonly TourHole[], t: Tour, player: string, skill: number, id: number, day: number): number[] {
+  const r = rng((t.seed ^ Math.imul(id + 243, 0x9e3779b1) ^ Math.imul(day + 1, 0x85ebca6b)) >>> 0);
+  const [, spread] = levelOf(player), form = 0.05 * bell(r), harder = harderOn(e, t, day);
+  return holes.map((h) => score(typical(e, h, player, harder) + skill + form, spread * (h.par === 3 ? 0.88 : 1), h.par, r));
+}
+
 export const roundsOf = (e: TourEvent, f: Format): number => (f === 'full' ? e.rounds : 1);
 /** The pins get harder as a tournament goes on: over all four levels in four days. */
 export const pinsOn = (e: TourEvent, day: number): PinsId => (e.rounds === 4 ? PIN_LEVELS[day] : day ? 'hard' : 'fair');
 /** The course is kept the same all week, and the greatest tournaments like it firm. */
-export const groundFor = (e: TourEvent): GroundId => (e.tier === 'major' ? 'firm' : 'normal');
+export const groundFor = (e: TourEvent): GroundId => (e.setup === 'open' ? 'open-championship' : e.tier === 'major' ? 'firm' : 'normal');
 /** Each day's weather is whatever comes, for everybody alike. Nobody would play a tournament in snow. */
 export const dayOf = (t: Pick<Tour, 'course' | 'seed'>, day: number, tee: number, holes: number): Day => rollDay(t.course, tee, 'forecast', holes, rng(t.seed + day * 101 + 7), ['snow', 'frost']);
 /** Taken at noon for everybody. */
@@ -82,7 +107,12 @@ export class Field {
   constructor(readonly event: TourEvent, private readonly holes: readonly TourHole[], private readonly tour: Tour) {
     this.n = holes.length; this.par = parOf(holes); const r = rng(tour.seed), deal = <T>(l: readonly T[]): T[] => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = (r() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const whos = deal(Array.from({ length: REGULARS }, (_, i) => i)), last = deal(SURNAMES), men = deal(MEN), women = deal(WOMEN), [, spread] = levelOf(tour.player), all: Rival[] = [];
-    for (let id = 0; id < event.field; id++) {
+    if (tour.career) {
+      for (const q of tour.career.field) {
+        const cards = Array.from({ length: event.rounds }, (_, d) => careerCard(event, holes, tour, q.player, q.skill + EASE[tour.rivals], q.id, d));
+        all.push({ id: q.id, name: q.name, short: q.short, who: q.who, from: q.from, ahead: 0, cards });
+      }
+    } else for (let id = 0; id < event.field; id++) {
       const first = (lookFor(whos[id] + 1).woman ? women : men)[id], skill = 0.062 * bell(r) + EASE[tour.rivals], own = rng((tour.seed ^ Math.imul(id + 1, 0x9e3779b1)) >>> 0);
       const cards = Array.from({ length: event.rounds }, (_, d) => { const form = 0.05 * bell(own), harder = harderOn(event, tour, d); return holes.map((h) => score(typical(event, h, tour.player, harder) + skill + form, spread * (h.par === 3 ? 0.88 : 1), h.par, own)); });
       all.push({ id, name: `${first} ${last[id]}`, short: last[id], who: whos[id], from: event.from[(r() * event.from.length) | 0], ahead: 0, cards });
@@ -126,7 +156,7 @@ export class Field {
     return rank(rows);
   }
   /** What a rival takes in the `k`th hole of a playoff, which goes back to the last. */
-  extra(id: number, k: number): number { const h = this.holes[this.n - 1], [, spread] = levelOf(this.tour.player); return score(typical(this.event, h, this.tour.player, harderOn(this.event, this.tour, this.tour.day)) + EASE[this.tour.rivals], spread, h.par, rng((this.tour.seed ^ Math.imul(id + 7, 0x85ebca6b) ^ Math.imul(k + 1, 0xc2b2ae35)) >>> 0)); }
+  extra(id: number, k: number): number { const h = this.holes[this.n - 1], profile = this.tour.career?.field.find((q) => q.id === id), player = profile?.player ?? this.tour.player, [, spread] = levelOf(player); return score(typical(this.event, h, player, harderOn(this.event, this.tour, this.tour.day)) + (profile?.skill ?? 0) + EASE[this.tour.rivals], spread, h.par, rng((this.tour.seed ^ Math.imul(id + 7, 0x85ebca6b) ^ Math.imul(k + 1, 0xc2b2ae35)) >>> 0)); }
   /** A rival worth going over to see: near the top, and just finished a hole in a way worth showing. */
   story(scores: readonly number[], seen: ReadonlySet<string>): { rival: Rival; hole: number; score: number; row: Row } | null {
     const rows = this.board(scores), top = rows.filter((r) => !r.you && r.place <= 8 && r.thru > 0); let best: { rival: Rival; hole: number; score: number; row: Row } | null = null, most = -Infinity;
@@ -161,7 +191,7 @@ export function suddenDeath(t: Tour, f: Field, strokes: number): { what: 'won' |
 }
 
 const key = (course: string): string => `veeter-tour-${course}`;
-export function saveTour(course: string, t: Tour | null): void { try { if (t) localStorage.setItem(key(course), JSON.stringify({ ...t, at: Date.now() })); else localStorage.removeItem(key(course)); } catch { /* private windows */ } }
+export function saveTour(course: string, t: Tour | null): void { if (t?.career) { saveCareerTour(t); return; } try { if (t) localStorage.setItem(key(course), JSON.stringify({ ...t, at: Date.now() })); else localStorage.removeItem(key(course)); } catch { /* private windows */ } }
 /** The tournament left unfinished on a course. */
 export function loadTour(course: string, e: TourEvent, holes: number): Tour | null {
   try {

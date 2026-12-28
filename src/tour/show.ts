@@ -14,9 +14,9 @@ import { CLUBS, PUTTER } from '../physics/shot';
 import { BALL_RADIUS, FOOT, YARD, rng, type V3 } from '../physics/types';
 import type { View as WorldView } from '../render/view';
 import { Broadcast, leaderboard, score, type Lower } from './broadcast';
-import { CLASSIC, eventOf, type TourEvent } from './events';
+import { CLASSIC, type TourEvent } from './events';
 import { layOut, type Fan, type Ground } from './gallery';
-import { Field, groundFor, newTour, pinsOn, placed, roundsOf, type Row, type Tour, type TourHole, dayOf } from './tournament';
+import { Field, eventForTour, groundFor, newTour, pinsOn, placed, roundsOf, type Row, type Tour, type TourHole, dayOf } from './tournament';
 
 /** What the cameras need to know about the shot being played. */
 export interface Shot { ball: V3; from: V3; landing: Spot; putting: boolean; time: number; resting: boolean; moving: boolean }
@@ -42,11 +42,11 @@ export class Show {
   private now = 0; private warned = false; private bumped = -9;
 
   constructor(readonly tour: Tour, private readonly course: Course, private readonly view: WorldView, private readonly others: Others, private readonly sound: Sound, private readonly rig: CameraRig, private readonly caddie: () => Caddie, private readonly options: Options, private readonly weather: () => Weather, open: () => void) {
-    this.event = eventOf(tour.course); this.holes = tourHoles(course.holes, tour.tee); this.field = new Field(this.event, this.holes, tour); this.air = new Broadcast(this.event, this.me, this.holes.length, open); view.tracer.colour = this.options.tv === 'off' ? null : this.event.mark;
+    this.event = eventForTour(tour); this.holes = tourHoles(course.holes, tour.tee); this.field = new Field(this.event, this.holes, tour); this.air = new Broadcast(this.event, this.me, this.holes.length, open); view.tracer.colour = this.options.tv === 'off' ? null : this.event.mark;
     // A canvas does not wait for its lettering, so the boards are written again once it is here.
     if (this.event.classic) void Promise.all(['700', 'italic 700'].map((f) => document.fonts.load(`${f} 40px ${CLASSIC}`))).then(() => { if (this.ground) this.post(); }, () => undefined);
   }
-  get me(): string { return this.options.name || 'You'; }
+  get me(): string { return this.tour.career?.name || this.options.name || 'You'; }
   /** Today's round, drawn the first time it is asked for. */
   get round(): Round {
     const t = this.tour; if (t.round) return t.round; const level = pinsOn(this.event, t.day);

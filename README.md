@@ -559,3 +559,23 @@ Eighteen real seaside holes, from Machrihanish's 1st to Pebble Beach's 18th, on 
 ## Credits
 
 Elevation and lidar: USGS 3DEP; for St Andrews, © Crown copyright Scottish Government and Fugro (2021), Open Government Licence v3.0; for Royal County Down, NI 3D Coastal Survey 2021 (DAERA) and OSNI lidar 2010, © Crown copyright and database right, Open Government Licence v3.0. For Greatest Hits: Parkland also Virtual Shizuoka and Geoscience Australia (CC BY 4.0), MDT02 CC-BY 4.0 scne.es, swisstopo, the Environment Agency (OGL v3.0) and Natural Resources Canada (Open Government Licence - Canada). Outlines and buildings: © OpenStreetMap contributors (ODbL), through Overture Maps Foundation. Horizon: Terrain Tiles on AWS. Tree shapes: EZ-Tree (MIT, see `public/assets/ez-tree-LICENSE.txt`). Golfer: MakeHuman (CC0). Swing: MultiSenseGolf, Harvard Dataverse, doi:10.7910/DVN/LCCLLW (CC0). Sky, leaves, stone, sand and dry grass: Poly Haven (CC0). Audio: the project owner’s filmed club strikes plus recorded Foley and field recordings from Freesound (CC0 and CC BY), OpenRCT2 (CC BY 4.0), TDC FOOTSTEPS (CC0), public-domain U.S. wildlife audio, and other credited sources. Full attribution and adaptation notes: [audio recording sources and licenses](public/assets/sounds-CREDITS.txt). The earlier synthesized Wyzowl kit sounds are no longer used. Ball collectors: recordings by Gammelsmurfen778, qubodup, pickanothername, soundofsong, FartMuffin and Sadiquecat (all CC0; links in `tools/recordings/collector/SOURCES.md`). Cart crashes: golf bag by Aaron Port (Cornwallis89), and recordings by Pól, qubodup, egomassive, F3ather, unfa, loganzsound, craigsmith, Wigglesworth, Rvgerxini and rubberduck (all CC0; sources in `public/assets/sounds-CREDITS.txt`). Club strikes: recorded by the game's owner. Robin: National Park Service. Red-winged blackbird: U.S. Fish and Wildlife Service (both public domain). Font: Archivo (OFL).
+
+## Career
+
+From Career on the title screen, start an amateur Full Career (local circuit,
+developmental tour, qualifying school, then the 24-event professional season),
+a 12-event Tour Career, or a four-event Majors Career. All use the same seeded
+tournament engine, with persistent independent rivals instead of a fresh field
+matched to the selected golfer. The four majors retain their identities across
+seasons; Augusta stays fixed and other venues rotate. U.S. Open and Open Championship events have heavy rough, more
+penal lies and exceptionally quick greens (13.2–15.5 on the Stimpmeter), not
+available in ordinary round setup. Choose one, two or all
+rounds when creating a career. Play, simulate an event or the rest of a saved
+round, skip weeks, or withdraw; a tournament cannot be replayed once recorded
+in a season. Standalone play and tournament saves are unaffected.
+
+The career save is local to the device, versioned separately from course-based
+rounds and tournaments. Calendar, eligibility, season and world rankings,
+earnings, travel costs, sponsor bonuses, major trophies and simulated opponents'
+results carry across seasons. Rankings, payouts and qualification rules are
+fictional and simplified for the game; no actual money changes hands.

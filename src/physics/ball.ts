@@ -71,6 +71,13 @@ const SURFACES: Record<SurfaceId, SurfaceProps> = {
   water: { roll: 8, bounce: 0, give: 1, friction: 1 },
 };
 
+/** Championship rough is denser without changing any surveyed course boundaries. */
+const DEEP_ROUGH: Partial<Record<SurfaceId, SurfaceProps>> = {
+  rough: { roll: 13.5, bounce: 0.32, give: 1.5, friction: 0.73, keep: 0.50 },
+  native: { roll: 13.8, bounce: 0.30, give: 1.5, friction: 0.73, keep: 0.43 },
+  prairie: { roll: 16.5, bounce: 0.22, give: 1.6, friction: 0.78, keep: 0.38 },
+};
+
 /** Short grass, where the patches of a course in poor condition show and matter. */
 const MOWN: readonly SurfaceId[] = ['green', 'fringe', 'fairway', 'tee'];
 
@@ -254,7 +261,7 @@ export class BallSim {
     if (deep < 0.1 || up > deep || Math.hypot(p.x - this.from.x, p.z - this.from.z) < 2.5) { this.brushing = false; return; }
     const speed = this.speed; if (!this.brushing) { this.brushing = true; if (speed > 4) this.onEvent?.({ kind: 'grass', speed }); }
     // Stems are dense at the foot and thin out toward the seed heads.
-    const v = this.vel, keep = Math.exp(-1.1 * (1 - 0.75 * (up / deep)) * speed * dt);
+    const v = this.vel, keep = Math.exp(-(this.cond.deepRough ? 1.45 : 1.1) * (1 - 0.75 * (up / deep)) * speed * dt);
     v.x *= keep; v.y *= keep; v.z *= keep; this.damp(keep);
   }
 
@@ -340,7 +347,7 @@ export class BallSim {
 
   private readonly softened: [Partial<Record<SurfaceId, SurfaceProps>>, Partial<Record<SurfaceId, SurfaceProps>>] = [{}, {}];
   private turf(surface: SurfaceId): SurfaceProps {
-    const links = this.world.links && !this.world.parkland?.(this.pos.x, this.pos.z), dry = (links && LINKS[surface]) || SURFACES[surface], { wet = 0, snow = 0 } = this.cond; if ((!wet && !snow) || SHELTERED.includes(surface)) return dry;
+    const links = this.world.links && !this.world.parkland?.(this.pos.x, this.pos.z), dry = (this.cond.deepRough && DEEP_ROUGH[surface]) || (links && LINKS[surface]) || SURFACES[surface], { wet = 0, snow = 0 } = this.cond; if ((!wet && !snow) || SHELTERED.includes(surface)) return dry;
     return this.softened[links ? 1 : 0][surface] ??= weathered(dry, wet, snow);
   }
   private readonly ill: Blight = { thin: 0, bare: 0, weed: 0 };

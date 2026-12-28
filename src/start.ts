@@ -31,7 +31,7 @@ const menu = new Menu({ options, display }, async (id, start, progress) => {
   // Browsers only let sound start from a tap, so this comes before anything slow.
   sound.unlock();
   const { play, pause } = await engine();
-  await play(id, start, { options, display, leave: (to) => { pause(); menu.open(to === 'setup' ? 'setup' : to === 'room' ? 'friends' : 'home'); }, restart: (again, from) => { void menu.play(again, from); } }, sound, progress);
+  await play(id, start, { options, display, leave: (to) => { pause(); menu.open(to === 'setup' ? 'setup' : to === 'room' ? 'friends' : to === 'career' ? 'career' : 'home'); }, restart: (again, from) => { void menu.play(again, from); } }, sound, progress);
 }, (muted) => sound.setMuted(muted));
 
 // Every update gives the game's files new names, so a page left open across one can ask for a file that is gone. Only the new page can go on.

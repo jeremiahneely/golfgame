@@ -108,9 +108,18 @@ export interface Lie {
 }
 
 /** Judges the lie. `random` decides how the ball has settled in long grass. */
-export function judgeLie(surface: SurfaceId, impact: number, random: () => number): Lie {
+export function judgeLie(surface: SurfaceId, impact: number, random: () => number, deepRough = false): Lie {
   const make = (quality: LieQuality, label: string, speed: number, spin: number, launch: number, spread: number): Lie =>
-    ({ surface, quality, label, speed, spin, launch, spread });
+    deepRough && (surface === 'native' || surface === 'prairie')
+      ? { surface, quality, label, speed: speed * 0.87, spin: spin * 0.8, launch: launch - 0.5, spread: spread * 1.18 }
+      : { surface, quality, label, speed, spin, launch, spread };
+  if (deepRough && surface === 'rough') {
+    const r = random();
+    if (r < 0.1) return make('sitting-up', 'Championship rough, sitting up', 0.87, 0.60, 0.5, 1.5);
+    if (r < 0.18) return make('flier', 'Championship rough, flier', 0.94, 0.38, 1, 1.75);
+    if (r < 0.45) return make('normal', 'Heavy championship rough', 0.74, 0.42, 0, 1.9);
+    return make('buried', 'Championship rough, buried', 0.58, 0.25, -2, 2.4);
+  }
   switch (surface) {
     case 'tee': return make('clean', 'Tee', 1, 1, 0, 1);
     case 'carpet': return make('clean', 'Carpet', 1, 1, 0, 1);

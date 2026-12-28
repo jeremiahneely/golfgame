@@ -160,6 +160,7 @@ export class Caddie {
 
   /** The longest club worth trying from a lie. */
   private longest(lie: Lie): Club {
+    if (this.cond.deepRough && ['rough', 'native', 'prairie'].includes(lie.surface) && lie.speed < 0.7) return CLUBS.find((c) => c.id === (lie.speed < 0.5 ? 'gw' : '9i'))!;
     const id = lie.surface === 'tee' ? 'dr' : lie.surface === 'prairie' && lie.speed < 0.75 ? (lie.speed < 0.5 ? 'gw' : '9i') : lie.surface === 'sand' || (lie.surface === 'waste' && lie.speed < 0.85) ? '8i' : lie.surface === 'waste' ? '6i' : lie.speed > 0.97 ? '3w' : lie.speed > 0.9 ? 'hy' : '7i';
     return CLUBS.find((c) => c.id === id)!;
   }

@@ -2,7 +2,7 @@ import type { AreaKind } from '../course/practice';
 import { playerBy } from '../physics/player';
 import type { Part } from './round';
 import { isTime, isWeather, type TimeId, type WeatherChoice } from '../course/weather';
-import { fromDay, isGround, isPins, type GroundId, type PinsId } from './rules';
+import { fromDay, isNormalGround, isPins, type GroundId, type PinsId } from './rules';
 import type { SwingStyle } from './swing';
 import type { Format, Rivals } from '../tour/tournament';
 
@@ -27,7 +27,7 @@ const one = (...of: string[]) => (v: unknown): boolean => of.includes(v as strin
 /** What each saved choice may be. An old, damaged or hand-made save must not stop the game. */
 const FITS: Record<Exclude<keyof Options, 'bests' | 'cups'>, (v: unknown) => boolean> = {
   swing: one('drag', 'tap'), between: one('walk', 'skip'), help: one('full', 'numbers', 'off'), sound: one('on', 'off'), others: one('on', 'off'), stockUp: one('on', 'off'), voices: one('near', 'all'), name: word, player: word,
-  part: one('all', 'front', 'back'), tee: word, time: isTime, weather: (v) => v === 'forecast' || isWeather(v), pins: isPins, ground: isGround, hole: (v) => Number.isInteger(v) && (v as number) > 0, pin: word, area: one('range', 'putting', 'chipping'), drill: one(...DRILLS.map(([d]) => d)),
+  part: one('all', 'front', 'back'), tee: word, time: isTime, weather: (v) => v === 'forecast' || isWeather(v), pins: isPins, ground: isNormalGround, hole: (v) => Number.isInteger(v) && (v as number) > 0, pin: word, area: one('range', 'putting', 'chipping'), drill: one(...DRILLS.map(([d]) => d)),
   tv: one('full', 'shots', 'off'), format: one('final', 'full'), rivals: one('relaxed', 'level', 'fierce'),
 };
 /** Saved settings, with the usual ones in place of any that make no sense. */
