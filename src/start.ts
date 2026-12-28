@@ -1,6 +1,7 @@
 // First, so that saves brought from the old address are in place before anything reads them.
 import { leaving } from './move';
 import './style.css';
+import { installNoTapZoom } from './noTapZoom';
 import type { Start } from './game/game';
 import type { Display } from './game/graphicsMenu';
 import { Sound } from './game/audio';
@@ -12,6 +13,9 @@ import { CODE, tidyCode } from './net/protocol';
 import { QUALITIES, detect, loadGraphics, saveGraphics, type Quality } from './render/graphics';
 
 // Opens the menus at once. The 3D game is fetched behind them, and a course only when one is chosen.
+
+// All iOS browsers use WebKit, including iPadOS when it presents a desktop UA.
+if (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) installNoTapZoom(document);
 
 const query = new URLSearchParams(location.search), asked = query.get('q') as Quality | null, course = CARDS.find((c) => c.id === query.get('course'));
 const graphics = loadGraphics(), options = loadOptions();
