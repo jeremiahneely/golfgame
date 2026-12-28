@@ -27,6 +27,14 @@ const LIFT_SCALE = 0.5341, LIFT_POWER = 0.4817, LIFT_MAX = 0.2946;
 /** Below this speed the boundary layer turns laminar and drag climbs. */
 const DRAG_CRISIS_SPEED = 37.7, DRAG_CRISIS = 0.3;
 const SPIN_DECAY = 40;
+/**
+ * A very fast ball launched with little spin, which is a long hitter's drive, meets less drag than the fit above gives it.
+ * Without this a tour drive carries 15 yards short of what is measured. It is judged once, off the club: speeds in m/s,
+ * spin in rpm, and the drag taken off.
+ */
+const FAST_FROM = 71, FAST_FULL = 76, SPIN_NONE = 3600, SPIN_FULL = 3100, FAST_RELIEF = 0.023;
+
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
 interface SurfaceProps {
   /** Rolling deceleration in m/s². Greens and fringe derive from the stimp. */
@@ -127,12 +135,16 @@ export class BallSim {
     this.mode = 'rest';
   }
 
+  private relief = 0;
   launch(vel: V3, spin: V3, onGround: boolean): void {
     set(this.vel, vel.x, vel.y, vel.z);
     set(this.spin, spin.x, spin.y, spin.z);
     this.mode = onGround ? 'ground' : 'air';
     this.time = 0; this.stillTime = 0; this.firstLanding = null; this.brushing = false; set(this.from, this.pos.x, this.pos.y, this.pos.z);
     this.apex = this.pos.y;
+    const fast = clamp01((Math.hypot(vel.x, vel.y, vel.z) - FAST_FROM) / (FAST_FULL - FAST_FROM));
+    const flat = clamp01((SPIN_NONE - (Math.hypot(spin.x, spin.y, spin.z) * 30) / Math.PI) / (SPIN_NONE - SPIN_FULL));
+    this.relief = onGround ? 0 : FAST_RELIEF * fast * flat;
     set(this.lastDry, this.pos.x, this.pos.y, this.pos.z);
   }
 
@@ -252,7 +264,8 @@ export class BallSim {
     const speed = Math.hypot(ax, vy, az) + 1e-9;
     const ratio = (omega * R) / speed;
     const cd = DRAG_BASE + DRAG_SPIN * Math.min(ratio, 1.2)
-      + DRAG_CRISIS * Math.max(0, 1 - speed / DRAG_CRISIS_SPEED);
+      + DRAG_CRISIS * Math.max(0, 1 - speed / DRAG_CRISIS_SPEED)
+      - this.relief;
     const cl = Math.min(LIFT_MAX, LIFT_SCALE * Math.pow(ratio, LIFT_POWER));
     const drag = this.aero * cd * speed;
     const o = this.acc;

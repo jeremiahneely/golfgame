@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import { Caddie } from '../src/game/caddie';
 import { PLAYERS, playerBy, typicalPlayer } from '../src/physics/player';
-import { judgeLie } from '../src/physics/shot';
+import { CLUBS, judgeLie, typeBy } from '../src/physics/shot';
+import { YARD } from '../src/physics/types';
 import { conditions, loadCourse, play } from './helpers';
 
 it('gives every golfer a driver pattern like the ones measured for their handicap', () => {
@@ -15,6 +16,15 @@ it('gives every golfer a driver pattern like the ones measured for their handica
   // Broadie's amateurs miss by 4 degrees at tour level and 8 at a high handicap; the player's own swing adds to these.
   expect(widths[1]).toBeGreaterThan(2.2); expect(widths[1]).toBeLessThan(3.6); expect(widths[5]).toBeLessThan(8.5);
   for (let i = 1; i < widths.length; i++) expect(widths[i]).toBeGreaterThan(widths[i - 1]);
+});
+
+it('hits tour golfers as far as their real counterparts', () => {
+  const course = loadCourse(), caddie = new Caddie(course, { ...conditions(course), windX: 0, windZ: 0, airDensity: 1.21 }), lie = judgeLie('tee', 0, () => 0.5);
+  const carry = (who: string, club: string) => { caddie.player = playerBy(who); return caddie.stockCarry(CLUBS.find((c) => c.id === club)!, typeBy('full'), 1, lie) / YARD; };
+  // Carry in yards at sea level: Trackman's PGA Tour average, then published stock yardages for two of today's best.
+  for (const [who, driver, seven] of [['soren', 282, 176], ['cormac', 320, 195], ['wes', 300, 184]] as const) {
+    expect(Math.abs(carry(who, 'dr') - driver), who).toBeLessThan(7); expect(Math.abs(carry(who, '7i') - seven), who).toBeLessThan(4);
+  }
 });
 
 it('scores worse as the handicap rises', () => {
