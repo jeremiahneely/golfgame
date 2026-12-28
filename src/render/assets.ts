@@ -65,13 +65,18 @@ function foliage(bin: ArrayBuffer, t: TreeMeta): BufferGeometry {
  * A copy of a tree with the foot of its crown, `from` metres up, raised to `to`. The trunk, `thick` metres in radius, stretches below and
  * squeezes above. Boughs that droop past the foot of the crown are gathered up to it, and sprays of leaves keep their own size.
  */
-export function lifted(m: TreeModel, id: string, from: number, to: number, thick: number): TreeModel {
+export function lifted(m: TreeModel, id: string, from: number, to: number, thick: number, keep = 1): TreeModel {
   const above = (y: number) => to + ((y - from) * (m.height - to)) / (m.height - from), stem = (y: number) => y <= 0 ? y : y < from ? (y * to) / from : above(y), bough = (y: number) => y < from ? to - (from - y) * 0.15 : above(y);
   const bark = m.bark.clone(), leaves = m.leaves.clone(), b = bark.getAttribute('position'), l = leaves.getAttribute('position');
   for (let i = 0; i < b.count; i++) { const y = b.getY(i); b.setY(i, stem(y) + (bough(y) - stem(y)) * smoothstep(1.5 * thick, 4 * thick, Math.hypot(b.getX(i), b.getZ(i)))); }
   for (let i = 0; i + 3 < l.count; i += 4) {
     const middle = (l.getY(i) + l.getY(i + 1) + l.getY(i + 2) + l.getY(i + 3)) / 4, by = bough(middle) - middle;
     for (let k = i; k < i + 4; k++) l.setY(k, l.getY(k) + by);
+  }
+  if (keep < 1 && leaves.index) {
+    // Six corners draw one spray of leaves. Those kept are spread evenly over the crown.
+    const all = leaves.index.array, some: number[] = []; for (let i = 0, n = 0; i + 5 < all.length; i += 6) if ((n += keep) >= 1) { n -= 1; for (let k = i; k < i + 6; k++) some.push(all[k]); }
+    leaves.setIndex(some);
   }
   return { ...m, id, bark, leaves };
 }
@@ -178,7 +183,7 @@ export async function loadCourse(id: string, progress: Progress): Promise<Pick<A
     }));
   }));
   TREE_SPECS.forEach((s, i) => {
-    const own = TREE_SPECS.findIndex((o) => o.id === s.from), base = trees[own]; if (base) trees[i] = lifted(base, s.id, TREE_SPECS[own].canopyBottom, s.canopyBottom, s.trunkRadius);
+    const own = TREE_SPECS.findIndex((o) => o.id === s.from), base = trees[own]; if (base) trees[i] = lifted(base, s.id, TREE_SPECS[own].canopyBottom, s.canopyBottom, s.trunkRadius, s.leaves);
   });
   return { course: parseCourse(data, bin), trees, sky: await sky, gorse: await gorse, rock: rock && { broad: await rock.broad, close: await rock.close } };
 }

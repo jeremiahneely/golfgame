@@ -19,9 +19,9 @@ CLOUDS = {'merion-18': 'USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017', 'pine-vall
           'riviera-10': 'USGS_LPC_CA_LosAngeles_2016_LAS_2018', 'winged-foot-18': 'NY_FEMAR2_Central_B1_2018'}
 PHOTOS = Path('/tmp/work/z/hole-aerials/rasters')
 # Lists of species, and what each source course's own lists become here.
-OAK, ELM, PINE, TALL_PINE, SPRUCE, CYPRESS, LIVE_OAK, MOSS_OAK, PALM, MAGNOLIA, DOGWOOD, PINK, MAGENTA, WHITE = range(14)
+OAK, ELM, PINE, TALL_PINE, SPRUCE, CYPRESS, LIVE_OAK, MOSS_OAK, PALM, MAGNOLIA, DOGWOOD, PINK, MAGENTA, WHITE, LIMBED = range(15)
 SPECIES = [['hardwood-a', 'hardwood-b'], ['elm-a', 'elm-b', 'hardwood-b'], ['loblolly-a', 'loblolly-b'], ['loblolly-c'], ['pine-a', 'pine-b'], ['monterey-a', 'monterey-b', 'cypress-b'], ['live-oak'], ['live-oak-moss'],
-           ['palm-a', 'palm-b'], ['magnolia'], ['dogwood'], ['azalea-pink'], ['azalea-magenta'], ['azalea-white']]
+           ['palm-a', 'palm-b'], ['magnolia'], ['dogwood'], ['azalea-pink'], ['azalea-magenta'], ['azalea-white'], ['hardwood-a-limbed', 'hardwood-b-limbed']]
 GAME = {'augusta': (('augusta-11', 'augusta-12', 'augusta-13'), [PINE, TALL_PINE, MAGNOLIA, OAK, LIVE_OAK, DOGWOOD, PINK, MAGENTA, WHITE]), 'pinehurst-2': (('pinehurst-2-02',), [PINE, TALL_PINE, TALL_PINE, ELM]),
         'bethpage-black': (('bethpage-black-04',), [OAK, ELM, SPRUCE, SPRUCE]), 'oakmont': (('oakmont-03',), [OAK, ELM, SPRUCE, SPRUCE]), 'sunningdale-old': (('sunningdale-old-10',), [ELM, PINE, LIVE_OAK]),
         'crans-sur-sierre': (('crans-sur-sierre-07',), [SPRUCE, ELM]), 'tpc-sawgrass': (('tpc-sawgrass-17',), [MOSS_OAK, PINE, PALM, PINK, MAGNOLIA]), 'kawana-fuji': (('kawana-fuji-11',), [ELM, CYPRESS, PALM, PALM, PALM])}

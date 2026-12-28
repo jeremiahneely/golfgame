@@ -43,7 +43,7 @@ where a survey is open to use, its measured ground. Everything between the holes
 - **Riviera's 10th fairway** was not on the map and is traced by eye from an aerial photograph.
 - **The small bunker in Riviera's 6th green** has its floor raised by 0.3 m, because the game deepens every bunker. It still plays hard, as it should: `HARD` in `test/every-course.ts` lets it.
 - **Wiregrass and scrub** in the sand of the 2nd and 9th: where each tuft stands is invented. So is the long grass on the cliffs.
-- **Winged Foot's back tee** on the 18th stands in a grove at home, which shut in the drive. The few real trees whose crowns hang over the tee or the first 110 m of the line are left out (`OPENED`).
+- **Winged Foot's back tee** on the 18th is played out of a grove. The trees stand where the lidar found them and are as tall; their bare trunks and high, thin crowns follow a photograph taken from the tee, and no crown crosses the line of play (`GROVES`).
 - **Kinds of tree** come from the height and width of each crown and from photographs. The game has no eucalyptus; Riviera's are drawn as oaks and cypresses.
 - **Tees:** the back ones are the staged ones. Members and Forward stand on the holes' real tee pads, but which pad is chosen here. So are the order of difficulty, the pins and the green speed.
 - **The clubhouse** (`src/courses/fantasy-parkland.ts`): Winged Foot's, on its mapped plan, with roofs as high as the lidar found them. Stone, windows, chimneys and the striped awning follow

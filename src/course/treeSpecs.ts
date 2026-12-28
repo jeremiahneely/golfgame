@@ -12,7 +12,9 @@ export interface TreeSpec { id: string; evergreen: boolean; height: number; trun
   /** File in public/assets that holds the model, `trees` unless it says otherwise. */
   set?: string;
   /** The species this one is a copy of, with its crown lifted onto a longer trunk. */
-  from?: string }
+  from?: string;
+  /** The share of the leaves a copy keeps, for a crown that shows sky. All of them when left out. */
+  leaves?: number }
 
 /** How far up its height the crown of a lifted tree starts. */
 export const LIFTED = 0.55;
@@ -66,4 +68,6 @@ const GROWN: readonly TreeSpec[] = [
 
 /** Every species, then the lifted copies that stand beside cart paths: the same crown, squeezed up clear of a cart. */
 export const TREE_SPECS: readonly TreeSpec[] = [...GROWN, ...GROWN.filter((s) => !s.shrub && s.canopyBottom < s.height * LIFTED)
-  .map((s) => ({ ...s, id: `${s.id}-up`, from: s.id, canopyBottom: s.height * LIFTED }))];
+  .map((s) => ({ ...s, id: `${s.id}-up`, from: s.id, canopyBottom: s.height * LIFTED })),
+  // Old hardwoods limbed up a third of their height, as groundsmen keep them round a tee. A course names these itself.
+  ...GROWN.filter((s) => /^hardwood-[ab]$/.test(s.id)).map((s) => ({ ...s, id: `${s.id}-limbed`, from: s.id, canopyBottom: s.height * 0.4, leaves: 0.55 }))];
