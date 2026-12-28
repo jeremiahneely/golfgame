@@ -62,7 +62,7 @@ export function makeRoom(t: Stood, path: Beside, near: ReturnType<typeof pathsNe
   if (hides) {
     const scrubby = s.shrub || /^(paloverde|mesquite)/.test(s.id) || (region === 'desert' && s.evergreen) || (region === 'dunes' && s.id === 'cypress-c');
     // A tree standing lower than the path needs its crown that much higher.
-    const up = TREE_SPECS.findIndex((o) => o.from === s.id), tall = (HEADROOM - foot) / LIFTED;
+    const up = TREE_SPECS.findIndex((o) => o.from === (s.from ?? s.id)), tall = (HEADROOM - foot) / LIFTED;
     if (!scrubby && up >= 0 && t.height * (s.evergreen ? 1 : GROWTH) >= tall) { t.variant = up; t.height = Math.max(t.height, tall); }
     else { t.brush = true; t.height = Math.min(t.height, BRUSH); }
     s = TREE_SPECS[t.variant]; scale = t.height / s.height;
