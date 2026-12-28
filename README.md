@@ -242,7 +242,7 @@ These numbers are tuned by feel and by how well fairways hold drives, not measur
 
 ## How a frame is drawn
 
-`src/render/post.ts` draws the scene in high dynamic range, adds soft shading where surfaces meet, glow and a film grade, then sharpens onto a full-resolution canvas. Only the scene behind it drops resolution when the frame rate falls. It also adds haze from distance and the lens blur on putting views. `src/render/graphics.ts` holds the graphics levels and picks one for the device; `src/game/graphicsMenu.ts` is its page in the settings, and `world.apply()` makes a change take effect without reloading. The ground shader uses 15 of the 16 textures phones guarantee, so pack new ones into existing textures.
+`src/render/post.ts` draws the scene in high dynamic range, adds soft shading where surfaces meet, glow and a film grade, then sharpens onto a full-resolution canvas. Only the scene behind it drops resolution when the frame rate falls. A computer without a powerful graphics chip also has a most number of scene pixels for each level, and the grass and reflections of a phone; Sharpness at Sharpest lifts the pixel limit. It also adds haze from distance and the lens blur on putting views. `src/render/graphics.ts` holds the graphics levels and picks one for the device; `src/game/graphicsMenu.ts` is its page in the settings, and `world.apply()` makes a change take effect without reloading. The ground shader uses 15 of the 16 textures phones guarantee, so pack new ones into existing textures.
 
 ### Playing under the lights
 

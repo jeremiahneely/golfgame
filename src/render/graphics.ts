@@ -23,6 +23,8 @@ export const PARTS: readonly Part[] = ['shadows', 'grass', 'trees', 'water', 'ef
 /** `canvas` and `pixelRatio` are screen pixels per point: the size of the final picture, and of the scene drawn for it. */
 export interface Settings {
   canvas: number; pixelRatio: number;
+  /** The most pixels the scene is drawn with, however large the window. See `drawRatio`. */
+  pixels: number;
   shadow: number; actor: number;
   grass: number; terrain: number;
   treeRange: number; card: number;
@@ -51,15 +53,33 @@ const PHONE: Record<Quality, Pick<Settings, 'shadow' | 'actor'>> = {
   low: { shadow: 1536, actor: 512 }, medium: { shadow: 2048, actor: 768 }, high: { shadow: 3072, actor: 1024 }, ultra: { shadow: 4096, actor: 1024 },
 };
 
+/**
+ * A laptop or an all-in-one has a large, dense screen and a graphics chip that shares a small cooler, or none, with the rest.
+ * The most pixels it is asked to fill at each level: a 13 inch MacBook window at two to a point holds nearly five million.
+ */
+const LAPTOP: Record<Quality, number> = { low: 1.6e6, medium: 2.2e6, high: 3e6, ultra: 4.2e6 };
+/** Chips that can fill such a screen. Safari names every Apple chip alike, so a Mac in Safari is never counted among them. */
+const STRONG = /RTX|GTX \d|Radeon (RX|Pro)|Apple M\d+ (Pro|Max|Ultra)/i;
+
 const touch = () => matchMedia('(pointer: coarse)').matches;
+
+let named: string | undefined;
+/** What the browser calls the graphics chip, or nothing. */
+function chipName(): string {
+  if (named !== undefined) return named;
+  const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info');
+  named = gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return named;
+}
 
 /** A first guess from what the browser tells about the device. */
 export function detect(): Quality {
   if (touch()) return Math.min(screen.width, screen.height) >= 700 ? 'high' : 'medium';
-  const gl = document.createElement('canvas').getContext('webgl2'), info = gl?.getExtension('WEBGL_debug_renderer_info');
-  const chip = gl ? String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) : '';
-  gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  if (/RTX|Radeon RX|Apple M\d/i.test(chip)) return 'ultra';
+  const chip = chipName();
+  if (/RTX|Radeon RX|Apple M\d+ (Pro|Max|Ultra)/i.test(chip)) return 'ultra';
+  // A plain M chip is as often in a MacBook Air, which has no fan, as anywhere.
+  if (/Apple M\d/i.test(chip)) return 'high';
   return /SwiftShader|llvmpipe|UHD|HD Graphics/i.test(chip) || (navigator.hardwareConcurrency ?? 4) < 8 ? 'medium' : 'high';
 }
 
@@ -71,9 +91,19 @@ export function resolve(g: Graphics, auto: Quality): Settings {
   const p = levels(g, auto), phone = touch(), low = g.preset === 'low' || (g.preset === 'auto' && auto === 'low');
   // Phones have three or more pixels to a point. Filling them all costs a lot and shows little.
   const ratio = { auto: low ? 1.35 : phone && p.effects === 'medium' ? 1.7 : 2, soft: 1.25, normal: low ? 1.5 : 2, sharp: phone ? 3 : 2 }[g.sharp];
-  const s: Settings = { canvas: Math.max(phone && low ? 1.5 : 2, ratio), pixelRatio: ratio, ...SHADOWS[p.shadows], ...GRASS[p.grass], ...TREES[p.trees], ...WATER[p.water], ...EFFECTS[p.effects], compact: phone };
+  const laptop = !phone && !STRONG.test(chipName());
+  // Asking for the sharpest picture lifts the limit.
+  const pixels = laptop && g.sharp !== 'sharp' ? LAPTOP[p.effects] : Infinity;
+  const s: Settings = { canvas: Math.max(phone && low ? 1.5 : 2, ratio), pixelRatio: ratio, pixels, ...SHADOWS[p.shadows], ...GRASS[p.grass], ...TREES[p.trees], ...WATER[p.water], ...EFFECTS[p.effects], compact: phone };
   // A phone browser closes a page that holds about a gigabyte, so the biggest pictures are smaller there, and its small screen hides it.
-  return phone ? { ...s, ...PHONE[p.shadows], card: Math.min(s.card, p.trees === 'low' ? 256 : 352), mirror: s.mirror * 0.66 | 0, grass: s.grass * 0.75 } : s;
+  if (phone) return { ...s, ...PHONE[p.shadows], card: Math.min(s.card, p.trees === 'low' ? 256 : 352), mirror: s.mirror * 0.66 | 0, grass: s.grass * 0.75 };
+  // A laptop draws the same grass and reflections as a phone at its level. Its shadows are drawn once and kept, so they stay.
+  return laptop ? { ...s, mirror: s.mirror * 0.66 | 0, grass: s.grass * 0.75 } : s;
+}
+
+/** Scene pixels to a point for a window of this size. Never less than one on account of the limit, which would blur an ordinary screen. */
+export function drawRatio(q: Pick<Settings, 'pixelRatio' | 'pixels'>, device: number, width: number, height: number): number {
+  return Math.min(device, q.pixelRatio, Math.max(1, Math.sqrt(q.pixels / Math.max(1, width * height))));
 }
 
 /** Marks what was saved since WebGPU became the default. */

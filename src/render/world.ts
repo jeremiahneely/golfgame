@@ -10,7 +10,7 @@ import { ActorShadows } from './actorShadow';
 import type { Assets } from './assets';
 import { SHADE } from './gallery';
 import { Grass } from './grass';
-import type { Settings } from './graphics';
+import { drawRatio, type Settings } from './graphics';
 import { neglected, groundUniforms, terrainMaterial, type GroundUniforms } from './ground';
 import { AimGuide, BallView, Flag, SlopeBeads, Tracer, teeMarkers } from './props';
 import { PracticeGround } from './practice';
@@ -249,7 +249,7 @@ export class WorldView implements View {
   stats(): ReturnType<View['stats']> { const i = this.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures }; }
   resize(width: number, height: number): void {
     this.renderer.setSize(width, height, false);
-    const k = Math.min(devicePixelRatio, this.settings.pixelRatio) * this.scale; this.post.resize(width * k, height * k);
+    const k = drawRatio(this.settings, devicePixelRatio, width, height) * this.scale; this.post.resize(width * k, height * k);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }
