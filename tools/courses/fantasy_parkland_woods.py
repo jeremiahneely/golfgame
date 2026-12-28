@@ -19,9 +19,9 @@ CLOUDS = {'merion-18': 'USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017', 'pine-vall
           'riviera-10': 'USGS_LPC_CA_LosAngeles_2016_LAS_2018', 'winged-foot-18': 'NY_FEMAR2_Central_B1_2018'}
 PHOTOS = Path('/tmp/work/z/hole-aerials/rasters')
 # Lists of species, and what each source course's own lists become here.
-OAK, ELM, PINE, TALL_PINE, SPRUCE, CYPRESS, LIVE_OAK, MOSS_OAK, PALM, MAGNOLIA, DOGWOOD, PINK, MAGENTA, WHITE, LIMBED, CORK_OAK = range(16)
+OAK, ELM, PINE, TALL_PINE, SPRUCE, CYPRESS, LIVE_OAK, MOSS_OAK, PALM, MAGNOLIA, DOGWOOD, PINK, MAGENTA, WHITE, LIMBED, CORK_OAK, LOW_CORK_OAK = range(17)
 SPECIES = [['hardwood-a', 'hardwood-b'], ['elm-a', 'elm-b', 'hardwood-b'], ['loblolly-a', 'loblolly-b'], ['loblolly-c'], ['pine-a', 'pine-b'], ['monterey-a', 'monterey-b', 'cypress-b'], ['live-oak'], ['live-oak-moss'],
-           ['palm-a', 'palm-b'], ['magnolia'], ['dogwood'], ['azalea-pink'], ['azalea-magenta'], ['azalea-white'], ['hardwood-a-limbed', 'hardwood-b-limbed'], ['live-oak-limbed']]
+           ['palm-a', 'palm-b'], ['magnolia'], ['dogwood'], ['azalea-pink'], ['azalea-magenta'], ['azalea-white'], ['hardwood-a-limbed', 'hardwood-b-limbed'], ['live-oak-limbed'], ['live-oak-low']]
 GAME = {'augusta': (('augusta-11', 'augusta-12', 'augusta-13'), [PINE, TALL_PINE, MAGNOLIA, OAK, LIVE_OAK, DOGWOOD, PINK, MAGENTA, WHITE]), 'pinehurst-2': (('pinehurst-2-02',), [PINE, TALL_PINE, TALL_PINE, ELM]),
         'bethpage-black': (('bethpage-black-04',), [OAK, ELM, SPRUCE, SPRUCE]), 'oakmont': (('oakmont-03',), [OAK, ELM, SPRUCE, SPRUCE]), 'sunningdale-old': (('sunningdale-old-10',), [ELM, PINE, LIVE_OAK]),
         'crans-sur-sierre': (('crans-sur-sierre-07',), [SPRUCE, ELM]), 'tpc-sawgrass': (('tpc-sawgrass-17',), [MOSS_OAK, PINE, PALM, PINK, MAGNOLIA]), 'kawana-fuji': (('kawana-fuji-11',), [ELM, CYPRESS, PALM, PALM, PALM])}
@@ -94,11 +94,15 @@ def aerial(key, x, y):
         c, r = ~d.transform * Transformer.from_crs(t['aerial_source_projected_epsg'], d.crs, always_xy=True).transform(p[..., 0], p[..., 1]); return np.stack([nd.map_coordinates(b.astype(np.float32), [r - .5, c - .5], order=1, cval=255) for b in d.read([1, 2, 3])], -1)
 
 
+SHADE = (-4, -.7)  # Valderrama's, measured on the property
+
+
 def canopy(key, area, cell=.5):
-    """How far inside the tree cover of the photograph a spot is, in metres, 0 in the open. Crowns are dark and grey; mown grass in the shade is as dark, but green, and a single dark pixel means nothing."""
+    """How far inside the tree cover of the photograph a spot is, in metres, 0 in the open. Crowns are dark and grey; mown grass in the shade is as dark, but green, and a single dark pixel means nothing. `SHADE` is how far, east and north, the shadows in the photograph fall."""
     x0, y0, x1, y1 = area.bounds; xx, yy = np.meshgrid(np.arange(x0, x1, cell), np.arange(y0, y1, cell)); c = aerial(key, xx, yy); light = c.sum(-1); soft = lambda a: nd.gaussian_filter(a, 1 / cell)
     cover = (soft(light) < 215) & (soft((2 * c[..., 1] - c[..., 0] - c[..., 2]) / np.maximum(light, 1)) < .13)
     cover &= ~shapely.contains_xy(shapely.union_all([q.buffer(3) for f, q in land.features(HOLE[key]) if f['kind'] == 'water']), xx, yy)  # a pond is dark too
+    cover &= nd.shift(cover, (-SHADE[1] / cell, -SHADE[0] / cell), order=0, mode='nearest')  # the dark band beside a wood is its shadow: only a crown has more dark beyond it on that side
     deep = nd.distance_transform_edt(nd.binary_opening(cover, iterations=2)) * cell
     return lambda x, y: nd.map_coordinates(deep, [(y - y0) / cell, (x - x0) / cell], order=1, mode='constant')
 
@@ -129,8 +133,9 @@ def of_hole(key, area):
         dark = lambda x, y: (lambda c: (c.sum(-1) < 235) & (c[..., 1] >= c[..., 0] - 4) & (c[..., 2] < c[..., 1] + 22))(aerial(key, x, y))
         p = scattered(area, 3.9, rng, dark); return [(x, y, h, .17 * h + .35, SPRUCE) for (x, y), h in zip(p, 9 + 15 * rng.beta(3, 2, len(p)))]
     if key == 'valderrama-18':
-        inside = canopy(key, area); p = scattered(area, 6.4, rng, lambda x, y: inside(x, y) > 2.2)
-        return [(x, y, h, min(.46 * h, max(2.4, e + .8)), CORK_OAK) for (x, y), h, e in zip(p, 9 + 5 * rng.random(len(p)), inside(p[:, 0], p[:, 1]))]
+        inside = canopy(key, area); p = scattered(area, 6.4, rng, lambda x, y: inside(x, y) > 3.3)
+        # The game draws no live oak narrower than .46 of its height, so one near the edge of its wood is a lower tree.
+        wide = np.minimum(.46 * (9 + 5 * rng.random(len(p))), inside(p[:, 0], p[:, 1]) + .8); return [(x, y, r / .46, r, CORK_OAK) for (x, y), r in zip(p, wide)]
     if key == 'royal-melbourne-06':
         mown = shapely.union_all([q for f, q in land.features(HOLE[key]) if f['kind'] in ('fairway', 'green', 'tee', 'bunker')]).buffer(13)
         p = scattered(area.difference(mown), 8.5, rng, lambda x, y: land.noise(x, y, 31, 4) > -.05); return [(x, y, h, .4 * h, CYPRESS if u < .45 else LIVE_OAK) for (x, y), h, u in zip(p, 4 + 9 * rng.random(len(p)) ** 1.6, rng.random(len(p)))]
