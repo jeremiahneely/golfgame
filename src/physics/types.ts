@@ -64,6 +64,8 @@ export interface Conditions {
   wet?: number; snow?: number;
   /** True where the course is in poor condition: patchy, lumpy greens and turf that throws a ball about. */
   poor?: boolean;
+  /** The Open championships grow dense, grabby rough and native grass. */
+  deepRough?: boolean;
 }
 
 export const G = 9.81;
