@@ -126,3 +126,20 @@ describe('career tournament integration', () => {
     expect(loadCareer()?.history[0]).toMatchObject({ status: 'cut', earnings: 0, points: 0 });
   });
 });
+
+describe('expanded championship rotation', () => {
+  it('visits each requested host without making unrequested U.S. Open additions or repeating a course in a season', () => {
+    const byMajor = new Map<string, Set<string>>();
+    for (let season = 1; season <= 40; season++) {
+      const s = careerSchedule('full', 'professional', 'southwest', season);
+      expect(s).toHaveLength(24); expect(new Set(s.map(e => e.course)).size).toBe(24);
+      for (const e of s) if (e.major) {
+        if (!byMajor.has(e.major)) byMajor.set(e.major, new Set());
+        byMajor.get(e.major)!.add(e.course);
+      }
+    }
+    expect([...byMajor.get('pga')!].sort()).toEqual(['oakmont', 'southern-hills', 'tpc-sawgrass', 'tpc-scottsdale']);
+    expect([...byMajor.get('us-open')!].sort()).toEqual(['bethpage-black', 'oakmont', 'pebble-beach', 'pinehurst-2', 'shinnecock']);
+    expect([...byMajor.get('open')!].sort()).toEqual(['royal-county-down', 'royal-portrush', 'st-andrews', 'sunningdale-old']);
+  });
+});
