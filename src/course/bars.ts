@@ -55,6 +55,11 @@ const HOUSES: Record<string, House> = {
   'westman-islands': { currency: 'kr ', decor: { wall: '#e2dfd7', panel: '#6c685e', wood: '#6f6659', floor: '#a69c8b', seat: '#23465c', awning: '#23465c', beams: false }, bars: [
     { kind: 'room', name: 'Golfskálinn', at: [704, 769], toward: [724, 787], menu: { soup: 1800, burger: 2650, club: 2200, crisps: 450, water: 350, coffee: 500, beer: 1200, wine: 1550 } },
   ] },
+  // The clubhouse is Winged Foot's and the hut Sunningdale's, but what they serve here is made up.
+  'fantasy-parkland': { currency: '$', decor: { wall: '#e9e1cc', panel: '#5a3b26', wood: '#3f281a', floor: '#6b472e', seat: '#23422f', awning: '#26352d', beams: true }, bars: [
+    { kind: 'room', name: 'The Grill Room', at: [-53, -177], toward: [-24, -177], menu: { club: 17, burger: 18, soup: 9, hotdog: 8, crisps: 3, water: 3, tea: 4, coffee: 4, beer: 8, wine: 13, whisky: 15, transfusion: 14 } },
+    { kind: 'window', name: 'The halfway hut', at: [-628.8, -414.1], toward: [-628.5, -381], menu: { ...TURN, soup: 6, tea: 3, transfusion: 12 } },
+  ] },
   'kawana-fuji': { currency: '¥', decor: { wall: '#efe7d7', panel: '#8b7357', wood: '#594532', floor: '#645442', seat: '#274b4b', awning: '#31524b', beams: false }, bars: [{ kind: 'room', name: 'Kawana Clubhouse', at: [689, 1594], toward: [730, 1530], menu: { club: 1800, soup: 800, crisps: 350, water: 300, sports: 400, tea: 550, coffee: 650, beer: 850 } }] },
   'sunningdale-old': { currency: '£', decor: { ...SCOTLAND, seat: '#33432d', awning: '#33432d' }, bars: [
     { kind: 'room', name: 'Sunningdale clubhouse', at: [330.2, -413.58], toward: [323.7, -363.3], menu: { club: 14, soup: 6, crisps: 2, water: 2, tea: 3, coffee: 4, ale: 6, wine: 8 } },

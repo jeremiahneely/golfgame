@@ -33,6 +33,9 @@ export const CARDS: Record<string, Card> = {
   'cape-kidnappers': { pars: '453543434434345544', index: [8, 18, 16, 10, 6, 4, 2, 14, 12, 9, 7, 13, 17, 11, 1, 15, 3, 5], tees: ['Blue', 'White', 'Green', 'Red', 'Yellow'], within: 0 },
   'crans-sur-sierre': { pars: '443444435434355344', tees: ['Black', 'White', 'Yellow', 'Blue', 'Red'], within: 0.18, long: [530, 446, 178, 497, 364, 324, 347, 166, 633, 418, 200, 417, 195, 552, 566, 198, 397, 402] },
   dam9: { par: 36, tees: ['Back', 'Middle', 'Front'], within: 0.18, long: [388, 388, 548, 175, 381, 183, 420, 402, 513] },
+  // Eighteen holes from eighteen cards: the lengths are those the clubs or championships print. The indexes and the tees' names are made up.
+  'fantasy-parkland': { pars: '443544345543544344', index: [11, 7, 15, 5, 9, 1, 17, 13, 3, 8, 2, 18, 6, 12, 14, 16, 10, 4], tees: ['Championship', 'Members', 'Forward'], within: 26, // the 15th's back tee is 25 yards short of the card at Crans, the 10th's 21 short of Kawana's
+    long: [428, 507, 192, 517, 462, 521, 199, 315, 636, 619, 520, 155, 545, 467, 347, 137, 454, 460] },
   'kawana-fuji': { pars: '445534434354445344', index: [9, 15, 3, 1, 13, 7, 5, 11, 17, 16, 4, 10, 8, 14, 2, 12, 6, 18], tees: ['Black', 'Blue', 'White', 'Brown'], within: 0.12,
     long: [415, 411, 450, 482, 181, 434, 393, 150, 367, 143, 619, 404, 395, 416, 480, 185, 410, 366] },
   lafortune: { par: 72, within: 0 },

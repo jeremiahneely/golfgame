@@ -108,6 +108,8 @@ Traps that cost earlier courses hours:
 - Grandstands from a tournament are often mapped as buildings (`strict=True`).
 - Where a survey ends at the course's edge, do not carry its last heights outward: a hill beside the course turns flat, and houses mapped on it stand as towers. Pass over into Terrain Tiles, as `royal_portrush_survey.py` does.
 - Pieces of one pond must overlap (`level_ponds`), and a course holds at most 127.
+- `look.shore` and tall grass share a slot in the ground's shader: a course gets one or the other. With both a sea and tall grass, leave `shore` out and draw the cliffs as a mesh of their own.
+- Feature numbers such as `tees:71` belong to one course. When a course borrows holes from several, always check the course as well.
 - Leave steep greens alone unless you know that the survey is wrong.
 - Tile services often have different deepest zoom levels for elevation and for photographs. An empty result usually means one level too deep.
 - A list of `[x, z]` points cannot say that an outline has a hole in it. A ring of rock round an island fills the whole island: cut such shapes into pieces first (`whole` in `tools/courses/fantasy_links_survey.py`).

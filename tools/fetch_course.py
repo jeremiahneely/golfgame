@@ -458,6 +458,7 @@ if 'sea' in COURSE:
     kinds[spread([p for r in cover_ if r['class'] in ('wood', 'forest') for p in rings(r)])] = 2; kinds[spread([p for r in cover_ if r['class'] == 'beach' for p in rings(r)])] = 1
     i, j = ((hz - CZ) / 10 + 300).astype(int), ((hx - CX) / 10 + 300).astype(int); known_ = (i >= 0) & (i < 600) & (j >= 0) & (j < 600)
     spot = np.full(hx.shape, 3); spot[known_] = kinds[i[known_], j[known_]]; spot[(far < COURSE['sea'] + 1.6) & (spot != 1) & (rad[:, None] < 5000)] = 1
+    if hasattr(config, 'lie_of'): spot = config.lie_of(he, hn, far, spot)  # land that no map knows
     lie = ''.join(map(str, spot.ravel())); far = np.where(far < COURSE['sea'] + .15, COURSE['sea'] - 4, far)
 far -= base + rad[:, None] ** 2 / (2 * 6371000 * 1.16)  # curvature less refraction
 

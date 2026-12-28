@@ -25,7 +25,7 @@ const WORLD: Record<string, Record<string, readonly Named[]>> = {
   },
   'Asia Pacific': { Japan: [['Izu', 34.95, 139.14]], 'New Zealand': [['Hawke’s Bay', -39.65, 177.04]] },
   // Courses that are nowhere: real holes joined on invented land, set where the maps have only sea.
-  'The Realm': { 'North Atlantic': [['Greatest Hits: Links', 54, -28]] },
+  'The Realm': { 'North Atlantic': [['Greatest Hits: Links', 54, -28], ['Greatest Hits: Parkland', 36.6, -38]] },
 };
 const REACH = 60;
 
