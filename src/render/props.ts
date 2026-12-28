@@ -285,7 +285,8 @@ function strip(n: number): BufferGeometry {
   return g;
 }
 
-const MOST = 900;
+/** Room for a bead on every square metre of the biggest green, a St Andrews double green of 3,500. */
+const MOST = 3600;
 /** Beads that run downhill across the green, quicker where it is steeper. */
 export class SlopeBeads {
   readonly mesh: InstancedMesh;
@@ -295,6 +296,7 @@ export class SlopeBeads {
   constructor(private readonly course: Course) {
     const dot = new CircleGeometry(0.028, 10); dot.rotateX(-Math.PI / 2);
     this.mesh = new InstancedMesh(dot, new MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false }), MOST);
+    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.layers.set(1);
     this.place();
   }
@@ -302,12 +304,22 @@ export class SlopeBeads {
   place(): void {
     const course = this.course, c = course.greenCentre, g = { x: 0, y: 0, z: 0 }; this.seeds = [];
     // A mini golf carpet is small, so its beads sit closer together.
-    const lane = course.pin.bare ? course.mini!.lane(course.pin.x, course.pin.z) : null, reach = lane ? 7 : 20; this.travel = lane ? 0.35 : 1; const step = lane ? 0.35 : 1;
-    for (let x = c.x - reach; x <= c.x + reach; x += step) for (let z = c.z - reach; z <= c.z + reach; z += step) {
-      if (this.seeds.length >= MOST || (lane ? lane.inside(x, z) < 0.08 : course.fields.green.bilinear(x, z) < 0.3)) continue;
+    const lane = course.pin.bare ? course.mini!.lane(course.pin.x, course.pin.z) : null, step = lane ? 0.35 : 1; this.travel = lane ? 0.35 : 1;
+    const on = (x: number, z: number) => (lane ? lane.inside(x, z) >= 0.08 : course.fields.green.bilinear(x, z) >= 0.3);
+    // Spreads out from the middle of the green and from its flag, so the whole of it is covered whatever its shape, and none of it is spent on a green nearby.
+    const found = new Set<string>(), todo: [number, number][] = [];
+    const add = (i: number, j: number) => {
+      const x = c.x + i * step, z = c.z + j * step, k = `${i},${j}`;
+      if (todo.length >= MOST || found.has(k) || !on(x, z)) return;
+      found.add(k); todo.push([i, j]);
+    };
+    add(0, 0); add(Math.round((course.pin.x - c.x) / step), Math.round((course.pin.z - c.z) / step));
+    for (let n = 0; n < todo.length; n++) { const [i, j] = todo[n]; add(i + 1, j); add(i - 1, j); add(i, j + 1); add(i, j - 1); }
+    for (const [i, j] of todo) {
+      const x = c.x + i * step, z = c.z + j * step;
       course.gradient(x, z, g);
       const s = Math.hypot(g.x, g.z);
-      this.seeds.push({ x, z, gx: -g.x / (s + 1e-6), gz: -g.z / (s + 1e-6), s, phase: ((x * 7 + z * 13) % 10) / 10 });
+      this.seeds.push({ x, z, gx: -g.x / (s + 1e-6), gz: -g.z / (s + 1e-6), s, phase: (((x * 7 + z * 13) % 10 + 10) % 10) / 10 });
     }
     const col = new Color(); this.mesh.count = this.seeds.length;
     this.seeds.forEach((s, i) => this.mesh.setColorAt(i, col.setHSL(0.58 - 0.58 * Math.min(1, s.s / 0.06), 0.85, 0.62)));
