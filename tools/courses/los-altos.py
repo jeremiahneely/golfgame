@@ -5,6 +5,7 @@ the holes were put in order so that each one matches the card's length and the n
 No published hole map was reached, so the order is worked out, not confirmed.
 """
 import importlib.util
+import json
 from pathlib import Path
 
 _s = importlib.util.spec_from_file_location('los_altos_common', Path(__file__).with_name('los_altos_common.py'))
@@ -55,11 +56,25 @@ for (par, index, *card), (pad, corners, green) in zip(CARD, ROUTE):
     tees.append(strip((ends[0][0] - u[0] * 4, ends[0][1] - u[1] * 4), (ends[-1][0] + u[0] * 4, ends[-1][1] + u[1] * 4), 9))
     HOLES.append(dict(par=par, index=index, card=tuple(card), green=green, tees=tuple(spots), line=corners, exact=True))
 
+# Hole 8's original straight synthetic fairway ran across the left cart path.
+# The terrain painter masks paths under fairway, which broke the visible path.
+# Use the USDA NAIP traced fairway and pavement, including the short connecting spur.
+# The other sections of this one long mapped cart-path loop are kept unchanged.
+H8 = json.loads(Path(__file__).with_name('los-altos-hole8-path.json').read_text())
+COURSE['drop'] = dict(path=[tuple(H8['drop'])])
+COURSE['paths'] = H8['paths']
+# Sparse rectangles previously rounded outward into the path. Keep straight edges densely sampled.
+tees[8] = H8['tee']
+COURSE['credits'] = L.FRAME['credits'] + ' Hole 8 cart path and fairway traced from USDA NAIP aerial imagery.'
+
 # The map draws the fairways of the other holes; these follow the mown strips in the photograph.
-extra = list(L.PRACTICE_ADD['fairway'])
+extra = [H8['range_fairway']]
 for number in (3, 6, 8, 10, 11, 12, 17, 18):
+    if number == 8:
+        extra.append(H8['fairway'])
+        continue
     h = HOLES[number - 1]; pad = h['tees'][1]; run = [*h['line'], h['green']]
     k = min(.6, 100 / ((run[0][0] - pad[0]) ** 2 + (run[0][1] - pad[1]) ** 2) ** .5)
-    extra.append(L.mown([(pad[0] + (run[0][0] - pad[0]) * k, pad[1] + (run[0][1] - pad[1]) * k), *run], {8: 13, 18: 13}.get(number, 15)))
+    extra.append(L.mown([(pad[0] + (run[0][0] - pad[0]) * k, pad[1] + (run[0][1] - pad[1]) * k), *run], {18: 13}.get(number, 15)))
 
 COURSE['add'] = dict(tee=tees, green=L.PRACTICE_ADD['green'], fairway=extra)
