@@ -42,3 +42,20 @@ it('Canyon Springs #11 keeps the championship tee camera clear of the oak behind
   expect(tree!.canopyBottom).toBeGreaterThan(3);
   expect(straight(course, 100, [-5, -3, 0, 3, 5], [11])).toEqual([]);
 });
+
+it('Canyon Springs hole 15 levels the Black/Blue tee and keeps the camera and drive clear', () => {
+  const course = loadCourse('canyon-springs');
+  course.play(15);
+  const [black, blue] = course.hole.tees;
+  for (const tee of [black, blue]) {
+    const slope = { x: 0, y: 0, z: 0 };
+    course.gradient(tee.x, tee.z, slope);
+    expect(Math.hypot(slope.x, slope.z)).toBeLessThan(0.015);
+  }
+  const a = course.hole.heading(black);
+  const eye = { x: black.x - Math.sin(a) * 3, z: black.z + Math.cos(a) * 3 };
+  const tree = course.treesNear(eye.x, eye.z).find(oak => Math.hypot(oak.x + 585, oak.z + 586.5) < 0.2);
+  expect(tree).toBeDefined();
+  expect(tree!.canopyBottom).toBeGreaterThan(3);
+  expect(straight(course, 100, [-5, -3, 0, 3, 5], [15])).toEqual([]);
+});
