@@ -192,12 +192,25 @@ PROPERTY = max(pieces(shapely.Polygon(_hull.exterior).intersection(shapely.box(E
 # Winged Foot's back tee is played out of a grove. A photograph from the tee shows what stands there: tall bare trunks, crowns that begin high up, and a lane of sky between them.
 GROVES = {17: (-24, 130, 34)}  # hole, from 0: metres from behind the back tee to ahead of it, and to each side
 
+# A picture from Valderrama's tees shows its cork oaks with short trunks on the left of the tee shot and with leaves down to the ground on the right.
+# Past the start of the fairway they are pruned high. The lone oak left of the back tee
+# is in that picture and in the aerial photograph; it stands 10 m further on here, because the game's cart path runs where it is in life.
+SKIRTED = (-24, 165, 50)  # metres from behind the back tee to ahead of it, and to each side
+LONE_OAK = (23, 12.5, 11, 5)  # metres ahead of the back tee and to its left, height, crown radius
+
+
+def valderrama():
+    """The back tee, the way from there to the bend and the way to the left of that."""
+    t, to = (np.array(p) * (1, -1) for p in (HOLES[16]['tees'][0], HOLES[16]['line'][0])); f = (to - t) / np.linalg.norm(to - t); return t, f, np.array((-f[1], f[0]))
+
 
 def groomed(tree):
-    """The same tree in the same place, on a longer trunk and with its crown held back from the line of play, if it stands in one of GROVES."""
+    """The same tree in the same place, on a longer trunk and with its crown held back from the line of play, if it stands in one of GROVES; and Valderrama's oaks with the branches that SKIRTED gives them."""
     for i, (first, last, side) in GROVES.items():
         t, to = (np.array(p) * (1, -1) for p in (HOLES[i]['tees'][0], HOLES[i]['line'][0])); f = (to - t) / np.linalg.norm(to - t); d = np.array(tree[:2]) - t; on, off = d @ f, abs(d @ (-f[1], f[0]))
         if first < on < last and off < side and tree[4] in (woods.OAK, woods.ELM): return (*tree[:3], min(tree[3], max(3.2, off - 2.5)), woods.LIMBED)
+    t, f, left = valderrama(); d = np.array(tree[:2]) - t
+    if tree[4] == woods.CORK_OAK and SKIRTED[0] < d @ f < SKIRTED[1] and abs(d @ left) < SKIRTED[2]: return (*tree[:4], woods.LOW_CORK_OAK if d @ left > 0 else woods.LIVE_OAK)
     return tree
 
 
@@ -208,7 +221,7 @@ def planting():
         near = shapely.distance(corridor[k], p); away = np.min([shapely.distance(c, p) for c in others], 0); out += [t for t, a, b in zip(q, near, away) if a <= b and (b > 0)]
     # Each Amen Corner tree was found once for every hole that it stands beside.
     seen = {}; [seen.setdefault((round(t[0], 1), round(t[1], 1)), t) for t in out]; out = list(seen.values())
-    out = [groomed(t) for t in out]
+    t, f, left = valderrama(); out.append((*(t + LONE_OAK[0] * f + LONE_OAK[1] * left), *LONE_OAK[2:], woods.CORK_OAK)); out = [groomed(t) for t in out]
     settled = shapely.union_all([c.buffer(31) for c in corridor.values()]); wild = shapely.box(EXTENT[0] + 5, -EXTENT[3] + 5, EXTENT[1] - 5, -EXTENT[2] - 5).intersection(ISLE.buffer(-9)).difference(shapely.union_all([settled, land.practice_ground().buffer(5)]))
     shore = ISLE.exterior; ocean = shapely.union_all([corridor[k].buffer(135) for k in ('royal-melbourne-06', 'pinehurst-2-02', 'kawana-fuji-11')]); shapely.prepare(ocean); g = land.ground()
     coast = lambda x, y: shapely.distance(shore, shapely.points(x, y))

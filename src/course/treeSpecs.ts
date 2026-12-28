@@ -71,5 +71,6 @@ export const TREE_SPECS: readonly TreeSpec[] = [...GROWN, ...GROWN.filter((s) =>
   .map((s) => ({ ...s, id: `${s.id}-up`, from: s.id, canopyBottom: s.height * LIFTED })),
   // Old hardwoods limbed up a third of their height, as groundsmen keep them round a tee. A course names these itself.
   ...GROWN.filter((s) => /^hardwood-[ab]$/.test(s.id)).map((s) => ({ ...s, id: `${s.id}-limbed`, from: s.id, canopyBottom: s.height * 0.4, leaves: 0.55 })),
-  // Cork oaks, pruned so that a golfer sees and swings beneath them.
-  ...GROWN.filter((s) => s.id === 'live-oak').map((s) => ({ ...s, id: `${s.id}-limbed`, from: s.id, canopyBottom: s.height * 0.36 }))];
+  // Cork oaks, pruned so that a golfer sees and swings beneath them, and ones with a short trunk.
+  ...GROWN.filter((s) => s.id === 'live-oak').map((s) => ({ ...s, id: `${s.id}-limbed`, from: s.id, canopyBottom: s.height * 0.36 })),
+  ...GROWN.filter((s) => s.id === 'live-oak').map((s) => ({ ...s, id: `${s.id}-low`, from: s.id, canopyBottom: s.height * 0.2 }))];
