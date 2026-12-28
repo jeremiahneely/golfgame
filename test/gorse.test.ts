@@ -18,3 +18,24 @@ describe('gorse', () => {
     }
   });
 });
+
+describe('gorse of the Scottish links', () => {
+  const course = loadCourse('st-andrews'), gorse = new Gorse(course, new Texture()), meshes = gorse.group.children as InstancedMesh[], [x, z] = course.data.shrubs![0];
+  it('stands green and in flower, each kind in three shapes', () => {
+    expect(meshes).toHaveLength(6); gorse.update({ x, z }, 100);
+    const green = meshes.slice(0, 3).reduce((n, m) => n + m.count, 0), gold = meshes.slice(3).reduce((n, m) => n + m.count, 0);
+    expect(green).toBeGreaterThan(50); expect(gold).toBeGreaterThan(50);
+  });
+  it('takes every face from one square of the picture, three across and two down', () => {
+    for (const m of meshes) {
+      const uv = m.geometry.attributes.uv, index = m.geometry.index!;
+      for (let i = 0; i < index.count; i += 3) {
+        const at = [0, 1, 2].map((k) => index.getX(i + k)), mean = (f: (j: number) => number) => at.reduce((s, j) => s + f(j), 0) / 3, across = Math.floor(mean((j) => uv.getX(j)) * 3), down = Math.floor(mean((j) => uv.getY(j)) * 2);
+        for (const j of at) { expect(uv.getX(j) * 3).toBeGreaterThan(across); expect(uv.getX(j) * 3).toBeLessThan(across + 1); expect(uv.getY(j) * 2).toBeGreaterThan(down); expect(uv.getY(j) * 2).toBeLessThan(down + 1); }
+      }
+    }
+  });
+  it('grows only where it is let', () => {
+    const none = new Gorse(course, new Texture(), 50, () => false); expect(none.group.children).toHaveLength(0);
+  });
+});
