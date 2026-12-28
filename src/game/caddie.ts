@@ -1,7 +1,7 @@
 import type { Course } from '../course/course';
 import { BallSim, stimpDeceleration, type BallMode } from '../physics/ball';
 import {
-  CLUBS, PERFECT, PUTTER, SHOT_TYPES, deliver, launchConditions, puttLaunch, puttSpeed, randomExecution, runToRest, typeBy,
+  CLUBS, PERFECT, PUTTER, SHOT_TYPES, deliver, isPutt, launchConditions, puttLaunch, puttScatter, PUTTER_COMFORT, puttSpeed, randomExecution, runToRest, typeBy,
   type Club, type Execution, type Lie, type Setup, type ShotPlan, type ShotType,
 } from '../physics/shot';
 import { SCRATCH, type Player } from '../physics/player';
@@ -89,7 +89,9 @@ export class Caddie {
     return out;
   }
   /** What a good caddie would say about the setup, when something about it matters. */
-  advice(d: Decision, lie: Lie): string {
+  advice(d: Decision, lie: Lie, length = 0): string {
+    if (d.type.id === 'roll') return 'Swing past the amber line and the ball hops, and gets away from you.';
+    if (d.club === PUTTER && lie.surface === 'green' && length > PUTTER_COMFORT) return 'A long way for the putter. A wood covers it with an easier stroke.';
     const setup = d.setup ?? d.type.setup; if (!setup) return '';
     const { sit } = deliver(d.club, lie, setup), gravel = lie.surface === 'waste' && d.type.id === 'splash', sand = lie.surface === 'sand' || gravel;
     if (sand && (lie.quality === 'plugged' || lie.quality === 'buried')) return sit > 0.5 ? 'The ball sits down. An open face will skid into it: square the face and play it further back.' : 'Digging it out. It will come out low and run.';
@@ -117,10 +119,10 @@ export class Caddie {
   }
 
   strike(sim: BallSim, d: Decision, from: Spot, lie: Lie, ex: Execution): void {
-    if (d.club === PUTTER) {
+    if (isPutt(d)) {
       const speed = puttSpeed(d.pace, stimpDeceleration(this.cond.stimp)) * (1 + ex.power) * ex.strike;
-      const { vel, spin } = puttLaunch(speed, d.aim + ex.face * 0.85 + ex.path * 0.15);
-      sim.launch(vel, spin, true);
+      const { vel, spin } = puttLaunch(speed, d.aim + ex.face * 0.85 + ex.path * 0.15, ex.hop);
+      sim.launch(vel, spin, !ex.hop);
     } else {
       const { vel, spin } = launchConditions(this.plan(d, from, lie), ex);
       sim.launch(vel, spin, false);
@@ -134,8 +136,9 @@ export class Caddie {
   }
 
   naturalError(d: Decision, from: Spot, lie: Lie, random: () => number, scale: number): Execution {
-    if (d.club === PUTTER) {
-      return { power: gaussian(random) * 0.022 * scale * this.who.putt, face: gaussian(random) * 0.42 * scale * this.who.putt, path: 0, strike: 1 };
+    if (isPutt(d)) {
+      const pin = this.course.pin, k = scale * this.who.putt * puttScatter(d.club, Math.hypot(pin.x - from.x, pin.z - from.z));
+      return { power: gaussian(random) * 0.022 * k, face: gaussian(random) * 0.42 * k, path: 0, strike: 1 };
     }
     const e = randomExecution(this.plan(d, from, lie), random);
     return { power: e.power * scale, face: e.face * scale, path: e.path * scale, strike: 1 - (1 - e.strike) * scale };
@@ -153,7 +156,7 @@ export class Caddie {
 
   headingTo(from: Spot, to: Spot): number { return (Math.atan2(to.x - from.x, from.z - to.z) * 180) / Math.PI; }
 
-  allowedTypes(club: Club, lie: Lie): ShotType[] { return lie.surface === 'green' && club !== PUTTER ? [] : SHOT_TYPES.filter((t) => t.allowed(club, lie.surface)); }
+  allowedTypes(club: Club, lie: Lie): ShotType[] { return SHOT_TYPES.filter((t) => (lie.surface !== 'green' || t.id === 'roll') && t.allowed(club, lie.surface)); }
 
   /** The longest club worth trying from a lie. */
   private longest(lie: Lie): Club {

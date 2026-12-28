@@ -97,7 +97,7 @@ export class Strokes {
   constructor(private readonly rig: Rig) {}
 
   setup(spec: ClubSpec): Setup {
-    const putt = spec.kind === 'putter', lie = spec.lie * RAD, shaft = new Vector3(0, -Math.sin(lie), Math.cos(lie)), club = clubTurn(shaft, X), face = faceOffset(spec).applyQuaternion(club);
+    const putt = spec.kind === 'putter' || !!spec.putting, lie = spec.lie * RAD, shaft = new Vector3(0, -Math.sin(lie), Math.cos(lie)), club = clubTurn(shaft, X), face = faceOffset(spec).applyQuaternion(club);
     const butt = new Vector3(0, 0.018 - face.y, 0.27);
     const s: Setup = { spec, putt, ball: new Vector3(butt.x + face.x + 0.02, 0, butt.z + face.z), butt, shaft, bend: putt ? 43 * RAD : 0, stance: putt ? 0.15 : spec.kind === 'wedge' ? 0.17 : spec.kind === 'driver' ? 0.25 : 0.205, crouch: putt ? 0.05 : 0.02, club, aims: new Map(), paces: new Map() };
     if (!putt) {

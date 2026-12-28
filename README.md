@@ -221,6 +221,10 @@ The panel is `Hud.setup` with the stance picture in `src/game/stancePicture.ts`,
 
 `src/actors/finesse.ts` moves the golfer for these four shots; full swings stay in `strokes.ts`. The putting grip, `PUTT_GRIP` in `grip.ts`, was solved offline against the putter's flat-fronted grip.
 
+## Putting with a wood
+
+On the green the driver, 3 wood and 5 wood can be picked instead of the putter, and are swung as a putt: held down the shaft, with the same pace slider and meter (`isPutt` in `src/physics/shot.ts`, the `roll` shot type). The meter gains an amber line a little past the mark, closer for more loft (`hopRoom`). A stroke past it sends the ball hopping off the face, with its line and pace thrown off. On a putt longer than 18 metres (60 feet) a putter stroke is being forced and scatters more, up to about twice as much (`puttScatter`), while a wood stays at a quarter more than a short putt. These numbers are chosen for play, not measured.
+
 ## How the ground takes a ball
 
 `SURFACES` in `src/physics/ball.ts` says how each kind of ground bounces, grabs and slows a ball.

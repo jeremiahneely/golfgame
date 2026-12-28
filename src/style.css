@@ -49,7 +49,7 @@ button.go { background: var(--go); color: var(--go-ink); }
 .clubrow span { color: var(--dim); font-size: 14px; }
 .clubrow { position: relative; }
 .clubrow .clubpick { width: 100%; height: auto; min-height: 48px; padding: 4px 8px; font-size: inherit; font-weight: inherit; background: none; }
-.clubrow .clubpick:not(.only):not(.minigolf *) b::after { content: ''; display: inline-block; margin-left: 8px; vertical-align: middle; border: 6px solid transparent; border-top-color: currentColor; border-bottom: 0; }
+.clubrow .clubpick:not(.minigolf *) b::after { content: ''; display: inline-block; margin-left: 8px; vertical-align: middle; border: 6px solid transparent; border-top-color: currentColor; border-bottom: 0; }
 .clubrow .clubpick:disabled { opacity: 1; cursor: default; }
 .clubmenu { position: fixed; z-index: 3; width: min(280px, calc(100% - 16px)); overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; padding: 4px; background: rgba(13, 21, 18, .96); border: 1px solid var(--line); border-radius: 8px; pointer-events: auto; }
 .clubmenu button { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; font-size: 16px; text-align: left; background: none; }

@@ -43,7 +43,7 @@ const pace = (p: Player, c: Club): number => p.speed * (wood(c) ? p.long : 1) * 
 /** The extra scatter from where the ball lies, as this golfer feels it. */
 const lieSpread = (p: Player, lie: Lie): number => 1 + (lie.spread - 1) * (lie.surface === 'sand' ? p.sand : p.escape);
 
-export type ShotTypeId = 'full' | 'knockdown' | 'chip' | 'pitch' | 'flop' | 'splash';
+export type ShotTypeId = 'full' | 'roll' | 'knockdown' | 'chip' | 'pitch' | 'flop' | 'splash';
 /** How the golfer sets up to a short shot. */
 export interface Setup {
   /** Degrees the face is laid open, or shut when negative. */
@@ -79,12 +79,25 @@ export const SHOT_TYPES: readonly ShotType[] = [
     id: 'knockdown', name: 'Knockdown', hint: 'Lower, less wind, more run', speed: 0.93, spin: 0.78, risk: 0.85,
     launch: (c) => c.launch * 0.7, allowed: (c, l) => c !== PUTTER && c.loft >= 20 && c.loft < 52 && l !== 'sand',
   },
+  // A wood used as a putter, on the green.
+  { id: 'roll', name: 'Putt', hint: 'A putting stroke with a wood', speed: 1, spin: 1, risk: 1, launch: () => 0, allowed: (c, l) => wood(c) && l === 'green' },
   short('chip', 'Chip', 'Low, lands early and runs', 0.44, 0.75, { face: 0, ball: -1.5, hands: 1 }, (c, l) => c.loft >= 32 && l !== 'sand'),
   short('pitch', 'Pitch', 'Part swing, soft landing', 0.86, 0.85, { face: 5, ball: 0, hands: 0 }, (c, l) => wedge(c) && l !== 'sand'),
   short('flop', 'Flop', 'High and soft, easy to miss', 1, 1.2, { face: 25, ball: 1, hands: 0 }, (c, l) => c.loft >= 50 && l !== 'sand'),
   short('splash', 'Splash', 'The sand throws the ball out', 1, 1.05, { face: 25, ball: 2, hands: 0 }, (c, l) => c.loft >= 46 && (l === 'sand' || l === 'waste')),
 ];
 export const typeBy = (id: ShotTypeId): ShotType => SHOT_TYPES.find((t) => t.id === id)!;
+
+/** A putting stroke: the putter, or a wood used as one. */
+export const isPutt = (d: { club: Club; type: ShotType }): boolean => d.club === PUTTER || d.type.id === 'roll';
+/** Length of putt, in metres, past which a putter stroke is being forced and grows hard to control. */
+export const PUTTER_COMFORT = 18;
+/** How widely a putt of `length` metres scatters, against a short one with the putter. A wood covers any distance with the same easy stroke. */
+export const puttScatter = (club: Club, length: number): number => (club === PUTTER ? 1 + Math.min(1.2, Math.max(0, length - PUTTER_COMFORT) / 20) : 1.25);
+/** How far past the mark on the meter a wood can be swung before the ball hops. More loft, less room. */
+export const hopRoom = (club: Club): number => 0.12 - (club.loft - 10) * 0.005;
+/** How hard the ball hops, from 0 rolling to 1, for a stroke `over` the meter's limit. */
+export const hopOf = (over: number): number => (over > 0 ? Math.min(1, 0.35 + over * 6) : 0);
 
 export type LieQuality = 'clean' | 'sitting-up' | 'normal' | 'flier' | 'buried' | 'plugged';
 export interface Lie {
@@ -157,6 +170,8 @@ export interface Execution {
   path: number;
   /** 1 is flush; lower loses speed and spin. */
   strike: number;
+  /** A wood putt swung too hard, from 0 to 1. */
+  hop?: number;
 }
 export const PERFECT: Execution = { power: 0, face: 0, path: 0, strike: 1 };
 
@@ -296,9 +311,10 @@ export function puttSpeed(distance: number, deceleration: number): number {
   return Math.sqrt(2 * deceleration * Math.max(0.05, distance)) * 1.254;
 }
 
-export function puttLaunch(speed: number, headingDeg: number): { vel: V3; spin: V3 } {
-  const h = headingDeg * RAD;
-  const vel = { x: speed * Math.sin(h), y: 0, z: -speed * Math.cos(h) };
+/** `hop` sends the ball off the face into the air instead of along the grass. */
+export function puttLaunch(speed: number, headingDeg: number, hop = 0): { vel: V3; spin: V3 } {
+  const h = headingDeg * RAD, up = hop ? (10 + 12 * hop) * RAD : 0, along = speed * Math.cos(up);
+  const vel = { x: along * Math.sin(h), y: speed * Math.sin(up), z: -along * Math.cos(h) };
   // A good stroke leaves the face with about a fifth of its rolling spin.
   const roll = 0.2 / BALL_RADIUS;
   return { vel, spin: { x: vel.z * roll, y: 0, z: -vel.x * roll } };
