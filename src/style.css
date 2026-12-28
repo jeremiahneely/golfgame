@@ -2,7 +2,8 @@
 @import '@fontsource-variable/libre-baskerville/wght.css';
 @import '@fontsource-variable/libre-baskerville/wght-italic.css';
 :root { --panel: rgba(13, 21, 18, .62); --night: #0d1512; --ink: #f4f3ec; --dim: rgba(244, 243, 236, .68); --line: rgba(244, 243, 236, .16); --go: #ff5a33; --go-ink: #1d0a04; --good: #a9dd8c; --bad: #ff9f87; --r: 5px; --narrow: 82%; --wide: 800 1em/1.05 'Archivo Variable', system-ui, sans-serif; color-scheme: dark; }
-* { box-sizing: border-box; }
+/* Suppress browser double-tap zoom while keeping native scrolling and game gestures. */
+* { box-sizing: border-box; touch-action: manipulation; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--night); color: var(--ink); font: 500 15px/1.35 'Archivo Variable', system-ui, sans-serif; overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
