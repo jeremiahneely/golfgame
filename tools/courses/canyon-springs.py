@@ -2,7 +2,7 @@
 
 canyon-springs-map.json holds what was traced and fitted; canyon-springs.md says from what, how well, and what is a guess.
 """
-import json, sys
+import json, math, sys
 from pathlib import Path
 
 import numpy as np, shapely
@@ -51,6 +51,9 @@ for g in (turf, paved, edge, drives, view): shapely.prepare(g)
 def species(x, z, h, r, solid):
     p = shapely.Point(x, z)
     if turf.contains(p) or paved.contains(p) or drives.contains(p) or view.contains(p) or r < 1.2 or h < 2.4: return None
+    # Two surveyed live oaks beside the championship tee of #4 need limbing up.
+    # Keep their trunks and crown sizes, but give the tee and opening drive clearance.
+    if any(math.hypot(x - a, z - b) < 0.8 for a, b in ((-11, 554.5), (0.5, 554.5))): return 2
     far = edge.distance(p)
     # Nobody walks the woods well beyond the property: a third of those trees stand for the rest. The gardens along it keep all theirs.
     if far > 100 and (int(x * 7) + int(z * 3)) % 3: return None
@@ -70,7 +73,7 @@ COURSE = dict(
     paths=[dict(line=l, width=2.5) for l in MAP['paths']] + [dict(line=l, width=w, kind='road') for w, l in MAP['roads']],
     homes=MAP['homes'], fences=[f for f in MAP['fences'] if not wet.intersects(shapely.LineString([f[:2], f[2:4]]))], pools=MAP['pools'], paving=MAP['paving'],
     practice=dict(range=dict(tee=tuple(MAP['practice']['tee']), toward=tuple(MAP['practice']['toward']), width=40, flags=[(75, -10), (125, 8), (175, -4)]), putting=[tuple(MAP['practice']['putting'])], chipping=[tuple(MAP['practice']['chipping'])]),
-    species=[['live-oak'], ['juniper-a', 'juniper-b', 'juniper-c']],
+    species=[['live-oak'], ['juniper-a', 'juniper-b', 'juniper-c'], ['live-oak-up']],
     treeSets=['trees-georgia', 'trees-juniper'], min_tree=2.4, max_tree=20, clear_paths=True, level_tees=False, level_ponds=False,
     look=dict(stars=3.5, region='woods', native=False, birds=True, sand='#dcc9a4', tint=dict(mown=(1.05, 1.0, .9), rough=(1.14, 1.0, .82)), farTrees=['live-oak']),
     teeNames=['Black', 'Blue', 'White', 'Gold', 'Red'], stimp=10, windFrom=150,
