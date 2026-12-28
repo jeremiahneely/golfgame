@@ -13,8 +13,8 @@ export const REGIONS: Record<CareerRegion, string> = { southwest: 'Southwest', '
 export const MAJORS: Record<Major, string> = { masters: 'The Masters', pga: 'PGA Championship', 'us-open': 'U.S. Open', open: 'The Open Championship' };
 const majorOrder: Major[] = ['masters', 'pga', 'us-open', 'open'];
 const venues: Record<Major, string[]> = {
-  masters: ['augusta'], pga: ['southern-hills', 'tpc-sawgrass', 'tpc-scottsdale', 'oakmont'],
-  'us-open': ['pebble-beach', 'pinehurst-2', 'shinnecock', 'oakmont', 'bethpage-black'], open: ['st-andrews', 'royal-portrush', 'royal-county-down', 'sunningdale-old'],
+  masters: ['augusta'], pga: ['southern-hills', 'tpc-sawgrass', 'tpc-scottsdale', 'oakmont', 'bethpage-black'],
+  'us-open': ['pebble-beach', 'pinehurst-2', 'shinnecock', 'oakmont'], open: ['st-andrews', 'royal-portrush', 'royal-county-down', 'sunningdale-old'],
 };
 const rotate = <T>(a: readonly T[], n: number): T[] => [...a.slice(n % a.length), ...a.slice(0, n % a.length)];
 const local: Record<CareerRegion, string[]> = {
