@@ -19,9 +19,9 @@ CLOUDS = {'merion-18': 'USGS_LPC_DE_DelawareValley_HD_2015_LAS_2017', 'pine-vall
           'riviera-10': 'USGS_LPC_CA_LosAngeles_2016_LAS_2018', 'winged-foot-18': 'NY_FEMAR2_Central_B1_2018'}
 PHOTOS = Path('/tmp/work/z/hole-aerials/rasters')
 # Lists of species, and what each source course's own lists become here.
-OAK, ELM, PINE, TALL_PINE, SPRUCE, CYPRESS, LIVE_OAK, MOSS_OAK, PALM, MAGNOLIA, DOGWOOD, PINK, MAGENTA, WHITE, LIMBED = range(15)
+OAK, ELM, PINE, TALL_PINE, SPRUCE, CYPRESS, LIVE_OAK, MOSS_OAK, PALM, MAGNOLIA, DOGWOOD, PINK, MAGENTA, WHITE, LIMBED, CORK_OAK = range(16)
 SPECIES = [['hardwood-a', 'hardwood-b'], ['elm-a', 'elm-b', 'hardwood-b'], ['loblolly-a', 'loblolly-b'], ['loblolly-c'], ['pine-a', 'pine-b'], ['monterey-a', 'monterey-b', 'cypress-b'], ['live-oak'], ['live-oak-moss'],
-           ['palm-a', 'palm-b'], ['magnolia'], ['dogwood'], ['azalea-pink'], ['azalea-magenta'], ['azalea-white'], ['hardwood-a-limbed', 'hardwood-b-limbed']]
+           ['palm-a', 'palm-b'], ['magnolia'], ['dogwood'], ['azalea-pink'], ['azalea-magenta'], ['azalea-white'], ['hardwood-a-limbed', 'hardwood-b-limbed'], ['live-oak-limbed']]
 GAME = {'augusta': (('augusta-11', 'augusta-12', 'augusta-13'), [PINE, TALL_PINE, MAGNOLIA, OAK, LIVE_OAK, DOGWOOD, PINK, MAGENTA, WHITE]), 'pinehurst-2': (('pinehurst-2-02',), [PINE, TALL_PINE, TALL_PINE, ELM]),
         'bethpage-black': (('bethpage-black-04',), [OAK, ELM, SPRUCE, SPRUCE]), 'oakmont': (('oakmont-03',), [OAK, ELM, SPRUCE, SPRUCE]), 'sunningdale-old': (('sunningdale-old-10',), [ELM, PINE, LIVE_OAK]),
         'crans-sur-sierre': (('crans-sur-sierre-07',), [SPRUCE, ELM]), 'tpc-sawgrass': (('tpc-sawgrass-17',), [MOSS_OAK, PINE, PALM, PINK, MAGNOLIA]), 'kawana-fuji': (('kawana-fuji-11',), [ELM, CYPRESS, PALM, PALM, PALM])}
@@ -94,6 +94,15 @@ def aerial(key, x, y):
         c, r = ~d.transform * Transformer.from_crs(t['aerial_source_projected_epsg'], d.crs, always_xy=True).transform(p[..., 0], p[..., 1]); return np.stack([nd.map_coordinates(b.astype(np.float32), [r - .5, c - .5], order=1, cval=255) for b in d.read([1, 2, 3])], -1)
 
 
+def canopy(key, area, cell=.5):
+    """How far inside the tree cover of the photograph a spot is, in metres, 0 in the open. Crowns are dark and grey; mown grass in the shade is as dark, but green, and a single dark pixel means nothing."""
+    x0, y0, x1, y1 = area.bounds; xx, yy = np.meshgrid(np.arange(x0, x1, cell), np.arange(y0, y1, cell)); c = aerial(key, xx, yy); light = c.sum(-1); soft = lambda a: nd.gaussian_filter(a, 1 / cell)
+    cover = (soft(light) < 215) & (soft((2 * c[..., 1] - c[..., 0] - c[..., 2]) / np.maximum(light, 1)) < .13)
+    cover &= ~shapely.contains_xy(shapely.union_all([q.buffer(3) for f, q in land.features(HOLE[key]) if f['kind'] == 'water']), xx, yy)  # a pond is dark too
+    deep = nd.distance_transform_edt(nd.binary_opening(cover, iterations=2)) * cell
+    return lambda x, y: nd.map_coordinates(deep, [(y - y0) / cell, (x - x0) / cell], order=1, mode='constant')
+
+
 def scattered(area, gap, rng, keep=lambda x, y: np.ones(len(x), bool)):
     """Spots at least `gap` apart all over an area, in no pattern."""
     x0, y0, x1, y1 = area.bounds; n = int((x1 - x0) * (y1 - y0) / gap ** 2 * 5); p = rng.uniform((x0, y0), (x1, y1), (n, 2)); p = p[shapely.contains_xy(area, p[:, 0], p[:, 1])]; p = p[keep(p[:, 0], p[:, 1])]
@@ -120,8 +129,8 @@ def of_hole(key, area):
         dark = lambda x, y: (lambda c: (c.sum(-1) < 235) & (c[..., 1] >= c[..., 0] - 4) & (c[..., 2] < c[..., 1] + 22))(aerial(key, x, y))
         p = scattered(area, 3.9, rng, dark); return [(x, y, h, .17 * h + .35, SPRUCE) for (x, y), h in zip(p, 9 + 15 * rng.beta(3, 2, len(p)))]
     if key == 'valderrama-18':
-        dark = lambda x, y: (lambda c: (c.sum(-1) < 195) & (c[..., 1] > c[..., 2] + 3))(aerial(key, x, y))
-        p = scattered(area, 7.2, rng, dark); return [(x, y, h, .46 * h, LIVE_OAK) for (x, y), h in zip(p, 7 + 6 * rng.random(len(p)))]
+        inside = canopy(key, area); p = scattered(area, 6.4, rng, lambda x, y: inside(x, y) > 2.2)
+        return [(x, y, h, min(.46 * h, max(2.4, e + .8)), CORK_OAK) for (x, y), h, e in zip(p, 9 + 5 * rng.random(len(p)), inside(p[:, 0], p[:, 1]))]
     if key == 'royal-melbourne-06':
         mown = shapely.union_all([q for f, q in land.features(HOLE[key]) if f['kind'] in ('fairway', 'green', 'tee', 'bunker')]).buffer(13)
         p = scattered(area.difference(mown), 8.5, rng, lambda x, y: land.noise(x, y, 31, 4) > -.05); return [(x, y, h, .4 * h, CYPRESS if u < .45 else LIVE_OAK) for (x, y), h, u in zip(p, 4 + 9 * rng.random(len(p)) ** 1.6, rng.random(len(p)))]
@@ -133,9 +142,9 @@ def of_hole(key, area):
 MIX = {'royal-melbourne-06': ({CYPRESS: .6, LIVE_OAK: .4}, 9, 11), 'pinehurst-2-02': ({PINE: .45, TALL_PINE: .55}, 21, 10.5), 'banff-springs-04': ({SPRUCE: 1}, 19, 6.2), 'bethpage-black-04': ({OAK: .55, ELM: .35, PINE: .1}, 19, 10.5),
        'oakmont-03': ({OAK: .7, ELM: .3}, 18, 13), 'merion-18': ({OAK: .7, ELM: .3}, 20, 11), 'riviera-06': ({LIVE_OAK: .6, CYPRESS: .3, PALM: .1}, 14, 12), 'riviera-10': ({LIVE_OAK: .6, CYPRESS: .3, PALM: .1}, 14, 12),
        'pine-valley-07': ({PINE: .5, OAK: .5}, 18, 9.5), 'kawana-fuji-11': ({CYPRESS: .8, ELM: .2}, 11, 11), 'augusta-11': ({PINE: .5, TALL_PINE: .3, OAK: .1, DOGWOOD: .1}, 25, 10), 'sunningdale-old-10': ({PINE: .6, ELM: .4}, 17, 10),
-       'crans-sur-sierre-07': ({SPRUCE: .85, ELM: .15}, 18, 8), 'tpc-sawgrass-17': ({MOSS_OAK: .5, PINE: .35, PALM: .15}, 15, 10.5), 'valderrama-18': ({LIVE_OAK: 1}, 10.5, 9), 'winged-foot-18': ({OAK: .6, ELM: .4}, 18, 13)}
+       'crans-sur-sierre-07': ({SPRUCE: .85, ELM: .15}, 18, 8), 'tpc-sawgrass-17': ({MOSS_OAK: .5, PINE: .35, PALM: .15}, 15, 10.5), 'valderrama-18': ({CORK_OAK: 1}, 11.5, 9), 'winged-foot-18': ({OAK: .6, ELM: .4}, 18, 13)}
 MIX['augusta-12'] = MIX['augusta-13'] = MIX['augusta-11']
-WIDTH = {OAK: .29, ELM: .28, PINE: .19, TALL_PINE: .18, SPRUCE: .17, CYPRESS: .4, LIVE_OAK: .47, MOSS_OAK: .45, PALM: .19, DOGWOOD: .5}
+WIDTH = {OAK: .29, ELM: .28, PINE: .19, TALL_PINE: .18, SPRUCE: .17, CYPRESS: .4, LIVE_OAK: .47, CORK_OAK: .47, MOSS_OAK: .45, PALM: .19, DOGWOOD: .5}
 
 
 def between(area, open_, coast):
