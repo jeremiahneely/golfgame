@@ -138,8 +138,8 @@ describe('expanded championship rotation', () => {
         byMajor.get(e.major)!.add(e.course);
       }
     }
-    expect([...byMajor.get('pga')!].sort()).toEqual(['oakmont', 'southern-hills', 'tpc-sawgrass', 'tpc-scottsdale']);
-    expect([...byMajor.get('us-open')!].sort()).toEqual(['bethpage-black', 'oakmont', 'pebble-beach', 'pinehurst-2', 'shinnecock']);
+    expect([...byMajor.get('pga')!].sort()).toEqual(['bethpage-black', 'oakmont', 'southern-hills', 'tpc-sawgrass', 'tpc-scottsdale']);
+    expect([...byMajor.get('us-open')!].sort()).toEqual(['oakmont', 'pebble-beach', 'pinehurst-2', 'shinnecock']);
     expect([...byMajor.get('open')!].sort()).toEqual(['royal-county-down', 'royal-portrush', 'st-andrews', 'sunningdale-old']);
   });
 });
