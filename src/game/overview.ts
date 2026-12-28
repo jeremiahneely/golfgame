@@ -99,17 +99,13 @@ export class CourseMap {
 
   private listen(): void {
     const c = this.canvas, at = (e: { clientX: number; clientY: number }) => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
-    let tapped = 0;
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture(e.pointerId); this.fingers.set(e.pointerId, at(e));
-      // A second tap close behind the first zooms in where it landed.
-      if (this.fingers.size === 1) { if (e.timeStamp - tapped < 300) { this.zoom(2, at(e).x, at(e).y); tapped = 0; } else tapped = e.timeStamp; }
     });
     c.addEventListener('pointermove', (e) => {
       const was = this.fingers.get(e.pointerId); if (!was) return;
       const now = at(e), other = [...this.fingers].find(([id]) => id !== e.pointerId)?.[1];
       this.fingers.set(e.pointerId, now);
-      if (Math.hypot(now.x - was.x, now.y - was.y) > 3) tapped = 0;
       if (!other) { this.drag(now.x - was.x, now.y - was.y); return; }
       const before = Math.hypot(was.x - other.x, was.y - other.y), after = Math.hypot(now.x - other.x, now.y - other.y);
       this.drag((now.x - was.x) / 2, (now.y - was.y) / 2);
