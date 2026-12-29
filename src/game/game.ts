@@ -67,7 +67,7 @@ import { SwingPad, type SwingResult } from './swing';
 import { Show } from '../tour/show';
 import { finishCareerTour } from '../tour/career';
 import { loadCareer, saveCareerTour } from '../tour/careerState';
-import { careerCash, dollars, recordRefreshment, refreshmentQuote, ROUND_ALLOWANCE, roundSpending } from '../tour/careerSpending';
+import { careerCash, dollars, recordRefreshment, refreshmentQuote, ROUND_ALLOWANCE, roundSpending, upgradedPlayer, upgradeTotal } from '../tour/careerSpending';
 import { Field, endDay, saveTour, suddenDeath, type Outcome, type Tour } from '../tour/tournament';
 import type { Ascent, Burst } from '../course/ascent';
 import type { Fan } from '../tour/gallery';
@@ -202,12 +202,12 @@ export class Game {
       budget: () => {
         const t = this.show?.tour, c = loadCareer();
         if (!t?.career || c?.id !== t.career.id || c.active?.seed !== t.seed) return null;
-        return `Career cash ${dollars(careerCash(c))} · essentials allowance ${dollars(ROUND_ALLOWANCE - roundSpending(t.career, t.day).allowanceUsed)} left`;
+        return `Discretionary ${dollars(careerCash(c))} · essentials allowance ${dollars(ROUND_ALLOWANCE - roundSpending(t.career, t.day).allowanceUsed)} left`;
       },
       quote: (item, price, currency) => {
         const t = this.show?.tour, c = loadCareer();
         if (!t?.career || c?.id !== t.career.id || c.active?.seed !== t.seed) return null;
-        const q = refreshmentQuote(t.career, t.day, item, price, currency), affordable = q.basic || q.charge <= careerCash(c);
+        const q = refreshmentQuote(t.career, t.day, item, price, currency), affordable = q.charge === 0 || q.charge <= careerCash(c);
         return { text: q.charge ? `${dollars(q.charge)}${affordable ? '' : ' · over budget'}` : 'Included', affordable };
       },
       purchased: (item, price, currency) => {
@@ -331,8 +331,8 @@ export class Game {
   /** The last card of a tournament day is in. */
   private dayOver(lead: Node[] = []): void {
     const s = this.show!, t = s.tour, e = s.event, r = this.round!, c = this.course, { hole } = c, again = (x: Tour) => { this.hud.close(); this.begin(x); }, leave: Choice = { label: 'Save and quit', act: () => this.quit() };
-    const slip = r.blacked ? [el('p', BLACKED)] : [this.slipFor(r, r.scores, crypto.randomUUID())];
-    const day = t.day, o = endDay(t, s.field, e), me = o.place, stands = `You are ${me.tied ? 'tied for' : ''} ${nth(me.place)}, on ${against(me.total)}.`.replace('  ', ' '); if (!r.blacked) this.keepBest(r);
+    const slip = r.blacked ? [el('p', BLACKED)] : upgradeTotal(t.career?.upgrades) ? [el('p', 'Career upgrades are active. This round counts toward your career, not the standard leaderboard.')] : [this.slipFor(r, r.scores, crypto.randomUUID())];
+    const day = t.day, o = endDay(t, s.field, e), me = o.place, stands = `You are ${me.tied ? 'tied for' : ''} ${nth(me.place)}, on ${against(me.total)}.`.replace('  ', ' '); if (!r.blacked && !upgradeTotal(t.career?.upgrades)) this.keepBest(r);
     if (o.what === 'won' || o.what === 'over') { this.crowned(o.what === 'won', { place: me.place, winner: o.winner, rows: o.rows, detail: `You finished on ${against(me.total)}${o.what === 'over' ? `, ${me.tied ? 'tied for ' : ''}${nth(me.place)}` : ''}.` }, [...lead, ...slip]); return; }
     if (o.what === 'cut') { if (t.career) finishCareerTour(t, 'cut', o.rows); else { saveTour(c.data.id, null); this.count(false, me.place); } this.hud.dialog([...lead, el('h1', 'Missed the cut'), el('p', `The cut fell at ${against(o.line!)}, and you are on ${against(me.total)}. Your week ends here.`), s.table(10, o.line, o.rows), this.card(r), ...slip, buttons(t.career ? [{ label: 'Back to career', go: true, act: () => this.quit() }] : [{ label: 'Leave', act: () => this.quit() }, { label: 'Enter again', go: true, act: () => again(s.again(fate())) }])]).classList.add('wide'); return; }
     saveTour(c.data.id, t);
@@ -381,7 +381,7 @@ export class Game {
   /** Makes every distance follow from who is playing and what hurts. */
   private feel(): void {
     const r = this.round ?? this.waiting, f = this.fare.state; if (r) { r.hurts = [...this.hurts]; r.carts = this.carts; r.fare = f; }
-    const who = playerBy(this.round?.player ?? this.options.player), day = (this.round ?? this.waiting)?.day ?? this.day, tired = day ? tiredness(f, who, clockHour(this.course.data.id, day.start), clockHour(this.course.data.id, this.weather.hour)) : 0; this.explorer.pace = who.run * (1 - 0.3 * stuffed(f)); this.fare.weight = who.weight;
+    const who = upgradedPlayer(playerBy(this.round?.player ?? this.options.player), this.show?.tour.career?.upgrades), day = (this.round ?? this.waiting)?.day ?? this.day, tired = day ? tiredness(f, who, clockHour(this.course.data.id, day.start), clockHour(this.course.data.id, this.weather.hour)) : 0; this.explorer.pace = who.run * (1 - 0.3 * stuffed(f)); this.fare.weight = who.weight;
     if (this.golfer.become(GOLFER_LOOKS[who.id])) this.view.join(this.golfer.group); this.hud.hand(who.left);
     this.tired = tired; this.caddie.player = affected(hurt(who, this.hurts), f, tired); this.explorer.stagger.sway = this.fare.tipsy; this.hud.mood(feeling(f, tired));
     const n = this.hurts.length; this.hud.hurt(n ? `${n > 1 ? `${n} injuries` : nameOf(this.hurts[0])}, ${Math.round((1 - left(this.hurts)) * 100)}% shorter` : '');
@@ -421,7 +421,7 @@ export class Game {
     this.hud.show('walk'); this.lookX = this.lookY = 0; this.safe = this.now + 4; const r = this.report; this.report = null; if (!r) return;
     const e = this.explorer, cart = ['ball', 'run', 'club'].includes(r.crash.kind) ? this.blame : e.cartState === 'gone' ? (e.sunk ? 'The cart is at the bottom.' : 'The cart is finished.') : e.cartState === 'over' ? 'The cart can be tipped back up.' : 'The cart still runs.', i = r.injury, news = this.billed ? `${cart} ${this.billed}` : cart; this.billed = '';
     if (!i || level(i.bad) === 0) { this.hud.toast(i ? opening(i) : lucky(), i ? `${describe(i)} ${news}` : news); this.toastUntil = this.now + 5; return; }
-    const table = el('table'), head = el('tr'), lie = judgeLie('fairway', 0, () => 0.5, this.cond.deepRough), was = this.caddie.player, whole = playerBy(this.round?.player ?? this.options.player);
+    const table = el('table'), head = el('tr'), lie = judgeLie('fairway', 0, () => 0.5, this.cond.deepRough), was = this.caddie.player, whole = upgradedPlayer(playerBy(this.round?.player ?? this.options.player), this.show?.tour.career?.upgrades);
     const carries = (all: readonly Injury[]) => { this.caddie.player = hurt(whole, all); return ['dr', '7i', 'pw'].map((id) => Math.round(this.caddie.stockCarry(CLUBS.find((c) => c.id === id)!, typeBy('full'), 1, lie) / YARD)); };
     const old = carries(r.before), now = carries(this.hurts); this.caddie.player = was;
     head.append(el('th', 'Carry in yards'), el('th', 'Before'), el('th', 'Now')); table.append(head);
