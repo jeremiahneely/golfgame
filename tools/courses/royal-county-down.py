@@ -99,7 +99,15 @@ COURSE = dict(
     blurb='Blind drives over gorse and heather dunes to fairways below the Mountains of Mourne, and bunkers bearded with marram.',
     order=16, opening=9, epsg=29902, origin=(survey.X0, survey.Y0), toward=(survey.X0, survey.Y0 + 1),
     extent=(-650, 560, -900, 830), cell=1.25, rings=170, sea=survey.SEA, level_tees=True, tee_slide=1, min_tree=3.6, max_tree=26, strict=True, lots=True, clear_paths=True,
-    felled=[(-397.5, 637.5)],  # a real pine, but its crown stood across the drive from the back tee of the 1st
+    # The first is a real pine that stood across the drive from the back tee of the 1st. The rest stand in the 2010 lidar where the 2021
+    # photograph shows sand, marram, turf or a roof.
+    felled=[(-397.5, 637.5),
+            (433.0, -809.5), (115.0, -784.0), (103.0, -659.5), (90.5, -641.5), (-110.5, -605.0), (-118.0, -579.0), (-161.5, -554.5), (-162.0, -520.5),
+            (-179.0, -506.5), (-145.5, -256.5), (-151.0, -254.0), (-144.5, -232.0), (-151.5, -229.0), (-270.0, 282.5), (-371.0, 304.5), (-324.5, 332.5),
+            (-333.0, 336.0), (-334.5, 364.5), (-340.0, 373.0), (-346.0, 375.0), (-506.0, 521.5), (-576.0, 540.0), (-272.5, 570.5), (-491.5, 580.5),
+            (-301.0, 581.0), (-306.0, 585.0), (-316.0, 587.5), (-320.5, 590.5), (-328.5, 592.5), (-314.5, 599.0), (-340.5, 614.5), (-525.0, 622.0),
+            (-357.0, 625.5), (-334.5, 641.5), (-344.5, 646.0), (-357.5, 646.5), (-350.5, 648.5), (-553.0, 649.5), (-355.0, 652.0), (-360.5, 656.0),
+            (-367.5, 661.0), (-372.5, 665.5), (-374.5, 670.5), (-570.0, 691.5), (-624.5, 737.5), (-432.5, 738.5)],
     species=[['pine-b', 'monterey-b', 'pine-a'], ['elm-a', 'elm-b']], treeSets=['trees', 'trees-cypress'],
     look=dict(region='dunes', fescue=True, moor=True, tint=dict(mown=[.76, 1.0, .72], rough=[.88, .98, .78]), leaf=[.6, .68, .6], surf=(-560, 830, 560, -330), sand='#c6a583', native=False, reeds=False, birds=True, farTrees=['pine-b', 'elm-a'], flag='#f4f2ea'),
     teeNames=TEE_NAMES, stimp=10.5,
