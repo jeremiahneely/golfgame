@@ -1,6 +1,6 @@
 import { playerBy } from '../src/physics/player';
 import { ITEMS } from '../src/physics/refreshment';
-import { recordRefreshment, roundSpending, refreshmentQuote, ROUND_ALLOWANCE, PRO_START_CASH, START_CASH, MAX_UPGRADE, UPGRADE_CATALOG, type Upgrades, careerCash, performanceAllowance, allowanceTotal, purchaseUpgrade, upgradeCost, upgradeLevel, upgradedPlayer, upgradeSimulation } from '../src/tour/careerSpending';
+import { recordRefreshment, roundSpending, refreshmentQuote, ROUND_ALLOWANCE, PRO_START_CASH, START_CASH, MAX_UPGRADE, UPGRADE_CATALOG, type Upgrades, careerCash, performanceAllowance, allowanceTotal, eventEntryFee, entryFeeTotal, purchaseUpgrade, upgradeCost, upgradeLevel, upgradedPlayer, upgradeSimulation } from '../src/tour/careerSpending';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { careerLeaderboard, publicTournamentRound, applyCareerResult, careerCourseHoles, careerSchedule, careerStats, careerTournament, currentEvent, eligibility, enterCareer, finishCareerTour, municipalWins, newCareer, nextCareerLevel, nextCareerSeason, simulateCareer, simulateCareerRound, skipCareer, standings, withdrawCareer } from '../src/tour/career';
 import { loadCareer, saveCareer, type Career, type CareerMode } from '../src/tour/careerState';
@@ -226,7 +226,7 @@ describe('career refreshments', () => {
     expect(careerStats(c).cashCents).toBe(PRO_START_CASH);
     recordRefreshment(t.career!, 0, ITEMS.get('beer')!, 7, '$');
     saveTour(t.course, t); const saved = loadCareer()!;
-    expect(careerStats(saved)).toMatchObject({ refreshmentCents: 700, cashCents: PRO_START_CASH - 700, net: 0 });
+    expect(careerStats(saved)).toMatchObject({ refreshmentCents: 700, cashCents: PRO_START_CASH - 10000 - 700, net: 0 });
     expect(simulateCareerRound(saved)).toBe(true);
     const resumed = loadCareer()!;
     expect(resumed.active?.day).toBe(1); expect(roundSpending(resumed.active!.career!, 1).allowanceUsed).toBe(0);
@@ -236,7 +236,7 @@ describe('career refreshments', () => {
     expect(withdrawCareer(after)).toBe(true);
     const finished = loadCareer()!;
     expect(finished.history[0].refreshmentCents).toBe(2200);
-    expect(careerStats(finished)).toMatchObject({ refreshmentCents: 2200, net: -2500, cashCents: PRO_START_CASH - 2200 });
+    expect(careerStats(finished)).toMatchObject({ refreshmentCents: 2200, net: -2500, cashCents: PRO_START_CASH - 10000 - 2200 });
     expect(finishCareerTour(t, 'withdrawn')).toBe(false);
     expect(careerStats(loadCareer()!).refreshmentCents).toBe(2200);
   });
@@ -324,7 +324,7 @@ describe('discretionary performance rewards', () => {
         expect(performanceAllowance({ event: e, status: 'played', place })).toBe(base * multiplier);
         expect(performanceAllowance({ event: e, status: 'simulated', place })).toBe(base * multiplier);
       }
-      expect(performanceAllowance({ event: e, status: 'cut', place: 2 })).toBe(base);
+      expect(performanceAllowance({ event: e, status: 'cut', place: 2 })).toBe(0);
       for (const status of ['skipped','withdrawn'] as const) expect(performanceAllowance({ event: e, status, place: null })).toBe(0);
     }
   });
@@ -340,5 +340,38 @@ describe('discretionary performance rewards', () => {
     expect(careerCash(c)).toBe(START_CASH + 27000);
     expect(careerStats(c)).toMatchObject({ earnings: 0, sponsorship: 0, net: -100 });
     saveCareer(c); expect(careerCash(loadCareer()!)).toBe(START_CASH + 27000);
+  });
+});
+
+describe('career entry fees', () => {
+  it('keeps municipal events free and charges qualifying and higher circuits', () => {
+    expect(eventEntryFee({ level:'amateur' })).toBe(0);
+    expect(eventEntryFee({ level:'amateur', qualifying:true })).toBe(5000);
+    expect(eventEntryFee({ level:'developmental' })).toBe(5000);
+    expect(eventEntryFee({ level:'developmental', qualifying:true })).toBe(10000);
+    expect(eventEntryFee({ level:'professional' })).toBe(10000);
+  });
+  it('charges once on entry, preserves fees on withdrawal and does not charge a skipped event', () => {
+    const c = start('majors'); saveCareer(c);
+    expect(skipCareer(c)).toBe(true); expect(entryFeeTotal(c)).toBe(0);
+    const t = enterCareer(c)!;
+    expect(entryFeeTotal(loadCareer()!)).toBe(10000);
+    const resumed = loadCareer()!; expect(enterCareer(resumed)?.seed).toBe(t.seed);
+    expect(entryFeeTotal(resumed)).toBe(10000);
+    expect(withdrawCareer(resumed)).toBe(true);
+    expect(entryFeeTotal(loadCareer()!)).toBe(10000);
+    expect(careerCash(loadCareer()!)).toBe(PRO_START_CASH-10000);
+    expect(allowanceTotal(loadCareer()!)).toBe(0);
+  });
+  it('charges a simulated event once and records no missed-cut reward, allowing debt to be earned back', () => {
+    const c = start('majors'); c.upgrades = { driver:5 }; saveCareer(c);
+    expect(careerCash(c)).toBeLessThan(0);
+    const t = enterCareer(c)!; expect(t).toBeTruthy(); expect(purchaseUpgrade(c,'putting')).toBe(false);
+    expect(applyCareerResult(c, t, 'cut')).toMatchObject({ entryFeeCents:10000, status:'cut' });
+    expect(entryFeeTotal(c)).toBe(10000); expect(allowanceTotal(c)).toBe(0);
+    saveCareer(c); const before = careerCash(c);
+    expect(simulateCareer(c)).toBe(true);
+    expect(entryFeeTotal(c)).toBe(20000);
+    expect(careerCash(c)).toBe(before-10000+performanceAllowance(c.history.at(-1)!));
   });
 });
