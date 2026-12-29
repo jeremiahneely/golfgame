@@ -1,3 +1,4 @@
+import { dollars } from '../tour/careerSpending';
 import { CARDS } from '../course/catalogue';
 import { PLAYERS, handicap, playerBy } from '../physics/player';
 import type { Options } from '../game/options';
@@ -70,7 +71,7 @@ export class CareerMenu {
   private dashboard(c: Career): Node[] {
     const e = currentEvent(c), s = careerStats(c), rank = standings(c).find((r) => r.id === -1)!, world = standings(c, true).find((r) => r.id === -1)!;
     const identity = box('career-identity', portrait(c.player, true), box('career-id-copy', el('p', MODES[c.mode], 'career-kicker'), el('h2', c.name), el('p', `${LEVELS[c.level]}${c.mode === 'full' ? ' · ' + REGIONS[c.region] : ''} · Season ${c.season} · ${handicap(playerBy(c.player).hcp)} handicap`)));
-    const top = box('career-panel career-overview', identity, box('career-metrics', metric('Season rank', rank.points ? '#' + rank.rank : '–'), metric('Career wins', String(s.wins)), metric('Career earnings', money(s.earnings)), metric('World rank', world.points ? '#' + world.rank : '–')));
+    const top = box('career-panel career-overview', identity, box('career-metrics', metric('Season rank', rank.points ? '#' + rank.rank : '–'), metric('Career wins', String(s.wins)), metric('Career cash', dollars(s.cashCents)), metric('World rank', world.points ? '#' + world.rank : '–')));
     const ladder = c.mode === 'full' && c.level === 'amateur' && c.region !== 'international';
     const wins = municipalWins(c);
     const progress = ladder ? box('career-panel career-section', el('h2', 'Local municipal circuit'),
@@ -126,7 +127,7 @@ export class CareerMenu {
     const s = careerStats(c);
     return box('career-panel career-section', el('h2', s.grandSlam ? 'Career Grand Slam completed' : 'Career Grand Slam'),
       box('career-majors', ...s.majors.map((m) => metric(MAJORS[m.major], String(m.count)))),
-      box('career-metrics', metric('Starts', String(s.starts)), metric('Top tens', String(s.topTens)), metric('Missed cuts', String(s.cuts)), metric('Travel costs', money(s.expenses)), metric('Sponsor bonuses', money(s.sponsorship)), metric('Net career earnings', money(s.net))),
-      el('p', 'Sponsorship bonuses begin after three professional top-ten results. All amounts are fictional game money.'), el('h2', 'All results'), ...(c.history.length ? [table(['Season · Event', 'Result', 'To par', 'Earnings'], [...c.history].reverse().map((r) => [`${r.season} · ${r.event.name}`, r.place !== null && r.status !== 'cut' ? '#' + r.place + ' · ' + status(r) : status(r), signed(r.total), money(r.earnings)]))] : [el('p', 'Your tournament results will appear here.')]));
+      box('career-metrics', metric('Starts', String(s.starts)), metric('Top tens', String(s.topTens)), metric('Missed cuts', String(s.cuts)), metric('Travel costs', money(s.expenses)), metric('Food and drink costs', dollars(s.refreshmentCents)), metric('Sponsor bonuses', money(s.sponsorship)), metric('Career earnings', money(s.earnings)), metric('Net career earnings', money(s.net))),
+      el('p', 'Sponsorship bonuses begin after three professional top-ten results. Full Career starts with $1,000; Tour and Majors start with $10,000. Every played round includes a $12 essentials allowance. Premium items and alcohol come out of your career cash. All amounts are fictional game money.'), el('h2', 'All results'), ...(c.history.length ? [table(['Season · Event', 'Result', 'To par', 'Earnings', 'Food & drink'], [...c.history].reverse().map((r) => [`${r.season} · ${r.event.name}`, r.place !== null && r.status !== 'cut' ? '#' + r.place + ' · ' + status(r) : status(r), signed(r.total), money(r.earnings), dollars(r.refreshmentCents ?? 0)]))] : [el('p', 'Your tournament results will appear here.')]));
   }
 }
