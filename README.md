@@ -597,10 +597,10 @@ fictional currency equivalents are used for overseas courses.
 Between events, invest in driver, iron, wedge and putter fittings, or full-swing,
 short-game and putting lessons. All have five increasingly expensive levels,
 improve live career shot physics and simulated player cards, and are saved with
-the career. Standard rounds and rival profiles are unchanged. Only played rounds in career Grand Slam events (Masters, PGA Championship,
-U.S. Open, The Open) submit to the public leaderboard, labeled as career majors
-with the number of purchased upgrade levels. All other career tournaments stay
-in the career record. Standalone rounds are unaffected.
+the career. Standard rounds and rival profiles are unchanged. Completed career rounds are private by default, with an explicit Post score
+option at the end of each round. If posted, the leaderboard labels the event
+and number of purchased upgrade levels, including Grand Slam events. Simulated,
+unfinished or blacked-out cards cannot be posted. Standalone rounds are unaffected.
 
 The career save is local to the device, versioned separately from course-based
 rounds and tournaments. Calendar, eligibility, season and world rankings,
