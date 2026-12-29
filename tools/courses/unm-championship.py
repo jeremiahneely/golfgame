@@ -65,3 +65,34 @@ HOLES = [
     dict(par=4, index=14, card=(377, 368, 358, 343, 301), green=(-52.3, -103.9), tees=((-220.3, -368.5), (-213.4, -364.2), (-205.5, -359.4), (-193.8, -352.2), (-162.6, -329.8)), line=[(-107, -288), (-51, -220), (-43, -143)], exact=True),
     dict(par=5, index=12, card=(544, 522, 487, 475, 422), green=(154.0, 333.1), tees=((-19.7, -84.8), (-25.2, -64.7), (-43.5, -30.9), (-39.0, -20.5), (-25.4, 26.8)), line=[(-22, 95), (33, 205), (93, 265), (152, 286)], exact=True),
 ]
+
+
+def grade_tees(heights, gx, gz):
+    """Level the three mapped tee pads on hole 6, preserving their separate elevations.
+
+    Lobo, Gold and Blue share one pad; White and Silver each have their own.
+    Extend the plateau just past the mown boundary for grid interpolation, then
+    feather to the surveyed terrain by six metres. No tee markers are moved.
+    """
+    import numpy as np
+
+    for index in (13, 14, 15):
+        outline = np.asarray(TRACED['tee'][index], dtype=float)
+        lo, hi = outline.min(axis=0) - 6, outline.max(axis=0) + 6
+        keep = (gx >= lo[0]) & (gx <= hi[0]) & (gz >= lo[1]) & (gz <= hi[1])
+        x, z = gx[keep], gz[keep]
+        inside = np.zeros(x.shape, dtype=bool)
+        distance = np.full(x.shape, np.inf)
+        for a, b in zip(outline, np.roll(outline, -1, axis=0)):
+            dx, dz = b - a
+            if dx == 0 and dz == 0:
+                continue
+            t = np.clip(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1)
+            distance = np.minimum(distance, np.hypot(x - a[0] - t * dx, z - a[1] - t * dz))
+            if dz != 0:
+                inside ^= ((a[1] > z) != (b[1] > z)) & (x < a[0] + (z - a[1]) * dx / dz)
+        distance[inside] = 0
+        level = float(np.median(heights[keep][inside]))
+        mix = np.clip((6 - distance) / 4, 0, 1)
+        mix = mix * mix * (3 - 2 * mix)
+        heights[keep] = heights[keep] * (1 - mix) + level * mix
