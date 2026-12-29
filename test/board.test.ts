@@ -17,7 +17,7 @@ describe('the leaderboard', () => {
       const c = { ...card, careerMajor, careerUpgradeLevels: 4 };
       expect(cardFrom(c, 5000)).toEqual(c);
     }
-    for (const bad of [{ careerMajor: 'muni', careerUpgradeLevels: 0 }, { careerMajor: 'masters', careerUpgradeLevels: 22 }, { careerUpgradeLevels: 0 }]) expect(cardFrom({ ...card, ...bad }, 5000)).toBeNull();
+    for (const bad of [{ careerMajor: 'muni', careerUpgradeLevels: 0 }, { careerMajor: 'masters', careerUpgradeLevels: 36 }, { careerUpgradeLevels: 0 }]) expect(cardFrom({ ...card, ...bad }, 5000)).toBeNull();
   });
   it('turns away nonsense', () => {
     for (const bad of [{ name: '' }, { course: '<b>' }, { weather: 'silly' }, { pins: undefined }, { help: 'all' }, { strokes: 3 }, { strokes: 38.5 }, { holes: 40 }, { spent: -1 }, { id: 'x' }]) expect(cardFrom({ ...card, ...bad }, 5000)).toBeNull();

@@ -1,6 +1,6 @@
 import { playerBy } from '../src/physics/player';
 import { ITEMS } from '../src/physics/refreshment';
-import { recordRefreshment, roundSpending, refreshmentQuote, ROUND_ALLOWANCE, PRO_START_CASH, START_CASH, careerCash, purchaseUpgrade, upgradeCost, upgradeLevel, upgradedPlayer, upgradeSimulation } from '../src/tour/careerSpending';
+import { recordRefreshment, roundSpending, refreshmentQuote, ROUND_ALLOWANCE, PRO_START_CASH, START_CASH, MAX_UPGRADE, UPGRADE_CATALOG, type Upgrades, careerCash, purchaseUpgrade, upgradeCost, upgradeLevel, upgradedPlayer, upgradeSimulation } from '../src/tour/careerSpending';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { careerLeaderboard, publicTournamentRound, applyCareerResult, careerCourseHoles, careerSchedule, careerStats, careerTournament, currentEvent, eligibility, enterCareer, finishCareerTour, municipalWins, newCareer, nextCareerLevel, nextCareerSeason, simulateCareer, simulateCareerRound, skipCareer, standings, withdrawCareer } from '../src/tour/career';
 import { loadCareer, saveCareer, type Career, type CareerMode } from '../src/tour/careerState';
@@ -294,5 +294,24 @@ describe('career public leaderboard eligibility', () => {
       expect(careerLeaderboard(t)).toEqual({ careerMajor: e.major, careerUpgradeLevels: 3 });
       expect(publicTournamentRound(t)).toBe(true);
     }
+  });
+});
+
+describe('elite career development', () => {
+  it('keeps per-level gains unchanged through five tiers and caps at five', () => {
+    const base = playerBy('grace'), one = upgradedPlayer(base, { driver: 1, swing: 1 });
+    expect(one.long / base.long).toBeCloseTo(1.015);
+    expect(one.aim / base.aim).toBeCloseTo(.96);
+    expect(MAX_UPGRADE).toBe(5);
+    const max = Object.fromEntries(Object.keys(UPGRADE_CATALOG).map(id => [id, MAX_UPGRADE])) as Upgrades;
+    const p = upgradedPlayer(base, max);
+    expect(p.long / base.long).toBeCloseTo(1.075);
+    expect(p.aim / base.aim).toBeCloseTo(.96 ** 5);
+    expect(upgradeLevel({ driver: 9 }, 'driver')).toBe(5);
+    const c = start('full'); c.upgrades = max;
+    expect(purchaseUpgrade(c, 'driver')).toBe(false);
+    expect(upgradeSimulation(max).strokes * 18).toBeCloseTo(7.56);
+    c.level = 'professional'; const e = careerSchedule('full', c.level, c.region, c.season).find(e => e.major)!;
+    expect(careerLeaderboard(careerTournament(c, e))?.careerUpgradeLevels).toBe(35);
   });
 });
