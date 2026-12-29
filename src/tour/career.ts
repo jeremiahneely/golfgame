@@ -14,14 +14,12 @@ export const START_REGIONS: Record<StartRegion, string> = { southwest: 'New Mexi
 export const REGIONS: Record<CareerRegion, string> = { ...START_REGIONS, international: 'International (existing career)' };
 export const MAJORS: Record<Major, string> = { masters: 'The Masters', pga: 'PGA Championship', 'us-open': 'U.S. Open', open: 'The Open Championship' };
 const majorOrder: Major[] = ['masters', 'pga', 'us-open', 'open'];
-/** Only the actual four Grand Slam events may feed the public board. The course itself does not determine eligibility. */
-export function careerLeaderboard(t: Tour): { careerMajor: Major; careerUpgradeLevels: number } | null {
-  if (!t.career || t.career.event.tier !== 'major') return null;
-  const major = majorOrder.find((m) => MAJORS[m] === t.career!.event.name);
-  if (!major) return null;
-  return { careerMajor: major, careerUpgradeLevels: (Object.keys(UPGRADE_CATALOG) as UpgradeId[]).reduce((n, id) => n + upgradeLevel(t.career?.upgrades, id), 0) };
+/** A completed career round is eligible for opt-in posting, with transparent provenance. */
+export function careerLeaderboard(t: Tour): { careerEvent: string; careerMajor?: Major; careerUpgradeLevels: number } | null {
+  if (!t.career) return null;
+  const major = t.career.event.tier === 'major' ? majorOrder.find((m) => MAJORS[m] === t.career!.event.name) : undefined;
+  return { careerEvent: t.career.event.name, ...(major ? { careerMajor: major } : {}), careerUpgradeLevels: (Object.keys(UPGRADE_CATALOG) as UpgradeId[]).reduce((n, id) => n + upgradeLevel(t.career?.upgrades, id), 0) };
 }
-export const publicTournamentRound = (t: Tour): boolean => !t.career || careerLeaderboard(t) !== null;
 const venues: Record<Major, string[]> = {
   masters: ['augusta'], pga: ['southern-hills', 'tpc-sawgrass', 'tpc-scottsdale', 'oakmont', 'bethpage-black'],
   'us-open': ['pebble-beach', 'pinehurst-2', 'shinnecock', 'oakmont'], open: ['st-andrews', 'royal-portrush', 'royal-county-down'],
