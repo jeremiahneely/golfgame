@@ -1,4 +1,4 @@
-import { careerCash, eventEntryFee, upgradeTotal, upgradeLevel, UPGRADE_CATALOG, type UpgradeId } from './careerSpending';
+import { careerCash, careerHandicap, eventEntryFee, upgradeTotal, upgradeLevel, UPGRADE_CATALOG, type UpgradeId } from './careerSpending';
 import { EVENTS, eventOf, type TourEvent } from './events';
 import { careerRoster, careerCard, eventForTour, Field, newTour, rank, type Tour, type Row, type TourHole, type CareerRival } from './tournament';
 import { loadCareer, saveCareer, type Career, type CareerEvent, type CareerLevel, type CareerMode, type CareerRegion, type StartRegion, type Major, type CareerResult, type Status } from './careerState';
@@ -15,10 +15,10 @@ export const REGIONS: Record<CareerRegion, string> = { ...START_REGIONS, interna
 export const MAJORS: Record<Major, string> = { masters: 'The Masters', pga: 'PGA Championship', 'us-open': 'U.S. Open', open: 'The Open Championship' };
 const majorOrder: Major[] = ['masters', 'pga', 'us-open', 'open'];
 /** A completed career round is eligible for opt-in posting, with transparent provenance. */
-export function careerLeaderboard(t: Tour): { careerEvent: string; careerMajor?: Major; careerUpgradeLevels: number } | null {
+export function careerLeaderboard(t: Tour): { careerEvent: string; careerMajor?: Major; careerUpgradeLevels: number; careerHandicap: number } | null {
   if (!t.career) return null;
   const major = t.career.event.tier === 'major' ? majorOrder.find((m) => MAJORS[m] === t.career!.event.name) : undefined;
-  return { careerEvent: t.career.event.name, ...(major ? { careerMajor: major } : {}), careerUpgradeLevels: (Object.keys(UPGRADE_CATALOG) as UpgradeId[]).reduce((n, id) => n + upgradeLevel(t.career?.upgrades, id), 0) };
+  return { careerEvent: t.career.event.name, ...(major ? { careerMajor: major } : {}), careerHandicap: careerHandicap(playerBy(t.player).hcp, t.career.upgrades), careerUpgradeLevels: (Object.keys(UPGRADE_CATALOG) as UpgradeId[]).reduce((n, id) => n + upgradeLevel(t.career?.upgrades, id), 0) };
 }
 const venues: Record<Major, string[]> = {
   masters: ['augusta'], pga: ['southern-hills', 'tpc-sawgrass', 'tpc-scottsdale', 'oakmont', 'bethpage-black'],

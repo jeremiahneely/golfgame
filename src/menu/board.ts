@@ -3,7 +3,7 @@ import { WEATHER } from '../course/weather';
 import { GROUNDS, PINS, dayWords, toPar } from '../game/rules';
 import { HELP_NAMES, LASTS, SIZES, SORTS, browse, coursesPlayed, lengthOf, overOf, roundsOn, send, sign, waiting, type Card, type Page, type Played, type Sort } from '../net/board';
 import { NAME, tidyName } from '../net/protocol';
-import { levelHandicap, levelName } from '../physics/player';
+import { cardGolferKey, cardGolferLabel, cardHandicap } from '../net/card';
 import type { MenuData } from './data';
 import { box, el, segment } from './parts';
 
@@ -29,13 +29,13 @@ export function leaderboard(data: MenuData, named: (name: string) => void): HTML
   /** One round. `place` is its number on the left, and `money` puts what was spent where the score usually is. */
   const rowOf = (c: Card, place: number, about: string[], money = false) => {
     const tee = data.courses[c.course]?.tees.find((t) => t.id === c.tee)?.name ?? c.tee;
-    const all = [...about, ...(c.careerEvent || c.careerMajor ? [`${c.careerMajor ? 'Career major' : 'Career'}${c.careerEvent ? ': ' + c.careerEvent : ''} · ${c.careerUpgradeLevels ?? 0} upgrade levels`] : []), levelName(c.golfer), dayWords(c), `Caddie: ${HELP_NAMES[c.help]}`, ...(money ? [] : [`Spent ${spentOf(c)}`]), `${tee} tees`, dateOf(c.at)];
+    const all = [...about, cardGolferLabel(c), dayWords(c), `Caddie: ${HELP_NAMES[c.help]}`, ...(money ? [] : [`Spent ${spentOf(c)}`]), `${tee} tees`, dateOf(c.at)];
     const score = el('b', toPar(overOf(c)), overOf(c) < 0 ? 'under' : '');
     const total = money ? box('total num', el('b', spentOf(c)), el('small', `${toPar(overOf(c))} · ${c.strokes}`)) : box('total num', score, el('small', String(c.strokes)));
     const li = box('rank', el('b', String(place), 'place num'), box('who', el('b', c.name), el('small', all.join(' · '))), total); li.setAttribute('role', 'listitem'); return li;
   };
   const show = () => {
-    const rows = rounds.filter((c) => lengthOf(c) === chosen.holes && (!chosen.golfer || c.golfer === chosen.golfer) && (!chosen.weather || c.weather === chosen.weather) && (!chosen.pins || c.pins === chosen.pins) && (!chosen.ground || c.ground === chosen.ground) && (!chosen.help || c.help === chosen.help));
+    const rows = rounds.filter((c) => lengthOf(c) === chosen.holes && (!chosen.golfer || cardGolferKey(c) === chosen.golfer) && (!chosen.weather || c.weather === chosen.weather) && (!chosen.pins || c.pins === chosen.pins) && (!chosen.ground || c.ground === chosen.ground) && (!chosen.help || c.help === chosen.help));
     note.textContent = rows.length ? '' : 'No rounds match.';
     let rank = 0;
     list.replaceChildren(...rows.map((c, i) => {
@@ -91,7 +91,7 @@ export function leaderboard(data: MenuData, named: (name: string) => void): HTML
     filters.replaceChildren(
       select('Course', 'course', played.map((p) => [p.course, courseName(p.course)]), () => { void open(); }),
       select('Holes', 'holes', holes.map((h) => [h, h]), show),
-      select('Handicap', 'golfer', [['', 'Any'], ...[...new Set(rounds.map((c) => c.golfer))].sort((a, b) => levelHandicap(a) - levelHandicap(b)).map((id): [string, string] => [id, levelName(id)])], show),
+      select('Handicap', 'golfer', [['', 'Any'], ...[...new Map(rounds.map(c => [cardGolferKey(c), c])).values()].sort((a, b) => cardHandicap(a) - cardHandicap(b)).map((c): [string, string] => [cardGolferKey(c), cardGolferLabel(c)])], show),
       ...some('Weather', 'weather', WEATHER), ...some('Pins', 'pins', PINS), ...some('Conditions', 'ground', GROUNDS),
       select('Caddie help', 'help', [['', 'Any'], ...Object.entries(HELP_NAMES)], show));
   };

@@ -1,5 +1,5 @@
 import { HELP_NAMES, overOf, type Card } from '../net/board';
-import { levelName } from '../physics/player';
+import { cardGolferLabel } from '../net/card';
 import { dayWords, toPar } from './rules';
 import { HOME } from '../move';
 
@@ -19,7 +19,7 @@ export function recap(card: Card, course: string, scores: readonly number[], par
   for (let i = 0; i < squares.length; i += 9) rows.push(squares.slice(i, i + 9).join(''));
   const part = card.part === 'front' ? ' · Front nine' : card.part === 'back' ? ' · Back nine' : '';
   return [`Realm Golf+ ⛳ ${course}${part}`,
-    `${card.strokes} (${toPar(overOf(card))}) · ${levelName(card.golfer)}`,
+    `${card.strokes} (${toPar(overOf(card))}) · ${cardGolferLabel(card)}`,
     `${dayWords(card)} · Caddie: ${HELP_NAMES[card.help]}${card.spent ? ` · Spent ${card.money}${card.spent % 1 ? card.spent.toFixed(2) : card.spent}` : ''}`,
     ...rows, HOME].join('\n');
 }

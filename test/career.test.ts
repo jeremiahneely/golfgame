@@ -1,6 +1,6 @@
 import { playerBy } from '../src/physics/player';
 import { ITEMS } from '../src/physics/refreshment';
-import { recordRefreshment, roundSpending, refreshmentQuote, ROUND_ALLOWANCE, PRO_START_CASH, START_CASH, MAX_UPGRADE, UPGRADE_CATALOG, type Upgrades, careerCash, performanceAllowance, allowanceTotal, eventEntryFee, entryFeeTotal, purchaseUpgrade, upgradeCost, upgradeLevel, upgradedPlayer, upgradeSimulation } from '../src/tour/careerSpending';
+import { recordRefreshment, roundSpending, refreshmentQuote, ROUND_ALLOWANCE, PRO_START_CASH, START_CASH, MAX_UPGRADE, UPGRADE_CATALOG, type Upgrades, careerCash, careerHandicap, performanceAllowance, allowanceTotal, eventEntryFee, entryFeeTotal, purchaseUpgrade, upgradeCost, upgradeLevel, upgradedPlayer, upgradeSimulation } from '../src/tour/careerSpending';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { careerLeaderboard, applyCareerResult, careerCourseHoles, careerSchedule, careerStats, careerTournament, currentEvent, eligibility, enterCareer, finishCareerTour, municipalWins, newCareer, nextCareerLevel, nextCareerSeason, simulateCareer, simulateCareerRound, skipCareer, standings, withdrawCareer } from '../src/tour/career';
 import { loadCareer, saveCareer, type Career, type CareerMode } from '../src/tour/careerState';
@@ -284,14 +284,14 @@ describe('career public leaderboard eligibility', () => {
     }
     const major = careerSchedule('full','professional',c.region,1).find(e => e.major === 'masters')!;
     const ordinary = careerTournament(c, { ...major, major: undefined, name: 'Regular tour event' });
-    expect(careerLeaderboard(ordinary)).toEqual({careerEvent:'Regular tour event',careerUpgradeLevels:0});
+    expect(careerLeaderboard(ordinary)).toEqual({careerEvent:'Regular tour event',careerUpgradeLevels:0,careerHandicap:playerBy(ordinary.player).hcp});
     expect(careerLeaderboard({ ...ordinary, career: undefined })).toBeNull();
   });
   it('tags all four Grand Slam events and includes upgrade levels transparently', () => {
     const c = start('majors'); c.upgrades = { driver: 1, putting: 2 };
     for (const e of c.schedule) {
       const t = careerTournament(c,e);
-      expect(careerLeaderboard(t)).toEqual({ careerEvent:e.name, careerMajor: e.major, careerUpgradeLevels: 3 });
+      expect(careerLeaderboard(t)).toEqual({ careerEvent:e.name, careerMajor: e.major, careerUpgradeLevels: 3, careerHandicap:careerHandicap(playerBy(t.player).hcp,c.upgrades) });
     }
   });
 });
@@ -310,6 +310,9 @@ describe('elite career development', () => {
     const c = start('full'); c.upgrades = max;
     expect(purchaseUpgrade(c, 'driver')).toBe(false);
     expect(upgradeSimulation(max).strokes * 18).toBeCloseTo(7.56);
+    expect(careerHandicap(0,max)).toBe(-7.6);
+    expect(careerHandicap(0,{driver:3})).toBe(-.5);
+    expect(careerHandicap(0,{putting:3})).toBe(-.9);
     c.level = 'professional'; const e = careerSchedule('full', c.level, c.region, c.season).find(e => e.major)!;
     expect(careerLeaderboard(careerTournament(c, e))?.careerUpgradeLevels).toBe(35);
   });

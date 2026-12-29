@@ -65,6 +65,11 @@ export function upgradeSimulation(up?: Upgrades) {
   return { strokes: .009 * (l('driver') + l('irons') + l('wedges') + l('putter')) + .016 * (l('swing') + l('shortGame') + l('putting')),
     spread: .99 ** (l('driver') + l('irons') + l('wedges') + l('putter')) * .985 ** (l('swing') + l('shortGame') + l('putting')) };
 }
+/** Approximate game handicap, not an official handicap index. Use the same expected
+ * 18-hole improvement as the simulated career and preserve the original golfer profile. */
+export function careerHandicap(base: number, up?: Upgrades): number {
+  return Math.round((base - 18 * upgradeSimulation(up).strokes) * 10) / 10;
+}
 export function roundSpending(entry: CareerEntry, day: number): RefreshmentSpend {
   const old = entry.refreshments;
   return { cents: old?.cents ?? 0, allowanceUsed: old?.day === day ? old.allowanceUsed : 0, day };

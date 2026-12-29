@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardFrom, pageOf, queryFrom, type Card } from '../src/net/board';
+import { cardFrom, cardGolferLabel, cardGolferKey, cardHandicap, pageOf, queryFrom, type Card } from '../src/net/board';
 import { HOME, recap } from '../src/game/recap';
 
 const card: Card = { id: 'abcdefgh-1234', name: 'Ann', course: 'dam9', part: 'all', holes: 9, tee: 'middle', weather: 'rain', pins: 'sunday', ground: 'firm', golfer: 'ten', help: 'numbers', strokes: 38, par: 36, spent: 12, money: '$', at: 1000 };
@@ -20,6 +20,17 @@ describe('the leaderboard', () => {
     expect(cardFrom({ ...card, careerEvent:'The Dam 9 Shootout', careerUpgradeLevels:3 }, 5000)).toEqual({ ...card, careerEvent:'The Dam 9 Shootout', careerUpgradeLevels:3 });
     expect(cardFrom({ ...card, careerEvent:'The Masters', careerMajor:'masters', careerUpgradeLevels:35 }, 5000)).toEqual({ ...card, careerEvent:'The Masters', careerMajor:'masters', careerUpgradeLevels:35 });
     for (const bad of [{ careerEvent:'<bad>', careerUpgradeLevels:0 }, { careerEvent:'', careerUpgradeLevels:0 }, { careerEvent:'Local event' }, { careerMajor: 'muni', careerUpgradeLevels: 0 }, { careerMajor: 'masters', careerUpgradeLevels: 36 }, { careerUpgradeLevels: 0 }]) expect(cardFrom({ ...card, ...bad }, 5000)).toBeNull();
+  });
+  it('labels career mode with the estimated handicap rather than the upgrade count', () => {
+    const legacy = {...card, careerMajor: 'masters' as const, careerUpgradeLevels: 3};
+    const modern = {...card, careerEvent:'The Masters', careerMajor:'masters' as const, careerUpgradeLevels:35, careerHandicap:-7.6};
+    expect(cardGolferLabel(card)).toBe('10 handicap');
+    expect(cardGolferLabel(legacy)).toBe('Career mode · approx. 9.4 handicap');
+    expect(cardGolferLabel(modern)).toBe('Career mode · approx. +7.6 handicap');
+    expect(cardGolferKey(modern)).toBe('career:-7.6');
+    expect(cardHandicap(modern)).toBe(-7.6);
+    expect(cardFrom(modern, 5000)).toEqual(modern);
+    for (const bad of [{...card,careerHandicap:0},{...modern,careerHandicap:99},{...modern,careerHandicap:NaN}]) expect(cardFrom(bad,5000)).toBeNull();
   });
   it('turns away nonsense', () => {
     for (const bad of [{ name: '' }, { course: '<b>' }, { weather: 'silly' }, { pins: undefined }, { help: 'all' }, { strokes: 3 }, { strokes: 38.5 }, { holes: 40 }, { spent: -1 }, { id: 'x' }]) expect(cardFrom({ ...card, ...bad }, 5000)).toBeNull();
