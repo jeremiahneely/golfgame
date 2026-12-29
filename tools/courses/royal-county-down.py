@@ -99,6 +99,7 @@ COURSE = dict(
     blurb='Blind drives over gorse and heather dunes to fairways below the Mountains of Mourne, and bunkers bearded with marram.',
     order=16, opening=9, epsg=29902, origin=(survey.X0, survey.Y0), toward=(survey.X0, survey.Y0 + 1),
     extent=(-650, 560, -900, 830), cell=1.25, rings=170, sea=survey.SEA, level_tees=True, tee_slide=1, min_tree=3.6, max_tree=26, strict=True, lots=True, clear_paths=True,
+    felled=[(-397.5, 637.5)],  # a real pine, but its crown stood across the drive from the back tee of the 1st
     species=[['pine-b', 'monterey-b', 'pine-a'], ['elm-a', 'elm-b']], treeSets=['trees', 'trees-cypress'],
     look=dict(region='dunes', fescue=True, moor=True, tint=dict(mown=[.76, 1.0, .72], rough=[.88, .98, .78]), leaf=[.6, .68, .6], surf=(-560, 830, 560, -330), sand='#c6a583', native=False, reeds=False, birds=True, farTrees=['pine-b', 'elm-a'], flag='#f4f2ea'),
     teeNames=TEE_NAMES, stimp=10.5,
