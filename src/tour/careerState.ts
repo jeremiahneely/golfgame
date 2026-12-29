@@ -2,7 +2,9 @@ import type { Tour, CareerRival } from './tournament';
 
 export type CareerMode = 'full' | 'tour' | 'majors';
 export type CareerLevel = 'amateur' | 'developmental' | 'professional';
-export type CareerRegion = 'southwest' | 'great-plains' | 'international';
+export type StartRegion = 'southwest' | 'great-plains';
+/** The old international career remains readable so an existing save is not discarded. */
+export type CareerRegion = StartRegion | 'international';
 export type Major = 'masters' | 'pga' | 'us-open' | 'open';
 export type Status = 'played' | 'simulated' | 'cut' | 'withdrawn' | 'skipped';
 export interface CareerEvent {
