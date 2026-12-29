@@ -583,7 +583,8 @@ It is replenished after completed tournaments (including missed cuts): $60
 amateur, $120 developmental and $200 professional. Better finishes earn more:
 winner 3×, top three 2×, top ten 1.5×, top twenty 1.25×; the highest applicable
 reward wins. Missed cuts retain the base allowance; skips and withdrawals earn
-nothing. The balance rebuilds deterministically from saved results. Unspent funds carry forward. Prize earnings, bonuses and
+nothing. The balance rebuilds deterministically from saved results. Unspent funds
+carry forward. Prize earnings, bonuses and
 travel expenses are separate. Every played round includes a $12 essentials
 allowance. Other orders, including cooler purchases and all alcohol, debit the
 discretionary budget. Orders exceeding available funds are disabled. Fixed
