@@ -1,4 +1,4 @@
-import type { Career, CareerLevel, CareerResult } from './careerState';
+import type { Career, CareerEvent, CareerLevel, CareerResult } from './careerState';
 import type { CareerEntry } from './tournament';
 import type { Item } from '../physics/refreshment';
 import type { Player } from '../physics/player';
@@ -25,18 +25,22 @@ export const upgradeLevel = (upgrades: Upgrades | undefined, id: UpgradeId): num
 export const upgradeCost = (id: UpgradeId, level: number): number => UPGRADE_CATALOG[id].cost * (level + 1);
 export const upgradeTotal = (upgrades?: Upgrades): number => (Object.keys(UPGRADE_CATALOG) as UpgradeId[]).reduce((sum, id) => sum + UPGRADE_CATALOG[id].cost * upgradeLevel(upgrades, id) * (upgradeLevel(upgrades, id) + 1) / 2, 0);
 export const eventAllowance = (level: CareerLevel): number => grants[level];
-/** Reward performance independently of real tournament purse earnings. A missed cut retains the participation allowance. */
+/** Reward performance independently of real tournament purse earnings. Only a completed finish earns an allowance. */
 export function performanceAllowance(r: Pick<CareerResult, 'event' | 'status' | 'place'>): number {
-  if (r.status === 'skipped' || r.status === 'withdrawn') return 0;
+  if (r.status !== 'played' && r.status !== 'simulated') return 0;
   const base = eventAllowance(r.event.level);
   const p = r.place;
-  if (r.status === 'cut' || p === null || p < 1) return base;
+  if (p === null || p < 1) return 0;
   return Math.round(base * (p === 1 ? 3 : p <= 3 ? 2 : p <= 10 ? 1.5 : p <= 20 ? 1.25 : 1));
 }
+/** Muni events are free; qualifying school and higher circuits require an entry fee. */
+export const eventEntryFee = (e: Pick<CareerEvent, 'level' | 'qualifying'>): number => e.level === 'professional' || (e.level === 'developmental' && e.qualifying) ? 10000 : e.level === 'developmental' || e.qualifying ? 5000 : 0;
+/** Old completed rounds and already-entered tournaments are grandfathered. */
+export const entryFeeTotal = (c: Career): number => c.history.reduce((sum, r) => sum + (r.entryFeeCents ?? 0), 0) + (c.active?.career?.entryFeeCents ?? 0);
 export const allowanceTotal = (c: Career): number => c.history.reduce((sum, r) => sum + performanceAllowance(r), 0);
 export const refreshmentTotal = (c: Career): number => c.history.reduce((sum, r) => sum + (r.refreshmentCents ?? 0), 0) + (c.active?.career?.refreshments?.cents ?? 0);
 /** This allowance is separate from the professional purse, sponsors and travel ledger. */
-export const careerCash = (c: Career): number => (c.mode === 'full' ? START_CASH : PRO_START_CASH) + allowanceTotal(c) - refreshmentTotal(c) - upgradeTotal(c.upgrades);
+export const careerCash = (c: Career): number => (c.mode === 'full' ? START_CASH : PRO_START_CASH) + allowanceTotal(c) - entryFeeTotal(c) - refreshmentTotal(c) - upgradeTotal(c.upgrades);
 export const dollars = (cents: number): string => (cents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' });
 export function purchaseUpgrade(c: Career, id: UpgradeId): boolean {
   if (c.active || !Object.hasOwn(UPGRADE_CATALOG, id)) return false;

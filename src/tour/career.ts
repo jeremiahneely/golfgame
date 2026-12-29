@@ -1,4 +1,4 @@
-import { careerCash, upgradeTotal, upgradeLevel, UPGRADE_CATALOG, type UpgradeId } from './careerSpending';
+import { careerCash, eventEntryFee, upgradeTotal, upgradeLevel, UPGRADE_CATALOG, type UpgradeId } from './careerSpending';
 import { EVENTS, eventOf, type TourEvent } from './events';
 import { careerRoster, careerCard, eventForTour, Field, newTour, rank, type Tour, type Row, type TourHole, type CareerRival } from './tournament';
 import { loadCareer, saveCareer, type Career, type CareerEvent, type CareerLevel, type CareerMode, type CareerRegion, type StartRegion, type Major, type CareerResult, type Status } from './careerState';
@@ -142,7 +142,7 @@ export function careerTournament(c: Career, e: CareerEvent): Tour {
     setup: e.major === 'us-open' || e.major === 'open' ? 'open' : undefined, tier: e.major ? 'major' : c.level === 'professional' ? 'tour' : c.level === 'developmental' ? 'regional' : base.tier === 'local' ? 'local' : 'regional' };
   const tee = careerTee(c, e), seed = (c.seed ^ Math.imul(e.week, 0x85ebca6b) ^ Math.imul(c.season, 0x9e3779b1)) >>> 0;
   const t = newTour(e.course, event, { format: 'full', player: c.player, rivals: 'level', tee }, careerCourseHoles(e.course, tee), seed);
-  t.career = { id: c.id, eventId: e.id, name: c.name, event, field, upgrades: { ...c.upgrades } };
+  t.career = { id: c.id, eventId: e.id, name: c.name, event, field, entryFeeCents: eventEntryFee(e), upgrades: { ...c.upgrades } };
   return t;
 }
 export function enterCareer(c: Career): Tour | null {
@@ -190,7 +190,7 @@ export function applyCareerResult(c: Career, t: Tour, status: Status, rows: read
   const winner = played && override?.won ? c.name : final.find((r) => r.place === 1 && (!r.you || played))?.name ?? '';
   const result: CareerResult = { event: { ...e }, season: c.season, status, place, total: status === 'skipped' || status === 'withdrawn' ? null : me?.total ?? null,
     rounds: status === 'skipped' || status === 'withdrawn' ? 0 : t.day + 1, winner: winner === 'You' ? c.name : winner, points: played && place !== null && !e.qualifying ? points(e, place) : 0,
-    earnings: played && place !== null ? winnings(e, place, Math.max(1, final.filter((r) => r.place === place).length)) : 0, sponsorship: played ? sponsorBonus(c, e, place) : 0, cost: status === 'skipped' ? 0 : travel(e), refreshmentCents: t.career.refreshments?.cents ?? 0,
+    earnings: played && place !== null ? winnings(e, place, Math.max(1, final.filter((r) => r.place === place).length)) : 0, sponsorship: played ? sponsorBonus(c, e, place) : 0, cost: status === 'skipped' ? 0 : travel(e), refreshmentCents: t.career.refreshments?.cents ?? 0, entryFeeCents: status === 'skipped' ? 0 : t.career.entryFeeCents ?? 0,
     field: final.filter((r) => !r.you).map((r) => ({ id: r.id, place: r.place, points: e.qualifying ? 0 : points(e, r.place) })) };
   advanceWorld(c, e.week); c.history.push(result); c.cursor++; c.active = null; return result;
 }
