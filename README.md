@@ -563,8 +563,11 @@ Elevation and lidar: USGS 3DEP; for St Andrews, © Crown copyright Scottish Gove
 
 ## Career
 
-From Career on the title screen, start an amateur Full Career (local circuit,
-developmental tour, qualifying school, then the 24-event professional season),
+From Career on the title screen, start an amateur Full Career by choosing
+New Mexico or the Great Plains. Win at two distinct municipal golf facilities
+to unlock qualifying school; a top-ten finish earns the developmental tour
+card. Local wins persist across seasons; ranking points alone cannot bypass
+the municipal ladder. Then qualify for the 24-event professional season. Or choose
 a 12-event Tour Career, or a four-event Majors Career. All use the same seeded
 tournament engine, with persistent independent rivals instead of a fresh field
 matched to the selected golfer. The four majors retain their identities across
