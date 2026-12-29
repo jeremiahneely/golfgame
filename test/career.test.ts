@@ -259,13 +259,13 @@ describe('career discretionary development', () => {
     expect(purchaseUpgrade(c, 'putting')).toBe(false);
     expect(loadCareer()?.active?.career?.upgrades).toEqual({ swing: 2 });
   });
-  it('grants only participation allowances, carries the budget across seasons and keeps premium purchases meaningful', () => {
+  it('grants performance allowances only for entered events, rolls over the balance and keeps premium purchases meaningful', () => {
     const c = start('full'); saveCareer(c);
     expect(skipCareer(c)).toBe(true); expect(careerCash(c)).toBe(START_CASH);
     const t = enterCareer(c)!;
     recordRefreshment(t.career!, 0, ITEMS.get('beer')!, 10, '$'); saveTour(t.course, t);
     const resumed = loadCareer()!; expect(simulateCareerRound(resumed)).toBe(true);
-    expect(careerCash(resumed)).toBe(START_CASH + performanceAllowance(resumed.history[0]) - 1000);
+    expect(careerCash(resumed)).toBe(START_CASH + performanceAllowance(resumed.history.at(-1)!) - 1000);
     const balance = careerCash(resumed); while (currentEvent(resumed)) expect(skipCareer(resumed)).toBe(true);
     expect(nextCareerSeason(resumed)).toBe(true); expect(careerCash(resumed)).toBe(balance);
   });
