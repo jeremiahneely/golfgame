@@ -1,5 +1,6 @@
 import { isWeather, type WeatherId } from '../course/weather';
 import { fromDay, isGround, isPins, type GroundId, type PinsId } from '../game/rules';
+import { levelHandicap, levelName, handicap } from '../physics/player';
 import { TAB_MOST } from '../physics/refreshment';
 import { tidyName, whole, word } from './protocol';
 
@@ -10,13 +11,23 @@ export interface Card {
   /** Makes sending it twice harmless. */
   id: string; name: string; course: string; part: 'all' | 'front' | 'back'; holes: number; tee: string; golfer: string; help: 'full' | 'numbers' | 'off';
   weather?: WeatherId; pins?: PinsId; ground?: GroundId; /** One of three levels that stood for all of that in older rounds. */ day?: 'easy' | 'fair' | 'tough';
-  careerEvent?: string; careerMajor?: 'masters' | 'pga' | 'us-open' | 'open'; careerUpgradeLevels?: number;
+  careerEvent?: string; careerMajor?: 'masters' | 'pga' | 'us-open' | 'open'; careerUpgradeLevels?: number; careerHandicap?: number;
   strokes: number; par: number; /** What was spent on food and drink, and in what money. */ spent: number; money: string; /** When it was finished. */ at: number;
 }
 /** A course somebody has a round on. */
 export interface Played { course: string; rounds: number; last: number }
 
 export const HELP_NAMES: Record<Card['help'], string> = { full: 'Full', numbers: 'Numbers', off: 'None' };
+export const isCareerCard = (c: Card): boolean => c.careerEvent !== undefined || c.careerMajor !== undefined;
+/** Old career cards contain only the base handicap bucket and total upgrades.
+ * Approximate their improvement using the mean per-level benefit of the seven paths. */
+export function cardHandicap(c: Card): number {
+  const base = levelHandicap(c.golfer);
+  if (!isCareerCard(c)) return base;
+  return c.careerHandicap ?? Math.round((base - (c.careerUpgradeLevels ?? 0) * 18 * (.009 * 4 + .016 * 3) / 7) * 10) / 10;
+}
+export const cardGolferLabel = (c: Card): string => isCareerCard(c) ? `Career mode · approx. ${handicap(cardHandicap(c))} handicap` : levelName(c.golfer);
+export const cardGolferKey = (c: Card): string => isCareerCard(c) ? `career:${cardHandicap(c)}` : c.golfer;
 export const overOf = (c: Card): number => c.strokes - c.par;
 const PARTS: Record<Card['part'], string> = { all: '', front: 'Front nine', back: 'Back nine' };
 /** 9 and 18 holes, and either nine of an 18, are told apart. */
@@ -63,9 +74,10 @@ export function cardFrom(v: unknown, now: number): Card | null {
   if (c.careerMajor !== undefined && !['masters', 'pga', 'us-open', 'open'].includes(c.careerMajor)) return null;
   const career = c.careerEvent !== undefined || c.careerMajor !== undefined;
   if (career ? !whole(c.careerUpgradeLevels, 0, 35) : c.careerUpgradeLevels !== undefined) return null;
+  if (c.careerHandicap !== undefined && (!career || typeof c.careerHandicap !== 'number' || !Number.isFinite(c.careerHandicap) || c.careerHandicap < -20 || c.careerHandicap > 54)) return null;
   if (!name || !word(c.course) || !['all', 'front', 'back'].includes(c.part) || !word(c.tee) || !word(c.golfer) || !['full', 'numbers', 'off'].includes(c.help)) return null;
   const set = isWeather(c.weather) && isPins(c.pins) && isGround(c.ground); if (!set && !fromDay(c.day)) return null;
   if (!whole(c.holes, 1, 19) || !whole(c.strokes, c.holes, c.holes * 30) || !whole(c.par, c.holes * 2, c.holes * 7)) return null;
   if (typeof c.spent !== 'number' || !(c.spent >= 0 && c.spent <= TAB_MOST) || typeof c.money !== 'string' || c.money.length > 4 || !Number.isFinite(c.at)) return null;
-  return { id: c.id, name, ...(career ? { ...(c.careerEvent ? { careerEvent: c.careerEvent.trim() } : {}), ...(c.careerMajor ? { careerMajor: c.careerMajor } : {}), careerUpgradeLevels: c.careerUpgradeLevels } : {}), course: c.course, part: c.part, holes: c.holes, tee: c.tee, ...(set ? { weather: c.weather, pins: c.pins, ground: c.ground } : { day: c.day }), golfer: c.golfer, help: c.help, strokes: c.strokes, par: c.par, spent: Math.round(c.spent * 100) / 100, money: c.money, at: Math.min(now, Math.max(0, c.at)) };
+  return { id: c.id, name, ...(career ? { ...(c.careerEvent ? { careerEvent: c.careerEvent.trim() } : {}), ...(c.careerMajor ? { careerMajor: c.careerMajor } : {}), careerUpgradeLevels: c.careerUpgradeLevels, ...(c.careerHandicap !== undefined ? { careerHandicap: Math.round(c.careerHandicap * 10) / 10 } : {}) } : {}), course: c.course, part: c.part, holes: c.holes, tee: c.tee, ...(set ? { weather: c.weather, pins: c.pins, ground: c.ground } : { day: c.day }), golfer: c.golfer, help: c.help, strokes: c.strokes, par: c.par, spent: Math.round(c.spent * 100) / 100, money: c.money, at: Math.min(now, Math.max(0, c.at)) };
 }
