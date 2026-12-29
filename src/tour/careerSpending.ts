@@ -20,7 +20,7 @@ export const UPGRADE_CATALOG = {
 } as const;
 export type UpgradeId = keyof typeof UPGRADE_CATALOG;
 export type Upgrades = Partial<Record<UpgradeId, number>>;
-export const MAX_UPGRADE = 3;
+export const MAX_UPGRADE = 5;
 export const upgradeLevel = (upgrades: Upgrades | undefined, id: UpgradeId): number => Math.min(MAX_UPGRADE, Math.max(0, Math.floor(upgrades?.[id] ?? 0) || 0));
 export const upgradeCost = (id: UpgradeId, level: number): number => UPGRADE_CATALOG[id].cost * (level + 1);
 export const upgradeTotal = (upgrades?: Upgrades): number => (Object.keys(UPGRADE_CATALOG) as UpgradeId[]).reduce((sum, id) => sum + UPGRADE_CATALOG[id].cost * upgradeLevel(upgrades, id) * (upgradeLevel(upgrades, id) + 1) / 2, 0);
