@@ -59,8 +59,8 @@ export const fresh = (): Condition => ({ drink: 0, empty: 0, cooler: [], tab: 0,
 export const TAB_MOST = 1e7;
 /** Most the cooler on a cart holds. */
 export const COOLER = 8;
-/** Drink at which the lights go out, and past which there is no getting up again that day. */
-export const BLACKOUT = 7.5, FINISHED = 10;
+/** In-game pass-out and round-ending thresholds. Keep these separate from the impairment curves below. */
+export const BLACKOUT = 11, FINISHED = 14;
 /** The most caffeine that does anything, and the most that is read back from storage. */
 const WIRED = 8, ABSURD = 99;
 /** What a hole walked off takes away. A liver clears about one drink an hour, and a hole takes about a quarter of one. */
