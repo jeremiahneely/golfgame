@@ -59,3 +59,16 @@ it('Canyon Springs hole 15 levels the Black/Blue tee and keeps the camera and dr
   expect(tree!.canopyBottom).toBeGreaterThan(3);
   expect(straight(course, 100, [-5, -3, 0, 3, 5], [15])).toEqual([]);
 });
+
+it('UNM Championship hole 6 levels all five tee markers in their original three pads', () => {
+  const course = loadCourse('unm-championship');
+  course.play(6);
+  for (const tee of course.hole.tees) {
+    for (const [dx, dz] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const slope = { x: 0, y: 0, z: 0 };
+      course.gradient(tee.x + dx, tee.z + dz, slope);
+      expect(Math.hypot(slope.x, slope.z)).toBeLessThan(0.015);
+    }
+  }
+  expect(straight(course, 100, [-5, -3, 0, 3, 5], [6])).toEqual([]);
+});
