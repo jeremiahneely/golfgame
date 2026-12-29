@@ -1,3 +1,5 @@
+import { BallSim } from '../src/physics/ball';
+import { FOOT, type World } from '../src/physics/types';
 import { describe, expect, test } from 'vitest';
 import { Caddie, type Decision } from '../src/game/caddie';
 import type { Course } from '../src/course/course';
@@ -39,5 +41,25 @@ describe('putting with a wood', () => {
   test('the putter is the steadier up close and a wood from very long range', () => {
     expect(puttScatter(PUTTER, 8)).toBeLessThan(puttScatter(DRIVER, 8));
     expect(puttScatter(PUTTER, 35)).toBeGreaterThan(puttScatter(DRIVER, 35));
+  });
+});
+
+describe('one-foot tap-ins', () => {
+  const world = (surface: 'green' | 'fairway' = 'green') => ({
+    ...FLAT, surface: () => surface, pin: { x: 0, z: 0, bare: false }
+  }) as unknown as World;
+  test('an eligible resting ball rolls and drops exactly once', () => {
+    const b = new BallSim(world(), caddie.cond); b.place(FOOT * .99, 0);
+    let holed = 0; b.onEvent = e => { if (e.kind === 'holed') holed++; };
+    expect(b.canTapIn).toBe(true); expect(b.tapIn()).toBe(true); expect(b.moving).toBe(true);
+    expect(b.tapIn()).toBe(false);
+    b.advance(.1); expect(b.pos.x).toBeLessThan(FOOT*.99); expect(b.mode).not.toBe('holed');
+    b.advance(1); expect(b.mode).toBe('holed'); expect(holed).toBe(1); expect(b.canTapIn).toBe(false);
+    b.advance(1); expect(holed).toBe(1);
+  });
+  test('not available at a foot or beyond, off the green, or while already moving', () => {
+    for (const distance of [FOOT,FOOT+.001,1]) { const b = new BallSim(world(),caddie.cond); b.place(distance,0); expect(b.tapIn()).toBe(false); }
+    const b = new BallSim(world('fairway'),caddie.cond); b.place(.1,0); expect(b.tapIn()).toBe(false);
+    const moving = new BallSim(world(),caddie.cond); moving.place(.1,0); moving.launch({x:1,y:0,z:0},{x:0,y:0,z:0},true); expect(moving.tapIn()).toBe(false);
   });
 });
