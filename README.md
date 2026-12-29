@@ -578,12 +578,20 @@ rounds when creating a career. Play, simulate an event or the rest of a saved
 round, skip weeks, or withdraw; a tournament cannot be replayed once recorded
 in a season. Standalone play and tournament saves are unaffected.
 
-Career cash starts at $1,000 for Full Career or $10,000 for Tour/Majors.
-A $12 per-round allowance covers ordinary snacks, coffee, water and cheap meals;
-premium food and alcohol debit game cash, including orders for the cooler.
-These purchases persist immediately and appear in the event record and net earnings.
-Premium purchases cannot exceed available cash; ordinary essentials remain available.
-The menu uses fixed fictional dollar equivalents for local currencies.
+The discretionary budget starts at $400 in Full Career or $800 in Tour/Majors.
+It is replenished after completed tournaments (including missed cuts): $60
+amateur, $120 developmental and $200 professional; skipped or withdrawn events
+do not replenish it. Unspent funds carry forward. Prize earnings, bonuses and
+travel expenses are separate. Every played round includes a $12 essentials
+allowance. Other orders, including cooler purchases and all alcohol, debit the
+discretionary budget. Orders exceeding available funds are disabled. Fixed
+fictional currency equivalents are used for overseas courses.
+
+Between events, invest in driver, iron, wedge and putter fittings, or full-swing,
+short-game and putting lessons. All have three increasingly expensive levels,
+improve live career shot physics and simulated player cards, and are saved with
+the career. Standard rounds and rival profiles are unchanged. Upgraded career
+cards do not submit to the ordinary leaderboard.
 
 The career save is local to the device, versioned separately from course-based
 rounds and tournaments. Calendar, eligibility, season and world rankings,
