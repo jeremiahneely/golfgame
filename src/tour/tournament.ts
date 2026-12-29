@@ -16,7 +16,7 @@ const EASE: Record<Rivals, number> = { relaxed: 0.24, level: 0.08, fierce: -0.07
 
 /** A tournament being played. The rivals' scores all follow from the seed, so only the player's are kept. */
 export interface CareerRival { id: number; name: string; short: string; who: number; from: string; player: string; skill: number }
-export interface CareerEntry { id: string; eventId: string; name: string; event: TourEvent; field: CareerRival[]; simulated?: boolean; refreshments?: RefreshmentSpend; upgrades?: Upgrades }
+export interface CareerEntry { id: string; eventId: string; name: string; event: TourEvent; field: CareerRival[]; simulated?: boolean; refreshments?: RefreshmentSpend; entryFeeCents?: number; upgrades?: Upgrades }
 export interface Tour {
   course: string; seed: number; format: Format; rivals: Rivals; player: string; tee: string;
   /** Which round is being played, from 0. */

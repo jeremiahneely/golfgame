@@ -579,9 +579,16 @@ round, skip weeks, or withdraw; a tournament cannot be replayed once recorded
 in a season. Standalone play and tournament saves are unaffected.
 
 The discretionary budget starts at $400 in Full Career or $800 in Tour/Majors.
-It is replenished after completed tournaments (including missed cuts): $60
-amateur, $120 developmental and $200 professional; skipped or withdrawn events
-do not replenish it. Unspent funds carry forward. Prize earnings, bonuses and
+It is replenished after completed tournaments: $60
+amateur, $120 developmental and $200 professional. Better finishes earn more:
+winner 3×, top three 2×, top ten 1.5×, top twenty 1.25×; the highest applicable
+reward wins. Missed cuts, skips and withdrawals earn nothing. Municipal events
+are free; entry is $50 for developmental qualifying and tour events, and $100
+for professional qualifying and tour events. The fee is deducted once when an
+event is entered or simulated; skipped events are free, and withdrawals and
+missed cuts do not refund the fee. A player may enter on credit but cannot buy
+upgrades or paid refreshments until the discretionary balance recovers. The balance rebuilds deterministically from saved results. Unspent funds
+carry forward. Prize earnings, bonuses and
 travel expenses are separate. Every played round includes a $12 essentials
 allowance. Other orders, including cooler purchases and all alcohol, debit the
 discretionary budget. Orders exceeding available funds are disabled. Fixed
