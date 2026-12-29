@@ -59,7 +59,7 @@ export function pageOf(cards: readonly Card[], q: Query): Page {
 export function cardFrom(v: unknown, now: number): Card | null {
   const c = v as Card; if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(c.id) || typeof c.name !== 'string') return null;
   const name = tidyName(c.name);
-  if (c.careerMajor !== undefined && (!['masters', 'pga', 'us-open', 'open'].includes(c.careerMajor) || !whole(c.careerUpgradeLevels, 0, 21))) return null;
+  if (c.careerMajor !== undefined && (!['masters', 'pga', 'us-open', 'open'].includes(c.careerMajor) || !whole(c.careerUpgradeLevels, 0, 35))) return null;
   if (c.careerMajor === undefined && c.careerUpgradeLevels !== undefined) return null;
   if (!name || !word(c.course) || !['all', 'front', 'back'].includes(c.part) || !word(c.tee) || !word(c.golfer) || !['full', 'numbers', 'off'].includes(c.help)) return null;
   const set = isWeather(c.weather) && isPins(c.pins) && isGround(c.ground); if (!set && !fromDay(c.day)) return null;
