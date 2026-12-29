@@ -1,4 +1,4 @@
-import { careerCash } from './careerSpending';
+import { careerCash, upgradeTotal } from './careerSpending';
 import { EVENTS, eventOf, type TourEvent } from './events';
 import { careerRoster, careerCard, eventForTour, Field, newTour, rank, type Tour, type Row, type TourHole, type CareerRival } from './tournament';
 import { loadCareer, saveCareer, type Career, type CareerEvent, type CareerLevel, type CareerMode, type CareerRegion, type StartRegion, type Major, type CareerResult, type Status } from './careerState';
@@ -134,7 +134,7 @@ export function careerTournament(c: Career, e: CareerEvent): Tour {
     setup: e.major === 'us-open' || e.major === 'open' ? 'open' : undefined, tier: e.major ? 'major' : c.level === 'professional' ? 'tour' : c.level === 'developmental' ? 'regional' : base.tier === 'local' ? 'local' : 'regional' };
   const tee = careerTee(c, e), seed = (c.seed ^ Math.imul(e.week, 0x85ebca6b) ^ Math.imul(c.season, 0x9e3779b1)) >>> 0;
   const t = newTour(e.course, event, { format: 'full', player: c.player, rivals: 'level', tee }, careerCourseHoles(e.course, tee), seed);
-  t.career = { id: c.id, eventId: e.id, name: c.name, event, field };
+  t.career = { id: c.id, eventId: e.id, name: c.name, event, field, upgrades: { ...c.upgrades } };
   return t;
 }
 export function enterCareer(c: Career): Tour | null {
@@ -262,5 +262,5 @@ export function careerStats(c: Career) {
   const earnings = results.reduce((n, r) => n + r.earnings, 0), sponsorship = results.reduce((n, r) => n + r.sponsorship, 0), expenses = results.reduce((n, r) => n + r.cost, 0);
   // Career payouts are fictional game currency; no actual purchases or transfers.
   return { starts: results.length, wins: wins.length, cuts: results.filter((r) => r.status === 'cut').length, majors, earnings, expenses,
-    sponsorship, refreshmentCents, cashCents: careerCash(c), net: earnings + sponsorship - expenses - refreshmentCents / 100, grandSlam: majors.every((m) => m.count > 0), topTens: results.filter((r) => r.place !== null && r.place <= 10 && r.status !== 'cut').length };
+    sponsorship, refreshmentCents, cashCents: careerCash(c), upgradeCents: upgradeTotal(c.upgrades), net: earnings + sponsorship - expenses, grandSlam: majors.every((m) => m.count > 0), topTens: results.filter((r) => r.place !== null && r.place <= 10 && r.status !== 'cut').length };
 }

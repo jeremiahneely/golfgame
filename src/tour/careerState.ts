@@ -1,3 +1,4 @@
+import type { Upgrades } from './careerSpending';
 import type { Tour, CareerRival } from './tournament';
 
 export type CareerMode = 'full' | 'tour' | 'majors';
@@ -20,7 +21,7 @@ export interface Career {
   version: 1; id: string; seed: number; name: string; player: string; mode: CareerMode;
   level: CareerLevel; region: CareerRegion; rounds: 1 | 2 | 4;
   season: number; cursor: number; schedule: CareerEvent[]; history: CareerResult[];
-  roster: Record<CareerLevel, CareerRival[]>; active: Tour | null;
+  roster: Record<CareerLevel, CareerRival[]>; active: Tour | null; upgrades?: Upgrades;
   worldHistory: { season: number; event: CareerEvent; field: CareerResult['field'] }[];
 }
 
