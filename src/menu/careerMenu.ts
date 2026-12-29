@@ -1,9 +1,9 @@
 import { CARDS } from '../course/catalogue';
 import { PLAYERS, handicap, playerBy } from '../physics/player';
 import type { Options } from '../game/options';
-import { MODES, LEVELS, REGIONS, MAJORS, careerStats, currentEvent, eligibility, enterCareer, newCareer, nextCareerLevel, nextCareerSeason,
+import { MODES, LEVELS, REGIONS, START_REGIONS, MUNI_WINS_REQUIRED, municipalWins, MAJORS, careerStats, currentEvent, eligibility, enterCareer, newCareer, nextCareerLevel, nextCareerSeason,
   simulateCareer, simulateCareerRound, skipCareer, standings, withdrawCareer, careerTournament } from '../tour/career';
-import { loadCareer, saveCareer, type CareerMode, type CareerRegion, type Career, type CareerResult } from '../tour/careerState';
+import { loadCareer, saveCareer, type CareerMode, type StartRegion, type Career, type CareerResult } from '../tour/careerState';
 import type { Tour } from '../tour/tournament';
 import { box, buttons, el, segment } from './parts';
 import { portrait, thumb } from './pictures';
@@ -30,7 +30,7 @@ export class CareerMenu {
   private mode: CareerMode = 'majors';
   private name = '';
   private player: string;
-  private region: CareerRegion = 'southwest';
+  private region: StartRegion | '' = '';
   private rounds: 1 | 2 | 4 = 1;
   private error = '';
   constructor(private readonly options: Options, private readonly launch: (t: Tour) => void, private readonly redraw: () => void) { this.player = playerBy(options.player).id; }
@@ -40,7 +40,7 @@ export class CareerMenu {
   }
   private create(previous: Career | null): Node[] {
     const forms = [
-      ['full', 'Full Career', 'Start as an amateur. Earn your card, qualify and climb the professional tour.'],
+      ['full', 'Full Career', 'Choose New Mexico or the Great Plains. Win local muni tournaments, then qualify for the pro circuit.'],
       ['tour', 'Tour Career', 'Start on tour. Twelve tournaments each year, including all four majors.'],
       ['majors', 'Majors Career', 'Four championships each season. Chase the career Grand Slam.'],
     ] as const;
@@ -53,24 +53,33 @@ export class CareerMenu {
     name.setAttribute('aria-label', 'Career golfer name'); name.oninput = () => this.name = name.value;
     const form = box('career-panel career-form', el('h2', 'Create your career'), cards, box('career-form-grid',
       box('career-field', el('span', 'Name'), name), selectRow('Golfer', this.player, PLAYERS.map((p) => [p.id, `${p.name} · ${handicap(p.hcp)}`] as const), (v) => { this.player = v; }),
-      ...(this.mode === 'full' ? [selectRow('Home region', this.region, Object.entries(REGIONS) as [CareerRegion, string][], (v) => { this.region = v; })] : []),
+      ...(this.mode === 'full' ? [selectRow<StartRegion | ''>('Starting region', this.region, [['', 'Choose your starting region'], ...Object.entries(START_REGIONS) as [StartRegion, string][]], (v) => { this.region = v; this.redraw(); })] : []),
       segment('Rounds per event', [['1', 'One'], ['2', 'Two'], ['4', 'Full']] as const, String(this.rounds), (v) => { this.rounds = Number(v) as 1 | 2 | 4; })),
+      ...(this.mode === 'full' ? [el('p', 'Win at two different municipal golf facilities to unlock qualifying school. Finish in its top 10 to earn a spot on the developmental tour. Wins carry over between seasons.')] : []),
       el('p', 'All events start level. Rivals have their own skills, with no automatic matching to your handicap. You can simulate or skip an event rather than play it.'),
       ...(this.error ? [el('p', this.error, 'bad')] : []),
       buttons([{ label: 'Begin career', go: true, act: () => {
+        if (this.mode === 'full' && !this.region) return;
         if (previous && !window.confirm('Replace your current career and all its results?')) return;
-        const career = newCareer({ mode: this.mode, region: this.region, rounds: this.rounds, player: this.player, name: this.name || this.options.name }, (Math.random() * 2 ** 32) >>> 0);
+        const career = newCareer({ mode: this.mode, region: this.region || 'southwest', rounds: this.rounds, player: this.player, name: this.name || this.options.name }, (Math.random() * 2 ** 32) >>> 0);
         const ok = saveCareer(career); if (ok) { this.setup = false; this.tab = 'calendar'; } this.done(ok);
       } }, ...(previous ? [{ label: 'Keep current career', act: () => { this.setup = false; this.redraw(); } }] : [])]));
+    if (this.mode === 'full' && !this.region) form.querySelector<HTMLButtonElement>('button.go')!.disabled = true;
     return [form];
   }
   private dashboard(c: Career): Node[] {
     const e = currentEvent(c), s = careerStats(c), rank = standings(c).find((r) => r.id === -1)!, world = standings(c, true).find((r) => r.id === -1)!;
-    const identity = box('career-identity', portrait(c.player, true), box('career-id-copy', el('p', MODES[c.mode], 'career-kicker'), el('h2', c.name), el('p', `${LEVELS[c.level]} · Season ${c.season} · ${handicap(playerBy(c.player).hcp)} handicap`)));
+    const identity = box('career-identity', portrait(c.player, true), box('career-id-copy', el('p', MODES[c.mode], 'career-kicker'), el('h2', c.name), el('p', `${LEVELS[c.level]}${c.mode === 'full' ? ' · ' + REGIONS[c.region] : ''} · Season ${c.season} · ${handicap(playerBy(c.player).hcp)} handicap`)));
     const top = box('career-panel career-overview', identity, box('career-metrics', metric('Season rank', rank.points ? '#' + rank.rank : '–'), metric('Career wins', String(s.wins)), metric('Career earnings', money(s.earnings)), metric('World rank', world.points ? '#' + world.rank : '–')));
+    const ladder = c.mode === 'full' && c.level === 'amateur' && c.region !== 'international';
+    const wins = municipalWins(c);
+    const progress = ladder ? box('career-panel career-section', el('h2', 'Local municipal circuit'),
+      el('p', wins >= MUNI_WINS_REQUIRED ? 'Qualifying school unlocked. Finish in the top 10 to earn your developmental tour card.' :
+        `${wins}/${MUNI_WINS_REQUIRED} municipal facilities won. Win at ${MUNI_WINS_REQUIRED} different municipal facilities to unlock qualifying school.`),
+      el('p', 'Local wins carry forward between seasons. Ranking points alone do not earn a tour card.', 'small')) : null;
     let hero: HTMLElement;
     if (e) {
-      const reason = eligibility(c, e), t = c.active ?? careerTournament(c, e);
+      const reason = c.active ? null : eligibility(c, e), t = c.active ?? careerTournament(c, e);
       const action = () => { const entry = enterCareer(c); if (entry) this.launch(entry); else this.done(false); };
       const choices = c.active ? [
         { label: 'Resume tournament', go: true, act: action },
@@ -95,14 +104,14 @@ export class CareerMenu {
     }
     const tabs = segment('Career', [['calendar', 'Calendar'], ['rankings', 'Rankings'], ['history', 'Career record']] as const, this.tab, (v) => { this.tab = v; this.redraw(); }); tabs.classList.add('tabs', 'career-tabs');
     const list = this.tab === 'calendar' ? this.calendar(c) : this.tab === 'rankings' ? this.ranking(c) : this.history(c);
-    return [top, hero, ...(this.error ? [el('p', this.error, 'bad')] : []), tabs, list, box('career-bottom', el('p', 'Career progress is saved on this device.'), buttons([{ label: 'New career', act: () => { this.setup = true; this.redraw(); } }]))];
+    return [top, ...(progress ? [progress] : []), hero, ...(this.error ? [el('p', this.error, 'bad')] : []), tabs, list, box('career-bottom', el('p', 'Career progress is saved on this device.'), buttons([{ label: 'New career', act: () => { this.setup = true; this.region = ''; this.redraw(); } }]))];
   }
   private calendar(c: Career): HTMLElement {
     return box('career-panel career-calendar', ...c.schedule.map((e, i) => {
       const result = c.history.find((r) => r.event.id === e.id);
       const cls = i === c.cursor ? ' current' : i < c.cursor ? ' past' : '';
       return box('career-event' + cls, box('career-week', el('b', String(e.week).padStart(2, '0')), el('span', 'WEEK')),
-        box('career-event-name', el('strong', e.name), el('small', courseName(e.course))), el('span', result ? (result.place === null || result.status === 'cut' ? status(result) : `${status(result)} · #${result.place}`) : i === c.cursor ? 'UP NEXT' : e.major ? 'MAJOR' : e.qualifying ? 'QUALIFYING' : '', 'career-event-status'));
+        box('career-event-name', el('strong', e.name), el('small', courseName(e.course))), el('span', result ? (result.place === null || result.status === 'cut' ? status(result) : `${status(result)} · #${result.place}`) : i === c.cursor ? 'UP NEXT' : e.major ? 'MAJOR' : e.qualifying ? (eligibility(c,e) ? 'LOCKED' : 'QUALIFYING') : '', 'career-event-status'));
     }));
   }
   private ranking(c: Career): HTMLElement {
