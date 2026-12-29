@@ -1,3 +1,4 @@
+import { careerCash } from './careerSpending';
 import { EVENTS, eventOf, type TourEvent } from './events';
 import { careerRoster, careerCard, eventForTour, Field, newTour, rank, type Tour, type Row, type TourHole, type CareerRival } from './tournament';
 import { loadCareer, saveCareer, type Career, type CareerEvent, type CareerLevel, type CareerMode, type CareerRegion, type StartRegion, type Major, type CareerResult, type Status } from './careerState';
@@ -181,7 +182,7 @@ export function applyCareerResult(c: Career, t: Tour, status: Status, rows: read
   const winner = played && override?.won ? c.name : final.find((r) => r.place === 1 && (!r.you || played))?.name ?? '';
   const result: CareerResult = { event: { ...e }, season: c.season, status, place, total: status === 'skipped' || status === 'withdrawn' ? null : me?.total ?? null,
     rounds: status === 'skipped' || status === 'withdrawn' ? 0 : t.day + 1, winner: winner === 'You' ? c.name : winner, points: played && place !== null && !e.qualifying ? points(e, place) : 0,
-    earnings: played && place !== null ? winnings(e, place, Math.max(1, final.filter((r) => r.place === place).length)) : 0, sponsorship: played ? sponsorBonus(c, e, place) : 0, cost: status === 'skipped' ? 0 : travel(e),
+    earnings: played && place !== null ? winnings(e, place, Math.max(1, final.filter((r) => r.place === place).length)) : 0, sponsorship: played ? sponsorBonus(c, e, place) : 0, cost: status === 'skipped' ? 0 : travel(e), refreshmentCents: t.career.refreshments?.cents ?? 0,
     field: final.filter((r) => !r.you).map((r) => ({ id: r.id, place: r.place, points: e.qualifying ? 0 : points(e, r.place) })) };
   advanceWorld(c, e.week); c.history.push(result); c.cursor++; c.active = null; return result;
 }
@@ -257,8 +258,9 @@ export function nextCareerSeason(c: Career): boolean {
 export function careerStats(c: Career) {
   const results = c.history.filter((r) => r.status !== 'skipped'), wins = results.filter((r) => r.place === 1 && ['played', 'simulated'].includes(r.status));
   const majors = majorOrder.map((major) => ({ major, count: wins.filter((r) => r.event.major === major).length }));
+  const refreshmentCents = results.reduce((n, r) => n + (r.refreshmentCents ?? 0), 0) + (c.active?.career?.refreshments?.cents ?? 0);
   const earnings = results.reduce((n, r) => n + r.earnings, 0), sponsorship = results.reduce((n, r) => n + r.sponsorship, 0), expenses = results.reduce((n, r) => n + r.cost, 0);
   // Career payouts are fictional game currency; no actual purchases or transfers.
   return { starts: results.length, wins: wins.length, cuts: results.filter((r) => r.status === 'cut').length, majors, earnings, expenses,
-    sponsorship, net: earnings + sponsorship - expenses, grandSlam: majors.every((m) => m.count > 0), topTens: results.filter((r) => r.place !== null && r.place <= 10 && r.status !== 'cut').length };
+    sponsorship, refreshmentCents, cashCents: careerCash(c), net: earnings + sponsorship - expenses - refreshmentCents / 100, grandSlam: majors.every((m) => m.count > 0), topTens: results.filter((r) => r.place !== null && r.place <= 10 && r.status !== 'cut').length };
 }

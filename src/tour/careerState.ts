@@ -13,7 +13,7 @@ export interface CareerEvent {
 }
 export interface CareerResult {
   event: CareerEvent; season: number; status: Status; place: number | null;
-  total: number | null; rounds: number; winner: string; points: number; earnings: number; sponsorship: number; cost: number;
+  total: number | null; rounds: number; winner: string; points: number; earnings: number; sponsorship: number; cost: number; refreshmentCents?: number;
   field: { id: number; place: number; points: number }[];
 }
 export interface Career {

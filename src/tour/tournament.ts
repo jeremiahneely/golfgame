@@ -6,6 +6,7 @@ import { PIN_LEVELS, expectedStrokes, hardship, type GroundId, type PinsId } fro
 import { REGULARS, lookFor } from '../people/look';
 import { eventOf, type TourEvent } from './events';
 import { saveCareerTour, type CareerLevel } from './careerState';
+import type { RefreshmentSpend } from './careerSpending';
 
 /** The last round alone, close behind the leader, or every round from the start. */
 export type Format = 'final' | 'full';
@@ -15,7 +16,7 @@ const EASE: Record<Rivals, number> = { relaxed: 0.24, level: 0.08, fierce: -0.07
 
 /** A tournament being played. The rivals' scores all follow from the seed, so only the player's are kept. */
 export interface CareerRival { id: number; name: string; short: string; who: number; from: string; player: string; skill: number }
-export interface CareerEntry { id: string; eventId: string; name: string; event: TourEvent; field: CareerRival[]; simulated?: boolean }
+export interface CareerEntry { id: string; eventId: string; name: string; event: TourEvent; field: CareerRival[]; simulated?: boolean; refreshments?: RefreshmentSpend }
 export interface Tour {
   course: string; seed: number; format: Format; rivals: Rivals; player: string; tee: string;
   /** Which round is being played, from 0. */
