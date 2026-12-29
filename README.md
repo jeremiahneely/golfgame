@@ -315,6 +315,8 @@ The map was traced from a photograph that sat up to 5 m off the ground, which le
 
 The 12th's cottonwoods are placed the same way as the 15th's, one by one, and match a photograph from above its fairway. They have broad, low crowns, as they stand in the open.
 
+The plum and sumac thickets are built as the gorse is (`src/render/gorse.ts`), from a picture of leaves of their own (`tools/bake-prairie-thicket.py`).
+
 Estimated: how tall the grass stands (knee to chest high) and its colours, which stems are plum or sumac thickets, tree species, the look of the clubhouse, pins, lines of play, bunker depth and green speed.
 
 How tall grass works, on any course whose file has a `plant` function:

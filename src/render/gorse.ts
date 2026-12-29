@@ -17,6 +17,8 @@ export interface Sheet { across: number; plain: readonly number[]; flowers: read
 const DUNES: Sheet = { across: 2, plain: [0, 1], flowers: [2], body: 3 };
 /** The links' own picture (tools/bake-links-gorse.py), as used by a bush with a few flowers and by one covered in them. */
 const GREEN: Sheet = { across: 3, plain: [0, 1], flowers: [3], body: 2, round: true }, GOLD: Sheet = { across: 3, plain: [3, 0], flowers: [4, 3, 4], body: 5, round: true };
+/** The prairie's picture (tools/bake-prairie-thicket.py): sandhill plum, and sumac turning red here and there. */
+const PLUM: Sheet = { across: 3, plain: [0, 1], flowers: [1], body: 2, round: true }, SUMAC: Sheet = { across: 3, plain: [3, 0], flowers: [4, 3], body: 5, round: true };
 interface Bush { x: number; z: number; r: number; wide: number; seed: number; tint: Color; gold: boolean; lift: number; matrix: Matrix4; clumps?: Matrix4[] }
 /** On the links the picture brings the colour, and a green tint would only sour the flowers. */
 const LINKS = ['#ffffff', '#f6f0dc', '#e9f0dc', '#fff6e0', '#e4e6d2'].map((c) => new Color(c));
@@ -32,6 +34,7 @@ const SHADES = ['#e2eee0', '#d8dcc4', '#c8d6bd', '#e6e2c4', '#c2ccba'].map((c) =
  * Gorse: dense dark mounds that run together into thickets, bristling at the edge. Each is a solid body in a picture of massed
  * shoots, which nobody can see through, with cards of single sprays standing out of it. The pictures are drawn by tools/bake-gorse.py
  * and, for the links of Scotland, where whole drifts of it stand in flower, tools/bake-links-gorse.py.
+ * The prairie's thickets of plum and sumac are built the same way from a picture of their own, and stand only where the survey found them.
  * Balls and feet pass through; a ball in it lies in the deepest grass.
  */
 export class Gorse {
@@ -45,21 +48,22 @@ export class Gorse {
 
   /** `trees` is how far off trees are drawn in full, which tells a phone's settings from a computer's. `grows` says where a bush may stand. */
   constructor(private readonly course: Course, map: Texture, trees = 50, grows: (x: number, z: number) => boolean = () => true) {
-    const links = !course.dunes, shades = links ? LINKS : SHADES;
+    const prairie = course.data.look?.region === 'prairie', links = !course.dunes && !prairie, shades = course.dunes ? SHADES : LINKS;
     const random = rng(9173), heights = course.heights, taken = new Set<number>(), cell = (x: number, z: number) => Math.floor(x / STEP) * 65536 + Math.floor(z / STEP), pathNear = pathsNear(course.data.paths);
     // Those the survey found, nudged off the even rows some of them were noted in, and never over mown grass, sand or a path.
     const add = (x: number, z: number, r: number, least: number, shy: number): void => {
       const room = -Math.max(...(['fairway', 'green', 'tee', 'sand', 'path'] as const).map((k) => course.fields[k].bilinear(x, z))); if (room < shy || course.fields.water.bilinear(x, z) > -r || !grows(x, z)) return;
-      let wide = Math.max(r * least, Math.min(r * (3.7 + random() * 0.9), 2 * room)), tall = r * (1.35 + random() * 0.7), lift = links ? 1.3 : 1; tall *= lift; // the Scottish survey notes how high each bush stands
+      let wide = Math.max(r * least, Math.min(r * (prairie ? 2.4 + random() * 0.8 : 3.7 + random() * 0.9), 2 * room)), tall = r * (1.35 + random() * 0.7), lift = links ? 1.3 : 1; tall *= lift; // the Scottish survey notes how high each bush stands
       const shade = 0.78 + random() * 0.36;
       // Beside a cart path it is kept low enough to see over. The clumps seen close up grow from `r`, so that is cut down too.
       const path = overhangs(pathNear, x, z, wide, tall); if (path) { tall = BRUSH; lift = 1; r = Math.min(r, 0.55); wide = Math.min(wide, Math.max(1.2, 2 * path.gap)); }
-      this.bushes.push({ x, z, r, wide, lift, seed: (random() * 1e9) | 0, gold: links && noise(x / 31, 5, z / 27) + 0.9 * (noise(x / 6, 11, z / 6) - 0.5) > 0.49, tint: shades[(random() * shades.length) | 0].clone().multiplyScalar(shade), matrix: this.stand(x, z, wide, tall, wide * (0.85 + random() * 0.3), random() * 6.283) });
+      this.bushes.push({ x, z, r, wide, lift, seed: (random() * 1e9) | 0, gold: (links || prairie) && noise(x / 31, 5, z / 27) + 0.9 * (noise(x / 6, 11, z / 6) - 0.5) > 0.49, tint: shades[(random() * shades.length) | 0].clone().multiplyScalar(shade), matrix: this.stand(x, z, wide, tall, wide * (0.85 + random() * 0.3), random() * 6.283) });
       for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (!i || !j) taken.add(cell(x + i * 1.2, z + j * 1.2));
     };
     for (const [x, z, r] of course.data.shrubs ?? []) { const a = x + (random() - 0.5) * 1.6, b = z + (random() - 0.5) * 1.6, moved = course.tall(a, b) > 0.6; add(moved ? a : x, moved ? b : z, r, 2.3, -9); }
     // The survey marks the ground under a thicket as deep, but notes only some of its bushes. The rest close the gaps.
-    for (let z0 = heights.minZ + 6; z0 < heights.minZ + (heights.nz - 1) * heights.cell - 6; z0 += STEP) for (let x0 = heights.minX + 6; x0 < heights.minX + (heights.nx - 1) * heights.cell - 6; x0 += STEP) {
+    // On the prairie the deep ground is grass.
+    if (!prairie) for (let z0 = heights.minZ + 6; z0 < heights.minZ + (heights.nz - 1) * heights.cell - 6; z0 += STEP) for (let x0 = heights.minX + 6; x0 < heights.minX + (heights.nx - 1) * heights.cell - 6; x0 += STEP) {
       const x = x0 + random() * STEP * 0.8, z = z0 + random() * STEP * 0.8, deep = course.tall(x, z); if (deep < THICK || taken.has(cell(x, z)) || course.structures.near(x, z)) continue;
       add(x, z, 0.7 + 0.35 * random() + 0.6 * (deep - THICK), 2.6, 1.2);
     }
@@ -68,7 +72,7 @@ export class Gorse {
     // A bush close by is three to a dozen clumps.
     const kind = (sheet: Sheet, bloom: number, far: number): BufferGeometry[] => [mound(random, 8, 4, full ? 64 : links ? 20 : 34, full ? 0.36 : links ? 0.46 : 0.4, bloom, sheet), mound(random, 8, 3, full ? 30 : 18, full ? 0.36 : 0.42, links ? bloom : bloom * 0.6, sheet),
       ...(engine.gpu ? [crown(random, 4, 1, sheet), crown(random, 3, 1, sheet)] : [mound(random, 6, 2, 4, 0.46, far, sheet)])];
-    (links ? [...kind(GREEN, 0.14, 0.14), ...kind(GOLD, 0.7, 0.7)] : kind(DUNES, 0.03, 0)).forEach((g, i) => {
+    (prairie ? [...kind(PLUM, 0, 0), ...kind(SUMAC, 0.2, 0.2)] : links ? [...kind(GREEN, 0.14, 0.14), ...kind(GOLD, 0.7, 0.7)] : kind(DUNES, 0.03, 0)).forEach((g, i) => {
       const k = i % this.shapes, m = new InstancedMesh(g, material, k === CLOSE ? Math.min(6000, n * 14) : n); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, SHADES[0]); m.count = 0;
       m.castShadow = k < FAR; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m);
     });
