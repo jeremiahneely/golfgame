@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyCareerResult, careerCourseHoles, careerSchedule, careerStats, careerTournament, currentEvent, eligibility, enterCareer, finishCareerTour, newCareer, nextCareerSeason, simulateCareer, simulateCareerRound, skipCareer, standings, withdrawCareer } from '../src/tour/career';
+import { applyCareerResult, careerCourseHoles, careerSchedule, careerStats, careerTournament, currentEvent, eligibility, enterCareer, finishCareerTour, municipalWins, newCareer, nextCareerLevel, nextCareerSeason, simulateCareer, simulateCareerRound, skipCareer, standings, withdrawCareer } from '../src/tour/career';
 import { loadCareer, saveCareer, type Career, type CareerMode } from '../src/tour/careerState';
 import { eventForTour, Field, loadTour, newTour, saveTour, type Row } from '../src/tour/tournament';
 import { eventOf } from '../src/tour/events';
@@ -23,17 +23,17 @@ describe('career schedules and progression', () => {
   it('offers amateur and developmental qualifiers in each region', () => {
     for (const region of ['southwest', 'great-plains', 'international'] as const) for (const [level, n] of [['amateur', 9], ['developmental', 12]] as const) {
       const s = careerSchedule('full', level, region, 1);
-      expect(s).toHaveLength(n); expect(s.at(-1)?.qualifying).toBe(true); expect(s.at(-1)?.week).toBe(32);
+      expect(s).toHaveLength(level === 'amateur' && region === 'southwest' ? 8 : n); expect(s.at(-1)?.qualifying).toBe(true); expect(s.at(-1)?.week).toBe(32);
       expect(s.every((e) => careerCourseHoles(e.course, '').length > 0)).toBe(true);
     }
   });
-  it('requires three starts for Q School; promotes only at season end', () => {
+  it('requires municipal wins to unlock Q School; promotes only at season end', () => {
     const c = start('full'); saveCareer(c);
-    for (let n = 0; n < 8; n++) expect(skipCareer(c)).toBe(true);
-    expect(eligibility(c)).toContain('three'); expect(enterCareer(c)).toBeNull();
+    while (!currentEvent(c)!.qualifying) expect(skipCareer(c)).toBe(true);
+    expect(eligibility(c)).toContain('municipal'); expect(enterCareer(c)).toBeNull();
     expect(skipCareer(c)).toBe(true); expect(nextCareerSeason(c)).toBe(true); expect(c.level).toBe('amateur');
     // Played victories qualify through performance, not skipped events.
-    for (let n = 0; n < 8; n++) {
+    while (!currentEvent(c)!.qualifying) {
       const t = careerTournament(c, currentEvent(c)!); const event = eventForTour(t), holes = careerCourseHoles(t.course, t.tee);
       const rows = new Field(event, holes, t).board(holes.map((h) => Math.max(2, h.par - 2)), 0, true);
       expect(applyCareerResult(c, t, 'played', rows, { place: 1, won: true })).not.toBeNull();
@@ -115,7 +115,7 @@ describe('career tournament integration', () => {
     };
     const a = run('tour'), b = run('tour');
     expect(a.history).toEqual(b.history); expect(a.history).toHaveLength(36);
-    const full = run('full'); expect(full.worldHistory.length).toBeGreaterThanOrEqual(21); expect(full.worldHistory.every((r) => r.season === 3)).toBe(true);
+    const full = run('full'); expect(full.worldHistory.length).toBeGreaterThanOrEqual(20); expect(full.worldHistory.every((r) => r.season === 3)).toBe(true);
     expect(full.history.every((r) => r.points >= 0 && r.earnings >= 0 && r.cost >= 0)).toBe(true);
     expect(loadCareer()?.season).toBe(4);
   });
@@ -141,5 +141,61 @@ describe('expanded championship rotation', () => {
     expect([...byMajor.get('pga')!].sort()).toEqual(['bethpage-black', 'oakmont', 'southern-hills', 'tpc-sawgrass', 'tpc-scottsdale']);
     expect([...byMajor.get('us-open')!].sort()).toEqual(['oakmont', 'pebble-beach', 'pinehurst-2', 'shinnecock']);
     expect([...byMajor.get('open')!].sort()).toEqual(['royal-county-down', 'royal-portrush', 'st-andrews']);
+  });
+});
+
+
+describe('Full Career municipal ladder', () => {
+  const record = (c: Career, place: number, simulated = false) => {
+    const e = currentEvent(c)!, t = careerTournament(c, e), holes = careerCourseHoles(t.course,t.tee);
+    const rows = new Field(eventForTour(t),holes,t).board(holes.map(h=>Math.max(2,h.par-1)),0,true);
+    return applyCareerResult(c,t,simulated?'simulated':'played',rows,{place,won:place===1});
+  };
+  it('requires choosing one of two regions and all new amateur events are local municipal golf', () => {
+    const mk = (region: 'southwest'|'great-plains'|'international', mode: CareerMode='full') =>
+      newCareer({ mode, rounds:1, player:'jaylen', region, name:'Test' },22);
+    expect(()=>mk('international')).toThrow('Choose New Mexico or the Great Plains');
+    expect(mk('international','majors').level).toBe('professional');
+    const nm=mk('southwest'), gp=mk('great-plains');
+    expect(nm.schedule.filter(e=>!e.qualifying).map(e=>e.course).sort()).toEqual(['arroyo-del-oso','dam9','ladera','ladera-executive','los-altos','los-altos-short','puerto-del-sol']);
+    expect(gp.schedule.filter(e=>!e.qualifying).every(e=>['lafortune-par3','lafortune','arthur-b-sim','bailey-ranch','south-lakes','tex-consolver','auburn-hills','macdonald','blackjack-ridge'].includes(e.course))).toBe(true);
+    expect(nm.schedule.at(-1)?.course).toBe('unm-championship');
+    expect(gp.schedule.at(-1)?.course).toBe('auburn-hills');
+  });
+  it('does not let consistent top finishes replace municipal victories', () => {
+    const c=start('full'); saveCareer(c);
+    while(!currentEvent(c)!.qualifying) record(c,2);
+    expect(municipalWins(c)).toBe(0);
+    expect(standings(c).find(r=>r.id===-1)!.rank).toBeLessThanOrEqual(5);
+    expect(eligibility(c)).toContain('0/2'); expect(enterCareer(c)).toBeNull(); expect(simulateCareer(c)).toBe(false);
+    expect(skipCareer(c)).toBe(true); expect(nextCareerLevel(c)).toBe('amateur');
+  });
+  it('counts different municipal facilities, preserves earned wins across seasons, and requires a successful qualifier', () => {
+    const c=start('full'); saveCareer(c);
+    // Dam 9 and Arroyo del Oso belong to the same municipal facility.
+    while(!currentEvent(c)!.qualifying) {
+      const id=currentEvent(c)!.course;
+      if(id==='dam9'||id==='arroyo-del-oso') record(c,1,true); else skipCareer(c);
+    }
+    expect(municipalWins(c)).toBe(1); expect(eligibility(c)).toContain('1/2');
+    expect(skipCareer(c)).toBe(true); expect(nextCareerSeason(c)).toBe(true);
+    expect(municipalWins(c)).toBe(1);
+    while(!currentEvent(c)!.qualifying) {
+      if(currentEvent(c)!.course==='los-altos') record(c,1); else skipCareer(c);
+    }
+    expect(municipalWins(c)).toBe(2); expect(eligibility(c)).toBeNull();
+    // Two wins earn a chance at Q School, not a tour card.
+    record(c,11); expect(nextCareerLevel(c)).toBe('amateur'); expect(nextCareerSeason(c)).toBe(true);
+    while(!currentEvent(c)!.qualifying) skipCareer(c);
+    expect(eligibility(c)).toBeNull(); record(c,10);
+    expect(nextCareerLevel(c)).toBe('developmental'); expect(nextCareerSeason(c)).toBe(true);
+    expect(c.level).toBe('developmental');
+  });
+  it('keeps an already-entered qualifier resumable without granting unearned promotion', () => {
+    const c=start('full'); saveCareer(c);
+    while(!currentEvent(c)!.qualifying) skipCareer(c);
+    c.active=careerTournament(c,currentEvent(c)!); saveCareer(c);
+    expect(enterCareer(c)?.career?.eventId).toBe(currentEvent(c)!.id);
+    record(c,1); expect(nextCareerLevel(c)).toBe('amateur');
   });
 });
