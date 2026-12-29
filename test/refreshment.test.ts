@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ITEMS, affected, airshot, conditionFrom, consume, felt, fresh, hunger, jitters, luck, stuffed, tiredness, mood, refused, stage, strength, sway, wearOff, type Condition } from '../src/physics/refreshment';
-import { SCRATCH, playerBy } from '../src/physics/player';
+import { BLACKOUT, FINISHED, ITEMS, affected, airshot, conditionFrom, consume, felt, fresh, hunger, jitters, luck, stuffed, tiredness, mood, refused, stage, strength, sway, wearOff, type Condition } from '../src/physics/refreshment';
+import { AVERAGE_WEIGHT, PLAYERS, SCRATCH, playerBy } from '../src/physics/player';
 
 const item = (id: string) => ITEMS.get(id)!;
 const after = (n: number, id = 'beer', c: Condition = { ...fresh(), empty: 3 }): Condition => { for (let i = 0; i < n; i++) c = consume(c, item(id)); return c; };
@@ -25,8 +25,37 @@ describe('drink', () => {
     expect(wearOff(after(4)).drink).toBeCloseTo(d - 0.25); expect(wearOff(after(2), 4).drink).toBeCloseTo(after(2).drink - 1); expect(wearOff(after(2), 8).drink).toBe(0);
   });
   it('puts a golfer out, and then out for good', () => {
-    expect(after(7).due).toBe(0); expect(after(8).due).toBe(1); expect(after(10).due).toBe(2); expect(after(12, 'water', after(7)).due).toBe(0);
+    expect(after(BLACKOUT - 1).due).toBe(0); expect(after(BLACKOUT).due).toBe(1); expect(after(FINISHED - 1).due).toBe(1); expect(after(FINISHED).due).toBe(2); expect(after(12, 'water', after(BLACKOUT - 1)).due).toBe(0);
     expect(refused(after(12), item('beer'))).toBe('');
+  });
+  it('keeps four whiskeys from ending play even for the lightest hungry golfer', () => {
+    for (const p of PLAYERS) for (const id of ['whisky', 'fireball']) for (const empty of [0, 3, 17]) {
+      let c = { ...fresh(), empty };
+      for (let n = 0; n < 4; n++) c = consume(c, item(id), p.weight);
+      expect(c.due).toBe(0);
+      expect(strength(c)).toBeLessThan(strength({ ...fresh(), empty }));
+    }
+    const four = after(4, 'whisky');
+    expect(four.drink).toBeCloseTo(5.2);
+    expect(stage(four)).toBe(3);
+    expect(sway(four)).toBeGreaterThan(0.5);
+    expect(strength(four)).toBeLessThan(0.85);
+    // A familiar drink load is still just as severe; it simply no longer forces sleep.
+    const severe = after(8);
+    expect(severe.due).toBe(0);
+    expect(stage(severe)).toBe(4);
+    expect(airshot(severe)).toBeCloseTo(0.24);
+    expect(sway(severe)).toBe(1);
+    expect(strength(severe)).toBeCloseTo(0.66 * Math.exp(-0.1));
+    expect(affected(SCRATCH, severe).aim).toBeCloseTo(SCRATCH.aim * 3.4);
+  });
+  it('retains the higher pass-out and round-ending boundaries for actual menu drinks', () => {
+    const whisky = item('whisky');
+    const at = (drink: number) => consume({ ...fresh(), empty: 3, drink }, whisky, AVERAGE_WEIGHT);
+    expect(at(BLACKOUT - 1.31).due).toBe(0);
+    expect(at(BLACKOUT - 1.29).due).toBe(1);
+    expect(at(FINISHED - 1.31).due).toBe(1);
+    expect(at(FINISHED - 1.29).due).toBe(2);
   });
   it('has no floor under the strength it takes', () => {
     expect(strength(after(16))).toBeLessThan(strength(after(12))); expect(strength(after(30))).toBeLessThan(0.1); expect(strength(after(30))).toBeGreaterThan(0);
@@ -34,7 +63,7 @@ describe('drink', () => {
   it('is hidden a little by coffee, though not from the liver', () => {
     const drunk = after(5), with1 = after(1, 'coffee', drunk), with9 = after(9, 'coffee', drunk);
     expect(with1.drink).toBe(drunk.drink); expect(sway(with1)).toBeLessThan(sway(drunk)); expect(strength(with1)).toBeGreaterThan(strength(drunk)); expect(felt(with9)).toBeCloseTo(drunk.drink - 0.7);
-    expect(after(9, 'coffee', after(8)).due).toBe(1);
+    expect(after(9, 'coffee', after(BLACKOUT)).due).toBe(1);
   });
   it('hits harder on an empty stomach', () => { expect(after(1, 'beer', { ...fresh(), empty: 16 }).drink).toBeGreaterThan(after(1, 'beer', fresh()).drink); });
 });
@@ -72,7 +101,7 @@ describe('weight', () => {
   const down = (who: string, id: string, n: number): Condition => { let c: Condition = { ...fresh(), empty: 3 }; for (let i = 0; i < n; i++) c = consume(c, item(id), playerBy(who).weight); return c; };
   it('lets a heavy golfer drink and eat more than a light one', () => {
     for (const light of ['priya', 'trevor']) {
-      expect(down('tank', 'beer', 8).due).toBe(0); expect(down(light, 'beer', 7).due).toBe(1);
+      expect(down('tank', 'beer', 9).due).toBe(0); expect(down(light, 'beer', 9).due).toBe(1);
       expect(refused(down('tank', 'burger', 6), item('burger'))).toBe(''); expect(refused(down(light, 'burger', 4), item('burger'))).not.toBe('');
     }
   });
