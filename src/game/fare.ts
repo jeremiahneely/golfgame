@@ -20,6 +20,10 @@ export interface FareEvents {
   /** They have just had this. */
   had(i: Item, said: { title: string; body: string }): void;
   sold(i: Item, to: 'hand' | 'cart'): void; closed(): void;
+  /** Career-only prices and budget; ordinary rounds retain their original tab. */
+  budget?(): string | null;
+  quote?(i: Item, price: number, currency: string): { text: string; affordable: boolean } | null;
+  purchased?(i: Item, price: number, currency: string): void;
   /** They want the drinks cart to come. */
   call(): void;
 }
@@ -62,22 +66,22 @@ export class Fare {
   /** Puts something other than food and drink on the tab. */
   charge(v: number): void { this.state = { ...this.state, tab: this.state.tab + v }; this.on.changed(); if (this.open) this.draw(); }
   private buy(i: Item, price: number, to: 'hand' | 'cart'): void {
-    if (to === 'cart' ? !this.cart || this.state.cooler.length >= COOLER : !!refused(this.state, i)) return;
-    this.state = { ...this.state, tab: this.state.tab + price }; this.on.sold(i, to); if (to === 'cart') { this.state = { ...this.state, cooler: [...this.state.cooler, i.id] }; this.on.changed(); } else this.have(i); this.draw();
+    if ((to === 'cart' ? !this.cart || this.state.cooler.length >= COOLER : !!refused(this.state, i)) || this.on.quote?.(i, price, this.money)?.affordable === false) return;
+    this.state = { ...this.state, tab: this.state.tab + price }; this.on.sold(i, to); if (to === 'cart') { this.state = { ...this.state, cooler: [...this.state.cooler, i.id] }; this.on.changed(); } else this.have(i); this.on.purchased?.(i, price, this.money); this.draw();
   }
   private take(i: Item): void { const at = this.state.cooler.indexOf(i.id); if (at < 0 || refused(this.state, i)) return; this.state = { ...this.state, cooler: this.state.cooler.filter((_, k) => k !== at) }; this.have(i); this.draw(); }
   private have(i: Item): void { const was = this.state; this.state = consume(was, i, this.weight); this.on.changed(); this.on.had(i, effect(was, this.state, i)); }
 
   private draw(first = false): void {
     const c = this.state, bar = this.open === 'bar', b = this.bar, focus = document.activeElement instanceof HTMLElement && this.root.contains(document.activeElement) ? document.activeElement.dataset.k : undefined, scroll = this.root.querySelector('.list')?.scrollTop ?? 0;
-    const head = box('head', box('', el('h2', bar ? b!.name : 'Food and drink'), el('p', bar ? `Tab ${this.price(c.tab)}. ${this.walking ? 'Bag' : 'Cart'} ${this.cart ? `${c.cooler.length} of ${COOLER}` : 'gone'}.` : !this.cart ? 'Your cooler went with the cart.' : !c.cooler.length ? (this.walking ? 'The bag your caddie carries is empty.' : 'The cooler on your cart is empty.') : this.near ? `${this.walking ? 'In the bag' : 'Cooler'} ${c.cooler.length} of ${COOLER}.` : this.walking ? 'Your caddie has these. Wait for them to catch up.' : 'Your cooler is on the cart. Go back to it to get at this.'))), shut = el('button', bar ? 'Done' : 'Close'); shut.onclick = () => this.close(); shut.dataset.k = 'shut'; head.append(shut);
+    const head = box('head', box('', el('h2', bar ? b!.name : 'Food and drink'), el('p', bar ? `Tab ${this.price(c.tab)}. ${this.walking ? 'Bag' : 'Cart'} ${this.cart ? `${c.cooler.length} of ${COOLER}` : 'gone'}.` : !this.cart ? 'Your cooler went with the cart.' : !c.cooler.length ? (this.walking ? 'The bag your caddie carries is empty.' : 'The cooler on your cart is empty.') : this.near ? `${this.walking ? 'In the bag' : 'Cooler'} ${c.cooler.length} of ${COOLER}.` : this.walking ? 'Your caddie has these. Wait for them to catch up.' : 'Your cooler is on the cart. Go back to it to get at this.'))), shut = el('button', bar ? 'Done' : 'Close'); shut.onclick = () => this.close(); shut.dataset.k = 'shut'; head.append(shut); const budget = this.on.budget?.(); if (budget) head.firstElementChild!.append(el('p', budget));
     const meter = (name: string, v: number, text: string, bad = false) => { const m = box(`meter${bad ? ' low' : ''}`, el('span', name), el('b', text)), t = box('gauge'), f = el('i'); f.style.width = `${Math.round(v * 100)}%`; t.append(f); m.append(t); return m; };
     const food = 1 - hunger(c), off = strength(c), l = luck(c), s = stage(c);
     const how = box('how', meter('Luck', l / 0.8, s >= 4 ? 'Spent' : l > 0.6 ? 'High' : l > 0.25 ? 'Up' : s >= 3 ? 'Fading' : l > 0 ? 'A little' : 'Usual', s >= 3), meter('Strength', (off - 0.6) / 0.4, `${Math.round(off * 100)}%`, off < 0.93), meter('Stomach', Math.max(0.03, food * Math.max(0.35, 1 - c.empty / 14)), stuffed(c) > 0.5 ? 'Bloated' : stuffed(c) ? 'Sluggish' : brimming(c) ? 'Full of drink' : food < 0.34 ? 'Starving' : food < 0.7 ? 'Hungry' : c.empty > 5 ? 'Peckish' : 'Fine', food < 0.7 || stuffed(c) > 0 || brimming(c)), meter('Balance', 1 - sway(c), ['Steady', 'Steady', 'Loose', 'Going', 'Gone'][s], s >= 2), meter('Caffeine', Math.min(1, c.caffeine / 3.5), jitters(c) > 0.5 ? 'Shaking' : jitters(c) ? 'Jittery' : c.caffeine >= 0.6 ? 'Alert' : c.caffeine > 0 ? 'A little' : 'None', jitters(c) > 0));
     const list = box('list'), row = (i: Item, right: string, ...go: HTMLButtonElement[]) => { list.append(box('item', icon(i.kind), box('what', el('b', i.name), el('small', refused(c, i) || i.note)), el('span', right, 'num'), box('go2', ...go))); }, act = (k: string, label: string, name: string, f: () => void, can = true, main = false) => { const x = el('button', label, main ? 'go' : ''); x.disabled = !can; x.dataset.k = k; x.setAttribute('aria-label', `${label}: ${name}`); x.onclick = f; return x; };
     if (bar) for (const [title, eats] of [['Food', true], ['Drinks', false]] as const) {
       const all = Object.entries(b!.menu).map(([id, price]) => [ITEMS.get(id)!, price] as const).filter(([i]) => solid(i) === eats); if (all.length) list.append(el('h3', title));
-      for (const [i, price] of all) { row(i, this.price(price), act(`${i.id}-now`, verb(i), i.name, () => this.buy(i, price, 'hand'), !refused(c, i), true), act(`${i.id}-cart`, this.walking ? 'To bag' : 'To cart', i.name, () => this.buy(i, price, 'cart'), this.cart && c.cooler.length < COOLER)); }
+      for (const [i, price] of all) { const quote = this.on.quote?.(i, price, this.money), affordable = quote?.affordable !== false; row(i, quote?.text ?? this.price(price), act(`${i.id}-now`, verb(i), i.name, () => this.buy(i, price, 'hand'), affordable && !refused(c, i), true), act(`${i.id}-cart`, this.walking ? 'To bag' : 'To cart', i.name, () => this.buy(i, price, 'cart'), affordable && this.cart && c.cooler.length < COOLER)); }
     } else for (const id of [...new Set(c.cooler)]) { const i = ITEMS.get(id)!, n = c.cooler.filter((x) => x === id).length; row(i, n > 1 ? `×${n}` : '', act(id, verb(i), i.name, () => this.take(i), this.near && !refused(c, i), true)); }
     if (!bar && !this.walking) { const said = { coming: ['On its way', 'It will find you.'], here: ['It is right here', 'Order from it.'], cross: ['Not taking orders', 'You know why.'], off: ['Drinks cart', 'Brings food and cold drinks to you, wherever you are.'] }[this.van ?? 'off'], x = act('call', 'Call it over', 'Drinks cart', () => this.on.call(), !this.van, true); list.prepend(box('item', icon('cup'), box('what', el('b', said[0]), el('small', said[1])), el('span', '', 'num'), box('go2', x))); }
     this.root.replaceChildren(head, how, list); this.root.hidden = false; list.scrollTop = scroll; this.root.setAttribute('aria-label', bar ? 'Menu' : 'Cooler');

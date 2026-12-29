@@ -66,6 +66,8 @@ import { Scars } from './scars';
 import { SwingPad, type SwingResult } from './swing';
 import { Show } from '../tour/show';
 import { finishCareerTour } from '../tour/career';
+import { loadCareer, saveCareerTour } from '../tour/careerState';
+import { careerCash, dollars, recordRefreshment, refreshmentQuote, ROUND_ALLOWANCE, roundSpending } from '../tour/careerSpending';
 import { Field, endDay, saveTour, suddenDeath, type Outcome, type Tour } from '../tour/tournament';
 import type { Ascent, Burst } from '../course/ascent';
 import type { Fan } from '../tour/gallery';
@@ -197,6 +199,24 @@ export class Game {
     }, this.pad);
     this.fare = new Fare(course.data.id, {
       changed: () => { this.feel(); if (this.state === 'plan') this.decide({}); },
+      budget: () => {
+        const t = this.show?.tour, c = loadCareer();
+        if (!t?.career || c?.id !== t.career.id || c.active?.seed !== t.seed) return null;
+        return `Career cash ${dollars(careerCash(c))} · essentials allowance ${dollars(ROUND_ALLOWANCE - roundSpending(t.career, t.day).allowanceUsed)} left`;
+      },
+      quote: (item, price, currency) => {
+        const t = this.show?.tour, c = loadCareer();
+        if (!t?.career || c?.id !== t.career.id || c.active?.seed !== t.seed) return null;
+        const q = refreshmentQuote(t.career, t.day, item, price, currency), affordable = q.basic || q.charge <= careerCash(c);
+        return { text: q.charge ? `${dollars(q.charge)}${affordable ? '' : ' · over budget'}` : 'Included', affordable };
+      },
+      purchased: (item, price, currency) => {
+        const t = this.show?.tour, c = loadCareer();
+        if (!t?.career || c?.id !== t.career.id || c.active?.seed !== t.seed) return;
+        recordRefreshment(t.career, t.day, item, price, currency);
+        // Save purchases immediately, not just after finishing the next hole.
+        saveCareerTour(t);
+      },
       had: (i, said) => { this.sound.unlock(); this.sound.sip(i.kind); this.sip.take(i.id); this.hud.toast(said.title, said.body); this.linger(4); },
       sold: (i, to) => { this.sound.unlock(); this.sound.till(); if (this.state === 'inside') this.room?.put(i.id, to === 'hand' ? 0.5 : 1.6); if (this.stall) { this.stall.sold = 0; if (this.stall.seat === null) this.drinks.own.sold(); } if (to === 'cart') { this.hud.toast(i.name, this.explorer.walkingOnly ? 'Your caddie has it in the bag.' : 'In the cooler on your cart.'); this.linger(2.5); } },
       closed: () => { this.hud.root.classList.remove('serving'); this.hud.find(null); this.offered = null; this.stall = null; }, call: () => this.callCart(),
