@@ -578,6 +578,13 @@ rounds when creating a career. Play, simulate an event or the rest of a saved
 round, skip weeks, or withdraw; a tournament cannot be replayed once recorded
 in a season. Standalone play and tournament saves are unaffected.
 
+Career cash starts at $1,000 for Full Career or $10,000 for Tour/Majors.
+A $12 per-round allowance covers ordinary snacks, coffee, water and cheap meals;
+premium food and alcohol debit game cash, including orders for the cooler.
+These purchases persist immediately and appear in the event record and net earnings.
+Premium purchases cannot exceed available cash; ordinary essentials remain available.
+The menu uses fixed fictional dollar equivalents for local currencies.
+
 The career save is local to the device, versioned separately from course-based
 rounds and tournaments. Calendar, eligibility, season and world rankings,
 earnings, travel costs, sponsor bonuses, major trophies and simulated opponents'
