@@ -598,8 +598,9 @@ Between events, invest in driver, iron, wedge and putter fittings, or full-swing
 short-game and putting lessons. All have five increasingly expensive levels,
 improve live career shot physics and simulated player cards, and are saved with
 the career. Standard rounds and rival profiles are unchanged. Completed career rounds are private by default, with an explicit Post score
-option at the end of each round. If posted, the leaderboard labels the event
-and number of purchased upgrade levels, including Grand Slam events. Simulated,
+option at the end of each round. If posted, the leaderboard labels the score as Career mode
+with an approximate upgrade-adjusted handicap. Event and upgrade metadata
+are retained internally, including Grand Slam events. Simulated,
 unfinished or blacked-out cards cannot be posted. Standalone rounds are unaffected.
 
 The career save is local to the device, versioned separately from course-based
@@ -607,3 +608,7 @@ rounds and tournaments. Calendar, eligibility, season and world rankings,
 earnings, travel costs, sponsor bonuses, major trophies and simulated opponents'
 results carry across seasons. Rankings, payouts and qualification rules are
 fictional and simplified for the game; no actual money changes hands.
+
+A resting ball on the green inside one foot in a played golf hole offers a
+Tap in action, which animates a short putt and counts one stroke. Practice and
+mini golf retain their normal putting controls.
