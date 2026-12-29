@@ -65,7 +65,7 @@ import { GROUNDS, PINS, conditionsOn, dealPins, expectedStrokes, isNormalGround,
 import { Scars } from './scars';
 import { SwingPad, type SwingResult } from './swing';
 import { Show } from '../tour/show';
-import { finishCareerTour } from '../tour/career';
+import { careerLeaderboard, finishCareerTour, publicTournamentRound } from '../tour/career';
 import { loadCareer, saveCareerTour } from '../tour/careerState';
 import { careerCash, dollars, recordRefreshment, refreshmentQuote, ROUND_ALLOWANCE, roundSpending, upgradedPlayer, upgradeTotal } from '../tour/careerSpending';
 import { Field, endDay, saveTour, suddenDeath, type Outcome, type Tour } from '../tour/tournament';
@@ -254,8 +254,8 @@ export class Game {
   }
   /** What goes on the leaderboard for a card with every hole filled in. */
   private slipFor(r: Round, scores: readonly number[], id: string, counts = true, name?: string): HTMLElement {
-    const c = this.course, holes = holesOf(c.holes, r.part), pars = holes.map((h) => h.par);
-    return finishSlip({ card: { id, name: name ?? this.options.name, course: c.data.id, part: r.part, holes: holes.length, tee: r.tee, weather: r.day.id, pins: r.level, ground: r.ground, golfer: playerBy(r.player).level, help: r.help ?? this.options.help, strokes: scores.reduce((a, b) => a + b, 0), par: pars.reduce((a, b) => a + b, 0), spent: this.fare.state.tab, money: houseOf(c.data.id)?.currency ?? '$', at: Date.now() },
+    const c = this.course, holes = holesOf(c.holes, r.part), pars = holes.map((h) => h.par), major = this.show ? careerLeaderboard(this.show.tour) : null;
+    return finishSlip({ card: { id, name: name ?? this.options.name, ...(major ?? {}), course: c.data.id, part: r.part, holes: holes.length, tee: r.tee, weather: r.day.id, pins: r.level, ground: r.ground, golfer: playerBy(r.player).level, help: r.help ?? this.options.help, strokes: scores.reduce((a, b) => a + b, 0), par: pars.reduce((a, b) => a + b, 0), spent: this.fare.state.tab, money: houseOf(c.data.id)?.currency ?? '$', at: Date.now() },
       course: c.data.name, scores, pars, counts, named: (n) => { this.options.name = n; saveOptions(this.options); } });
   }
   /** The same slip for as long as the group's card is on screen, which is redrawn as friends finish. */
@@ -331,7 +331,7 @@ export class Game {
   /** The last card of a tournament day is in. */
   private dayOver(lead: Node[] = []): void {
     const s = this.show!, t = s.tour, e = s.event, r = this.round!, c = this.course, { hole } = c, again = (x: Tour) => { this.hud.close(); this.begin(x); }, leave: Choice = { label: 'Save and quit', act: () => this.quit() };
-    const slip = r.blacked ? [el('p', BLACKED)] : upgradeTotal(t.career?.upgrades) ? [el('p', 'Career upgrades are active. This round counts toward your career, not the standard leaderboard.')] : [this.slipFor(r, r.scores, crypto.randomUUID())];
+    const slip = r.blacked ? [el('p', BLACKED)] : !publicTournamentRound(t) ? [el('p', 'This round is saved in your career record. Only Grand Slam events count toward the public leaderboard.')] : [this.slipFor(r, r.scores, crypto.randomUUID())];
     const day = t.day, o = endDay(t, s.field, e), me = o.place, stands = `You are ${me.tied ? 'tied for' : ''} ${nth(me.place)}, on ${against(me.total)}.`.replace('  ', ' '); if (!r.blacked && !upgradeTotal(t.career?.upgrades)) this.keepBest(r);
     if (o.what === 'won' || o.what === 'over') { this.crowned(o.what === 'won', { place: me.place, winner: o.winner, rows: o.rows, detail: `You finished on ${against(me.total)}${o.what === 'over' ? `, ${me.tied ? 'tied for ' : ''}${nth(me.place)}` : ''}.` }, [...lead, ...slip]); return; }
     if (o.what === 'cut') { if (t.career) finishCareerTour(t, 'cut', o.rows); else { saveTour(c.data.id, null); this.count(false, me.place); } this.hud.dialog([...lead, el('h1', 'Missed the cut'), el('p', `The cut fell at ${against(o.line!)}, and you are on ${against(me.total)}. Your week ends here.`), s.table(10, o.line, o.rows), this.card(r), ...slip, buttons(t.career ? [{ label: 'Back to career', go: true, act: () => this.quit() }] : [{ label: 'Leave', act: () => this.quit() }, { label: 'Enter again', go: true, act: () => again(s.again(fate())) }])]).classList.add('wide'); return; }
