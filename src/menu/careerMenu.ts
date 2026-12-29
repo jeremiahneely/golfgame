@@ -1,4 +1,4 @@
-import { dollars } from '../tour/careerSpending';
+import { careerCash, dollars, eventAllowance, MAX_UPGRADE, purchaseUpgrade, UPGRADE_CATALOG, upgradeCost, upgradeLevel, type UpgradeId } from '../tour/careerSpending';
 import { CARDS } from '../course/catalogue';
 import { PLAYERS, handicap, playerBy } from '../physics/player';
 import type { Options } from '../game/options';
@@ -26,7 +26,7 @@ function selectRow<T extends string>(label: string, value: T, options: readonly 
 }
 
 export class CareerMenu {
-  private tab: 'calendar' | 'rankings' | 'history' = 'calendar';
+  private tab: 'calendar' | 'rankings' | 'history' | 'development' = 'calendar';
   private setup = false;
   private mode: CareerMode = 'majors';
   private name = '';
@@ -71,7 +71,7 @@ export class CareerMenu {
   private dashboard(c: Career): Node[] {
     const e = currentEvent(c), s = careerStats(c), rank = standings(c).find((r) => r.id === -1)!, world = standings(c, true).find((r) => r.id === -1)!;
     const identity = box('career-identity', portrait(c.player, true), box('career-id-copy', el('p', MODES[c.mode], 'career-kicker'), el('h2', c.name), el('p', `${LEVELS[c.level]}${c.mode === 'full' ? ' · ' + REGIONS[c.region] : ''} · Season ${c.season} · ${handicap(playerBy(c.player).hcp)} handicap`)));
-    const top = box('career-panel career-overview', identity, box('career-metrics', metric('Season rank', rank.points ? '#' + rank.rank : '–'), metric('Career wins', String(s.wins)), metric('Career cash', dollars(s.cashCents)), metric('World rank', world.points ? '#' + world.rank : '–')));
+    const top = box('career-panel career-overview', identity, box('career-metrics', metric('Season rank', rank.points ? '#' + rank.rank : '–'), metric('Career wins', String(s.wins)), metric('Discretionary budget', dollars(s.cashCents)), metric('World rank', world.points ? '#' + world.rank : '–')));
     const ladder = c.mode === 'full' && c.level === 'amateur' && c.region !== 'international';
     const wins = municipalWins(c);
     const progress = ladder ? box('career-panel career-section', el('h2', 'Local municipal circuit'),
@@ -103,8 +103,8 @@ export class CareerMenu {
         el('p', `Season rank ${rank.points ? '#' + rank.rank : 'unranked'} · ${rank.points.toLocaleString()} points. ${next !== c.level ? 'You earned your tour card.' : 'Your record, earnings and rivals carry forward.'}`),
         buttons([{ label: `Start season ${c.season + 1}`, go: true, act: () => { this.tab = 'calendar'; this.done(nextCareerSeason(c)); } }]));
     }
-    const tabs = segment('Career', [['calendar', 'Calendar'], ['rankings', 'Rankings'], ['history', 'Career record']] as const, this.tab, (v) => { this.tab = v; this.redraw(); }); tabs.classList.add('tabs', 'career-tabs');
-    const list = this.tab === 'calendar' ? this.calendar(c) : this.tab === 'rankings' ? this.ranking(c) : this.history(c);
+    const tabs = segment('Career', [['calendar', 'Calendar'], ['rankings', 'Rankings'], ['development', 'Upgrades'], ['history', 'Career record']] as const, this.tab, (v) => { this.tab = v; this.redraw(); }); tabs.classList.add('tabs', 'career-tabs');
+    const list = this.tab === 'calendar' ? this.calendar(c) : this.tab === 'rankings' ? this.ranking(c) : this.tab === 'development' ? this.development(c) : this.history(c);
     return [top, ...(progress ? [progress] : []), hero, ...(this.error ? [el('p', this.error, 'bad')] : []), tabs, list, box('career-bottom', el('p', 'Career progress is saved on this device.'), buttons([{ label: 'New career', act: () => { this.setup = true; this.region = ''; this.redraw(); } }]))];
   }
   private calendar(c: Career): HTMLElement {
@@ -123,11 +123,24 @@ export class CareerMenu {
     };
     return box('career-panel career-ranking', box('career-section', el('h2', 'Season standings'), list(false)), box('career-section', el('h2', 'World ranking'), el('p', 'Current and previous season, weighted by tour level.'), list(true)));
   }
+  private development(c: Career): HTMLElement {
+    const balance = careerCash(c), cards = (kind: 'Equipment' | 'Lessons') => (Object.keys(UPGRADE_CATALOG) as UpgradeId[]).filter(id => UPGRADE_CATALOG[id].kind === kind).map(id => {
+      const q = UPGRADE_CATALOG[id], level = upgradeLevel(c.upgrades, id), cost = upgradeCost(id, level);
+      const control = el('button', level === MAX_UPGRADE ? 'Fully upgraded' : `Upgrade · ${dollars(cost)}`);
+      control.disabled = !!c.active || level === MAX_UPGRADE || balance < cost;
+      control.onclick = () => { const latest = loadCareer(); if (latest?.id === c.id && purchaseUpgrade(latest, id)) this.done(saveCareer(latest)); else this.done(false); };
+      return box('career-panel career-section', el('h3', q.name), el('p', `Level ${level} of ${MAX_UPGRADE} · ${q.detail}`), control);
+    });
+    return box('career-panel career-section', el('h2', 'Player development'), el('p', `${dollars(balance)} available · ${dollars(eventAllowance(c.level))} added after each completed event or missed cut. Unused funds roll over.`),
+      el('p', 'Use the same discretionary budget for food, drinks, club fittings and lessons. Upgrades permanently improve your career golfer and simulated scores; they never alter other game modes.'),
+      ...(c.active ? [el('p', 'Upgrade between tournaments.', 'career-lock')] : []),
+      el('h2', 'Equipment fittings'), ...cards('Equipment'), el('h2', 'Lessons'), ...cards('Lessons'));
+  }
   private history(c: Career): HTMLElement {
     const s = careerStats(c);
     return box('career-panel career-section', el('h2', s.grandSlam ? 'Career Grand Slam completed' : 'Career Grand Slam'),
       box('career-majors', ...s.majors.map((m) => metric(MAJORS[m.major], String(m.count)))),
-      box('career-metrics', metric('Starts', String(s.starts)), metric('Top tens', String(s.topTens)), metric('Missed cuts', String(s.cuts)), metric('Travel costs', money(s.expenses)), metric('Food and drink costs', dollars(s.refreshmentCents)), metric('Sponsor bonuses', money(s.sponsorship)), metric('Career earnings', money(s.earnings)), metric('Net career earnings', money(s.net))),
-      el('p', 'Sponsorship bonuses begin after three professional top-ten results. Full Career starts with $1,000; Tour and Majors start with $10,000. Every played round includes a $12 essentials allowance. Premium items and alcohol come out of your career cash. All amounts are fictional game money.'), el('h2', 'All results'), ...(c.history.length ? [table(['Season · Event', 'Result', 'To par', 'Earnings', 'Food & drink'], [...c.history].reverse().map((r) => [`${r.season} · ${r.event.name}`, r.place !== null && r.status !== 'cut' ? '#' + r.place + ' · ' + status(r) : status(r), signed(r.total), money(r.earnings), dollars(r.refreshmentCents ?? 0)]))] : [el('p', 'Your tournament results will appear here.')]));
+      box('career-metrics', metric('Starts', String(s.starts)), metric('Top tens', String(s.topTens)), metric('Missed cuts', String(s.cuts)), metric('Travel costs', money(s.expenses)), metric('Discretionary food & drink', dollars(s.refreshmentCents)), metric('Upgrades & lessons', dollars(s.upgradeCents)), metric('Sponsor bonuses', money(s.sponsorship)), metric('Career earnings', money(s.earnings)), metric('Net career earnings', money(s.net))),
+      el('p', 'Sponsorship bonuses begin after three professional top-ten results. The discretionary budget is separate from earnings, sponsor bonuses and travel costs. Every played round includes a $12 essentials allowance; other purchases and development use your discretionary funds. All amounts are fictional game money.'), el('h2', 'All results'), ...(c.history.length ? [table(['Season · Event', 'Result', 'To par', 'Earnings', 'Food & drink'], [...c.history].reverse().map((r) => [`${r.season} · ${r.event.name}`, r.place !== null && r.status !== 'cut' ? '#' + r.place + ' · ' + status(r) : status(r), signed(r.total), money(r.earnings), dollars(r.refreshmentCents ?? 0)]))] : [el('p', 'Your tournament results will appear here.')]));
   }
 }
