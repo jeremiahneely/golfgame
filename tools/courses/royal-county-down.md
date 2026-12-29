@@ -35,5 +35,7 @@ Newcastle, Northern Ireland: 18 holes, par 71, with the range, a putting green a
 - The striped aiming posts of the 2nd, 5th, 6th, 9th, 11th, 13th and 15th: that they stand there is known, but the exact spots are worked out from the line of play.
 - Depth of the sea bed and the state of the tide. Trees are as they were in 2010.
 - Gorse is cut back to 7 m from the greens, a little more than it is.
+- On the course side of the road, only the grove behind the first tee is trees. Everything else the lidar had tall is gorse, on the word of the owner, who knows the place; its bushes are in `royal-county-down-gorse.json`. That includes the tall belt along the western boundary, which casts long shadows on the 2021 photograph and may well be pines.
+- A pine that does stand by the front of the back tee on the 1st is left out, because in the game its crown filled the drive.
 - The climate is Belfast's, 45 km away. The bar's menu and the tournament are invented.
 - Fairways roll like a links; the owner approved it.
