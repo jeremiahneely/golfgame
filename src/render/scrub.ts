@@ -10,8 +10,6 @@ import { Gorse } from './gorse';
 import { port } from './port';
 import { Wiregrass } from './wiregrass';
 
-/** Sandhill plum and sumac: green below, reddening leaves at the top. */
-const THICKET = ['#46532c', '#71803f', '#a0764a'];
 /** Chamisa in flower. */
 const BLOOM = new Color('#f0bf1c');
 /** Sage, saltbush and chamisa differ in shade. */
@@ -37,6 +35,8 @@ export class Scrub {
   constructor(private readonly course: Course, trees: number, gorse?: Texture) {
     this.range = trees;
     if (course.data.look?.plants === 'wiregrass') { this.group.add((this.wiregrass = new Wiregrass(course, leafMaterial(), trees)).group); return; }
+    // The prairie's only brush is its thickets of plum and sumac. Its bare sand stays bare.
+    if (course.data.look?.region === 'prairie') { if (gorse) this.group.add((this.thickets = new Gorse(course, gorse, trees)).group); return; }
     const heath = course.data.look?.gorse; if (course.data.look?.region === 'woods' && !course.shore && !heath) return;
     const besides = (x: number, z: number) => beside(course, x, z, 60); // in a wood, what grows far from the holes is only undergrowth
     if (course.links || heath) { if (gorse) this.group.add((this.thickets = new Gorse(course, gorse, trees, heath ? besides : undefined)).group); if (course.shore && !course.dunes) this.map(course, leafMaterial(), brow(course), []); return; }
@@ -65,7 +65,7 @@ export class Scrub {
       this.mapped.push({ x, z, far: 260 + r * 330, matrix, tint: new Color(BROWS[(random() * BROWS.length) | 0]).multiplyScalar(0.75 + random() * 0.45) });
     }
     if (!this.mapped.length) return;
-    const leaves = course.shore ? COASTAL : course.data.look?.region === 'prairie' ? THICKET : SAGE, bloom = course.data.look?.season === 'autumn' ? 0.16 : 0;
+    const leaves = course.shore ? COASTAL : SAGE, bloom = course.data.look?.season === 'autumn' ? 0.16 : 0;
     [bush(random, leaves, 1, 1100, 0.62, bloom), bush(random, leaves, 1, 260, 1.35, bloom), course.shore ? bush(random, leaves, 1, 64, 5.2) : bush(random, leaves, 1, 36, 4.2, bloom * 0.5)].forEach((g, i) => {
       const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
     });

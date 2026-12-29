@@ -39,3 +39,13 @@ describe('gorse of the Scottish links', () => {
     const none = new Gorse(course, new Texture(), 50, () => false); expect(none.group.children).toHaveLength(0);
   });
 });
+
+describe('thickets of the prairie', () => {
+  const course = loadCourse('prairie-dunes'), gorse = new Gorse(course, new Texture()), meshes = gorse.group.children as InstancedMesh[], [x, z] = course.data.shrubs![0];
+  it('stands plum and sumac only where the survey found bushes, leaving the deep grass to the grass', () => {
+    expect(meshes).toHaveLength(6); gorse.update({ x, z }, 100);
+    const bushes = [1, 2, 4, 5].reduce((n, i) => n + meshes[i].count, 0);
+    expect(bushes).toBeGreaterThan(0); expect(bushes).toBeLessThanOrEqual(course.data.shrubs!.length);
+    expect(meshes[0].count).toBeGreaterThan(0); expect(meshes[3].count).toBeGreaterThan(0);
+  });
+});
