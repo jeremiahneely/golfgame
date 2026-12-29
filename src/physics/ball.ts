@@ -1,5 +1,5 @@
 import {
-  BALL_MASS, BALL_RADIUS as R, G, HOLE_DEPTH, HOLE_RADIUS, PIN_HEIGHT, PIN_RADIUS, rng,
+  BALL_MASS, BALL_RADIUS as R, G, HOLE_DEPTH, HOLE_RADIUS, FOOT, PIN_HEIGHT, PIN_RADIUS, rng,
   type Conditions, type SurfaceId, type V3, type World,
 } from './types';
 import type { Blight } from '../course/blight';
@@ -127,6 +127,7 @@ export class BallSim {
   /** Where the shot started, and whether the ball is brushing through tall grass. */
   private readonly from: V3 = { x: 0, y: 0, z: 0 };
   private brushing = false;
+  private tap: { x: number; z: number; roll: number } | null = null;
 
   private readonly aero: number;
 
@@ -137,6 +138,7 @@ export class BallSim {
 
   /** `y` tells a spot on a bridge from the one underneath it. */
   place(x: number, z: number, y?: number): void {
+    this.tap = null;
     this.pos.x = x; this.pos.z = z; this.pos.y = y ?? this.world.height(x, z); this.pos.y = this.floor(x, z) + R;
     set(this.vel, 0, 0, 0); set(this.spin, 0, 0, 0);
     this.mode = 'rest';
@@ -144,6 +146,7 @@ export class BallSim {
 
   private relief = 0;
   launch(vel: V3, spin: V3, onGround: boolean): void {
+    this.tap = null;
     set(this.vel, vel.x, vel.y, vel.z);
     set(this.spin, spin.x, spin.y, spin.z);
     this.mode = onGround ? 'ground' : 'air';
@@ -185,8 +188,33 @@ export class BallSim {
   get speed(): number { return Math.hypot(this.vel.x, this.vel.y, this.vel.z); }
   get moving(): boolean { return this.mode === 'air' || this.mode === 'ground' || this.mode === 'cup'; }
 
+  /** A tap-in is a deliberate, one-stroke convenience for a resting ball inside one foot on the green. */
+  get canTapIn(): boolean { return this.mode === 'rest' && this.resting === 'green' && Math.hypot(this.pos.x - this.world.pin.x, this.pos.z - this.world.pin.z) < FOOT; }
+  tapIn(): boolean {
+    if (!this.canTapIn) return false;
+    const p = this.pos, pin = this.world.pin, distance = Math.hypot(pin.x - p.x, pin.z - p.z), roll = .22 + distance * .9;
+    const vx = (pin.x - p.x) / roll, vz = (pin.z - p.z) / roll;
+    this.tap = { x: p.x, z: p.z, roll }; this.time = 0; this.mode = 'ground';
+    this.firstLanding = { ...p }; set(this.vel, vx, 0, vz); set(this.spin, vz / R, 0, -vx / R);
+    return true;
+  }
+  /** Animate the gentle roll and drop rather than teleporting the ball or playing a risky normal shot. */
+  private advanceTap(dt: number): void {
+    const t = this.tap!, pin = this.world.pin, p = this.pos, drop = .18;
+    this.time += dt;
+    const along = Math.min(1, this.time / t.roll);
+    p.x = t.x + (pin.x - t.x) * along; p.z = t.z + (pin.z - t.z) * along;
+    p.y = this.floor(p.x, p.z) + R;
+    if (along === 1) {
+      this.mode = 'cup'; set(this.vel, 0, -HOLE_DEPTH / drop, 0); set(this.spin, 0, 0, 0);
+      p.y = this.world.height(pin.x, pin.z) + R - HOLE_DEPTH * Math.min(1, (this.time - t.roll) / drop);
+    }
+    if (this.time >= t.roll + drop) { this.tap = null; this.mode = 'holed'; set(this.vel, 0, 0, 0); this.onEvent?.({kind:'holed'}); }
+  }
+
   /** Advances by dt, choosing sub-steps to suit what the ball is doing. */
   advance(dt: number): void {
+    if (this.tap) { this.advanceTap(dt); return; }
     let left = dt;
     while (left > 1e-9 && this.moving) {
       const h = Math.min(left, this.stepSize());
