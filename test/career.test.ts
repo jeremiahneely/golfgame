@@ -223,7 +223,7 @@ describe('career refreshments', () => {
   it('persists spending across save, simulation, withdrawal and final results without double billing', () => {
     const c = start('majors', 2); saveCareer(c); const t = enterCareer(c)!;
     expect(careerStats(start('full')).cashCents).toBe(START_CASH);
-    expect(careerStats(c).cashCents).toBe(PRO_START_CASH);
+    expect(careerStats(c).cashCents).toBe(PRO_START_CASH - 10000);
     recordRefreshment(t.career!, 0, ITEMS.get('beer')!, 7, '$');
     saveTour(t.course, t); const saved = loadCareer()!;
     expect(careerStats(saved)).toMatchObject({ refreshmentCents: 700, cashCents: PRO_START_CASH - 10000 - 700, net: 0 });
