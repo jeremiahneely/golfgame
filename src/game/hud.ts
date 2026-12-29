@@ -229,6 +229,7 @@ export class Hud {
     this.input('length').value = String(Math.round(d.power * 100)); this.$.lengthout.textContent = `${Math.round(d.power * 100)}%`;
   }
 
+  tapIn(available: boolean): void { this.$.ready.textContent = available ? 'Tap in' : 'Step up'; }
   swingHint(text: string): void { this.$.swinghint.textContent = text; }
   toast(title: string, body = '', low = false): void {
     const t = this.$.toast; t.hidden = false; t.classList.toggle('low', low); t.querySelector('b')!.textContent = title; t.querySelector('span')!.textContent = body;

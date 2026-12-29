@@ -6,7 +6,7 @@ import type { Course } from '../course/course';
 import type { Hole } from '../course/hole';
 import { choiceAt, clockAt, clockHour, flying, isTime, rollDay, weatherAt, weatherNow, type Day, type Weather } from '../course/weather';
 import { BallSim, type BallEvent } from '../physics/ball';
-import { CLUBS, PUTTER, SETUP_RANGE, SHOT_TYPES, hopOf, hopRoom, isPutt, judgeLie, puttScatter, riskOf, typeBy, type Execution, type Lie, type Setup, type Club } from '../physics/shot';
+import { CLUBS, PERFECT, PUTTER, SETUP_RANGE, SHOT_TYPES, hopOf, hopRoom, isPutt, judgeLie, puttScatter, riskOf, typeBy, type Execution, type Lie, type Setup, type Club } from '../physics/shot';
 import { WORST_BALL, WORST_FRIEND, add, healed, hurt, left, level, nameOf, piled, severity, fatal, worsened, type Injury } from '../physics/injury';
 import { playerBy } from '../physics/player';
 import { GOLFER_LOOKS } from '../people/golfers';
@@ -822,7 +822,10 @@ export class Game {
   // ---------------------------------------------------------------- planning
 
   /** `fresh` starts from a new lie; otherwise the last choices are kept. */
+  private tapping = false;
+  private get canTapIn(): boolean { return !this.practice && !this.mini && !this.finished && this.lie.surface === 'green' && this.ball.canTapIn; }
   private startPlan(fresh = false): void {
+    this.tapping = false;
     this.state = 'plan'; this.planned = this.strokes; this.swung = null; this.pending = null; this.pad.stop(); this.rig.pitch = 0;
     if (fresh) this.decision = this.guess();
     this.hud.aside(this.mini && !this.strokes ? 'Move tee' : !this.practice ? 'Walk' : this.practice.kind === 'range' ? 'Next flag' : 'New spot'); this.hud.show('plan');
@@ -879,6 +882,7 @@ export class Game {
       const near = this.caddie.reaches(this.ball.pos, this.lie), m = near ? this.caddie.playsLike(d, this.ball.pos, this.lie) : this.caddie.carryToday(d, this.ball.pos, this.lie);
       facts.unshift({ label: near ? 'Plays' : 'Carries today', value: `${Math.round(m / YARD)}` });
     }
+    this.hud.tapIn(this.canTapIn);
     this.hud.plan(d, this.lie, this.caddie.allowedTypes(d.club, this.lie), carry, facts, this.paceRange(), touch, this.help === 'off' ? '' : this.caddie.advice(d, this.lie, this.distance));
     this.view.guide.aim(this.ball.pos, target, putt ? 0.09 : touch ? 0.35 + this.shotLength() * 0.008 : Math.max(0.7, this.shotLength() * 0.012), putt ? 0.0022 : 0.0016);
     this.path = putt && this.help === 'full' ? this.caddie.puttPath(d, this.ball.pos, this.lie) : null;
@@ -965,6 +969,15 @@ export class Game {
   private stepUp(): void {
     if (this.state !== 'plan') return;
     this.sound.unlock(); this.fare.close(); this.rush = null; this.hud.ahead(null);
+    if (this.canTapIn) {
+      if (this.hud.modalOpen) return;
+      this.lockHelp();
+      this.tapping = true; this.distanceAtAddress = this.distance;
+      this.decision = { ...this.decision, club: PUTTER, type: SHOT_TYPES[0], setup: undefined, aim: this.caddie.headingTo(this.ball.pos, this.course.pin) };
+      this.pending = { ...PERFECT }; this.whiff = false; this.swung = 0; this.reach = .22; this.comment = 'Tap in';
+      this.state = 'strike'; this.hud.show(); this.hud.hideToast(); this.view.guide.group.visible = false;
+      return;
+    }
     this.state = 'swing'; this.hud.show('swing'); this.distanceAtAddress = this.distance;
     this.hud.swingHint((this.options.swing === 'drag' ? 'Pull back to the mark, then push up through the ball.' : 'Tap to start, tap at the mark, tap at the ball.') + (this.woodPutt ? ' Past the amber line it hops.' : ''));
     this.pad.start(this.meterTarget(), this.woodPutt ? this.hopLimit() : undefined);
@@ -1002,15 +1015,15 @@ export class Game {
   }
 
   private hit(ex: Execution): void {
-    const p = this.ball.pos, surface = this.lie.surface;
+    const p = this.ball.pos, surface = this.lie.surface, tap = this.tapping; this.tapping = false;
     this.shotStart = { x: p.x, y: p.y - BALL_RADIUS, z: p.z, surface, expected: expectedStrokes(surface, this.playing(p)), tee: this.strokes === 0 };
     this.strokes++; this.live?.strikes(this.taken, this.distance, surface, { putting: this.putting });
     const seed = this.fate ?? (this.random() * 1e9) | 0; this.fate = null;
-    const start = (): BallSim => { const s = new BallSim(this.course, this.cond, seed); s.place(p.x, p.z, p.y); this.caddie.strike(s, this.decision, this.shotStart, this.lie, ex); return s; };
+    const start = (): BallSim => { const s = new BallSim(this.course, this.cond, seed); s.place(p.x, p.z, p.y); if (!tap || !s.tapIn()) this.caddie.strike(s, this.decision, this.shotStart, this.lie, ex); return s; };
     // Run the shot once in advance so the cameras know where to stand.
     const preview = start();
     while (preview.moving && !preview.firstLanding) preview.advance(1 / 30);
-    this.landing = preview.firstLanding ?? { ...preview.pos };
+    this.landing = tap ? { x: this.course.pin.x, z: this.course.pin.z } : preview.firstLanding ?? { ...preview.pos };
     this.ball = start();
     this.ball.onEvent = (e) => this.onBallEvent(e);
     this.launch = this.ball.speed; this.trodden = false; this.smack = null; this.fallen = null; this.floored = null; this.others.field.freshBall(); this.hud.ahead(null); this.rush = null;
