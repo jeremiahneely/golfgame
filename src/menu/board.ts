@@ -29,7 +29,7 @@ export function leaderboard(data: MenuData, named: (name: string) => void): HTML
   /** One round. `place` is its number on the left, and `money` puts what was spent where the score usually is. */
   const rowOf = (c: Card, place: number, about: string[], money = false) => {
     const tee = data.courses[c.course]?.tees.find((t) => t.id === c.tee)?.name ?? c.tee;
-    const all = [...about, levelName(c.golfer), dayWords(c), `Caddie: ${HELP_NAMES[c.help]}`, ...(money ? [] : [`Spent ${spentOf(c)}`]), `${tee} tees`, dateOf(c.at)];
+    const all = [...about, ...(c.careerMajor ? [`Career major · ${c.careerUpgradeLevels ?? 0} upgrade levels`] : []), levelName(c.golfer), dayWords(c), `Caddie: ${HELP_NAMES[c.help]}`, ...(money ? [] : [`Spent ${spentOf(c)}`]), `${tee} tees`, dateOf(c.at)];
     const score = el('b', toPar(overOf(c)), overOf(c) < 0 ? 'under' : '');
     const total = money ? box('total num', el('b', spentOf(c)), el('small', `${toPar(overOf(c))} · ${c.strokes}`)) : box('total num', score, el('small', String(c.strokes)));
     const li = box('rank', el('b', String(place), 'place num'), box('who', el('b', c.name), el('small', all.join(' · '))), total); li.setAttribute('role', 'listitem'); return li;

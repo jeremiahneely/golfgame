@@ -1,8 +1,11 @@
+import type { Upgrades } from './careerSpending';
 import type { Tour, CareerRival } from './tournament';
 
 export type CareerMode = 'full' | 'tour' | 'majors';
 export type CareerLevel = 'amateur' | 'developmental' | 'professional';
-export type CareerRegion = 'southwest' | 'great-plains' | 'international';
+export type StartRegion = 'southwest' | 'great-plains';
+/** The old international career remains readable so an existing save is not discarded. */
+export type CareerRegion = StartRegion | 'international';
 export type Major = 'masters' | 'pga' | 'us-open' | 'open';
 export type Status = 'played' | 'simulated' | 'cut' | 'withdrawn' | 'skipped';
 export interface CareerEvent {
@@ -11,14 +14,14 @@ export interface CareerEvent {
 }
 export interface CareerResult {
   event: CareerEvent; season: number; status: Status; place: number | null;
-  total: number | null; rounds: number; winner: string; points: number; earnings: number; sponsorship: number; cost: number;
+  total: number | null; rounds: number; winner: string; points: number; earnings: number; sponsorship: number; cost: number; refreshmentCents?: number;
   field: { id: number; place: number; points: number }[];
 }
 export interface Career {
   version: 1; id: string; seed: number; name: string; player: string; mode: CareerMode;
   level: CareerLevel; region: CareerRegion; rounds: 1 | 2 | 4;
   season: number; cursor: number; schedule: CareerEvent[]; history: CareerResult[];
-  roster: Record<CareerLevel, CareerRival[]>; active: Tour | null;
+  roster: Record<CareerLevel, CareerRival[]>; active: Tour | null; upgrades?: Upgrades;
   worldHistory: { season: number; event: CareerEvent; field: CareerResult['field'] }[];
 }
 

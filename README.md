@@ -563,8 +563,11 @@ Elevation and lidar: USGS 3DEP; for St Andrews, © Crown copyright Scottish Gove
 
 ## Career
 
-From Career on the title screen, start an amateur Full Career (local circuit,
-developmental tour, qualifying school, then the 24-event professional season),
+From Career on the title screen, start an amateur Full Career by choosing
+New Mexico or the Great Plains. Win at two distinct municipal golf facilities
+to unlock qualifying school; a top-ten finish earns the developmental tour
+card. Local wins persist across seasons; ranking points alone cannot bypass
+the municipal ladder. Then qualify for the 24-event professional season. Or choose
 a 12-event Tour Career, or a four-event Majors Career. All use the same seeded
 tournament engine, with persistent independent rivals instead of a fresh field
 matched to the selected golfer. The four majors retain their identities across
@@ -574,6 +577,23 @@ available in ordinary round setup. Choose one, two or all
 rounds when creating a career. Play, simulate an event or the rest of a saved
 round, skip weeks, or withdraw; a tournament cannot be replayed once recorded
 in a season. Standalone play and tournament saves are unaffected.
+
+The discretionary budget starts at $400 in Full Career or $800 in Tour/Majors.
+It is replenished after completed tournaments (including missed cuts): $60
+amateur, $120 developmental and $200 professional; skipped or withdrawn events
+do not replenish it. Unspent funds carry forward. Prize earnings, bonuses and
+travel expenses are separate. Every played round includes a $12 essentials
+allowance. Other orders, including cooler purchases and all alcohol, debit the
+discretionary budget. Orders exceeding available funds are disabled. Fixed
+fictional currency equivalents are used for overseas courses.
+
+Between events, invest in driver, iron, wedge and putter fittings, or full-swing,
+short-game and putting lessons. All have five increasingly expensive levels,
+improve live career shot physics and simulated player cards, and are saved with
+the career. Standard rounds and rival profiles are unchanged. Only played rounds in career Grand Slam events (Masters, PGA Championship,
+U.S. Open, The Open) submit to the public leaderboard, labeled as career majors
+with the number of purchased upgrade levels. All other career tournaments stay
+in the career record. Standalone rounds are unaffected.
 
 The career save is local to the device, versioned separately from course-based
 rounds and tournaments. Calendar, eligibility, season and world rankings,

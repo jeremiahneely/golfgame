@@ -12,6 +12,13 @@ describe('the leaderboard', () => {
   it('still takes and shows rounds from when there were three levels', () => {
     const { weather, pins, ground, ...rest } = card, old: Card = { ...rest, day: 'tough' }; expect([weather, pins, ground]).toHaveLength(3); expect(cardFrom(old, 5000)).toEqual(old); expect(cardFrom(rest, 5000)).toBeNull(); expect(recap(old, 'Sandia', [4], [4]).split('\n')[2]).toMatch(/^Tough conditions/);
   });
+  it('preserves career-major provenance and upgrade count, and rejects invalid tags', () => {
+    for (const careerMajor of ['masters', 'pga', 'us-open', 'open'] as const) {
+      const c = { ...card, careerMajor, careerUpgradeLevels: 4 };
+      expect(cardFrom(c, 5000)).toEqual(c);
+    }
+    for (const bad of [{ careerMajor: 'muni', careerUpgradeLevels: 0 }, { careerMajor: 'masters', careerUpgradeLevels: 36 }, { careerUpgradeLevels: 0 }]) expect(cardFrom({ ...card, ...bad }, 5000)).toBeNull();
+  });
   it('turns away nonsense', () => {
     for (const bad of [{ name: '' }, { course: '<b>' }, { weather: 'silly' }, { pins: undefined }, { help: 'all' }, { strokes: 3 }, { strokes: 38.5 }, { holes: 40 }, { spent: -1 }, { id: 'x' }]) expect(cardFrom({ ...card, ...bad }, 5000)).toBeNull();
     expect(cardFrom(null, 0)).toBeNull();

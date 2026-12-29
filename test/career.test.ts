@@ -1,5 +1,8 @@
+import { playerBy } from '../src/physics/player';
+import { ITEMS } from '../src/physics/refreshment';
+import { recordRefreshment, roundSpending, refreshmentQuote, ROUND_ALLOWANCE, PRO_START_CASH, START_CASH, MAX_UPGRADE, UPGRADE_CATALOG, type Upgrades, careerCash, purchaseUpgrade, upgradeCost, upgradeLevel, upgradedPlayer, upgradeSimulation } from '../src/tour/careerSpending';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { applyCareerResult, careerCourseHoles, careerSchedule, careerStats, careerTournament, currentEvent, eligibility, enterCareer, finishCareerTour, newCareer, nextCareerSeason, simulateCareer, simulateCareerRound, skipCareer, standings, withdrawCareer } from '../src/tour/career';
+import { careerLeaderboard, publicTournamentRound, applyCareerResult, careerCourseHoles, careerSchedule, careerStats, careerTournament, currentEvent, eligibility, enterCareer, finishCareerTour, municipalWins, newCareer, nextCareerLevel, nextCareerSeason, simulateCareer, simulateCareerRound, skipCareer, standings, withdrawCareer } from '../src/tour/career';
 import { loadCareer, saveCareer, type Career, type CareerMode } from '../src/tour/careerState';
 import { eventForTour, Field, loadTour, newTour, saveTour, type Row } from '../src/tour/tournament';
 import { eventOf } from '../src/tour/events';
@@ -23,17 +26,17 @@ describe('career schedules and progression', () => {
   it('offers amateur and developmental qualifiers in each region', () => {
     for (const region of ['southwest', 'great-plains', 'international'] as const) for (const [level, n] of [['amateur', 9], ['developmental', 12]] as const) {
       const s = careerSchedule('full', level, region, 1);
-      expect(s).toHaveLength(n); expect(s.at(-1)?.qualifying).toBe(true); expect(s.at(-1)?.week).toBe(32);
+      expect(s).toHaveLength(level === 'amateur' && region === 'southwest' ? 8 : n); expect(s.at(-1)?.qualifying).toBe(true); expect(s.at(-1)?.week).toBe(32);
       expect(s.every((e) => careerCourseHoles(e.course, '').length > 0)).toBe(true);
     }
   });
-  it('requires three starts for Q School; promotes only at season end', () => {
+  it('requires municipal wins to unlock Q School; promotes only at season end', () => {
     const c = start('full'); saveCareer(c);
-    for (let n = 0; n < 8; n++) expect(skipCareer(c)).toBe(true);
-    expect(eligibility(c)).toContain('three'); expect(enterCareer(c)).toBeNull();
+    while (!currentEvent(c)!.qualifying) expect(skipCareer(c)).toBe(true);
+    expect(eligibility(c)).toContain('municipal'); expect(enterCareer(c)).toBeNull();
     expect(skipCareer(c)).toBe(true); expect(nextCareerSeason(c)).toBe(true); expect(c.level).toBe('amateur');
     // Played victories qualify through performance, not skipped events.
-    for (let n = 0; n < 8; n++) {
+    while (!currentEvent(c)!.qualifying) {
       const t = careerTournament(c, currentEvent(c)!); const event = eventForTour(t), holes = careerCourseHoles(t.course, t.tee);
       const rows = new Field(event, holes, t).board(holes.map((h) => Math.max(2, h.par - 2)), 0, true);
       expect(applyCareerResult(c, t, 'played', rows, { place: 1, won: true })).not.toBeNull();
@@ -115,7 +118,7 @@ describe('career tournament integration', () => {
     };
     const a = run('tour'), b = run('tour');
     expect(a.history).toEqual(b.history); expect(a.history).toHaveLength(36);
-    const full = run('full'); expect(full.worldHistory.length).toBeGreaterThanOrEqual(21); expect(full.worldHistory.every((r) => r.season === 3)).toBe(true);
+    const full = run('full'); expect(full.worldHistory.length).toBeGreaterThanOrEqual(20); expect(full.worldHistory.every((r) => r.season === 3)).toBe(true);
     expect(full.history.every((r) => r.points >= 0 && r.earnings >= 0 && r.cost >= 0)).toBe(true);
     expect(loadCareer()?.season).toBe(4);
   });
@@ -141,5 +144,174 @@ describe('expanded championship rotation', () => {
     expect([...byMajor.get('pga')!].sort()).toEqual(['bethpage-black', 'oakmont', 'southern-hills', 'tpc-sawgrass', 'tpc-scottsdale']);
     expect([...byMajor.get('us-open')!].sort()).toEqual(['oakmont', 'pebble-beach', 'pinehurst-2', 'shinnecock']);
     expect([...byMajor.get('open')!].sort()).toEqual(['royal-county-down', 'royal-portrush', 'st-andrews']);
+  });
+});
+
+
+describe('Full Career municipal ladder', () => {
+  const record = (c: Career, place: number, simulated = false) => {
+    const e = currentEvent(c)!, t = careerTournament(c, e), holes = careerCourseHoles(t.course,t.tee);
+    const rows = new Field(eventForTour(t),holes,t).board(holes.map(h=>Math.max(2,h.par-1)),0,true);
+    return applyCareerResult(c,t,simulated?'simulated':'played',rows,{place,won:place===1});
+  };
+  it('requires choosing one of two regions and all new amateur events are local municipal golf', () => {
+    const mk = (region: 'southwest'|'great-plains'|'international', mode: CareerMode='full') =>
+      newCareer({ mode, rounds:1, player:'jaylen', region, name:'Test' },22);
+    expect(()=>mk('international')).toThrow('Choose New Mexico or the Great Plains');
+    expect(mk('international','majors').level).toBe('professional');
+    const nm=mk('southwest'), gp=mk('great-plains');
+    expect(nm.schedule.filter(e=>!e.qualifying).map(e=>e.course).sort()).toEqual(['arroyo-del-oso','dam9','ladera','ladera-executive','los-altos','los-altos-short','puerto-del-sol']);
+    expect(gp.schedule.filter(e=>!e.qualifying).every(e=>['lafortune-par3','lafortune','arthur-b-sim','bailey-ranch','south-lakes','tex-consolver','auburn-hills','macdonald','blackjack-ridge'].includes(e.course))).toBe(true);
+    expect(nm.schedule.at(-1)?.course).toBe('unm-championship');
+    expect(gp.schedule.at(-1)?.course).toBe('auburn-hills');
+  });
+  it('does not let consistent top finishes replace municipal victories', () => {
+    const c=start('full'); saveCareer(c);
+    while(!currentEvent(c)!.qualifying) record(c,2);
+    expect(municipalWins(c)).toBe(0);
+    expect(standings(c).find(r=>r.id===-1)!.rank).toBeLessThanOrEqual(5);
+    expect(eligibility(c)).toContain('0/2'); expect(enterCareer(c)).toBeNull(); expect(simulateCareer(c)).toBe(false);
+    expect(skipCareer(c)).toBe(true); expect(nextCareerLevel(c)).toBe('amateur');
+  });
+  it('counts different municipal facilities, preserves earned wins across seasons, and requires a successful qualifier', () => {
+    const c=start('full'); saveCareer(c);
+    // Dam 9 and Arroyo del Oso belong to the same municipal facility.
+    while(!currentEvent(c)!.qualifying) {
+      const id=currentEvent(c)!.course;
+      if(id==='dam9'||id==='arroyo-del-oso') record(c,1,true); else skipCareer(c);
+    }
+    expect(municipalWins(c)).toBe(1); expect(eligibility(c)).toContain('1/2');
+    expect(skipCareer(c)).toBe(true); expect(nextCareerSeason(c)).toBe(true);
+    expect(municipalWins(c)).toBe(1);
+    while(!currentEvent(c)!.qualifying) {
+      if(currentEvent(c)!.course==='los-altos') record(c,1); else skipCareer(c);
+    }
+    expect(municipalWins(c)).toBe(2); expect(eligibility(c)).toBeNull();
+    // Two wins earn a chance at Q School, not a tour card.
+    record(c,11); expect(nextCareerLevel(c)).toBe('amateur'); expect(nextCareerSeason(c)).toBe(true);
+    while(!currentEvent(c)!.qualifying) skipCareer(c);
+    expect(eligibility(c)).toBeNull(); record(c,10);
+    expect(nextCareerLevel(c)).toBe('developmental'); expect(nextCareerSeason(c)).toBe(true);
+    expect(c.level).toBe('developmental');
+  });
+  it('keeps an already-entered qualifier resumable without granting unearned promotion', () => {
+    const c=start('full'); saveCareer(c);
+    while(!currentEvent(c)!.qualifying) skipCareer(c);
+    c.active=careerTournament(c,currentEvent(c)!); saveCareer(c);
+    expect(enterCareer(c)?.career?.eventId).toBe(currentEvent(c)!.id);
+    record(c,1); expect(nextCareerLevel(c)).toBe('amateur');
+  });
+});
+
+describe('career refreshments', () => {
+  it('covers inexpensive essentials up to a fresh daily allowance but never alcohol or expensive meals', () => {
+    const c = start('full', 4), t = careerTournament(c, currentEvent(c)!);
+    const entry = t.career!;
+    const chips = ITEMS.get('crisps')!, coffee = ITEMS.get('coffee')!, beer = ITEMS.get('beer')!, burger = ITEMS.get('burger')!;
+    expect(recordRefreshment(entry, 0, chips, 2, '$')).toBe(0);
+    expect(recordRefreshment(entry, 0, coffee, 2, '$')).toBe(0);
+    expect(recordRefreshment(entry, 0, beer, 5, '$')).toBe(500);
+    expect(recordRefreshment(entry, 0, burger, 12, '$')).toBe(1200);
+    expect(recordRefreshment(entry, 0, coffee, 10, '$')).toBe(200); // eight dollars left
+    expect(roundSpending(entry, 0)).toMatchObject({ cents: 1900, allowanceUsed: ROUND_ALLOWANCE });
+    expect(refreshmentQuote(entry, 0, chips, 2, '$').charge).toBe(200);
+    expect(recordRefreshment(entry, 1, coffee, 4, '£')).toBe(0);
+    expect(roundSpending(entry, 1)).toMatchObject({ cents: 1900, allowanceUsed: 520 });
+    expect(refreshmentQuote(entry, 1, beer, 850, '¥').charge).toBe(578);
+    expect(refreshmentQuote(entry, 1, beer, 6, '£').covered).toBe(0);
+  });
+  it('persists spending across save, simulation, withdrawal and final results without double billing', () => {
+    const c = start('majors', 2); saveCareer(c); const t = enterCareer(c)!;
+    expect(careerStats(start('full')).cashCents).toBe(START_CASH);
+    expect(careerStats(c).cashCents).toBe(PRO_START_CASH);
+    recordRefreshment(t.career!, 0, ITEMS.get('beer')!, 7, '$');
+    saveTour(t.course, t); const saved = loadCareer()!;
+    expect(careerStats(saved)).toMatchObject({ refreshmentCents: 700, cashCents: PRO_START_CASH - 700, net: 0 });
+    expect(simulateCareerRound(saved)).toBe(true);
+    const resumed = loadCareer()!;
+    expect(resumed.active?.day).toBe(1); expect(roundSpending(resumed.active!.career!, 1).allowanceUsed).toBe(0);
+    recordRefreshment(resumed.active!.career!, 1, ITEMS.get('burger')!, 15, '$');
+    saveTour(t.course, resumed.active!);
+    const after = loadCareer()!;
+    expect(withdrawCareer(after)).toBe(true);
+    const finished = loadCareer()!;
+    expect(finished.history[0].refreshmentCents).toBe(2200);
+    expect(careerStats(finished)).toMatchObject({ refreshmentCents: 2200, net: -2500, cashCents: PRO_START_CASH - 2200 });
+    expect(finishCareerTour(t, 'withdrawn')).toBe(false);
+    expect(careerStats(loadCareer()!).refreshmentCents).toBe(2200);
+  });
+});
+
+describe('career discretionary development', () => {
+  it('spends a shared allowance on upgrades, with no effect on purse earnings or ordinary golfers', () => {
+    const c = start('full'), base = playerBy(c.player);
+    expect(purchaseUpgrade(c, 'swing')).toBe(true);
+    expect(careerCash(c)).toBe(START_CASH - upgradeCost('swing', 0));
+    expect(purchaseUpgrade(c, 'swing')).toBe(true);
+    expect(purchaseUpgrade(c, 'driver')).toBe(false);
+    expect(upgradeLevel(c.upgrades, 'swing')).toBe(2);
+    expect(upgradedPlayer(base, c.upgrades).aim).toBeLessThan(base.aim);
+    expect(playerBy(c.player)).toEqual(base);
+    expect(upgradeSimulation(c.upgrades).strokes).toBeGreaterThan(0);
+    expect(careerStats(c).net).toBe(0);
+    saveCareer(c); const t = enterCareer(c)!;
+    expect(t.career?.upgrades).toEqual({ swing: 2 });
+    expect(purchaseUpgrade(c, 'putting')).toBe(false);
+    expect(loadCareer()?.active?.career?.upgrades).toEqual({ swing: 2 });
+  });
+  it('grants only participation allowances, carries the budget across seasons and keeps premium purchases meaningful', () => {
+    const c = start('full'); saveCareer(c);
+    expect(skipCareer(c)).toBe(true); expect(careerCash(c)).toBe(START_CASH);
+    const t = enterCareer(c)!;
+    recordRefreshment(t.career!, 0, ITEMS.get('beer')!, 10, '$'); saveTour(t.course, t);
+    const resumed = loadCareer()!; expect(simulateCareerRound(resumed)).toBe(true);
+    expect(careerCash(resumed)).toBe(START_CASH + 6000 - 1000);
+    const balance = careerCash(resumed); while (currentEvent(resumed)) expect(skipCareer(resumed)).toBe(true);
+    expect(nextCareerSeason(resumed)).toBe(true); expect(careerCash(resumed)).toBe(balance);
+  });
+});
+
+describe('career public leaderboard eligibility', () => {
+  it('keeps every non-major event private to the career, even at a major venue', () => {
+    const c = start('full');
+    for (const level of ['amateur','developmental','professional'] as const) {
+      c.level = level;
+      for (const e of careerSchedule('full', level, c.region, c.season)) {
+        const t = careerTournament(c, e);
+        expect(publicTournamentRound(t)).toBe(!!e.major);
+        expect(careerLeaderboard(t)?.careerMajor).toBe(e.major);
+      }
+    }
+    const major = careerSchedule('full','professional',c.region,1).find(e => e.major === 'masters')!;
+    const ordinary = careerTournament(c, { ...major, major: undefined, name: 'Regular tour event' });
+    expect(publicTournamentRound(ordinary)).toBe(false);
+    expect(publicTournamentRound({ ...ordinary, career: undefined })).toBe(true);
+  });
+  it('tags all four Grand Slam events and includes upgrade levels transparently', () => {
+    const c = start('majors'); c.upgrades = { driver: 1, putting: 2 };
+    for (const e of c.schedule) {
+      const t = careerTournament(c,e);
+      expect(careerLeaderboard(t)).toEqual({ careerMajor: e.major, careerUpgradeLevels: 3 });
+      expect(publicTournamentRound(t)).toBe(true);
+    }
+  });
+});
+
+describe('elite career development', () => {
+  it('keeps per-level gains unchanged through five tiers and caps at five', () => {
+    const base = playerBy('grace'), one = upgradedPlayer(base, { driver: 1, swing: 1 });
+    expect(one.long / base.long).toBeCloseTo(1.015);
+    expect(one.aim / base.aim).toBeCloseTo(.96);
+    expect(MAX_UPGRADE).toBe(5);
+    const max = Object.fromEntries(Object.keys(UPGRADE_CATALOG).map(id => [id, MAX_UPGRADE])) as Upgrades;
+    const p = upgradedPlayer(base, max);
+    expect(p.long / base.long).toBeCloseTo(1.075);
+    expect(p.aim / base.aim).toBeCloseTo(.96 ** 5);
+    expect(upgradeLevel({ driver: 9 }, 'driver')).toBe(5);
+    const c = start('full'); c.upgrades = max;
+    expect(purchaseUpgrade(c, 'driver')).toBe(false);
+    expect(upgradeSimulation(max).strokes * 18).toBeCloseTo(7.56);
+    c.level = 'professional'; const e = careerSchedule('full', c.level, c.region, c.season).find(e => e.major)!;
+    expect(careerLeaderboard(careerTournament(c, e))?.careerUpgradeLevels).toBe(35);
   });
 });

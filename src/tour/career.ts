@@ -1,6 +1,7 @@
+import { careerCash, upgradeTotal, upgradeLevel, UPGRADE_CATALOG, type UpgradeId } from './careerSpending';
 import { EVENTS, eventOf, type TourEvent } from './events';
 import { careerRoster, careerCard, eventForTour, Field, newTour, rank, type Tour, type Row, type TourHole, type CareerRival } from './tournament';
-import { loadCareer, saveCareer, type Career, type CareerEvent, type CareerLevel, type CareerMode, type CareerRegion, type Major, type CareerResult, type Status } from './careerState';
+import { loadCareer, saveCareer, type Career, type CareerEvent, type CareerLevel, type CareerMode, type CareerRegion, type StartRegion, type Major, type CareerResult, type Status } from './careerState';
 import type { MenuData } from '../menu/data';
 import json from '../menu/menu-data.json';
 import { playerBy } from '../physics/player';
@@ -9,19 +10,38 @@ import { rng } from '../physics/types';
 const DATA = json as unknown as MenuData;
 export const MODES: Record<CareerMode, string> = { full: 'Full Career', tour: 'Tour Career', majors: 'Majors Career' };
 export const LEVELS: Record<CareerLevel, string> = { amateur: 'Amateur', developmental: 'Developmental tour', professional: 'Professional tour' };
-export const REGIONS: Record<CareerRegion, string> = { southwest: 'Southwest', 'great-plains': 'Great Plains', international: 'International' };
+export const START_REGIONS: Record<StartRegion, string> = { southwest: 'New Mexico', 'great-plains': 'Great Plains' };
+export const REGIONS: Record<CareerRegion, string> = { ...START_REGIONS, international: 'International (existing career)' };
 export const MAJORS: Record<Major, string> = { masters: 'The Masters', pga: 'PGA Championship', 'us-open': 'U.S. Open', open: 'The Open Championship' };
 const majorOrder: Major[] = ['masters', 'pga', 'us-open', 'open'];
+/** Only the actual four Grand Slam events may feed the public board. The course itself does not determine eligibility. */
+export function careerLeaderboard(t: Tour): { careerMajor: Major; careerUpgradeLevels: number } | null {
+  if (!t.career || t.career.event.tier !== 'major') return null;
+  const major = majorOrder.find((m) => MAJORS[m] === t.career!.event.name);
+  if (!major) return null;
+  return { careerMajor: major, careerUpgradeLevels: (Object.keys(UPGRADE_CATALOG) as UpgradeId[]).reduce((n, id) => n + upgradeLevel(t.career?.upgrades, id), 0) };
+}
+export const publicTournamentRound = (t: Tour): boolean => !t.career || careerLeaderboard(t) !== null;
 const venues: Record<Major, string[]> = {
   masters: ['augusta'], pga: ['southern-hills', 'tpc-sawgrass', 'tpc-scottsdale', 'oakmont', 'bethpage-black'],
   'us-open': ['pebble-beach', 'pinehurst-2', 'shinnecock', 'oakmont'], open: ['st-andrews', 'royal-portrush', 'royal-county-down'],
 };
 const rotate = <T>(a: readonly T[], n: number): T[] => [...a.slice(n % a.length), ...a.slice(0, n % a.length)];
 const local: Record<CareerRegion, string[]> = {
-  southwest: ['dam9', 'unm-north', 'los-altos', 'ladera', 'puerto-del-sol', 'paradise-hills', 'arroyo-del-oso', 'cochiti', 'sandia'],
+  southwest: ['dam9', 'los-altos', 'ladera', 'puerto-del-sol', 'arroyo-del-oso', 'los-altos-short', 'ladera-executive'],
   'great-plains': ['lafortune-par3', 'lafortune', 'arthur-b-sim', 'bailey-ranch', 'south-lakes', 'tex-consolver', 'auburn-hills', 'macdonald', 'blackjack-ridge'],
   international: ['st-andrews-balgove', 'st-andrews-strathtyrum', 'st-andrews-eden', 'westman-islands', 'royal-portrush-valley', 'bandon-preserve', 'shortys', 'st-andrews-new', 'sunningdale-old'],
 };
+// The short courses and their corresponding championship layouts are one municipal facility.
+const sameMuni: Record<string, string> = { dam9: 'arroyo-del-oso', 'los-altos-short': 'los-altos', 'ladera-executive': 'ladera', 'lafortune-par3': 'lafortune' };
+export const MUNI_WINS_REQUIRED = 2;
+export function municipalWins(c: Career): number {
+  if (c.region === 'international') return 0;
+  return new Set(c.history.filter((r) => r.event.level === 'amateur' && !r.event.qualifying && r.place === 1 &&
+    ['played', 'simulated'].includes(r.status) && local[c.region].includes(r.event.course))
+    .map((r) => sameMuni[r.event.course] ?? r.event.course)).size;
+}
+const muniLadder = (c: Career) => c.mode === 'full' && c.level === 'amateur' && c.region !== 'international';
 const developmental = ['unm-championship', 'paako-ridge', 'canyon-springs', 'tapatio-springs', 'carroll-national', 'prairie-dunes', 'st-andrews-jubilee', 'st-andrews-craigtoun', 'bandon-trails', 'old-macdonald', 'royal-portrush-valley', 'westman-islands', 'cochiti', 'sandia'];
 const professional = ['tpc-scottsdale', 'tpc-sawgrass', 'prairie-dunes', 'bandon-dunes', 'pacific-dunes', 'sheep-ranch', 'bandon-trails', 'old-macdonald', 'cape-kidnappers', 'kawana-fuji', 'crans-sur-sierre', 'sunningdale-old', 'lofoten-links', 'royal-county-down', 'st-andrews-castle', 'st-andrews-new', 'st-andrews-jubilee', 'fantasy-links', 'fantasy-parkland', 'st-andrews-craigtoun', 'paako-ridge', 'tapatio-springs', 'unm-championship', 'royal-portrush-valley'];
 const seasonWeeks = [2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 29, 32];
@@ -37,7 +57,7 @@ export function careerSchedule(mode: CareerMode, level: CareerLevel, region: Car
   };
   if (level !== 'professional') {
     const pool = rotate(level === 'amateur' ? local[region] : developmental, season - 1);
-    const n = level === 'amateur' ? 8 : 11;
+    const n = level === 'amateur' ? Math.min(8, pool.length) : 11;
     for (let i = 0; i < n; i++) add(2 + i * (level === 'amateur' ? 3 : 2), pool[i]);
     const q = level === 'amateur' ? (region === 'southwest' ? 'unm-championship' : region === 'great-plains' ? 'auburn-hills' : 'st-andrews-eden') : 'prairie-dunes';
     add(32, q, { name: level === 'amateur' ? 'Developmental Tour Qualifying' : 'Professional Tour Qualifying', qualifying: true, purse: 0 });
@@ -61,6 +81,7 @@ export function careerSchedule(mode: CareerMode, level: CareerLevel, region: Car
 }
 
 export function newCareer(o: { mode: CareerMode; name: string; player: string; region: CareerRegion; rounds: 1 | 2 | 4 }, seed: number): Career {
+  if (o.mode === 'full' && !Object.hasOwn(START_REGIONS, o.region)) throw new Error('Choose New Mexico or the Great Plains to start Full Career.');
   const level: CareerLevel = o.mode === 'full' ? 'amateur' : 'professional';
   return { version: 1, id: `career-${seed.toString(36)}-${Date.now().toString(36)}`, seed, name: o.name.trim().slice(0, 32) || playerBy(o.player).name,
     player: playerBy(o.player).id, mode: o.mode, region: o.region, rounds: o.rounds, level, season: 1, cursor: 0, history: [], worldHistory: [], active: null,
@@ -93,7 +114,12 @@ export function eligibility(c: Career, e = currentEvent(c)): string | null {
   if (!e) return 'The season is complete.';
   if (c.mode !== 'full') return null;
   const starts = playedThisSeason(c);
-  if (e.qualifying && starts.length < 3) return 'Enter at least three tournaments this season to qualify.';
+  if (e.qualifying) {
+    if (muniLadder(c)) {
+      const wins = municipalWins(c);
+      if (wins < MUNI_WINS_REQUIRED) return `Win at ${MUNI_WINS_REQUIRED} different municipal facilities before qualifying school unlocks (${wins}/${MUNI_WINS_REQUIRED}).`;
+    } else if (starts.length < 3) return 'Enter at least three tournaments this season to qualify.';
+  }
   if (e.major && !c.history.some((r) => r.event.level === 'professional' && r.place !== null && r.place <= 10 && r.status !== 'cut') &&
     (starts.length < 3 || standings(c).find((q) => q.id === -1)!.rank > 25)) return 'Earn a professional top-ten finish or enter three tour events and rank in the top 25.';
   if (e.championship && (starts.length < 3 || standings(c).find((q) => q.id === -1)!.rank > 25)) return 'Enter three events and finish in the top 25 of the season standings.';
@@ -116,13 +142,15 @@ export function careerTournament(c: Career, e: CareerEvent): Tour {
     setup: e.major === 'us-open' || e.major === 'open' ? 'open' : undefined, tier: e.major ? 'major' : c.level === 'professional' ? 'tour' : c.level === 'developmental' ? 'regional' : base.tier === 'local' ? 'local' : 'regional' };
   const tee = careerTee(c, e), seed = (c.seed ^ Math.imul(e.week, 0x85ebca6b) ^ Math.imul(c.season, 0x9e3779b1)) >>> 0;
   const t = newTour(e.course, event, { format: 'full', player: c.player, rivals: 'level', tee }, careerCourseHoles(e.course, tee), seed);
-  t.career = { id: c.id, eventId: e.id, name: c.name, event, field };
+  t.career = { id: c.id, eventId: e.id, name: c.name, event, field, upgrades: { ...c.upgrades } };
   return t;
 }
 export function enterCareer(c: Career): Tour | null {
   const e = currentEvent(c);
-  if (!e || eligibility(c, e)) return null;
+  if (!e) return null;
+  // Finish an event already entered before the ladder update, without bypassing promotion requirements.
   if (c.active) return c.active;
+  if (eligibility(c, e)) return null;
   c.active = { ...careerTournament(c, e), at: Date.now() };
   if (!saveCareer(c)) { c.active = null; return null; }
   return c.active;
@@ -162,7 +190,7 @@ export function applyCareerResult(c: Career, t: Tour, status: Status, rows: read
   const winner = played && override?.won ? c.name : final.find((r) => r.place === 1 && (!r.you || played))?.name ?? '';
   const result: CareerResult = { event: { ...e }, season: c.season, status, place, total: status === 'skipped' || status === 'withdrawn' ? null : me?.total ?? null,
     rounds: status === 'skipped' || status === 'withdrawn' ? 0 : t.day + 1, winner: winner === 'You' ? c.name : winner, points: played && place !== null && !e.qualifying ? points(e, place) : 0,
-    earnings: played && place !== null ? winnings(e, place, Math.max(1, final.filter((r) => r.place === place).length)) : 0, sponsorship: played ? sponsorBonus(c, e, place) : 0, cost: status === 'skipped' ? 0 : travel(e),
+    earnings: played && place !== null ? winnings(e, place, Math.max(1, final.filter((r) => r.place === place).length)) : 0, sponsorship: played ? sponsorBonus(c, e, place) : 0, cost: status === 'skipped' ? 0 : travel(e), refreshmentCents: t.career.refreshments?.cents ?? 0,
     field: final.filter((r) => !r.you).map((r) => ({ id: r.id, place: r.place, points: e.qualifying ? 0 : points(e, r.place) })) };
   advanceWorld(c, e.week); c.history.push(result); c.cursor++; c.active = null; return result;
 }
@@ -225,6 +253,8 @@ export function nextCareerLevel(c: Career): CareerLevel {
   if (c.mode !== 'full' || c.level === 'professional') return c.level;
   const q = c.history.find((r) => r.season === c.season && r.event.qualifying);
   const promoted = q && (q.status === 'played' || q.status === 'simulated') && q.place !== null && q.place <= 10;
+  // Local success earns a chance at qualifying, never a direct bypass to the next tour.
+  if (muniLadder(c)) return municipalWins(c) >= MUNI_WINS_REQUIRED && promoted ? 'developmental' : 'amateur';
   const merit = playedThisSeason(c).length >= 4 && standings(c).find((r) => r.id === -1)!.rank <= 5;
   return promoted || merit ? (league(c.level) === 0 ? 'developmental' : 'professional') : c.level;
 }
@@ -236,8 +266,9 @@ export function nextCareerSeason(c: Career): boolean {
 export function careerStats(c: Career) {
   const results = c.history.filter((r) => r.status !== 'skipped'), wins = results.filter((r) => r.place === 1 && ['played', 'simulated'].includes(r.status));
   const majors = majorOrder.map((major) => ({ major, count: wins.filter((r) => r.event.major === major).length }));
+  const refreshmentCents = results.reduce((n, r) => n + (r.refreshmentCents ?? 0), 0) + (c.active?.career?.refreshments?.cents ?? 0);
   const earnings = results.reduce((n, r) => n + r.earnings, 0), sponsorship = results.reduce((n, r) => n + r.sponsorship, 0), expenses = results.reduce((n, r) => n + r.cost, 0);
   // Career payouts are fictional game currency; no actual purchases or transfers.
   return { starts: results.length, wins: wins.length, cuts: results.filter((r) => r.status === 'cut').length, majors, earnings, expenses,
-    sponsorship, net: earnings + sponsorship - expenses, grandSlam: majors.every((m) => m.count > 0), topTens: results.filter((r) => r.place !== null && r.place <= 10 && r.status !== 'cut').length };
+    sponsorship, refreshmentCents, cashCents: careerCash(c), upgradeCents: upgradeTotal(c.upgrades), net: earnings + sponsorship - expenses, grandSlam: majors.every((m) => m.count > 0), topTens: results.filter((r) => r.place !== null && r.place <= 10 && r.status !== 'cut').length };
 }

@@ -10,6 +10,7 @@ export interface Card {
   /** Makes sending it twice harmless. */
   id: string; name: string; course: string; part: 'all' | 'front' | 'back'; holes: number; tee: string; golfer: string; help: 'full' | 'numbers' | 'off';
   weather?: WeatherId; pins?: PinsId; ground?: GroundId; /** One of three levels that stood for all of that in older rounds. */ day?: 'easy' | 'fair' | 'tough';
+  careerMajor?: 'masters' | 'pga' | 'us-open' | 'open'; careerUpgradeLevels?: number;
   strokes: number; par: number; /** What was spent on food and drink, and in what money. */ spent: number; money: string; /** When it was finished. */ at: number;
 }
 /** A course somebody has a round on. */
@@ -58,9 +59,11 @@ export function pageOf(cards: readonly Card[], q: Query): Page {
 export function cardFrom(v: unknown, now: number): Card | null {
   const c = v as Card; if (!c || typeof c !== 'object' || typeof c.id !== 'string' || !/^[a-z0-9-]{8,64}$/i.test(c.id) || typeof c.name !== 'string') return null;
   const name = tidyName(c.name);
+  if (c.careerMajor !== undefined && (!['masters', 'pga', 'us-open', 'open'].includes(c.careerMajor) || !whole(c.careerUpgradeLevels, 0, 35))) return null;
+  if (c.careerMajor === undefined && c.careerUpgradeLevels !== undefined) return null;
   if (!name || !word(c.course) || !['all', 'front', 'back'].includes(c.part) || !word(c.tee) || !word(c.golfer) || !['full', 'numbers', 'off'].includes(c.help)) return null;
   const set = isWeather(c.weather) && isPins(c.pins) && isGround(c.ground); if (!set && !fromDay(c.day)) return null;
   if (!whole(c.holes, 1, 19) || !whole(c.strokes, c.holes, c.holes * 30) || !whole(c.par, c.holes * 2, c.holes * 7)) return null;
   if (typeof c.spent !== 'number' || !(c.spent >= 0 && c.spent <= TAB_MOST) || typeof c.money !== 'string' || c.money.length > 4 || !Number.isFinite(c.at)) return null;
-  return { id: c.id, name, course: c.course, part: c.part, holes: c.holes, tee: c.tee, ...(set ? { weather: c.weather, pins: c.pins, ground: c.ground } : { day: c.day }), golfer: c.golfer, help: c.help, strokes: c.strokes, par: c.par, spent: Math.round(c.spent * 100) / 100, money: c.money, at: Math.min(now, Math.max(0, c.at)) };
+  return { id: c.id, name, ...(c.careerMajor ? { careerMajor: c.careerMajor, careerUpgradeLevels: c.careerUpgradeLevels } : {}), course: c.course, part: c.part, holes: c.holes, tee: c.tee, ...(set ? { weather: c.weather, pins: c.pins, ground: c.ground } : { day: c.day }), golfer: c.golfer, help: c.help, strokes: c.strokes, par: c.par, spent: Math.round(c.spent * 100) / 100, money: c.money, at: Math.min(now, Math.max(0, c.at)) };
 }
