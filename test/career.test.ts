@@ -1,3 +1,5 @@
+import { ITEMS } from '../src/physics/refreshment';
+import { recordRefreshment, roundSpending, refreshmentQuote, ROUND_ALLOWANCE, PRO_START_CASH, START_CASH } from '../src/tour/careerSpending';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { applyCareerResult, careerCourseHoles, careerSchedule, careerStats, careerTournament, currentEvent, eligibility, enterCareer, finishCareerTour, municipalWins, newCareer, nextCareerLevel, nextCareerSeason, simulateCareer, simulateCareerRound, skipCareer, standings, withdrawCareer } from '../src/tour/career';
 import { loadCareer, saveCareer, type Career, type CareerMode } from '../src/tour/careerState';
@@ -197,5 +199,44 @@ describe('Full Career municipal ladder', () => {
     c.active=careerTournament(c,currentEvent(c)!); saveCareer(c);
     expect(enterCareer(c)?.career?.eventId).toBe(currentEvent(c)!.id);
     record(c,1); expect(nextCareerLevel(c)).toBe('amateur');
+  });
+});
+
+describe('career refreshments', () => {
+  it('covers inexpensive essentials up to a fresh daily allowance but never alcohol or expensive meals', () => {
+    const c = start('full', 4), t = careerTournament(c, currentEvent(c)!);
+    const entry = t.career!;
+    const chips = ITEMS.get('crisps')!, coffee = ITEMS.get('coffee')!, beer = ITEMS.get('beer')!, burger = ITEMS.get('burger')!;
+    expect(recordRefreshment(entry, 0, chips, 2, '$')).toBe(0);
+    expect(recordRefreshment(entry, 0, coffee, 2, '$')).toBe(0);
+    expect(recordRefreshment(entry, 0, beer, 5, '$')).toBe(500);
+    expect(recordRefreshment(entry, 0, burger, 12, '$')).toBe(1200);
+    expect(recordRefreshment(entry, 0, coffee, 10, '$')).toBe(200); // eight dollars left
+    expect(roundSpending(entry, 0)).toMatchObject({ cents: 1900, allowanceUsed: ROUND_ALLOWANCE });
+    expect(refreshmentQuote(entry, 0, chips, 2, '$').charge).toBe(200);
+    expect(recordRefreshment(entry, 1, coffee, 4, '£')).toBe(0);
+    expect(roundSpending(entry, 1)).toMatchObject({ cents: 1900, allowanceUsed: 520 });
+    expect(refreshmentQuote(entry, 1, beer, 850, '¥').charge).toBe(578);
+    expect(refreshmentQuote(entry, 1, beer, 6, '£').covered).toBe(0);
+  });
+  it('persists spending across save, simulation, withdrawal and final results without double billing', () => {
+    const c = start('majors', 2); saveCareer(c); const t = enterCareer(c)!;
+    expect(careerStats(start('full')).cashCents).toBe(START_CASH);
+    expect(careerStats(c).cashCents).toBe(PRO_START_CASH);
+    recordRefreshment(t.career!, 0, ITEMS.get('beer')!, 7, '$');
+    saveTour(t.course, t); const saved = loadCareer()!;
+    expect(careerStats(saved)).toMatchObject({ refreshmentCents: 700, cashCents: PRO_START_CASH - 700, net: -7 });
+    expect(simulateCareerRound(saved)).toBe(true);
+    const resumed = loadCareer()!;
+    expect(resumed.active?.day).toBe(1); expect(roundSpending(resumed.active!.career!, 1).allowanceUsed).toBe(0);
+    recordRefreshment(resumed.active!.career!, 1, ITEMS.get('burger')!, 15, '$');
+    saveTour(t.course, resumed.active!);
+    const after = loadCareer()!;
+    expect(withdrawCareer(after)).toBe(true);
+    const finished = loadCareer()!;
+    expect(finished.history[0].refreshmentCents).toBe(2200);
+    expect(careerStats(finished)).toMatchObject({ refreshmentCents: 2200, net: -2522, cashCents: PRO_START_CASH - 252200 });
+    expect(finishCareerTour(t, 'withdrawn')).toBe(false);
+    expect(careerStats(loadCareer()!).refreshmentCents).toBe(2200);
   });
 });
