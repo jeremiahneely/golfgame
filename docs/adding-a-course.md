@@ -104,6 +104,8 @@ Traps that cost earlier courses hours:
 
 - The map can sit up to 5 m off the ground. A tee on the slope beside its pad shows it. `settle`, `level_tees` and `tee_slide` put it right.
 - If the map is older than a restoration, trace from the newest elevation: bunkers, ditches and new tees show clearly in the slope.
+- A topographic sheet dated this year can carry a photograph from before a restoration. Compare its bunkers with the hollows in the survey.
+- Two courses on one property are not told apart on the map. Chain the holes: each tee stands beside the green before it, at the card's distance from its own.
 - Lidar finds "trees" in power lines, over water and in birds; photographs show shadows as trees.
 - Grandstands from a tournament are often mapped as buildings (`strict=True`).
 - Where a survey ends at the course's edge, do not carry its last heights outward: a hill beside the course turns flat, and houses mapped on it stand as towers. Pass over into Terrain Tiles, as `royal_portrush_survey.py` does.

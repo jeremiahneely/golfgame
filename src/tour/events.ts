@@ -41,6 +41,7 @@ export const EVENTS: Record<string, TourEvent> = {
   shinnecock: { name: 'The Peconic Bay Open', tier: 'major', channel: 'Realm Sports', main: '#1d2b45', ink: '#f5f2e8', mark: '#e8c45a', rounds: 4, field: 39, hard: 0.2, from: WORLD },
   'pebble-beach': { name: 'The Carmel Bay Championship', tier: 'major', channel: 'Realm Sports', main: '#10384a', ink: '#f4f1e8', mark: '#ffc857', rounds: 4, field: 39, hard: 0.18, from: WORLD },
   'southern-hills': { name: 'The Pink Hill Championship', tier: 'major', channel: 'Realm Sports', main: '#1d2b52', ink: '#fbf1ea', mark: '#f0b7a4', rounds: 4, field: 39, hard: 0.15, from: WORLD },
+  'winged-foot-west': { name: 'The Sound Shore Championship', tier: 'major', channel: 'Realm Sports', main: '#10241c', ink: '#f5f1e4', mark: '#c9a54a', rounds: 4, field: 39, hard: 0.3, from: WORLD },
   oakmont: { name: 'The Steel City Championship', tier: 'major', channel: 'Realm Sports', main: '#17392d', ink: '#f5f2e6', mark: '#d8b04a', rounds: 4, field: 39, hard: 0.3, from: WORLD },
   'royal-portrush': { name: 'The Causeway Coast Championship', tier: 'major', channel: 'Realm Sports', main: '#25413c', ink: '#f6f2e6', mark: '#d5b67f', rounds: 4, field: 39, hard: 0.25, from: WORLD },
   'royal-portrush-valley': { name: 'The East Strand Open', tier: 'regional', channel: 'Realm Sports', main: '#25413c', ink: '#f6f2e6', mark: '#d5b67f', rounds: 2, field: 23, hard: 0.1, from: WORLD },

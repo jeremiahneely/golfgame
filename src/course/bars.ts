@@ -120,6 +120,10 @@ const HOUSES: Record<string, House> = {
     { kind: 'window', name: 'Concessions', at: [71, 159], toward: [110, 120], menu: { pimento: 1.5, eggsalad: 1.5, barbecue: 3, peach: 3, crisps: 1.5, water: 2, tea: 2, soda: 2, beer: 6, wine: 6 } },
     { kind: 'window', name: 'Concessions', at: [17, 533], toward: [-20, 480], menu: { pimento: 1.5, eggsalad: 1.5, barbecue: 3, peach: 3, crisps: 1.5, water: 2, tea: 2, soda: 2, beer: 6, wine: 6 } },
   ] },
+  // The terrace under the striped awning, over the 9th and 18th greens. The menu and prices are a guess.
+  'winged-foot-west': { currency: '$', decor: { wall: '#e8e0d0', panel: '#5b4532', wood: '#3f2817', floor: '#6e4c33', seat: '#23345e', awning: '#23345e', beams: true }, bars: [
+    { kind: 'room', name: 'The clubhouse', at: [39.0, 474.7], toward: [21.3, 452.5], menu: { club: 19, burger: 21, soup: 11, hotdog: 9, crisps: 4, water: 3, tea: 4, coffee: 5, beer: 10, wine: 15, whisky: 18, transfusion: 16 } },
+  ] },
   // The 19th Hole is the real bar at the clubhouse. The menus and prices are a guess, and so is what the hut by the 13th tee sells.
   oakmont: { currency: '$', decor: { wall: '#eee9da', panel: '#23493a', wood: '#4a2f1d', floor: '#7d5a3c', seat: '#1d4334', awning: '#1c6b5c', beams: true }, bars: [
     { kind: 'room', name: 'The clubhouse', at: [-232.4, 391.6], toward: [-203.7, 383.0], menu: { club: 18, burger: 19, soup: 9, hotdog: 8, crisps: 3, water: 3, tea: 4, coffee: 4, beer: 8, wine: 13, whisky: 15, transfusion: 14 } },
