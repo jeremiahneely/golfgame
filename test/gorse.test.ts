@@ -2,6 +2,7 @@ import type { InstancedMesh } from 'three';
 import { Matrix4, Texture, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Gorse } from '../src/render/gorse';
+import { needsBrush, Scrub } from '../src/render/scrub';
 import { loadCourse } from './helpers';
 
 describe('gorse', () => {
@@ -47,5 +48,20 @@ describe('thickets of the prairie', () => {
     const bushes = [1, 2, 4, 5].reduce((n, i) => n + meshes[i].count, 0);
     expect(bushes).toBeGreaterThan(0); expect(bushes).toBeLessThanOrEqual(course.data.shrubs!.length);
     expect(meshes[0].count).toBeGreaterThan(0); expect(meshes[3].count).toBeGreaterThan(0);
+  });
+});
+
+describe('brush of the desert', () => {
+  const course = loadCourse('unm-championship'), scrub = new Scrub(course, 25, undefined, new Texture()), meshes = scrub.group.children as InstancedMesh[], [x, z] = course.data.shrubs![0];
+  it('is cards from the picture of leaves, never bare triangles for leaves', () => {
+    scrub.update({ x, z });
+    const bushes = meshes.filter((m) => m.geometry.attributes.uv && !m.geometry.attributes.color && m.geometry.index);
+    // Sage and chamisa scattered, then three shapes of each where the photograph shows them.
+    expect(bushes).toHaveLength(8); expect(bushes.every((m) => (m.material as { map?: Texture }).map)).toBe(true);
+    expect(bushes.reduce((n, m) => n + m.count, 0)).toBeGreaterThan(20);
+  });
+  it('loads the picture only where brush is drawn from it', () => {
+    expect(needsBrush(course.data.look)).toBe(true); expect(needsBrush(loadCourse('pebble-beach').data.look)).toBe(true);
+    for (const id of ['prairie-dunes', 'bandon-dunes', 'st-andrews', 'augusta']) expect(needsBrush(loadCourse(id).data.look), id).toBe(false);
   });
 });

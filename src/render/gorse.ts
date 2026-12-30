@@ -13,7 +13,7 @@ const DISTANT = 3, FAINT = 230;
 /** Metres between the bushes of a thicket, and how deep the course's long grass is, in metres, where the ground belongs to gorse. */
 const STEP = 3.4, THICK = 0.8;
 /** Where the squares of a picture are, counted along its rows: sprays without flowers and with them, and the solid mass for the body, which is `round` when it is drawn as the whole bush from above. */
-export interface Sheet { across: number; plain: readonly number[]; flowers: readonly number[]; body: number; round?: boolean }
+export interface Sheet { across: number; plain: readonly number[]; flowers: readonly number[]; body: number; round?: boolean; /** The body is wrapped round its sides even so: a bush looked down on close by shows them. */ wrap?: boolean }
 const DUNES: Sheet = { across: 2, plain: [0, 1], flowers: [2], body: 3 };
 /** The links' own picture (tools/bake-links-gorse.py), as used by a bush with a few flowers and by one covered in them. */
 const GREEN: Sheet = { across: 3, plain: [0, 1], flowers: [3], body: 2, round: true }, GOLD: Sheet = { across: 3, plain: [3, 0], flowers: [4, 3, 4], body: 5, round: true };
@@ -129,7 +129,7 @@ export function mound(random: () => number, round: number, rows: number, cards: 
   // The solid mass is one square of the picture, folded back and forth on its way round so that it has no seam, or laid over the bush from its top down.
   const left = sheet.body % sheet.across, foot = sheet.body < sheet.across ? 0.5 : 0, fold = round % 4 ? [0.012, 0.988] : [0.012, 0.5, 0.988, 0.5];
   for (let k = 0; k <= rows; k++) for (let i = 0; i <= round; i++) {
-    const [x, y, z] = at(i, k); out.set(x, y * 0.8 + 0.12, z).normalize(); pos.push(x, y, z); nor.push(out.x, out.y, out.z); const turn = (i / round) * 6.2832, away = 0.49 * (1 - k / rows); if (sheet.round) uv.push((left + 0.5 + Math.cos(turn) * away) / sheet.across, foot + (0.5 + Math.sin(turn) * away) / 2); else uv.push((left + fold[i % fold.length]) / sheet.across, foot + 0.012 + 0.47 * (k / rows)); ao.push(0.34 + 0.4 * (k / rows));
+    const [x, y, z] = at(i, k); out.set(x, y * 0.8 + 0.12, z).normalize(); pos.push(x, y, z); nor.push(out.x, out.y, out.z); const turn = (i / round) * 6.2832, away = 0.49 * (1 - k / rows); if (sheet.round && !sheet.wrap) uv.push((left + 0.5 + Math.cos(turn) * away) / sheet.across, foot + (0.5 + Math.sin(turn) * away) / 2); else uv.push((left + fold[i % fold.length]) / sheet.across, foot + 0.012 + 0.47 * (k / rows)); ao.push(0.34 + 0.4 * (k / rows));
     if (k < rows && i < round) { const j = k * (round + 1) + i, u = j + round + 1; index.push(j, u, j + 1); if (k < rows - 1) index.push(j + 1, u, u + 1); }
   }
   for (let c = 0; c < cards; c++) {
@@ -180,7 +180,8 @@ export function crown(random: () => number, sides: number, sprays: number, sheet
   g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('ao', new BufferAttribute(new Float32Array(ao), 1)); g.setIndex(index); return g;
 }
 
-function gorseMaterial(map: Texture, focus: { value: Vector3 }): MeshStandardMaterial {
+/** Also what the desert's brush is drawn with (scrub.ts). */
+export function gorseMaterial(map: Texture, focus: { value: Vector3 }): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ map, side: DoubleSide, roughness: 0.85, alphaTest: 0.4, alphaToCoverage: true });
   m.onBeforeCompile = (s) => {
     s.uniforms.uFocus = focus;

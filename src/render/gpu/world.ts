@@ -109,7 +109,7 @@ export class GpuWorldView implements View {
     this.scene.add(this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
     this.water = new GpuPonds(course, this.uniforms, this.ground, this.sun, q.mirror); this.sea = course.data.sea === undefined ? null : new GpuSea(course, this.uniforms, this.ground, { x: 2, z: 1 }); for (const m of this.water.meshes) this.scene.add(m); if (this.sea) this.scene.add(this.sea.mesh);
     this.trees = new GpuTrees(r, course, assets, q.treeRange, q.card); this.grass = new GpuGrass(r, course, this.uniforms, this.ground, q.grass); this.scene.add(this.trees.group, this.grass.group);
-    this.scrub = new Scrub(course, q.treeRange, assets.gorse);
+    this.scrub = new Scrub(course, q.treeRange, assets.gorse, assets.brush);
     this.balloons = course.data.look?.balloons === true ? new Balloons(course, assets.course.horizon, this.sun, q.compact ? 220 : 340) : null; if (this.balloons) this.scene.add(this.balloons.group);
     this.ascent = course.data.look?.balloons === 'ascent' ? new AscentView(course, assets.course.horizon, this.sun) : null; if (this.ascent) this.scene.add(this.ascent.group);
     this.lamps = new Lamps(course); this.scene.add(this.lamps.group);
@@ -248,7 +248,7 @@ export class GpuWorldView implements View {
   dispose(): void {
     this.lost = () => {}; this.crew?.end(); this.health.end(); const seen = new Set<Material>();
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) seen.add(m); } }); for (const m of seen) m.dispose();
-    for (const t of [...this.pictures, ...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {}), ...(this.assets.gorse ? [this.assets.gorse] : [])]) t.dispose();
+    for (const t of [...this.pictures, ...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {}), ...(this.assets.gorse ? [this.assets.gorse] : []), ...(this.assets.brush ? [this.assets.brush] : [])]) t.dispose();
     this.skylight.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.trees.dispose(); this.grass.dispose(); this.water.dispose(); this.sea?.dispose(); this.post.dispose(); this.renderer.dispose(); this.restore();
   }
   set painted(_metres: number) { /* its haze belongs to each material, and painted scenery asks for none */ }

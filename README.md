@@ -299,6 +299,8 @@ All holes share one frame of metres; on the Dam 9 the origin is the back tee of 
 
 Ground shape comes from the USGS 1 m elevation model and tree positions from USGS lidar. Greens, bunkers, water and buildings come from map outlines. Lengths follow the mapped tees and come within 5% of the scorecard, except the 2nd and 6th, whose back tees are mapped well forward of their scorecard yardage. The arroyo is drawn as sand and desert scrub. House roofs take their height and shape from lidar; walls, windows and colours are invented. Bunker depth, pond beds, pin positions, lines of play, tree species, pond reeds and green speeds are estimates.
 
+The brush of the desert and of the sea cliffs (`src/render/scrub.ts`) is built the same way as gorse: cards of leaves from a picture (`tools/bake-desert-brush.py`), sage and chamisa where it grows, never bare triangles for leaves.
+
 ### Practice grounds
 
 The map outlines Augusta's tournament practice ground in full. At Dam 9, UNM North, Sandia and Cochiti the greens, range tees and range turf that the map lacks were traced from USGS aerial photographs of 2023, and the ground is surveyed. Cochiti's photograph shows one practice green, so putting and chipping share it. Estimated everywhere: hole positions, baskets, stands and boards, and, except at Augusta, where the range flags stand.
