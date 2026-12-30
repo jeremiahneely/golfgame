@@ -180,7 +180,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
-| Championship, four rounds | Augusta National, the Old Course, Royal County Down, Royal Portrush, Greatest Hits: Links, Shinnecock Hills, Oakmont, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass, Greatest Hits: Parkland | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
+| Championship, four rounds | Augusta National, the Old Course, Royal County Down, Royal Portrush, Greatest Hits: Links, Shinnecock Hills, Oakmont, Winged Foot West, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass, Greatest Hits: Parkland | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Paradise Hills, Arroyo del Oso, South Lakes, Royal Portrush Valley | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
@@ -394,6 +394,13 @@ The 2026 championship course on Long Island: eighteen holes, the range, a puttin
 - **Placed by Claude:** tees the map lacks, the sand along the north edge, and the range's mown landing area, traced by eye from a 2023 USGS aerial photograph.
 - **The fescue** (`tools/courses/shinnecock_survey.py`) covers whatever is not mown, built, paved or under trees. Its height, 0.3 to 0.85 m, and colour are chosen. It plays as long grass, the same rules as Prairie Dunes, and the fairways run like any other watered fairway.
 - **Guessed:** the clubhouse's gables, verandas, windows and flag (`src/courses/shinnecock.ts`; only its footprint and ground are surveyed), pins, lines of play, bunker depth, green speed, tree species, range flags, the menus, and the tournament's name.
+
+### Winged Foot West
+
+A. W. Tillinghast's West Course in Mamaroneck, New York, as Gil Hanse restored it: eighteen holes, the range, a putting green and a chipping green. `tools/courses/winged-foot-west.md` has the sources and every guess.
+
+- **Surveyed:** the ground (USGS 1 m lidar of 2018), the trees from the same flight, and the greens, fairways, bunkers and paths of OpenStreetMap. The Blue tees match the card to a yard or two.
+- **Landmarks** (`src/courses/winged-foot-west.ts`): the stone and slate clubhouse with its striped awning over the 18th green, its roofs measured from lidar, and the creek by the 6th and 15th.
 
 ### Oakmont
 

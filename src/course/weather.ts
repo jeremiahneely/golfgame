@@ -45,6 +45,7 @@ const PLACES: Record<string, Place> = {
   wichita: place(37.7, -97.3, -5, ['arthur-b-sim', 'auburn-hills', 'macdonald', 'tex-consolver']), hutchinson: place(38.1, -97.9, -5, ['prairie-dunes']), 'san-antonio': place(29.7, -98.5, -5, ['canyon-springs', 'tapatio-springs']),
   carroll: place(42.1, -94.9, -5, ['carroll-national']), cincinnati: place(39.2, -84.3, -4, ['little-miami']), augusta: place(33.5, -82, -4, ['augusta']), pinehurst: place(35.2, -79.5, -4, ['pinehurst-2']), 'ponte-vedra': place(30.2, -81.4, -4, ['tpc-sawgrass']), southampton: place(40.9, -72.4, -4, ['shinnecock']),
   pittsburgh: place(40.53, -79.83, -4, ['oakmont']),
+  mamaroneck: place(40.96, -73.75, -4, ['winged-foot-west']),
   farmingdale: place(40.75, -73.45, -4, ['bethpage-black']),
   monterey: place(36.57, -121.95, -7, ['pebble-beach']), bandon: place(43.2, -124.4, -7, ['bandon-dunes', 'bandon-preserve', 'bandon-trails', 'old-macdonald', 'pacific-dunes', 'sheep-ranch', 'shortys']),
   'st-andrews': place(56.35, -2.8, 1, ['st-andrews', 'st-andrews-balgove', 'st-andrews-castle', 'st-andrews-craigtoun', 'st-andrews-eden', 'st-andrews-jubilee', 'st-andrews-new', 'st-andrews-strathtyrum']), sunningdale: place(51.4, -0.6, 1, ['sunningdale-old']),

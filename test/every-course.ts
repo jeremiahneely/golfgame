@@ -36,7 +36,7 @@ const LINKS = ['fantasy-links', 'royal-portrush', 'royal-portrush-valley', 'st-a
 /** The parts of a practice ground the real course has, where that is not all of them. */
 const GROUNDS: Record<string, string[]> = { 'unm-north': ['putting'], 'kawana-fuji': ['putting'], 'arthur-b-sim': ['putting', 'chipping'] };
 /** Real ranges that are this short, in yards. */
-const SHORT_RANGE: Record<string, number> = { 'westman-islands': 95, 'carroll-national': 95 };
+const SHORT_RANGE: Record<string, number> = { 'westman-islands': 95, 'carroll-national': 95, 'winged-foot-west': 95 };
 /** Courses whose surveyed trees all stand clear of the mown turf. The others have real ones there, or a neighbour's green in the survey. */
 const CLEAR = ['arthur-b-sim', 'auburn-hills', 'cape-kidnappers', 'crans-sur-sierre', 'kawana-fuji', 'lofoten-links', 'macdonald', 'sunningdale-old', 'tapatio-springs', 'tex-consolver'];
 /** Walked courses that sell food along the way, since there is no cart to carry a cooler. */
