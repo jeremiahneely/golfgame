@@ -2,20 +2,31 @@ import { type Texture, BufferAttribute, BufferGeometry, Color, DoubleSide, Dynam
 import { send } from './trees';
 import { BRUSH, overhangs, pathsNear } from '../course/clearance';
 import type { Course } from '../course/course';
+import type { CourseData } from '../course/data';
 import { noise } from '../course/coast';
 import { smoothstep } from '../course/shapes';
 import { rng } from '../physics/types';
 import { face } from './cliffs';
-import { Gorse } from './gorse';
+import { Gorse, gorseMaterial, mound, type Sheet } from './gorse';
 import { port } from './port';
 import { Wiregrass } from './wiregrass';
 
-/** Chamisa in flower. */
-const BLOOM = new Color('#f0bf1c');
+/**
+ * The picture the brush is made of (tools/bake-desert-brush.py): sage, then chamisa bare and in flower. Brittlebush is sage's grey
+ * leaves with the yellow heads over them.
+ */
+const SAGE: Sheet = { across: 3, plain: [0, 1], flowers: [1], body: 2, round: true, wrap: true }, CHAMISA: Sheet = { across: 3, plain: [3, 3], flowers: [4], body: 5, round: true, wrap: true };
+const BRITTLE: Sheet = { across: 3, plain: [0, 1], flowers: [4], body: 2, round: true, wrap: true };
 /** Sage, saltbush and chamisa differ in shade. */
-const SHADES = ['#ffffff', '#e8ecd8', '#d6d8bc', '#f2e6c0', '#cfd6c4'], SAGE = ['#565a41', '#858a68', '#a5a684'];
-/** Coyote brush, sagebrush and lizard tail on sea cliffs: grey-green, dry at the tips. */
-const COASTAL = ['#363e29', '#667049', '#929069'];
+const SHADES = ['#ffffff', '#e8ecd8', '#d6d8bc', '#f2e6c0', '#cfd6c4'];
+/** Coyote brush, sagebrush and lizard tail on sea cliffs are a darker green than sage. */
+const COASTAL = new Color('#8f9c78');
+/** Whether a course has brush drawn from that picture: not where wiregrass, gorse or the prairie's thickets are all there is. */
+export function needsBrush(look: CourseData['look']): boolean {
+  const land = look?.region;
+  if (look?.plants === 'wiregrass' || land === 'prairie' || land === 'dunes') return false;
+  return !!look?.shore || (land !== 'woods' && land !== 'links' && !look?.gorse);
+}
 const CELL = 8, UP = new Vector3(0, 1, 0);
 interface Plant { kind: number; x: number; z: number; matrix: Matrix4; tint: Color }
 
@@ -25,32 +36,37 @@ export class Scrub {
   private readonly cells = new Map<number, Plant[]>();
   private readonly meshes: InstancedMesh[] = [];
   /** The larger brush, standing where the aerial photograph shows it, and its meshes from full to sparse. */
-  private readonly mapped: { x: number; z: number; far: number; matrix: Matrix4; tint: Color }[] = [];
+  private readonly mapped: { kind: number; x: number; z: number; far: number; matrix: Matrix4; tint: Color }[] = [];
   private readonly brush: InstancedMesh[] = [];
+  private readonly focus = { value: new Vector3() };
   /** Gorse, which has a class of its own. */
   private readonly thickets: Gorse | null = null;
   private readonly wiregrass: Wiregrass | null = null;
   private lastX = 1e9; private lastZ = 1e9;
 
-  constructor(private readonly course: Course, trees: number, gorse?: Texture) {
+  constructor(private readonly course: Course, trees: number, gorse?: Texture, brush?: Texture) {
     this.range = trees;
     if (course.data.look?.plants === 'wiregrass') { this.group.add((this.wiregrass = new Wiregrass(course, leafMaterial(), trees)).group); return; }
     // The prairie's only brush is its thickets of plum and sumac. Its bare sand stays bare.
     if (course.data.look?.region === 'prairie') { if (gorse) this.group.add((this.thickets = new Gorse(course, gorse, trees)).group); return; }
     const heath = course.data.look?.gorse; if (course.data.look?.region === 'woods' && !course.shore && !heath) return;
     const besides = (x: number, z: number) => beside(course, x, z, 60); // in a wood, what grows far from the holes is only undergrowth
-    if (course.links || heath) { if (gorse) this.group.add((this.thickets = new Gorse(course, gorse, trees, heath ? besides : undefined)).group); if (course.shore && !course.dunes) this.map(course, leafMaterial(), brow(course), []); return; }
-    const leafy = leafMaterial(); if (course.shore) { this.map(course, leafy, brow(course)); return; }
+    if (course.links || heath) { if (gorse) this.group.add((this.thickets = new Gorse(course, gorse, trees, heath ? besides : undefined)).group); if (course.shore && !course.dunes && brush) this.map(course, brush, brow(course), []); return; }
+    if (course.shore) { if (brush) this.map(course, brush, brow(course)); return; }
+    const leafy = leafMaterial();
     const random = rng(90), most = 2600, stone = new MeshStandardMaterial({ roughness: 1, flatShading: true });
     // The low desert of Arizona has brittlebush in yellow flower and prickly pear where the high desert has sage and chamisa.
     const sonoran = course.data.look?.plants === 'sonoran';
-    const shapes = sonoran ? [bush(random, ['#59654a', '#93a27c', '#bdc7a2'], 0.9, 330, 1, 0.16), pricklyPear(random), tuft(random), rock(random)]
-      : [bush(random, ['#565a41', '#858a68', '#a5a684'], 1), bush(random, ['#59683a', '#8a9a4c', '#c9ab3d'], 1.15, 330, 1, course.data.look?.season === 'autumn' ? 0.6 : 0), tuft(random), rock(random)];
-    shapes.forEach((g, i) => { const m = new InstancedMesh(g, i === 3 ? stone : leafy, most); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, new Color()); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m); });
-    this.map(course, leafy);
+    // The bushes are cards from the picture; pear, grass and stones are plain shapes.
+    const leaves = brush ? gorseMaterial(brush, this.focus) : null, small = (sheet: Sheet, bloom: number, tall = 1) => mound(random, 7, 2, 22, 0.38, bloom, sheet).scale(1, tall, 1);
+    const autumn = course.data.look?.season === 'autumn';
+    const shapes = sonoran ? [small(BRITTLE, 0.45), pricklyPear(random), tuft(random), rock(random)]
+      : [small(SAGE, 0), small(CHAMISA, autumn ? 0.75 : 0, 1.15), tuft(random), rock(random)];
+    shapes.forEach((g, i) => { const m = new InstancedMesh(g, i === 3 ? stone : i === 0 || (i === 1 && !sonoran) ? (leaves ?? leafy) : leafy, most); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, new Color()); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m); });
+    if (brush) this.map(course, brush);
   }
 
-  private map(course: Course, leafy: MeshStandardMaterial, more: readonly V[] = [], shrubs = course.data.shrubs ?? []): void {
+  private map(course: Course, picture: Texture, more: readonly V[] = [], shrubs = course.data.shrubs ?? []): void {
     const random = rng(9173), f = course.fields, pathNear = pathsNear(course.data.paths);
     for (const [x, z, r] of shrubs) {
       if (f.water.bilinear(x, z) > -r) continue;
@@ -58,17 +74,25 @@ export class Scrub {
       // Beside a cart path it is kept low enough to see over, and off the pavement.
       const path = overhangs(pathNear, x, z, wide, tall); if (path) { tall = BRUSH; wide = Math.min(wide, Math.max(1, 2 * path.gap)); }
       const matrix = new Matrix4().compose(new Vector3(x, course.height(x, z) - 0.06, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(wide * (0.74 + random() * 0.48), tall, wide * (0.8 + random() * 0.36)));
-      this.mapped.push({ x, z, far: r * 330, matrix, tint: new Color(SHADES[(random() * SHADES.length) | 0]).multiplyScalar(0.75 + random() * 0.4) });
+      this.mapped.push({ kind: 0, x, z, far: r * 330, matrix, tint: new Color(SHADES[(random() * SHADES.length) | 0]).multiplyScalar(0.75 + random() * 0.4) });
+      if (course.shore) this.mapped[this.mapped.length - 1].tint.multiply(COASTAL);
     }
     for (const { x, y, z } of more) {
       const s = random(), r = 0.45 + 0.7 * s * s, matrix = new Matrix4().compose(new Vector3(x, y - 0.12, z), new Quaternion().setFromAxisAngle(UP, random() * 6.283), new Vector3(r * 2.4 * (0.8 + random() * 0.5), r * (1 + random() * 0.6), r * 2.4));
-      this.mapped.push({ x, z, far: 260 + r * 330, matrix, tint: new Color(BROWS[(random() * BROWS.length) | 0]).multiplyScalar(0.75 + random() * 0.45) });
+      this.mapped.push({ kind: 0, x, z, far: 260 + r * 330, matrix, tint: new Color(BROWS[(random() * BROWS.length) | 0]).multiplyScalar(0.75 + random() * 0.45).multiply(COASTAL) });
     }
     if (!this.mapped.length) return;
-    const leaves = course.shore ? COASTAL : SAGE, bloom = course.data.look?.season === 'autumn' ? 0.16 : 0;
-    [bush(random, leaves, 1, 1100, 0.62, bloom), bush(random, leaves, 1, 260, 1.35, bloom), course.shore ? bush(random, leaves, 1, 64, 5.2) : bush(random, leaves, 1, 36, 4.2, bloom * 0.5)].forEach((g, i) => {
-      const m = new InstancedMesh(g, leafy, this.mapped.length); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
-    });
+    // In autumn one bush in four is chamisa, out in flower.
+    const autumn = course.data.look?.season === 'autumn' && !course.shore;
+    if (autumn) for (const p of this.mapped) if ((Math.abs(Math.round(p.x * 13 + p.z * 7)) % 4) === 0) p.kind = 1;
+    const material = gorseMaterial(picture, this.focus);
+    for (const [sheet, bloom] of autumn ? [[SAGE, 0], [CHAMISA, 0.7]] as const : [[SAGE, 0]] as const) {
+      const count = this.mapped.filter((p) => p.kind === this.brush.length / 3).length;
+      // Three shapes of each, from a few dozen sprays close by to a handful far off.
+      [mound(random, 8, 4, 110, 0.27, bloom, sheet), mound(random, 8, 3, 34, 0.36, bloom, sheet), mound(random, 6, 2, 7, 0.46, bloom, sheet)].forEach((g, i) => {
+        const m = new InstancedMesh(g, material, Math.max(1, count)); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
+      });
+    }
   }
 
   private reach = 60;
@@ -96,7 +120,7 @@ export class Scrub {
   }
 
   update(eye: { x: number; z: number }, focus?: Vector3): void {
-    if (focus) this.thickets?.look(focus);
+    if (focus) { this.thickets?.look(focus); this.focus.value.copy(focus); }
     if (this.wiregrass) { this.wiregrass.update(eye); return; }
     if ((!this.meshes.length && !this.brush.length && !this.thickets) || Math.hypot(eye.x - this.lastX, eye.z - this.lastZ) < 4) return;
     this.lastX = eye.x; this.lastZ = eye.z; this.thickets?.update(eye, this.reach);
@@ -112,10 +136,10 @@ export class Scrub {
     }
     this.meshes.forEach((m, i) => { m.count = counts[i]; send(m.instanceMatrix, counts[i]); send(m.instanceColor!, counts[i]); });
     if (!this.brush.length) return;
-    const shown = [0, 0, 0];
+    const shown = this.brush.map(() => 0);
     for (const p of this.mapped) {
       const d = Math.hypot(p.x - eye.x, p.z - eye.z), k = d < r * 0.4 ? 0 : d < r * 1.3 ? 1 : 2; if (d > p.far) continue;
-      const m = this.brush[k], i = shown[k]++; m.setMatrixAt(i, p.matrix); m.setColorAt(i, p.tint);
+      const n = p.kind * 3 + k, m = this.brush[n], i = shown[n]++; m.setMatrixAt(i, p.matrix); m.setColorAt(i, p.tint);
     }
     this.brush.forEach((m, i) => { m.count = shown[i]; send(m.instanceMatrix, shown[i]); send(m.instanceColor!, shown[i]); });
   }
@@ -169,18 +193,6 @@ function build(pos: number[], nor: number[], col: number[]): BufferGeometry {
   const g = new BufferGeometry(); for (const [name, data] of [['position', pos], ['normal', nor], ['color', col]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(data), 3)); return g;
 }
 
-/** A dome of small leafy sprigs on woody stems, about a metre across. A bush that is scaled up needs more and smaller sprigs; one seen from afar, fewer and larger. */
-function bush(random: () => number, colours: string[], tall: number, sprigs = 330, sprig = 1, bloom = 0): BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], col: number[] = [], [dark, mid, tip] = colours.map((c) => new Color(c)), wood = new Color('#6b5743'), c = new Color();
-  for (let i = 0; i < sprigs; i++) {
-    const a = random() * 6.283, up = random() ** 0.65, flat = Math.sqrt(1 - up * up * 0.86), r = 0.46 * (0.55 + 0.45 * random()) * (1 + 0.22 * Math.sin(a * 3 + 1)), d = new Vector3(Math.cos(a) * flat, up * tall, Math.sin(a) * flat), root = d.clone().multiplyScalar(r); root.y = Math.max(0.03, root.y * 1.35);
-    const dir = d.clone().add(new Vector3(random() - 0.5, 0.35 + random() * 0.5, random() - 0.5)).normalize(), side = new Vector3(random() - 0.5, random() - 0.5, random() - 0.5).cross(dir).normalize(), long = (0.06 + random() * 0.1) * Math.min(1.5, sprig), wide = (0.005 + random() * 0.008) * sprig, end = root.clone().addScaledVector(dir, long), n = d.clone().normalize(); n.y += 0.35; n.normalize();
-    const inner = Math.min(1, r / 0.46), flower = bloom > 0 && random() < bloom && inner > 0.75;
-    for (const [p, t] of [[root.clone().addScaledVector(side, wide), 0], [root.clone().addScaledVector(side, -wide), 0], [end, 1]] as const) { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); c.copy(dark).multiplyScalar(0.45 + 0.55 * inner * (0.4 + up)).lerp(t ? (flower ? BLOOM : tip) : mid, t ? 0.85 : 0.35 * inner); col.push(c.r, c.g, c.b); }
-  }
-  for (let i = 0; i < 9; i++) { const a = random() * 6.283, x = Math.cos(a) * 0.26, z = Math.sin(a) * 0.26, s = 0.009; pos.push(-z * s * 4, 0, x * s * 4, z * s * 4, 0, -x * s * 4, x, 0.36 * tall, z); nor.push(x, 0.5, z, x, 0.5, z, x, 0.5, z); for (let k = 0; k < 3; k++) col.push(wood.r * 0.6, wood.g * 0.6, wood.b * 0.6); }
-  return build(pos, nor, col);
-}
 /** Grama and dropseed: a fistful of fine dry stems. */
 function tuft(random: () => number): BufferGeometry {
   const pos: number[] = [], nor: number[] = [], col: number[] = [], low = new Color('#7d7146'), high = new Color('#dcc894');
