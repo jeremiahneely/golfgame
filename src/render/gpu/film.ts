@@ -34,7 +34,7 @@ export class Film {
   readonly exposure = uniform(1.1);
   /** The streaks of speed in a fast cart, and what the shader is told of them. */
   readonly rush = new Rush();
-  private readonly fast = { much: uniform(0), from: uniform(new Vector2()), cart: uniform(new Vector4()), reach: uniform(0) };
+  private readonly fast = { much: uniform(0), travel: uniform(new Vector3()), cart: uniform(new Matrix4()) };
   /** The last two blended pictures, each made from the one before, and what the later passes read: the newest of them, or the scene itself where `?bench` leaves blending out. */
   private readonly past: RenderTarget[]; private readonly older: Node; private readonly picture: Node; private readonly again = uniform(new Matrix4()); private readonly kept = uniform(0);
   private readonly was = { view: new Matrix4(), eye: new Vector3(), ahead: new Vector3(), scene: null as Scene | null }; private turn = 0; private blending = false;
@@ -131,23 +131,26 @@ export class Film {
       return vec4(sum.rgb.div(sum.a), smoothstep(0.02, 0.3, here));
     })());
 
-    // How far a spot belongs to the cart: inside its patch of screen and no further off than it is.
-    const cartAt = (at: Node): Node => {
-      const q = at.sub(this.fast.cart.xy).div(max(this.fast.cart.zw, vec2(1e-4))).toVar(), q2 = q.mul(q).toVar(), here = distanceOf(textureLoad(depth, ivec2(at.mul(this.full))).r);
-      return float(1).sub(smoothstep(0.8, 1.25, sqrt(sqrt(dot(q2, q2))))).mul(step(here, this.fast.reach));
-    };
+    // Where a spot of the picture is in front of the eye, and whether that is part of the cart.
+    const spotAt = (at: Node): Node => point(at, distanceOf(textureLoad(depth, ivec2(at.mul(this.full))).r));
+    const inCart = (p: Node): Node => { const q = abs(this.fast.cart.mul(vec4(p, 1)).xyz).toVar(); return q.x.lessThan(1).and(q.y.lessThan(1)).and(q.z.lessThan(1)); };
     const grade = pass(Fn(() => {
       const at = uv(), c = clamp(this.picture.sample(at).rgb, 0, 60).toVar();
       If(this.fast.much.greaterThan(0), () => {
-        const away = at.sub(this.fast.from).toVar(), amount = this.fast.much.mul(smoothstep(0.08, 0.62, length(away))).mul(float(1).sub(cartAt(at))).toVar();
-        If(amount.greaterThan(0.004), () => {
-          // Read back toward where the cart is heading, leaving the cart itself out so that it never smears over the ground.
-          const jitter = interleavedGradientNoise(screenCoordinate.xy).toVar(), sum = c.mul(0.001).toVar(), total = float(0.001).toVar();
-          Loop(12, ({ i }: { i: Node }) => {
-            const spot = at.sub(away.mul(amount.mul(0.12).mul(float(i).add(jitter)).div(12))).toVar(), w = float(1).sub(cartAt(spot)).toVar();
-            sum.addAssign(clamp(this.picture.sample(spot).level(0).rgb, 0, 60).mul(w)); total.addAssign(w);
+        const p = spotAt(at).toVar();
+        If(inCart(p).not(), () => {
+          // Where this spot was on the screen as the shutter opened, the eye not yet having travelled so far.
+          const was = p.add(this.fast.travel).toVar(); was.z.assign(min(was.z, -0.3));
+          const streak = where(was).sub(at).toVar(), len = length(streak).toVar(); streak.mulAssign(min(1, float(0.09).div(max(len, 1e-5))));
+          If(len.greaterThan(0.0015), () => {
+            // The cart is left out, so that it never smears over the ground.
+            const jitter = interleavedGradientNoise(screenCoordinate.xy).toVar(), sum = c.mul(0.001).toVar(), total = float(0.001).toVar();
+            Loop(12, ({ i }: { i: Node }) => {
+              const spot = at.add(streak.mul(float(i).add(jitter).div(12).sub(0.5))).toVar(), w = select(inCart(spotAt(spot)), float(0), float(1)).toVar();
+              sum.addAssign(clamp(this.picture.sample(spot).level(0).rgb, 0, 60).mul(w)); total.addAssign(w);
+            });
+            c.assign(sum.div(total));
           });
-          c.assign(sum.div(total));
         });
       });
       const raw = float(1).toVar(), sky = raw.lessThanEqual(0.0000003); If(this.lamp.on.greaterThan(0.5), () => { raw.assign(textureLoad(depth, ivec2(screenCoordinate.xy)).r); });
@@ -267,9 +270,8 @@ export class Film {
     this.downs.forEach((m, i) => this.draw(m, this.glow[i])); for (let i = LEVELS - 2; i >= 0; i--) this.draw(this.ups[i], this.glowUp[i]);
     if (lens) this.draw(j.blur, this.soft);
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = sun.dot(camera.getWorldDirection(AHEAD)); at.project(camera); u.sunAt.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, this.nightMap ? 0 : Math.max(0, facing) * this.glare); this.lamp.world.value.copy(camera.matrixWorld);
-    const { strength, from, patch, reach } = this.rush, f = this.fast; f.much.value = strength;
-    // Down is positive here, so the heights turn over.
-    if (strength) { f.from.value.set(from.x * 0.5 + 0.5, 0.5 - from.y * 0.5); f.cart.value.set(patch.x * 0.5 + 0.5, 0.5 - patch.y * 0.5, patch.z * 0.5, patch.w * 0.5); f.reach.value = reach; }
+    const { strength, travel, cart } = this.rush, f = this.fast; f.much.value = strength;
+    if (strength) { f.travel.value.copy(travel); f.cart.value.copy(cart); }
     this.draw(j.grade, this.graded); this.draw(j.finish, null);
   }
   /** Blends the scene just drawn with the picture before it, each point found again by where it was then. */

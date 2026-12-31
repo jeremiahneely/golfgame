@@ -1,4 +1,5 @@
 import { Euler, MathUtils, Matrix4, Vector3 } from 'three';
+import { rushAt } from '../render/rush';
 import { AXLE_FRONT, AXLE_REAR, TRACK, WHEEL, type Cart } from '../actors/cart';
 import type { Golfer } from '../actors/golfer';
 import type { Ragdoll } from '../actors/ragdoll';
@@ -556,7 +557,9 @@ export class Explorer {
       this.orbit += off * k * ease((cart ? 2.6 : 1.1) * Math.min(1, this.speed / 3), dt); this.tilt += ((cart ? 0.2 : 0.14) - this.tilt) * ease(0.8, dt);
     }
     const fast = Math.min(1, this.speed / (cart ? TOP_SPEED : 4.2)), fx = Math.sin(this.orbit), fz = -Math.cos(this.orbit), base = this.crash ? Math.max(this.at.y, this.course.waterLevel(this.at.x, this.at.z) - 0.3) : this.at.y, built = this.course.structures;
-    const long = this.crash ? 6.4 : cart ? 5.6 + fast * 0.9 : 3.5 + fast * 0.7, high = this.crash ? 0.95 : cart ? 1.55 : 1.42, shoulder = cart ? 0 : 0.42, up = Math.sin(this.tilt), flat = Math.cos(this.tilt);
+    // At speed the cart's lens opens wide and the eye moves in, so the cart stays about its size while the ground stretches away and the edges rush past.
+    const zoom = cart && !this.crash && !STILL_EYES?.matches ? rushAt(this.speed) : 0;
+    const long = this.crash ? 6.4 : cart ? 5.6 - zoom * 1.2 : 3.5 + fast * 0.7, high = this.crash ? 0.95 : cart ? 1.55 : 1.42, shoulder = cart ? 0 : 0.42, up = Math.sin(this.tilt), flat = Math.cos(this.tilt);
     // The point looked at sits by the golfer's shoulder, so the way ahead stays open.
     const px = this.at.x - fz * shoulder, pz = this.at.z + fx * shoulder, py = base + high;
     let clear = long;
@@ -567,7 +570,7 @@ export class Explorer {
     }
     this.reach += (clear - this.reach) * (clear < this.reach ? ease(18, dt) : ease(3, dt));
     const x = px - fx * flat * this.reach, z = pz - fz * flat * this.reach, y = py + up * this.reach;
-    this.rig.want(x, y - Math.max(this.course.height(x, z), this.course.waterLevel(x, z)), z, { x: px + fx * 6, y: py - up * 4.2, z: pz + fz * 6 }, (cart ? 54 : 52) + fast * (cart ? 11 : 7));
+    this.rig.want(x, y - Math.max(this.course.height(x, z), this.course.waterLevel(x, z)), z, { x: px + fx * 6, y: py - up * 4.2, z: pz + fz * 6 }, cart ? 54 + zoom * 22 : 52 + fast * 7);
     this.rig.update(dt, this.easeIn > 0 ? 5 : 16, this.easeIn > 0 ? 6 : 18); this.easeIn -= dt;
   }
   /** The cart's own speed over the ground. */
@@ -578,3 +581,5 @@ export class Explorer {
 /** Where a cart that nobody has is kept. */
 const FAR = 1e6;
 const UP = new Vector3(0, 1, 0), FORE = new Vector3();
+/** People who have asked their device for less movement get a steady lens. */
+const STILL_EYES = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;

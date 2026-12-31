@@ -122,21 +122,28 @@ export class Post {
         c *= mix(vec3(0.982, 1.003, 1.024), vec3(1.018, 1.001, 0.979), smoothstep(0.05, 0.7, l));
         return mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
       }
-      uniform float uRush, uReach; uniform vec2 uRushFrom; uniform vec4 uCart;
-      // How far a spot belongs to the cart: inside its patch of screen and no further off than it is.
-      float cartAt(vec2 uv) { vec2 q = (uv - uCart.xy) / max(uCart.zw, vec2(1e-4)); q *= q; return (1.0 - smoothstep(0.8, 1.25, sqrt(sqrt(dot(q, q))))) * step(distanceAt(uDepth, uv), uReach); }
+      uniform float uRush; uniform vec3 uTravel; uniform mat4 uProject, uCart;
+      // Where a spot of the picture is, in front of the eye.
+      vec3 spotAt(vec2 uv) { vec4 q = uUnproject * vec4(uv * 2.0 - 1.0, 0.5, 1.0); vec3 d = q.xyz / q.w; return d * (distanceAt(uDepth, uv) / -d.z); }
+      bool inCart(vec3 p) { return all(lessThan(abs((uCart * vec4(p, 1.0)).xyz), vec3(1.0))); }
       void main() {
         vec3 c = clamp(texture2D(uScene, vUv).rgb, 0.0, 60.0); float dist = distanceAt(uDepth, vUv);
         if (uRush > 0.0) {
-          vec2 away = vUv - uRushFrom; float amount = uRush * smoothstep(0.08, 0.62, length(away)) * (1.0 - cartAt(vUv));
-          if (amount > 0.004) {
-            // Read back toward where the cart is heading, leaving the cart itself out so that it never smears over the ground.
-            float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), total = 0.001; vec3 sum = c * 0.001;
-            for (int i = 0; i < 12; i++) {
-              vec2 at = vUv - away * (0.12 * amount * (float(i) + jitter) / 12.0);
-              float w = 1.0 - cartAt(at); sum += clamp(texture2D(uScene, at).rgb, 0.0, 60.0) * w; total += w;
+          vec3 p = spotAt(vUv);
+          if (!inCart(p)) {
+            // Where this spot was on the screen as the shutter opened, the eye not yet having travelled so far.
+            vec3 was = p + uTravel; was.z = min(was.z, -0.3);
+            vec4 q = uProject * vec4(was, 1.0); vec2 streak = q.xy / q.w * 0.5 + 0.5 - vUv;
+            float len = length(streak); streak *= min(1.0, 0.09 / max(len, 1e-5));
+            if (len > 0.0015) {
+              // The cart is left out, so that it never smears over the ground.
+              float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), total = 0.001; vec3 sum = c * 0.001;
+              for (int i = 0; i < 12; i++) {
+                vec2 at = vUv + streak * ((float(i) + jitter) / 12.0 - 0.5);
+                float w = inCart(spotAt(at)) ? 0.0 : 1.0; sum += clamp(texture2D(uScene, at).rgb, 0.0, 60.0) * w; total += w;
+              }
+              c = sum / total;
             }
-            c = sum / total;
           }
         }
         // The shading pass is noisy by design; average neighbours at a similar depth.
@@ -193,7 +200,7 @@ export class Post {
         if (uSunAt.z > 0.0) { vec2 d = (vUv - uSunAt.xy) * vec2(uAspect, 1.0); c += vec3(1.0, 0.90, 0.77) * 0.058 * uSunAt.z * exp(-dot(d, d) * 2.4); }
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.23;
         gl_FragColor = vec4(clamp(film(c * uExposure), 0.0, 1.0), 1.0);
-      }`, { uRush: { value: 0 }, uReach: { value: 0 }, uRushFrom: { value: new Vector2() }, uCart: { value: new Vector4() }, uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uPainted: { value: 1e9 }, uThick: air.thick, uAirIn: air.haze, uLook: air.look, uNight: { value: 0 }, uLamps: { value: null }, uLampArea: { value: new Vector4() }, uGlowAmount: { value: 0.05 } });
+      }`, { uRush: { value: 0 }, uTravel: { value: new Vector3() }, uProject: { value: new Matrix4() }, uCart: { value: new Matrix4() }, uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uPainted: { value: 1e9 }, uThick: air.thick, uAirIn: air.haze, uLook: air.look, uNight: { value: 0 }, uLamps: { value: null }, uLampArea: { value: new Vector4() }, uGlowAmount: { value: 0.05 } });
 
     this.finish = pass(/* glsl */`
       uniform sampler2D uFrom; uniform vec2 uPixel; uniform float uTime, uDouble;
@@ -263,8 +270,8 @@ export class Post {
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = at.clone().sub(camera.position).normalize().dot(camera.getWorldDirection(SCRATCH2));
     at.project(camera); g.uSunAt.value.set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5, this.lamps ? 0 : Math.max(0, facing) * this.air.look.value.z ** 2); g.uAspect.value = this.size.x / this.size.y;
     g.uGlow.value = this.glow[0].texture; g.uShadePixel.value.set(1 / this.shade.width, 1 / this.shade.height);
-    const { strength, from: heading, patch, reach } = this.rush; g.uRush.value = strength;
-    if (strength) { g.uRushFrom.value.set(heading.x * 0.5 + 0.5, heading.y * 0.5 + 0.5); g.uCart.value.set(patch.x * 0.5 + 0.5, patch.y * 0.5 + 0.5, patch.z * 0.5, patch.w * 0.5); g.uReach.value = reach; }
+    const { strength, travel, cart } = this.rush; g.uRush.value = strength;
+    if (strength) { g.uTravel.value.copy(travel); g.uProject.value.copy(camera.projectionMatrix); g.uCart.value.copy(cart); }
     this.draw(this.grade, this.graded);
     this.finish.uniforms.uPixel.value.set(1 / this.size.x, 1 / this.size.y); this.finish.uniforms.uTime.value = (time * 60) % 97;
     this.draw(this.finish, null);
