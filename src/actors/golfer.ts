@@ -3,6 +3,7 @@ import { Body, type GolferAssets, type Wear } from './body';
 import { aimEyes } from './portrait';
 import { SEAT } from './cart';
 import { buildClub, clubSpec } from './clubs';
+import { Footing } from './footing';
 import { Gait, type Stride } from './gait';
 import { Ragdoll, type Obstacles } from './ragdoll';
 import { Pose, Rig, X, Y, about, reflect, trunk } from './rig';
@@ -38,6 +39,7 @@ export class Golfer {
   private doing = '';
   private blend = 1; private blendTime = 0.3;
   private time = 0;
+  private readonly footing = new Footing();
   private readonly place = new Matrix4();
   private readonly before = new Matrix4();
 
@@ -60,7 +62,7 @@ export class Golfer {
     this.left = !!(wear && 'name' in wear && wear.left);
     this.body = new Body(assets, like?.body, wear); this.rig = new Rig(this.body); this.strokes = new Strokes(this.rig); this.finesse = new Finesse(this.rig); this.gait = new Gait(this.rig);
     this.body.meshes.forEach((m) => { m.castShadow = !['eyes', 'brows', 'lashes'].includes(m.name); m.receiveShadow = true; });
-    this.group.add(this.body.group);
+    this.group.add(this.body.group, this.footing);
   }
 
   /** Builds a club ahead of time so that swapping never stutters. */
@@ -139,7 +141,7 @@ export class Golfer {
         }
       }
     } else { this.shown.copy(this.want); this.clubNow.at.copy(this.club.at); this.clubNow.turn.copy(this.club.turn); }
-    this.rig.apply(this.shown);
+    this.rig.apply(this.shown); this.footing.place(this.group, this.shown.feet, (x, z) => this.ground.height(x, z));
     aimEyes(this.body, this.time, gaze);
     const c = this.clubs.get(this.held); if (c) { c.position.copy(this.clubNow.at); c.quaternion.copy(this.clubNow.turn); if (this.face) c.quaternion.multiply(about(Y, (this.face * Math.PI) / 180)); }
   }
@@ -256,7 +258,7 @@ export class Golfer {
   /** The body, for whoever copies its poses, and the club in hand with its place in the golfer's own space. */
   get figure(): { body: Body; held: string; club: Object3D | undefined } { return { body: this.body, held: this.held, club: this.clubs.get(this.held) }; }
   /** Lets go of everything only this golfer had. Shapes and pictures belong to all of them. */
-  dispose(): void { this.body.dispose(); }
+  dispose(): void { this.footing.geometry.dispose(); this.body.dispose(); }
   get busy(): boolean { return this.blend < 1; }
   /** The face and hair, hidden if the camera ends up inside them. */
   set faceless(v: boolean) { for (const m of this.body.headParts) m.visible = !v; }
