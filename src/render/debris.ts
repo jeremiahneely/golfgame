@@ -37,7 +37,7 @@ export class Debris {
       fragmentShader: 'varying vec4 vLook; varying vec2 vAt; void main() { float r = length(vAt) * 2.0, a = atan(vAt.y, vAt.x), n = 0.5 + 0.5 * sin(a * 3.0 + vLook.a * 40.0) * sin(a * 5.0 - vLook.a * 23.0); float d = smoothstep(1.0, 0.0, r + n * 0.22); gl_FragColor = vec4(vLook.rgb, d * d * vLook.a); }',
     }), PUFFS);
     port(this.cloud.material as ShaderMaterial, 'puffs'); this.cloud.frustumCulled = false; this.cloud.instanceMatrix.setUsage(DynamicDrawUsage); this.cloud.count = 0; this.cloud.renderOrder = 4;
-    for (const m of [this.mesh, this.cloud]) m.layers.set(1);
+    this.group.userData.moves = true; for (const m of [this.mesh, this.cloud]) m.layers.set(1);
     // Never shown. It lets the renderer get ready for a divot before the first one flies.
     const sod = new Mesh(this.sodShape, this.sodSkin); sod.visible = false; this.group.add(this.mesh, this.cloud, sod);
   }

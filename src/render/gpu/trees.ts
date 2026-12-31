@@ -9,7 +9,8 @@ import type { Assets, TreeModel } from '../assets';
 import { GOLD, brightness, frame, leafMap, leafTint, send, townTrees, turned } from '../trees';
 import { NaturalMaterial } from './material';
 import { CASTS } from './sunlight';
-import { type Node, atan, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, interleavedGradientNoise, length, max, min, mix, mod, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, saturate, screenCoordinate, sin, smoothstep, step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from './tsl';
+import { type Node, atan, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, length, max, min, mix, mod, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, saturate, sin, smoothstep, step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from './tsl';
+import { grain } from './steady';
 
 /** The most of a tree each of the three bands draws, as a share of its sprays and branches. */
 const BANDS = [1, 0.45, 0.26], VIEWS = 8, TURN = (Math.PI * 2) / VIEWS;
@@ -91,7 +92,7 @@ export class GpuTrees {
     k.side = DoubleSide; k.alphaToCoverage = true; k.positionNode = place; k.metalnessNode = float(0);
     const at = varying(uv(), 'vLeafUv'), pic = texture(map, at).bias(-0.9).toVar(), size = vec2((map.image as ImageBitmap).width, (map.image as ImageBitmap).height), shrunk = length(fwidth(at.mul(size))).toVar();
     // Crisp edges where a leaf is wider than a pixel. Smaller than that, the picture's own blur stands for the share of light that gets through.
-    const cut = pic.a.sub(0.42).div(max(fwidth(pic.a), 0.02)).add(0.5), grit = interleavedGradientNoise(screenCoordinate.xy);
+    const cut = pic.a.sub(0.42).div(max(fwidth(pic.a), 0.02)).add(0.5), grit = grain();
     const close = smoothstep(0.8, 2.3, length(positionWorld.sub(cameraPosition)));
     // A spray seen edge on would be a streak, so it is left out.
     const flat = normalize(cross(dFdx(positionView), dFdy(positionView))), broad = smoothstep(0.1, 0.34, dot(flat, positionViewDirection).abs());
@@ -123,7 +124,7 @@ export class GpuTrees {
     k.roughnessNode = float(m.skin ? 0.75 : 0.92); k.metalnessNode = float(0); k.aoNode = mix(0.6, 1.2, ao);
     const bump = m.skin ? vec3(0) : vec3(dFdx(l), dFdy(l), 0).mul(-2.6); k.normalNode = normalize(transformNormalToView(normalize(n)).add(clamp(bump, -0.75, 0.75)));
     k.specularNode = float(0.5); k.edgeNode = float(0.35);
-    const sawn = this.sawn(), here = grow.lessThan(interleavedGradientNoise(screenCoordinate.xy)); k.maskNode = sawn ? here.and(sawn.not()) : here; return k;
+    const sawn = this.sawn(), here = grow.lessThan(grain()); k.maskNode = sawn ? here.and(sawn.not()) : here; return k;
   }
   /** What the sun's camera sees of a tree. */
   private shadeMaterial(map: Texture | null): NodeMaterial {
@@ -166,7 +167,7 @@ export class GpuTrees {
     const to = normalize(vec3(cameraPosition.x.sub(root.x), 0, cameraPosition.z.sub(root.z))), side = vec3(to.z, 0, to.x.negate()), wide = form.x, high = form.y;
     k.positionNode = root.xyz.add(side.mul(wide).mul(q.x)).add(vec3(0, q.y.mul(high), 0)); k.alphaToCoverage = true; k.metalnessNode = float(0);
     // Between two of the photographs the tree shows a mix of both.
-    const turn = varying(atan(to.x, to.z).sub(root.w).div(TURN).add(VIEWS * 4), 'vView').toVar(), grit = interleavedGradientNoise(screenCoordinate.xy).toVar(), view = floor(turn).toVar(), blend = smoothstep(0.2, 0.8, turn.sub(view)).toVar();
+    const turn = varying(atan(to.x, to.z).sub(root.w).div(TURN).add(VIEWS * 4), 'vView').toVar(), grit = grain().toVar(), view = floor(turn).toVar(), blend = smoothstep(0.2, 0.8, turn.sub(view)).toVar();
     const spot = varying(vec2(q.x.mul(0.996).add(0.5), float(1).sub(clamp(q.y, 0.003, 0.997))), 'vSpot'), row = varying(floor(form.z), 'vRow'), at = (v: Node): Node => vec2(mod(v, VIEWS).add(spot.x).div(VIEWS), row.add(spot.y).div(rows));
     // The step from one picture to the next must not look like a tiny tree to the sampler, so its slope is taken before the step.
     const scale = vec2(1 / VIEWS, 1 / rows), gx = dFdx(spot).mul(scale).mul(0.72), gy = dFdy(spot).mul(scale).mul(0.72), look = (t: Texture): Node => mix(texture(t, at(view)).grad(gx, gy), texture(t, at(view.add(1))).grad(gx, gy), blend);

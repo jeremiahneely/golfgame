@@ -5,7 +5,8 @@ import { TALL } from '../ground';
 import { Count } from './count';
 import type { GpuGrass } from './grass';
 import { NaturalMaterial } from './material';
-import { Fn, If, atomicAdd, atomicStore, attribute, float, fwidth, instanceIndex, int, interleavedGradientNoise, mix, sampler, saturate, screenCoordinate, smoothstep, storage, texture, transformNormalToView, uint, uniform, varying, vec2, vec4, wgslFn, type Node } from './tsl';
+import { Fn, If, atomicAdd, atomicStore, attribute, float, fwidth, instanceIndex, int, mix, sampler, saturate, smoothstep, storage, texture, transformNormalToView, uint, uniform, varying, vec2, vec4, wgslFn, type Node } from './tsl';
+import { grain } from './steady';
 import { TURF } from './turf';
 
 /**
@@ -130,7 +131,7 @@ class Cards {
     // Crisp where the picture is larger than its points. Smaller, its own blur is the share of the light that the grass stops.
     const blade = texture(picture, at).toVar(), dots = fwidth(at).mul(vec2(PICTURE.wide, PICTURE.high)).length(), sharp = blade.a.sub(0.45).div(fwidth(blade.a).max(0.05)).add(0.5);
     // The card keeps only four levels of cover, so a little grain stands for those in between.
-    const cover_ = saturate(mix(sharp, blade.a, smoothstep(0.7, 1.8, dots))).mul(tint.w).add(interleavedGradientNoise(screenCoordinate.xy).sub(0.5).mul(0.2)).toVar();
+    const cover_ = saturate(mix(sharp, blade.a, smoothstep(0.7, 1.8, dots))).mul(tint.w).add(grain().sub(0.5).mul(0.2)).toVar();
     m.maskNode = cover_.greaterThan(0.1); m.opacityNode = saturate(cover_);
     const c = COLOUR({ tint: tint.xyz, bright: face.w, tips, blade, open }).toVar(), up = blade.b;
     m.colorNode = vec4(c, 1); m.normalNode = transformNormalToView(face.xyz.normalize()); m.roughnessNode = float(0.62); m.metalnessNode = float(0); m.specularNode = up.mul(0.5); m.edgeNode = float(0.2); m.aoNode = up.mul(0.6).add(0.45);

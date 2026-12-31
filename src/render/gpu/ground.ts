@@ -184,7 +184,9 @@ fn detail(t: texture_2d_array<f32>, s: sampler, layer: i32, p: vec2f, size: f32,
   let level = log2(max(pow(wide, 0.6) * pow(thin, 0.4) * f32(textureDimensions(t).x) / size, 1.0)); let a = textureSampleLevel(t, s, u + fract(sin(i * vec2f(12.9898, 78.233)) * 437.58), layer, level);
   // Shrunk to a few spots, the picture is the same wherever it is read.
   if (level > f32(textureNumLevels(t)) - 3.5) { return a; }
-  return mix(a, textureSampleLevel(t, s, u + fract(sin((i + 1.0) * vec2f(12.9898, 78.233)) * 437.58), layer, level), smoothstep(0.2, 0.8, f - 0.4 * (a.r - 0.5)));
+  // Over about a third of the ground the first look is the whole answer.
+  let other = smoothstep(0.2, 0.8, f - 0.4 * (a.r - 0.5)); if (other <= 0.0) { return a; }
+  return mix(a, textureSampleLevel(t, s, u + fract(sin((i + 1.0) * vec2f(12.9898, 78.233)) * 437.58), layer, level), other);
 }` : /* wgsl */`
 // Two looks at the picture, each slid by an amount that changes every few strides, so no square of it repeats next to itself.
 fn detail(t: texture_2d_array<f32>, s: sampler, layer: i32, p: vec2f, size: f32, dx: vec2f, dy: vec2f, pick: f32) -> vec4f {

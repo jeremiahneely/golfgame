@@ -14,7 +14,7 @@ const UP = new Vector3(0, 1, 0), N = new Vector3(), Q = new Quaternion(), TILT =
 export class Driveway {
   readonly group = new Group(); readonly car: Neighbour; private readonly model = new Outback(); private readonly sun: Vector3; private was = 0; private dive = 0; private lean = 0;
   constructor(private readonly course: Course, yard: Yard) {
-    this.car = new Neighbour(course, yard); this.sun = sunDirection(course.data); this.group.add(this.model.group, this.model.shade); this.group.traverse((o) => { o.layers.set(1); o.castShadow = false; }); this.model.shade.renderOrder = -1;
+    this.group.userData.moves = true; this.car = new Neighbour(course, yard); this.sun = sunDirection(course.data); this.group.add(this.model.group, this.model.shade); this.group.traverse((o) => { o.layers.set(1); o.castShadow = false; }); this.model.shade.renderOrder = -1;
   }
   /** Leaves a gap in the fence where the car went through. */
   breach(scene: Object3D, at: Spot): void { const built = scene.getObjectByName('built'); if (built) breach(built, at, this.course.height(at.x, at.z), 1.7); }

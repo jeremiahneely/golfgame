@@ -1,6 +1,7 @@
 import { DirectionalLight, Object3D, Vector2, Vector3, type OrthographicCamera } from 'three';
 import { type DirectionalLightShadow } from 'three/webgpu';
-import { type Node, Fn, If, Loop, cos, cameraPosition, clamp, float, interleavedGradientNoise, ivec2, max, min, mix, positionWorld, screenCoordinate, shadow, sin, smoothstep, sqrt, texture, textureLoad, uniform, vec2, vec3, wgslFn } from './tsl';
+import { type Node, Fn, If, Loop, cos, cameraPosition, clamp, float, ivec2, max, min, mix, positionWorld, shadow, sin, smoothstep, sqrt, texture, textureLoad, uniform, vec2, vec3, wgslFn } from './tsl';
+import { grain } from './steady';
 
 /** Layers that only one shadow map sees, for things that cast a simpler shape than they show. */
 export const CASTS = { near: 8, wide: 9 };
@@ -39,7 +40,7 @@ const ACROSS = new Vector3(), UP = new Vector3(), AT = new Vector3();
 
 /** Marks the material whose shadows are looked at closest, the ground's, which keeps the full filter on phones too. */
 export const GROUND = 'ground';
-type Seen = { material: { userData: Record<string, unknown>; receivedShadowPositionNode?: Node } };
+type Seen = { object: Object3D; material: { transparent: boolean; userData: Record<string, unknown>; receivedShadowPositionNode?: Node } };
 
 /**
  * The sun is a disc, so a shadow is crisp where it touches what casts it and spreads the further it falls. This is written out anew for every map in every material,
@@ -50,11 +51,11 @@ const filter = (width: Node, depth: Node, taps: Node, soft: number, lean: boolea
   // Held just above it, such ground is lit unless something in the map stands in the way.
   const at = vec3(shadowCoord.xy, max(shadowCoord.z, 1e-6));
   if (lean && !(builder.material.userData[GROUND] && soft < 0.08)) {
-    const here = at.toVar(), a = interleavedGradientNoise(screenCoordinate.xy).mul(6.2832).toVar(), r = max(float(0.02).div(width), float(0.75).div(float(s.mapSize.x)));
+    const here = at.toVar(), a = grain(builder).mul(6.2832).toVar(), r = max(float(0.02).div(width), float(0.75).div(float(s.mapSize.x)));
     const d = vec2(cos(a), sin(a)).mul(r).toVar(), e = vec2(d.y, d.x.negate()).mul(0.55).toVar(), look = (o: Node): Node => texture(depthTexture, here.xy.add(o)).compare(here.z);
     return look(d).add(look(d.negate())).add(look(e)).add(look(e.negate())).mul(0.25);
   }
-  const size = float(s.mapSize.x).toVar(), here = at.toVar(), spin = interleavedGradientNoise(screenCoordinate.xy).mul(6.2832).toVar();
+  const size = float(s.mapSize.x).toVar(), here = at.toVar(), spin = grain(builder).mul(6.2832).toVar();
   const reach = min(float(soft * 9).div(width), 0.02), found = float(0).toVar(), gap = float(0).toVar();
   Loop(5, ({ i }: { i: Node }) => {
     const a = float(i).mul(2.4).add(spin), r = sqrt(float(i).add(0.5).div(5)).mul(reach), at = here.xy.add(vec2(cos(a), sin(a)).mul(r));

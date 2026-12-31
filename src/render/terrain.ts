@@ -17,8 +17,14 @@ const SKIRT = 0.7;
 /** Tiles along one side of a block. Where all of a block is far away it is drawn as one mesh, which saves most of the ground's draw calls. */
 const BLOCK = 4;
 
-interface Block { tiles: Tile[]; mesh: Mesh | null }
-interface Tile { x: number; z: number; sphere: Sphere; meshes: (Mesh | null)[]; used: number; level: number }
+/**
+ * Blocks further off than `from` metres leave out every other line of the mesh wherever the ground is so even that nothing moves by more than `off` metres, a good deal less than a pixel
+ * there, or turns its slope by more than `turn` of 127. Triangles thinner than a pixel cost a phone more than the ground they show.
+ */
+const THIN = { from: 450, off: 0.1, turn: 5 };
+
+interface Block { tiles: Tile[]; mesh: Mesh | null; thin: Mesh | null }
+interface Tile { x: number; z: number; sphere: Sphere; meshes: (Mesh | null)[]; used: number; level: number; away: number; cols: number }
 
 /** The ground in square tiles, finely meshed near the eye and coarser further off. Fine tiles are built as they are needed. */
 export class Terrain {
@@ -37,8 +43,8 @@ export class Terrain {
     this.size = Math.min(88, Math.max(TILE, Math.sqrt(((this.far.x - h.minX) * (this.far.z - h.minZ)) / MOST)));
     const across = Math.ceil((this.far.x - 1e-6 - h.minX) / this.size / BLOCK), blocks: Block[] = [];
     for (let z = h.minZ, j = 0; z < this.far.z - 1e-6; z += this.size, j++) for (let x = h.minX, i = 0; x < this.far.x - 1e-6; x += this.size, i++) {
-      const tile: Tile = { x, z, sphere: new Sphere(), meshes: [null, null, null], used: 0, level: 2 };
-      this.build(tile, 2); this.tiles.push(tile); (blocks[((j / BLOCK) | 0) * (across + 1) + ((i / BLOCK) | 0)] ??= { tiles: [], mesh: null }).tiles.push(tile);
+      const tile: Tile = { x, z, sphere: new Sphere(), meshes: [null, null, null], used: 0, level: 2, away: 0, cols: 0 };
+      this.build(tile, 2); this.tiles.push(tile); (blocks[((j / BLOCK) | 0) * (across + 1) + ((i / BLOCK) | 0)] ??= { tiles: [], mesh: null, thin: null }).tiles.push(tile);
     }
     this.blocks.push(...blocks.filter(Boolean));
   }
@@ -50,6 +56,43 @@ export class Terrain {
     for (const g of parts) { pos.set(g.attributes.position.array, at * 3); nor.set(g.attributes.normal.array, at * 4); for (const i of g.index!.array) index[k++] = i + at; at += g.attributes.position.count; }
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(nor, 4, true)); g.setIndex(new BufferAttribute(index, 1)); g.computeBoundingSphere();
     const mesh = b.mesh = new Mesh(g, this.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; this.group.add(mesh); return mesh;
+  }
+
+  /**
+   * Draws the ground after everything else that is solid, the nearest of it first. Working out a spot of ground costs more than anything that stands on it, and this way none is
+   * worked out for a spot that grass, a tree or a golfer covers. The picture is the same in any order. WebGL keeps the order it had.
+   */
+  last = false;
+  /** The far mesh of a block with its even parts drawn in larger triangles. It shares the block's corners and leaves most of them out. */
+  private thin(b: Block): Mesh {
+    const from = (b.mesh ?? this.join(b)).geometry, pos = from.attributes.position.array, nor = from.attributes.normal.array, out: number[] = []; let base = 0;
+    const near = (x: number, z: number) => b.tiles.find((t) => Math.abs(t.x - x) < 1 && Math.abs(t.z - z) < 1), rowsOf = (t: Tile) => t.meshes[2]!.geometry.attributes.position.count / t.cols, mixed = (m: number, p: number, q: number) => {
+      if (Math.abs(pos[m * 3 + 1] - (pos[p * 3 + 1] + pos[q * 3 + 1]) / 2) > THIN.off) return true;
+      for (let k = 0; k < 3; k++) if (Math.abs(nor[m * 4 + k] - (nor[p * 4 + k] + nor[q * 4 + k]) / 2) > THIN.turn) return true; return false;
+    };
+    for (const t of b.tiles) {
+      const cols = t.cols, rows = rowsOf(t), count = cols * rows, at = (i: number, j: number) => base + j * cols + i, cell = (i: number, j: number) => { const a = at(i, j), e = at(i, j + 1); out.push(a, e, a + 1, a + 1, e, e + 1); };
+      // The curtain is only needed round the outside of the block. Where it hangs, the edge keeps all its corners.
+      const before = near(t.x - this.size, t.z), above = near(t.x, t.z - this.size), left = !before, right = !near(t.x + this.size, t.z), top = !above, bottom = !near(t.x, t.z + this.size), n = cols - 3, m = rows - 3, evenX = n - (n % 2), evenZ = m - (m % 2);
+      // A row of cells left over at the end of a tile keeps its corners, and so must whatever meets it there.
+      const west = !before || before.cols % 2 === 0, north = !above || rowsOf(above) % 2 === 0;
+      for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
+        const hangs = (i === 0 && left) || (i === cols - 2 && right) || (j === 0 && top) || (j === rows - 2 && bottom), inner = i > 0 && i < cols - 2 && j > 0 && j < rows - 2;
+        if (inner ? i > evenX || j > evenZ : hangs) cell(i, j);
+      }
+      for (let j = 1; j <= evenZ; j += 2) for (let i = 1; i <= evenX; i += 2) {
+        const a = at(i, j), h = at(i + 2, j), e = at(i, j + 2), f = at(i + 2, j + 2), mid = at(i + 1, j + 1), ring = [a];
+        // Two cells that share an edge judge it alike, so no gap opens between them.
+        if ((i === 1 && west) || mixed(at(i, j + 1), a, e)) ring.push(at(i, j + 1)); ring.push(e);
+        if ((j + 2 > evenZ && (bottom || evenZ < m)) || mixed(at(i + 1, j + 2), e, f)) ring.push(at(i + 1, j + 2)); ring.push(f);
+        if ((i + 2 > evenX && (right || evenX < n)) || mixed(at(i + 2, j + 1), h, f)) ring.push(at(i + 2, j + 1)); ring.push(h);
+        if ((j === 1 && north) || mixed(at(i + 1, j), a, h)) ring.push(at(i + 1, j));
+        if (ring.length === 4 && !mixed(mid, h, e)) out.push(a, e, h, h, e, f); else for (let k = 0; k < ring.length; k++) out.push(ring[k], ring[(k + 1) % ring.length], mid);
+      }
+      base += count;
+    }
+    const g = new BufferGeometry(); g.setAttribute('position', from.attributes.position); g.setAttribute('normal', from.attributes.normal); g.setIndex(new BufferAttribute(base > 65535 ? new Uint32Array(out) : new Uint16Array(out), 1)); g.boundingSphere = from.boundingSphere;
+    const mesh = b.thin = new Mesh(g, this.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; this.group.add(mesh); return mesh;
   }
 
   private hole: { x: number; z: number } | null = null;
@@ -104,7 +147,7 @@ export class Terrain {
     });
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(pos, 3)); geometry.setAttribute('normal', new BufferAttribute(nor, 4, true)); geometry.setIndex(new BufferAttribute(index, 1));
-    geometry.computeBoundingSphere(); if (level === 2) tile.sphere.copy(geometry.boundingSphere!);
+    geometry.computeBoundingSphere(); if (level === 2) { tile.sphere.copy(geometry.boundingSphere!); tile.cols = cols; }
     const mesh = new Mesh(geometry, this.material); mesh.receiveShadow = true; mesh.visible = false; mesh.matrixAutoUpdate = false;
     tile.meshes[level] = mesh; this.group.add(mesh);
     return mesh;
@@ -163,15 +206,19 @@ export class Terrain {
         if (budget > 0 && (d < 30 || this.frustum.intersectsSphere(t.sphere))) { this.build(t, level); budget--; }
         while (!t.meshes[level]) level = level === 0 && t.meshes[1] ? 1 : 2;
       }
-      if (level === 0) t.used = this.frame; t.level = level;
+      if (level === 0) t.used = this.frame; t.level = level; t.away = d;
       // Fine meshes left far behind give their memory back.
       const fine = t.meshes[0];
       if (fine && d > 260 && this.frame - t.used > 600) { this.group.remove(fine); fine.geometry.dispose(); t.meshes[0] = null; }
     }
     for (const b of this.blocks) {
-      const whole = b.tiles.length > 1 && b.tiles.every((t) => t.level === 2); if (whole && !b.mesh) this.join(b); if (b.mesh) b.mesh.visible = whole;
+      if (this.last) for (const t of b.tiles) { const order = LAST + Math.hypot(t.x + this.size / 2 - eye.x, t.z + this.size / 2 - eye.z) * 1e-5; for (const m of t.meshes) if (m) m.renderOrder = order; for (const m of [b.mesh, b.thin]) if (m) m.renderOrder = order; }
+      const whole = b.tiles.length > 1 && b.tiles.every((t) => t.level === 2); const sparse = whole && this.last && b.tiles.every((t) => t.away > THIN.from); if (whole && !b.mesh) this.join(b); if (sparse && !b.thin) this.thin(b);
+      if (b.mesh) b.mesh.visible = whole && !sparse; if (b.thin) b.thin.visible = sparse;
       for (const t of b.tiles) t.meshes.forEach((m, i) => { if (m) m.visible = !whole && i === t.level; });
     }
   }
 }
 const EYE = new Vector3();
+/** Later than any other solid thing is asked to be drawn. */
+const LAST = 0.5;

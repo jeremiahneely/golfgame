@@ -3,7 +3,7 @@ import { Matrix4, Texture, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Gorse } from '../src/render/gorse';
 import { needsBrush, Scrub } from '../src/render/scrub';
-import { loadCourse } from './helpers';
+import { courseData, loadCourse } from './helpers';
 
 describe('gorse', () => {
   const course = loadCourse('bandon-dunes'), gorse = new Gorse(course, new Texture()), [close, whole, far] = gorse.group.children as InstancedMesh[];
@@ -61,7 +61,7 @@ describe('brush of the desert', () => {
     expect(bushes.reduce((n, m) => n + m.count, 0)).toBeGreaterThan(20);
   });
   it('loads the picture only where brush is drawn from it', () => {
-    expect(needsBrush(course.data.look)).toBe(true); expect(needsBrush(loadCourse('pebble-beach').data.look)).toBe(true);
-    for (const id of ['prairie-dunes', 'bandon-dunes', 'st-andrews', 'augusta']) expect(needsBrush(loadCourse(id).data.look), id).toBe(false);
+    expect(needsBrush(course.data.look)).toBe(true); expect(needsBrush(courseData('pebble-beach').data.look)).toBe(true);
+    for (const id of ['prairie-dunes', 'bandon-dunes', 'st-andrews', 'augusta']) expect(needsBrush(courseData(id).data.look), id).toBe(false);
   });
 });

@@ -39,6 +39,7 @@ import { GpuMarks } from './marks';
 import { evenNoise } from './noise';
 import { GpuPonds } from './ponds';
 import { outdoors } from './material';
+import { keepShare } from './steady';
 import { dress } from './ports';
 import { GpuSea } from './sea';
 import type { Body } from '../prairie';
@@ -88,8 +89,8 @@ export class GpuWorldView implements View {
     const r = renderer, q = settings;
     this.health = health; health.broke = (why) => { if (this.crew?.working) crewFailed(); this.lost(why); };
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false;
-    this.restore = keepNumbers(r); sendWhole(r); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
-    this.post = new Film(r, 4, q.occlusion);
+    this.restore = keepNumbers(r); sendWhole(r); keepShare(r); r.setClearColor(0x000000, 1); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
+    this.post = new Film(r, 4, q.occlusion); this.post.blend = q.blend;
     this.sun = sunDirection(course.data);
     const sky = createSky(assets.tex.sky, course.data, this.sun); outdoors(airOf(course.data)); this.skylight = new Skylight(r, sky); this.scene.environment = this.skylight.texture; const day = lightOf(course.data); this.scene.environmentIntensity = SKY * day.ambient; this.scene.add(sky.mesh);
     // The sky that lights the shaded sides is taken by day; the one on show turns to dusk after.
@@ -103,7 +104,7 @@ export class GpuWorldView implements View {
 
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag()); this.debris = new Debris(course, 700);
     const soil = terrainMaterial(assets, course, this.uniforms, this.ground, q.compact ? 512 : 1024, q.compact); this.pictures.push(...soil.pictures);
-    this.terrain = new Terrain(course, soil.material as never, q.terrain); this.scene.add(this.terrain.group);
+    this.terrain = new Terrain(course, soil.material as never, q.terrain); this.terrain.last = true; this.scene.add(this.terrain.group);
     this.scene.add(createHorizon(assets, this.uniforms, course), createTown(course), createBuildings(course, assets), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
     this.ball = new BallView(course, this.sun); this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
     this.scene.add(this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
@@ -233,7 +234,7 @@ export class GpuWorldView implements View {
 
   apply(next: Settings): void {
     const was = this.settings; this.settings = next; this.renderer.setPixelRatio(Math.min(devicePixelRatio, next.canvas));
-    if (next.occlusion !== was.occlusion) this.post.occlusion = next.occlusion;
+    if (next.occlusion !== was.occlusion) this.post.occlusion = next.occlusion; this.post.blend = next.blend;
     if (next.shadow !== was.shadow || next.actor !== was.actor) { this.sunlight.resize(next.shadow / 2, next.actor); this.sunlight.soften(taps(next)); }
     if (next.terrain !== was.terrain) this.terrain.detail(next.terrain);
     if (next.grass !== was.grass) { this.scene.remove(this.grass.group); this.grass.dispose(); this.grass = new GpuGrass(this.renderer, this.course, this.uniforms, this.ground, next.grass); this.scene.add(this.grass.group); }
