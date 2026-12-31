@@ -270,7 +270,7 @@ export class Rig {
         const line = h.at.clone().sub(root).sub(bone).normalize();
         const palm = this.grips[i].along.clone().applyQuaternion(h.turn);
         const bias = Math.max(0, -h.elbow.clone().projectOnPlane(line).normalize().dot(palm));
-        const relief = Math.min(0.48, Math.max(0, palm.angleTo(line) - 0.66) * bias);
+        const relief = Math.min(0.48, Math.max(0, palm.angleTo(line) - 0.66) * bias) * (1 - h.worked);
         const target = h.at.clone().sub(root), distance = target.distanceTo(bone);
         const limitReach = this.armLength * 0.9995 * Math.cos(relief);
         // Rock the shoulders together on putts. A low lead shoulder otherwise

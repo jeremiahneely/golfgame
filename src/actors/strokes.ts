@@ -22,11 +22,11 @@ const DOWN = (IMPACT - TOP) / RATE, AFTER = (FRAMES - 1 - IMPACT) / RATE, HOLD =
 /** How much further back the wrists hinge at the top, in degrees. The tables are for a driver and a seven iron. */
 const HINGE: Record<ClubKind, number> = { driver: 0, wood: -4, hybrid: 4, iron: 0, wedge: -10, putter: 0 };
 /** How far toward the target the ball sits from the middle of the stance, in metres: off the lead heel for a driver, and further back as clubs get shorter. */
-const SPOT: Record<ClubKind, number> = { driver: 0.17, wood: 0.13, hybrid: 0.09, iron: 0.062, wedge: 0.045, putter: 0 };
+const SPOT: Record<ClubKind, number> = { driver: 0.145, wood: 0.12, hybrid: 0.065, iron: 0.053, wedge: 0.04, putter: 0 };
 /** Degrees the shaft leans toward the target at impact. */
-const LEAN: Record<ClubKind, number> = { driver: 0, wood: 2, hybrid: 4, iron: 6.4, wedge: 7, putter: 0 };
+const LEAN: Record<ClubKind, number> = { driver: 4, wood: 4.5, hybrid: 5, iron: 5.5, wedge: 6.5, putter: 0 };
 /** Half the width of the stance each table was made for. */
-const WIDE: Record<Swing, number> = { driver: 0.235, iron: 0.2 };
+const WIDE: Record<Swing, number> = { driver: 0.31, iron: 0.24 };
 const RAD = Math.PI / 180;
 const smooth = (u: number): number => { u = Math.min(1, Math.max(0, u)); return u * u * u * (u * (6 * u - 15) + 10); };
 
@@ -59,10 +59,10 @@ export class Strokes {
   setup(spec: ClubSpec): Setup {
     const putt = spec.kind === 'putter' || !!spec.putting, swing: Swing = spec.kind === 'driver' || spec.kind === 'wood' ? 'driver' : 'iron', lie = spec.lie * RAD, shaft = new Vector3(0, -Math.sin(lie), Math.cos(lie)), club = clubTurn(shaft, X), face = faceOffset(spec).applyQuaternion(club);
     const butt = new Vector3(0, 0.018 - face.y, 0.27);
-    const s: Setup = { spec, putt, swing, ball: new Vector3(butt.x + face.x + 0.02, 0, butt.z + face.z), butt, shaft, bend: putt ? 43 * RAD : 0, stance: putt ? 0.15 : spec.kind === 'wedge' ? 0.17 : spec.kind === 'driver' ? 0.235 : 0.2, crouch: putt ? 0.024 : 0.02, club, aims: new Map() };
+    const s: Setup = { spec, putt, swing, ball: new Vector3(butt.x + face.x + 0.02, 0, butt.z + face.z), butt, shaft, bend: putt ? 43 * RAD : 0, stance: putt ? 0.15 : spec.kind === 'wedge' ? 0.2 : swing === 'driver' ? (spec.kind === 'driver' ? 0.31 : 0.28) : 0.24, crouch: putt ? 0.024 : 0.02, club, aims: new Map() };
     if (!putt) {
       // The golfer bends until the club just reaches the ground, and the hands hang where the table has them while the face goes behind the ball.
-      const pose = new Pose(), at: ClubPose = { at: new Vector3(), turn: new Quaternion() }, start = frameAt(swing, 0), low = (bend: number) => { s.bend = bend; this.build(pose, at, s, start, new Quaternion(), 0, 0, EASY); return this.faceOf(s, at); };
+      const pose = new Pose(), at: ClubPose = { at: new Vector3(), turn: new Quaternion() }, start = frameAt(swing, 0), low = (bend: number) => { s.bend = bend; this.build(pose, at, s, start, EASY); return this.faceOf(s, at); };
       for (let n = 0; n < 3; n++) {
         let lo = -0.35, hi = 0.35; for (let i = 0; i < 20; i++) { const mid = (lo + hi) / 2; if (low(mid).y > 0.018) lo = mid; else hi = mid; }
         const f = low((lo + hi) / 2); s.ball.set(SPOT[spec.kind], 0, f.z); s.butt.copy(at.at);
@@ -97,14 +97,14 @@ export class Strokes {
     const lower = rest * rest * (3 - 2 * rest);
     let f: Frame, hinge = smooth((arc - 0.35) / 0.65), set = 0;
     if (t <= 0) {
-      // The full swing slows into its top by itself. A shorter one leaves that path early, so it goes back a little faster and slows evenly.
-      const u = Math.max(0, 1 + t / backTime(false, l)), ease = Math.min(0.42, (1 - arc) * 3), x = Math.max(0, (u - 1 + ease) / (ease || 1));
-      const at = (top * (Math.min(u, 1 - ease) + ease * (x - x ** 3 + x ** 4 / 2))) / (1 - ease / 2);
+      // The full swing slows into its top by itself, and its body starts down before the club has stopped. A shorter one leaves that path early, so it goes back a little faster and slows evenly.
+      const u = Math.max(0, 1 + t / backTime(false, l)), ease = Math.min(0.42, (1 - arc) * 3), x = Math.max(0, (u - 1 + ease) / (ease || 1)), k = stop(arc);
+      const at = (top * (Math.min(u, 1 - ease) + ease * (x - k * (x ** 3 - x ** 4 / 2)))) / (1 - (ease * k) / 2);
       f = frameAt(s.swing, at); hinge = smooth((at / TOP - 0.35) / 0.65); set = 1 - smooth(at / TOP / 0.6);
     } else if (t <= DOWN) {
       // A shorter swing joins the full one part of the way down, where the lead arm is as high as at its own top. It starts from rest,
       // meets the ball at its own pace, and gives up what is left between the two positions gradually, so that nothing lurches.
-      const u = t / DOWN, join = level(s.swing, top), start = Math.max(0, 1 - (join - TOP) / 6), end = Math.max(1, (pace(l) * (IMPACT - TOP)) / (IMPACT - join));
+      const u = t / DOWN, join = Math.max(level(s.swing, top), TOP + 7 * stop(arc)), start = Math.min(1 - stop(arc), Math.max(0, 1 - (join - TOP) / 6)), end = Math.max(1, (pace(l) * (IMPACT - TOP)) / (IMPACT - join));
       f = frameAt(s.swing, join + (IMPACT - join) * ((u ** 3 - 2 * u * u + u) * start + 3 * u * u - 2 * u ** 3 + (u ** 3 - u * u) * end));
       if (arc < 1) f = shifted(f, frameAt(s.swing, join), frameAt(s.swing, top), 1 - smooth(u / 0.85));
       set = (1 - smooth(arc / 0.6)) * (1 - smooth(u));
@@ -124,14 +124,13 @@ export class Strokes {
         f.chest.slerp(trunk(0.26, 1.35 * arc), lower); f.pelvis.slerp(trunk(0.18, 1.35 * arc), lower);
       }
     }
-    // The eyes stay down through contact and then track the shot; the trail heel comes up as the weight leaves it.
-    const back = backTime(false, l), coil = smooth((t + back) / (back - 0.06)), release = smooth((t + 0.045) / 0.68), follow = smooth((after - 0.04) / 0.55);
-    const head = trunk(1.04 - 0.84 * follow, 0.08 - 0.25 * arc * coil + 0.3 * arc * release + 1.32 * follow, -0.07 * (1 - follow));
-    const heel = (0.2 * smooth((after + 0.09) / 0.1) + 0.8 * smooth(after / 0.42)) * smooth((l - 0.12) / 0.81);
-    // The toe is drawn along after the body, so that the knees finish together. A held finish still breathes and settles.
-    const drag = 0.07 * smooth((after - 0.04) / 0.34) * smooth((l - 0.3) / 0.6) * (1 - 0.4 * lower), held = smooth((after - 0.45) / 0.5) * smooth((l - 0.3) / 0.6) * (1 - lower);
+    // A punch shot stops before the head has come up in the full swing, so the eyes lift by themselves to follow the ball. A held finish still breathes and settles.
+    const follow = smooth((after - 0.04) / 0.55) * (1 - smooth((l - 0.46) / 0.54)), held = smooth((after - 0.62) / 0.5) * smooth((l - 0.3) / 0.6) * (1 - lower);
+    const watch = Math.max(follow, lower);
+    if (watch) f.head.slerp(f.chest.clone().invert().multiply(trunk(0.2, 0.13 + 1.24 * Math.max(arc, 0.9))), watch);
+    f.drag *= 1 - 0.4 * lower;
     if (held) { f.chest.multiply(about(X, 0.014 * held * Math.sin((after - 0.45) * 2.3))); f.hip.y -= 0.006 * held * smooth((after - 0.6) / 0.9); f.hip.x += 0.004 * held * Math.sin((after - 0.45) * 1.4); }
-    this.build(pose, club, s, f, head, heel, drag, { hinge: hinge * HINGE[s.spec.kind], set }, aim, aim ? Math.exp(-((after / (after < 0 ? 0.16 : 0.18)) ** 2)) : 0);
+    this.build(pose, club, s, f, { hinge: hinge * HINGE[s.spec.kind], set }, aim, aim ? Math.exp(-((after / (after < 0 ? 0.16 : 0.18)) ** 2)) : 0);
     if (rest > 0.6) this.recover(pose, club, arc, smooth((rest - 0.6) / 0.4));
   }
 
@@ -149,7 +148,7 @@ export class Strokes {
   }
   /** Works out what is left between the clubhead and the ball at impact. */
   private aim(pose: Pose, club: ClubPose, s: Setup, l: number): Aim {
-    const lean = -LEAN[s.spec.kind] * RAD, lie = (s.spec.lie + 2) * RAD, want = clubTurn(new Vector3(Math.sin(lean), -Math.sin(lie) * Math.cos(lean), Math.cos(lie) * Math.cos(lean)), X);
+    const lean = -LEAN[s.spec.kind] * RAD, lie = (s.spec.lie + (s.swing === 'driver' ? 5.5 : 4)) * RAD, want = clubTurn(new Vector3(Math.sin(lean), -Math.sin(lie) * Math.cos(lean), Math.cos(lie) * Math.cos(lean)), X);
     this.swing(pose, club, s, l, DOWN); const aim: Aim = { shift: new Vector3(), hands: new Vector3(), turn: want.clone().multiply(club.turn.clone().invert()) };
     for (let n = 0; n < 8; n++) {
       // Reaching out is the arms' job; the rest comes from the body.
@@ -160,18 +159,17 @@ export class Strokes {
   }
 
   /** Puts the golfer and club where a frame says, for the club in hand. */
-  private build(pose: Pose, club: ClubPose, s: Setup, f: Frame, head: Quaternion, heel: number, drag: number, wrists: Wrists, aim?: Aim, near = 0): void {
+  private build(pose: Pose, club: ClubPose, s: Setup, f: Frame, wrists: Wrists, aim?: Aim, near = 0): void {
     const lean = about(X, s.bend), { rest } = this.rig.body, wide = s.stance / WIDE[s.swing];
-    pose.pelvis.copy(lean).multiply(f.pelvis); pose.chest.copy(lean).multiply(f.chest); pose.head.copy(lean).multiply(head);
-    pose.hip.set(f.hip.x * (0.5 + 0.5 * wide), rest.root.head.y - s.crouch + f.hip.y, f.hip.z - 0.08 - s.bend * 0.1); if (aim) pose.hip.addScaledVector(aim.shift, near);
+    pose.pelvis.copy(lean).multiply(f.pelvis); pose.chest.copy(lean).multiply(f.chest); pose.head.copy(pose.chest).multiply(f.head);
+    pose.hip.set(f.hip.x * (0.5 + 0.5 * wide), rest.root.head.y - s.crouch + f.hip.y, f.hip.z - 0.08 - s.bend * 0.1 - 0.4 * this.rig.girth); if (aim) pose.hip.addScaledVector(aim.shift, near);
     // The trail heel comes up as far as the leg needs it to. Only when that is not enough do the hips come down.
     const long = this.rig.legLength * 0.993, reach = (i: number) => rest[i ? 'upperleg01.R' : 'upperleg01.L'].head.clone().sub(rest.root.head).applyQuaternion(pose.pelvis).add(pose.hip).sub(pose.feet[i].at);
-    const stand = (up: number) => { plantFeet(this.rig, pose, s.stance, up); pose.feet[1].at.x += drag; };
-    stand(heel);
-    if (heel > 0 && reach(1).length() > long) { let lo = heel, hi = 1; for (let n = 0; n < 12; n++) { const mid = (lo + hi) / 2; stand(mid); if (reach(1).length() > long) lo = mid; else hi = mid; } stand(hi); }
+    const stand = (up: number) => { plantFeet(this.rig, pose, s.stance, up); pose.feet[1].at.x += f.drag * wide; };
+    stand(f.heel);
+    if (f.heel > 0 && reach(1).length() > long) { let lo = f.heel, hi = 1; for (let n = 0; n < 12; n++) { const mid = (lo + hi) / 2; stand(mid); if (reach(1).length() > long) lo = mid; else hi = mid; } stand(hi); }
     for (const i of [0, 1]) { const leg = reach(i), height = Math.sqrt(Math.max(0, long ** 2 - leg.x ** 2 - leg.z ** 2)); pose.hip.y -= Math.max(0, leg.y - height); }
-    // Knees follow the hips round, over their own feet.
-    const lead = 0.2 + 0.35 * f.turn, trail = -0.1 + (f.turn > 0 ? 0.85 : 0.3) * f.turn;
+    const [lead, trail] = f.knees;
     pose.feet[0].knee.set(Math.sin(lead), 0, Math.cos(lead)); pose.feet[1].knee.set(Math.sin(trail), 0, Math.cos(trail));
     for (const i of [0, 1]) pose.hands[i].collar.copy(f.collars[i]);
     const arm = f.arm.clone().applyQuaternion(lean), length = arm.length(); if (aim) arm.addScaledVector(aim.hands, near / this.rig.armLength); arm.setLength(length);
@@ -186,7 +184,9 @@ export class Strokes {
       if (deep > 0) club.turn.premultiply(about(new Vector3(-face.z, 0, face.x).divideScalar(out), Math.min(0.2, deep / out)));
     }
     this.rig.join(0, pose.hands[0], club.at, club.turn); this.rig.join(1, pose.hands[1], club.at, club.turn);
-    for (const i of [0, 1]) { pose.hands[i].elbow.copy(f.elbows[i]).applyQuaternion(pose.chest); pose.hands[i].worked = 1; }
+    // Elbows go round a wide middle instead of through it.
+    const { girth } = this.rig;
+    for (const i of [0, 1]) { pose.hands[i].elbow.copy(f.elbows[i]).add(new Vector3((i ? -5 : 5) * girth, 0, 3 * girth)).applyQuaternion(pose.chest); pose.hands[i].worked = 1; }
   }
   /** Putting: shoulders, arms and putter swing as one piece under a still head. */
   private rock(pose: Pose, club: ClubPose, s: Setup, swing: number): void {
@@ -226,6 +226,8 @@ export function plantFeet(rig: Rig, pose: Pose, stance: number, heel: number, op
 }
 /** How much of the full backswing a swing of this length uses. */
 const reach = (l: number): number => 0.4 * Math.min(1, l / 0.25) + 0.6 * Math.max(0, (l - 0.25) / 0.75);
+/** How nearly the club comes to rest at the top of a swing that uses this much of the backswing: 0 for a full one, which flows on, and 1 for one stopped early. */
+const stop = (arc: number): number => smooth((1 - arc) / 0.14);
 /** How fast a swing of this length runs through the ball, as a share of a full one. */
 const pace = (l: number): number => 0.35 + 0.65 * l;
 /** Seconds from the top of a putting stroke to the ball. */
