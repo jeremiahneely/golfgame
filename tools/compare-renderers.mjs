@@ -38,6 +38,8 @@ const SHOTS = {
   // Far ahead, for the depth of the air and the sweep of the light over the land.
   'augusta-tee': { course: 'augusta', hole: 13, ...GOLFER }, 'augusta-green': { course: 'augusta', hole: 12, from: 'green', at: [0, 3, -60], look: [0, 1, 10], fov: 44 },
   'pebble-tee': { course: 'pebble-beach', hole: 7, ...GOLFER }, 'pebble-fairway': { course: 'pebble-beach', hole: 18, from: 0.4, at: [4, 2.4, 0], look: [-8, 1, 90], fov: 48 },
+  // Two courses whose light never changes.
+  'night-tee': { course: 'lafortune-par3', hole: 1, ...GOLFER }, 'ascent-tee': { course: 'balloon-fiesta-park', hole: 1, ...GOLFER },
   'paako-green': { course: 'paako-ridge', hole: 17, from: 'green', at: [2, 1.6, -16], look: [0, 0.4, 0], fov: 45 },
 };
 

@@ -16,8 +16,8 @@ fn skyWeather(photo: vec3f, d: vec3f, sun: vec3f, look: vec4f, veil: vec4f, haze
   var c = mix(photo, mix(vec3f(0.07, 0.15, 0.34), vec3f(0.56, 0.72, 0.92), exp(-h * 5.5)) + vec3f(0.5, 0.44, 0.34) * pow(m, 14.0) * 0.5, look.x);
   c *= mix(vec3f(1.0), vec3f(0.56, 0.72, 0.90), mood.x * smoothstep(0.02, 0.75, h) * (1.0 - 0.8 * m * m));
   let round = dot(d, sun) * 0.5 + 0.5; let bright = smoothstep(0.35, 1.1, dot(c, vec3f(0.33)));
-  c = c * mix(vec3f(1.0), mix(vec3f(0.70, 0.62, 0.74), vec3f(1.12, 0.78, 0.55), round * round * round) * (1.0 + 0.35 * bright), look.y)
-    + look.y * exp(-h * 6.0) * (vec3f(1.0, 0.43, 0.13) * (0.08 + 0.85 * m * m * m) + vec3f(0.30, 0.14, 0.17) * (1.0 - round));
+  c = c * mix(vec3f(1.0), mix(vec3f(0.66, 0.72, 0.86), mix(vec3f(1.10, 0.80, 0.78), vec3f(1.45, 0.95, 0.60), round * round), bright), look.y)
+    + look.y * exp(-h * 5.0) * (vec3f(1.0, 0.45, 0.14) * (0.14 + 0.95 * m * m * m) + vec3f(0.26, 0.13, 0.15) * (1.0 - round));
   if (veil.a > 0.0) {
     let q = d.xz / (h + 0.16) * 1.7; let n = skyNoise(q + 40.0) * 0.55 + skyNoise(q * 2.3 + 71.0) * 0.28 + skyNoise(q * 5.1 + 13.0) * 0.17;
     c = mix(c, veil.rgb * (0.86 + 0.26 * h) * (1.0 + (n - 0.5) * 0.62 * smoothstep(0.02, 0.3, h)) * (1.0 + 0.35 * pow(m, 5.0)), veil.a);
@@ -66,7 +66,7 @@ export function createSky(map: Texture, course: CourseData, sun: Vector3): { mes
     const up = mix(mix(mix(vec3(0.20, 0.23, 0.12), vec3(0.11, 0.135, 0.065), smoothstep(0.05, 0.85, d.y.negate())), veil.rgb.mul(vec3(0.20, 0.22, 0.13)), veil.a), veil.rgb.mul(0.62), cover.x);
     c.assign(mix(c, up, smoothstep(0, 0.075, d.y.negate())));
     // What the sky lights is cooler than the sky on show, so that shade turns blue against a gold sun.
-    c.mulAssign(mix(vec3(1), mix(vec3(0.90, 0.99, 1.14), vec3(0.80, 0.95, 1.30), look.y), disc.oneMinus().mul(mood.x).mul(veil.a.oneMinus())));
+    c.mulAssign(mix(vec3(1), mix(vec3(0.95, 1, 1.08), vec3(0.88, 0.97, 1.17), look.y), disc.oneMinus().mul(mood.x).mul(veil.a.oneMinus())));
     return vec4(c, 1);
   })();
   const mesh = new Mesh(new SphereGeometry(1, 48, 24), m); mesh.frustumCulled = false; mesh.renderOrder = -10; return { mesh, disc, night };

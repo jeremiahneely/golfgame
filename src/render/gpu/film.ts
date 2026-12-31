@@ -8,6 +8,8 @@ import { live } from './material';
 import { GLARE, LIT, UNLIT, type NightLight } from '../lamps';
 
 const LEVELS = 5;
+/** How much of the way to the sun is left after each look along a shaft of light. */
+const SHARE = 0.74;
 
 /** Film response after Troy Sobotka's AgX, printed with a little more contrast. Out comes a colour ready for the screen. */
 const film = Fn(([light, mood]: Node[]) => {
@@ -20,9 +22,9 @@ const film = Fn(([light, mood]: Node[]) => {
   s.assign(max(vec3(0), l.add(s.sub(l).mul(mix(1.12, 1.0, smoothstep(0.6, 0.95, l))))));
   s.mulAssign(mix(vec3(0.985, 1.0, 1.02), vec3(1.012, 1.0, 0.985), smoothstep(0.08, 0.7, l)));
   // The print: teal in the shade and warm in the light, more of both as the sun goes down, turf a little less green, and more depth between. The same as in post.ts.
-  const lum = dot(s, vec3(0.2126, 0.7152, 0.0722)).toVar(), green = saturate(s.g.sub(max(s.r, s.b)).mul(3)), p = mix(s, mix(vec3(lum), s.mul(vec3(1.1, 0.97, 0.9)), 0.93), green).toVar();
-  p.mulAssign(mix(mix(vec3(0.93, 1, 1.09), vec3(1.04, 1, 0.94), smoothstep(0.08, 0.62, lum)), mix(vec3(0.9, 0.98, 1.14), vec3(1.09, 1, 0.86), smoothstep(0.08, 0.55, lum)), mood.z));
-  p.assign(mix(p, p.mul(p).mul(float(3).sub(min(p, 1).mul(2))), 0.22).add(vec3(0.004, 0.007, 0.012).mul(smoothstep(0, 0.2, lum).oneMinus())));
+  const lum = dot(s, vec3(0.2126, 0.7152, 0.0722)).toVar(), green = saturate(s.g.sub(max(s.r, s.b)).mul(3)), p = mix(s, mix(vec3(lum), s.mul(vec3(1.1, 0.97, 0.9)), 0.93), green.mul(mood.z.mul(-0.8).add(1))).toVar();
+  p.mulAssign(mix(mix(vec3(0.96, 1, 1.05), vec3(1.04, 1, 0.94), smoothstep(0.08, 0.62, lum)), mix(vec3(0.98, 0.99, 1.05), vec3(1.09, 1, 0.86), smoothstep(0.08, 0.55, lum)), mood.z));
+  p.assign(mix(p, p.mul(p).mul(float(3).sub(min(p, 1).mul(2))), smoothstep(0.08, 0.35, lum).mul(0.26)));
   return back.mul(mix(s, p, mood.x));
 });
 
@@ -138,20 +140,22 @@ export class Film {
       return vec4(sum.rgb.div(sum.a), smoothstep(0.02, 0.3, here));
     })());
 
-    // Shafts of light: how much open sky lies on the way from each spot to the sun. Eight looks over the whole way, then eight between each two of those, are as good as 64.
+    // Shafts of light: how much open sky lies on the way from each spot to the sun. Eight looks, each a fixed share nearer than the last, then eight between each two of those, are as good as 64: with even steps instead, the two would not fit together and leave a grid.
     const gather = pass(Fn(() => {
-      const at = uv().toVar(), way = u.sunAt.xy.sub(at).mul(0.85).toVar(), sum = float(0).toVar();
+      const from = uv().sub(u.sunAt.xy).toVar(), sum = float(0).toVar();
       Loop(8, ({ i }: { i: Node }) => {
-        const spot = at.add(way.mul(float(i).add(0.5).div(8))).toVar(), inside = step(abs(spot.x.sub(0.5)), 0.5).mul(step(abs(spot.y.sub(0.5)), 0.5));
-        const open = step(textureLoad(depth, ivec2(clamp(spot, 0.001, 0.999).mul(this.full))).r, 0.0000003), d = spot.sub(u.sunAt.xy).mul(vec2(u.aspect, 1));
+        const spot = u.sunAt.xy.add(from.mul(pow(float(SHARE), float(i)))).toVar(), inside = step(abs(spot.x.sub(0.5)), 0.5).mul(step(abs(spot.y.sub(0.5)), 0.5));
+        // Four looks a few pixels apart, or single leaves would comb the light into stripes.
+        const near = ivec2(clamp(spot, 0.004, 0.996).mul(this.full)), bare = (x: number, y: number): Node => step(textureLoad(depth, near.add(ivec2(x, y)).max(ivec2(0))).r, 0.0000003);
+        const open = bare(0, 0).add(bare(2, -1)).add(bare(-1, -2)).add(bare(1, 2)).mul(0.25), d = spot.sub(u.sunAt.xy).mul(vec2(u.aspect, 1));
         // Past the edge of the picture nobody knows, so it counts as half open.
         sum.addAssign(mix(float(0.5), open, inside).mul(exp(dot(d, d).mul(-3.2))));
       });
       return vec4(vec3(sum.div(8)), 1);
     })());
     const spread = pass(Fn(() => {
-      const at = uv().toVar(), way = u.sunAt.xy.sub(at).mul(0.85 / 8).toVar(), sum = float(0).toVar();
-      Loop(8, ({ i }: { i: Node }) => { sum.addAssign(texture(this.beams[0].texture, clamp(at.add(way.mul(float(i).div(8).sub(0.5))), 0.001, 0.999)).level(0).r); });
+      const from = uv().sub(u.sunAt.xy).toVar(), sum = float(0).toVar();
+      Loop(8, ({ i }: { i: Node }) => { sum.addAssign(texture(this.beams[0].texture, clamp(u.sunAt.xy.add(from.mul(pow(float(SHARE), float(i).div(8)))), 0.001, 0.999)).level(0).r); });
       return vec4(vec3(sum.div(8)), 1);
     })());
 
@@ -192,7 +196,9 @@ export class Film {
       const d = at.sub(u.sunAt.xy).mul(vec2(u.aspect, 1)); c.addAssign(vec3(1, 0.9, 0.77).mul(u.sunAt.z).mul(mix(0.05, 0.02, mood.x)).mul(exp(dot(d, d).mul(-2.4))));
       If(u.beams.greaterThan(0), () => { c.addAssign(mix(vec3(1, 0.88, 0.7), vec3(1, 0.66, 0.34), look.y).mul(texture(this.beams[1].texture, at).level(0).r).mul(u.beams)); });
       const q = at.sub(0.5); c.mulAssign(float(1).sub(dot(q, q).mul(mix(0.2, 0.42, mood.x))));
-      return vec4(saturate(film(c.mul(this.exposure), mood)), 1);
+      // The eye opens up in deep shade, so that however strong the sun, the lie of a ball in the shadow of a tree can still be read.
+      const opened = smoothstep(0, 0.16, dot(c, vec3(0.2126, 0.7152, 0.0722))).oneMinus().mul(mood.x).mul(0.3).add(1);
+      return vec4(saturate(film(c.mul(this.exposure).mul(opened), mood)), 1);
     })());
 
     const finish = pass(Fn(() => {
@@ -298,7 +304,7 @@ export class Film {
     if (lens) this.draw(j.blur, this.soft);
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = sun.dot(camera.getWorldDirection(AHEAD)); at.project(camera); u.sunAt.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, this.nightMap ? 0 : Math.max(0, facing) * this.glare); this.lamp.world.value.copy(camera.matrixWorld);
     // The beams fade out as the sun leaves the picture. Both passes run in the first frames whatever the view, so that no shader is built in play.
-    const { mood } = this, on = scene === this.first ? mood.x * u.sunAt.value.z * fade(0.35, 0.85, facing) * (0.05 + 0.10 * mood.z + 0.06 * mood.y) : 0; u.beams.value = on;
+    const { mood } = this, on = scene === this.first ? mood.x * u.sunAt.value.z * fade(0.35, 0.85, facing) * (0.07 + 0.13 * mood.z + 0.08 * mood.y) : 0; u.beams.value = on;
     if (on > 0.001 || this.warm > 0) { this.warm--; this.draw(j.gather, this.beams[0]); this.draw(j.spread, this.beams[1]); }
     const { strength, travel, cart } = this.rush, f = this.fast; f.much.value = strength;
     if (strength) { f.travel.value.copy(travel); f.cart.value.copy(cart); }

@@ -101,7 +101,7 @@ export function setAir(c: Place & { id: string }, w: Weather): boolean {
   if (up > 42) l.color.setRGB(1, mix(0.89, 0.93, share(42, 68, up)), mix(0.71, 0.81, share(42, 68, up))); else l.color.setRGB(1, mix(mix(0.89, 0.63, t), 0.45, dusk), mix(mix(0.71, 0.29, t), 0.15, dusk));
   const fair = 1 - veil; l.sun = mix(1, k.sun, fading) * mix(mix(1.08, 1.5, t), 0.95, dusk);
   // A strong key over a weak, cool fill is what gives land its shape. Cloud lights from everywhere, so there the fill stays.
-  l.ambient = mix(1, mix(0.86, 0.76, t), fair); a.clouds = mix(1, k.clouds, fading) * (1 - 0.55 * low);
+  l.ambient = mix(1, mix(0.94, 0.96, t), fair); a.clouds = mix(1, k.clouds, fading) * (1 - 0.55 * low);
   // Mist gathers in still, clear nights and burns off as the sun climbs; a breath of it comes back at the end of the day.
   const calm = share(16, 5, w.mph), early = w.hour < 12; a.mood.value.set(1, (early ? share(36, 10, up) : 0.35 * share(12, 3, up)) * calm * fair * (0.12 + 0.88 * mistiness(c.id)), low * fair);
   // Under cloud a low sun leaves less light, but the eye opens up to most of it.
@@ -126,8 +126,8 @@ vec3 skyWeather(vec3 c, vec3 d) {
   c *= mix(vec3(1.0), vec3(0.56, 0.72, 0.90), uMood.x * smoothstep(0.02, 0.75, h) * (1.0 - 0.8 * m * m));
   // Gold round a low sun, violet and rose across from it, and clouds that catch the light.
   float round_ = dot(d, uSun) * 0.5 + 0.5, bright = smoothstep(0.35, 1.1, dot(c, vec3(0.33)));
-  c = c * mix(vec3(1.0), mix(vec3(0.70, 0.62, 0.74), vec3(1.12, 0.78, 0.55), round_ * round_ * round_) * (1.0 + 0.35 * bright), uLook.y)
-    + uLook.y * exp(-h * 6.0) * (vec3(1.0, 0.43, 0.13) * (0.08 + 0.85 * m * m * m) + vec3(0.30, 0.14, 0.17) * (1.0 - round_));
+  c = c * mix(vec3(1.0), mix(vec3(0.66, 0.72, 0.86), mix(vec3(1.10, 0.80, 0.78), vec3(1.45, 0.95, 0.60), round_ * round_), bright), uLook.y)
+    + uLook.y * exp(-h * 5.0) * (vec3(1.0, 0.45, 0.14) * (0.14 + 0.95 * m * m * m) + vec3(0.26, 0.13, 0.15) * (1.0 - round_));
   if (uVeil.a > 0.0) {
     vec2 q = d.xz / (h + 0.16) * 1.7; float n = skyNoise(q + 40.0) * 0.55 + skyNoise(q * 2.3 + 71.0) * 0.28 + skyNoise(q * 5.1 + 13.0) * 0.17;
     c = mix(c, uVeil.rgb * (0.86 + 0.26 * h) * (1.0 + (n - 0.5) * 0.62 * smoothstep(0.02, 0.3, h)) * (1.0 + 0.35 * pow(m, 5.0)), uVeil.a);

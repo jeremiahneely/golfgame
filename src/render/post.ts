@@ -106,12 +106,14 @@ export class Post {
       uniform sampler2D uScene, uGlow, uShade, uDepth, uBlur; uniform vec2 uShadePixel; uniform vec3 uSunAt, uSun; uniform mat4 uUnproject, uView; uniform float uAspect, uExposure, uReversed, uSoft, uGlowAmount, uShaded, uPainted, uNight, uThick; uniform vec4 uAirIn, uLook; uniform vec3 uMood;
       uniform sampler2D uLamps; uniform vec4 uLampArea;
       ${DISTANCE}
+      // The eye opens up in deep shade, so that however strong the sun, the lie of a ball in the shadow of a tree can still be read.
+      float opened(vec3 c) { return 1.0 + 0.3 * uMood.x * (1.0 - smoothstep(0.0, 0.16, dot(c, vec3(0.2126, 0.7152, 0.0722)))); }
       // The print: teal in the shade and warm in the light, more of both as the sun goes down, turf a little less green, and more depth between.
       vec3 staged(vec3 c) {
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), green = clamp((c.g - max(c.r, c.b)) * 3.0, 0.0, 1.0);
-        vec3 s = mix(c, mix(vec3(l), c * vec3(1.10, 0.97, 0.90), 0.93), green);
-        s *= mix(mix(vec3(0.93, 1.0, 1.09), vec3(1.04, 1.0, 0.94), smoothstep(0.08, 0.62, l)), mix(vec3(0.90, 0.98, 1.14), vec3(1.09, 1.0, 0.86), smoothstep(0.08, 0.55, l)), uMood.z);
-        s = mix(s, s * s * (3.0 - 2.0 * min(s, 1.0)), 0.22) + vec3(0.004, 0.007, 0.012) * (1.0 - smoothstep(0.0, 0.2, l));
+        vec3 s = mix(c, mix(vec3(l), c * vec3(1.10, 0.97, 0.90), 0.93), green * (1.0 - 0.8 * uMood.z));
+        s *= mix(mix(vec3(0.96, 1.0, 1.05), vec3(1.04, 1.0, 0.94), smoothstep(0.08, 0.62, l)), mix(vec3(0.98, 0.99, 1.05), vec3(1.09, 1.0, 0.86), smoothstep(0.08, 0.55, l)), uMood.z);
+        s = mix(s, s * s * (3.0 - 2.0 * min(s, 1.0)), 0.26 * smoothstep(0.08, 0.35, l));
         return mix(c, s, uMood.x);
       }
       // Film response after Troy Sobotka's AgX: bright colours ease toward white instead of clipping to a garish primary.
@@ -208,7 +210,7 @@ export class Post {
         // A veil of light when looking toward the sun.
         if (uSunAt.z > 0.0) { vec2 d = (vUv - uSunAt.xy) * vec2(uAspect, 1.0); c += vec3(1.0, 0.90, 0.77) * 0.058 * uSunAt.z * exp(-dot(d, d) * 2.4); }
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * mix(0.23, 0.42, uMood.x);
-        gl_FragColor = vec4(clamp(film(c * uExposure), 0.0, 1.0), 1.0);
+        gl_FragColor = vec4(clamp(film(c * uExposure * opened(c)), 0.0, 1.0), 1.0);
       }`, { uRush: { value: 0 }, uTravel: { value: new Vector3() }, uProject: { value: new Matrix4() }, uCart: { value: new Matrix4() }, uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uPainted: { value: 1e9 }, uMood: air.mood, uThick: air.thick, uAirIn: air.haze, uLook: air.look, uNight: { value: 0 }, uLamps: { value: null }, uLampArea: { value: new Vector4() }, uGlowAmount: { value: 0.05 } });
 
     this.finish = pass(/* glsl */`
