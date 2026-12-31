@@ -28,6 +28,7 @@ def setup(t):
     c=ybs(*sp(chest,t).T);p=ybs(*sp(pelvis,t).T);hip=np.stack([sp(sway,t),.988+sp(lift,t),sp(thrust,t)-.08],-1);return hip,p,c
 hip,pel,che=setup(ti)
 _a=np.radians(90-LIE);FACE=np.array([0,-LENGTH+.018*np.cos(_a)-.045*np.sin(_a),.018*np.sin(_a)+.045*np.cos(_a)])
+PLANE=np.radians(62 if IRON else 52)
 def align(q):
     q=q.copy()
     for i in range(1,n): 
@@ -83,12 +84,13 @@ def res(x,full=False):
     r.append((fl-np.interp(ti,[0,30,58,90,109,121,130,160],[14,10,4,2,-3,-6,0,10]))[...,None]*.045*im[:,None])
     r.append(lim(dl,-32,38)[...,None]*.25*im[:,None]);r.append(lim(fl,-35,45)[...,None]*.2)
     r.append(lim(fr,-12,68)[...,None]*.2);r.append(lim(dr,-28,34)[...,None]*.22)
+    r.append(D2@fl[...,None]*np.where((ti>94)&(ti<=122),.012,0)[:,None])      # and it never flaps on the way down
     # after the ball the lead wrist folds up gradually and never flaps
     r.append((lim(fl,-4,30)*np.where(ti>124,.3,0))[...,None]);r.append((D2@fl[...,None]*np.where(ti>122,.02,0)[:,None]));r.append((D2@dl[...,None]*np.where(ti>122,.012,0)[:,None]))
     d=np.linalg.norm(o['wr']-o['sr'],axis=-1)/LEN; r.append(lim(d,0,.992)[...,None]*160);
     # the trail elbow stays near 90 degrees from the top until the hands are down, then opens once, and is straight just after the ball
-    r.append((lim(np.interp(ti,[0,20,58,90],[.975,.97,.86,.67])-d,-.04,.04)*(ti<90))[...,None]*14)
-    r.append((lim(np.interp(ti,[90,104,109,113,117,121,126,130,135,142,152,165,180],[.655,.68,.715,.78,.87,.948,.972,.966,.955,.945,.925,.878,.828])-d,-(slack:=np.where((ti>122)&(ti<170),.004,.01)),slack)*np.where(ti<90,0,np.where(ti<170,180,14)))[...,None])
+    r.append((lim(np.interp(ti,[0,20,58,90],[.975,.97,.86,.645])-d,-.04,.04)*(ti<90))[...,None]*14)
+    r.append((lim(np.interp(ti,[90,104,109,113,117,121,126,130,135,142,152,165,180],[.63,.635,.655,.72,.835,.945,.972,.966,.955,.945,.925,.878,.828])-d,-(slack:=np.where((ti>122)&(ti<170),.004,.01)),slack)*np.where(ti<90,0,np.where(ti<170,180,14)))[...,None])
     r.append((D2@d[...,None]*np.where(ti>126,1.6,0)[:,None]))      # and folds again without a wobble
     # two forearms side by side need about 8 centimetres, and so do the trail forearm and the lead upper arm
     K_=np.array([0,.25,.5,.72])[:,None];on=lambda a,b:a[...,None,:]+(b-a)[...,None,:]*K_
@@ -106,10 +108,14 @@ def res(x,full=False):
     # forearms rotate only so far
     for i,(h,e,s_,w_) in enumerate(((o['h'][0],'el','sl','wl'),(o['h'][1],'er','sr','wr'))):
         a,b=twist(h,o[e],o[s_],o[w_],i);o['tw%d'%i]=a
+    # Seen from behind, the shaft and the clubhead stay near one tilted plane from the change of direction until the club is past the
+    # lead shoulder. Without this the moments in keys.py can all be met by a club that is thrown out toward the ball between them.
+    near=np.interp(ti,[98,104,109,131,137,142],[0,.6,1,1,.6,0])[:,None];up=W(0,np.cos(PLANE),np.sin(PLANE))
+    r.append((o['shaft']*up).sum(-1)[...,None]*near*14);r.append(((o['head']-o['head'][...,KI[12]:KI[12]+1,:])*up).sum(-1)[...,None]*near*9)
     # speed
     hd=np.einsum('ij,...jk->...ik',DM,o['head']);v=np.linalg.norm(hd,axis=-1)*100;o['v']=v
     vt=np.interp(ti,speed_t,speed_v);r.append(((v-vt)*np.where(ti<89,1.1,np.where((ti>100)&(ti<128),1.6,np.where(ti<126,.8,.9))))[...,None])
-    r.append((hd[...,KI[12],1:2]*100/43-ATTACK)[...,None,:]*60)
+    r.append((hd[...,KI[12],1:2]*100/(35 if IRON else 41)-ATTACK)[...,None,:]*160);r.append((hd[...,KI[12],2:3]*100/(35 if IRON else 41)-.01)[...,None,:]*100)      # climb and path of the head through the ball
     r.append((o['head'][...,KI[0],1:2]-.018)[...,None,:]*120)
     # impact: hands a little ahead, ball height
     r.append((o['head'][...,KI[12],1:2]-o['head'][...,KI[0],1:2]-.02)[...,None,:]*150);r.append((o['head'][...,KI[12],2:3]-o['head'][...,KI[0],2:3])[...,None,:]*150)
@@ -127,6 +133,7 @@ def res(x,full=False):
     for k,wt in (('el',.45),('er',.45),('wl',.3),('wr',.3)):
         r.append(np.einsum('ij,...jk->...ik',D2,o[k])*wt)
     r.append(np.einsum('ij,...jk->...ik',D2,qr(o['club'],W(0,-.35,0)))*.3);r.append(np.einsum('ij,...jk->...ik',D2,qr(o['club'],W(.35,0,0)))*.12)
+    r.append(np.einsum('ij,...jk->...ik',D2,o['wl'])*np.where(ti>136,1.5,0)[:,None]);r.append(np.einsum('ij,...jk->...ik',D2,o['shaft'])*np.where(ti>136,.5,0)[:,None])   # one unhurried curve into the finish
     for k in ('cl','cr'): r.append(np.einsum('ij,...jk->...ik',D2,o[k])*np.where(ti>112,.55,.25)[:,None])
     out=np.concatenate([v.reshape(v.shape[:x.ndim-2]+(-1,)) for v in r],-1)
     return (out,o) if full else out

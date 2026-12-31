@@ -120,3 +120,19 @@ it('swings the putter through the ball without a speed step or a premature head 
   expect(at(0.8).pose.head.angleTo(strike.pose.head)).toBeGreaterThan(0.5);
   expect(at(1.8).club.at.distanceTo(putter.butt)).toBeLessThan(at(0.4).club.at.distanceTo(putter.butt));
 });
+
+it('brings the hands and the club down on one tilted path, as seen from behind the golfer', () => {
+  for (const [club, loft] of [['dr', 10], ['3w', 15], ['7i', 32], ['pw', 46]] as const) for (const length of [1, 0.75]) {
+    const s = full.setup(clubSpec(club, loft)), hit = impactAt(false, length), at = sample(s, length, hit), heads: Vector3[] = [];
+    let out = -1;
+    for (let t = -0.15; t <= 0.12; t += 0.01) {
+      const now = sample(s, length, hit + t); heads.push(now.face.sub(at.face));
+      // Until the hands are at hip height they stay about as far out as they are at the ball.
+      if (t < -0.08) out = Math.max(out, now.club.at.z - at.club.at.z);
+    }
+    let off = Infinity, tilt = 0;
+    for (let k = 40; k <= 90; k++) { const a = k * Math.PI / 180, up = new Vector3(0, Math.cos(a), Math.sin(a)), far = Math.max(...heads.map((h) => Math.abs(h.dot(up)))); if (far < off) { off = far; tilt = k; } }
+    expect(off, `${club} ${length} strays from its path`).toBeLessThan(0.2); expect(out, `${club} ${length} hands`).toBeLessThan(0.14);
+    expect(tilt).toBeGreaterThan(45); expect(tilt).toBeLessThan(75);
+  }
+});
