@@ -76,13 +76,15 @@ def res(x,full=False):
     r.append((np.linalg.norm(x[...,0:3],axis=-1,keepdims=True)-1)*30); r.append((x[...,3:4]-ext[:,None])*np.where(T<132,300,60)[:,None])
     r.append((K(o['face'])[...,12:13,:]-W(1,0,0))*30)       # square at impact
     r.append((K(o['face'])[...,0:1,:]-W(1,0,0))*30)
-    for k,v in ((10,(.2,-.4,.9)),(11,(.12,-.3,.95)),(13,(.5,.15,-.8)),(14,(-.1,.15,-.98))): r.append((o['face'][...,KI[k]:KI[k]+1,:]-N(W(*v)))*9)
+    for k,v in ((10,(.2,-.4,.9)),(11,(.12,-.3,.95)),(13,(.5,.15,-.8)),(14,(-.1,.15,-.98))): r.append((o['face'][...,KI[k]:KI[k]+1,:]-N(W(*v)))*(9 if k<14 else 3))
     (fl,dl),(fr,dr)=o['wa']
-    im=np.where(ti<131,1.,.45)
+    im=np.where(ti<142,1.,.45)
     # lead wrist: flat from halfway back to the ball; hinge limited. trail: bent back, never sideways far
     r.append((fl-np.interp(ti,[0,30,58,90,109,121,130,160],[14,10,4,2,-3,-6,0,10]))[...,None]*.045*im[:,None])
     r.append(lim(dl,-32,38)[...,None]*.25*im[:,None]);r.append(lim(fl,-35,45)[...,None]*.2)
     r.append(lim(fr,-12,68)[...,None]*.2);r.append(lim(dr,-28,34)[...,None]*.22)
+    # after the ball the lead wrist folds up gradually and never flaps
+    r.append((lim(fl,-4,30)*np.where(ti>124,.3,0))[...,None]);r.append((D2@fl[...,None]*np.where(ti>122,.02,0)[:,None]));r.append((D2@dl[...,None]*np.where(ti>122,.012,0)[:,None]))
     d=np.linalg.norm(o['wr']-o['sr'],axis=-1)/LEN; r.append(lim(d,0,.992)[...,None]*160);
     # the trail elbow stays near 90 degrees from the top until the hands are down, then opens once, and is straight just after the ball
     r.append((lim(np.interp(ti,[0,20,58,90],[.975,.97,.86,.67])-d,-.04,.04)*(ti<90))[...,None]*14)
@@ -106,7 +108,7 @@ def res(x,full=False):
         a,b=twist(h,o[e],o[s_],o[w_],i);o['tw%d'%i]=a
     # speed
     hd=np.einsum('ij,...jk->...ik',DM,o['head']);v=np.linalg.norm(hd,axis=-1)*100;o['v']=v
-    vt=np.interp(ti,speed_t,speed_v);r.append(((v-vt)*np.where(ti<89,1.1,np.where((ti>100)&(ti<128),1.6,np.where(ti<126,.8,.25))))[...,None])
+    vt=np.interp(ti,speed_t,speed_v);r.append(((v-vt)*np.where(ti<89,1.1,np.where((ti>100)&(ti<128),1.6,np.where(ti<126,.8,.9))))[...,None])
     r.append((hd[...,KI[12],1:2]*100/43-ATTACK)[...,None,:]*60)
     r.append((o['head'][...,KI[0],1:2]-.018)[...,None,:]*120)
     # impact: hands a little ahead, ball height

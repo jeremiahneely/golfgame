@@ -5,6 +5,7 @@ import { SEAT } from './cart';
 import { buildClub, clubSpec } from './clubs';
 import { Footing } from './footing';
 import { Gait, type Stride } from './gait';
+import { Steps, roll, shuffle } from './steps';
 import { Ragdoll, type Obstacles } from './ragdoll';
 import { Pose, Rig, X, Y, about, reflect, trunk } from './rig';
 import type { Look } from '../people/look';
@@ -39,7 +40,9 @@ export class Golfer {
   private doing = '';
   private blend = 1; private blendTime = 0.3;
   private time = 0;
-  private readonly footing = new Footing();
+  private readonly footing = new Footing(); private readonly steps = new Steps();
+  /** Whether the pose blended from stood on the ground, so that its feet step across; `walking` when the walk places them itself. */
+  private stood = false; private walking = false;
   private readonly place = new Matrix4();
   private readonly before = new Matrix4();
 
@@ -104,8 +107,10 @@ export class Golfer {
         // Going between mirrored and not, the old pose changes hands first, and what is left between the two places is a plain turn.
         if (was !== flip) { this.from.mirror(); this.clubFrom.at.x *= -1; reflect(this.clubFrom.turn); m.multiply(MIRROR); }
         this.from.within(m); this.clubFrom.at.applyMatrix4(m); this.clubFrom.turn.premultiply(new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(m)));
-        this.blend = 0; this.blendTime = seconds;
+        this.blend = 0; this.blendTime = seconds; this.stood = /^(play|move)/.test(this.doing);
+        if (what === 'move' && this.stood) this.steps.stand(this.from, this.place, this.rig.ankle);
       }
+      if (what !== 'move') this.steps.lift(); this.walking = what === 'move';
       this.doing = what;
     }
     this.group.position.set(x, y, z); this.group.quaternion.copy(turn);
@@ -125,6 +130,7 @@ export class Golfer {
     const k = this.blend * this.blend * (3 - 2 * this.blend);
     if (this.blend < 1) {
       this.shown.copy(this.from).blend(this.want, k);
+      if (this.stood) { if (this.walking) this.shown.feet.forEach((f, i) => roll(f, this.want.feet[i], this.rig.ankle)); else shuffle(this.shown, this.from, this.want, this.blend); }
       if (arc) { const up = Math.sin(Math.PI * this.blend); this.shown.hip.y += up * arc * 0.25; this.shown.feet[0].at.y += up * arc; this.shown.feet[1].at.y += Math.sin(Math.PI * Math.min(1, this.blend * 1.3)) * arc; }
       this.clubNow.at.copy(this.clubFrom.at).lerp(this.club.at, k); this.clubNow.turn.copy(this.clubFrom.turn).slerp(this.club.turn, k);
       // A wrist follows an arc around the moving grip. A straight world-space
@@ -152,6 +158,7 @@ export class Golfer {
     this.face = 0; this.begin('move', this.doing === 'rise' ? 0.8 : 0.45, x, y, z, about(Y, yaw));
     this.gait.advance(dt, s.speed);
     this.gait.pose(this.want, { ...s, bank: s.bank * side, ground: (a, b) => Math.max(-0.35, Math.min(0.35, this.height(x + a * side * cos + b * sin, z - a * side * sin + b * cos) - y)) });
+    this.steps.hold(dt, this.want, this.place, this.gait.base, this.gait.down, s.speed);
     if (club) { this.show(club); this.carry(); } else this.show('');
     this.finish(dt);
   }

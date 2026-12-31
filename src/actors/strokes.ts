@@ -129,7 +129,7 @@ export class Strokes {
     const head = trunk(1.04 - 0.84 * follow, 0.08 - 0.25 * arc * coil + 0.3 * arc * release + 1.32 * follow, -0.07 * (1 - follow));
     const heel = (0.2 * smooth((after + 0.09) / 0.1) + 0.8 * smooth(after / 0.42)) * smooth((l - 0.12) / 0.81);
     // The toe is drawn along after the body, so that the knees finish together. A held finish still breathes and settles.
-    const drag = 0.13 * smooth((after - 0.05) / 0.75) * smooth((l - 0.3) / 0.6) * (1 - 0.4 * lower), held = smooth((after - 0.45) / 0.5) * smooth((l - 0.3) / 0.6) * (1 - lower);
+    const drag = 0.07 * smooth((after - 0.04) / 0.34) * smooth((l - 0.3) / 0.6) * (1 - 0.4 * lower), held = smooth((after - 0.45) / 0.5) * smooth((l - 0.3) / 0.6) * (1 - lower);
     if (held) { f.chest.multiply(about(X, 0.014 * held * Math.sin((after - 0.45) * 2.3))); f.hip.y -= 0.006 * held * smooth((after - 0.6) / 0.9); f.hip.x += 0.004 * held * Math.sin((after - 0.45) * 1.4); }
     this.build(pose, club, s, f, head, heel, drag, { hinge: hinge * HINGE[s.spec.kind], set }, aim, aim ? Math.exp(-((after / (after < 0 ? 0.16 : 0.18)) ** 2)) : 0);
     if (rest > 0.6) this.recover(pose, club, arc, smooth((rest - 0.6) / 0.4));

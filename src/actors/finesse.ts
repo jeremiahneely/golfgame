@@ -29,7 +29,7 @@ const STYLES: Record<ShortKind, Style> = {
   // A brush: hardly any wrist, hands ahead of the head all the way.
   chip: { stance: 0.085, crouch: 0, choke: 0.045, reach: 0.17, open: 14, lead: 0.035, back: [13, 40], through: 0.85, hinge: 14, rehinge: 0, chest: [0.6, 0.9], hips: [0.12, 0.6], up: 0.56, down: 0.3, heel: 0.12 },
   // The wrists set as the lead arm swings to level, and the chest turns through to face the target.
-  pitch: { stance: 0.115, crouch: 0.003, choke: 0.025, reach: 0.19, open: 10, lead: 0.025, back: [18, 64], through: 1.15, hinge: 62, rehinge: 12, chest: [0.62, 0.95], hips: [0.2, 0.62], up: 0.72, down: 0.28, heel: 0.4 },
+  pitch: { stance: 0.115, crouch: 0.003, choke: 0.025, reach: 0.19, open: 10, lead: 0.025, back: [18, 64], through: 1.15, hinge: 47, rehinge: 12, chest: [0.62, 0.95], hips: [0.2, 0.62], up: 0.72, down: 0.28, heel: 0.4 },
   // Low and wide, an early set, and the head passes the hands and finishes high.
   flop: { stance: 0.19, crouch: 0.052, choke: 0.01, reach: 0.23, open: 6, lead: 0.005, back: [30, 74], through: 1.2, hinge: 82, rehinge: 48, chest: [0.55, 0.8], hips: [0.2, 0.5], up: 0.8, down: 0.3, heel: 0.3 },
   // Feet worked into the sand, and a full, unhurried swing past the ball.
@@ -44,7 +44,7 @@ const smooth = (u: number): number => { u = Math.min(1, Math.max(0, u)); return 
 /** How sharply the arms gather speed to the ball and give it up after. */
 const GATHER = 1.9, EASE = 2.3;
 /** How fast the wrists are still letting go at the ball, against their average on the way down. */
-const RELEASE = 1.4;
+const RELEASE = 0.95;
 /** From 0 to 1 with a given slope at each end, and a push that starts at slope 1 and dies away. */
 const ramp = (u: number, a: number, b: number): number => u * u * (3 - 2 * u) + a * (u * u * u - 2 * u * u + u) + b * (u * u * u - u * u), coast = (u: number): number => u * (1 - u) ** 4;
 
@@ -123,7 +123,7 @@ export class Finesse {
     const onward = (0.014 + 0.021 * l) * smooth((time - k.up * 0.68) / (k.down + after)) - 0.01 * l * lead * (1 - smooth(u));
     // A longer shot carries the golfer up out of the crouch and onto the lead foot, instead of leaving them sitting.
     const gone = smooth((v - 0.35) / 1.1), near = Math.exp(-(((time - impactAt(k)) / (time < impactAt(k) ? 0.2 : 0.26)) ** 2));
-    this.body(pose, s, chest, hips, onward + 0.02 * gone * far / 80, gone, gone * smooth((far - 20) / 60) * (0.35 + 0.65 * rest), Math.exp(-(((time - impactAt(k) - 0.06) / (time < impactAt(k) + 0.06 ? 0.24 : 0.36)) ** 2)));
+    this.body(pose, s, chest, hips, onward + 0.02 * gone * far / 80, gone, gone * smooth((far - 20) / 60) * (0.35 + 0.65 * rest), Math.exp(-(((time - impactAt(k) - 0.06) / (time < impactAt(k) + 0.06 ? 0.13 : 0.36)) ** 2)));
 
     const turn = about(s.axis, swing * RAD), arm = s.arm.clone().applyQuaternion(turn);
     // The lead elbow only folds once the club is well past the ball, and more the longer the swing.

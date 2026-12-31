@@ -83,7 +83,7 @@ function between(pelvis: Quaternion, chest: Quaternion, k: number): Quaternion {
 const UPRIGHT = about(X, Math.PI / 2);
 const SIDES = ['L', 'R'] as const;
 const quat = (q: number[]): Quaternion => new Quaternion().fromArray(q).normalize(), held = new Quaternion();
-const FINGERS = [2, 3, 4, 5], /** How far each joint of a hand at rest is bent, for a curl of 1. */ EASY = [0.6, 1.1, 0.65], STILL = new Quaternion();
+const FINGERS = [2, 3, 4, 5], /** How far each joint of a hand at rest is bent, for a curl of 1. */ EASY = [0.75, 1.5, 0.9], STILL = new Quaternion();
 /** The angle between each hand and the shaft it holds (lead, trail), and half the thickness of a grip and of a finger. */
 const THUMB = [[0, 0.15, 0.3], [-0.2, 0.15, 0.55]], SLANT = [0.84, 0.72], GRIP = 0.0115, FINGER = 0.0085;
 interface Grip {
