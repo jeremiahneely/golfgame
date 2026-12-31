@@ -71,7 +71,7 @@ fn sowFar(cell: vec2f, gap: f32, ring: vec4f, wide: f32, eye: vec3f, look: mat4x
   for (var i = 0; i < 3; i++) { let body = select(select(b2, b1, i == 1), b0, i == 0); len *= 1.0 - 0.8 * (1.0 - smoothstep(body.z * 0.55, body.z + wide * 0.4, distance(p, body.xy))); }
   // Gorse stands on the deepest ground of the dunes, and hides what grass there is.
   len *= 1.0 - flags.x * flags.y * smoothstep(0.72, 0.88, t.deep); if (len < 0.05) { return none; }
-  return mat4x4f(vec4f(p.x, y, p.y, len), vec4f(t.color, luck.z), vec4f(t.deep, shown, luck.w, 0.0), vec4f(1.0));
+  return mat4x4f(vec4f(p.x, y, p.y, len), vec4f(t.color, luck.z), vec4f(t.deep, shown, luck.w, textureSampleLevel(cover, coverS, uv, 2, 0.0).r), vec4f(1.0));
 }`, [TURF, wgslFn(/* wgsl */`
 // The hash the blades use leaves neighbouring rows a little alike. Cards are wide enough for that to show from above, as combed lines.
 fn strewn(cell: vec2i) -> vec4f {
@@ -134,7 +134,7 @@ class Cards {
     const cover_ = saturate(mix(sharp, blade.a, smoothstep(0.7, 1.8, dots))).mul(tint.w).add(grain().sub(0.5).mul(0.2)).toVar();
     m.maskNode = cover_.greaterThan(0.1); m.opacityNode = saturate(cover_);
     const c = COLOUR({ tint: tint.xyz, bright: face.w, tips, blade, open }).toVar(), up = blade.b;
-    m.colorNode = vec4(c, 1); m.normalNode = transformNormalToView(face.xyz.normalize()); m.roughnessNode = float(0.62); m.metalnessNode = float(0); m.specularNode = up.mul(0.5); m.edgeNode = float(0.2); m.aoNode = up.mul(0.6).add(0.45);
+    m.colorNode = vec4(c, 1); m.normalNode = transformNormalToView(face.xyz.normalize()); m.roughnessNode = float(0.62); m.metalnessNode = float(0); m.specularNode = up.mul(0.5); m.edgeNode = float(0.2); m.aoNode = up.mul(0.6).add(0.45).mul(varying(read.element(k.add(2)).w, 'vRoof').oneMinus());
     m.throughNode = c.mul(vec4(1.1, 1.2, 0.42, 1).xyz).mul(up.mul(0.4).add(0.2));
     this.mesh = new Mesh(shape, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.layers.set(1); this.mesh.matrixAutoUpdate = false;
   }

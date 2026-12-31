@@ -137,14 +137,12 @@ export class GpuTrees {
     const cell = Math.min(this.cell, Math.floor(8192 / Math.max(VIEWS, this.rows.length))), target = () => { const t = new RenderTarget(VIEWS * cell, this.rows.length * cell, { type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false, count: 1 }); t.texture.anisotropy = 4; return t; };
     const colour = target(), shape = target(); this.atlas.push(colour, shape);
     // Each is taken in a small smoothed frame and copied over. Smoothing the whole sheet at once would take over a gigabyte.
-    // It is taken larger and brought down, so that single leaves and the gaps between them survive.
-    const fine = cell > 400 ? 2 : 3, big = cell * fine, film = new RenderTarget(big, big, { type: UnsignedByteType, samples: 4, generateMipmaps: false }), print = new NodeMaterial(), on = vec2(uv().x, uv().y.oneMinus()), steps = Array.from({ length: fine }, (_, i) => (i - (fine - 1) / 2) / big);
-    print.fragmentNode = steps.flatMap((x) => steps.map((y): Node => texture(film.texture, on.add(vec2(x, y))))).reduce((a, b) => a.add(b)).div(fine * fine); print.depthTest = print.depthWrite = false; print.blending = NoBlending;
+    const film = new RenderTarget(cell, cell, { type: UnsignedByteType, samples: 4, generateMipmaps: false }), print = new NodeMaterial(); print.fragmentNode = texture(film.texture, vec2(uv().x, uv().y.oneMinus())); print.depthTest = print.depthWrite = false; print.blending = NoBlending;
     const sheet = new Mesh(new PlaneGeometry(2, 2), print), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new Scene(), eye = new OrthographicCamera(-0.5, 0.5, 1, 0, 0.1, 200); sheet.frustumCulled = false; flat.position.z = 0.5;
     const paint = (mode: number, map: Texture, leaf: boolean, tint: Color): NodeMaterial => {
       const k = new NodeMaterial(), t = texture(map, uv()).bias(-0.7), ao = varying(attribute('ao', 'float')); k.side = DoubleSide; k.blending = NoBlending;
       const vein = leaf ? clamp(mix(float(0.8), dot(t.rgb, vec3(0.3, 0.6, 0.1)).mul(uniform(1 / brightness(map))), 0.62), 0.5, 1.5) : float(1);
-      const seen: Node = mode ? vec4(normalize(varying(attribute('normal', 'vec3'))).mul(0.5).add(0.5), 1) : vec4(t.rgb.mul(uniform(tint)).mul(vein).mul(leaf ? mix(0.68, 1.06, ao) : float(0.75)).sqrt(), 1);
+      const seen: Node = mode ? vec4(normalize(varying(attribute('normal', 'vec3'))).mul(leaf ? mix(0.4, 1, ao) : float(0.7)).mul(0.5).add(0.5), 1) : vec4(t.rgb.mul(uniform(tint)).mul(vein).mul(leaf ? mix(0.68, 1.06, ao) : float(0.75)).sqrt(), 1);
       // A material with a fragment of its own ignores `maskNode`, and every spray would come out as a solid square.
       k.fragmentNode = leaf ? Fn(() => { Discard(t.a.lessThan(0.4)); return seen; })() : seen; return k;
     };
@@ -182,10 +180,10 @@ export class GpuTrees {
     const leaf = pic.rgb.div(max(pic.a, 0.05)).toVar(), tint = varying(form.w.fract(), 'vCardTint'), hue = sin(tint.mul(42.73)); let c: Node = leaf.mul(leaf).mul(vec3(hue.mul(0.045).add(1.04), 1, hue.mul(-0.055).add(0.92))).mul(float(0.8).add(tint.mul(0.4)));
     if (autumn) c = c.mul(mix(vec3(1), uniform(GOLD), varying(floor(form.w).div(20), 'vCardTurn').mul(smoothstep(0.92, 1.12, leaf.g.div(max(leaf.r, 0.01))))));
     c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.8);
-    const lit = c.toVar(), raw = normalize(way.xyz.div(max(way.a, 0.05)).mul(2).sub(1)), cs = varying(cos(root.w), 'vCos'), sn = varying(sin(root.w), 'vSin'), n = vec3(raw.x.mul(cs).add(raw.z.mul(sn)), raw.y, raw.z.mul(cs).sub(raw.x.mul(sn))).toVar();
-    // Light in a crown falls off from its sunny side and top inward. The darkest leaves of the photograph are the innermost.
-    const inner = smoothstep(0.04, 0.3, dot(leaf, vec3(0.3, 0.6, 0.1))).toVar();
-    k.colorNode = vec4(lit, 1); k.normalNode = transformNormalToView(n); k.roughnessNode = float(0.8); k.specularNode = float(0.5); k.edgeNode = float(0.2); k.aoNode = mix(0.55, 1.1, inner); k.throughNode = lit.mul(vec3(0.95, 1.15, 0.42)).mul(mix(0.2, 0.75, inner));
+    const lit = c.toVar(), deep = way.xyz.div(max(way.a, 0.05)).mul(2).sub(1).toVar(), raw = normalize(deep), cs = varying(cos(root.w), 'vCos'), sn = varying(sin(root.w), 'vSin'), n = vec3(raw.x.mul(cs).add(raw.z.mul(sn)), raw.y, raw.z.mul(cs).sub(raw.x.mul(sn))).toVar();
+    // Light in a crown falls off from its sunny side and top inward. How deep a leaf sits is kept in the length of its direction.
+    const inner = smoothstep(0.36, 0.94, length(deep)).toVar();
+    k.colorNode = vec4(lit, 1); k.normalNode = transformNormalToView(n); k.roughnessNode = float(0.8); k.specularNode = float(0.5); k.edgeNode = float(0.2); k.aoNode = mix(0.5, 1.15, inner); k.throughNode = lit.mul(vec3(1, 1.2, 0.42)).mul(mix(0.15, 0.9, inner));
     // The leaf stands about as far out from the trunk as it faces outward.
     k.receivedShadowPositionNode = positionWorld.add(n.mul(varying(wide.mul(0.3), 'vReach')).mul(vec3(1, 0.4, 1))); return k;
   }
