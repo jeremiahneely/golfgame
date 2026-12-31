@@ -4,7 +4,8 @@
     npm pack ara3d-data && tar xzf ara3d-data-*.tgz        # only its CC0 data files are read
     python tools/build-golfer.py package/assets work
 
-The clothes are draped and baked in Blender by golfer-cloth.py, which takes about four minutes. What it makes is kept in
+The clothes are draped and baked in Blender by golfer-cloth.py, and the trousers' folds by golfer-folds.py, about eight
+minutes in all. What they make is kept in
 the folder `work`; delete it to drape them afresh.
 
 The body faces +z with its left hand toward +x, feet on y = 0, in metres. Bones have no rest rotation: only positions.
@@ -245,6 +246,9 @@ todo = [n for n in ('shirt', 'trousers') if not (WORK / f'{n}-mesh.npz').exists(
 runs = [subprocess.Popen([sys.executable, str(Path(__file__).with_name('golfer-cloth.py')), str(WORK), n]) for n in todo]
 if any(r.wait() for r in runs):
     sys.exit('The clothes could not be draped.')
+if not (WORK / 'folds.npz').exists():
+    subprocess.run([sys.executable, str(Path(__file__).with_name('golfer-folds.py')), str(WORK)], check=True)
+folds = np.load(WORK / 'folds.npz')
 
 # Inside the sleeves the arm is thinner, so that it stays there however the shoulder turns.
 along = ((np.stack([np.abs(pos[:, 0]), pos[:, 1] - SOLE], 1) / 10) - [.215, 1.492]) @ np.array([.652, -.758])
@@ -750,15 +754,16 @@ for n, m in maps.items():
     fill[..., 2] += 1e-3
     even = nd.gaussian_filter(ao * (on & ~bad), 5) / good
     nrm = np.where(bad[..., None], fill, nrm)
-    if n == 'trousers':                 # folds caught against the shoe would stay there as stains
-        k = np.clip((.20 - y) / .08, 0, 1)
-        ao, nrm = ao + (np.maximum(ao, .86) - ao) * k, nrm + (np.array([0, 0, 1]) - nrm) * (k * .55)[..., None]
-        even = even + (np.maximum(even, .86) - even) * k
+    if n == 'trousers':                 # these hang as golfer-folds.py draped them. Folds caught against the shoe would stay there as stains
+        ao = (ao + (1 - ao) * np.clip((.24 - y) / .04, .5, 1)) * (1 + folds['stand'][..., 2])
+        nrm = np.concatenate([folds['stand'][..., :2], np.ones((S_, S_, 1))], 2)
+        bad = bad & (y > 1.02)
     if n == 'shirt':                    # what hangs between the pectorals reads as a row of buttons
         k = np.exp(-(x / .022) ** 2) * (z > 0) * (y < 1.40) * .75
         nrm = nrm * (1 - k)[..., None] + np.array([0, 0, 1]) * k[..., None]
         ao += (1 - ao) * k
-    nrm[..., :2] *= 1.25
+    if n == 'shirt':
+        nrm[..., :2] *= 1.25
     ao = np.where(bad, np.maximum(even, .75 * (good > .02)), nd.gaussian_filter(ao, .7))
     inside = nd.distance_transform_edt(on)
     seam = soft(inside - 1.5, 2) * on                                 # two pieces meet at the edge of each island
@@ -798,6 +803,12 @@ bent = bent / np.linalg.norm(bent, axis=2, keepdims=True)
 bent = np.stack([bent[..., 0] + relief[..., 0], bent[..., 1] + relief[..., 1], bent[..., 2] * relief[..., 2]], 2)
 image(bent / np.linalg.norm(bent, axis=2, keepdims=True)).save(OUT / 'golfer-cloth-normal.webp', quality=90)
 Image.fromarray(np.uint8(np.clip(colour * .97, 0, 1) * 255)).convert('RGB').save(OUT / 'golfer-cloth.webp', quality=88)
+# What bent knees (left half) and bent hips (right half) add to the trousers: lean along u and v, and shade. The trousers lie in
+# the lower 0.61 and the left 0.8 of the cloth's picture. 128 is nothing, and 255 a slope of 1.2 or half the light again.
+half = [(folds[n] - folds['stand']) / [1.2, 1.2, .5] for n in ('knee', 'hip')]
+rows, columns = np.meshgrid((1 - .61 * (1 - (np.arange(512) + .5) / 512)) * S_ - .5, (np.arange(512) + .5) / 512 * .8 * S_ - .5, indexing='ij')
+sheet = np.concatenate([np.stack([nd.map_coordinates(nd.gaussian_filter(h[..., c], .7), [rows, columns], order=1) for c in range(3)], 2) for h in half], 1)
+Image.fromarray(np.uint8(np.clip(np.round(sheet * 127 + 128), 1, 255))).save(OUT / 'golfer-folds.webp', quality=88)
 # Pique knit for close range, tiled finely over all cloth.
 k = 128
 yy, xx = np.mgrid[:k, :k] / k * 2 * np.pi * 8

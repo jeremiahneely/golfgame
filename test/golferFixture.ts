@@ -12,7 +12,7 @@ export function golferAssets(): GolferAssets {
     tex: {
       skin: new Texture(), shoes: new Texture(), hair: new Texture(),
       eyes: new Texture(), brows: new Texture(), lashes: new Texture(),
-      cloth: new Texture(), clothNormal: new Texture(), knit: new Texture(),
+      cloth: new Texture(), clothNormal: new Texture(), folds: new Texture(), knit: new Texture(),
     },
   };
 }
