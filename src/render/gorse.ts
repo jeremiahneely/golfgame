@@ -158,19 +158,19 @@ export function crown(random: () => number, sides: number, sprays: number, sheet
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], ao: number[] = [], index: number[] = [], out = new Vector3(), up = new Vector3(), side = new Vector3();
   const heads = [[0.06, 0.06, 0.28, 0.55], [-0.22, 0.08, 0.23, 0.43], [0.10, -0.22, 0.22, 0.35]], n = sides + 1, broad = 1 + 0.16 / sprays, left = sheet.body % sheet.across, foot = sheet.body < sheet.across ? 0.5 : 0;
   heads.forEach(([x, z, r, tall], h) => {
-    // A wall, a shoulder and a tip.
+    // A wall, a shoulder and a tip. No spray is wider than the shoulder under it, or the bush would look like a parasol.
     const first = pos.length / 3, turn = h * 1.9;
     for (let k = 0; k < 2; k++) for (let i = 0; i <= sides; i++) {
-      const a = turn + ((i % sides) / sides) * 6.2832, l = r * (k ? 0.74 : 1.08) * (0.86 + 0.28 * Math.abs(Math.sin((i % sides) * 2.3 + h + k))), y = k ? tall * 0.66 : -0.1; out.set(Math.cos(a) * 0.9 + x * 1.4, k ? 0.75 : 0.3, Math.sin(a) * 0.9 + z * 1.4).normalize();
-      pos.push(x + Math.cos(a) * l, y, z + Math.sin(a) * l); nor.push(out.x, out.y, out.z); const away = k ? 0.26 : 0.49; if (sheet.round) uv.push((left + 0.5 + Math.cos(a) * away) / sheet.across, foot + (0.5 + Math.sin(a) * away) / 2); else uv.push((left + 0.02 + 0.96 * Math.abs(((i / sides + h * 0.37) % 1) * 2 - 1)) / sheet.across, foot + 0.012 + (k ? 0.33 : 0)); ao.push(k ? 0.62 : 0.14);
+      const a = turn + ((i % sides) / sides) * 6.2832, l = r * (k ? 0.88 : 1.08) * (0.86 + 0.28 * Math.abs(Math.sin((i % sides) * 2.3 + h + k))), y = k ? tall * 0.66 : -0.1; out.set(Math.cos(a) * 0.9 + x * 1.4, k ? 0.75 : 0.3, Math.sin(a) * 0.9 + z * 1.4).normalize();
+      pos.push(x + Math.cos(a) * l, y, z + Math.sin(a) * l); nor.push(out.x, out.y, out.z); const away = k ? 0.26 : 0.49; if (sheet.round) uv.push((left + 0.5 + Math.cos(a) * away) / sheet.across, foot + (0.5 + Math.sin(a) * away) / 2); else uv.push((left + 0.02 + 0.96 * Math.abs(((i / sides + h * 0.37) % 1) * 2 - 1)) / sheet.across, foot + 0.012 + (k ? 0.33 : 0)); ao.push(k ? 0.66 : 0.22);
       if (i < sides) { if (k) { index.push(first + n + i, first + n * 2, first + n + 1 + i); continue; } const j = first + i, u = j + n; index.push(j, u, j + 1, j + 1, u, u + 1); }
     }
     pos.push(x, tall, z); nor.push(x * 0.5, 1, z * 0.5); uv.push((left + 0.5) / sheet.across, foot + (sheet.round ? 0.25 : 0.47)); ao.push(0.86);
     // One spray on top, and others round the shoulder, leaning out.
     for (let c = 0; c < sprays; c++) {
-      const a = turn + c * 2.1 + random() * 0.8, lean = c ? 0.75 : 0.15, s = r * (1.5 + random() * 0.4), j = pos.length / 3; out.set(Math.cos(a) * lean, 1, Math.sin(a) * lean).normalize(); up.copy(out); side.set(-Math.sin(a), 0, Math.cos(a));
-      const px = x + Math.cos(a) * r * lean * 0.55, pz = z + Math.sin(a) * r * lean * 0.55, py = tall * (c ? 0.42 : 0.62), cell = sheet === DUNES ? c % 2 : (sheet === GOLD ? sheet.flowers : sheet.plain)[(h + c) % 2];
-      for (let k = 0; k < 4; k++) { const [u, v] = corner(k, sheet), w = (u - 0.5) * s, t = v * s * 0.62; pos.push(px + side.x * w + up.x * t, py + up.y * t, pz + side.z * w + up.z * t); nor.push(out.x * 0.7 + side.x * (u - 0.5) * 0.6, 0.75, out.z * 0.7 + side.z * (u - 0.5) * 0.6); uv.push((cell % sheet.across + 0.006 + u * 0.988) / sheet.across, (cell < sheet.across ? 0.5 : 0) + (0.006 + v * 0.988) / 2); ao.push(k > 1 ? 0.95 : 0.5); }
+      const a = turn + c * 2.1 + random() * 0.8, lean = c ? 0.75 : 0.15, s = r * (1.2 + random() * 0.35), j = pos.length / 3; out.set(Math.cos(a) * lean, 1, Math.sin(a) * lean).normalize(); up.copy(out); side.set(-Math.sin(a), 0, Math.cos(a));
+      const px = x + Math.cos(a) * r * lean * 0.55, pz = z + Math.sin(a) * r * lean * 0.55, py = tall * (c ? 0.36 : 0.5), cell = sheet === DUNES ? c % 2 : (sheet === GOLD ? sheet.flowers : sheet.plain)[(h + c) % 2];
+      for (let k = 0; k < 4; k++) { const [u, v] = corner(k, sheet), w = (u - 0.5) * s, t = v * s * 0.82; pos.push(px + side.x * w + up.x * t, py + up.y * t, pz + side.z * w + up.z * t); nor.push(out.x * 0.7 + side.x * (u - 0.5) * 0.6, 0.75, out.z * 0.7 + side.z * (u - 0.5) * 0.6); uv.push((cell % sheet.across + 0.006 + u * 0.988) / sheet.across, (cell < sheet.across ? 0.5 : 0) + (0.006 + v * 0.988) / 2); ao.push(k > 1 ? 0.95 : 0.5); }
       index.push(j, j + 1, j + 2, j, j + 2, j + 3);
     }
   });

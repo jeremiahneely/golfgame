@@ -176,7 +176,7 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   if (a.a > -1.2 && flags.w < 0.5) { let bank = smoothstep(-0.75, -0.1, a.a + (t2.g - 0.5) * 0.9); c = mix(c, lin(88., 76., 54.) * (0.55 + 0.9 * t2.r), bank * 0.88); wet = max(wet, bank * 0.5 * smoothstep(-0.4, 0.1, a.a)); glow *= 1.0 - bank; }
   if (extra.y > 0.0 && a.r > -1.4) { let q = abs(fract(p - 0.5) - 0.5) / max(abs(dx) + abs(dy), vec2f(1e-4)); c = mix(c, vec3f(0.85, 0.95, 0.9), (1.0 - min(min(q.x, q.y) / 1.3, 1.0)) * 0.17 * extra.y * smoothstep(40.0, 20.0, dist)); }
   rough = mix(rough, 0.16, wet); shine = mix(shine, 1.0, wet); edge = mix(edge, 1.0, wet); tilt *= 1.0 - 0.7 * wet;
-  return mat4x4f(vec4f(max(c, vec3f(0.0)), rough), vec4f(tilt, shine, edge), vec4f(max(glow, vec3f(0.0)) * (1.0 - wet), hollow * (1.0 - 0.35 * t.duff) * (1.0 - textureSampleLevel(cover, coverS, uv, 2, 0.0).r)), vec4f(max(t.green * 0.86, max(t.tee, t.path) * 0.68), 0.85 * grassy * (1.0 - t.duff), 0.0, 0.0));
+  return mat4x4f(vec4f(max(c, vec3f(0.0)), rough), vec4f(tilt, shine, edge), vec4f(max(glow, vec3f(0.0)) * (1.0 - wet), hollow * (1.0 - 0.35 * t.duff) * (1.0 - roofAt(cover, coverS, uv))), vec4f(max(t.green * 0.86, max(t.tee, t.path) * 0.68), 0.85 * grassy * (1.0 - t.duff), 0.0, 0.0));
 }`, [TURF, wgslFn(lean ? /* wgsl */`
 // On a phone one look each, at a level between what the long and the short side of the stretched pixel ask for. Two looks along the slope cost it several times more.
 fn detail(t: texture_2d_array<f32>, s: sampler, layer: i32, p: vec2f, size: f32, dx: vec2f, dy: vec2f, pick: f32) -> vec4f {

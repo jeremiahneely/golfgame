@@ -71,7 +71,7 @@ fn sowFar(cell: vec2f, gap: f32, ring: vec4f, wide: f32, eye: vec3f, look: mat4x
   for (var i = 0; i < 3; i++) { let body = select(select(b2, b1, i == 1), b0, i == 0); len *= 1.0 - 0.8 * (1.0 - smoothstep(body.z * 0.55, body.z + wide * 0.4, distance(p, body.xy))); }
   // Gorse stands on the deepest ground of the dunes, and hides what grass there is.
   len *= 1.0 - flags.x * flags.y * smoothstep(0.72, 0.88, t.deep); if (len < 0.05) { return none; }
-  return mat4x4f(vec4f(p.x, y, p.y, len), vec4f(t.color, luck.z), vec4f(t.deep, shown, luck.w, textureSampleLevel(cover, coverS, uv, 2, 0.0).r), vec4f(1.0));
+  return mat4x4f(vec4f(p.x, y, p.y, len), vec4f(t.color, luck.z), vec4f(t.deep, shown, luck.w, roofAt(cover, coverS, uv)), vec4f(1.0));
 }`, [TURF, wgslFn(/* wgsl */`
 // The hash the blades use leaves neighbouring rows a little alike. Cards are wide enough for that to show from above, as combed lines.
 fn strewn(cell: vec2i) -> vec4f {

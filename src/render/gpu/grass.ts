@@ -58,7 +58,7 @@ fn sow(cell: vec2f, gap: f32, ring: vec4f, eye: vec3f, look: mat4x4f, focus: vec
   }
   if (d < 36.0) { let mk = marksAt(marks, marksS, window, p); if (mk.g + mk.a > 0.35) { return none; } len *= 1.0 - 0.75 * clamp(mk.b, 0.0, 1.0); }
   if (len < 0.004) { return none; }
-  return mat4x4f(vec4f(p.x, y, p.y, len), vec4f(color, h), vec4f(push, deep, t.trim * 0.98 + floor(textureSampleLevel(cover, coverS, uv, 2, 0.0).r * 60.0)), vec4f(1.0));
+  return mat4x4f(vec4f(p.x, y, p.y, len), vec4f(color, h), vec4f(push, deep, t.trim * 0.98 + floor(roofAt(cover, coverS, uv) * 60.0)), vec4f(1.0));
 }`, [TURF]);
 
 /** Bends one point of one blade. Column 0: where. Column 1: which way it faces. Column 2: its colour, and how high up the blade it is. */

@@ -318,19 +318,22 @@ function distantShade(course: Course, sun: Vector3): Uint8Array {
   return out;
 }
 
-/** How much of the sky the crowns hide from each spot on the ground, 0 to 255. Low, wide crowns hide the most, and a wood hides nearly all. */
+/** How much of the sky trees and bushes hide from each spot on the ground, 0 to 255. Low, wide crowns hide the most, and a wood hides nearly all. */
 export function canopy(course: Course): Uint8Array {
   const h = course.heights, out = new Uint8Array(h.nx * h.nz);
-  for (const t of course.trees) {
-    const s = TREE_SPECS[t.variant], r = s.canopyRadius * t.scale * t.spread, low = s.canopyBottom * t.scale * 0.7, most = (0.72 * r * r) / (r * r + low * low), wide = r + low * 0.6, reach = wide * 1.7;
-    const off = (s.lean ?? 0) * t.scale * t.spread, cx = t.x + Math.cos(t.rotation) * off, cz = t.z - Math.sin(t.rotation) * off;
-    const x0 = Math.max(0, Math.floor((cx - reach - h.minX) / h.cell)), x1 = Math.min(h.nx - 1, Math.ceil((cx + reach - h.minX) / h.cell));
-    const z0 = Math.max(0, Math.floor((cz - reach - h.minZ) / h.cell)), z1 = Math.min(h.nz - 1, Math.ceil((cz + reach - h.minZ) / h.cell));
+  const over = (cx: number, cz: number, most: number, reach: number): void => {
+    const x0 = Math.max(0, Math.ceil((cx - reach - h.minX) / h.cell)), x1 = Math.min(h.nx - 1, Math.floor((cx + reach - h.minX) / h.cell));
+    const z0 = Math.max(0, Math.ceil((cz - reach - h.minZ) / h.cell)), z1 = Math.min(h.nz - 1, Math.floor((cz + reach - h.minZ) / h.cell));
     for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
-      const q = ((h.minX + ix * h.cell - cx) ** 2 + (h.minZ + iz * h.cell - cz) ** 2) / (reach * reach); if (q >= 1) continue;
-      const i = iz * h.nx + ix, hid = most * (1 - q) ** 2; out[i] += (255 - out[i]) * hid;
+      const q = ((h.minX + ix * h.cell - cx) ** 2 + (h.minZ + iz * h.cell - cz) ** 2) / (reach * reach), i = iz * h.nx + ix; if (q < 1) out[i] += (255 - out[i]) * most * (1 - q) ** 2;
     }
+  };
+  for (const t of course.trees) {
+    const s = TREE_SPECS[t.variant], r = s.canopyRadius * t.scale * t.spread, low = s.canopyBottom * t.scale * 0.7, off = (s.lean ?? 0) * t.scale * t.spread;
+    over(t.x + Math.cos(t.rotation) * off, t.z - Math.sin(t.rotation) * off, (0.72 * r * r) / (r * r + low * low), (r + low * 0.6) * 1.7);
   }
+  // Bushes reach the ground, and what lies round their foot is in the shade of them.
+  for (const [x, z, r] of course.data.shrubs ?? []) over(x, z, 0.85, Math.max(1.5 * h.cell, r * 2.3));
   return out;
 }
 
