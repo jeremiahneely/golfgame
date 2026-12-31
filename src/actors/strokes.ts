@@ -150,7 +150,7 @@ export class Strokes {
   private aim(pose: Pose, club: ClubPose, s: Setup, l: number): Aim {
     const lean = -LEAN[s.spec.kind] * RAD, lie = (s.spec.lie + (s.swing === 'driver' ? 2.8 : 4)) * RAD, want = clubTurn(new Vector3(Math.sin(lean), -Math.sin(lie) * Math.cos(lean), Math.cos(lie) * Math.cos(lean)), X);
     this.swing(pose, club, s, l, DOWN); const aim: Aim = { shift: new Vector3(), hands: new Vector3(), turn: want.clone().multiply(club.turn.clone().invert()) };
-    for (let n = 0; n < 10; n++) {
+    for (let n = 0; n < 12; n++) {
       // Reaching out is the arms' job; the rest comes from the body.
       this.swing(pose, club, s, l, DOWN, aim); const left = new Vector3(-0.021, 0.02, 0).add(s.ball).sub(this.faceOf(s, club));
       aim.hands.add(new Vector3(left.x, 0, left.z * 0.8)); aim.shift.add(new Vector3(0, left.y, left.z * 0.2));
