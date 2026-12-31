@@ -163,7 +163,7 @@ export class WorldView implements View {
   weather(w: Weather, balloons: boolean): void {
     if (this.balloons) this.balloons.group.visible = balloons; this.falling.set(w); this.ball.seen(w.id === 'snow');
     if (!setAir(this.course.data, w)) return; const { light: day, clouds } = this.air, was = this.skylight;
-    this.light.color.copy(day.color); this.light.intensity = SUN_INTENSITY * day.sun; this.scene.environmentIntensity = 0.95 * day.ambient; (this.scene.fog as FogExp2).color.copy(day.haze); this.actorShadows.cloud.z = 0.62 * clouds;
+    this.light.color.copy(day.color); this.light.intensity = SUN_INTENSITY * day.sun; this.scene.environmentIntensity = 0.95 * day.ambient; (this.scene.fog as FogExp2).color.copy(day.haze); this.actorShadows.cloud.z = 0.8 * clouds;
     this.skylight = skyEnvironment(this.renderer, this.sky); this.scene.environment = this.skylight.texture; this.scene.add(this.sky); was.dispose(); this.actorShadows.stale(); this.lit.set(1e9, 0, 0);
   }
 

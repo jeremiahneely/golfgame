@@ -121,8 +121,8 @@ export class Sunlight {
       If(w.greaterThan(0.9), () => { lit.assign(mix(lit, distant(p), smoothstep(0.9, 0.99, w))); });
       // Golfers and carts cast none into the crowns of trees that anyone would notice.
       if (!(lean && builder.material.receivedShadowPositionNode)) for (const m of this.spare) If(m.on.greaterThan(0.5).and(inside(m).lessThan(0.98)), () => { lit.assign(min(lit, m.node)); });
-      const away = smoothstep(90, 320, p.xz.distance(cameraPosition.xz)).toVar();
-      If(away.greaterThan(0), () => { lit.mulAssign(float(1).sub(clouds(p.xz.add(this.drift).div(190)).mul(this.cloud).mul(away))); });
+      const away = smoothstep(60, 240, p.xz.distance(cameraPosition.xz)).toVar();
+      If(away.greaterThan(0), () => { lit.mulAssign(float(1).sub(clouds(p.xz.add(this.drift).div(230)).mul(this.cloud).mul(away))); });
       return lit;
     })();
   }

@@ -1,5 +1,5 @@
 import { Color, Vector3, Vector4, type IUniform } from 'three';
-import { sunAt, type Weather, type WeatherId } from '../course/weather';
+import { mistiness, sunAt, type Weather, type WeatherId } from '../course/weather';
 
 interface Place { heading: number; look?: { balloons?: boolean | 'ascent'; night?: boolean } }
 /** The light a course is seen in. `azimuth` and `elevation` are the sun's, in degrees, and `sky` is the photograph that goes with it. */
@@ -45,6 +45,8 @@ export interface Air {
   thick: IUniform<number>;
   /** Snow, frost and water lying on the ground, each from 0 to 1. */
   cover: IUniform<Vector4>;
+  /** How far the light is staged (0 under lamps and at the balloons' ascent, which keep the light they were drawn for), mist lying in the low ground, and how golden the hour is. */
+  mood: IUniform<Vector3>;
   /** How dark the shadows of drifting clouds are, beside an ordinary day's. */
   clouds: number }
 
@@ -53,7 +55,7 @@ export function airOf(c: Pick<Place, 'look'> & { heading?: number }): Air {
   let a = AIRS.get(c);
   if (!a) {
     const u = usual(c), light = { ...u, color: u.color.clone(), haze: u.haze.clone() };
-    AIRS.set(c, a = { light, sun: new Vector3(), turn: v(0), lift: v(new Vector3()), look: v(new Vector4(0, 0, 1, 30)), veil: v(new Vector4(0.6, 0.63, 0.68, 0)), haze: v(new Vector4(0.6, 0.63, 0.68, 0)), thick: v(1), cover: v(new Vector4()), clouds: u.sky === 'sky.webp' && !still(c) ? 1 : 0 });
+    AIRS.set(c, a = { light, sun: new Vector3(), turn: v(0), lift: v(new Vector3()), look: v(new Vector4(0, 0, 1, 30)), veil: v(new Vector4(0.6, 0.63, 0.68, 0)), haze: v(new Vector4(0.6, 0.63, 0.68, 0)), thick: v(1), cover: v(new Vector4()), mood: v(new Vector3(still(c) ? 0 : 1, 0, 0)), clouds: u.sky === 'sky.webp' && !still(c) ? 1 : 0 });
     if (c.heading !== undefined) aim(c as Place, a);
   }
   return a;
@@ -93,22 +95,26 @@ export function setAir(c: Place & { id: string }, w: Weather): boolean {
   const a = airOf(c), l = a.light, k = LOOKS[w.id], fading = w.id === 'fog' ? w.much : 1, before = JSON.stringify([a.sun, a.look, a.veil, l.sun]);
   a.cover.value.set(w.id === 'snow' ? 1 : 0, w.id === 'frost' ? w.much : 0, (WET[w.id] ?? 0) * fading, 0);
   if (still(c)) return false;
-  const { azimuth, elevation } = sunAt(c.id, w.id, w.hour), up = Math.max(2, elevation), veil = (k.veil ?? 0) * fading, low = share(30, 5, up), t = share(38, 11, up), dusk = share(11, 2, up);
+  const { azimuth, elevation } = sunAt(c.id, w.id, w.hour), up = Math.max(2, elevation), veil = (k.veil ?? 0) * fading, low = share(34, 7, up), t = share(42, 10, up), dusk = share(11, 2, up);
   l.azimuth = azimuth; l.elevation = up; aim(c, a);
   // White from overhead, gold in the last hours, orange at the end. Eyes get used to weaker light, so a low sun is not drawn weaker until it is nearly down.
-  if (up > 38) l.color.setRGB(1, mix(0.9, 0.94, share(38, 65, up)), mix(0.76, 0.86, share(38, 65, up))); else l.color.setRGB(1, mix(mix(0.9, 0.66, t), 0.47, dusk), mix(mix(0.76, 0.34, t), 0.17, dusk));
-  l.sun = mix(1, k.sun, fading) * mix(mix(1, 1.4, t), 0.9, dusk); l.ambient = mix(1, 0.92, t); a.clouds = mix(1, k.clouds, fading) * (1 - low);
+  if (up > 42) l.color.setRGB(1, mix(0.89, 0.93, share(42, 68, up)), mix(0.71, 0.81, share(42, 68, up))); else l.color.setRGB(1, mix(mix(0.89, 0.65, t), 0.45, dusk), mix(mix(0.71, 0.34, t), 0.15, dusk));
+  const fair = 1 - veil; l.sun = mix(1, k.sun, fading) * mix(mix(1.08, 1.5, t), 0.95, dusk);
+  // A strong key over a weak, cool fill is what gives land its shape. Cloud lights from everywhere, so there the fill stays.
+  l.ambient = mix(1, mix(0.94, 0.96, t), fair); a.clouds = mix(1, k.clouds, fading) * (1 - 0.55 * low);
+  // Mist gathers in still, clear nights and burns off as the sun climbs; a breath of it comes back at the end of the day.
+  const calm = share(16, 5, w.mph), early = w.hour < 12; a.mood.value.set(1, (early ? share(36, 10, up) : 0.35 * share(12, 3, up)) * calm * fair * (0.12 + 0.88 * mistiness(c.id)), low * fair);
   // Under cloud a low sun leaves less light, but the eye opens up to most of it.
   const g = (k.grey ?? 0.6) * mix(1, 0.72, low), [r, gr, b] = k.tan ? TAN : GREY; a.veil.value.set(g * r, g * gr, g * b, veil);
   a.look.value.set((k.blue ?? 0) * (1 - veil), low * (1 - veil), 1 - veil, k.thick * fading > 4 ? mix(30, 5, fading) : 30);
   a.thick.value = k.thick ** fading; a.haze.value.set(g * r * 0.94, g * gr * 0.94, g * b * 0.94, veil);
-  const warm = low * (1 - veil); l.haze.setRGB(mix(mix(0.45, 0.66, warm), g * r, veil), mix(mix(0.52, 0.55, warm), g * gr, veil), mix(mix(0.62, 0.48, warm), g * b, veil));
+  const warm = low * (1 - veil); l.haze.setRGB(mix(mix(0.43, 0.70, warm), g * r, veil), mix(mix(0.51, 0.54, warm), g * gr, veil), mix(mix(0.64, 0.46, warm), g * b, veil));
   return before !== JSON.stringify([a.sun, a.look, a.veil, l.sun]);
 }
 
 /** Reads the photographed sky and lays the weather over it. The bake gives the horizon more rows, which is undone here. */
 export const SKY_GLSL = /* glsl */`
-uniform sampler2D uSky; uniform float uHeading; uniform vec3 uLift, uSun; uniform vec4 uLook, uVeil, uHaze;
+uniform sampler2D uSky; uniform float uHeading; uniform vec3 uLift, uSun, uMood; uniform vec4 uLook, uVeil, uHaze;
 float skyRow(float y) { float e = asin(clamp(y, 0.0, 1.0)) / 1.5707963; e = e < uLift.x ? e * uLift.y : 1.0 - (1.0 - e) * uLift.z; return clamp(sqrt(e), 0.002, 0.998); }
 vec3 skyPhoto(float bearing, float y) { vec3 s = textureLod(uSky, vec2(bearing + uHeading, skyRow(y)), 0.0).rgb; s *= s; return min(s / max(1.0 - s, 0.004), 40.0); }
 float skyHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -116,11 +122,16 @@ float skyNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0
 vec3 skyWeather(vec3 c, vec3 d) {
   float h = max(d.y, 0.0), m = max(dot(d, uSun), 0.0);
   c = mix(c, mix(vec3(0.07, 0.15, 0.34), vec3(0.56, 0.72, 0.92), exp(-h * 5.5)) + vec3(0.5, 0.44, 0.34) * pow(m, 14.0) * 0.5, uLook.x);
-  c = c * mix(vec3(1.0), vec3(0.74, 0.69, 0.72), uLook.y) + vec3(1.0, 0.43, 0.13) * uLook.y * exp(-h * 7.0) * (0.10 + 0.7 * m * m * m);
+  // Deep overhead and away from the sun, as through a polarizing filter.
+  c *= mix(vec3(1.0), vec3(0.56, 0.72, 0.90), uMood.x * smoothstep(0.02, 0.75, h) * (1.0 - 0.8 * m * m));
+  // Gold round a low sun, violet and rose across from it, and clouds that catch the light.
+  float round_ = dot(d, uSun) * 0.5 + 0.5, bright = smoothstep(0.35, 1.1, dot(c, vec3(0.33)));
+  c = c * mix(vec3(1.0), mix(vec3(0.66, 0.72, 0.86), mix(vec3(1.10, 0.80, 0.78), vec3(1.45, 0.95, 0.60), round_ * round_), bright), uLook.y)
+    + uLook.y * exp(-h * 5.0) * (vec3(1.0, 0.45, 0.14) * (0.14 + 0.95 * m * m * m) + vec3(0.26, 0.13, 0.15) * (1.0 - round_));
   if (uVeil.a > 0.0) {
     vec2 q = d.xz / (h + 0.16) * 1.7; float n = skyNoise(q + 40.0) * 0.55 + skyNoise(q * 2.3 + 71.0) * 0.28 + skyNoise(q * 5.1 + 13.0) * 0.17;
     c = mix(c, uVeil.rgb * (0.86 + 0.26 * h) * (1.0 + (n - 0.5) * 0.62 * smoothstep(0.02, 0.3, h)) * (1.0 + 0.35 * pow(m, 5.0)), uVeil.a);
   }
   return mix(c, uHaze.rgb, uHaze.a * exp(-h * uLook.w));
 }`;
-export const skyUniforms = (c: Place): Record<string, IUniform> => { const a = airOf(c); return { uHeading: a.turn, uLift: a.lift, uSun: v(a.sun), uLook: a.look, uVeil: a.veil, uHaze: a.haze }; };
+export const skyUniforms = (c: Place): Record<string, IUniform> => { const a = airOf(c); return { uHeading: a.turn, uLift: a.lift, uSun: v(a.sun), uLook: a.look, uMood: a.mood, uVeil: a.veil, uHaze: a.haze }; };

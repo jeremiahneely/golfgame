@@ -53,6 +53,8 @@ const PLACES: Record<string, Place> = {
   newcastle: place(54.22, -5.88, 1, ['royal-county-down']),
   lofoten: place(68.3, 14, 2, ['lofoten-links'], 14), heimaey: place(63.4, -20.3, 0, ['westman-islands']), 'crans-montana': place(46.3, 7.5, 2, ['crans-sur-sierre']), izu: place(34.9, 139.1, 9, ['kawana-fuji']), 'mid-atlantic': place(36.6, -38, -2, ['fantasy-parkland']), 'hawkes-bay': place(-39.6, 177, 13, ['cape-kidnappers'], -9),
 };
+/** How misty the first hours of a fair day are, from 0 to 1, by how often fog is reported there then. */
+export const mistiness = (course: string): number => { const k = climate(course).kinds.fog; return clamp((k?.share[0] ?? 0) / 0.08, 0, 1); };
 const HOME = new Map(Object.entries(PLACES).flatMap(([at, { courses }]) => courses.map((id) => [id, at] as const)));
 export const climateOf = (course: string): string | undefined => HOME.get(course);
 const at = (course: string): Place => PLACES[climateOf(course) ?? 'albuquerque'], climate = (course: string): Climate => CLIMATES[climateOf(course) ?? 'albuquerque'];
@@ -91,7 +93,7 @@ const sunset = (p: Place, id: WeatherId): number => 12 + Math.acos(clamp(-Math.t
 /** When a round at some time of day starts, and how long it takes over a hole. The last putt always drops before dark. */
 function schedule(course: string, id: WeatherId, start: TimeId | number, holes: number): { start: number; pace: number } {
   const fixed = FIXED[climateOf(course) ?? '']; if (fixed) return { start: fixed.start, pace: 0 };
-  const down = sunset(at(course), id), evening = down - 2.6, hour = typeof start === 'number' ? start : { dawn: Math.max(24 - down + 0.35, 5), morning: Math.max(8.7, 24 - down + 1.2), midday: 11.7, afternoon: Math.min(14.7, evening - 0.7), evening }[start];
+  const down = sunset(at(course), id), evening = down - 2.6, hour = typeof start === 'number' ? start : { dawn: Math.max(24 - down + 0.35, 5), morning: Math.max(7.4, 24 - down + 1.2), midday: 11.7, afternoon: Math.min(14.7, evening - 0.7), evening }[start];
   return { start: hour, pace: clamp((down - 0.35 - hour) / Math.max(1, holes), 0, 0.25) };
 }
 /** The time on the course's own clocks. */

@@ -248,6 +248,20 @@ These numbers are tuned by feel and by how well fairways hold drives, not measur
 
 `src/render/post.ts` draws the scene in high dynamic range, adds soft shading where surfaces meet, glow and a film grade, then sharpens onto a full-resolution canvas. Only the scene behind it drops resolution when the frame rate falls. A computer without a powerful graphics chip also has a most number of scene pixels for each level, and the grass and reflections of a phone; Sharpness at Sharpest lifts the pixel limit. It also adds haze from distance and the lens blur on putting views. `src/render/graphics.ts` holds the graphics levels and picks one for the device; `src/game/graphicsMenu.ts` is its page in the settings, and `world.apply()` makes a change take effect without reloading. The ground shader uses 15 of the 16 textures phones guarantee, so pack new ones into existing textures.
 
+### How the light is staged
+
+The sun stands where it really would, and everything round it is pushed the way a landscape photographer or a film grader would push it. The numbers are choices by eye, not measurements, and they live in `setAir` (`src/render/sun.ts`) as uniforms: `mood` holds how far the light is staged, how much mist lies about and how golden the hour is.
+
+- **Warm key, cool fill.** The sun is stronger and golder than it was, from about 34 degrees down, and the light of the sky, which is all that shade gets, is a little weaker and bluer.
+- **Sky.** Deeper overhead and away from the sun, as through a polarizing filter. A low sun lights the clouds, with gold round it and violet across from it.
+- **Air.** Haze a third thicker, gold toward the sun and blue away from it, so that each line of trees stands off from the next. On still, clear mornings mist lies in the low ground (`airFog`, WebGPU only), as much of it as the place's fog reports suggest (`mistiness`). It starts 60 m off and hides at most about half of anything.
+- **Shadows of clouds** on the land from 60 m on are darker and larger, so that light and dark lie in bands.
+- **Shafts of light** (`gather` and `spread` in `gpu/film.ts`, WebGPU only) run from the sun through gaps in the trees, at a quarter of the picture's size, and only when the view is toward the sun. Keep them weak: more veils the trees and they turn flat.
+- **The print.** Cool shade, warm light, turf a little less green, more contrast in the middle tones, darker corners. Deep shade is opened up a little so that a lie under a tree can be read.
+- **Tee times.** A round in the morning starts more than an hour earlier than it did (7:24 by the sun, later where the sun rises late), to be out in the long shadows.
+
+Under lamps and at the balloons' ascent `mood` is zero and the picture is as it was. Under cloud the sun, sky and shafts have no part, and only the print differs. `WEATHER=sunny@7,sunny@17 node tools/compare-renderers.mjs ...` takes the same views at several hours. Not measured on a real phone.
+
 ### Playing under the lights
 
 `look=dict(night=True)` in a course file plays it after dusk, and `lights` lists its floodlight poles. LaFortune's par 3 is the first. The scene is drawn as if one white lamp hung high over everything, so no floodlight costs anything on its own. The last step of the picture (`post.ts`, or `gpu/film.ts` with WebGPU) finds where on the ground each pixel stands from its depth and multiplies its colour by a small map of how far the lamps reach (`src/course/lamps.ts`, worked out once as the course opens). That is one texture read a pixel, however many lamps there are, and no material needs a night version. The cost of this way is that everything has one soft shadow, not one from each pole. `src/render/lamps.ts` draws the poles and their glare, and the lit windows of the town, in four calls. The sky is worked out, not a photograph: the last blue of the evening, a glow in the west, and stars. The ball shines a little by itself so it can be followed above the lamps.

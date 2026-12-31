@@ -3,12 +3,16 @@ import { NodeMaterial, QuadMesh, RenderTarget, type WebGPURenderer } from 'three
 import { type Node, Fn, If, Loop, abs, clamp, cos, cross, dot, exp, float, fract, interleavedGradientNoise, ivec2, length, log2, mat3, max, min, mix, normalize, pow, saturate, screenCoordinate, select, sin, smoothstep, sqrt, step, texture, textureLoad, uniform, uv, vec2, vec3, vec4 } from './tsl';
 import { rest, step as stepAside } from './steady';
 import { Rush } from '../rush';
+import type { Air } from '../sun';
+import { live } from './material';
 import { GLARE, LIT, UNLIT, type NightLight } from '../lamps';
 
 const LEVELS = 5;
+/** How much of the way to the sun is left after each look along a shaft of light. */
+const SHARE = 0.74;
 
 /** Film response after Troy Sobotka's AgX, printed with a little more contrast. Out comes a colour ready for the screen. */
-const film = Fn(([light]: Node[]) => {
+const film = Fn(([light, mood]: Node[]) => {
   const into = mat3(vec3(0.842479062253094, 0.0423282422610123, 0.0423756549057051), vec3(0.0784335999999992, 0.878468636469772, 0.0784336), vec3(0.0792237451477643, 0.0791661274605434, 0.879142973793104));
   const back = mat3(vec3(1.19687900512017, -0.0528968517574562, -0.0529716355144438), vec3(-0.0980208811401368, 1.15190312990417, -0.0980434501171241), vec3(-0.0990297440797205, -0.0989611768448433, 1.15107367264116));
   const c = clamp(log2(max(into.mul(light), 1e-6)).add(12.47393).div(16.5), 0, 1).toVar(), x2 = c.mul(c).toVar(), x4 = x2.mul(x2).toVar();
@@ -17,7 +21,11 @@ const film = Fn(([light]: Node[]) => {
   const l = dot(s, vec3(0.2126, 0.7152, 0.0722)).toVar();
   s.assign(max(vec3(0), l.add(s.sub(l).mul(mix(1.12, 1.0, smoothstep(0.6, 0.95, l))))));
   s.mulAssign(mix(vec3(0.985, 1.0, 1.02), vec3(1.012, 1.0, 0.985), smoothstep(0.08, 0.7, l)));
-  return back.mul(s);
+  // The print: teal in the shade and warm in the light, more of both as the sun goes down, turf a little less green, and more depth between. The same as in post.ts.
+  const lum = dot(s, vec3(0.2126, 0.7152, 0.0722)).toVar(), green = saturate(s.g.sub(max(s.r, s.b)).mul(3)), p = mix(s, mix(vec3(lum), s.mul(vec3(1.1, 0.97, 0.9)), 0.93), green.mul(mood.z.mul(-0.8).add(1))).toVar();
+  p.mulAssign(mix(mix(vec3(0.96, 1, 1.05), vec3(1.04, 1, 0.94), smoothstep(0.08, 0.62, lum)), mix(vec3(0.98, 0.99, 1.05), vec3(1.06, 1, 0.91), smoothstep(0.08, 0.55, lum)), mood.z));
+  p.assign(mix(p, p.mul(p).mul(float(3).sub(min(p, 1).mul(2))), smoothstep(0.08, 0.35, lum).mul(0.26)));
+  return back.mul(mix(s, p, mood.x));
 });
 
 /**
@@ -26,7 +34,7 @@ const film = Fn(([light]: Node[]) => {
  * takes away skylight and a shadow takes away sunlight. After that come glow, focus, the film response and a touch of sharpening.
  */
 export class Film {
-  private readonly scene: RenderTarget; private readonly flat: RenderTarget; private readonly rawShade: RenderTarget; private readonly shade: RenderTarget; private readonly graded: RenderTarget; private readonly soft: RenderTarget;
+  private readonly scene: RenderTarget; private readonly flat: RenderTarget; private readonly rawShade: RenderTarget; private readonly shade: RenderTarget; private readonly graded: RenderTarget; private readonly soft: RenderTarget; private readonly beams: [RenderTarget, RenderTarget];
   private readonly glow: RenderTarget[] = []; private readonly glowUp: RenderTarget[] = [];
   /** Where the lens is focused in metres, and how wide the blur behind that grows as a share of the picture's height. */
   readonly lens = new Vector2(10, 0);
@@ -43,18 +51,19 @@ export class Film {
   private readonly lamp = { on: uniform(0), area: uniform(new Vector4()), world: uniform(new Matrix4()) };
   private nightMap: DataTexture | null = null;
   night(light: NightLight): void { this.nightMap = light.map; this.lamps.value = light.map; this.lamp.on.value = 1; this.lamp.area.value.copy(light.area); }
-  private readonly quad = new QuadMesh(undefined as never); private readonly jobs: Record<'settle' | 'flat' | 'occlude' | 'smooth' | 'blur' | 'grade' | 'finish', NodeMaterial>; private readonly downs: NodeMaterial[] = []; private readonly ups: NodeMaterial[] = [];
-  private readonly u = { unproject: uniform(new Matrix4()), project: uniform(new Matrix4()), sunView: uniform(new Vector3()), clip: uniform(new Vector2()), lens: uniform(this.lens), aspect: uniform(1), sunAt: uniform(new Vector3()), time: uniform(0), double: uniform(0), steps: uniform(8), sharp: uniform(1) };
+  private readonly quad = new QuadMesh(undefined as never); private readonly jobs: Record<'settle' | 'flat' | 'occlude' | 'smooth' | 'blur' | 'gather' | 'spread' | 'grade' | 'finish', NodeMaterial>; private readonly downs: NodeMaterial[] = []; private readonly ups: NodeMaterial[] = [];
+  private readonly u = { unproject: uniform(new Matrix4()), project: uniform(new Matrix4()), sunView: uniform(new Vector3()), clip: uniform(new Vector2()), lens: uniform(this.lens), aspect: uniform(1), sunAt: uniform(new Vector3()), beams: uniform(0), time: uniform(0), double: uniform(0), steps: uniform(8), sharp: uniform(1) };
   /** The view the shade was made for, to find each point again a frame later. */
   private readonly before = uniform(new Matrix4()); private readonly eyeBefore = uniform(new Vector3()); private readonly shadeOn = uniform(0);
 
-  constructor(private readonly renderer: WebGPURenderer, samples: number, steps: number) {
+  constructor(private readonly renderer: WebGPURenderer, samples: number, steps: number, air: Air) {
+    const mood = live(air.mood, 'vec3'), look = live(air.look, 'vec4');
     const target = (o: object = {}) => new RenderTarget(1, 1, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, ...o });
     this.scene = target({ depthBuffer: true, samples, depthTexture: new DepthTexture(1, 1, FloatType) }); const depth = this.scene.depthTexture!; depth.minFilter = depth.magFilter = NearestFilter;
-    this.flat = target({ type: FloatType, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter }); this.rawShade = target(); this.shade = target({ minFilter: NearestFilter, magFilter: NearestFilter }); this.graded = target(); this.soft = target();
+    this.flat = target({ type: FloatType, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter }); this.rawShade = target(); this.shade = target({ minFilter: NearestFilter, magFilter: NearestFilter }); this.graded = target(); this.soft = target(); this.beams = [target(), target()];
     for (let i = 0; i < LEVELS; i++) { this.glow.push(target()); this.glowUp.push(target()); }
     this.past = [target(), target()]; this.older = texture(this.past[1].texture); this.picture = texture(this.scene.texture);
-    this.occlusion = steps;
+    this.occlusion = steps; this.mood = air.mood.value;
     const u = this.u, pass = (fragment: Node): NodeMaterial => { const m = new NodeMaterial(); m.fragmentNode = fragment; m.depthTest = m.depthWrite = false; m.blending = NoBlending; m.fog = false; return m; };
 
     // Distance ahead of the eye, at half size.
@@ -131,6 +140,25 @@ export class Film {
       return vec4(sum.rgb.div(sum.a), smoothstep(0.02, 0.3, here));
     })());
 
+    // Shafts of light: how much open sky lies on the way from each spot to the sun. Eight looks, each a fixed share nearer than the last, then eight between each two of those, are as good as 64: with even steps instead, the two would not fit together and leave a grid.
+    const gather = pass(Fn(() => {
+      const from = uv().sub(u.sunAt.xy).toVar(), sum = float(0).toVar();
+      Loop(8, ({ i }: { i: Node }) => {
+        const spot = u.sunAt.xy.add(from.mul(pow(float(SHARE), float(i)))).toVar(), inside = step(abs(spot.x.sub(0.5)), 0.5).mul(step(abs(spot.y.sub(0.5)), 0.5));
+        // Four looks a few pixels apart, or single leaves would comb the light into stripes.
+        const near = ivec2(clamp(spot, 0.004, 0.996).mul(this.full)), bare = (x: number, y: number): Node => step(textureLoad(depth, near.add(ivec2(x, y)).max(ivec2(0))).r, 0.0000003);
+        const open = bare(0, 0).add(bare(2, -1)).add(bare(-1, -2)).add(bare(1, 2)).mul(0.25), d = spot.sub(u.sunAt.xy).mul(vec2(u.aspect, 1));
+        // Past the edge of the picture nobody knows, so it counts as a quarter open. Any more veils the trees and takes their depth away.
+        sum.addAssign(mix(float(0.25), open, inside).mul(exp(dot(d, d).mul(-3.2))));
+      });
+      return vec4(vec3(sum.div(8)), 1);
+    })());
+    const spread = pass(Fn(() => {
+      const from = uv().sub(u.sunAt.xy).toVar(), sum = float(0).toVar();
+      Loop(8, ({ i }: { i: Node }) => { sum.addAssign(texture(this.beams[0].texture, clamp(u.sunAt.xy.add(from.mul(pow(float(SHARE), float(i).div(8)))), 0.001, 0.999)).level(0).r); });
+      return vec4(vec3(sum.div(8)), 1);
+    })());
+
     // Where a spot of the picture is in front of the eye, and whether that is part of the cart.
     const spotAt = (at: Node): Node => point(at, distanceOf(textureLoad(depth, ivec2(at.mul(this.full))).r));
     const inCart = (p: Node): Node => { const q = abs(this.fast.cart.mul(vec4(p, 1)).xyz).toVar(); return q.x.lessThan(1).and(q.y.lessThan(1)).and(q.z.lessThan(1)); };
@@ -164,10 +192,13 @@ export class Film {
           c.mulAssign(mix(vec3(...UNLIT), vec3(...LIT), lit));
         });
       });
-      c.addAssign(texture(this.glowUp[0].texture, at).rgb.mul(0.045));
-      const d = at.sub(u.sunAt.xy).mul(vec2(u.aspect, 1)); c.addAssign(vec3(1, 0.9, 0.77).mul(u.sunAt.z).mul(0.05).mul(exp(dot(d, d).mul(-2.4))));
-      const q = at.sub(0.5); c.mulAssign(float(1).sub(dot(q, q).mul(0.2)));
-      return vec4(saturate(film(c.mul(this.exposure))), 1);
+      c.addAssign(texture(this.glowUp[0].texture, at).rgb.mul(mix(0.045, 0.07, mood.x)));
+      const d = at.sub(u.sunAt.xy).mul(vec2(u.aspect, 1)); c.addAssign(vec3(1, 0.9, 0.77).mul(u.sunAt.z).mul(mix(0.05, 0.02, mood.x)).mul(exp(dot(d, d).mul(-2.4))));
+      If(u.beams.greaterThan(0), () => { c.addAssign(mix(vec3(1, 0.88, 0.7), vec3(1, 0.66, 0.34), look.y).mul(texture(this.beams[1].texture, at).level(0).r).mul(u.beams)); });
+      const q = at.sub(0.5); c.mulAssign(float(1).sub(dot(q, q).mul(mix(0.2, 0.42, mood.x))));
+      // The eye opens up in deep shade, so that however strong the sun, the lie of a ball in the shadow of a tree can still be read.
+      const opened = smoothstep(0, 0.16, dot(c, vec3(0.2126, 0.7152, 0.0722))).oneMinus().mul(mood.x).mul(0.3).add(1);
+      return vec4(saturate(film(c.mul(this.exposure).mul(opened), mood)), 1);
     })());
 
     const finish = pass(Fn(() => {
@@ -211,7 +242,7 @@ export class Film {
       });
       return out;
     })());
-    this.jobs = { settle, flat, occlude, smooth, blur, grade, finish };
+    this.jobs = { settle, flat, occlude, smooth, blur, gather, spread, grade, finish };
   }
   private readonly pixels = uniform(new Vector2(1, 1)); private readonly full = uniform(new Vector2(1, 1));
 
@@ -228,6 +259,7 @@ export class Film {
     })();
   }
 
+  private readonly mood: Vector3;
   set double(k: number) { this.u.double.value = k; }
   private steps = 0;
   /** Samples of soft shading a pixel; 0 leaves it out. */
@@ -244,7 +276,7 @@ export class Film {
     const w = Math.max(16, Math.round(width)), h = Math.max(16, Math.round(height)); if (this.size.x === w && this.size.y === h) return;
     const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
     this.size.set(w, h); this.full.value.set(w, h); this.pixels.value.set(hw, hh); this.scene.setSize(w, h); this.graded.setSize(w, h);
-    this.fit(); this.cut(); for (const t of [this.flat, this.rawShade, this.shade, this.soft]) t.setSize(hw, hh);
+    this.fit(); this.cut(); for (const t of [this.flat, this.rawShade, this.shade, this.soft]) t.setSize(hw, hh); for (const t of this.beams) t.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
     this.glow.forEach((g, i) => { for (const t of [g, this.glowUp[i]]) t.setSize(Math.max(4, w >> (i + 2)), Math.max(4, h >> (i + 2))); });
   }
 
@@ -255,8 +287,9 @@ export class Film {
 
   /** How much of the sun gets through to dazzle the lens. */
   glare = 1;
+  private warm = 2; private first: Scene | null = null;
   render(scene: Scene, camera: PerspectiveCamera, sun: Vector3, time: number): void {
-    const r = this.renderer, u = this.u, j = this.jobs;
+    this.first ??= scene; const r = this.renderer, u = this.u, j = this.jobs;
     if (this.blending) stepAside(this.turn, this.size.x, this.size.y);
     r.setRenderTarget(this.scene); try { r.render(scene, camera); } finally { rest(); }
     if (this.blending) this.settle(scene, camera);
@@ -270,6 +303,9 @@ export class Film {
     this.downs.forEach((m, i) => this.draw(m, this.glow[i])); for (let i = LEVELS - 2; i >= 0; i--) this.draw(this.ups[i], this.glowUp[i]);
     if (lens) this.draw(j.blur, this.soft);
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = sun.dot(camera.getWorldDirection(AHEAD)); at.project(camera); u.sunAt.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, this.nightMap ? 0 : Math.max(0, facing) * this.glare); this.lamp.world.value.copy(camera.matrixWorld);
+    // The beams fade out as the sun leaves the picture. Both passes run in the first frames whatever the view, so that no shader is built in play.
+    const { mood } = this, on = scene === this.first ? mood.x * u.sunAt.value.z * fade(0.35, 0.85, facing) * (0.04 + 0.06 * mood.z + 0.06 * mood.y) : 0; u.beams.value = on;
+    if (on > 0.001 || this.warm > 0) { this.warm--; this.draw(j.gather, this.beams[0]); this.draw(j.spread, this.beams[1]); }
     const { strength, travel, cart } = this.rush, f = this.fast; f.much.value = strength;
     if (strength) { f.travel.value.copy(travel); f.cart.value.copy(cart); }
     this.draw(j.grade, this.graded); this.draw(j.finish, null);
@@ -289,8 +325,9 @@ export class Film {
     };
     return !(await lit(0.15) && await lit(0.85));
   }
-  dispose(): void { this.nightMap?.dispose(); for (const t of [this.scene, ...this.past, this.flat, this.rawShade, this.shade, this.graded, this.soft, ...this.glow, ...this.glowUp]) t.dispose(); }
+  dispose(): void { this.nightMap?.dispose(); for (const t of [this.scene, ...this.past, this.flat, this.rawShade, this.shade, this.graded, this.soft, ...this.beams, ...this.glow, ...this.glowUp]) t.dispose(); }
 }
+const fade = (lo: number, hi: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 const SCRATCH = new Vector3(), AHEAD = new Vector3(), PIXEL = new Vector2(), NOW = new Matrix4();
 /** The camera never travels this far in one frame, in metres. */
 const JUMP = 6;
