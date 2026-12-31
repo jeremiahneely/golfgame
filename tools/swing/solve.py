@@ -22,7 +22,7 @@ def init():
     x[:,7:10]=rest[0];x[:,10:13]=rest[1];x[:,13:15]=0;x[:,15:17]=0
     return x
 # elbow poles are written as an angle from "straight down and a bit back" about the shoulder-wrist line
-ti=np.unique(np.r_[np.arange(0,90,5),np.arange(90,106,2),np.arange(106,132,1),np.arange(132,140,2),np.arange(140,241,8),241,T]).astype(float)
+ti=np.unique(np.r_[np.arange(0,90,5),np.arange(90,106,2),np.arange(106,132,1),np.arange(132,140,2),np.arange(140,172,3),np.arange(172,241,8),241,T]).astype(float)
 Mt=CubicSpline(T,np.eye(n),axis=0,bc_type='clamped');M=Mt(ti);M1=Mt(ti,1);KI=np.searchsorted(ti,T)
 def setup(t):
     c=ybs(*sp(chest,t).T);p=ybs(*sp(pelvis,t).T);hip=np.stack([sp(sway,t),.988+sp(lift,t),sp(thrust,t)-.08],-1);return hip,p,c
@@ -86,11 +86,12 @@ def res(x,full=False):
     d=np.linalg.norm(o['wr']-o['sr'],axis=-1)/LEN; r.append(lim(d,0,.992)[...,None]*160);
     # the trail elbow stays near 90 degrees from the top until the hands are down, then opens once, and is straight just after the ball
     r.append((lim(np.interp(ti,[0,20,58,90],[.975,.97,.86,.67])-d,-.04,.04)*(ti<90))[...,None]*14)
-    r.append((lim(np.interp(ti,[90,104,109,113,117,121,126,135,142,152,165,180],[.655,.68,.715,.78,.87,.95,.985,.985,.965,.92,.87,.82])-d,-.01,.01)*np.where(ti<90,0,np.where(ti<140,45,14)))[...,None])
+    r.append((lim(np.interp(ti,[90,104,109,113,117,121,126,130,135,142,152,165,180],[.655,.68,.715,.78,.87,.948,.972,.966,.955,.945,.925,.878,.828])-d,-(slack:=np.where((ti>122)&(ti<170),.004,.01)),slack)*np.where(ti<90,0,np.where(ti<170,180,14)))[...,None])
+    r.append((D2@d[...,None]*np.where(ti>126,1.6,0)[:,None]))      # and folds again without a wobble
     # two forearms side by side need about 8 centimetres, and so do the trail forearm and the lead upper arm
     K_=np.array([0,.25,.5,.72])[:,None];on=lambda a,b:a[...,None,:]+(b-a)[...,None,:]*K_
     F1,F2,U1=on(o['el'],o['wl']),on(o['er'],o['wr']),on(o['el'],o['sl'])
-    for A_ in (F1,U1): r.append(lim(np.linalg.norm(A_[...,:,None,:]-F2[...,None,:,:],axis=-1),.092,9).reshape(x.shape[:-2]+(-1,1))*45)
+    for A_ in (F1,U1): r.append(lim(np.linalg.norm(A_[...,:,None,:]-F2[...,None,:,:],axis=-1),.095,9).reshape(x.shape[:-2]+(-1,1))*85)
     # collarbones: close to rest, can wrap forward or up
     for k,c in ((0,'cl'),(1,'cr')):
         v=o[c]; dd=v-rest[k];r.append(dd*5.0);r.append(lim(np.linalg.norm(dd,axis=-1),0,.42)[...,None]*30)
