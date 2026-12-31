@@ -1,19 +1,26 @@
 """Builds the golfer from CC0 MakeHuman data and writes golfer.json + golfer.b64.txt + textures to public/assets.
 
-    pip install numpy scipy pillow
+    pip install numpy scipy pillow bpy                     # bpy is Blender itself
     npm pack ara3d-data && tar xzf ara3d-data-*.tgz        # only its CC0 data files are read
-    python tools/build-golfer.py package/assets
+    python tools/build-golfer.py package/assets work
+
+The clothes are draped and baked in Blender by golfer-cloth.py, which takes about four minutes. What it makes is kept in
+the folder `work`; delete it to drape them afresh.
 
 The body faces +z with its left hand toward +x, feet on y = 0, in metres. Bones have no rest rotation: only positions.
 """
-import base64, gzip, json, sys
+import base64, gzip, json, subprocess, sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
+from scipy.interpolate import PchipInterpolator
+from scipy.sparse import coo_matrix
+from scipy.spatial import cKDTree
 
-SRC = Path(sys.argv[1])
+SRC, WORK = Path(sys.argv[1]), Path(sys.argv[2])
+WORK.mkdir(parents=True, exist_ok=True)
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'assets'
 TYPES = dict(Uint32Array='<u4', Float32Array='<f4', Uint8Array='u1', Uint16Array='<u2', Int16Array='<i2')
 
@@ -102,6 +109,19 @@ steps = [ease(pos[:, 1] - SOLE, at, w) for at, w in ((10.7, .55), (11.8, .6), (1
 share = np.stack([1 - steps[0], steps[0] * (1 - steps[1]), steps[0] * steps[1] * (1 - steps[2]), steps[0] * steps[1] * steps[2]], 1)
 weights[:, spine] = share * whole[:, None]
 
+# The joints are settled, so from here on only the surface changes: a golfer's upper arm, not a bodybuilder's.
+def slimmed(p, k):
+    m = (p - [0, SOLE, 0]) / 10
+    side, m[:, 0] = np.where(m[:, 0] < 0, -1, 1), np.abs(m[:, 0])
+    a, b = np.array([.191, 1.520, .022]), np.array([.389, 1.290, .022])
+    d = (b - a) / np.linalg.norm(b - a)
+    along = (m - a) @ d
+    s = lambda lo, hi: (lambda t: t * t * (3 - 2 * t))(np.clip((along - lo) / (hi - lo), 0, 1))
+    m -= (m - a - along[:, None] * d) * (k * s(0, .09) * (1 - s(.27, .36)) * (m[:, 0] > .17))[:, None]
+    m[:, 0] *= side
+    return m * 10 + [0, SOLE, 0]
+
+
 # -------------------------------------------------------------------- pieces
 parts = []
 
@@ -141,35 +161,118 @@ quads, uvq, uvs = arr['faceVerts'].reshape(-1, 4).astype(int), arr['faceUVs'].re
 cloth = proxy('outfit_male_casualsuit04.pack')
 shoes = proxy('shoes_shoes05.pack')
 hair = proxy('hair_short02.pack')
+body_n = normals(pos, quads)
 hidden = np.zeros(len(pos), bool)
 hidden[cloth[5]] = hidden[shoes[5]] = True
-body_n = normals(pos, quads)
+split = cloth[4][cloth[3]][..., 1].mean(1) > .6      # one mesh: shirt above, trousers below, told apart by the texture
+pos = slimmed(pos, .12)
+np.savez(WORK / 'shape.npz', pos=pos, quads=quads, cloth=slimmed(cloth[0], .1), quad=cloth[2], uvq=cloth[3], uv=cloth[4],
+         weight=cloth[1], split=split, shoes=shoes[0], shoe_quads=shoes[2], sole=SOLE)
+todo = [n for n in ('shirt', 'trousers') if not (WORK / f'{n}-mesh.npz').exists()]
+runs = [subprocess.Popen([sys.executable, str(Path(__file__).with_name('golfer-cloth.py')), str(WORK), n]) for n in todo]
+if any(r.wait() for r in runs):
+    sys.exit('The clothes could not be draped.')
+
+# Inside the sleeves the arm is thinner, so that it stays there however the shoulder turns.
+along = ((np.stack([np.abs(pos[:, 0]), pos[:, 1] - SOLE], 1) / 10) - [.215, 1.492]) @ np.array([.652, -.758])
+inner = slimmed(pos, .34)
+k = np.clip((.165 - along) / .03, 0, 1)[:, None] * (np.abs(pos[:, :1]) > 1.7)
+pos = pos + (inner - pos) * k
+
+limb = weights[:, [i for i, n in enumerate(KEEP) if n[:-2] in ('upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist') or n.startswith('finger')]].sum(1) > .5
 hand = weights[:, [i for i, n in enumerate(KEEP) if n.endswith('.L') and (n.startswith('finger') or n == 'wrist.L')]].sum(1) > .5
 capped = (pos[:, 1] > joint(bones['eye.L']['head'])[1] + .62) & (weights[:, kept['head']] > .9)
-used = ~hidden[quads].all(1) & ~capped[quads].all(1)
+# The arms run on up inside the sleeves, so that no gap can open there. The legs stop at the socks.
+used = (~hidden[quads].all(1) | limb[quads].all(1)) & ~capped[quads].all(1) & (quads < 13380).all(1) & (pos[quads][..., 1].mean(1) > SOLE + 4)
 gloved = hand[quads].all(1)
-add('skin', pos, quads[used & ~gloved], uvq[used & ~gloved], uvs, weights, body_n)
-add('glove', pos + body_n * .012, quads[used & gloved], uvq[used & gloved], uvs, weights, body_n)
+
+# The skin picture, packed again: the source spends most of itself on a back and legs nobody sees. The face comes first.
+ATLAS = 1024
+# from u, v (each with its breaks), to x, y in pixels from the top left, turned a quarter or not
+ISLES = [((.641, .79, .995), (.149, .33, .64, .819), (6, 150, 620), (8, 130, 894, 1016), True),
+         ((.010, .256), (.728, .896), (484, 750), (632, 850), False), ((.505, .753), (.728, .896), (754, 1020), (632, 850), False),
+         ((.360, .555), (.011, .198), (4, 240), (632, 856), False), ((.569, .764), (.010, .197), (244, 480), (632, 856), False),
+         ((.236, .525), (.809, .975), (4, 300), (862, 1020), False),
+         ((.011, .078), (.546, .634), (306, 376), (862, 950), False), ((.085, .152), (.546, .634), (380, 450), (862, 950), False),
+         ((.757, .925), (.011, .137), (306, 450), (954, 1020), False)]
+
+
+def repack(uv, centre):
+    """Texture coordinates in the new picture, for corners whose piece is told by `centre`."""
+    out, done = np.zeros_like(uv), np.zeros(len(uv), bool)
+    for us, vs, xs, ys, turned in ISLES:
+        k = (centre[:, 0] > us[0]) & (centre[:, 0] < us[-1]) & (centre[:, 1] > vs[0]) & (centre[:, 1] < vs[-1]) & ~done
+        done |= k
+        if turned:
+            out[k] = np.stack([PchipInterpolator(vs, ys)(uv[k, 1]), PchipInterpolator(us, xs)(uv[k, 0])], 1)
+        else:
+            out[k] = np.stack([np.interp(uv[k, 0], us, xs), np.interp(1 - uv[k, 1], (1 - vs[1], 1 - vs[0]), ys)], 1)
+    assert done.all(), uv[~done]
+    return out / ATLAS * [1, -1] + [0, 1]
+
+
+def repainted(im):
+    """The source picture, laid out the same way."""
+    src, grid = np.asarray(im.convert('RGB'), float), np.mgrid[:ATLAS, :ATLAS] + .5
+    H, W = src.shape[:2]
+    out = np.zeros((ATLAS, ATLAS, 3))
+    blur = nd.gaussian_filter(src, (.5, .5, 0))
+    for us, vs, xs, ys, turned in ISLES:
+        if turned:
+            y0, y1, x0, x1 = xs[0] - 6, xs[-1] + 6, ys[0] - 8, ys[-1] + 8
+        else:
+            y0, y1, x0, x1 = ys[0] - 2, ys[-1] + 2, xs[0] - 2, xs[-1] + 2
+        y0, x0, y1, x1 = max(0, y0), max(0, x0), min(ATLAS, y1), min(ATLAS, x1)
+        y, x = grid[:, y0:y1, x0:x1]
+        if turned:
+            fine = lambda a, b, q: np.interp(q, PchipInterpolator(a, b)(np.linspace(a[0], a[-1], 4000)), np.linspace(a[0], a[-1], 4000))
+            u, v = fine(us, xs, y), fine(vs, ys, x)
+        else:
+            u, v = np.interp(x, xs, us), 1 - np.interp(y, ys, (1 - vs[1], 1 - vs[0]))
+        out[y0:y1, x0:x1] = np.stack([nd.map_coordinates(blur[..., c], [(1 - v) * H - .5, u * W - .5], order=1, mode='nearest') for c in range(3)], 2)
+    return out
+
+
+def skin_uv(faces):
+    corners = uvs[uvq[faces]]
+    return repack(corners.reshape(-1, 2), np.repeat(corners.mean(1), 4, 0))
+
+
+def add_skin(name, p, faces):
+    flat = skin_uv(faces)
+    unique, back = np.unique(np.round(flat, 6), axis=0, return_inverse=True)
+    add(name, p, quads[faces], back.reshape(-1, 4), unique, weights, body_n)
+
+
+add_skin('skin', pos, used & ~gloved)
+add_skin('glove', pos + body_n * .012, used & gloved)
 add('shoes', *(shoes[i] for i in (0, 2, 3, 4, 1)))
 for n, f in (('eyes', 'eyes_low-poly.pack'), ('brows', 'eyebrows_eyebrow001.pack'), ('lashes', 'eyelashes_eyelashes01.pack')):
     p = proxy(f)
     add(n, *(p[i] for i in (0, 2, 3, 4, 1)))
 
-# The outfit is one mesh: a shirt above and trousers below, told apart by where they sit in the texture.
-cp, cw, cq, cuvq, cuv, _ = cloth
-split = cuv[cuvq][..., 1].mean(1) > .6
-cn = np.zeros_like(cp)
-for sel in (split, ~split):
-    n = normals(cp, cq[sel])
-    cn[np.unique(cq[sel])] = n[np.unique(cq[sel])]
-cp = cp.copy()
-shirt_v = np.unique(cq[split])
-cp[shirt_v] += cn[shirt_v] * .03          # a looser fit than the original t-shirt
-sleeve = cw[:, [kept['upperarm01.L'], kept['upperarm02.L'], kept['upperarm01.R'], kept['upperarm02.R']]].sum(1) > .5
-hem = np.intersect1d(shirt_v, np.where(sleeve)[0])
-cp[hem] += cn[hem] * .05
-add('shirt', cp, cq[split], cuvq[split], cuv, cw, cn)
-add('trousers', cp, cq[~split], cuvq[~split], cuv, cw, cn)
+worn = {}
+for n in ('shirt', 'trousers'):
+    m = np.load(WORK / f'{n}-mesh.npz')
+    p, q = m['p'] * 10 + [0, SOLE, 0], m['f']
+    unique, back = np.unique(np.round(m['uv'].reshape(-1, 2), 6), axis=0, return_inverse=True)
+    w = m['w']
+    if n == 'shirt':                  # low on the sleeve the cloth moves exactly as the arm in it does
+        bare = np.where(limb)[0]
+        d, near = cKDTree(pos[bare]).query(p, k=4)
+        like = (weights[bare[near]] / np.maximum(d, 1e-3)[..., None]).sum(1)
+        like /= like.sum(1, keepdims=True)
+        t = np.clip(((np.stack([np.abs(p[:, 0]), p[:, 1] - SOLE], 1) / 10 - [.215, 1.492]) @ [.652, -.758] - .07) / .09, 0, 1)[:, None] * (np.abs(p[:, :1]) > 2.0)
+        w = w + (like - w) * t
+        # Under the arm the pull is shared out evenly, or the side of the shirt lifts like a wing.
+        e = np.concatenate([q[:, [k, (k + 1) % 4]] for k in range(4)])
+        A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (len(p), len(p))).tocsr().astype(bool).astype(float)
+        at = np.stack([np.abs(p[:, 0]), p[:, 1] - SOLE, p[:, 2]], 1) / 10
+        near = np.exp(-(((at - [.205, 1.36, .02]) / [.07, .09, .12]) ** 2).sum(1))[:, None]
+        for _ in range(30):
+            w = w + (A @ w / np.asarray(A.sum(1)).reshape(-1, 1) - w) * near
+    worn[n] = p, w, q
+    add(n, p, q, back.reshape(-1, 4), unique, w)
 
 
 def loops(q):
@@ -191,7 +294,8 @@ def loops(q):
 
 
 # Polo collar: grown from the neck opening, standing up and then folding over.
-neck = max((r for r in loops(cq[split]) if len(r) > 6), key=lambda r: cp[r][:, 1].mean())
+cp, cw, cq = worn['shirt']
+neck = max((r for r in loops(cq) if len(r) > 6), key=lambda r: cp[r][:, 1].mean())
 ring, rw = cp[neck], cw[neck]
 c = ring.mean(0)
 ang = np.arctan2(ring[:, 0] - c[0], ring[:, 2] - c[2])
@@ -204,13 +308,13 @@ r0 = nd.gaussian_filter1d(np.stack([wrap(ring[:, k]) for k in range(3)], 1), 1.5
 w0 = np.stack([wrap(rw[:, k]) for k in range(rw.shape[1])], 1)
 out = np.stack([np.sin(a), 0 * a, np.cos(a)], 1)
 front = np.clip(1 - np.abs(a) / .5, 0, 1)
-rows = [(-.02, 0.0), (.0, .16), (.02, .25), (.07, .27), (.15, .2), (.27, .05), (.4, -.08)]      # out, up (decimetres)
+rows = [(-.02, 0.0), (-.01, .14), (.0, .24), (.04, .27), (.10, .22), (.20, .05), (.31, -.13)]      # out, up (decimetres)
 grid, side = [], []
 for k, (o_, u) in enumerate(rows):
     drop = front[:, None] * np.array([[0, 1, 0]]) * (-.16 if k > 0 else -.1)
     g = r0 + out * (o_ - .06) + np.array([[0, 1, 0]]) * u + drop
     if k >= 4:
-        g = g + front[:, None] * out * .05 + np.array([[0, 1, 0]]) * front[:, None] * -.12 * (k - 3) / 3
+        g = g + front[:, None] * out * .05 + np.array([[0, 1, 0]]) * front[:, None] * -.2 * (k - 3) / 3
     grid.append(g)
 grid = np.array(grid)
 keep = [i for i in range(N - 1)]
@@ -305,7 +409,7 @@ def bump(h, strength):
 
 
 image = lambda n: Image.fromarray(np.uint8(np.clip(n * 127.5 + 127.5, 0, 255)))
-Image.open(tex / 'skin_middleage_caucasian_male.jpg').convert('RGB').resize((1024, 1024), 1).save(OUT / 'golfer-skin.webp', quality=84)
+Image.fromarray(np.uint8(np.clip(repainted(Image.open(tex / 'skin_middleage_caucasian_male.jpg')), 0, 255))).save(OUT / 'golfer-skin.webp', quality=88)
 Image.open(tex / 'outfit_shoes05.jpg').convert('RGB').resize((512, 512), 1).save(OUT / 'golfer-shoes.webp', quality=82)
 Image.open(tex / 'hair_short02.png').convert('RGBA').resize((1024, 1024), 1).save(OUT / 'golfer-hair.webp', quality=82)
 Image.open(tex / 'eyes_brownlight.png').convert('RGBA').resize((256, 256), 1).save(OUT / 'golfer-eyes.webp', quality=85)
@@ -313,31 +417,66 @@ for n, f in (('brows', 'eyebrows_eyebrow001.png'), ('lashes', 'eyelashes_eyelash
     im = Image.open(tex / f).convert('RGBA')
     im.resize((256, 256 * im.height // im.width), 1).save(OUT / f'golfer-{n}.webp', quality=85)
 
+# The cloth: shadows in the folds and stitching in the colour, folds and seams in the normals. The shirt fills the top of the
+# picture and the trousers the rest. `where` is the place on the standing body that each pixel covers.
 S_ = 1024
-denim = np.asarray(Image.open(tex / 'outfit_male_casualsuit04_dye.jpg').convert('L').resize((S_, S_), 1), float) / 255
-seams = denim - nd.gaussian_filter(denim, 9)
-tone = 1 + np.clip(seams, -.25, .15) * .55 + noise(S_, 40, 1) * .012
-# Shirt pattern pieces carry a soft drape; stitching follows their outline.
-piece = np.asarray(Image.open(tex / 'outfit_male_casualsuit04_dye.jpg').convert('L').resize((S_, S_), 1), float)
-col = np.ones((S_, S_, 3)) * np.array([[[250, 250, 250]]]) / 255 * np.clip(tone, .7, 1.12)[..., None]
-top_half = np.arange(S_)[:, None] < S_ * .4
-folds = noise(S_, (40, 17), 2) * .5 + noise(S_, (15, 21), 3) * .22
-col = np.where(top_half[..., None], (1 + folds * .01)[..., None] * np.ones(3) * .97, col)
-im = Image.fromarray(np.uint8(np.clip(col, 0, 1) * 255))
-# Placket and buttons down the front of the shirt, found from the front of the neck opening.
-front_v = neck[int(np.argmax(cp[neck][:, 2] - 4 * np.abs(cp[neck][:, 0])))]
-f = np.argwhere(cq == front_v)[0]
-u, v = cuv[cuvq[f[0], f[1]]]
-x, y = u * S_, (1 - v) * S_
-draw = ImageDraw.Draw(im)
-L, W = 62, 7
-draw.rectangle([x - W, y - 4, x + W, y + L], outline=(196, 196, 196), width=1)
-for k in range(3):
-    draw.ellipse([x - 2, y + 12 + k * 19, x + 2, y + 16 + k * 19], fill=(255, 255, 255), outline=(120, 120, 120))
-im.save(OUT / 'golfer-cloth.webp', quality=86)
-base_n = np.asarray(Image.open(tex / 'outfit_male_casualsuit04_normal.jpg').convert('RGB').resize((S_, S_), 1), float) / 127.5 - 1
-fold_n = bump(folds * 9, .75)
-image(np.where(top_half[..., None], fold_n, base_n * [1.1, 1.1, 1])).save(OUT / 'golfer-cloth-normal.webp', quality=88)
+maps = {n: np.load(WORK / f'{n}-maps.npz') for n in ('shirt', 'trousers')}
+colour, height, bent, covered = np.ones((S_, S_)), np.zeros((S_, S_)), np.zeros((S_, S_, 3)) + [0, 0, 1.0], np.zeros((S_, S_), bool)
+soft = lambda d, w: np.clip(1 - np.abs(d) / w, 0, 1)
+for n, m in maps.items():
+    on, at, nrm, ao = m['on'], m['where'].astype(float), m['normal'].astype(float), np.clip(m['shade'].astype(float), 0, 1)
+    x, y, z = np.abs(at[..., 0]), at[..., 1], at[..., 2]
+    # Where cloth folds right over itself, no one direction is true: those spots are filled in from round about.
+    bad = (nrm[..., 2] < .5) | ((y < 1.082) if n == 'shirt' else (y > 1.02))
+    good = nd.gaussian_filter((on & ~bad).astype(float), 5) + 1e-4
+    fill = np.stack([nd.gaussian_filter(nrm[..., c] * (on & ~bad), 5) / good for c in range(3)], 2)
+    fill[..., 2] += 1e-3
+    even = nd.gaussian_filter(ao * (on & ~bad), 5) / good
+    nrm = np.where(bad[..., None], fill, nrm)
+    if n == 'shirt':                    # what hangs between the pectorals reads as a row of buttons
+        k = np.exp(-(x / .022) ** 2) * (z > 0) * (y < 1.40) * .75
+        nrm = nrm * (1 - k)[..., None] + np.array([0, 0, 1]) * k[..., None]
+        ao += (1 - ao) * k
+    nrm[..., :2] *= 1.25
+    ao = np.where(bad, np.maximum(even, .75 * (good > .02)), nd.gaussian_filter(ao, .7))
+    inside = nd.distance_transform_edt(on)
+    seam = soft(inside - 1.5, 2) * on                                 # two pieces meet at the edge of each island
+    stitch, tone = np.zeros((S_, S_)), np.ones((S_, S_))
+    if n == 'shirt':
+        hem = (x - .215) * .65 + (1.492 - y) * .76
+        front = (z > .05) & (y > 1.375) & (y < 1.53)
+        height += front * on * (.9 * (x < .0155) - .5 * soft(x - .0155, .0012))
+        tone -= front * (.16 * soft(x - .0125, .0011) + .13 * soft(x - .016, .0016)) + .10 * (z > .05) * (x < .0165) * soft(y - 1.377, .0014)
+        for b in (1.405, 1.445, 1.485):
+            r = np.hypot(at[..., 0], y - b)
+            height += (z > .05) * 1.4 * (r < .0052)
+            tone += (z > .05) * (.05 * (r < .0046) - .30 * soft(r - .0056, .0011) - .4 * soft(r - .0011, .0007))
+        stitch = (x > .26) * soft(hem - (hem[on & (x > .26)].max() - .024), .0012)
+    else:
+        a, b = np.array([.092, 1.018]), np.array([.158, .905])
+        d = (b - a) / np.linalg.norm(b - a)
+        along = (x - a[0]) * d[0] + (y - a[1]) * d[1]
+        off = (x - a[0]) * d[1] - (y - a[1]) * d[0]
+        slash = (z > .02) * (along > 0) * (along < .131)
+        welt = (z < 0) * (x > .045) * (x < .125) * soft(y - .945, .0022)
+        fly = (z > .05) * (at[..., 0] > 0) * (y > .90) * soft(x - .034 * np.sqrt(np.clip((y - .90) / .05, 0, 1)), .0013)
+        press = soft(x - .145, .003) * (z > .03) * (y < .85) * (y > .12)
+        low = y[on].min()
+        stitch = np.maximum.reduce([slash * soft(off - .006, .0012), fly, soft(y - low - .030, .0012), welt * 0])
+        tone -= .42 * slash * soft(off, .0016) + .45 * welt
+        height += .7 * slash * np.clip(off / .003, 0, 1) * (off < .02) * (1 - np.clip(off / .02, 0, 1)) + .35 * press
+    height -= on * (1.1 * seam + .5 * stitch)
+    tone -= .16 * seam + .12 * stitch
+    keep_ = nd.binary_dilation(on, iterations=8)
+    colour = np.where(keep_, (.42 + .58 * ao) * np.clip(tone, .4, 1.1), colour)
+    bent = np.where(keep_[..., None], nrm, bent)
+    covered |= keep_
+colour = nd.gaussian_filter(colour, .5)
+relief = bump(height, .55)
+bent = bent / np.linalg.norm(bent, axis=2, keepdims=True)
+bent = np.stack([bent[..., 0] + relief[..., 0], bent[..., 1] + relief[..., 1], bent[..., 2] * relief[..., 2]], 2)
+image(bent / np.linalg.norm(bent, axis=2, keepdims=True)).save(OUT / 'golfer-cloth-normal.webp', quality=90)
+Image.fromarray(np.uint8(np.clip(colour * .97, 0, 1) * 255)).convert('RGB').save(OUT / 'golfer-cloth.webp', quality=88)
 # Pique knit for close range, tiled finely over all cloth.
 k = 128
 yy, xx = np.mgrid[:k, :k] / k * 2 * np.pi * 8

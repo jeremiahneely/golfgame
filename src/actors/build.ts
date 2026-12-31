@@ -37,34 +37,9 @@ function face(p: Vector3, l: Look): void {
 /** Under a hat that sits close, the top of the head draws in, so that it cannot come through. */
 function under(p: Vector3): void { const k = 0.2 * step(1.758, 1.785, p.y); p.x *= 1 - k; p.z += (0.05 - p.z) * k; }
 
-const BARE = new WeakMap<BufferGeometry, BufferGeometry>();
-/**
- * The shirt runs down to the wrists, and below a short sleeve it stands for the arm. Cloth stands off the arm and has a cuff,
- * so for bare arms that part is drawn in to the skin and evened out.
- */
-function bared(g: BufferGeometry): BufferGeometry {
-  const was = BARE.get(g); if (was) return was;
-  const from = g.attributes.position, pos = new Float32Array(from.array), nor = new Float32Array(from.count * 3), p = new Vector3(), n = new Vector3(), index = g.index!.array, at = (i: number, to = new Vector3()) => to.fromArray(pos, i * 3);
-  const past = (i: number): number => (Math.abs(from.getX(i)) - 0.215) * 0.65 + (1.492 - from.getY(i)) * 0.76, places = new Map<string, number>(), arm: number[] = [];
-  const spot = Array.from({ length: from.count }, (_, i) => { const k = at(i, p).multiplyScalar(5000).round().toArray().join(); if (!places.has(k)) { places.set(k, i); if (Math.abs(from.getX(i)) > 0.26 && past(i) > 0.162) arm.push(i); } return places.get(k)!; });
-  const line = (i: number, off: Vector3): number => {
-    at(i, p); const side = Math.sign(p.x), one = (a: readonly number[], d: readonly number[], to: Vector3) => { to.set(p.x - a[0] * side, p.y - a[1], p.z - a[2]); const on = to.x * d[0] * side + to.y * d[1] + to.z * d[2]; to.x -= d[0] * side * on; to.y -= d[1] * on; to.z -= d[2] * on; return on; };
-    const low = one(ELBOW, FORE, off), k = step(-0.05, 0.05, low), l = off.clone(), up = one(SHOULDER, UPPER, off); off.lerp(l, k); return up;
-  };
-  const off = new Vector3(); for (const i of arm) { line(i, off); const r = off.length(), k = step(0.166, 0.186, past(i)), end = step(0.44, 0.47, past(i)); at(i, p).addScaledVector(off, -k * (0.0085 - 0.0035 * end) / r).toArray(pos, i * 3); }
-  const beside = new Map<number, Set<number>>(); for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const a = spot[index[i + k]], b = spot[index[i + ((k + 1) % 3)]]; if (a !== b) for (const [u, v] of [[a, b], [b, a]]) { if (!beside.has(u)) beside.set(u, new Set()); beside.get(u)!.add(v); } }
-  // Two steps in and one out evens the arm without thinning it.
-  for (let turn = 0; turn < 24; turn++) { const next = arm.map((i) => { const by = beside.get(i)!, mean = new Vector3(); for (const j of by) mean.add(at(j, p)); return at(i).lerp(mean.divideScalar(by.size), (turn % 2 ? -0.42 : 0.44) * step(0.172, 0.19, past(i)) * (by.size > 4 ? 1 : 0)); }); arm.forEach((i, k) => next[k].toArray(pos, i * 3)); }
-  const facing = new Map<number, Vector3>(arm.map((i) => [i, new Vector3()])), u = new Vector3(), v = new Vector3();
-  for (let i = 0; i < index.length; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => spot[index[i + k]]); if (!facing.has(a) && !facing.has(b) && !facing.has(c)) continue; at(a, p); n.crossVectors(at(b, u).sub(p), at(c, v).sub(p)); for (const j of [a, b, c]) facing.get(j)?.add(n); }
-  spot.forEach((j, i) => { for (let c = 0; c < 3; c++) pos[i * 3 + c] = pos[j * 3 + c]; n.fromBufferAttribute(g.attributes.normal, i); const f = facing.get(j); if (f) n.lerp(f.normalize(), step(0.166, 0.176, past(j))).normalize(); n.toArray(nor, i * 3); });
-  const out = new (g.constructor as new () => BufferGeometry)(); for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a); out.setAttribute('position', new BufferAttribute(pos, 3)); out.setAttribute('normal', new BufferAttribute(nor, 3)); out.setIndex(g.index); out.morphAttributes = g.morphAttributes; out.morphTargetsRelative = g.morphTargetsRelative; BARE.set(g, out); return out;
-}
-
 /** The same mesh on this golfer. Only places and directions are its own; everything else is shared with the rest. */
 export function fitted(g: BufferGeometry, name: string, l: Look): BufferGeometry {
   const head = name === 'skin' || name === 'lashes' || name === 'brows'; if (!['shirt', 'trousers', 'collar', 'skin'].includes(name)) return g;
-  if (name === 'shirt' && l.sleeve === null) g = bared(g);
   const move = (p: Vector3) => { if (name !== 'skin' || p.y < 1.62) figure(p, l); if (head) { face(p, l); if (['bucket', 'straw', 'backward'].includes(l.hat)) under(p); } };
   const at = g.attributes.position, nor = g.attributes.normal, pos = new Float32Array(at.count * 3), dir = new Float32Array(at.count * 3), p = new Vector3(), n = new Vector3(), s = new Vector3(), t = new Vector3(), q = new Vector3(), e = 0.002;
   for (let i = 0; i < at.count; i++) {
@@ -73,15 +48,8 @@ export function fitted(g: BufferGeometry, name: string, l: Look): BufferGeometry
     const u = q.fromBufferAttribute(at, i).addScaledVector(s, e).clone(), v = q.fromBufferAttribute(at, i).addScaledVector(t, e).clone(); p.fromBufferAttribute(at, i); move(p); move(u); move(v);
     u.sub(p); v.sub(p); n.crossVectors(u, v).normalize(); p.toArray(pos, i * 3); n.toArray(dir, i * 3);
   }
-  const out = new (g.constructor as new () => BufferGeometry)(); for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a); out.setAttribute('position', new BufferAttribute(pos, 3)); out.setAttribute('normal', new BufferAttribute(dir, 3)); out.setIndex(name === 'skin' ? shown(g) : g.index);
+  const out = new (g.constructor as new () => BufferGeometry)(); for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a); out.setAttribute('position', new BufferAttribute(pos, 3)); out.setAttribute('normal', new BufferAttribute(dir, 3)); out.setIndex(g.index);
   out.morphAttributes = g.morphAttributes; out.morphTargetsRelative = g.morphTargetsRelative; return out;
-}
-const SHOWN = new WeakMap<BufferGeometry, BufferAttribute>();
-/** The skin without the arms inside the sleeves, which come through the cloth of somebody broad. */
-function shown(g: BufferGeometry): BufferAttribute {
-  let made = SHOWN.get(g); if (made) return made; const p = g.attributes.position, from = g.index!.array, index: number[] = [], inside = (i: number) => { const x = Math.abs(p.getX(i)); return x > 0.13 && x < 0.47 && p.getY(i) > 1.18 && p.getY(i) < 1.56; };
-  for (let i = 0; i < from.length; i += 3) if (![0, 1, 2].every((k) => inside(from[i + k]))) index.push(from[i], from[i + 1], from[i + 2]);
-  SHOWN.set(g, made = new BufferAttribute(new Uint16Array(index), 1)); return made;
 }
 /** The same mesh turned to face backward on the head, and tipped back off the forehead. */
 export function reversed(g: BufferGeometry): BufferGeometry {

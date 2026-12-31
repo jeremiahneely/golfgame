@@ -110,7 +110,7 @@ const M = new Matrix4(), P = new Vector3(), Q = new Quaternion(), S = new Vector
 /** A row of colours for each look. The fourth numbers hold everything else that tells them apart.
  * Hats and shirts that only a golfer seen up close has become the nearest thing the crowd can wear. */
 export function palette(cast: readonly Look[]): DataTexture {
-  const d = new Float32Array(cast.length * 8 * 4), hats = ['cap', 'bucket', 'straw', 'none'], plainer: Record<number, number> = { 5: 4, 7: 3 };
+  const d = new Float32Array(cast.length * 8 * 4), hats = ['cap', 'bucket', 'straw', 'none'], plainer: Record<number, number> = { 5: 4, 7: 3, 11: 2 };
   cast.forEach((l, y) => {
     const put = (x: number, c: Color, a: number) => d.set([c.r, c.g, c.b, a], (y * 8 + x) * 4), hair = new Color(l.hair).multiplyScalar(0.4);
     put(0, flesh(l).multiplyScalar(0.85), l.beard); put(1, new Color(l.shirt), l.pattern > 4 ? plainer[l.pattern] ?? 0 : l.pattern); put(2, new Color(l.trim), l.belly); put(3, new Color(l.trousers), l.woman ? 1 : 0);
@@ -135,10 +135,11 @@ export function clothes(shared: Record<string, { value: unknown }>, pose = POSE,
       .replace('#include <map_fragment>', /* glsl */`{
         vec3 p = vRest, dye = vDye; int part = int(vPart + 0.5); float arm = abs(p.x);
         if (part == ${PART.shirt}) {
-          float hem = dot(vec2(arm, -p.y) - vec2(0.215, -1.492), vec2(0.65, 0.76)), sleeve = smoothstep(0.231, 0.257, arm), cut = vHow.x;
+          float sleeve = smoothstep(0.231, 0.257, arm), cut = vHow.x;
           float k = cut < 0.5 ? 0.0 : cut < 1.5 ? hoops(p.y * 9.0, 0.2) : cut < 2.5 ? hoops(p.y * 60.0, 0.17) : cut < 3.5 ? smoothstep(1.39, 1.41, p.y - 0.13 * arm) : smoothstep(0.52, 0.46, abs(fract(p.x * 9.0) - 0.5) + abs(fract(p.y * 6.0) - 0.5)) * (1.0 - sleeve) * step(0.0, p.z) * 0.85;
-          dye = mix(mix(dye, vTrim, k), vArm, smoothstep(0.155, 0.17, hem) * sleeve) * 0.93;
+          dye = mix(dye, vTrim, k) * 0.93;
         } else if (part == ${PART.trousers}) { if (vHow.w > 0.5) dye = mix(dye, dye * 1.6 + 0.05, 0.4 * (hoops(p.y * 14.0, 0.2) + hoops(p.x * 14.0, 0.2))); dye = mix(dye, vec3(0.05, 0.03, 0.02), smoothstep(0.024, 0.014, abs(p.y - 1.049))); }
+        else if (part == ${PART.skin} && arm > 0.2 && arm < 0.515) dye = vArm * 0.93;
         else if (part == ${PART.skin} && p.z > 0.09 && p.y > 1.6) {
           float eye = smoothstep(0.012, 0.005, abs(p.y - 1.738)) * smoothstep(0.05, 0.04, arm) * smoothstep(0.012, 0.018, arm), brow = smoothstep(0.007, 0.003, abs(p.y - 1.755)) * smoothstep(0.05, 0.04, arm) * smoothstep(0.012, 0.018, arm), glass = smoothstep(0.018, 0.013, abs(p.y - 1.738)) * smoothstep(0.066, 0.058, arm);
           dye = mix(dye, vec3(0.04), vHow.z > 0.5 ? glass : eye * 0.6); if (vHow.z < 0.5) dye = mix(dye, vTrim, brow * 0.7);

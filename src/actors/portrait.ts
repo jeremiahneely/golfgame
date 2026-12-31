@@ -2,6 +2,7 @@ import { BufferAttribute, Color, DoubleSide, MathUtils, MeshPhysicalMaterial, Me
 import type { Body, GolferAssets } from './body';
 import type { Look } from '../people/look';
 import { smooth } from './smooth';
+import { BUILD } from './wardrobe';
 import { port } from '../render/port';
 import { hairColour } from './hair';
 
@@ -127,18 +128,18 @@ export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
     specularIntensity: .5, sheen: .11, sheenRoughness: .6, sheenColor: new Color(.9, .35, .22),
   });
   // Warm wrap at the light terminator. Keep the actor shadow over the face.
-  const marks: FaceMarks = { uBeard: { value: 0 }, uStubble: { value: new Color() }, uUnder: { value: 0 }, uWoman: { value: 0 }, uShape: { value: 0 }, uShaven: { value: 0 }, uAge: { value: 0 } };
+  const marks: FaceMarks = { uBeard: { value: 0 }, uStubble: { value: new Color() }, uUnder: { value: 0 }, uWoman: { value: 0 }, uShape: { value: 0 }, uShaven: { value: 0 }, uAge: { value: 0 }, uSleeve: { value: 0 }, uArm: { value: new Color() }, uBuild: { value: new Vector2() } };
   if (look) skin.customProgramCacheKey = () => 'skin-other';
   skin.onBeforeCompile = (s) => {
     if (look) {
       Object.assign(s.uniforms, marks);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rest; varying vec3 vFace; uniform float uUnder, uShape;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvFace = rest;
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec3 rest; varying vec3 vFace; uniform float uUnder, uShape; uniform vec2 uBuild;\n${BUILD}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvFace = rest; if (position.y < 1.6) transformed = shaped(transformed, uBuild);
 { // A narrower jaw, a smaller chin and nose, and fuller lips.
   vec3 f = position * 1000.0; float a = abs(f.x), on = uShape * smoothstep(60.0, 95.0, f.z), low = smoothstep(1702.0, 1648.0, f.y) * smoothstep(1604.0, 1622.0, f.y);
   transformed.x *= 1.0 - on * low * 0.23; transformed.x *= 1.0 - uShape * 0.1 * smoothstep(1520.0, 1560.0, f.y) * smoothstep(1650.0, 1615.0, f.y); transformed.y += on * 0.009 * smoothstep(1660.0, 1630.0, f.y) * smoothstep(1600.0, 1622.0, f.y) * smoothstep(55.0, 20.0, a);
   float nose = exp(-pow((f.y - 1702.0) / 15.0, 2.0) - pow(a / 15.0, 2.0)) * smoothstep(135.0, 160.0, f.z); transformed.z -= on * nose * 0.008; transformed.x *= 1.0 - on * nose * 0.26;
   float lips = exp(-pow((f.y - 1669.0) / 7.0, 2.0) - pow(a / 17.0, 2.0)); transformed.z += on * lips * 0.0024; }\n{ float under = smoothstep(1.758, 1.785, position.y); transformed.xz = mix(transformed.xz, vec2(0.0, 0.05), uUnder * under); }`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uBeard, uWoman, uShaven, uAge; uniform vec3 uStubble;').replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float uBeard, uWoman, uShaven, uAge; uniform float uSleeve; uniform vec3 uStubble, uArm;').replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
         {
           // Millimetres. Jaw, chin and upper lip, clear of the mouth.
           vec3 f = vFace * 1000.0; float a = abs(f.x), top = 1664.0 + 0.62 * max(0.0, a - 22.0);
@@ -147,6 +148,9 @@ export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
           float mouth = smoothstep(27.0, 20.0, a) * smoothstep(1660.0, 1664.0, f.y) * smoothstep(1680.0, 1675.0, f.y);
           float grain = 0.72 + 0.28 * fract(sin(dot(floor(f.xyz.xy * 3.0), vec2(12.9898, 78.233))) * 43758.5453);
           diffuseColor.rgb = mix(diffuseColor.rgb, uStubble, clamp(max(jaw, lip) * (1.0 - mouth), 0.0, 1.0) * uBeard * grain);
+          // The arm of somebody in long sleeves, down to the cuff.
+          float wrist = dot(vec3(abs(vFace.x), vFace.yz) - vec3(0.527, 1.157, 0.218), vec3(-0.505, 0.483, -0.716)), covered = uSleeve * smoothstep(0.2, 0.21, abs(vFace.x)) * smoothstep(0.012, 0.0135, wrist);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uArm * (0.93 - 0.2 * smoothstep(0.003, 0.0, abs(wrist - 0.028))), covered);
           // Clear skin where the picture has a shadow of a beard, and a little colour on the lips and cheeks.
           vec3 clear = diffuse * vec3(0.6, 0.32, 0.215);
           diffuseColor.rgb = mix(diffuseColor.rgb, clear, uShaven * max(jaw, lip) * (1.0 - mouth) * 0.85);
@@ -189,7 +193,7 @@ reflectedLight.indirectDiffuse *= vec3(1.12, .98, 1.02);`);
   };
   if (look) makeUp(made, look); return made;
 }
-type FaceMarks = Record<'uBeard' | 'uUnder' | 'uWoman' | 'uShape' | 'uShaven' | 'uAge', IUniform<number>> & { uStubble: IUniform<Color> };
+type FaceMarks = Record<'uBeard' | 'uUnder' | 'uWoman' | 'uShape' | 'uShaven' | 'uAge', IUniform<number>> & { uStubble: IUniform<Color>; uArm: IUniform<Color>; uSleeve: IUniform<number>; uBuild: IUniform<Vector2> };
 /** Gives the face and hair that `portraitMaterials` made for a look the colours of this one. */
 export function makeUp(m: Record<string, MeshStandardMaterial>, l: Look): void {
   const marks = m.skin.userData.marks as FaceMarks, true_ = hairColour(l), dark = !!l.face;
@@ -197,6 +201,7 @@ export function makeUp(m: Record<string, MeshStandardMaterial>, l: Look): void {
   // The picture of the hair is very dark, so its tint is worked out from what the hair should look like.
   m.hair.color.set(true_.r / .062, true_.g / .044, true_.b / .033);
   marks.uBeard.value = l.beard; marks.uStubble.value.copy(dark ? true_ : new Color(l.hair).multiplyScalar(.55)); marks.uUnder.value = l.face || l.hat === 'cap' ? 0 : .2; marks.uWoman.value = l.woman ? 1 : 0; marks.uShape.value = l.woman && !l.face ? 1 : 0; marks.uShaven.value = l.woman ? 1 : l.shaven ?? 0; marks.uAge.value = l.age ?? 0;
+  marks.uSleeve.value = l.sleeve === null ? 0 : 1; marks.uArm.value.set(l.sleeve ?? 0); marks.uBuild.value.set(l.face ? 0 : l.belly, l.face || !l.woman ? 0 : 1);
   m.brows.color.copy(dark ? true_.clone().multiplyScalar(1.15) : new Color(l.hair).multiplyScalar(.7)); m.brows.opacity = l.woman ? .62 : 1; m.lashes.color.set(l.woman ? 0x1c1410 : 0x594232); m.lashes.opacity = l.woman ? .95 : .46;
   if (m.eyes instanceof Eyes) m.eyes.iris.value.set(l.iris ?? 0);
 }

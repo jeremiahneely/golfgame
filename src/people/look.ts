@@ -24,7 +24,7 @@ export interface Look {
   skin: number; hair: number; beard: number;
   hat: Hat; hatColour: number; glasses: boolean;
   shirt: number; trim: number;
-  /** 0 plain, 1 wide hoops, 2 fine stripes, 3 a contrast yoke, 4 argyle, 5 a loud print, 6 cable knit, 7 cut on the slant, 8 a hooded top, 9 braces over a plain shirt, 10 a windowpane check. */
+  /** 0 plain, 1 wide hoops, 2 fine stripes, 3 a contrast yoke, 4 argyle, 5 a loud print, 6 cable knit, 7 cut on the slant, 8 a hooded top, 9 braces over a plain shirt, 10 a windowpane check, 11 club stripes edged in the accent, collar and all. */
   pattern: number;
   /** Forearms: bare, or in sleeves of this colour. */
   sleeve: number | null;

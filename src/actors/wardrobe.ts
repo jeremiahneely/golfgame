@@ -23,11 +23,11 @@ vec3 shaped(vec3 p, vec2 b) {
 }`;
 
 const SHIRT = /* glsl */`
-  float arm = abs(p.x), hem = dot(vec2(arm, -p.y) - vec2(0.215, -1.492), vec2(0.65, 0.76)), sleeve = smoothstep(0.231, 0.257, arm);
+  float arm = abs(p.x), hem = dot(vec2(arm, -p.y) - vec2(0.215, -1.492), vec2(0.65, 0.76)), sleeve = smoothstep(0.231, 0.257, arm), lay = stripeAlong(vCloth, hem);
   vec3 dye = uDye;
   if (uCut < 0.5) {}
-  else if (uCut < 1.5) dye = mix(dye, uTrim, hoop(p.y * 9.0, 0.2));
-  else if (uCut < 2.5) dye = mix(dye, uTrim, hoop(p.y * 60.0, 0.17));
+  else if (uCut < 1.5) dye = mix(dye, uTrim, hoop(lay * 9.0, 0.2));
+  else if (uCut < 2.5) dye = mix(dye, uTrim, hoop(lay * 60.0, 0.17));
   else if (uCut < 3.5) dye = mix(dye, uTrim, smoothstep(1.4, 1.404, p.y - 0.13 * arm));
   else if (uCut < 4.5) { vec2 q = vec2(p.x, p.y) * vec2(9.0, 6.0); float d = abs(fract(q.x) - 0.5) + abs(fract(q.y) - 0.5); dye = mix(dye, uTrim, smoothstep(0.5, 0.48, d) * (1.0 - sleeve) * step(0.0, p.z) * 0.85); }
   else if (uCut < 5.5) dye = blooms(vec2(p.x + 0.7 * p.z * sign(p.x), p.y), dye, uTrim, uAccent);
@@ -39,19 +39,18 @@ const SHIRT = /* glsl */`
     dye = mix(dye, uTrim, front * stripe(arm - 0.026 - 0.05 * (1.52 - p.y), 0.0028) * step(1.36 + 0.02 * step(0.0, p.x), p.y) * step(p.y, 1.53));
   }
   else if (uCut < 9.5) { float strap = stripe(arm - 0.082 - 0.05 * smoothstep(1.3, 1.5, p.y), 0.0145) * (1.0 - sleeve), edge = stripe(arm - 0.082 - 0.05 * smoothstep(1.3, 1.5, p.y), 0.0115); dye = mix(dye, uAccent * (0.72 + 0.28 * edge), strap); dye = mix(dye, vec3(0.55, 0.42, 0.16), strap * stripe(p.y - 1.088, 0.01)); }
+  else if (uCut > 10.5) dye = club(lay * 71.0, dye);
   else { float x = hoop(p.x * 19.0, 0.035) + hoop(p.y * 19.0, 0.035), y = hoop(p.x * 19.0 + 0.5, 0.03) + hoop(p.y * 19.0 + 0.5, 0.03); dye = mix(mix(dye, uTrim, min(1.0, x)), uAccent, min(1.0, y) * 0.8); }
   // The game's mark, and the fine rib of a good polo.
   dye *= 1.0 + 0.16 * uCrest * pow(0.5 + 0.5 * cos(p.y * 418.88), 2.0) * (1.0 - smoothstep(0.002, 0.009, fwidth(p.y)));
-  dye = mix(dye, uTrim, uCrest * monogram((p.xy - vec2(0.094, 1.438)) * 0.8) * step(0.103, p.z));
+  dye = mix(dye, uCut > 10.5 ? vec3(0.83, 0.64, 0.05) : uTrim, uCrest * monogram((p.xy - vec2(0.094, 1.438)) * (uCut > 10.5 ? 0.64 : 0.8)) * step(0.103, p.z));
   // A knitted top has no buttons.
-  if (uCut > 5.5 && uCut < 6.5 || uCut > 7.5 && uCut < 8.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86) * shirtShade(p, creases.w), smoothstep(0.036, 0.024, arm) * step(1.36, p.y) * step(0.0, p.z));
-  float cuff = smoothstep(0.162, 0.166, hem) * sleeve;
-  // A long sleeve has its edge at the wrist.
-  dye = mix(dye, uTrim, sleeve * stripe(hem - 0.158, 0.004) * uHem);
-  dye = mix(dye, uArm, cuff);
-  // Bare skin has no folds.
-  clothed = 1.0 - cuff * uBare;
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), cuff * uBare); diffuseColor.rgb *= dye;`;
+  if (uCut > 5.5 && uCut < 6.5 || uCut > 7.5 && uCut < 8.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), smoothstep(0.036, 0.024, arm) * step(1.36, p.y) * step(0.0, p.z));
+  // Buttons of mother-of-pearl.
+  else dye = mix(dye, vec3(0.78, 0.77, 0.72), smoothstep(0.0058, 0.0050, min(length(p.xy - vec2(0.0, 1.405)), min(length(p.xy - vec2(0.0, 1.445)), length(p.xy - vec2(0.0, 1.485))))) * step(0.05, p.z));
+  // A long sleeve has its edge at the wrist, on the arm that portrait.ts paints.
+  dye = mix(dye, uTrim, sleeve * stripe(hem - 0.1685, 0.0045) * uHem);
+  diffuseColor.rgb *= dye;`;
 const TROUSERS = /* glsl */`
   if (uPlaid > 0.5) {
     vec2 q = vec2(atan(p.z - 0.02, abs(p.x) - 0.1) * 0.09, p.y) * 14.0;
@@ -83,15 +82,23 @@ vec3 blooms(vec2 p, vec3 ground, vec3 petal, vec3 leaf) {
   return c;
 }
 `;
+/** Stripes that run with the cloth: over the shoulders by the shirt's own pattern pieces, back and front, and round the sleeves. In metres. */
+const STRIPES = /* glsl */`
+float stripeAlong(vec2 cloth, float hem) { return cloth.x > 0.715 ? hem : cloth.x > 0.36 ? 1.8 * cloth.y - 0.1166 : 1.7 * cloth.y - 0.0464; }
+/** A light band with a paler thread along each edge. */
+vec3 club(float x, vec3 ground) { return mix(mix(ground, uAccent, hoop(x, 0.165)), uTrim, hoop(x, 0.115)); }
+`;
+/** A collar cut from the same striped cloth as its shirt. The others are plain. */
+const COLLAR = 'if (uCut > 10.5) diffuseColor.rgb = club(vCloth.y * 11.0 + 0.3, uDye);';
 const linear = (hex: number): Color => new Color(hex);
 /** Whether a golfer has a figure and face of their own, made in build.ts. */
 export const own = (l: Look): boolean => !!l.face;
 export const OTHERS = {
-  head: 'uniform vec3 uDye, uTrim, uArm, uAccent; uniform float uCut, uBare, uPlaid, uCrest, uHem, uBelt, uMesh; float clothed = 1.0;\n/** Bands that repeat every 1 and are `half_` wide either side of the middle, fading to their average far away. */\nfloat hoop(float x, float half_) { float w = fwidth(x), d = abs(fract(x) - 0.5); return mix(1.0 - smoothstep(half_ - 0.6 * w, half_ + 0.6 * w, d), half_ * 2.0, smoothstep(0.35, 0.9, w)); }\n' + BLOOMS,
-  panels: { shirt: SHIRT, trousers: TROUSERS, cap: CAP, plain: '' } as Record<'shirt' | 'trousers' | 'cap' | 'plain', string>,
+  head: 'uniform vec3 uDye, uTrim, uAccent; uniform float uCut, uPlaid, uCrest, uHem, uBelt, uMesh;\n/** Bands that repeat every 1 and are `half_` wide either side of the middle, fading to their average far away. */\nfloat hoop(float x, float half_) { float w = fwidth(x), d = abs(fract(x) - 0.5); return mix(1.0 - smoothstep(half_ - 0.6 * w, half_ + 0.6 * w, d), half_ * 2.0, smoothstep(0.35, 0.9, w)); }\n' + BLOOMS + STRIPES,
+  panels: { shirt: SHIRT, trousers: TROUSERS, cap: CAP, plain: COLLAR } as Record<'shirt' | 'trousers' | 'cap' | 'plain', string>,
   uniforms: (l: Look): Record<string, IUniform> => ({
-    uDye: { value: linear(l.shirt) }, uTrim: { value: linear(l.trim) }, uArm: { value: bareArm(l) }, uBare: { value: l.sleeve === null ? 1 : 0 }, uCut: { value: l.pattern }, uPlaid: { value: l.plaid ? 1 : 0 },
-    uAccent: { value: linear(l.accent ?? l.trim) }, uCrest: { value: l.crest ? 1 : 0 }, uHem: { value: l.sleeve !== null && l.sleeve === l.shirt ? 0 : 1 }, uBelt: { value: l.pattern === 9 ? 0 : 1 }, uMesh: { value: l.hat === 'trucker' ? 1 : l.hat === 'backward' ? -1 : 0 },
+    uDye: { value: linear(l.shirt) }, uTrim: { value: linear(l.trim) }, uCut: { value: l.pattern }, uPlaid: { value: l.plaid ? 1 : 0 },
+    uAccent: { value: linear(l.accent ?? l.trim) }, uCrest: { value: l.crest ? 1 : 0 }, uHem: { value: l.pattern === 11 || l.sleeve !== null && l.sleeve === l.shirt ? 0 : 1 }, uBelt: { value: l.pattern === 9 ? 0 : 1 }, uMesh: { value: l.hat === 'trucker' ? 1 : l.hat === 'backward' ? -1 : 0 },
     // A golfer whose shape has already been changed point by point needs no more of it here.
     uBuild: { value: own(l) ? new Vector2() : new Vector2(l.belly, l.woman ? 1 : 0) },
   }),
