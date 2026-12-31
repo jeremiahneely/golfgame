@@ -32,33 +32,17 @@ export function shapePortrait(g: BufferGeometry, name: string) {
     g.setAttribute('normal', normals);
     return;
   }
-  if (name !== 'skin' && name !== 'lashes' && name !== 'brows') return;
+  if (name !== 'skin' && name !== 'lashes') return;
   const p = g.attributes.position, lid = new BufferAttribute(new Float32Array(p.count * 3), 3);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) * 1000, a = Math.abs(x), y = p.getY(i) * 1000, z = p.getZ(i) * 1000;
     if (y < 1615 || z < 50) continue;
-    // Slightly higher cheekbones, stronger jaw, less protruding lips. Let each
-    // change die out before the corresponding seam at the neck, ear or cap.
-    const oval = (cx: number, cy: number, w: number, h: number) => Math.exp(-(((a - cx) / w) ** 2) - ((y - cy) / h) ** 2);
-    if (name === 'skin') {
-      const front = smoothstep(z, 70, 125) * smoothstep(y, 1615, 1629);
-      const jaw = 4 * oval(50, 1652, 28, 26) + 1.8 * oval(32, 1630, 22, 21);
-      const cheek = 1.6 * oval(46, 1711, 17, 12) - 2.4 * oval(47, 1686, 14, 18);
-      p.setXYZ(i, (x + front * Math.sign(x) * (jaw + cheek)) / 1000,
-        (y + front * (2.2 + .03 * x) * oval(24, 1665, 11, 8)) / 1000,
-        (z + front * (cheek + 3.4 * oval(0, 1639, 21, 16) - 3.6 * oval(0, 1671, 19, 10))) / 1000);
-    }
-    if (name === 'brows') {
-      p.setY(i, (y - 1.5 * oval(16, 1748, 14, 9) + .65 * oval(42, 1751, 12, 8)) / 1000);
-      continue;
-    }
     if (a < 16 || a > 49 || y < 1725 || y > 1750 || z < 137) continue;
     const top = name === 'lashes' ? g.attributes.uv.getY(i) > .4 : y > 1737.45;
     const gap = Math.max(0, 1 - ((a - 32.8) / 14.2) ** 2);
     const weight = name === 'lashes' ? 1 : smoothstep(z, 137, 144) * (1 - smoothstep(Math.abs(y - (top ? 1741 : 1735)), 3, 8));
     lid.setXYZ(i, 0, gap * weight * (top ? -.0066 : .0025), gap * weight * .00065);
   }
-  if (name === 'brows') return;
   g.morphTargetsRelative = true;
   g.morphAttributes.position = [lid];
 }

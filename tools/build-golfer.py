@@ -122,6 +122,56 @@ def slimmed(p, k):
     return m * 10 + [0, SOLE, 0]
 
 
+# --------------------------------------------------------------------- faces
+def step(x, lo, hi):
+    t = np.clip((x - lo) / (hi - lo), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def sculpted(p, brows=False):
+    """The face that golfers share: MakeHuman's own with higher cheekbones, a stronger jaw and quieter lips. Millimetres."""
+    x, y, z = ((p - [0, SOLE, 0]) * 100).T
+    a, face = np.abs(x), ((p[:, 1] - SOLE) * 100 >= 1615) & (p[:, 2] * 100 >= 50)
+    oval = lambda cx, cy, w, h: np.exp(-((a - cx) / w) ** 2 - ((y - cy) / h) ** 2) * face
+    if brows:
+        return p + np.stack([0 * x, .65 * oval(42, 1751, 12, 8) - 1.5 * oval(16, 1748, 14, 9), 0 * x], 1) / 100
+    front = step(z, 70, 125) * step(y, 1615, 1629)
+    jaw = 4 * oval(50, 1652, 28, 26) + 1.8 * oval(32, 1630, 22, 21)
+    cheek = 1.6 * oval(46, 1711, 17, 12) - 2.4 * oval(47, 1686, 14, 18)
+    return p + (front * [np.sign(x) * (jaw + cheek), (2.2 + .03 * x) * oval(24, 1665, 11, 8), cheek + 3.4 * oval(0, 1639, 21, 16) - 3.6 * oval(0, 1671, 19, 10)]).T / 100
+
+
+# Faces of their own, in MakeHuman's measures, the same on both sides. Jerry's was fitted to points measured by hand on
+# pictures of the person he is modelled on, from the front and from the side. The pictures are not kept here.
+FACES = {'jerry': {
+    'cheek/cheek-bones-decr': 0.04, 'cheek/cheek-volume-incr': 0.47, 'chin/chin-bones-incr': 0.05, 'chin/chin-height-incr': 0.08,
+    'chin/chin-jaw-drop-decr': 0.26, 'chin/chin-prognathism-decr': 0.25, 'chin/chin-prominent-incr': 0.13, 'chin/chin-width-decr': 0.16,
+    'ears/ear-lobe-decr': 0.45, 'ears/ear-rot-backward': 0.17, 'ears/ear-scale-incr': 0.14, 'ears/ear-scale-depth-decr': 0.23,
+    'ears/ear-scale-vert-incr': 0.06, 'ears/ear-trans-forward': 0.6, 'ears/ear-wing-decr': 0.58, 'eyebrows/eyebrows-angle-down': 0.04,
+    'eyebrows/eyebrows-trans-forward': 0.03, 'eyebrows/eyebrows-trans-down': 0.26, 'eyes/eye-bag-height-decr': 0.03, 'eyes/eye-height2-incr':
+    0.22, 'eyes/eye-height3-incr': 0.14, 'eyes/eye-scale-decr': 0.36, 'eyes/eye-trans-in': 0.18, 'forehead/forehead-scale-vert-incr': 0.07,
+    'head/head-back-scale-depth-decr': 0.41, 'head/head-fat-incr': 0.11, 'head/head-round': 0.11, 'head/head-scale-depth-decr': 0.81,
+    'head/head-scale-vert-decr': 0.38, 'mouth/mouth-lowerlip-volume-incr': 0.15, 'mouth/mouth-philtrum-volume-decr': 0.18,
+    'mouth/mouth-scale-depth-incr': 0.36, 'mouth/mouth-scale-horiz-incr': 0.21, 'mouth/mouth-scale-vert-incr': 0.69,
+    'mouth/mouth-trans-forward': 0.35, 'mouth/mouth-trans-up': 0.19, 'mouth/mouth-upperlip-height-incr': 0.07,
+    'mouth/mouth-upperlip-width-incr': 0.13, 'nose/nose-base-up': 0.47, 'nose/nose-curve-concave': 0.12, 'nose/nose-flaring-incr': 0.16,
+    'nose/nose-nostrils-width-incr': 0.3, 'nose/nose-point-up': 0.49, 'nose/nose-scale-depth-incr': 0.11, 'nose/nose-scale-horiz-incr': 0.27,
+    'nose/nose-scale-vert-decr': 0.34, 'nose/nose-trans-forward': 0.32, 'nose/nose-trans-up': 0.37, 'nose/nose-volume-decr': 0.14,
+    'nose/nose-width1-incr': 0.04, 'nose/nose-width3-incr': 0.27}}
+
+
+def faced(table):
+    """Where that face puts every point of the body, and fading out down the neck, which the collar was cut for."""
+    global pos
+    keep = pos.copy()
+    for n, k in table.items():
+        both = [n] if n in tmeta['targets'] else [n.replace('/', '/l-'), n.replace('/', '/r-')]
+        for t in both:
+            target(t, k)
+    out, pos = pos, keep
+    return keep + (out - keep) * step((keep[:, 1] - SOLE) * 100, 1572, 1606)[:, None]
+
+
 # -------------------------------------------------------------------- pieces
 parts = []
 
@@ -145,7 +195,7 @@ def add(name, p, quads, uvq, uvs, w, nrm=None):
     top = np.argsort(-w[v], axis=1)[:, :4]
     val = np.take_along_axis(w[v], top, 1)
     val /= val.sum(1, keepdims=True)
-    parts.append(dict(name=name, position=p[v], normal=nrm[v], uv=uvs[t], bone=top, weight=val, index=index.reshape(-1).astype(np.uint16)))
+    parts.append(dict(name=name, source=v, position=p[v], normal=nrm[v], uv=uvs[t], bone=top, weight=val, index=index.reshape(-1).astype(np.uint16)))
 
 
 def proxy(file):
@@ -161,7 +211,6 @@ quads, uvq, uvs = arr['faceVerts'].reshape(-1, 4).astype(int), arr['faceUVs'].re
 cloth = proxy('outfit_male_casualsuit04.pack')
 shoes = proxy('shoes_shoes05.pack')
 hair = proxy('hair_short02.pack')
-body_n = normals(pos, quads)
 hidden = np.zeros(len(pos), bool)
 hidden[cloth[5]] = hidden[shoes[5]] = True
 split = cloth[4][cloth[3]][..., 1].mean(1) > .6      # one mesh: shirt above, trousers below, told apart by the texture
@@ -242,15 +291,22 @@ def skin_uv(faces):
 def add_skin(name, p, faces):
     flat = skin_uv(faces)
     unique, back = np.unique(np.round(flat, 6), axis=0, return_inverse=True)
-    add(name, p, quads[faces], back.reshape(-1, 4), unique, weights, body_n)
+    add(name, p, quads[faces], back.reshape(-1, 4), unique, weights, normals(p, quads))
 
 
-add_skin('skin', pos, used & ~gloved)
-add_skin('glove', pos + body_n * .012, used & gloved)
+face = sculpted(pos)
+add_skin('skin', face, used & ~gloved)
+add_skin('glove', pos + normals(pos, quads) * .012, used & gloved)
 add('shoes', *(shoes[i] for i in (0, 2, 3, 4, 1)))
 for n, f in (('eyes', 'eyes_low-poly.pack'), ('brows', 'eyebrows_eyebrow001.pack'), ('lashes', 'eyelashes_eyelashes01.pack')):
     p = proxy(f)
-    add(n, *(p[i] for i in (0, 2, 3, 4, 1)))
+    add(n, sculpted(p[0], True) if n == 'brows' else p[0], *(p[i] for i in (2, 3, 4, 1)))
+
+own = {}
+for who, table in FACES.items():
+    shared, pos = pos, faced(table)
+    own[who] = dict(skin=pos, **{n: proxy(f)[0] for n, f in (('eyes', 'eyes_low-poly.pack'), ('brows', 'eyebrows_eyebrow001.pack'), ('lashes', 'eyelashes_eyelashes01.pack'))})
+    pos = shared
 
 worn = {}
 for n in ('shirt', 'trousers'):
@@ -540,6 +596,23 @@ for p in parts:
     meta['parts'].append(dict(
         name=p['name'], position=store(np.round(q * 16000), '<i2'), normal=store(np.round(p['normal'] * 127), 'i1'),
         uv=store(p['uv'], '<f4'), bone=store(p['bone'], 'u1'), weight=store(w8, 'u1'), index=store(p['index'], '<u2')))
+# A face of its own is how far each point above 1.5 m moves, in the same measure as the points themselves. An eyeball only grows and shifts.
+meta['faces'] = {}
+for who, shape in own.items():
+    kept_ = meta['faces'][who] = {}
+    for p in parts:
+        if p['name'] in shape:
+            to = shape[p['name']][p['source']]
+            if p['name'] == 'eyes':
+                m = p['position'][:, 0] > 0
+                a, b = p['position'][m], to[m]
+                k = np.std(b, 0).mean() / np.std(a, 0).mean()
+                kept_['eyes'] = [round(float(k), 4), *(round(float(v), 5) for v in place(a.mean(0))), *(round(float(v), 5) for v in place(b.mean(0)))]
+                continue
+            high = np.round(place(p['position'])[:, 1] * 16000) > 24000
+            move = np.round((to - p['position'])[high] * 1600)
+            print(who, p['name'], 'moves up to', np.abs(move).max() / 16, 'mm')
+            kept_[p['name']] = store(move, '<i2')
 (OUT / 'golfer.json').write_text(json.dumps(meta, separators=(',', ':')))
 (OUT / 'golfer.b64.txt').write_text(base64.b64encode(blob).decode())
 print('height', (max(p['position'][:, 1].max() for p in parts) - floor) / 10, 'triangles', {p['name']: len(p['index']) // 3 for p in parts}, 'bytes', len(blob))

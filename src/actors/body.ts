@@ -5,7 +5,7 @@ import { STITCH, PANELS, leather, tailor } from './kit';
 import { makeUp, portraitMaterials, shapePortrait } from './portrait';
 import type { Look } from '../people/look';
 import { BUILD, Fabrics, OTHERS, bareheaded, flesh, headwear } from './wardrobe';
-import { fitted, reversed } from './build';
+import { fitted, modelled, reversed } from './build';
 import { Skull } from './hair';
 import { smooth } from './smooth';
 import { bendPalm, knuckles } from './knuckles';
@@ -16,6 +16,8 @@ interface PartData { name: string; position: Slice; normal: Slice; uv: Slice; bo
 export interface GolferData {
   bones: [name: string, parent: number, hx: number, hy: number, hz: number, tx: number, ty: number, tz: number][];
   parts: PartData[];
+  /** Whole faces: how far each point above 1.5 m moves, in 1/16000 m, and for the eyes their growth and where the left one was and is. */
+  faces: Record<string, { skin: Slice; brows: Slice; lashes: Slice; eyes: number[] }>;
 }
 export interface GolferAssets {
   data: GolferData; bin: ArrayBuffer;
@@ -55,6 +57,8 @@ export class Body {
     }
     if (look) this.dress(look);
   }
+  /** The shape a mesh starts from: the one everybody shares, or that of a face modelled for this golfer. */
+  private own(m: SkinnedMesh, look: Look): BufferGeometry { const base = this.shape.get(m)!, face = look.face?.model; return face ? modelled(base, m.name, this.assets, face) : base; }
   /** The shared shape of each mesh, whatever this golfer has made of it. */
   private readonly shape = new Map<SkinnedMesh, BufferGeometry>();
   private readonly worn: Mesh[] = [];
@@ -71,7 +75,7 @@ export class Body {
     const visor = look.hat === 'visor', cap = visor || ['cap', 'trucker', 'backward'].includes(look.hat), bare = bareheaded(look), skin = this.meshes.find((m) => m.name === 'skin')!;
     for (const m of this.meshes) {
       if (first) { const old = m.material as MeshStandardMaterial | undefined; m.material = kit[m.name]; if (old && !Object.values(kit).includes(old)) old.dispose(); }
-      const base = this.shape.get(m)!, brim = m.name === 'cap' && base.attributes.position.getZ(0) > 0.11;
+      const base = this.own(m, look), brim = m.name === 'cap' && base.attributes.position.getZ(0) > 0.11;
       m.geometry = m.name === 'cap' && look.hat === 'backward' ? reversed(base) : look.face ? fitted(base, m.name, look) : base;
       // What is not worn leaves the list as well, or showing the face again would bring it back.
       const on = m.name === 'cap' ? cap && (brim || !visor) : m.name === 'hair' ? !bare && look.cut !== 'shaved' : m.name === 'collar' ? look.pattern !== 8 : true, i = this.headParts.indexOf(m);
@@ -79,7 +83,7 @@ export class Body {
     }
     // Hats and hair fall under the same shadows as the shirt.
     const like = this.meshes.find((m) => m.name === 'shirt')!;
-    for (const { mesh, bone } of headwear(look, this.rest, fabric, skin, () => skullOf(this.shape.get(skin)!))) {
+    for (const { mesh, bone } of headwear(look, this.rest, fabric, skin, () => skullOf(this.own(skin, look)))) {
       if (mesh.castShadow) mesh.layers.mask = like.layers.mask; mesh.castShadow = mesh.castShadow && (like.castShadow || like.layers.mask === 1); this.bones[bone].add(mesh); this.worn.push(mesh); if (bone === 'head') this.headParts.push(mesh);
     }
     if (far) this.far(true);
@@ -90,7 +94,7 @@ export class Body {
     this.far(false);
     for (const m of this.worn) { m.removeFromParent(); m.geometry.dispose(); const i = this.headParts.indexOf(m); if (i >= 0) this.headParts.splice(i, 1); } this.worn.length = 0;
     // Whatever a fitted mesh shares with the other golfers is let go first, so that only its own numbers leave the graphics card.
-    for (const m of this.meshes) { const base = this.shape.get(m)!, g = m.geometry; if (g === base) continue; m.geometry = base; const all = new Set(Object.values(base.attributes)); for (const [k, a] of Object.entries(g.attributes)) if (all.has(a)) g.deleteAttribute(k); g.setIndex(null); g.dispose(); }
+    for (const m of this.meshes) { const base = this.shape.get(m)!, g = m.geometry; if (g === base) continue; m.geometry = base; if (g.userData.shared) continue; const all = new Set(Object.values(base.attributes)); for (const [k, a] of Object.entries(g.attributes)) if (all.has(a)) g.deleteAttribute(k); g.setIndex(null); g.dispose(); }
   }
   /** Lets go of all that this body does not share with others. */
   dispose(): void { this.strip(); this.fabric?.dispose(); this.fabric = null; for (const m of this.meshes) { (m.material as MeshStandardMaterial).dispose(); m.skeleton.dispose(); } }

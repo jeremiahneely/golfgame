@@ -1,5 +1,6 @@
 import { BufferAttribute, Vector3, type BufferGeometry } from 'three';
 import type { Look } from '../people/look';
+import type { GolferAssets } from './body';
 
 /**
  * Gives a golfer a figure and a face of their own by moving the points of the standing body. The figure is the same as `BUILD`
@@ -36,6 +37,28 @@ function face(p: Vector3, l: Look): void {
 }
 /** Under a hat that sits close, the top of the head draws in, so that it cannot come through. */
 function under(p: Vector3): void { const k = 0.2 * step(1.758, 1.785, p.y); p.x *= 1 - k; p.z += (0.05 - p.z) * k; }
+
+const MODELS = new WeakMap<BufferGeometry, Map<string, BufferGeometry>>();
+/** One of the shared meshes with the face that was modelled for one golfer. Made once, and kept for whoever wears it next. */
+export function modelled(g: BufferGeometry, name: string, { data, bin }: Pick<GolferAssets, 'data' | 'bin'>, who: string): BufferGeometry {
+  const f = data.faces[who]; if (!f || (name !== 'skin' && name !== 'brows' && name !== 'lashes' && name !== 'eyes')) return g;
+  let all = MODELS.get(g); if (!all) MODELS.set(g, all = new Map()); const known = all.get(who); if (known) return known;
+  const from = g.attributes.position, pos = Float32Array.from(from.array), out = new (g.constructor as new () => BufferGeometry)();
+  for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a); out.setAttribute('position', new BufferAttribute(pos, 3)); out.setIndex(g.index); out.morphAttributes = g.morphAttributes; out.morphTargetsRelative = g.morphTargetsRelative; out.userData.shared = true;
+  if (name === 'eyes') { const [k, x, y, z, X, Y, Z] = f.eyes; for (let i = 0; i < pos.length; i += 3) { const s = Math.sign(pos[i]); pos[i] = (pos[i] - s * x) * k + s * X; pos[i + 1] = (pos[i + 1] - y) * k + Y; pos[i + 2] = (pos[i + 2] - z) * k + Z; } }
+  else {
+    const by = new Int16Array(bin, f[name][0], f[name][1]); let j = 0; for (let i = 0; i < from.count; i++) if (Math.round(from.getY(i) * 16000) > 24000) for (let c = 0; c < 3; c++) pos[i * 3 + c] += by[j++] / 16000;
+    if (name === 'skin') out.setAttribute('normal', new BufferAttribute(facing(pos, from, g.attributes.normal, g.index!.array), 3));
+  }
+  all.set(who, out); return out;
+}
+/** Which way a changed skin faces, with no seam where the picture on it is cut. Points that did not move keep what they had. */
+function facing(pos: Float32Array, was: { count: number; array: ArrayLike<number> }, old: { getX(i: number): number; getY(i: number): number; getZ(i: number): number }, index: ArrayLike<number>): Float32Array {
+  const same = new Map<string, number>(), first = Array.from({ length: was.count }, (_, i) => { const k = `${was.array[i * 3]},${was.array[i * 3 + 1]},${was.array[i * 3 + 2]}`, f = same.get(k) ?? i; same.set(k, f); return f; }), sum = new Float32Array(pos.length), out = new Float32Array(pos.length), a = new Vector3(), b = new Vector3(), c = new Vector3();
+  for (let i = 0; i < index.length; i += 3) { a.fromArray(pos, index[i] * 3); b.fromArray(pos, index[i + 1] * 3).sub(a); c.fromArray(pos, index[i + 2] * 3).sub(a); b.cross(c); for (let k = 0; k < 3; k++) { const f = first[index[i + k]] * 3; sum[f] += b.x; sum[f + 1] += b.y; sum[f + 2] += b.z; } }
+  for (let i = 0; i < was.count; i++) { a.set(old.getX(i), old.getY(i), old.getZ(i)); const f = first[i] * 3; b.fromArray(sum, f); if (pos[f + 1] > 1.6 && b.lengthSq() > 0) a.copy(b); a.normalize().toArray(out, i * 3); }
+  return out;
+}
 
 /** The same mesh on this golfer. Only places and directions are its own; everything else is shared with the rest. */
 export function fitted(g: BufferGeometry, name: string, l: Look): BufferGeometry {
