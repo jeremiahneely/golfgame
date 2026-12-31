@@ -13,7 +13,7 @@ export function tailor(g: BufferGeometry, part: string): void {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     if (part === 'shoes') {
       // Taper the socks inside the hem, including when the foot rolls onto its toe.
-      const taper = 0.42 * smoothstep(y, 0.094, 0.155);
+      const taper = 0.6 * smoothstep(y, 0.068, 0.125);
       p.setXYZ(i, lerp(x, Math.sign(x) * 0.2, taper), y, lerp(z, 0.021, taper));
       continue;
     }

@@ -57,7 +57,7 @@ class Eyes extends MeshStandardMaterial {
   readonly local = new Vector3();
 
   constructor(tex: GolferAssets['tex']) {
-    super({ map: tex.eyes, roughness: .25, color: 0xd2c4b8 });
+    super({ map: tex.eyes, roughness: .25, color: 0xd6cfd2 });
     this.onBeforeCompile = (s) => {
       s.uniforms.uGaze = { value: this.gaze }; s.uniforms.uIris = this.iris;
       s.vertexShader = s.vertexShader
@@ -112,7 +112,7 @@ export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
   port(hair, 'hair');
   const skin = new MeshPhysicalMaterial({
     map: tex.skin, bumpMap: tex.skin, bumpScale: .27, color: TONE, roughness: .59,
-    specularIntensity: .5, sheen: .11, sheenRoughness: .6, sheenColor: new Color(.9, .35, .22),
+    specularIntensity: .5, sheen: .11, sheenRoughness: .6, sheenColor: new Color(.7, .45, .38),
   });
   // Warm wrap at the light terminator. Keep the actor shadow over the face.
   const marks: FaceMarks = { uBeard: { value: 0 }, uStubble: { value: new Color() }, uUnder: { value: 0 }, uWoman: { value: 0 }, uShape: { value: 0 }, uShaven: { value: 0 }, uAge: { value: 0 }, uSleeve: { value: 0 }, uArm: { value: new Color() }, uBuild: { value: new Vector2() } };
@@ -157,7 +157,7 @@ float wrap = smoothstep(-.45, .2, turned) - smoothstep(.0, .63, turned);
 #ifdef ACTOR_SHADOWS
   wrap *= actorLight;
 #endif
-reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.85, .3, .13) * directionalLights[0].color * wrap * .22 * RECIPROCAL_PI;
+reflectedLight.directDiffuse += diffuseColor.rgb * vec3(.62, .3, .2) * directionalLights[0].color * wrap * .22 * RECIPROCAL_PI;
 #endif
 // Attenuate grazing reflections inside occluded folds, especially at the lips.
 float cavity = smoothstep(.08, .34, diffuseColor.r);
@@ -168,7 +168,7 @@ reflectedLight.directSpecular *= cavity;
   sheenSpecularIndirect *= cavity;
 #endif
 // A little warm scatter in reflected ground light under the cap.
-reflectedLight.indirectDiffuse *= vec3(1.12, .98, 1.02);`);
+reflectedLight.indirectDiffuse *= vec3(1.03, 1., 1.03);`);
   };
   port(skin, 'skin', look ? { marks } : {}); skin.userData.marks = marks;
   const made = {
@@ -189,6 +189,6 @@ export function makeUp(m: Record<string, MeshStandardMaterial>, l: Look): void {
   m.hair.color.set(true_.r / .062, true_.g / .044, true_.b / .033);
   marks.uBeard.value = l.beard; marks.uStubble.value.copy(dark ? true_ : new Color(l.hair).multiplyScalar(.55)); marks.uUnder.value = l.face ? 0 : .2; marks.uWoman.value = l.woman ? 1 : 0; marks.uShape.value = l.woman && !l.face ? 1 : 0; marks.uShaven.value = l.woman ? 1 : l.shaven ?? 0; marks.uAge.value = l.age ?? 0;
   marks.uSleeve.value = l.sleeve === null ? 0 : 1; marks.uArm.value.set(l.sleeve ?? 0); marks.uBuild.value.set(l.face ? 0 : l.belly, l.face || !l.woman ? 0 : 1);
-  m.brows.color.copy(dark ? true_.clone().multiplyScalar(2.2) : new Color(l.hair).multiplyScalar(.7)); m.brows.opacity = l.woman ? .62 : l.face?.model ? .9 : 1; m.lashes.color.set(l.woman ? 0x1c1410 : 0x594232); m.lashes.opacity = l.woman ? .95 : .46;
+  m.brows.color.copy(dark ? true_.clone().multiplyScalar(2.2) : new Color(l.hair).multiplyScalar(.7)); m.brows.opacity = l.woman ? .62 : l.face?.model ? .7 : 1; m.lashes.color.set(l.woman ? 0x1c1410 : 0x594232); m.lashes.opacity = l.woman ? .95 : .46;
   if (m.eyes instanceof Eyes) m.eyes.iris.value.set(l.iris ?? 0);
 }

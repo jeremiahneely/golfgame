@@ -144,26 +144,28 @@ def sculpted(p, brows=False):
 # Faces of their own, in MakeHuman's measures, the same on both sides. Jerry's was fitted to points measured by hand on
 # pictures of the person he is modelled on, from the front and from the side. The pictures are not kept here.
 FACES = {'jerry': {
-    'cheek/cheek-bones-decr': 0.04, 'cheek/cheek-volume-incr': 0.47, 'chin/chin-bones-incr': 0.05, 'chin/chin-height-incr': 0.08,
+    'cheek/cheek-bones-decr': 0.04, 'cheek/cheek-volume-incr': 0.47, 'chin/chin-bones-incr': 0.05, 'chin/chin-height-incr': 0.34,
     'chin/chin-jaw-drop-decr': 0.26, 'chin/chin-prognathism-decr': 0.25, 'chin/chin-prominent-incr': 0.13, 'chin/chin-width-decr': 0.16,
-    'ears/ear-lobe-decr': 0.45, 'ears/ear-rot-backward': 0.17, 'ears/ear-scale-incr': 0.14, 'ears/ear-scale-depth-decr': 0.23,
-    'ears/ear-scale-vert-incr': 0.06, 'ears/ear-trans-forward': 0.6, 'ears/ear-wing-decr': 0.58, 'eyebrows/eyebrows-angle-down': 0.04,
-    'eyebrows/eyebrows-trans-forward': 0.03, 'eyebrows/eyebrows-trans-down': 0.26, 'eyes/eye-bag-height-decr': 0.03, 'eyes/eye-height2-incr':
-    0.22, 'eyes/eye-height3-incr': 0.14, 'eyes/eye-scale-decr': 0.36, 'eyes/eye-trans-in': 0.18, 'forehead/forehead-scale-vert-incr': 0.07,
+    'ears/ear-lobe-decr': 0.45, 'ears/ear-rot-backward': 0.17, 'ears/ear-scale-incr': 0.3, 'ears/ear-scale-depth-decr': 0.23,
+    'ears/ear-scale-vert-incr': 0.06, 'ears/ear-trans-forward': 0.0, 'ears/ear-wing-decr': 0.58, 'eyebrows/eyebrows-angle-down': 0.04,
+    'eyebrows/eyebrows-trans-forward': 0.03, 'eyebrows/eyebrows-trans-down': 0.02, 'eyes/eye-bag-height-decr': 0.03, 'eyes/eye-height2-incr': 0.75, 'eyes/eye-height3-incr': 0.5, 'eyes/eye-scale-decr': 0.22, 'eyes/eye-trans-in': 0.18, 'forehead/forehead-scale-vert-incr': 0.07,
     'head/head-back-scale-depth-decr': 0.41, 'head/head-fat-incr': 0.11, 'head/head-round': 0.11, 'head/head-scale-depth-decr': 0.81,
-    'head/head-scale-vert-decr': 0.38, 'mouth/mouth-lowerlip-volume-incr': 0.15, 'mouth/mouth-philtrum-volume-decr': 0.18,
-    'mouth/mouth-scale-depth-incr': 0.36, 'mouth/mouth-scale-horiz-incr': 0.21, 'mouth/mouth-scale-vert-incr': 0.69,
-    'mouth/mouth-trans-forward': 0.35, 'mouth/mouth-trans-up': 0.19, 'mouth/mouth-upperlip-height-incr': 0.07,
-    'mouth/mouth-upperlip-width-incr': 0.13, 'nose/nose-base-up': 0.6, 'nose/nose-curve-concave': 0.12, 'nose/nose-flaring-incr': 0.16,
-    'nose/nose-nostrils-angle-up': 0.45, 'nose/nose-nostrils-width-incr': 0.3, 'nose/nose-point-up': 0.49, 'nose/nose-scale-depth-incr': 0.11,
-    'nose/nose-scale-horiz-incr': 0.27, 'nose/nose-scale-vert-decr': 0.34, 'nose/nose-trans-forward': 0.32, 'nose/nose-trans-up': 0.37,
-    'nose/nose-width1-incr': 0.04, 'nose/nose-width3-incr': 0.4, 'nose/nose-volume-incr': 0.05, 'nose/nose-point-width-incr': 0.45,
-    'mouth/mouth-angles-up': 0.15}}
+    'head/head-scale-vert-decr': 0.38, 'mouth/mouth-lowerlip-volume-incr': 0.5, 'mouth/mouth-philtrum-volume-decr': 0.55,
+    'mouth/mouth-scale-depth-incr': 0.15, 'mouth/mouth-scale-horiz-incr': 0.42, 'mouth/mouth-scale-vert-incr': 0.45,
+    'mouth/mouth-trans-forward': 0.15, 'mouth/mouth-trans-up': 0.19, 'mouth/mouth-upperlip-height-incr': 0.07,
+    'mouth/mouth-upperlip-width-incr': 0.13, 'nose/nose-base-up': 0.6, 'nose/nose-curve-concave': 0.12, 'nose/nose-flaring-incr': 0.02,
+    'nose/nose-nostrils-angle-up': 0.8, 'nose/nose-nostrils-width-incr': 0.05, 'nose/nose-point-up': 0.5, 'nose/nose-scale-depth-incr': 0.11,
+    'nose/nose-scale-horiz-incr': 0.02, 'nose/nose-scale-vert-decr': 0.34, 'nose/nose-trans-forward': 0.32, 'nose/nose-trans-up': 0.37,
+    'nose/nose-width1-incr': 0.04, 'nose/nose-width3-incr': 0.05, 'nose/nose-volume-incr': 0.25, 'nose/nose-point-width-incr': 0.55,
+    'mouth/mouth-cupidsbow-incr': 0.5, 'mouth/mouth-upperlip-volume-incr': 0.08, 'mouth/mouth-angles-down': 0.12}}
 
 
 # Small changes that no measure makes: at (x, y, z) on the shared head, over so wide, by so much. Millimetres, both sides alike.
-NUDGES = {'jerry': [((0, 1694, 179), (9, 7, 9), (0, 2.8, 0)), ((19, 1692, 156), (5, 6, 6), (0, -1.2, 0))]}
-BROWS = {'jerry': 1.45}                          # how much deeper the eyebrows are than the picture of them
+NUDGES = {'jerry': [
+    ((0, 1694, 180), (10, 9, 14), (0, 3.6, 0)), ((0, 1700, 184), (7, 5, 6), (0, 0, -1.6)), ((9, 1693, 168), (5, 7, 8), (.8, 1, 1.5)),      # the ball of the nose, round and level with its wings
+    ((56, 1660, 90), (30, 32, 60), (3.6, 0, 1)), ((38, 1634, 110), (20, 16, 32), (2.5, 0, 2)), ((0, 1606, 105), (30, 12, 25), (0, -3, 3)),      # fuller at the jaw beside the mouth, and softer under the chin
+    ((78, 1720, 60), (14, 40, 40), (0, -5, 0))]}      # ears a little lower
+BROWS = {'jerry': 1.75}                          # how much deeper the eyebrows are than the picture of them
 
 
 def browed(p, k):
@@ -567,7 +569,54 @@ def shaded(im):
 
 
 Image.fromarray(np.uint8(np.clip(shaded(repainted(Image.open(tex / 'skin_middleage_caucasian_male.jpg'))), 0, 255))).save(OUT / 'golfer-skin.webp', quality=88)
-Image.open(tex / 'outfit_shoes05.jpg').convert('RGB').resize((512, 512), 1).save(OUT / 'golfer-shoes.webp', quality=82)
+
+
+def golf_shoes(size=512):
+    """Plain white leather with a stitched saddle and toe, laces and a grey lining, painted by where each pixel sits on the foot. The picture
+    that comes with the shape is a photograph of somebody's trainers. The sole and its rim are drawn in the shader."""
+    at, up, on = np.zeros((size, size, 3)), np.zeros((size, size)), np.zeros((size, size), bool)
+    p, quads_, uvq_, uv_ = shoes[0], shoes[2], shoes[3], shoes[4]
+    nrm = normals(p, quads_)
+    for q, t in zip(quads_, uvq_):
+        for c in ((0, 1, 2), (0, 2, 3)):
+            i, w = q[list(c)], uv_[t[list(c)]] * [size, -size] + [0, size]
+            lo, hi = np.maximum(np.floor(w.min(0)) - 1, 0).astype(int), np.minimum(np.ceil(w.max(0)) + 2, size).astype(int)
+            if (hi <= lo).any():
+                continue
+            gx, gy = np.meshgrid(np.arange(lo[0], hi[0]) + .5, np.arange(lo[1], hi[1]) + .5)
+            m = np.array([w[1] - w[0], w[2] - w[0]]).T
+            if abs(np.linalg.det(m)) < 1e-9:
+                continue
+            b, c_ = np.einsum('ij,jyx->iyx', np.linalg.inv(m), np.stack([gx - w[0, 0], gy - w[0, 1]]))
+            hit = (b > -.08) & (c_ > -.08) & (b + c_ < 1.08)
+            k = np.stack([1 - b - c_, b, c_], 2)
+            view = np.s_[lo[1]:hi[1], lo[0]:hi[0]]
+            at[view][hit], up[view][hit], on[view][hit] = (k @ p[i])[hit], (k @ nrm[i])[hit][:, 1], True
+    x, y, z = np.abs(at[..., 0]) * 100, (at[..., 1] - SOLE) * 100, at[..., 2] * 100                # millimetres
+    side = np.abs(x - (207 + .06 * (z - 90)))                                                       # from the middle of the foot
+    line = lambda d, w: np.clip(1 - np.abs(d) / w, 0, 1)
+    grain = nd.gaussian_filter(np.random.default_rng(5).normal(size=(size, size)), 1.1)
+    v = np.full((size, size), .665) + grain * .012
+    stitched = lambda d: .16 * line(d, 1.1) * (.55 + .45 * np.sign(np.sin((y + z) * 2.4))) + .05 * line(d - 2.4, 1.6)
+    v -= stitched(z - 172 + .012 * side ** 2)                                                       # the toe cap
+    for a, b in ((38, .32), (112, -.28)):                                                           # the saddle
+        v -= stitched(z - a - b * (y - 30)) * (side > 17)
+    front = (z > 62) & (z < 158) & (up > .15)
+    v = np.where(front & (side < 15), .56 + grain * .01, v)                                         # the tongue
+    v -= .2 * line(side - 15, 1.6) * front
+    cross = np.abs((z + .35 * side) % 14 - 7)
+    lace = front & (side < 19) & (cross < 3.1)
+    v = np.where(lace, .72 - .05 * (cross / 3.1) ** 2 - .05 * np.sin(side * 3 + cross) ** 2, v)
+    v -= .22 * (front & (side < 17)) * line(cross - 4, 1.2)
+    v = np.where(front & (np.hypot(side - 19, cross) < 1.7), .25, v)                                 # eyelets
+    v = np.where(y > 98, .62 - .05 * np.sin(y * 2.2), v)                                             # ribbed white sock
+    v = np.where((y > 60) & (y <= 98) & (side < 24) & (z < 62) & (up > -.2) & (z > -20), .4, v)
+    rgb = np.clip(v, .05, 1)[..., None] * [1, .995, .975]
+    miss = nd.distance_transform_edt(~on, return_indices=True)[1]
+    return Image.fromarray(np.uint8(rgb[miss[0], miss[1]] * 255))
+
+
+golf_shoes().save(OUT / 'golfer-shoes.webp', quality=86)
 Image.open(tex / 'hair_short02.png').convert('RGBA').resize((1024, 1024), 1).save(OUT / 'golfer-hair.webp', quality=82)
 Image.open(tex / 'eyes_brownlight.png').convert('RGBA').resize((256, 256), 1).save(OUT / 'golfer-eyes.webp', quality=85)
 for n, f in (('brows', 'eyebrows_eyebrow001.png'), ('lashes', 'eyelashes_eyelashes01.png')):

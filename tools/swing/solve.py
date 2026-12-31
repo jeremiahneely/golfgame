@@ -72,6 +72,7 @@ def res(x,full=False):
     x=unpack(x);o=evaluate(x);r=[]
     K=lambda v:v[...,KI,:]
     r.append((K(o['shaft'])-shaft)*(sw*4)[:,None]);r.append((N(x[...,0:3])-arm)*(aw*3)[:,None])
+    r.append((o['shaft'][...,KI[12]:KI[12]+1,:]-shaft[12])*150)
     r.append((np.linalg.norm(x[...,0:3],axis=-1,keepdims=True)-1)*30); r.append((x[...,3:4]-ext[:,None])*np.where(T<132,300,60)[:,None])
     r.append((K(o['face'])[...,12:13,:]-W(1,0,0))*30)       # square at impact
     r.append((K(o['face'])[...,0:1,:]-W(1,0,0))*30)
@@ -83,7 +84,13 @@ def res(x,full=False):
     r.append(lim(dl,-32,38)[...,None]*.25*im[:,None]);r.append(lim(fl,-35,45)[...,None]*.2)
     r.append(lim(fr,-12,68)[...,None]*.2);r.append(lim(dr,-28,34)[...,None]*.22)
     d=np.linalg.norm(o['wr']-o['sr'],axis=-1)/LEN; r.append(lim(d,0,.992)[...,None]*160);
-    r.append((lim(np.interp(ti,[0,20,58,90,104,113,121,126,133,150,165,180],[.975,.97,.86,.70,.72,.82,.94,.968,.975,.962,.92,.84])-d,-.05,.05))[...,None]*14);r.append(lim(np.interp(ti,[118,121,126,133,150,165],[.91,.93,.968,.975,.962,.92])-d,-.012,.012)[...,None]*(60*((ti>=121)&(ti<=160)))[:,None])
+    # the trail elbow stays near 90 degrees from the top until the hands are down, then opens once, and is straight just after the ball
+    r.append((lim(np.interp(ti,[0,20,58,90],[.975,.97,.86,.67])-d,-.04,.04)*(ti<90))[...,None]*14)
+    r.append((lim(np.interp(ti,[90,104,109,113,117,121,126,135,142,152,165,180],[.655,.68,.715,.78,.87,.95,.985,.985,.965,.92,.87,.82])-d,-.01,.01)*np.where(ti<90,0,np.where(ti<140,45,14)))[...,None])
+    # two forearms side by side need about 8 centimetres, and so do the trail forearm and the lead upper arm
+    K_=np.array([0,.25,.5,.72])[:,None];on=lambda a,b:a[...,None,:]+(b-a)[...,None,:]*K_
+    F1,F2,U1=on(o['el'],o['wl']),on(o['er'],o['wr']),on(o['el'],o['sl'])
+    for A_ in (F1,U1): r.append(lim(np.linalg.norm(A_[...,:,None,:]-F2[...,None,:,:],axis=-1),.092,9).reshape(x.shape[:-2]+(-1,1))*45)
     # collarbones: close to rest, can wrap forward or up
     for k,c in ((0,'cl'),(1,'cr')):
         v=o[c]; dd=v-rest[k];r.append(dd*5.0);r.append(lim(np.linalg.norm(dd,axis=-1),0,.42)[...,None]*30)
@@ -102,7 +109,7 @@ def res(x,full=False):
     r.append((hd[...,KI[12],1:2]*100/43-ATTACK)[...,None,:]*60)
     r.append((o['head'][...,KI[0],1:2]-.018)[...,None,:]*120)
     # impact: hands a little ahead, ball height
-    r.append((o['head'][...,KI[12],1:2]-o['head'][...,KI[0],1:2]-.02)[...,None,:]*150);r.append((o['head'][...,KI[12],2:3]-o['head'][...,KI[0],2:3])[...,None,:]*60)
+    r.append((o['head'][...,KI[12],1:2]-o['head'][...,KI[0],1:2]-.02)[...,None,:]*150);r.append((o['head'][...,KI[12],2:3]-o['head'][...,KI[0],2:3])[...,None,:]*150)
     r.append((o['butt'][...,KI[12],0:1]-o['head'][...,KI[12],0:1]-LEAN)[...,None,:]*40)
     r.append((o['butt'][...,KI[0],0:1]-HANDS)[...,None,:]*60);r.append((o['head'][...,KI[0],0:1]-BALL)[...,None,:]*150);r.append((o['head'][...,KI[12],0:1]-BALL)[...,None,:]*60)
     r.append((lim(o['head'][...,1]+(.012*((ti>121)&(ti<130)) if IRON else 0),.0+o['head'][...,KI[0],1][...,None],99))[...,None]*70)

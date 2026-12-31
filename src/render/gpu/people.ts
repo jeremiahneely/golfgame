@@ -343,14 +343,14 @@ class SkinLight extends PhysicalLightingModel {
     (super.direct as (a: unknown, b: unknown) => void)(input, builder);
     if (input.lightNode?.light && !input.lightNode.light.isDirectionalLight) return;
     const turned = dot(normalView, input.lightDirection), wrap = smoothstep(-0.45, 0.2, turned).sub(smoothstep(0, 0.63, turned));
-    input.reflectedLight.directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(0.85, 0.3, 0.13)).mul(input.lightColor).mul(wrap).mul(0.22 / Math.PI));
+    input.reflectedLight.directDiffuse.addAssign(diffuseColor.rgb.mul(vec3(0.62, 0.3, 0.2)).mul(input.lightColor).mul(wrap).mul(0.22 / Math.PI));
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   indirect(builder: any): void {
     (super.indirect as (b: unknown) => void)(builder);
     const light = builder.context.reflectedLight, cavity = smoothstep(0.08, 0.34, diffuseColor.r), sheen = this as unknown as { sheenSpecularDirect: Node; sheenSpecularIndirect: Node };
     for (const k of [light.indirectSpecular, light.directSpecular, sheen.sheenSpecularDirect, sheen.sheenSpecularIndirect]) k?.mulAssign(cavity);
-    light.indirectDiffuse.mulAssign(vec3(1.12, 0.98, 1.02));
+    light.indirectDiffuse.mulAssign(vec3(1.03, 1, 1.03));
   }
 }
 
