@@ -56,7 +56,7 @@ float hem = max(smoothstep(0.485,0.498,vCloth.x),smoothstep(0.155,0.167,abs(vClo
 diffuseColor.rgb *= (0.96 + 0.045*weave)*(1.0-0.14*hem);`);
     };
     port(m, 'flag', { time: this.time, wind: this.wind, checks: this.checks });
-    this.cloth = new Mesh(g, m); this.cloth.position.y = PIN_HEIGHT - 0.2; this.cloth.castShadow = true;
+    this.cloth = new Mesh(g, m); this.cloth.position.y = PIN_HEIGHT - 0.2; this.cloth.castShadow = true; this.cloth.userData.moves = true;
     const cup = new Mesh(new CylinderGeometry(HOLE_RADIUS, HOLE_RADIUS, HOLE_DEPTH, 32, 1, true), new MeshStandardMaterial({ color: 0xd9d6cc, side: DoubleSide, roughness: 0.6 }));
     cup.position.y = -HOLE_DEPTH / 2 - 0.018;
     const base = new Mesh(new CircleGeometry(HOLE_RADIUS, 32), new MeshBasicMaterial({ color: 0x12110e }));

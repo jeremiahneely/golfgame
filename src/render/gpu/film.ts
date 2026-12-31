@@ -1,6 +1,7 @@
 import { DataTexture, DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, NearestFilter, NoBlending, RedFormat, RGBAFormat, Vector2, Vector3, Vector4, type PerspectiveCamera, type Scene } from 'three';
 import { NodeMaterial, QuadMesh, RenderTarget, type WebGPURenderer } from 'three/webgpu';
 import { type Node, Fn, If, Loop, abs, clamp, cos, cross, dot, exp, float, fract, interleavedGradientNoise, ivec2, length, log2, mat3, max, min, mix, normalize, pow, saturate, screenCoordinate, select, sin, smoothstep, sqrt, step, texture, textureLoad, uniform, uv, vec2, vec3, vec4 } from './tsl';
+import { rest, step as stepAside } from './steady';
 import { GLARE, LIT, UNLIT, type NightLight } from '../lamps';
 
 const LEVELS = 5;
@@ -30,12 +31,15 @@ export class Film {
   readonly lens = new Vector2(10, 0);
   readonly size = new Vector2(1, 1);
   readonly exposure = uniform(1.1);
+  /** The last two blended pictures, each made from the one before, and what the later passes read: the newest of them, or the scene itself while blending is off. */
+  private readonly past: RenderTarget[]; private readonly older: Node; private readonly picture: Node; private readonly again = uniform(new Matrix4()); private readonly kept = uniform(0);
+  private readonly was = { view: new Matrix4(), eye: new Vector3(), ahead: new Vector3(), scene: null as Scene | null }; private turn = 0; private blending = false;
   /** The floodlights' picture, for a night course. */
   private readonly lamps = texture(new DataTexture(new Uint8Array([255, 0, 0, 0]), 1, 1));
   private readonly lamp = { on: uniform(0), area: uniform(new Vector4()), world: uniform(new Matrix4()) };
   private nightMap: DataTexture | null = null;
   night(light: NightLight): void { this.nightMap = light.map; this.lamps.value = light.map; this.lamp.on.value = 1; this.lamp.area.value.copy(light.area); }
-  private readonly quad = new QuadMesh(undefined as never); private readonly jobs: Record<'flat' | 'occlude' | 'smooth' | 'blur' | 'grade' | 'finish', NodeMaterial>; private readonly downs: NodeMaterial[] = []; private readonly ups: NodeMaterial[] = [];
+  private readonly quad = new QuadMesh(undefined as never); private readonly jobs: Record<'settle' | 'flat' | 'occlude' | 'smooth' | 'blur' | 'grade' | 'finish', NodeMaterial>; private readonly downs: NodeMaterial[] = []; private readonly ups: NodeMaterial[] = [];
   private readonly u = { unproject: uniform(new Matrix4()), project: uniform(new Matrix4()), sunView: uniform(new Vector3()), clip: uniform(new Vector2()), lens: uniform(this.lens), aspect: uniform(1), sunAt: uniform(new Vector3()), time: uniform(0), double: uniform(0), steps: uniform(8), sharp: uniform(1) };
   /** The view the shade was made for, to find each point again a frame later. */
   private readonly before = uniform(new Matrix4()); private readonly eyeBefore = uniform(new Vector3()); private readonly shadeOn = uniform(0);
@@ -45,6 +49,7 @@ export class Film {
     this.scene = target({ depthBuffer: true, samples, depthTexture: new DepthTexture(1, 1, FloatType) }); const depth = this.scene.depthTexture!; depth.minFilter = depth.magFilter = NearestFilter;
     this.flat = target({ type: FloatType, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter }); this.rawShade = target(); this.shade = target({ minFilter: NearestFilter, magFilter: NearestFilter }); this.graded = target(); this.soft = target();
     for (let i = 0; i < LEVELS; i++) { this.glow.push(target()); this.glowUp.push(target()); }
+    this.past = [target(), target()]; this.older = texture(this.past[1].texture); this.picture = texture(this.scene.texture);
     this.occlusion = steps;
     const u = this.u, pass = (fragment: Node): NodeMaterial => { const m = new NodeMaterial(); m.fragmentNode = fragment; m.depthTest = m.depthWrite = false; m.blending = NoBlending; m.fog = false; return m; };
 
@@ -91,11 +96,11 @@ export class Film {
       return vec4(sum.div(total), mid.z, 1);
     })());
 
-    let from: Node = this.scene.texture;
+    let from: Node = this.picture;
     this.glow.forEach((g, i) => {
-      const map = from, first = i === 0, px = uniform(new Vector2()).onRenderUpdate(() => PIXEL.set(1 / map.image.width, 1 / map.image.height));
+      const map = from, first = i === 0, read = (at: Node): Node => (first ? map.sample(at) : texture(map, at)), px = uniform(new Vector2()).onRenderUpdate(() => { const { image } = first ? this.scene.texture : map; return PIXEL.set(1 / image.width, 1 / image.height); });
       this.downs.push(pass(Fn(() => {
-        const tap = (x: number, y: number): Node => { const c = clamp(texture(map, uv().add(vec2(x, y).mul(px))).rgb, 0, 24); return first ? c.div(max(c.r, max(c.g, c.b)).add(1)) : c; };
+        const tap = (x: number, y: number): Node => { const c = clamp(read(uv().add(vec2(x, y).mul(px))).rgb, 0, 24); return first ? c.div(max(c.r, max(c.g, c.b)).add(1)) : c; };
         const c = tap(0, 0).mul(0.25).add(tap(-1, 1).add(tap(1, 1)).add(tap(-1, -1)).add(tap(1, -1)).mul(0.125)).add(tap(-2, 0).add(tap(2, 0)).add(tap(0, 2)).add(tap(0, -2)).mul(0.0625)).toVar();
         if (first) { c.divAssign(max(0.05, float(1).sub(max(c.r, max(c.g, c.b))))); c.mulAssign(smoothstep(1.4, 5, max(c.r, max(c.g, c.b)))); }
         return vec4(c, 1);
@@ -116,14 +121,14 @@ export class Film {
       const here = blurry(uv()).toVar(), spin = interleavedGradientNoise(screenCoordinate.xy).mul(6.2832).toVar(), sum = vec4(0, 0, 0, 0.001).toVar();
       Loop(26, ({ i }: { i: Node }) => {
         const r = sqrt(float(i).add(0.5).div(26)), a = float(i).mul(2.39996).add(spin), at = uv().add(vec2(cos(a).div(u.aspect), sin(a)).mul(r).mul(u.lens.y).mul(here)).toVar();
-        const c = clamp(texture(this.scene.texture, at).level(0).rgb, 0, 9).toVar(), w = smoothstep(0, 0.25, blurry(at)).mul(dot(c, vec3(0.2)).add(1));
+        const c = clamp(this.picture.sample(at).level(0).rgb, 0, 9).toVar(), w = smoothstep(0, 0.25, blurry(at)).mul(dot(c, vec3(0.2)).add(1));
         sum.addAssign(vec4(c.mul(w), w));
       });
       return vec4(sum.rgb.div(sum.a), smoothstep(0.02, 0.3, here));
     })());
 
     const grade = pass(Fn(() => {
-      const at = uv(), c = clamp(texture(this.scene.texture, at).rgb, 0, 60).toVar();
+      const at = uv(), c = clamp(this.picture.sample(at).rgb, 0, 60).toVar();
       const raw = float(1).toVar(), sky = raw.lessThanEqual(0.0000003); If(this.lamp.on.greaterThan(0.5), () => { raw.assign(textureLoad(depth, ivec2(screenCoordinate.xy)).r); });
       // At night the lens leaves the sky sharp: what it spreads there from the trees has not been dimmed yet, and would ring them with light.
       If(u.lens.y.greaterThan(0).and(this.lamp.on.lessThan(0.5).or(sky.not())), () => { const b = texture(this.soft.texture, at); c.assign(mix(c, b.rgb, b.a)); });
@@ -155,7 +160,34 @@ export class Film {
       });
       return vec4(c.add(fract(sin(dot(screenCoordinate.xy.add(u.time), vec2(12.9898, 78.233))).mul(43758.5453)).sub(0.5).mul(0.006)), 1);
     })());
-    this.jobs = { flat, occlude, smooth, blur, grade, finish };
+
+    // A picture's colours, squeezed so that no single bright spot outweighs the rest, as brightness and two shades. Differences in shade then count apart from those in light.
+    const pack = (c: Node): Node => { const s = c.div(max(c.r, max(c.g, c.b)).add(1)); return vec3(dot(s, vec3(0.25, 0.5, 0.25)), dot(s, vec3(0.5, 0, -0.5)), dot(s, vec3(-0.25, 0.5, -0.25))); };
+    const unpack = (p: Node): Node => { const s = max(vec3(p.x.add(p.y).sub(p.z), p.x.add(p.z), p.x.sub(p.y).sub(p.z)), 0).toVar(); return s.div(max(float(1).sub(max(s.r, max(s.g, s.b))), 0.01)); };
+    const settle = pass(Fn(() => {
+      const spot = ivec2(screenCoordinate.xy).toVar(), end = ivec2(this.full).sub(1).toVar(), now = textureLoad(this.scene.texture, spot).toVar(), here = pack(clamp(now.rgb, 0, 60)).toVar();
+      const mean = here.toVar(), square = here.mul(here).toVar(), depth_ = float(0).toVar();
+      // The nearest of five depths, so that the rim of a trunk goes with the trunk. The nearer, the larger the number.
+      for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) depth_.assign(max(depth_, textureLoad(depth, spot.add(ivec2(x, y)).clamp(ivec2(0), end)).r));
+      for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const c = pack(clamp(textureLoad(this.scene.texture, spot.add(ivec2(x, y)).clamp(ivec2(0), end)).rgb, 0, 60)).toVar(); mean.addAssign(c); square.addAssign(c.mul(c)); }
+      const at = uv(), q = this.again.mul(vec4(at.x.mul(2).sub(1), float(1).sub(at.y.mul(2)), depth_, 1)).toVar(), then = vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5))).toVar();
+      const inside = step(abs(then.x.sub(0.5)), 0.5).mul(step(abs(then.y.sub(0.5)), 0.5)).mul(step(0, q.w)), out = vec4(now.rgb, now.a).toVar();
+      If(this.kept.mul(inside).mul(now.a).greaterThan(0.01), () => {
+        // The old picture is read with a curve through its neighbours. Read plainly, it would grow softer with every frame of a moving view.
+        const size = vec2(this.full), p = then.mul(size).toVar(), mid = p.sub(0.5).floor().add(0.5).toVar(), f = p.sub(mid).toVar();
+        const w0 = f.mul(f.mul(float(1).sub(f.mul(0.5))).sub(0.5)).toVar(), w1 = f.mul(f).mul(f.mul(1.5).sub(2.5)).add(1).toVar(), w3 = f.mul(f).mul(f.mul(0.5).sub(0.5)).toVar(), w12 = float(1).sub(w0).sub(w3).toVar(), w2 = w12.sub(w1);
+        const a = mid.sub(1).div(size).toVar(), b = mid.add(w2.div(w12)).div(size).toVar(), c = mid.add(2).div(size).toVar(), read = (u_: Node, v: Node): Node => this.older.sample(vec2(u_, v)).level(0);
+        const parts: [Node, Node][] = [[read(b.x, b.y), w12.x.mul(w12.y)], [read(a.x, b.y), w0.x.mul(w12.y)], [read(c.x, b.y), w3.x.mul(w12.y)], [read(b.x, a.y), w12.x.mul(w0.y)], [read(b.x, c.y), w12.x.mul(w3.y)]];
+        const sum = vec4(0).toVar(), total = float(0).toVar(); for (const [s, w] of parts) { const k = w.toVar(); sum.addAssign(s.mul(k)); total.addAssign(k); } sum.divAssign(total);
+        // What the old picture shows is held to the colours that are round this spot now, so that nothing which has gone lingers.
+        mean.divAssign(9); const wide = sqrt(max(square.div(9).sub(mean.mul(mean)), 0)).mul(1.25).add(0.002).toVar(), old = pack(max(sum.rgb, 0)).sub(mean).toVar(), past = abs(old).div(wide).toVar();
+        old.assign(mean.add(old.div(max(1, max(past.x, max(past.y, past.z))))));
+        const moved = length(then.sub(at).mul(size)), share = mix(0.92, 0.84, smoothstep(0.5, 12, moved)).mul(this.kept).mul(now.a).mul(saturate(sum.a));
+        out.assign(vec4(unpack(mix(here, old, share)), now.a));
+      });
+      return out;
+    })());
+    this.jobs = { settle, flat, occlude, smooth, blur, grade, finish };
   }
   private readonly pixels = uniform(new Vector2(1, 1)); private readonly full = uniform(new Vector2(1, 1));
 
@@ -177,12 +209,18 @@ export class Film {
   /** Samples of soft shading a pixel; 0 leaves it out. */
   set occlusion(n: number) { this.steps = n; this.u.steps.value = Math.max(1, n); if (!n) this.shadeOn.value = 0; }
   get target(): RenderTarget { return this.scene; }
+  /** Lays each picture over the ones before it. */
+  set blend(on: boolean) { if (this.blending === on) return; this.blending = on; this.was.scene = null; this.fit(); if (!on) this.picture.value = this.scene.texture; }
+  private fit(): void { for (const t of this.past) t.setSize(this.blending ? this.size.x : 1, this.blending ? this.size.y : 1); }
+  /** Forgets the old pictures, for a view that has nothing to do with the last. */
+  cut(): void { this.was.scene = null; }
+
 
   resize(width: number, height: number): void {
     const w = Math.max(16, Math.round(width)), h = Math.max(16, Math.round(height)); if (this.size.x === w && this.size.y === h) return;
     const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
     this.size.set(w, h); this.full.value.set(w, h); this.pixels.value.set(hw, hh); this.scene.setSize(w, h); this.graded.setSize(w, h);
-    for (const t of [this.flat, this.rawShade, this.shade, this.soft]) t.setSize(hw, hh);
+    this.fit(); this.cut(); for (const t of [this.flat, this.rawShade, this.shade, this.soft]) t.setSize(hw, hh);
     this.glow.forEach((g, i) => { for (const t of [g, this.glowUp[i]]) t.setSize(Math.max(4, w >> (i + 2)), Math.max(4, h >> (i + 2))); });
   }
 
@@ -195,7 +233,9 @@ export class Film {
   glare = 1;
   render(scene: Scene, camera: PerspectiveCamera, sun: Vector3, time: number): void {
     const r = this.renderer, u = this.u, j = this.jobs;
-    r.setRenderTarget(this.scene); r.render(scene, camera);
+    if (this.blending) stepAside(this.turn, this.size.x, this.size.y);
+    r.setRenderTarget(this.scene); try { r.render(scene, camera); } finally { rest(); }
+    if (this.blending) this.settle(scene, camera);
     const e = camera.projectionMatrix.elements;
     // Distance is k / (z + j) for the projection three makes.
     u.clip.value.set(e[10], e[14]); u.unproject.value.copy(camera.projectionMatrixInverse); u.project.value.copy(camera.projectionMatrix); u.aspect.value = this.size.x / this.size.y; u.time.value = (time * 60) % 97; u.sunView.value.copy(sun).transformDirection(camera.matrixWorldInverse);
@@ -208,6 +248,14 @@ export class Film {
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = sun.dot(camera.getWorldDirection(AHEAD)); at.project(camera); u.sunAt.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, this.nightMap ? 0 : Math.max(0, facing) * this.glare); this.lamp.world.value.copy(camera.matrixWorld);
     this.draw(j.grade, this.graded); this.draw(j.finish, null);
   }
+  /** Blends the scene just drawn with the picture before it, each point found again by where it was then. */
+  private settle(scene: Scene, camera: PerspectiveCamera): void {
+    const { was } = this, ahead = camera.getWorldDirection(AHEAD), [to, from] = this.turn++ % 2 ? [this.past[1], this.past[0]] : this.past;
+    // A jump to another view has no picture before it.
+    this.kept.value = was.scene === scene && was.eye.distanceTo(camera.position) < JUMP && was.ahead.dot(ahead) > 0.8 ? 1 : 0;
+    NOW.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.again.value.copy(NOW).invert().premultiply(was.view); was.view.copy(NOW); was.eye.copy(camera.position); was.ahead.copy(ahead); was.scene = scene;
+    this.older.value = from.texture; this.draw(this.jobs.settle, to); this.picture.value = to.texture;
+  }
   /** Whether the sky or the ground of the last picture came out black. Both are looked at along one line across it. */
   async dark(): Promise<boolean> {
     const { x: w, y: h } = this.size, lit = async (y: number): Promise<boolean> => {
@@ -215,6 +263,8 @@ export class Film {
     };
     return !(await lit(0.15) && await lit(0.85));
   }
-  dispose(): void { this.nightMap?.dispose(); for (const t of [this.scene, this.flat, this.rawShade, this.shade, this.graded, this.soft, ...this.glow, ...this.glowUp]) t.dispose(); }
+  dispose(): void { this.nightMap?.dispose(); for (const t of [this.scene, ...this.past, this.flat, this.rawShade, this.shade, this.graded, this.soft, ...this.glow, ...this.glowUp]) t.dispose(); }
 }
-const SCRATCH = new Vector3(), AHEAD = new Vector3(), PIXEL = new Vector2();
+const SCRATCH = new Vector3(), AHEAD = new Vector3(), PIXEL = new Vector2(), NOW = new Matrix4();
+/** The camera never travels this far in one frame, in metres. */
+const JUMP = 6;

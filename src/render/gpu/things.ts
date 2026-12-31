@@ -6,10 +6,11 @@ import { NaturalMaterial, live } from './material';
 import { makers } from './ports';
 import { skyAt } from './sky';
 import {
-  type Node, Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, cos, cross, dFdx, dFdy, diffuseColor, dot, exp, faceDirection, float, fwidth, instanceColor, interleavedGradientNoise,
+  type Node, Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cameraWorldMatrix, cos, cross, dFdx, dFdy, diffuseColor, dot, exp, faceDirection, float, fwidth, instanceColor,
   length, materialColor, max, min, mix, modelViewMatrix, modelWorldMatrix, normalGeometry, normalLocal, normalView, normalViewGeometry, normalize, oneMinus, output, positionGeometry, positionLocal, positionView, positionViewDirection,
-  positionWorld, referenceAttribute, sampler, saturate, screenCoordinate, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, wgslFn, floor, fract,
+  positionWorld, referenceAttribute, sampler, saturate, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, wgslFn, floor, fract,
 } from './tsl';
+import { grain } from './steady';
 import { TURF } from './turf';
 
 /** WebGPU versions of the odds and ends of the scene. Each follows the GLSL beside the material it stands for. */
@@ -413,7 +414,7 @@ makers({
   },
   gorse: (from, data) => {
     const { map, focus } = data as unknown as { map: Texture; focus: IUniform }, m = natural(from); m.map = null; m.alphaTest = 0;
-    const at = varying(uv(), 'vSpray'), pic = texture(map, at).bias(-0.5).toVar(), shrunk = length(fwidth(at.mul((map.image as ImageBitmap).width))).toVar(), grit = interleavedGradientNoise(screenCoordinate.xy);
+    const at = varying(uv(), 'vSpray'), pic = texture(map, at).bias(-0.5).toVar(), shrunk = length(fwidth(at.mul((map.image as ImageBitmap).width))).toVar(), grit = grain();
     // Crisp shoots close by. Smaller than a pixel, the picture's own blur stands for the share of light that gets through.
     const cut = pic.a.sub(0.42).div(max(fwidth(pic.a), 0.02)).add(0.5), way = live(focus, 'vec3').sub(cameraPosition).toVar(), here = positionWorld.sub(cameraPosition).toVar(), along = saturate(dot(here, way).div(max(dot(way, way), 0.01)));
     // Shoots thin out right in front of the lens, and wherever they would hide the golfer.
