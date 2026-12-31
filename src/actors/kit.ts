@@ -103,7 +103,7 @@ const TROUSERS = /* glsl */`
 `;
 
 const CAP = /* glsl */`
-  float bill = step(0.115, p.z) * (1.0 - step(1.767, p.y));
+  float bill = step(0.1, p.z) * step(p.y, 1.767) * step(1.0, length(vec2(p.x / 0.0905, (p.z - 0.056) / 0.107)));
   float edge = length(vec2(p.x * 1.08, p.z - 0.157));
   float piping = stripe(edge - 0.079, 0.0008) + stripe(edge - 0.074, 0.0006);
   vec3 ink = vec3(0.006, 0.033, 0.05);

@@ -57,12 +57,12 @@ const TROUSERS = /* glsl */`
     float warp = hoop(q.x, 0.2) + hoop(q.y, 0.2), line = hoop(q.x + 0.5, 0.03) + hoop(q.y + 0.5, 0.03);
     diffuseColor.rgb = mix(mix(diffuseColor.rgb, diffuseColor.rgb * uDye * 1.3, warp * 0.5), uTrim, min(1.0, line) * 0.7);
   }
-  float y = p.y - 1.049, belt = stripe(y, 0.018), buckle = stripe(y, 0.016) * stripe(p.x, 0.026) * step(0.11, p.z);
+  float y = p.y - 1.049, belt = stripe(y, 0.018), buckle = stripe(y, 0.0165) * stripe(p.x, 0.021) * step(0.11, p.z) * max(1.0 - stripe(y, 0.0122) * stripe(p.x + 0.001, 0.0158), stripe(y, 0.0016) * stripe(p.x, 0.018));
   if (uCut > 6.5 && uCut < 7.5) diffuseColor.rgb = mix(diffuseColor.rgb, uAccent, stripe(p.z - 0.022, 0.006) * step(0.1, abs(p.x)) * step(p.y, 1.02));
-  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.03, 0.02), vec3(0.43, 0.49, 0.51), buckle), belt * uBelt);`;
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.03, 0.02) * (1.0 - 0.45 * stripe(abs(y) - 0.0148, 0.0008)), vec3(0.4, 0.43, 0.44), buckle), belt * uBelt);`;
 /** `uMesh` is for a trucker's hat: foam in front and netting behind. */
 const CAP = /* glsl */`
-  float bill = step(0.115, p.z) * (1.0 - step(1.767, p.y)); vec2 net = vec2(atan(p.x, p.z - 0.056) * 34.0, p.y * 330.0); float far = 1.0 - smoothstep(0.3, 0.9, fwidth(net.y));
+  float bill = step(0.1, p.z) * step(p.y, 1.767) * step(1.0, length(vec2(p.x / 0.0905, (p.z - 0.056) / 0.107))); vec2 net = vec2(atan(p.x, p.z - 0.056) * 34.0, p.y * 330.0); float far = 1.0 - smoothstep(0.3, 0.9, fwidth(net.y));
   vec3 mesh = uTrim * (1.0 - 0.6 * far * (1.0 - smoothstep(0.12, 0.34, length(fract(net) - 0.5))));
   diffuseColor.rgb = mix(diffuseColor.rgb, mesh, max(0.0, uMesh) * (1.0 - smoothstep(0.093, 0.0945, p.z)) * step(1.752, p.y)); diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, max(0.0, uMesh) * bill);
   diffuseColor.rgb = mix(diffuseColor.rgb, uTrim, uCrest * monogram((p.xy - vec2(0.0, 1.787)) * 0.54) * step(0.136, p.z));

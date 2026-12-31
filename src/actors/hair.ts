@@ -142,7 +142,7 @@ const STYLES: Record<Exclude<Cut, 'shaved'>, Style> = {
  */
 interface Crop { front: number; crown: number; side: number; nape: number; across: number; loose: number; line: readonly (readonly [number, number])[] }
 const CROPS: Partial<Record<Cut, Crop>> = {
-  swept: { front: 23, crown: 12, side: 4.5, nape: 1.5, across: 0.95, loose: 0.04, line: [[0, 45], [16, 46], [30, 46], [42, 42], [52, 33], [60, 20], [67, 5], [72, -9], [78, -13], [86, 7], [104, 7], [115, -12], [135, -34], [180, -39]] },
+  swept: { front: 30, crown: 16, side: 5, nape: 1.5, across: 0.95, loose: 0.04, line: [[0, 45], [16, 46], [30, 46], [42, 42], [52, 33], [59, 22], [64, 6], [68, -9], [79, -11], [84, 7], [104, 7], [115, -12], [135, -34], [180, -39]] },
 };
 function cropped(l: Look, skull: Skull, c: Crop, under = false): BufferGeometry {
   const out = new Sheet(), r = rng((l.hair & 4095) + 11), rows = 30, around = 96, pole = way(180, 72), d = new Vector3(), end = new Vector3();
@@ -159,18 +159,18 @@ function cropped(l: Look, skull: Skull, c: Crop, under = false): BufferGeometry 
     to.x += 0.12 * side * (1 - up); to.y -= 1 - up; to.z -= 0.5 * (1 - up); return to.addScaledVector(v, -to.dot(v)).normalize();
   };
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= around; i++) {
-    const deg = (i / around) * 360, t = j / rows, angle = pole.angleTo(end.copy(way(deg, line(deg)))) * (1 + 0.008 * Math.sin(i * 2.7) + 0.007 * Math.sin(i * 7.1)); d.copy(pole).multiplyScalar(Math.sin((1 - t) * angle) / Math.sin(angle)).addScaledVector(end, Math.sin(t * angle) / Math.sin(angle)).normalize();
+    const deg = (i / around) * 360, t = j / rows, angle = pole.angleTo(end.copy(way(deg, line(deg) + 2.2 * smoothstep(line(deg), 26, 40)))) * (1 + 0.008 * Math.sin(i * 2.7) + 0.007 * Math.sin(i * 7.1)); d.copy(pole).multiplyScalar(Math.sin((1 - t) * angle) / Math.sin(angle)).addScaledVector(end, Math.sin(t * angle) / Math.sin(angle)).normalize();
     const up = above(d), edge = 1 - t, reach = skull.reach(d); d.multiplyScalar(reach + press(MIDDLE.y + d.y * reach, MIDDLE.z + d.z * reach, 0.8 * stand(d)) + 0.0005).add(MIDDLE);
     out.point(d, lerp(0.72, 0.8, up), lerp(0.24, 1.08, smoothstep(edge, -0.01, lerp(0.24, 0.1, up))), (i / around) * 26, t * 6);
   }
   out.weave(rows + 1, around + 1, 0);
   const g = out.done({ rows: rows + 1, across: around + 1 }); if (under) return g;
   const first = out.count, soft: number[] = [], n = new Vector3(), flow = new Vector3(), wide = new Vector3(), p = new Vector3(), bump = lumps(l.hair & 1023);
-  const N = 1900, FRONT = 170, STEPS = 5; for (let k = -FRONT; k < N; k++) {
+  const N = 1900, FRONT = 420, STEPS = 5; for (let k = -FRONT; k < N; k++) {
     // Closer together along the front hairline, where every root shows.
-    if (k < 0) { const deg = (r() - 0.5) * 92; d.copy(way(deg, line(deg) + 0.6 + 7 * r() ** 1.5)); } else { const y = 1 - ((k + 0.5) / N) * 1.6, a = k * 2.39996; d.set(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)); }
-    const over = height(d) - line(azimuth(d)); const top = above(d); if (over < 0.4 || top < 0.3 + 0.4 * r()) continue;
-    const  fore = smoothstep(d.z, 0.1, 0.6) * top, stray = r() < c.loose * top, long = lerp(0.008, 0.032 + 0.012 * fore, top) * (0.75 + 0.5 * r()), w = lerp(0.0014, 0.0021, top) * (0.7 + 0.6 * r()) * (stray ? 0.3 : 1), layer = 0.86 + 0.2 * r(), tint = lerp(0.76, 1, top) * (0.86 + 0.28 * r()) * (r() < 0.12 * top ? 1.18 : 1), from = out.count, u = r() * 3, v = r(), tilt = (r() - 0.5) * 0.35, sway = bump(d.x * 4, d.y * 4, d.z * 4) * 0.16 + (r() - 0.5) * 0.16;
+    if (k < 0) { const deg = (r() - 0.5) * 92; d.copy(way(deg, line(deg) - 1.6 + 8 * r() ** 1.4)); } else { const y = 1 - ((k + 0.5) / N) * 1.6, a = k * 2.39996; d.set(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)); }
+    const over = height(d) - line(azimuth(d)); const top = above(d); if (over < (k < 0 ? -2 : 0.4) || top < 0.42 + 0.4 * r()) continue;
+    const  fore = smoothstep(d.z, 0.1, 0.6) * top, stray = r() < c.loose * top, long = lerp(0.008, 0.032 + 0.012 * fore, top) * (0.75 + 0.5 * r()), w = lerp(0.0014, 0.0021, top) * (0.7 + 0.6 * r()) * (stray ? 0.3 : k < 0 ? 0.5 : 1), layer = 0.86 + 0.2 * r(), tint = lerp(0.76, 1, top) * (0.86 + 0.28 * r()) * (r() < 0.12 * top ? 1.18 : 1), from = out.count, u = r() * 3, v = r(), tilt = (r() - 0.5) * 0.35, sway = bump(d.x * 4, d.y * 4, d.z * 4) * 0.16 + (r() - 0.5) * 0.16;
     for (let j = 0; j <= STEPS; j++) {
       const t = j / STEPS, reach = skull.reach(d); comb(d, flow); wide.crossVectors(flow, n.copy(d)).normalize(); flow.addScaledVector(wide, sway).normalize(); wide.crossVectors(flow, n).normalize();
       // Out of the scalp, up onto the body of the hair, along it, and back in at the tip.
@@ -232,7 +232,7 @@ export function hairdo(l: Look, skull: Skull): BufferGeometry | null {
   const g = out.done({ rows: rows + 1, across: around + 1 }); return g;
 }
 /** The lower edge of a cap, and so the height of a visor's band. */
-const rim = (z: number): number => 1.766 - 0.025 * clamp((0.077 - z) / 0.1, 0, 1);
+const rim = (z: number): number => 1.759 - 0.025 * clamp((0.077 - z) / 0.1, 0, 1);
 
 /** Hair tied behind the head. It lies along the back when the head bends forward over the ball, turning about the knot. */
 export class Tail extends Mesh {

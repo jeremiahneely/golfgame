@@ -194,9 +194,15 @@ function cuff(g: BufferGeometry, wrist: Vector3, axis: Vector3, bone: number, fo
 /** The panels of a cap, worked out from where each point sits on the standing body (metres, y up). The folds of the clothes are in their pictures. */
 const CAP_SEAMS = /* glsl */`
 float line(float d, float w) { return 1.0 - smoothstep(0.0, w, abs(d)); }
-float capSeam(vec3 p) { vec2 c = p.xz - vec2(0.0, 0.056); float a = atan(c.x, c.y) / 1.0471976; return line(fract(a + 0.5) - 0.5, 0.0022 / max(length(c), 0.012)) * step(length(c), 0.112) * step(1.752, p.y); }
-float capHeight(vec3 p) { return -0.0009 * capSeam(p); }
-float capShade(vec3 p) { return 1.0 - 0.22 * capSeam(p) - 0.12 * (1.0 - smoothstep(0.0, 0.004, abs(p.y - 1.75))); }`;
+float capSeam(vec3 p) { vec2 c = p.xz - vec2(0.0, 0.056); float r = length(c), a = atan(c.x, c.y) / 1.0471976; return line(fract(a + 0.5) - 0.5, 0.0018 / max(r, 0.012)) * step(0.0085, r) * step(r, 0.112) * step(1.752, p.y); }
+float capHeight(vec3 p) { return -0.0007 * capSeam(p) * (1.0 - smoothstep(0.0006, 0.0016, max(fwidth(p.x), max(fwidth(p.y), fwidth(p.z))))); }
+/** Seams with a row of stitches either side, an eyelet in every panel, the sweatband's edge and rows of stitching along the peak. */
+float capShade(vec3 p) {
+  vec2 c = p.xz - vec2(0.0, 0.056); float r = length(c), a = atan(c.x, c.y) / 1.0471976, crown = step(1.752, p.y) * step(r, 0.112), fine = 1.0 - smoothstep(0.0012, 0.0036, fwidth(p.x) + fwidth(p.y) + fwidth(p.z));
+  float side = abs(fract(a + 0.5) - 0.5) * 1.047 * r, hole = length(vec2((fract(a) - 0.5) * 1.047 * r, p.y - 1.826)), peak = step(0.1, p.z) * step(p.y, 1.767) * step(1.0, length(vec2(p.x / 0.0905, (p.z - 0.056) / 0.107))), edge = length(vec2(p.x * 1.08, p.z - 0.157));
+  float rows = line(edge - 0.077, 0.0007) + line(edge - 0.071, 0.0007) + line(edge - 0.065, 0.0007) + line(edge - 0.059, 0.0007);
+  return 1.0 - 0.2 * capSeam(p) - fine * crown * (0.1 * line(side - 0.0048, 0.0006) * step(0.02, r) + 0.5 * line(hole, 0.0028)) - 0.1 * line(p.y - 1.75, 0.004) - 0.13 * fine * peak * rows;
+}`;
 
 /** Fine cloth weave over the baked folds, plus the soft edge light that cotton has. */
 function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: number, folds = true, kind: 'shirt' | 'trousers' | 'cap' | 'plain' = 'plain', panel: keyof typeof PANELS = kind, look?: Look): MeshPhysicalMaterial {

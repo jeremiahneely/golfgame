@@ -21,7 +21,7 @@ export function shapePortrait(g: BufferGeometry, name: string) {
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
       // The rear rim drops about 25 mm. Tuck only the strands above the ears.
-      const rim = 1.766 - .025 * clamp((.077 - z) / .1, 0, 1);
+      const rim = 1.759 - .025 * clamp((.077 - z) / .1, 0, 1);
       const fit = smoothstep(y, rim - .016, rim) * (1 - smoothstep(z, .078, .11));
       const width = .082 - 2.9 * (z - .037) ** 2;
       p.setX(i, MathUtils.lerp(x, clamp(x, -width, width), fit));

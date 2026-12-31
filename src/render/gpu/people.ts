@@ -168,10 +168,16 @@ fn monogram(p: vec2f) -> f32 {
 }`, [SEAM]);
 const seamLine: Node = wgslFn(/* wgsl */`fn creaseLine(d: f32, w: f32) -> f32 { return 1.0 - smoothstep(0.0, w, abs(d)); }`);
 const CAP_SEAM: Node = wgslFn(/* wgsl */`
-fn capSeam(p: vec3f) -> f32 { let c = p.xz - vec2f(0.0, 0.056); let a = atan2(c.x, c.y) / 1.0471976; return creaseLine(fract(a + 0.5) - 0.5, 0.0022 / max(length(c), 0.012)) * step(length(c), 0.112) * step(1.752, p.y); }`, [seamLine]);
+fn capSeam(p: vec3f) -> f32 { let c = p.xz - vec2f(0.0, 0.056); let r = length(c); let a = atan2(c.x, c.y) / 1.0471976; return creaseLine(fract(a + 0.5) - 0.5, 0.0018 / max(r, 0.012)) * step(0.0085, r) * step(r, 0.112) * step(1.752, p.y); }`, [seamLine]);
 type Kind = 'shirt' | 'trousers' | 'cap' | 'plain';
-const CAP_HEIGHT: Node = wgslFn(/* wgsl */`fn capHeight(p: vec3f) -> f32 { return -0.0009 * capSeam(p); }`, [CAP_SEAM]);
-const CAP_SHADE: Node = wgslFn(/* wgsl */`fn capShade(p: vec3f) -> f32 { return 1.0 - 0.22 * capSeam(p) - 0.12 * (1.0 - smoothstep(0.0, 0.004, abs(p.y - 1.75))); }`, [CAP_SEAM]);
+const CAP_HEIGHT: Node = wgslFn(/* wgsl */`fn capHeight(p: vec3f) -> f32 { return -0.0007 * capSeam(p) * (1.0 - smoothstep(0.0006, 0.0016, max(fwidth(p.x), max(fwidth(p.y), fwidth(p.z))))); }`, [CAP_SEAM]);
+const CAP_SHADE: Node = wgslFn(/* wgsl */`
+fn capShade(p: vec3f) -> f32 {
+  let c = p.xz - vec2f(0.0, 0.056); let r = length(c); let a = atan2(c.x, c.y) / 1.0471976; let crown = step(1.752, p.y) * step(r, 0.112); let fine = 1.0 - smoothstep(0.0012, 0.0036, fwidth(p.x) + fwidth(p.y) + fwidth(p.z));
+  let side = abs(fract(a + 0.5) - 0.5) * 1.047 * r; let hole = length(vec2f((fract(a) - 0.5) * 1.047 * r, p.y - 1.826)); let peak = step(0.1, p.z) * step(p.y, 1.767) * step(1.0, length(vec2f(p.x / 0.0905, (p.z - 0.056) / 0.107))); let edge = length(vec2f(p.x * 1.08, p.z - 0.157));
+  let rows = creaseLine(edge - 0.077, 0.0007) + creaseLine(edge - 0.071, 0.0007) + creaseLine(edge - 0.065, 0.0007) + creaseLine(edge - 0.059, 0.0007);
+  return 1.0 - 0.2 * capSeam(p) - fine * crown * (0.1 * creaseLine(side - 0.0048, 0.0006) * step(0.02, r) + 0.5 * creaseLine(hole, 0.0028)) - 0.1 * creaseLine(p.y - 1.75, 0.004) - 0.13 * fine * peak * rows;
+}`, [CAP_SEAM, seamLine]);
 /** The player's own clothes: PANELS in actors/kit.ts. */
 const PANELS: Record<'shirt' | 'work' | 'trousers' | 'cap', Node> = {
   shirt: wgslFn(/* wgsl */`
@@ -205,7 +211,7 @@ fn kitTrousers(c0: vec3f, p: vec3f) -> vec3f {
 }`, [SEAM]),
   cap: wgslFn(/* wgsl */`
 fn kitCap(c0: vec3f, p: vec3f, front: bool) -> vec3f {
-  let bill = step(0.115, p.z) * (1.0 - step(1.767, p.y)); let edge = length(vec2f(p.x * 1.08, p.z - 0.157));
+  let bill = step(0.1, p.z) * step(p.y, 1.767) * step(1.0, length(vec2f(p.x / 0.0905, (p.z - 0.056) / 0.107))); let edge = length(vec2f(p.x * 1.08, p.z - 0.157));
   let piping = seamStripe(edge - 0.079, 0.0008) + seamStripe(edge - 0.074, 0.0006);
   let mark = monogram((p.xy - vec2f(0.0, 1.787)) * 0.54) * step(0.136, p.z);
   return mix(c0 * (1.0 - 0.27 * bill * piping), vec3f(0.006, 0.033, 0.05), max(mark, bill * select(1.0, 0.0, front)));
@@ -262,7 +268,7 @@ fn theirShirt(c0: vec3f, p: vec3f, dye0: vec3f, trim: vec3f, accent: vec3f, how:
 /** A trucker's hat has netting behind, and a cap worn backward shows the forehead above its strap. `kind` is 1 for the one and -1 for the other. */
 const THEIR_CAP: Node = wgslFn(/* wgsl */`
 fn theirCap(c0: vec3f, p: vec3f, trim: vec3f, crest: f32, kind: f32) -> vec3f {
-  let bill = step(0.115, p.z) * (1.0 - step(1.767, p.y)); let net = vec2f(atan2(p.x, p.z - 0.056) * 34.0, p.y * 330.0); let far = 1.0 - smoothstep(0.3, 0.9, fwidth(net.y)); let mark = monogram((p.xy - vec2f(0.0, 1.787)) * 0.54) * step(0.136, p.z); let mesh = max(0.0, kind);
+  let bill = step(0.1, p.z) * step(p.y, 1.767) * step(1.0, length(vec2f(p.x / 0.0905, (p.z - 0.056) / 0.107))); let net = vec2f(atan2(p.x, p.z - 0.056) * 34.0, p.y * 330.0); let far = 1.0 - smoothstep(0.3, 0.9, fwidth(net.y)); let mark = monogram((p.xy - vec2f(0.0, 1.787)) * 0.54) * step(0.136, p.z); let mesh = max(0.0, kind);
   var c = mix(c0, trim * (1.0 - 0.6 * far * (1.0 - smoothstep(0.12, 0.34, length(fract(net) - 0.5)))), mesh * (1.0 - smoothstep(0.093, 0.0945, p.z)) * step(1.752, p.y));
   c = mix(c, trim, mesh * bill); c = mix(c, trim, crest * mark); return c * (1.0 - 0.18 * bill);
 }`, [SEAM, MONOGRAM]);
@@ -272,8 +278,8 @@ fn theirTrousers(c0: vec3f, p: vec3f, dye: vec3f, trim: vec3f, accent: vec3f, pl
   let warp = hoopBands(q.x, 0.2) + hoopBands(q.y, 0.2); let line = hoopBands(q.x + 0.5, 0.03) + hoopBands(q.y + 0.5, 0.03);
   var c = c0; if (plaid > 0.5) { c = mix(mix(c, c * dye * 1.3, warp * 0.5), trim, min(1.0, line) * 0.7); }
   let piping = seamStripe(p.z - 0.022, 0.006) * step(0.1, abs(p.x)) * step(p.y, 1.02); if (cut > 6.5 && cut < 7.5) { c = mix(c, accent, piping); }
-  let y = p.y - 1.049; let belt = seamStripe(y, 0.018); let buckle = seamStripe(y, 0.016) * seamStripe(p.x, 0.026) * step(0.11, p.z);
-  return mix(c, mix(vec3f(0.05, 0.03, 0.02), vec3f(0.43, 0.49, 0.51), buckle), belt * belted);
+  let y = p.y - 1.049; let belt = seamStripe(y, 0.018); let buckle = seamStripe(y, 0.0165) * seamStripe(p.x, 0.021) * step(0.11, p.z) * max(1.0 - seamStripe(y, 0.0122) * seamStripe(p.x + 0.001, 0.0158), seamStripe(y, 0.0016) * seamStripe(p.x, 0.018));
+  return mix(c, mix(vec3f(0.05, 0.03, 0.02) * (1.0 - 0.45 * seamStripe(abs(y) - 0.0148, 0.0008)), vec3f(0.4, 0.43, 0.44), buckle), belt * belted);
 }`, [HOOPS, SEAM]);
 
 const LEATHER: Record<'shoe' | 'glove', Node> = {

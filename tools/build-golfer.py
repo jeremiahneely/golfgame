@@ -144,26 +144,27 @@ def sculpted(p, brows=False):
 # Faces of their own, in MakeHuman's measures, the same on both sides. Jerry's was fitted to points measured by hand on
 # pictures of the person he is modelled on, from the front and from the side. The pictures are not kept here.
 FACES = {'jerry': {
-    'cheek/cheek-bones-decr': 0.04, 'cheek/cheek-volume-incr': 0.47, 'chin/chin-bones-incr': 0.05, 'chin/chin-height-incr': 0.34,
+    'cheek/cheek-bones-decr': 0.04, 'cheek/cheek-volume-incr': 0.47, 'chin/chin-bones-incr': 0.05, 'chin/chin-height-incr': 0.46,
     'chin/chin-jaw-drop-decr': 0.26, 'chin/chin-prognathism-decr': 0.25, 'chin/chin-prominent-incr': 0.13, 'chin/chin-width-decr': 0.16,
     'ears/ear-lobe-decr': 0.45, 'ears/ear-rot-backward': 0.17, 'ears/ear-scale-incr': 0.3, 'ears/ear-scale-depth-decr': 0.23,
     'ears/ear-scale-vert-incr': 0.06, 'ears/ear-trans-forward': 0.0, 'ears/ear-wing-decr': 0.58, 'eyebrows/eyebrows-angle-down': 0.04,
     'eyebrows/eyebrows-trans-forward': 0.03, 'eyebrows/eyebrows-trans-down': 0.02, 'eyes/eye-bag-height-decr': 0.03, 'eyes/eye-height2-incr': 0.75, 'eyes/eye-height3-incr': 0.5, 'eyes/eye-scale-decr': 0.22, 'eyes/eye-trans-in': 0.18, 'forehead/forehead-scale-vert-incr': 0.07,
     'head/head-back-scale-depth-decr': 0.41, 'head/head-fat-incr': 0.11, 'head/head-round': 0.11, 'head/head-scale-depth-decr': 0.81,
-    'head/head-scale-vert-decr': 0.38, 'mouth/mouth-lowerlip-volume-incr': 0.5, 'mouth/mouth-philtrum-volume-decr': 0.55,
+    'head/head-scale-vert-decr': 0.38, 'mouth/mouth-lowerlip-volume-incr': 0.5, 'mouth/mouth-philtrum-volume-decr': 0.85,
     'mouth/mouth-scale-depth-incr': 0.15, 'mouth/mouth-scale-horiz-incr': 0.42, 'mouth/mouth-scale-vert-incr': 0.45,
     'mouth/mouth-trans-forward': 0.15, 'mouth/mouth-trans-up': 0.19, 'mouth/mouth-upperlip-height-incr': 0.07,
-    'mouth/mouth-upperlip-width-incr': 0.13, 'nose/nose-base-up': 0.6, 'nose/nose-curve-concave': 0.12, 'nose/nose-flaring-incr': 0.02,
-    'nose/nose-nostrils-angle-up': 0.8, 'nose/nose-nostrils-width-incr': 0.05, 'nose/nose-point-up': 0.5, 'nose/nose-scale-depth-incr': 0.0,
+    'mouth/mouth-upperlip-width-incr': 0.13, 'nose/nose-base-up': 0.35, 'nose/nose-curve-concave': 0.12, 'nose/nose-flaring-incr': 0.02,
+    'nose/nose-nostrils-angle-up': 0.8, 'nose/nose-nostrils-width-incr': 0.05, 'nose/nose-point-up': 0.22, 'nose/nose-scale-depth-incr': 0.0,
     'nose/nose-scale-horiz-incr': 0.02, 'nose/nose-scale-vert-decr': 0.34, 'nose/nose-trans-forward': 0.16, 'nose/nose-trans-up': 0.37,
     'nose/nose-width1-incr': 0.04, 'nose/nose-width3-incr': 0.05, 'nose/nose-volume-incr': 0.25, 'nose/nose-point-width-incr': 0.55,
-    'mouth/mouth-cupidsbow-incr': 0.5, 'mouth/mouth-upperlip-volume-incr': 0.08, 'mouth/mouth-angles-down': 0.12}}
+    'mouth/mouth-cupidsbow-incr': 0.5, 'mouth/mouth-upperlip-volume-incr': 0.08, 'mouth/mouth-angles-up': 0.12}}
 
 
 # Small changes that no measure makes: at (x, y, z) on the shared head, over so wide, by so much. Millimetres, both sides alike.
 NUDGES = {'jerry': [
-    ((0, 1694, 180), (10, 9, 14), (0, 3.6, 0)), ((0, 1700, 184), (8, 6, 7), (0, .4, -2.8)), ((9, 1693, 168), (5, 7, 8), (.8, 1, 1.5)),      # the ball of the nose, round and level with its wings
+    ((0, 1692, 178), (12, 8, 14), (0, 1.7, .6)), ((0, 1699, 184), (9, 8, 9), (0, -.4, -1.8)), ((0, 1708, 180), (8, 6, 12), (0, 0, 1.2)), ((9, 1693, 168), (5, 7, 8), (.8, 1, 1.5)),      # the ball of the nose, round and level with its wings
     ((56, 1660, 90), (30, 32, 60), (3.6, 0, 1)), ((38, 1634, 110), (20, 16, 32), (2.5, 0, 2)), ((0, 1606, 105), (30, 12, 25), (0, -3, 3)),      # fuller at the jaw beside the mouth, and softer under the chin
+    ((0, 1636, 172), (4, 6, 12), (0, 0, -1.6)), ((14, 1684, 165), (10, 6, 14), (0, 0, -1.8)),                                              # a shallow dimple, and flatter beside the nose above the lip
     ((78, 1720, 60), (14, 40, 40), (0, -5, 0))]}      # ears a little lower
 BROWS = {'jerry': 1.75}                          # how much deeper the eyebrows are than the picture of them
 
@@ -174,6 +175,7 @@ def browed(p, k):
     near = np.exp(-((p[:, None, 0] - p[None, :, 0]) / .03) ** 2)
     top, low = np.where(near > .5, p[None, :, 1], -99).max(1), np.where(near > .5, p[None, :, 1], 99).min(1)
     p[:, 1] += (p[:, 1] - (top + low) / 2) * (k - 1)
+    p[:, 1] += .03 * np.exp(-((np.abs(p[:, 0]) - .12) / .13) ** 2)      # raised at their inner ends, which otherwise scowl
     return p
 
 
@@ -334,6 +336,63 @@ for who in FACES:
     own[who]['brows'] = browed(own[who]['brows'], BROWS.get(who, 1))
     pos = shared
 
+def loops(q):
+    edges = {}
+    for f in q:
+        ring = [v for i, v in enumerate(f) if v != f[i - 1]]
+        for i, v in enumerate(ring):
+            edges[(v, ring[(i + 1) % len(ring)])] = 1
+    nxt = {a: b for a, b in edges if (b, a) not in edges}
+    out = []
+    while nxt:
+        a, b = nxt.popitem()
+        ring = [a]
+        while b in nxt:
+            ring.append(b)
+            b = nxt.pop(b)
+        out.append(ring)
+    return out
+
+
+def hemmed(p, q, uv, uvq, w):
+    """Sleeves that end in an even line, with the cloth turned under so that the edge has a thickness."""
+    for ring in loops(q):
+        at = (p[ring] - [0, SOLE, 0]) / 10
+        if np.abs(at[:, 0]).mean() < .2:
+            continue
+        side = np.sign(at[:, 0].mean())
+        down = np.array([side * .652, -.758, 0])
+        mid, along = at.mean(0), at @ down
+        flat = at - mid - np.outer((at - mid) @ down, down)
+        turn = np.arctan2(flat[:, 2], flat @ [side * .758, .652, 0])
+        waves = np.stack([np.ones(len(ring)), np.cos(turn), np.sin(turn)], 1)
+        even = waves @ np.linalg.lstsq(waves, along, rcond=None)[0]
+        shift = even - along
+        # Rows further up follow, less and less.
+        here, near = cKDTree(at).query((p - [0, SOLE, 0]) / 10, k=3)
+        reach = np.clip(1 - here[:, 0] / .03, 0, 1) ** 2
+        p = p + (reach * shift[near].mean(1))[:, None] * down * 10
+        p[ring] = (at + shift[:, None] * down) * 10 + [0, SOLE, 0]
+        size = len(p)
+        inward = -flat / np.linalg.norm(flat, axis=1, keepdims=True)
+        p = np.concatenate([p, p[ring] + inward * .035, p[ring] + inward * .04 - down * .12])
+        w = np.concatenate([w, w[ring], w[ring]])
+        of = {}
+        for f, g in zip(q, uvq):
+            for v, t in zip(f, g):
+                of.setdefault(v, t)
+        k = len(ring)
+        t = np.array([of[v] for v in ring])
+        new, to = [], []
+        for i in range(k):
+            j = (i + 1) % k
+            for lo, hi in ((lambda m: ring[m], lambda m: size + m), (lambda m: size + m, lambda m: size + k + m)):
+                new.append([lo(j), lo(i), hi(i), hi(j)])
+                to.append([t[j], t[i], t[i], t[j]] if abs(np.subtract(uv[t[i]], uv[t[j]])).max() < .1 else [t[i]] * 4)
+        q, uvq = np.concatenate([q, new]), np.concatenate([uvq, to])
+    return p, q, uvq, w
+
+
 worn = {}
 for n in ('shirt', 'trousers'):
     m = np.load(WORK / f'{n}-mesh.npz')
@@ -369,26 +428,11 @@ for n in ('shirt', 'trousers'):
         x, wide = np.abs(at[:, 0]), .026 * np.clip((at[:, 1] - 1.512) / .05, 0, 1)
         move = np.where((x < .06) & (at[:, 2] > .05), wide * (1 - x / .06), 0)
         p = p + np.stack([side * move * 10, 0 * move, move * 1.5], 1)
+    back = back.reshape(-1, 4)
+    if n == 'shirt':
+        p, q, back, w = hemmed(p, q, unique, back, w)
     worn[n] = p, w, q
-    add(n, p, q, back.reshape(-1, 4), unique, w)
-
-
-def loops(q):
-    edges = {}
-    for f in q:
-        ring = [v for i, v in enumerate(f) if v != f[i - 1]]
-        for i, v in enumerate(ring):
-            edges[(v, ring[(i + 1) % len(ring)])] = 1
-    nxt = {a: b for a, b in edges if (b, a) not in edges}
-    out = []
-    while nxt:
-        a, b = nxt.popitem()
-        ring = [a]
-        while b in nxt:
-            ring.append(b)
-            b = nxt.pop(b)
-        out.append(ring)
-    return out
+    add(n, p, q, back, unique, w)
 
 
 # The collar: a stand round the neck that folds over into a leaf with two points, lying on the shirt. Metres, for one side; the
@@ -464,16 +508,17 @@ for i in range(P):
         near = np.argsort(-(unit @ dirs[i, j]))[:7]
         dome[i, j] = np.percentile(np.linalg.norm(pts[near], axis=1), 70)
 dome = nd.gaussian_filter(dome, (1.4, 3), mode=('nearest', 'wrap')) + .05
-# The sweatband is a plain oval round the head, and the crown one even dome with upright front panels: a cap that follows
+# The sweatband is a plain oval that sits on the head, and the crown one round dome, its front panels sloping back: a cap that follows
 # the head's own bumps looks like a bathing cap. The game draws the head in below it, `under` in build.ts.
 size = np.linalg.norm(pts, axis=1)
-need = np.array([[(size * (unit @ dirs[i, j] > .985)).max() for j in range(T)] for i in range(P)]) + .02
+need = np.array([[(size * (unit @ dirs[i, j] > .992)).max() for j in range(T)] for i in range(3)]).mean(0)
 waves = np.stack([np.ones(T), np.cos(th), np.cos(2 * th)], 1)
-band = waves @ np.linalg.lstsq(waves, need[:3].mean(0), rcond=None)[0] + .03 * np.clip(-np.cos(th), 0, 1)
-tall, full = .89, 2.25
+band = waves @ np.linalg.lstsq(waves, need, rcond=None)[0] + .012 + .02 * np.clip(-np.cos(th), 0, 1)
+tall, full = .9, 2.12
 dome = 1 / ((np.cos(ph)[:, None] / band) ** full + (np.sin(ph)[:, None] / tall) ** full) ** (1 / full)
 shell = centre + dirs * dome[..., None]
-shell[0, :, 1] -= .1
+shell[0, :, 1] -= .165 - .025 * np.cos(th)
+shell[:, :, 2] -= (.09 * np.clip(np.cos(th), 0, 1) * np.sin(ph[:, None]) * np.cos(ph[:, None]) * 2)       # the slope of the front
 back = np.clip(-np.cos(th), 0, 1)
 shell[0, :, 1] -= .25 * back
 capv = np.concatenate([(shell[0] - np.array([0, 0, 0]) - dirs[0] * .06)[None], shell], 0).reshape(-1, 3)
@@ -481,6 +526,12 @@ capq = np.array([[k * T + i, k * T + (i + 1) % T, (k + 1) * T + (i + 1) % T, (k 
 capuv = np.stack([np.tile(th / 6.28 * 6, P + 1), np.repeat(np.arange(P + 1) / 6, T)], 1)
 head_w = np.zeros((1, len(KEEP)))
 head_w[0, H] = 1
+# The button where the panels meet.
+crown = shell[-1].mean(0)
+bt = np.linspace(-np.pi, np.pi, 13)[:-1]
+dot = np.concatenate([[crown + [r * np.sin(t), y, r * np.cos(t)] for t in bt] for r, y in ((.075, -.02), (.066, .022), (.036, .042), (.0005, .046))])
+dq = np.array([[k * 12 + i, k * 12 + (i + 1) % 12, (k + 1) * 12 + (i + 1) % 12, (k + 1) * 12 + i] for k in range(3) for i in range(12)]) + len(capv)
+capv, capq, capuv = np.concatenate([capv, dot]), np.concatenate([capq, dq]), np.concatenate([capuv, np.zeros((48, 2))])
 add('cap', capv, capq, capq, capuv, np.repeat(head_w, len(capv), 0))
 rim = lambda s: np.stack([np.interp(s, th, shell[0, :, k]) for k in range(3)], 1)
 S, R = 33, 9
@@ -492,7 +543,7 @@ for layer, lift in ((0, 0), (1, -.035)):
         t = k / (R - 1)
         reach = .78 * np.sqrt(np.clip(1 - (s / 1.03) ** 2, 0, 1)) ** 1.1
         q = edge + np.stack([np.sin(s) * .12, 0 * s, np.ones(S)], 1) * (reach * t)[:, None]
-        q[:, 1] += lift + .02 - .1 * t * reach / .78 - .34 * (s / 1.02) ** 2 * (.25 + .75 * t) * .6
+        q[:, 1] += lift * np.sqrt(np.clip(1 - (s / 1.03) ** 2, 0, 1)) + .02 - .1 * t * reach / .78 - .34 * (s / 1.02) ** 2 * (.25 + .75 * t) * .6
         brim.append(q)
 brim = np.concatenate(brim)
 bq = []
