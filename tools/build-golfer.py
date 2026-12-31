@@ -161,14 +161,33 @@ FACES = {'jerry': {
     'mouth/mouth-angles-up': 0.15}}
 
 
-def faced(table):
+# Small changes that no measure makes: at (x, y, z) on the shared head, over so wide, by so much. Millimetres, both sides alike.
+NUDGES = {'jerry': [((0, 1694, 179), (9, 7, 9), (0, 2.8, 0)), ((19, 1692, 156), (5, 6, 6), (0, -1.2, 0))]}
+BROWS = {'jerry': 1.45}                          # how much deeper the eyebrows are than the picture of them
+
+
+def browed(p, k):
+    """Deeper eyebrows: every point moves away from the middle of the brow above and below it."""
+    p = p.copy()
+    near = np.exp(-((p[:, None, 0] - p[None, :, 0]) / .03) ** 2)
+    top, low = np.where(near > .5, p[None, :, 1], -99).max(1), np.where(near > .5, p[None, :, 1], 99).min(1)
+    p[:, 1] += (p[:, 1] - (top + low) / 2) * (k - 1)
+    return p
+
+
+def faced(who):
     """Where that face puts every point of the body, and fading out down the neck, which the collar was cut for."""
     global pos
     keep = pos.copy()
-    for n, k in table.items():
+    for n, k in FACES[who].items():
         both = [n] if n in tmeta['targets'] else [n.replace('/', '/l-'), n.replace('/', '/r-')]
         for t in both:
             target(t, k)
+    at = (keep - [0, SOLE, 0]) * 100
+    for (x, y, z), wide, by in NUDGES.get(who, []):
+        side = np.where(at[:, 0] < 0, -1, 1)
+        near = np.exp(-(((np.abs(at) * [1, 0, 0] + at * [0, 1, 1] - [x, y, z]) / wide) ** 2).sum(1))
+        pos += near[:, None] * np.stack([side * by[0], 0 * side + by[1], 0 * side + by[2]], 1) / 100
     out, pos = pos, keep
     return keep + (out - keep) * step((keep[:, 1] - SOLE) * 100, 1572, 1606)[:, None]
 
@@ -304,9 +323,10 @@ for n, f in (('eyes', 'eyes_low-poly.pack'), ('brows', 'eyebrows_eyebrow001.pack
     add(n, sculpted(p[0], True) if n == 'brows' else p[0], *(p[i] for i in (2, 3, 4, 1)))
 
 own = {}
-for who, table in FACES.items():
-    shared, pos = pos, faced(table)
+for who in FACES:
+    shared, pos = pos, faced(who)
     own[who] = dict(skin=pos, **{n: proxy(f)[0] for n, f in (('eyes', 'eyes_low-poly.pack'), ('brows', 'eyebrows_eyebrow001.pack'), ('lashes', 'eyelashes_eyelashes01.pack'))})
+    own[who]['brows'] = browed(own[who]['brows'], BROWS.get(who, 1))
     pos = shared
 
 worn = {}

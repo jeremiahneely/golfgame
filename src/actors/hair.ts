@@ -152,7 +152,7 @@ function cropped(l: Look, skull: Skull, c: Crop): BufferGeometry {
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= around; i++) {
     const deg = (i / around) * 360, t = j / rows, angle = pole.angleTo(end.copy(way(deg, line(deg)))) * (1 + 0.012 * Math.sin(i * 2.7) + 0.01 * Math.sin(i * 7.1)); d.copy(pole).multiplyScalar(Math.sin((1 - t) * angle) / Math.sin(angle)).addScaledVector(end, Math.sin(t * angle) / Math.sin(angle)).normalize();
     const up = above(d), edge = 1 - t, reach = skull.reach(d), off = press(MIDDLE.y + d.y * reach, MIDDLE.z + d.z * reach, lerp(0.0012, 0.0045, up) * smoothstep(edge, 0, 0.16) + 0.0005);
-    out.point(d.clone().multiplyScalar(reach + off).add(MIDDLE), lerp(0.95, 0.66, up), lerp(1.02 - c.fade * smoothstep(-height(d), -34, 2), 1.1, up) * smoothstep(edge, -0.09, lerp(0.24, 0.05, up)), (i / around) * 16, t * 3.5);
+    out.point(d.clone().multiplyScalar(reach + off).add(MIDDLE), lerp(0.95, 0.66, up), lerp(0.26, lerp(1.02 - c.fade * smoothstep(-height(d), -34, 2), 1.1, up), smoothstep(edge, -0.01, lerp(0.4, 0.06, up))), (i / around) * 16, t * 3.5);
   }
   out.weave(rows + 1, around + 1, 0);
   const g = out.done({ rows: rows + 1, across: around + 1 }), first = out.count, soft: number[] = [], n = new Vector3(), flow = new Vector3(), wide = new Vector3(), p = new Vector3(), root = new Vector3(), bump = lumps(l.hair & 1023);
