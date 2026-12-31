@@ -2054,6 +2054,9 @@ export class Game {
     const v = this.view, cam = v.camera, b = this.ball, onGreen = this.putting && (this.state === 'plan' || this.state === 'swing');
     const planning = this.state === 'plan' || this.state === 'swing';
     v.guide.group.visible = planning;
+    // Speed streaks, for a driver who has not asked their device for less movement.
+    const rider = this.explorer, streaks = this.state === 'walk' && rider.driving && !STILL_EYES.matches;
+    v.rush.aim(dt, cam, streaks ? { cart: rider.cartBody, ...rider.velocity } : null);
     // A putt gets a shallow lens once the eye is down on the green.
     v.focus(onGreen ? this.distance + 9 : null, 0.005);
     const read = (onGreen || (this.state === 'walk' && !this.door && (this.lie.surface === 'green' || this.lie.surface === 'carpet'))) && this.help !== 'off';
