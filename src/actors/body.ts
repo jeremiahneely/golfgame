@@ -2,7 +2,7 @@ import {
   MathUtils,
   Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh, Vector3, Vector4, type IUniform, type Mesh, type Texture,
 } from 'three';
-import { CREASES, FOLDS, fold } from './creases';
+import { CREASES, LEGS, fold } from './creases';
 import { STITCH, PANELS, leather, tailor } from './kit';
 import { makeUp, portraitMaterials, shapePortrait } from './portrait';
 import type { Look } from '../people/look';
@@ -27,7 +27,7 @@ export interface GolferData {
 }
 export interface GolferAssets {
   data: GolferData; bin: ArrayBuffer;
-  tex: Record<'skin' | 'shoes' | 'hair' | 'eyes' | 'brows' | 'lashes' | 'cloth' | 'clothNormal' | 'knit', Texture>;
+  tex: Record<'skin' | 'shoes' | 'hair' | 'eyes' | 'brows' | 'lashes' | 'cloth' | 'clothNormal' | 'folds' | 'knit', Texture>;
 }
 
 /**
@@ -227,25 +227,26 @@ function cloth(tex: GolferAssets['tex'], color: number, weave: number, sheen: nu
     sheen, sheenRoughness: 0.55, sheenColor: new Color(color).lerp(new Color(0xffffff), 0.5),
   });
   const own = look && OTHERS.uniforms(look), pattern = look ? OTHERS.panels[kind] : PANELS[panel];
-  const pleats = kind === 'shirt' || kind === 'trousers' ? FOLDS[kind] : null, bends = { value: new Vector4() }; m.userData.bends = bends.value;
+  const pull = kind === 'shirt', legs = kind === 'trousers', bends = { value: new Vector4() }; m.userData.bends = bends.value;
   m.onBeforeCompile = (s) => {
-    s.uniforms.uKnit = { value: tex.knit }; if (pleats) s.uniforms.uFolds = bends; if (look) Object.assign(s.uniforms, own);
+    s.uniforms.uKnit = { value: tex.knit }; if (pull || legs) s.uniforms.uFolds = bends; if (legs) s.uniforms.uLegs = { value: tex.folds }; if (look) Object.assign(s.uniforms, own);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth; varying vec3 vRest;${look ? ' attribute vec3 rest;' : ''}`).replace('#include <uv_vertex>', `#include <uv_vertex>\nvCloth = uv; vRest = ${look ? 'rest' : 'position'};`);
     if (look) s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nuniform vec2 uBuild;\n${BUILD}`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = shaped(transformed, uBuild);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth; varying vec3 vRest; uniform sampler2D uKnit;\n${look ? OTHERS.head : ''}${STITCH}${kind === 'cap' ? CAP_SEAMS : ''}${pleats ? CREASES : ''}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vCloth; varying vec3 vRest; uniform sampler2D uKnit;\n${look ? OTHERS.head : ''}${STITCH}${kind === 'cap' ? CAP_SEAMS : ''}${pull ? CREASES : legs ? LEGS : ''}`)
       .replace('#include <normal_fragment_maps>', /* glsl */`#include <normal_fragment_maps>
+${legs ? 'normal = leaning(tbn, mapN.xy / max(mapN.z, 0.2) + bent.xy);' : ''}
 vec2 knit = (texture2D(uKnit, vCloth * ${weave.toFixed(1)}).xy * 2.0 - 1.0) * (1.0 - smoothstep(1.0, 5.0, length(vViewPosition)));
 float threads = max(fwidth(vCloth.x), fwidth(vCloth.y)) * ${weave.toFixed(1)} * 8.0;
 normal = normalize(normal + vec3(knit * 0.11 * (1.0 - smoothstep(0.14, 0.5, threads)), 0.0));
-${pleats ? `normal = creased(normal, -vViewPosition, ${pleats}(vRest, uFolds));` : ''}
+${pull ? 'normal = creased(normal, -vViewPosition, pullFolds(vRest, uFolds));' : ''}
 ${kind !== 'cap' ? '' : `float fold = capHeight(vRest); vec2 rise = vec2(dFdx(fold), dFdy(fold));
 vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), rx = cross(py, normal), ry = cross(normal, px); float area = dot(px, rx);
 vec3 slope = sign(area) * (rise.x * rx + rise.y * ry);
 normal = normalize(abs(area) * normal - slope);`}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${kind === 'cap' ? 'diffuseColor.rgb *= capShade(vRest);' : pleats ? `diffuseColor.rgb *= 1.0 + 200.0 * min(0.0, ${pleats}(vRest, uFolds));` : ''}\n{ vec3 p = vRest; ${pattern} }`);
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${kind === 'cap' ? 'diffuseColor.rgb *= capShade(vRest);' : pull ? 'diffuseColor.rgb *= 1.0 + 200.0 * min(0.0, pullFolds(vRest, uFolds));' : legs ? 'vec3 bent = legFolds(vCloth, vRest.x); diffuseColor.rgb *= 1.0 + bent.z;' : ''}\n{ vec3 p = vRest; ${pattern} }`);
   };
   m.customProgramCacheKey = () => `cloth${weave}${folds}${panel}${look ? 'other' : ''}`;
-  m.userData.own = own; return port(m, 'cloth', { kind, panel, weave, knit: tex.knit, own, bends });
+  m.userData.own = own; return port(m, 'cloth', { kind, panel, weave, knit: tex.knit, folds: tex.folds, own, bends });
 }
 
 /** Dyes clothes that were made for one look to suit another. */

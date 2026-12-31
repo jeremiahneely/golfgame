@@ -6,8 +6,8 @@ import { DOWN } from '../gallery';
 import { live } from './material';
 import { makers } from './ports';
 import {
-  type Node, Discard, Fn, abs, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cross, dFdx, dFdy, diffuseColor, dot, float, frontFacing, fwidth, length, materialColor, materialNormal, max, min, mix, normalGeometry,
-  normalLocal, normalView, normalViewGeometry, normalize, oneMinus, positionGeometry, positionLocal, positionView, reference, referenceAttribute, reflect, sign, smoothstep, texture, textureLevel, uniform, uv, varying, vec2, vec3, vec4, wgslFn,
+  type Node, Discard, Fn, abs, attribute, bitangentView, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, cross, dFdx, dFdy, diffuseColor, dot, float, frontFacing, fwidth, length, materialColor, materialNormal, max, min, mix, normalGeometry,
+  normalLocal, normalView, normalViewGeometry, normalize, oneMinus, positionGeometry, positionLocal, positionView, reference, referenceAttribute, reflect, sign, smoothstep, tangentView, texture, textureLevel, uniform, uv, varying, vec2, vec3, vec4, wgslFn,
 } from './tsl';
 
 /** WebGPU versions of the people: the crowds moved by poses in a picture, and the golfers' cloth, leather, skin, hair and eyes. */
@@ -169,13 +169,20 @@ fn monogram(p: vec2f) -> f32 {
 const seamLine: Node = wgslFn(/* wgsl */`fn creaseLine(d: f32, w: f32) -> f32 { return 1.0 - smoothstep(0.0, w, abs(d)); }`);
 const CAP_SEAM: Node = wgslFn(/* wgsl */`
 fn capSeam(p: vec3f) -> f32 { let c = p.xz - vec2f(0.0, 0.056); let r = length(c); let a = atan2(c.x, c.y) / 1.0471976; return creaseLine(fract(a + 0.5) - 0.5, 0.0018 / max(r, 0.012)) * step(0.0085, r) * step(r, 0.112) * step(1.752, p.y); }`, [seamLine]);
-/** Creases at the bends: CREASES in actors/creases.ts. */
+/** The pull of the polo: CREASES in actors/creases.ts. */
 const RIDGE: Node = wgslFn(/* wgsl */`
 fn ridge(t: f32) -> f32 { return pow(0.5 + 0.5 * cos(6.2831853 * t), 2.2) - 0.36; }`);
-const KNEE_FOLDS: Node = wgslFn(/* wgsl */`
-fn kneeFolds(p: vec3f, k: vec4f) -> f32 { let l = p.x > 0.0; let knee = smoothstep(0.3, 1.0, select(k.y, k.x, l)); let hip = smoothstep(0.3, 1.2, select(k.w, k.z, l)); let x = abs(p.x); let wave = 0.007 * sin(p.x * 38.0 + p.z * 26.0) + 0.004 * sin(p.x * 23.0 - p.y * 31.0); let q = p.y - 0.565; let aside = x - 0.155; let back = smoothstep(-0.7, 0.6, (0.03 - p.z) / 0.075); let behind = ridge((q + wave + 6.0 * aside * aside * q / (abs(q) + 0.025)) / (0.03 + 0.12 * abs(q))) * exp(-q * q / 0.0085) * back; let c = p.y - 0.945 - 0.42 * (x - 0.07); let front = smoothstep(0.015, 0.075, p.z); let groin = ridge((c + wave) / 0.031) * exp(-c * c / 0.0021) * front * smoothstep(0.012, 0.04, x); return 0.0048 * knee * behind + 0.0055 * hip * groin; }`, [RIDGE]);
 const PULL_FOLDS: Node = wgslFn(/* wgsl */`
 fn pullFolds(p: vec3f, k: vec4f) -> f32 { let twist = smoothstep(0.3, 1.0, abs(k.x)); let x = p.x * sign(k.x); let s = x * 0.78 - (p.y - 1.27) * 0.62; let t = x * 0.62 + (p.y - 1.27) * 0.78; let torso = 1.0 - smoothstep(0.16, 0.2, abs(p.x)); let front = smoothstep(-0.02, 0.06, p.z); let run = smoothstep(-0.27, -0.12, t) * (1.0 - smoothstep(0.1, 0.24, t)); let open = 0.05 + 0.05 * abs(t); return 0.0058 * twist * torso * front * run * ridge((s + 0.008 * sin(t * 21.0) + 0.004 * sin(p.x * 57.0)) / open) * exp(-s * s / 0.011); }`, [RIDGE]);
+/** The folds of bent knees and hips: LEGS in actors/creases.ts. Read from a picture, so nothing here depends on `dFdx` of a long sum. */
+const legFolds = (folds: Texture, bends: Node, at: Node, x: Node): Node => {
+  const bend = mix(bends.yw, bends.xz, smoothstep(-0.012, 0.012, x)), p = vec2(at.x.div(1.6).clamp(0.002, 0.498), at.y.div(0.61));
+  return texture(folds, p).xyz.sub(0.50196).mul(bend.x).add(texture(folds, p.add(vec2(0.5, 0))).xyz.sub(0.50196).mul(bend.y)).mul(vec3(2.4, 2.4, 1));
+};
+const leaning = (map: Node, more: Node): Node => {
+  const lean = map.xy.div(max(map.z, 0.2)).add(more), long = (v: Node): Node => v.mul(max(dot(v, v), 1e-12).inverseSqrt());
+  return normalize(normalView.add(long(tangentView).mul(lean.x)).add(long(bitangentView).mul(lean.y)));
+};
 type Kind = 'shirt' | 'trousers' | 'cap' | 'plain';
 const CAP_HEIGHT: Node = wgslFn(/* wgsl */`fn capHeight(p: vec3f) -> f32 { return -0.0007 * capSeam(p) * (1.0 - smoothstep(0.0006, 0.0016, max(fwidth(p.x), max(fwidth(p.y), fwidth(p.z))))); }`, [CAP_SEAM]);
 const CAP_SHADE: Node = wgslFn(/* wgsl */`
@@ -411,11 +418,12 @@ makers({
   shoe: (_, __, { like }) => leather(like, 'shoe'),
   glove: (_, __, { like }) => leather(like, 'glove'),
   cloth: (_, data, { like }) => {
-    const d = data as unknown as { kind: Kind; panel: Kind | 'work'; weave: number; knit: Texture; own?: Look; bends: IUniform }, m = like() as Made;
-    const pleats = d.kind === 'shirt' ? PULL_FOLDS : d.kind === 'trousers' ? KNEE_FOLDS : null, bent = pleats && live(d.bends, 'vec4');
+    const d = data as unknown as { kind: Kind; panel: Kind | 'work'; weave: number; knit: Texture; folds: Texture; own?: Look; bends: IUniform }, m = like() as Made;
+    const pleats = d.kind === 'shirt' ? PULL_FOLDS : null, bent = pleats && live(d.bends, 'vec4');
     const u = d.own, rest = varying(u ? attribute('rest', 'vec3') : positionGeometry, 'vRest'), woven = varying(uv(), 'vCloth'), v = (name: string, type: string): Node => live(u![name] as IUniform, type);
     if (u) reshape(m, (p) => SHAPED({ p0: p, b: live(u.uBuild as IUniform, 'vec2') }));
     let c: Node = materialColor.rgb; if (d.kind === 'cap') c = c.mul(CAP_SHADE({ p: rest })); else if (pleats) c = c.mul(min(pleats({ p: rest, k: bent }), 0).mul(200).add(1));
+    const legs = d.kind === 'trousers' ? legFolds(d.folds, live(d.bends, 'vec4'), woven, rest.x) : null; if (legs) c = c.mul(legs.z.add(1));
     if (u) {
       if (d.kind === 'shirt') c = THEIR_SHIRT({ c0: c, p: rest, dye0: v('uDye', 'color'), trim: v('uTrim', 'color'), accent: v('uAccent', 'color'), how: vec3(v('uCut', 'float'), v('uCrest', 'float'), v('uHem', 'float')), cloth: woven });
       else if (d.kind === 'trousers') c = THEIR_TROUSERS({ c0: c, p: rest, dye: v('uDye', 'color'), trim: v('uTrim', 'color'), accent: v('uAccent', 'color'), plaid: v('uPlaid', 'float'), cut: v('uCut', 'float'), belted: v('uBelt', 'float') });
@@ -430,7 +438,8 @@ makers({
     m.normalNode = Fn(() => {
       const slopes = knit.xy.mul(2).sub(1).mul(oneMinus(smoothstep(1, 5, length(positionView))));
       const threads = max(fwidth(woven.x), fwidth(woven.y)).mul(d.weave * 8);
-      const n = normalize(materialNormal.add(vec3(slopes.mul(0.11).mul(oneMinus(smoothstep(0.14, 0.5, threads))), 0))).toVar();
+      const cloth = legs ? leaning(texture(m.normalMap as unknown as Texture, woven).xyz.mul(2).sub(1), legs.xy) : materialNormal;
+      const n = normalize(cloth.add(vec3(slopes.mul(0.11).mul(oneMinus(smoothstep(0.14, 0.5, threads))), 0))).toVar();
       if (d.kind === 'cap' || pleats) {
         const h = (pleats ? pleats({ p: rest, k: bent }) : CAP_HEIGHT({ p: rest })).toVar(), across = (f: Node): Node => f(h);
         const px = dFdx(positionView), py = dFdy(positionView), rx = cross(py, n), ry = cross(n, px), area = dot(px, rx);
