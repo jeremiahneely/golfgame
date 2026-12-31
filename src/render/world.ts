@@ -244,6 +244,7 @@ export class WorldView implements View {
   /** Shows a scenery's own painted distance through the haze: see `painted` in post.ts. The WebGPU picture leaves such materials out of its fog by itself. */
   set painted(metres: number) { this.post.painted = metres; }
   set double(k: number) { this.post.double = k; }
+  get rush() { return this.post.rush; }
   set grid(v: number) { this.uniforms.uGrid.value = v; }
 
   stats(): ReturnType<View['stats']> { const i = this.renderer.info; return { calls: i.render.calls, triangles: i.render.triangles, geometries: i.memory.geometries, textures: i.memory.textures }; }

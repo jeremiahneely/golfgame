@@ -130,6 +130,8 @@ export class Explorer {
   get slide(): number { return this.wreck && !this.wreck.rested && !this.wreck.under ? this.wreck.slide : 0; }
   get beneath(): SurfaceId { return this.under(this.car); }
   get driving(): boolean { return this.mode === 'cart'; }
+  /** The cart as it is drawn. */
+  get cartBody() { return this.cart.group; }
   get cartSpeed(): number { return Math.hypot(this.car.vx, this.car.vz); }
   /** Where the food and drink are: on the cart, or with the caddie. */
   get cartAt(): Spot { return this.walkingOnly ? this.porter : this.car; }

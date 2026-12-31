@@ -254,6 +254,7 @@ export class GpuWorldView implements View {
   }
   set painted(_metres: number) { /* its haze belongs to each material, and painted scenery asks for none */ }
   set double(k: number) { this.post.double = k; }
+  get rush() { return this.post.rush; }
   set grid(v: number) { this.uniforms.uGrid.value = v; }
 
   resize(width: number, height: number): void {

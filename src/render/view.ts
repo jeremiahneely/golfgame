@@ -8,6 +8,7 @@ import type { Settings } from './graphics';
 import type { PracticeGround } from './practice';
 import type { AimGuide, BallView, SlopeBeads, Tracer } from './props';
 import type { Room } from './room';
+import type { Rush } from './rush';
 
 export type Backend = 'webgl' | 'webgpu';
 /** The calls that a picture drawn ahead of the scene makes. Both renderers answer them alike. */
@@ -17,6 +18,8 @@ export type Painter = Pick<WebGLRenderer, 'getRenderTarget' | 'setRenderTarget' 
 export interface View {
   readonly backend: Backend;
   readonly scene: Scene; readonly camera: PerspectiveCamera;
+  /** The streaks of speed in a fast cart. */
+  readonly rush: Rush;
   readonly ball: BallView; readonly tracer: Tracer; readonly guide: AimGuide; readonly beads: SlopeBeads; readonly practice: PracticeGround; readonly debris: Debris;
   /** The balloons going up from the field beside the course, where they do. */
   readonly ascent: AscentView | null;

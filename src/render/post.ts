@@ -3,6 +3,7 @@ import {
   WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Scene, type PixelFormat, type Texture, type TextureDataType, type WebGLRenderer,
 } from 'three';
 import type { Air } from './sun';
+import { Rush } from './rush';
 import { GLARE, LIT, NIGHT_AIR, UNLIT, type NightLight } from './lamps';
 
 const VERTEX = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -23,6 +24,8 @@ export class Post {
   private readonly colour: { type: TextureDataType; format: PixelFormat };
   /** Where the lens is focused in metres, and how wide the blur behind that grows as a share of the picture's height. */
   readonly lens = new Vector2(10, 0);
+  /** The streaks of speed in a fast cart. */
+  readonly rush = new Rush();
   private readonly quad = new Mesh(new PlaneGeometry(2, 2));
   private readonly flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly size = new Vector2(1, 1);
@@ -119,8 +122,23 @@ export class Post {
         c *= mix(vec3(0.982, 1.003, 1.024), vec3(1.018, 1.001, 0.979), smoothstep(0.05, 0.7, l));
         return mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116) * c;
       }
+      uniform float uRush, uReach; uniform vec2 uRushFrom; uniform vec4 uCart;
+      // How far a spot belongs to the cart: inside its patch of screen and no further off than it is.
+      float cartAt(vec2 uv) { vec2 q = (uv - uCart.xy) / max(uCart.zw, vec2(1e-4)); q *= q; return (1.0 - smoothstep(0.8, 1.25, sqrt(sqrt(dot(q, q))))) * step(distanceAt(uDepth, uv), uReach); }
       void main() {
         vec3 c = clamp(texture2D(uScene, vUv).rgb, 0.0, 60.0); float dist = distanceAt(uDepth, vUv);
+        if (uRush > 0.0) {
+          vec2 away = vUv - uRushFrom; float amount = uRush * smoothstep(0.08, 0.62, length(away)) * (1.0 - cartAt(vUv));
+          if (amount > 0.004) {
+            // Read back toward where the cart is heading, leaving the cart itself out so that it never smears over the ground.
+            float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), total = 0.001; vec3 sum = c * 0.001;
+            for (int i = 0; i < 12; i++) {
+              vec2 at = vUv - away * (0.12 * amount * (float(i) + jitter) / 12.0);
+              float w = 1.0 - cartAt(at); sum += clamp(texture2D(uScene, at).rgb, 0.0, 60.0) * w; total += w;
+            }
+            c = sum / total;
+          }
+        }
         // The shading pass is noisy by design; average neighbours at a similar depth.
         if (uShaded > 0.5 && dist < 90.0) {
           // Cross-bilateral reconstruction: blend only equal-depth neighbours.
@@ -175,7 +193,7 @@ export class Post {
         if (uSunAt.z > 0.0) { vec2 d = (vUv - uSunAt.xy) * vec2(uAspect, 1.0); c += vec3(1.0, 0.90, 0.77) * 0.058 * uSunAt.z * exp(-dot(d, d) * 2.4); }
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.23;
         gl_FragColor = vec4(clamp(film(c * uExposure), 0.0, 1.0), 1.0);
-      }`, { uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uPainted: { value: 1e9 }, uThick: air.thick, uAirIn: air.haze, uLook: air.look, uNight: { value: 0 }, uLamps: { value: null }, uLampArea: { value: new Vector4() }, uGlowAmount: { value: 0.05 } });
+      }`, { uRush: { value: 0 }, uReach: { value: 0 }, uRushFrom: { value: new Vector2() }, uCart: { value: new Vector4() }, uScene: { value: this.scene.texture }, uGlow: { value: this.glow[0].texture }, uShade: { value: this.shade.texture }, uDepth: { value: depth }, uBlur: { value: this.soft.texture }, uShadePixel: { value: new Vector2() }, uExposure: { value: 1.25 }, uSunAt: { value: new Vector3() }, uSun: { value: new Vector3() }, uUnproject: { value: new Matrix4() }, uView: { value: new Matrix4() }, uAspect: { value: 1 }, uReversed: { value: 0 }, uClip: { value: new Vector2() }, uSoft: { value: 0 }, uShaded: { value: 1 }, uPainted: { value: 1e9 }, uThick: air.thick, uAirIn: air.haze, uLook: air.look, uNight: { value: 0 }, uLamps: { value: null }, uLampArea: { value: new Vector4() }, uGlowAmount: { value: 0.05 } });
 
     this.finish = pass(/* glsl */`
       uniform sampler2D uFrom; uniform vec2 uPixel; uniform float uTime, uDouble;
@@ -245,6 +263,8 @@ export class Post {
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = at.clone().sub(camera.position).normalize().dot(camera.getWorldDirection(SCRATCH2));
     at.project(camera); g.uSunAt.value.set(at.x * 0.5 + 0.5, at.y * 0.5 + 0.5, this.lamps ? 0 : Math.max(0, facing) * this.air.look.value.z ** 2); g.uAspect.value = this.size.x / this.size.y;
     g.uGlow.value = this.glow[0].texture; g.uShadePixel.value.set(1 / this.shade.width, 1 / this.shade.height);
+    const { strength, from: heading, patch, reach } = this.rush; g.uRush.value = strength;
+    if (strength) { g.uRushFrom.value.set(heading.x * 0.5 + 0.5, heading.y * 0.5 + 0.5); g.uCart.value.set(patch.x * 0.5 + 0.5, patch.y * 0.5 + 0.5, patch.z * 0.5, patch.w * 0.5); g.uReach.value = reach; }
     this.draw(this.grade, this.graded);
     this.finish.uniforms.uPixel.value.set(1 / this.size.x, 1 / this.size.y); this.finish.uniforms.uTime.value = (time * 60) % 97;
     this.draw(this.finish, null);
