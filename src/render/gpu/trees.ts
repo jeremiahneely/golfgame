@@ -9,7 +9,7 @@ import type { Assets, TreeModel } from '../assets';
 import { GOLD, brightness, frame, leafMap, leafTint, send, townTrees, turned } from '../trees';
 import { NaturalMaterial } from './material';
 import { CASTS } from './sunlight';
-import { Discard, Fn, type Node, atan, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, length, max, min, mix, mod, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, saturate, sin, smoothstep, step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from './tsl';
+import { Discard, Fn, type Node, atan, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, length, max, min, mix, mod, normalize, positionGeometry, pow, positionView, positionViewDirection, positionWorld, saturate, sin, smoothstep, step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from './tsl';
 import { grain } from './steady';
 
 /** The most of a tree each of the three bands draws, as a share of its sprays and branches. */
@@ -28,6 +28,29 @@ class Batch {
   put(t: Stand, show: number): void { if (this.count >= this.most) return; const i = this.count++; this.root.setXYZW(i, t.x, t.y, t.z, t.rotation); this.form.setXYZW(i, t.scale * t.spread, t.scale, show, t.tint * 0.98 + Math.round(t.turn * 20)); }
   send(): void { (this.mesh.geometry as InstancedBufferGeometry).instanceCount = this.count; this.mesh.visible = this.count > 0; send(this.root, this.count); send(this.form, this.count); }
 }
+/** The rounded mass of a crown, in metres on its model: its middle, half its height and its radius. */
+interface Crown { middle: Vector3; half: number; radius: number }
+const crowns = new WeakMap<TreeModel, Crown>();
+function crownOf(m: TreeModel): Crown {
+  let c = crowns.get(m); if (c) return c;
+  const p = m.leaves.getAttribute('position'), n = p.count, middle = new Vector3(), at = new Vector3(), ys = new Float32Array(n), rs = new Float32Array(n);
+  for (let i = 0; i < n; i++) { middle.add(at.fromBufferAttribute(p, i)); ys[i] = at.y; } middle.divideScalar(Math.max(1, n));
+  for (let i = 0; i < n; i++) rs[i] = Math.hypot(p.getX(i) - middle.x, p.getZ(i) - middle.z); ys.sort(); rs.sort();
+  const low = ys[Math.floor(n * 0.03)] ?? 0, high = ys[Math.floor(n * 0.97)] ?? 1; middle.y = (low + high) / 2;
+  crowns.set(m, c = { middle, half: Math.max(0.2, (high - low) / 2), radius: Math.max(0.2, rs[Math.floor(n * 0.92)] ?? 1) }); return c;
+}
+/**
+ * How much sun is left at `q`, once it has come in along `sun` through the leaves. A crown is taken for a soft ball of radius 1, thickest in the middle, so there is
+ * no edge to it: its near side is bright, and the light dies away inside and behind.
+ */
+const sunIn = (q: Node, sun: Node): Node => {
+  const to = normalize(sun), along = dot(q, to).toVar(), aside = max(dot(q, q).sub(along.mul(along)), 0);
+  return exp(exp(aside.mul(-1.5)).div(exp(along.mul(3)).add(1)).mul(-3));
+};
+/** How open a leaf at `q` lies to the sky: what the model says of its own bough, less the further in it is. */
+const openAt = (q: Node, ao: Node): Node => ao.mul(mix(0.3, 1, smoothstep(0.35, 1.05, length(q))));
+/** Where a spot on a model lies in its crown, whose edge is 1 from the middle. */
+const inCrown = (c: Crown): Node => positionGeometry.sub(uniform(c.middle)).div(uniform(new Vector3(c.radius, c.half, c.radius)));
 interface Kind { row: number; model: TreeModel; leaves: Batch[]; bark: Batch[]; near: [Batch, Batch]; wide: [Batch, Batch]; triangles: number }
 
 /**
@@ -40,6 +63,7 @@ export class GpuTrees {
   private readonly spots: Stand[]; private readonly kinds: (Kind | undefined)[] = []; private readonly rows: number[];
   private readonly cards: Mesh; private readonly cardRoot: InstancedBufferAttribute; private readonly cardForm: InstancedBufferAttribute;
   private readonly atlas: RenderTarget[] = []; private readonly time = uniform(0); private readonly last = new Vector3(1e9, 0, 0); private readonly facing = new Vector3(); private fov = 0; private high = 0;
+  private readonly sun = uniform(new Vector3(0, 1, 0)); private readonly cardCrown: InstancedBufferAttribute;
   private readonly yard: { box: Vector4; top: number } | null = null;
 
   constructor(renderer: WebGPURenderer, course: Course, assets: Assets, public range: number, private readonly cell: number) {
@@ -59,7 +83,7 @@ export class GpuTrees {
       this.kinds[k] = kind;
     });
     const { colour, shape } = this.photograph(renderer, assets), plane = new PlaneGeometry(1, 1), g = new InstancedBufferGeometry(); plane.translate(0, 0.5, 0); g.index = plane.index; for (const [k, a] of Object.entries(plane.attributes)) g.setAttribute(k, a);
-    g.setAttribute('iRoot', this.cardRoot = new InstancedBufferAttribute(new Float32Array(this.spots.length * 4), 4)); g.setAttribute('iForm', this.cardForm = new InstancedBufferAttribute(new Float32Array(this.spots.length * 4), 4)); g.instanceCount = 0;
+    g.setAttribute('iRoot', this.cardRoot = new InstancedBufferAttribute(new Float32Array(this.spots.length * 4), 4)); g.setAttribute('iForm', this.cardForm = new InstancedBufferAttribute(new Float32Array(this.spots.length * 4), 4)); g.setAttribute('iCrown', this.cardCrown = new InstancedBufferAttribute(new Float32Array(this.spots.length * 4), 4)); g.instanceCount = 0;
     this.cards = new Mesh(g, this.cardMaterial(colour, shape, autumn)); this.cards.frustumCulled = false; this.cards.receiveShadow = true; this.group.add(this.cards);
   }
 
@@ -81,6 +105,11 @@ export class GpuTrees {
     const w = turnBy(p.mul(vec3(form.x, form.y, form.x))).add(root.xyz), n = attribute('normal', 'vec3');
     return { place: w.add(vec3(move.x, 0, move.y)), face: normalize(turnBy(n)), seen, grow: varying(floor(form.z.mul(0.5)).div(100), 'vGone') };
   }
+  /** Which way a spray faces, leaning toward the way its part of the crown does. Left to itself, every spray would catch the light alone, and the crown would fall apart into flecks. */
+  private rounded(face: Node, crown: Crown): Node {
+    const w = attribute('iRoot', 'vec4').w, c = cos(w), s = sin(w), o = inCrown(crown);
+    return normalize(face.add(vec3(o.x.mul(c).add(o.z.mul(s)), o.y, o.z.mul(c).sub(o.x.mul(s))).mul(0.8)));
+  }
   /** Over a mini golf course the low branches are sawn off, up to a height people can walk and putt under. */
   private sawn(): Node | null {
     const y = this.yard; if (!y) return null; const p = positionWorld, off = varying(length(p.xz.sub(attribute('iRoot', 'vec4').xz)), 'vOff'), b = uniform(y.box);
@@ -88,7 +117,7 @@ export class GpuTrees {
   }
 
   private leafMaterial(m: TreeModel, assets: Assets, autumn: boolean): NaturalMaterial {
-    const map = leafMap(m, assets), k = new NaturalMaterial(), { place, face, grow } = this.stand(true), form = attribute('iForm', 'vec4'), spec = TREE_SPECS.find((s) => s.id === m.id)!;
+    const map = leafMap(m, assets), k = new NaturalMaterial(), { place, face, grow } = this.stand(true), crown = crownOf(m), form = attribute('iForm', 'vec4'), spec = TREE_SPECS.find((s) => s.id === m.id)!;
     k.side = DoubleSide; k.alphaToCoverage = true; k.positionNode = place; k.metalnessNode = float(0);
     const at = varying(uv(), 'vLeafUv'), pic = texture(map, at).bias(-0.9).toVar(), size = vec2((map.image as ImageBitmap).width, (map.image as ImageBitmap).height), shrunk = length(fwidth(at.mul(size))).toVar();
     // Crisp edges where a leaf is wider than a pixel. Smaller than that, the picture's own blur stands for the share of light that gets through.
@@ -109,10 +138,15 @@ export class GpuTrees {
     if (autumn) c = c.mul(mix(vec3(1), uniform(GOLD), varying(floor(form.w).div(20), 'vTurn')));
     const lit = c.toVar(); k.colorNode = vec4(lit.mul(mix(0.68, 1.06, ao)), 1); k.roughnessNode = float(needles ? 0.76 : 0.72).add(own.mul(0.12));
     // The brighter parts of the picture stand out toward the eye, so single leaves catch the light.
-    const l = vein, bump = vec3(dFdx(l), dFdy(l), 0).mul(-0.22).mul(smoothstep(5, 1.5, shrunk)), n = varying(face, 'vFace');
+    const l = vein, bump = vec3(dFdx(l), dFdy(l), 0).mul(-0.22).mul(smoothstep(5, 1.5, shrunk)), n = varying(this.rounded(face, crown), 'vFace');
+    // The rounded mass of the crown shows in how the sun comes through it: bright on the near side, dying away inside and behind.
+    const turn = attribute('iRoot', 'vec4').w, cs = cos(turn), sn = sin(turn), s = this.sun, mass = uniform(new Vector3(crown.radius, crown.half, crown.radius));
+    const inward = vec3(s.x.mul(cs).sub(s.z.mul(sn)), s.y, s.x.mul(sn).add(s.z.mul(cs))).div(mass.mul(form.xyx)), q = inCrown(crown);
+    k.sunNode = varying(sunIn(q, inward), 'vSunIn'); const open = varying(openAt(q, attribute('ao', 'float')), 'vOpen'); k.aoNode = mix(0.4, 1.2, open);
+    k.throughNode = lit.mul(needles ? vec3(0.8, 0.95, 0.42) : vec3(1.05, 1.25, 0.4)).mul(mix(0.12, needles ? 0.62 : 1, open));
     k.normalNode = normalize(transformNormalToView(normalize(n)).add(clamp(bump, -0.6, 0.6)));
-    k.specularNode = mix(0.12, needles ? 0.5 : 0.45, ao); k.edgeNode = float(0.1); k.aoNode = mix(0.55, 1.15, ao);
-    k.throughNode = lit.mul(needles ? vec3(0.8, 0.95, 0.42) : vec3(1.05, 1.25, 0.4)).mul(mix(0.2, needles ? 0.62 : 1, ao)); return k;
+    k.specularNode = mix(0.12, needles ? 0.5 : 0.45, ao); k.edgeNode = float(0.1);
+    return k;
   }
 
   private barkMaterial(m: TreeModel, assets: Assets): NaturalMaterial {
@@ -139,10 +173,11 @@ export class GpuTrees {
     // Each is taken in a small smoothed frame and copied over. Smoothing the whole sheet at once would take over a gigabyte.
     const film = new RenderTarget(cell, cell, { type: UnsignedByteType, samples: 4, generateMipmaps: false }), print = new NodeMaterial(); print.fragmentNode = texture(film.texture, vec2(uv().x, uv().y.oneMinus())); print.depthTest = print.depthWrite = false; print.blending = NoBlending;
     const sheet = new Mesh(new PlaneGeometry(2, 2), print), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new Scene(), eye = new OrthographicCamera(-0.5, 0.5, 1, 0, 0.1, 200); sheet.frustumCulled = false; flat.position.z = 0.5;
-    const paint = (mode: number, map: Texture, leaf: boolean, tint: Color): NodeMaterial => {
+    const paint = (mode: number, map: Texture, leaf: boolean, tint: Color, crown: Crown): NodeMaterial => {
       const k = new NodeMaterial(), t = texture(map, uv()).bias(-0.7), ao = varying(attribute('ao', 'float')); k.side = DoubleSide; k.blending = NoBlending;
       const vein = leaf ? clamp(mix(float(0.8), dot(t.rgb, vec3(0.3, 0.6, 0.1)).mul(uniform(1 / brightness(map))), 0.62), 0.5, 1.5) : float(1);
-      const seen: Node = mode ? vec4(normalize(varying(attribute('normal', 'vec3'))).mul(leaf ? mix(0.4, 1, ao) : float(0.7)).mul(0.5).add(0.5), 1) : vec4(t.rgb.mul(uniform(tint)).mul(vein).mul(leaf ? mix(0.68, 1.06, ao) : float(0.75)).sqrt(), 1);
+      const out = inCrown(crown), normal = attribute('normal', 'vec3');
+      const seen: Node = mode ? vec4(normalize(varying(leaf ? normalize(normal.add(out.mul(0.8))) : normal)).mul(leaf ? mix(0.3, 1, varying(openAt(out, attribute('ao', 'float')))) : float(0.6)).mul(0.5).add(0.5), 1) : vec4(t.rgb.mul(uniform(tint)).mul(vein).mul(leaf ? mix(0.68, 1.06, ao) : float(0.75)).sqrt(), 1);
       // A material with a fragment of its own ignores `maskNode`, and every spray would come out as a solid square.
       k.fragmentNode = leaf ? Fn(() => { Discard(t.a.lessThan(0.4)); return seen; })() : seen; return k;
     };
@@ -151,7 +186,7 @@ export class GpuTrees {
     const was = renderer.getRenderTarget(), clear = renderer.getClearColor(new Color()) as unknown as Color, alpha = renderer.getClearAlpha(), auto = renderer.autoClear;
     [colour, shape].forEach((to, mode) => this.rows.forEach((k, row) => {
       const m = assets.trees[k]!, pine = m.trunk === 'pine', s = frame(m), t = assets.tex;
-      const parts = [new Mesh(m.bark, paint(mode, m.skin ?? (pine ? t.barkPine : t.barkOak), false, m.skin ? new Color(1.15, 1.15, 1.1) : new Color(0.7, 0.62, 0.56).multiply(new Color(...m.barkTint ?? [1, 1, 1])))), new Mesh(m.leaves, paint(mode, leafMap(m, assets), true, leafTint(m)))];
+      const parts = [new Mesh(m.bark, paint(mode, m.skin ?? (pine ? t.barkPine : t.barkOak), false, m.skin ? new Color(1.15, 1.15, 1.1) : new Color(0.7, 0.62, 0.56).multiply(new Color(...m.barkTint ?? [1, 1, 1])), crownOf(m))), new Mesh(m.leaves, paint(mode, leafMap(m, assets), true, leafTint(m), crownOf(m)))];
       scene.add(...parts); eye.left = -s / 2; eye.right = s / 2; eye.top = s; eye.bottom = 0; eye.updateProjectionMatrix();
       for (let v = 0; v < VIEWS; v++) {
         const a = v * TURN; eye.position.set(Math.sin(a) * 60, 0, Math.cos(a) * 60); eye.lookAt(0, 0, 0); eye.updateMatrixWorld();
@@ -182,8 +217,13 @@ export class GpuTrees {
     c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.8);
     const lit = c.toVar(), deep = way.xyz.div(max(way.a, 0.05)).mul(2).sub(1).toVar(), raw = normalize(deep), cs = varying(cos(root.w), 'vCos'), sn = varying(sin(root.w), 'vSin'), n = vec3(raw.x.mul(cs).add(raw.z.mul(sn)), raw.y, raw.z.mul(cs).sub(raw.x.mul(sn))).toVar();
     // Light in a crown falls off from its sunny side and top inward. How deep a leaf sits is kept in the length of its direction.
-    const inner = smoothstep(0.36, 0.94, length(deep)).toVar();
-    k.colorNode = vec4(lit, 1); k.normalNode = transformNormalToView(n); k.roughnessNode = float(0.8); k.specularNode = float(0.5); k.edgeNode = float(0.2); k.aoNode = mix(0.5, 1.15, inner); k.throughNode = lit.mul(vec3(1, 1.2, 0.42)).mul(mix(0.15, 0.9, inner));
+    const inner = saturate(length(deep).sub(0.3).div(0.7)).toVar();
+    k.colorNode = vec4(lit, 1); k.normalNode = transformNormalToView(n); k.roughnessNode = float(0.8); k.specularNode = mix(0.1, 0.4, inner); k.edgeNode = float(0.08); k.aoNode = mix(0.52, 1.2, inner); k.throughNode = lit.mul(vec3(1, 1.2, 0.42)).mul(mix(0.08, 0.5, inner));
+    // The same way in for the sun as in a tree close by. What one sees of a crown is the side toward the eye.
+    const crown = varying(attribute('iCrown', 'vec4'), 'vCrown'), s = this.sun, ray = varying(vec3(dot(s, side), s.y, dot(s, to)), 'vRay'), cx = varying(q.x.mul(wide), 'vCardX').div(crown.x), cy = varying(q.y.mul(high), 'vCardY').sub(crown.z).div(crown.y);
+    const front = max(float(1).sub(cx.mul(cx)).sub(cy.mul(cy)), 0).sqrt().mul(mix(0.1, 0.95, inner));
+    // Boughs shade their own far side too, which a flat picture cannot cast on itself.
+    k.sunNode = pow(sunIn(vec3(cx, cy, front), ray.div(crown.xyx)), 1.5).mul(mix(0.22, 1, smoothstep(-0.55, 0.75, dot(n, s))));
     // The leaf stands about as far out from the trunk as it faces outward.
     k.receivedShadowPositionNode = positionWorld.add(n.mul(varying(wide.mul(0.3), 'vReach')).mul(vec3(1, 0.4, 1))); return k;
   }
@@ -196,7 +236,7 @@ export class GpuTrees {
     const pixels = Math.min(height, 1100) / (2 * Math.tan((camera.fov * Math.PI) / 360)), cone = Math.cos(Math.min(3, Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + 0.24));
     const reach = this.range * 1.9, budget = this.range <= 18 ? 220000 : this.range <= 30 ? 420000 : this.range <= 50 ? 850000 : 1700000, close: { t: Stand; d: number; share: number }[] = []; let want = 0, cards = 0;
     for (const k of this.kinds) if (k) for (const b of [...k.leaves, ...k.bark]) b.count = 0;
-    const card = (t: Stand, here: number) => { const i = cards++; this.cardRoot.setXYZW(i, t.x, t.y, t.z, t.rotation); this.cardForm.setXYZW(i, t.size * t.spread, t.size, t.row + Math.min(0.99, here), t.tint * 0.98 + Math.round(t.turn * 20)); };
+    const card = (t: Stand, here: number) => { const i = cards++, c = crownOf(this.kinds[t.variant]!.model); this.cardCrown.setXYZW(i, c.radius * t.scale * t.spread, c.half * t.scale, c.middle.y * t.scale, 0); this.cardRoot.setXYZW(i, t.x, t.y, t.z, t.rotation); this.cardForm.setXYZW(i, t.size * t.spread, t.size, t.row + Math.min(0.99, here), t.tint * 0.98 + Math.round(t.turn * 20)); };
     for (const t of this.spots) {
       const dx = t.x - eye.x, dz = t.z - eye.z, d = Math.hypot(dx, dz), wide = t.size * t.spread; if (d > wide + 4 && (dx * AHEAD.x + dz * AHEAD.z + wide) / d < cone) continue;
       const far = reach * (TREE_SPECS[t.variant].near ?? 1) * Math.min(1.25, Math.max(0.4, t.size / 11)); if (t.far || d > far) { card(t, 1); continue; }
@@ -211,10 +251,11 @@ export class GpuTrees {
       k.leaves[band].put(t, show); k.bark[band].put(t, show);
     }
     for (const k of this.kinds) if (k) for (const b of [...k.leaves, ...k.bark]) b.send();
-    (this.cards.geometry as InstancedBufferGeometry).instanceCount = cards; this.cards.visible = cards > 0; send(this.cardRoot, cards); send(this.cardForm, cards);
+    (this.cards.geometry as InstancedBufferGeometry).instanceCount = cards; this.cards.visible = cards > 0; send(this.cardRoot, cards); send(this.cardForm, cards); send(this.cardCrown, cards);
   }
   /** Sets out what casts a shadow into one of the sun's maps, a square `half` metres to each side of `at`. */
   cast(map: 'near' | 'wide', at: Vector3, half: number, sun: Vector3): void {
+    this.sun.value.copy(sun).normalize();
     const flat = Math.hypot(sun.x, sun.z) || 1, sx = sun.x / flat, sz = sun.z / flat, lean = flat / Math.max(sun.y, 0.15), share = map === 'near' ? (this.range <= 30 ? 0.28 : 0.5) : 0.13;
     for (const k of this.kinds) if (k) for (const b of k[map]) b.count = 0;
     for (const t of this.spots) {

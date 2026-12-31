@@ -47,9 +47,10 @@ type Lit = { sweptNode?: Node; turfNode?: Node; lies?: Node; setupDiffuseColor(b
 
 /** Light that comes through a thin leaf from behind, on top of three's own surface model. */
 class LeafLight extends PhysicalLightingModel {
-  constructor(private readonly through: Node) { super(); }
+  constructor(private readonly through: Node, private readonly sun: Node) { super(); }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   direct(input: any, builder: any): void {
+    if (this.sun) input = { ...input, lightColor: input.lightColor.mul(this.sun).toVar() };
     (super.direct as (a: unknown, b: unknown) => void)(input, builder);
     const { lightDirection, lightColor, reflectedLight } = input;
     // Mostly forward: a leaf between the eye and the sun glows. A little wraps round the edge of the crown.
@@ -68,6 +69,8 @@ export class NaturalMaterial extends MeshStandardNodeMaterial {
   specularNode: Node = null; edgeNode: Node = null;
   /** Colour of the light that passes through. */
   throughNode: Node = null;
+  /** Share of the sun that reaches a spot past what the shadow maps know of. */
+  sunNode: Node = null;
   /** On the ground: how far the crew has cleared a spot, and how much living turf there is for frost to settle on. */
   sweptNode?: Node; turfNode?: Node; declare lies?: Node;
   setupSpecular(): void {
@@ -76,5 +79,5 @@ export class NaturalMaterial extends MeshStandardNodeMaterial {
     if (this.specularNode) { specularColor.mulAssign(this.specularNode); specularColorBlended.mulAssign(this.specularNode); }
     if (this.edgeNode) specularF90.assign(this.edgeNode);
   }
-  setupLightingModel(): PhysicalLightingModel { return this.throughNode ? new LeafLight(this.lies ? this.throughNode.mul(this.lies.x.add(this.lies.y).oneMinus().max(0)) : this.throughNode) : new PhysicalLightingModel(); }
+  setupLightingModel(): PhysicalLightingModel { return this.throughNode ? new LeafLight(this.lies ? this.throughNode.mul(this.lies.x.add(this.lies.y).oneMinus().max(0)) : this.throughNode, this.sunNode) : new PhysicalLightingModel(); }
 }
