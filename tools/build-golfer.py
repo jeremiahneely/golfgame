@@ -20,7 +20,10 @@ from scipy.interpolate import PchipInterpolator
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 
+from golfer_faces import FACES as PEOPLE
+
 SRC, WORK = Path(sys.argv[1]), Path(sys.argv[2])
+ONLY_FACES = sys.argv[3:] == ['faces']
 WORK.mkdir(parents=True, exist_ok=True)
 OUT = Path(__file__).resolve().parent.parent / 'public' / 'assets'
 TYPES = dict(Uint32Array='<u4', Float32Array='<f4', Uint8Array='u1', Uint16Array='<u2', Int16Array='<i2')
@@ -142,7 +145,7 @@ def sculpted(p, brows=False):
     return p + (front * [np.sign(x) * (jaw + cheek), (2.2 + .03 * x) * oval(24, 1665, 11, 8), cheek + 3.4 * oval(0, 1639, 21, 16) - 3.6 * oval(0, 1671, 19, 10)]).T / 100
 
 
-# Faces of their own, in MakeHuman's measures, the same on both sides. Jerry's was fitted to points measured by hand on
+# Faces of their own, in MakeHuman's measures, the same on both sides. Most are in golfer_faces.py; Jerry's was fitted to points measured by hand on
 # pictures of the person he is modelled on, from the front and from the side. The pictures are not kept here.
 FACES = {'jerry': {
     'cheek/cheek-bones-decr': 0.04, 'cheek/cheek-volume-incr': 0.47, 'chin/chin-bones-incr': 0.05, 'chin/chin-height-incr': 0.46,
@@ -180,25 +183,71 @@ def browed(p, k):
     return p
 
 
+PARTS = dict(ear='ears', eye='eyes', eyebrows='eyebrows')
+
+
+def measured(n, k):
+    """One of MakeHuman's measures, on both sides of the face, by its name with or without the folder it is in."""
+    n = n if '/' in n else f"{PARTS.get(n.split('-')[0], n.split('-')[0])}/{n}"
+    for t in [n] if n in tmeta['targets'] else [n.replace('/', '/l-'), n.replace('/', '/r-')]:
+        target(t, k)
+
+
+# MakeHuman's own faces look worn out at rest.
+CALM = {'mouth-angles-up': .35, 'eye-height2-incr': .2, 'eyebrows-angle-up': .15}
+
+
+def person(people, weight, size, measures):
+    """Somebody else's head in the place of the shared one: turned, sized and set by the skull, so that necks and hats still meet it."""
+    global pos
+    keep, pos = pos, pos.copy()
+    target('macrodetails/caucasian-male-young', -1)
+    target('macrodetails/universal-male-young-averagemuscle-averageweight', -.7)
+    target('macrodetails/universal-male-young-maxmuscle-averageweight', -.3)
+    for (origin, sex, age), k in people.items():
+        target(f'macrodetails/{origin}-{sex}-{age}', k)
+        target(f'macrodetails/universal-{sex}-{age}-averagemuscle-averageweight', k * (1 - abs(weight)))
+        target(f"macrodetails/universal-{sex}-{age}-averagemuscle-{'max' if weight > 0 else 'min'}weight", k * abs(weight))
+    at = (keep - [0, SOLE, 0]) * 100
+    skull = (weights[:, kept['head']] > .9) & (at[:, 1] > 1735) & (at[:, 2] < 90) & (np.arange(len(pos)) < 13380)
+    a, b = keep[skull], pos[skull]
+    k = np.linalg.norm(a - a.mean(0), axis=1).mean() / np.linalg.norm(b - b.mean(0), axis=1).mean()
+    # The crown stays where it is, and a bigger or smaller head goes down from there.
+    pos = (pos - b.mean(0)) * k * size + a.mean(0) - [0, (size - 1) * .5, 0]
+    pos[:, 0] -= np.median(pos[np.abs(keep[:, 0]) < 1e-4, 0])
+    for n, k in [*CALM.items(), *measures.items()]:
+        measured(n, k)
+    out, pos = pos, keep
+    return out
+
+
 def faced(who):
     """Where that face puts every point of the body, and fading out down the neck, which the collar was cut for."""
     global pos
-    keep = pos.copy()
-    for n, k in FACES[who].items():
-        both = [n] if n in tmeta['targets'] else [n.replace('/', '/l-'), n.replace('/', '/r-')]
-        for t in both:
-            target(t, k)
-    at = (keep - [0, SOLE, 0]) * 100
-    for (x, y, z), wide, by in NUDGES.get(who, []):
-        side = np.where(at[:, 0] < 0, -1, 1)
-        near = np.exp(-(((np.abs(at) * [1, 0, 0] + at * [0, 1, 1] - [x, y, z]) / wide) ** 2).sum(1))
-        pos += near[:, None] * np.stack([side * by[0], 0 * side + by[1], 0 * side + by[2]], 1) / 100
-    out, pos = pos, keep
+    keep, pos = pos, pos.copy()
+    if who in PEOPLE:
+        out = person(**PEOPLE[who])
+    else:
+        for n, k in FACES[who].items():
+            measured(n, k)
+        at = (keep - [0, SOLE, 0]) * 100
+        for (x, y, z), wide, by in NUDGES.get(who, []):
+            side = np.where(at[:, 0] < 0, -1, 1)
+            near = np.exp(-(((np.abs(at) * [1, 0, 0] + at * [0, 1, 1] - [x, y, z]) / wide) ** 2).sum(1))
+            pos += near[:, None] * np.stack([side * by[0], 0 * side + by[1], 0 * side + by[2]], 1) / 100
+        out, pos = pos, keep
     return keep + (out - keep) * step((keep[:, 1] - SOLE) * 100, 1572, 1606)[:, None]
 
 
 # -------------------------------------------------------------------- pieces
 parts = []
+
+
+def comb():
+    """The hair is combed apart from this, by tools/hair, and joins the file last."""
+    sys.path.insert(0, str(Path(__file__).parent / 'hair'))
+    import cards
+    cards.install(np.load(Path(cards.HERE) / 'swept.npz'))
 
 
 def normals(p, quads):
@@ -242,7 +291,7 @@ split = cloth[4][cloth[3]][..., 1].mean(1) > .6      # one mesh: shirt above, tr
 pos = slimmed(pos, .12)
 np.savez(WORK / 'shape.npz', pos=pos, quads=quads, cloth=slimmed(cloth[0], .1), quad=cloth[2], uvq=cloth[3], uv=cloth[4],
          weight=cloth[1], split=split, shoes=shoes[0], shoe_quads=shoes[2], sole=SOLE)
-todo = [n for n in ('shirt', 'trousers') if not (WORK / f'{n}-mesh.npz').exists()]
+todo = [n for n in ('shirt', 'trousers') if not ONLY_FACES and not (WORK / f'{n}-mesh.npz').exists()]
 runs = [subprocess.Popen([sys.executable, str(Path(__file__).with_name('golfer-cloth.py')), str(WORK), n]) for n in todo]
 if any(r.wait() for r in runs):
     sys.exit('The clothes could not be draped.')
@@ -342,11 +391,68 @@ for n, f in (('eyes', 'eyes_low-poly.pack'), ('brows', 'eyebrows_eyebrow001.pack
     add(n, sculpted(p[0], True) if n == 'brows' else p[0], *(p[i] for i in (2, 3, 4, 1)))
 
 own = {}
-for who in FACES:
+for who in [*FACES, *PEOPLE]:
     shared, pos = pos, faced(who)
     own[who] = dict(skin=pos, **{n: proxy(f)[0] for n, f in (('eyes', 'eyes_low-poly.pack'), ('brows', 'eyebrows_eyebrow001.pack'), ('lashes', 'eyelashes_eyelashes01.pack'))})
     own[who]['brows'] = browed(own[who]['brows'], BROWS.get(who, 1))
     pos = shared
+
+floor = parts[-4]['position'][:, 1].min()      # under the shoes
+place = lambda p: (p - [0, floor, 0]) / 10
+
+
+def store(blob, a, dtype):
+    while len(blob) % 4:
+        blob.append(0)
+    a = np.ascontiguousarray(a, dtype)
+    at = len(blob)
+    blob.extend(a.tobytes())
+    return [at, a.size]
+
+
+def write_faces(meta, blob, shapes):
+    """A face of its own is how far each point above 1.5 m moves, in steps of its own size, one byte each way. Both halves are alike, so
+    only the first of each pair of points is kept. An eyeball only grows and shifts."""
+    meta['faces'] = {}
+    for who, shape in own.items():
+        kept_ = meta['faces'][who] = {}
+        for name in ('skin', 'eyes', 'brows', 'lashes'):
+            was, source = shapes[name]
+            to = shape[name][source]
+            if name == 'eyes':
+                m = was[:, 0] > 0
+                a, b = was[m], to[m]
+                k = np.std(b, 0).mean() / np.std(a, 0).mean()
+                kept_['eyes'] = [round(float(k), 4), *(round(float(v), 5) for v in place(a.mean(0))), *(round(float(v), 5) for v in place(b.mean(0)))]
+                continue
+            spot = np.round(place(was) * 16000).astype(int)
+            high = spot[:, 1] > 24000
+            spot, move = spot[high], (to - was)[high] * 100
+            move[:, 0] *= np.where(spot[:, 0] < 0, -1, 1)
+            _, first, pair = np.unique(np.abs(spot) * [1, 0, 0] + spot * [0, 1, 1], axis=0, return_index=True, return_inverse=True)
+            order = np.sort(first)
+            unit = np.abs(move[order]).max() / 127
+            off = np.abs(np.round(move[first][pair.reshape(-1)] / unit) * unit - move).max()
+            print(f'{who} {name}: {len(order)} points move up to {np.abs(move).max():.1f} mm, kept to {off:.2f} mm')
+            kept_[name] = [*store(blob, np.round(move[order] / unit), 'i1'), round(float(unit) / 1000, 9)]
+
+
+if ONLY_FACES:
+    meta, blob = json.loads((OUT / 'golfer.json').read_text()), bytearray(base64.b64decode((OUT / 'golfer.b64.txt').read_text()))
+    del blob[min(f['skin'][0] for f in meta['faces'].values()):]
+    shapes = {}
+    for p in parts:
+        if p['name'] in ('skin', 'eyes', 'brows', 'lashes'):
+            at, n = next(q for q in meta['parts'] if q['name'] == p['name'])['position']
+            assert n == p['position'].size, p['name']
+            shapes[p['name']] = p['position'], p['source']
+    write_faces(meta, blob, shapes)
+    del meta['hair']
+    (OUT / 'golfer.json').write_text(json.dumps(meta, separators=(',', ':')))
+    (OUT / 'golfer.b64.txt').write_text(base64.b64encode(blob).decode())
+    comb()
+    sys.exit()
+
 
 def loops(q):
     edges = {}
@@ -815,18 +921,7 @@ yy, xx = np.mgrid[:k, :k] / k * 2 * np.pi * 8
 image(bump(np.cos(xx) * np.cos(yy) * 1.2 + noise(k, 1, 8) * .1, 2)).save(OUT / 'golfer-knit.webp', quality=88)
 
 # -------------------------------------------------------------------- export
-floor = min(p['position'][:, 1].min() for p in parts)
-place = lambda p: (p - [0, floor, 0]) / 10
 meta, blob = dict(bones=[], parts=[]), bytearray()
-
-
-def store(a, dtype):
-    while len(blob) % 4:
-        blob.append(0)
-    a = np.ascontiguousarray(a, dtype)
-    at = len(blob)
-    blob.extend(a.tobytes())
-    return [at, a.size]
 
 
 for i, n in enumerate(KEEP):
@@ -836,30 +931,10 @@ for p in parts:
     w8 = np.round(p['weight'] * 255).astype(int)
     w8[:, 0] += 255 - w8.sum(1)      # must total exactly one, or the vertex drifts
     meta['parts'].append(dict(
-        name=p['name'], position=store(np.round(q * 16000), '<i2'), normal=store(np.round(p['normal'] * 127), 'i1'),
-        uv=store(p['uv'], '<f4'), bone=store(p['bone'], 'u1'), weight=store(w8, 'u1'), index=store(p['index'], '<u2')))
-# A face of its own is how far each point above 1.5 m moves, in the same measure as the points themselves. An eyeball only grows and shifts.
-meta['faces'] = {}
-for who, shape in own.items():
-    kept_ = meta['faces'][who] = {}
-    for p in parts:
-        if p['name'] in shape:
-            to = shape[p['name']][p['source']]
-            if p['name'] == 'eyes':
-                m = p['position'][:, 0] > 0
-                a, b = p['position'][m], to[m]
-                k = np.std(b, 0).mean() / np.std(a, 0).mean()
-                kept_['eyes'] = [round(float(k), 4), *(round(float(v), 5) for v in place(a.mean(0))), *(round(float(v), 5) for v in place(b.mean(0)))]
-                continue
-            high = np.round(place(p['position'])[:, 1] * 16000) > 24000
-            move = np.round((to - p['position'])[high] * 1600)
-            print(who, p['name'], 'moves up to', np.abs(move).max() / 16, 'mm')
-            kept_[p['name']] = store(move, '<i2')
+        name=p['name'], position=store(blob, np.round(q * 16000), '<i2'), normal=store(blob, np.round(p['normal'] * 127), 'i1'),
+        uv=store(blob, p['uv'], '<f4'), bone=store(blob, p['bone'], 'u1'), weight=store(blob, w8, 'u1'), index=store(blob, p['index'], '<u2')))
+write_faces(meta, blob, {p['name']: (p['position'], p['source']) for p in parts})
 (OUT / 'golfer.json').write_text(json.dumps(meta, separators=(',', ':')))
 (OUT / 'golfer.b64.txt').write_text(base64.b64encode(blob).decode())
 print('height', (max(p['position'][:, 1].max() for p in parts) - floor) / 10, 'triangles', {p['name']: len(p['index']) // 3 for p in parts}, 'bytes', len(blob))
-# The hair is combed apart from this, by tools/hair, and joins the file last.
-sys.path.insert(0, str(Path(__file__).parent / 'hair'))
-import cards
-
-cards.install(np.load(Path(cards.HERE) / 'swept.npz'))
+comb()

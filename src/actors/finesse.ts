@@ -21,19 +21,21 @@ interface Style {
   back: [number, number]; through: number;
   /** Wrist hinge at the top of the longest swing and in the finish. */
   hinge: number; rehinge: number;
+  /** How far the forearms turn the toe of the club up once it is level, going back and coming through. */
+  roll: [number, number];
   /** The share of the arms' swing that the chest makes going back and coming through, and the hips likewise. */
   chest: [number, number]; hips: [number, number];
   up: number; down: number; heel: number;
 }
 const STYLES: Record<ShortKind, Style> = {
   // A brush: hardly any wrist, hands ahead of the head all the way.
-  chip: { stance: 0.085, crouch: 0, choke: 0.045, reach: 0.17, open: 14, lead: 0.035, back: [13, 40], through: 0.85, hinge: 14, rehinge: 0, chest: [0.6, 0.9], hips: [0.12, 0.6], up: 0.56, down: 0.3, heel: 0.12 },
+  chip: { stance: 0.085, crouch: 0, choke: 0.045, reach: 0.17, open: 14, lead: 0.035, back: [13, 40], through: 0.85, hinge: 14, rehinge: 0, roll: [60, 15], chest: [0.6, 0.9], hips: [0.12, 0.6], up: 0.56, down: 0.3, heel: 0.12 },
   // The wrists set as the lead arm swings to level, and the chest turns through to face the target.
-  pitch: { stance: 0.115, crouch: 0.003, choke: 0.025, reach: 0.19, open: 10, lead: 0.025, back: [18, 64], through: 1.15, hinge: 47, rehinge: 12, chest: [0.62, 0.95], hips: [0.2, 0.62], up: 0.72, down: 0.28, heel: 0.4 },
+  pitch: { stance: 0.115, crouch: 0.003, choke: 0.025, reach: 0.19, open: 10, lead: 0.025, back: [18, 64], through: 1.15, hinge: 47, rehinge: 12, roll: [75, 40], chest: [0.62, 0.95], hips: [0.2, 0.62], up: 0.72, down: 0.28, heel: 0.4 },
   // Low and wide, an early set, and the head passes the hands and finishes high.
-  flop: { stance: 0.19, crouch: 0.052, choke: 0.01, reach: 0.23, open: 6, lead: 0.005, back: [30, 74], through: 1.2, hinge: 82, rehinge: 48, chest: [0.55, 0.8], hips: [0.2, 0.5], up: 0.8, down: 0.3, heel: 0.3 },
+  flop: { stance: 0.19, crouch: 0.052, choke: 0.01, reach: 0.23, open: 6, lead: 0.005, back: [30, 74], through: 1.2, hinge: 82, rehinge: 48, roll: [85, 20], chest: [0.55, 0.8], hips: [0.2, 0.5], up: 0.8, down: 0.3, heel: 0.3 },
   // Feet worked into the sand, and a full, unhurried swing past the ball.
-  splash: { stance: 0.2, crouch: 0.048, choke: 0.03, reach: 0.22, open: 8, lead: 0.02, back: [34, 76], through: 1.2, hinge: 76, rehinge: 40, chest: [0.58, 0.85], hips: [0.2, 0.55], up: 0.78, down: 0.29, heel: 0.35 },
+  splash: { stance: 0.2, crouch: 0.048, choke: 0.03, reach: 0.22, open: 8, lead: 0.02, back: [34, 76], through: 1.2, hinge: 76, rehinge: 40, roll: [85, 20], chest: [0.58, 0.85], hips: [0.2, 0.55], up: 0.78, down: 0.29, heel: 0.35 },
 };
 /** How straight the lead arm is, as a share of its full length: a soft eleven degrees at the elbow from the first move to well past the ball. */
 const LONG = 0.995;
@@ -145,6 +147,8 @@ export class Finesse {
     club.turn.copy(turn).multiply(s.club);
     // The lead forearm has rolled with the swing, so the wrists hinge in the plane of the swing: up behind going back, up in front coming through.
     if (cock) club.turn.premultiply(about(s.axis, cock * RAD));
+    // The forearms turn as they swing, which brings the toe up. Without that the wrists would have to fold sideways, and drag the trail elbow out with them.
+    const level = Math.max(-90, Math.min(90, swing + cock)) * RAD; club.turn.premultiply(about(new Vector3(0, -1, 0).applyQuaternion(club.turn), -Math.sin(level) * k.roll[level < 0 ? 0 : 1] * RAD));
     club.at.set(0, 0, 0); this.hold(0, pose, club, s); club.at.copy(wrist).sub(pose.hands[0].at);
     // The sole brushes the ground and goes no deeper.
     const deep = 0.016 - faceOffset(s.spec).applyQuaternion(club.turn).add(club.at).y; if (deep > 0) club.at.y += deep;

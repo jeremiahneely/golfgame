@@ -1,5 +1,6 @@
 import { SkinnedMesh, Vector3 } from 'three';
 import { expect, it } from 'vitest';
+import { shortImpact } from '../src/actors/finesse';
 import { Golfer } from '../src/actors/golfer';
 import { typeBy } from '../src/physics/shot';
 import { GOLFER_LOOKS } from '../src/people/golfers';
@@ -40,6 +41,20 @@ it.each(['jerry', 'tank', 'gus'])('keeps the bones of both arms outside the body
         const [shoulder, elbow, wrist] = ['upperarm01', 'lowerarm01', 'wrist'].map((n) => body.bones[`${n}.${side}`].getWorldPosition(new Vector3()));
         for (const p of [shoulder.clone().lerp(elbow, 0.6), shoulder.clone().lerp(elbow, 0.8), elbow, elbow.clone().lerp(wrist, 0.5), wrist]) expect(within(p, at), `${kind ?? club} ${length} ${side} at ${t.toFixed(2)}`).toBeLessThan(0.5);
       }
+    }
+  }
+});
+
+it('keeps the trail elbow under the hands, with the forearm never rolled over on the way down', () => {
+  golfer.become(GOLFER_LOOKS.jerry); const at = (n: string) => body.bones[n].getWorldPosition(new Vector3()), ball = { x: 0, y: 0.02135, z: 0 };
+  for (const [club, loft, length, kind] of [['dr', 10.5, 1], ['7i', 33, 1], ['7i', 33, 0.6], ['pw', 46, 1], ['pw', 46, 0.5], ['sw', 56, 1, 'chip'], ['sw', 56, 1, 'pitch'], ['sw', 56, 1, 'flop'], ['sw', 56, 1, 'splash']] as const) {
+    const short = kind ? { kind, ...typeBy(kind).setup! } : undefined, hit = kind ? shortImpact(kind) : Golfer.impact(false, length);
+    for (let t = hit - 0.3; t <= hit; t += 0.03) {
+      golfer.cut(); for (let n = 0; n < 2; n++) golfer.play(5, club, loft, ball, 90, length, t, 0, short); golfer.group.updateMatrixWorld(true);
+      const [shoulder, elbow, wrist] = ['upperarm01.R', 'lowerarm01.R', 'wrist.R'].map(at), upper = elbow.clone().sub(shoulder).normalize(), fore = wrist.clone().sub(elbow).normalize();
+      if (upper.angleTo(fore) < 0.35) continue; // An arm nearly straight has no elbow to point anywhere.
+      const palm = at('finger3-1.R').sub(wrist).cross(at('finger2-1.R').sub(at('finger5-1.R'))).negate(), up = upper.clone().cross(fore).negate().normalize(); palm.addScaledVector(fore, -palm.dot(fore)).normalize();
+      const turn = Math.atan2(up.clone().cross(palm).dot(fore), up.dot(palm)) * 180 / Math.PI; expect(turn, `${kind ?? club} ${length}, ${(hit - t).toFixed(2)} s before the ball`).toBeGreaterThan(-25); expect(turn).toBeLessThan(85);
     }
   }
 });

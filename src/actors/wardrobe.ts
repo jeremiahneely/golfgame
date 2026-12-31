@@ -127,7 +127,7 @@ export function headwear(l: Look, rest: Record<string, { head: Vector3; tail: Ve
   if (l.hat === 'beanie') put(beanie(skull(), new Color(l.hatColour), new Color(l.accent ?? l.hatColour)), fabric.knit, 'hat');
   if (l.hat === 'visor') put(band(skull(), new Color(l.hatColour)), fabric.knit, 'hat');
   if (l.glasses) put(shades(), fabric.dark, 'glasses');
-  if (l.specs !== undefined) put(frames(new Color(l.specs)), fabric.metal, 'glasses');
+  if (l.specs !== undefined) { const g = frames(new Color(l.specs)); g.translate(0, 0, perched(skin.geometry)); put(g, fabric.metal, 'glasses'); }
   if (bareheaded(l)) { put(skull().scalp(), skin.material as MeshStandardMaterial, 'scalp'); const cut = combed(l) ? null : hairdo(l, skull()); if (cut) put(cut, fabric.strands, 'hairdo'); }
   if (tucked(l) || combed(l)) { const { hairs, coat } = comb(l, skull(), tucked(l)); fabric.tress.color.copy(hair); fabric.coat.color.copy(hair); put(coat, fabric.coat, 'hairdo'); put(hairs, fabric.tress, 'tresses'); }
   if (l.mane) put(mane(), fabric.strands, 'mane'); else if (l.cut === 'braids') tied(ropes(), 1.768, -0.058); else if (l.cut === 'back' || (l.woman && !l.cut)) tied(ponytail(), 1.735, -0.05);
@@ -138,6 +138,14 @@ export function headwear(l: Look, rest: Record<string, { head: Vector3; tail: Ve
   return out;
 }
 const dyed = (g: BufferGeometry, c: Color, k = 1): BufferGeometry => { const n = g.attributes.position.count, d = new Float32Array(n * 3); for (let i = 0; i < n; i++) d.set([c.r * k, c.g * k, c.b * k], i * 3); g.setAttribute('color', new Float32BufferAttribute(d, 3)); g.deleteAttribute('uv'); return g; };
+/** How far forward glasses have to sit to stay clear of the brow and the bridge of the nose. */
+function perched(skin: BufferGeometry): number {
+  const p = skin.attributes.position; let out = 0; for (let i = 0; i < p.count; i++) {
+    const x = Math.abs(p.getX(i)), y = p.getY(i); if (x > 0.056 || y < 1.7185 || y > 1.7545) continue;
+    const rim = x > 0.0095, z = rim ? 0.1575 - 0.2 * (x - 0.0325) : 0.1625; if (rim || y > 1.742) out = Math.max(out, p.getZ(i) + 0.0015 - z);
+  }
+  return Math.min(out, 0.02);
+}
 /** The frames of a pair of clear glasses. */
 function frames(c: Color): BufferGeometry {
   const all: BufferGeometry[] = []; for (const s of [1, -1]) {
