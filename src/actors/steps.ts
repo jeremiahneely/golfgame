@@ -2,8 +2,8 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Y, about, type FootPose, type Pose } from './rig';
 
 const smooth = (u: number): number => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
-/** How far a foot may be left behind the walk before it is pulled along, and before it steps to catch up, and how far off its place, in metres and radians, one resettles when standing. */
-const SLACK = 0.6, REACH = 0.26, OFF = 0.045, TWISTED = 0.4;
+/** How far a foot may be left behind the walk before it is pulled along, and before it steps to catch up, on the ground or when it should be in the air already, and how far off its place, in metres and radians, one resettles when standing. */
+const SLACK = 0.6, REACH = 0.26, LATE = 0.08, OFF = 0.045, TWISTED = 0.4;
 /** Seconds one short step takes, and how high it lifts. */
 const STEP = 0.3, LIFT = 0.045;
 /** Below this speed the golfer is standing, and both feet are on the ground. */
@@ -43,13 +43,13 @@ export class Steps {
         // On its way back to where it belongs.
         f.step += dt / STEP; const k = smooth(f.step); f.off.copy(f.from).multiplyScalar(1 - k); f.twist = f.turn * (1 - k);
         p.at.y += LIFT * Math.sin(Math.PI * Math.min(1, f.step)) ** 1.3; if (f.step >= 1) f.step = -1;
-      } else if (still || down[i]) {
+      } else if (still || down[i] || f.off.length() > LATE) {
         const at = f.at.clone().applyMatrix4(back), w = f.way.clone().transformDirection(back);
         f.off.set(at.x - base[i].x, 0, at.z - base[i].z); f.twist = Math.atan2(to.z * w.x - to.x * w.z, to.x * w.x + to.z * w.z);
         // Somewhere else altogether: put there, not walked there.
-        if (f.off.length() > 1.2) f.off.set(0, 0, 0); f.off.clampLength(0, SLACK); if (!still) f.twist = Math.max(-0.5, Math.min(0.5, f.twist));
+        if (f.off.length() > 1.2) f.off.set(0, 0, 0); f.off.clampLength(0, SLACK);
         const other = this.feet[1 - i], far = (g: Foot) => g.off.length() + Math.abs(g.twist) * 0.11;
-        if (other.step < 0 && (f.off.length() > REACH || (still && far(f) >= far(other) - 0.001 && (f.off.length() > OFF || Math.abs(f.twist) > TWISTED)))) { f.step = 0; f.from.copy(f.off); f.turn = f.twist; }
+        if (other.step < 0 && (f.off.length() > (down[i] || still ? REACH : LATE) || Math.abs(f.twist) > 2 * TWISTED || (still && far(f) >= far(other) - 0.001 && (f.off.length() > OFF || Math.abs(f.twist) > TWISTED)))) { f.step = 0; f.from.copy(f.off); f.turn = f.twist; }
       } else { const k = Math.exp(-dt * 11); f.off.multiplyScalar(k); f.twist *= k; }
       p.at.x += f.off.x; p.at.z += f.off.z; if (f.twist) p.turn.premultiply(about(Y, f.twist));
       f.at.set(base[i].x + f.off.x, 0, base[i].z + f.off.z).applyMatrix4(place); f.way.copy(to).applyQuaternion(new Quaternion().setFromAxisAngle(Y, f.twist)).transformDirection(place);
