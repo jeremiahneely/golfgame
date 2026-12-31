@@ -89,7 +89,7 @@ float stripeAlong(vec2 cloth, float hem) { return cloth.x > 0.715 ? hem : cloth.
 vec3 club(float x, vec3 ground) { return mix(mix(ground, uAccent, hoop(x, 0.165)), uTrim, hoop(x, 0.115)); }
 `;
 /** A collar cut from the same striped cloth as its shirt. The others are plain. */
-const COLLAR = 'if (uCut > 10.5) diffuseColor.rgb = club(vCloth.y * 11.0 + 0.3, uDye);';
+const COLLAR = 'if (uCut > 10.5) diffuseColor.rgb = club(vCloth.y * 11.0 - 0.18, uDye);';
 const linear = (hex: number): Color => new Color(hex);
 /** Whether a golfer has a figure and face of their own, made in build.ts. */
 export const own = (l: Look): boolean => !!l.face;

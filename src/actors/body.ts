@@ -141,7 +141,7 @@ export function shapes(assets: GolferAssets, data: GolferData, rest: Body['rest'
     g.setIndex(new BufferAttribute(new Uint16Array(bin, p.index[0], p.index[1]), 1));
     if (p.name === 'glove') bendPalm(g, data.bones, '.L');
     if (p.name === 'skin') bendPalm(g, data.bones, '.R');
-    if (['collar', 'cap', 'glove'].includes(p.name)) smooth(g);
+    if (['cap', 'glove'].includes(p.name)) smooth(g);
     if (p.name === 'glove') cuff(g, rest['wrist.L'].head, axis, index('wrist.L'), ['lowerarm01.L', 'lowerarm02.L'].map(index));
     tailor(g, p.name);
     shapePortrait(g, p.name);

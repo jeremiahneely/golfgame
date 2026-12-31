@@ -182,8 +182,9 @@ pos = pos + (inner - pos) * k
 limb = weights[:, [i for i, n in enumerate(KEEP) if n[:-2] in ('upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist') or n.startswith('finger')]].sum(1) > .5
 hand = weights[:, [i for i, n in enumerate(KEEP) if n.endswith('.L') and (n.startswith('finger') or n == 'wrist.L')]].sum(1) > .5
 capped = (pos[:, 1] > joint(bones['eye.L']['head'])[1] + .62) & (weights[:, kept['head']] > .9)
+chest = (pos[:, 1] > SOLE + 14.7) & (np.abs(pos[:, 0]) < .7) & (pos[:, 2] > 0)      # behind the open button
 # The arms run on up inside the sleeves, so that no gap can open there. The legs stop at the socks.
-used = (~hidden[quads].all(1) | limb[quads].all(1)) & ~capped[quads].all(1) & (quads < 13380).all(1) & (pos[quads][..., 1].mean(1) > SOLE + 4)
+used = (~hidden[quads].all(1) | limb[quads].all(1) | chest[quads].all(1)) & ~capped[quads].all(1) & (quads < 13380).all(1) & (pos[quads][..., 1].mean(1) > SOLE + 4)
 gloved = hand[quads].all(1)
 
 # The skin picture, packed again: the source spends most of itself on a back and legs nobody sees. The face comes first.
@@ -192,7 +193,7 @@ ATLAS = 1024
 ISLES = [((.641, .79, .995), (.149, .33, .64, .819), (6, 150, 620), (8, 130, 894, 1016), True),
          ((.010, .256), (.728, .896), (484, 750), (632, 850), False), ((.505, .753), (.728, .896), (754, 1020), (632, 850), False),
          ((.360, .555), (.011, .198), (4, 240), (632, 856), False), ((.569, .764), (.010, .197), (244, 480), (632, 856), False),
-         ((.236, .525), (.809, .975), (4, 300), (862, 1020), False),
+         ((.236, .525), (.745, .975), (4, 300), (862, 1020), False),
          ((.011, .078), (.546, .634), (306, 376), (862, 950), False), ((.085, .152), (.546, .634), (380, 450), (862, 950), False),
          ((.757, .925), (.011, .137), (306, 450), (954, 1020), False)]
 
@@ -271,6 +272,21 @@ for n in ('shirt', 'trousers'):
         near = np.exp(-(((at - [.205, 1.36, .02]) / [.07, .09, .12]) ** 2).sum(1))[:, None]
         for _ in range(30):
             w = w + (A @ w / np.asarray(A.sum(1)).reshape(-1, 1) - w) * near
+    if n == 'shirt':                  # the top button is open: a slit from the neck down, spread into a V
+        at = (p - [0, SOLE, 0]) / 10
+        slit = np.where((np.abs(at[:, 0]) < .003) & (at[:, 2] > .05) & (at[:, 1] > 1.512))[0]
+        copy = dict(zip(slit, range(len(p), len(p) + len(slit))))
+        right = at[q][..., 0].mean(1) < 0
+        q = q.copy()
+        for i, j in copy.items():
+            q[right] = np.where(q[right] == i, j, q[right])
+        p, w = np.concatenate([p, p[slit]]), np.concatenate([w, w[slit]])
+        at = np.concatenate([at, at[slit]])
+        side = np.where(at[:, 0] < 0, -1.0, 1.0)
+        side[slit], side[len(side) - len(slit):] = 1, -1
+        x, wide = np.abs(at[:, 0]), .026 * np.clip((at[:, 1] - 1.512) / .05, 0, 1)
+        move = np.where((x < .06) & (at[:, 2] > .05), wide * (1 - x / .06), 0)
+        p = p + np.stack([side * move * 10, 0 * move, move * 1.5], 1)
     worn[n] = p, w, q
     add(n, p, q, back.reshape(-1, 4), unique, w)
 
@@ -293,43 +309,61 @@ def loops(q):
     return out
 
 
-# Polo collar: grown from the neck opening, standing up and then folding over.
+# The collar: a stand round the neck that folds over into a leaf with two points, lying on the shirt. Metres, for one side; the
+# other is its mirror. The front is measured from a polo with its top button open.
 cp, cw, cq = worn['shirt']
+on = (cp - [0, SOLE, 0]) / 10
+cn = normals(on, cq)
 neck = max((r for r in loops(cq) if len(r) > 6), key=lambda r: cp[r][:, 1].mean())
-ring, rw = cp[neck], cw[neck]
-c = ring.mean(0)
-ang = np.arctan2(ring[:, 0] - c[0], ring[:, 2] - c[2])
-order = np.argsort(ang)
-ring, rw, ang = ring[order], rw[order], ang[order]
-N = 64
-a = np.linspace(-np.pi + 1e-3, np.pi - 1e-3, N)
-wrap = lambda col: np.interp(a, np.r_[ang[-1] - 2 * np.pi, ang, ang[0] + 2 * np.pi], np.r_[col[-1], col, col[0]])
-r0 = nd.gaussian_filter1d(np.stack([wrap(ring[:, k]) for k in range(3)], 1), 1.5, axis=0, mode='wrap')
-w0 = np.stack([wrap(rw[:, k]) for k in range(rw.shape[1])], 1)
-out = np.stack([np.sin(a), 0 * a, np.cos(a)], 1)
-front = np.clip(1 - np.abs(a) / .5, 0, 1)
-rows = [(-.02, 0.0), (-.01, .14), (.0, .24), (.04, .27), (.10, .22), (.20, .05), (.31, -.13)]      # out, up (decimetres)
-grid, side = [], []
-for k, (o_, u) in enumerate(rows):
-    drop = front[:, None] * np.array([[0, 1, 0]]) * (-.16 if k > 0 else -.1)
-    g = r0 + out * (o_ - .06) + np.array([[0, 1, 0]]) * u + drop
-    if k >= 4:
-        g = g + front[:, None] * out * .05 + np.array([[0, 1, 0]]) * front[:, None] * -.2 * (k - 3) / 3
-    grid.append(g)
-grid = np.array(grid)
-keep = [i for i in range(N - 1)]
-gap = np.abs(a) < .1
-cv, cwv, cuvs, cqs = grid.reshape(-1, 3), np.tile(w0, (len(rows), 1)), [], []
-cuvs = np.stack([np.tile(a / 6.28 * 3, len(rows)), np.repeat(np.arange(len(rows)) / 12, N)], 1)
-for k in range(len(rows) - 1):
-    for i in range(N):
-        j = (i + 1) % N
-        if gap[i] or gap[j]:
-            continue
-        cqs.append([k * N + i, k * N + j, (k + 1) * N + j, (k + 1) * N + i])
-cqs = np.array(cqs)
+ring = on[neck]
+az = lambda p: np.arctan2(np.abs(p[:, 0]), p[:, 2] - .03)
+ring = ring[np.argsort(az(ring))]
+COLS, LEAF = 30, (0, .06, .16, .34, .56, .78, 1.0)
+turn = np.radians(17 + (180 - 17) * np.linspace(0, 1, COLS) ** 1.15)
+foot = np.stack([np.interp(turn, az(ring), np.abs(ring[:, 0])), np.interp(turn, az(ring), ring[:, 1]), np.interp(turn, az(ring), ring[:, 2])], 1)
+foot = nd.gaussian_filter1d(foot, 1.2, axis=0, mode='nearest')
+foot[-1, 0] = 0
+deg, away = np.degrees(turn), np.stack([np.sin(turn), 0 * turn, np.cos(turn)], 1)
+fold = foot + away * .001 + np.array([0, 1, 0]) * np.interp(deg, [17, 45, 90, 180], [.014, .022, .028, .032])[:, None]
+marks = np.array([[17, .056, 1.508, .150], [30, .076, 1.534, .125], [48, .096, 1.560, .090], [70, .107, 1.577, .055], [90, .107, 1.585, .024], [125, .084, 1.594, -.018], [155, .042, 1.597, -.040], [180, 0, 1.598, -.047]])
+brim = np.stack([PchipInterpolator(marks[:, 0], marks[:, k])(deg) for k in (1, 2, 3)], 1)
+tree = cKDTree(on)
+
+
+def above(p, gap):
+    """Lifts points to stand at least `gap` off the shirt."""
+    d, i = tree.query(p, k=5)
+    k = 1 / np.maximum(d, 1e-4)[..., None]
+    n, at = (cn[i] * k).sum(1), (on[i] * k).sum(1) / k.sum(1)
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    return p + n * np.maximum(0, gap - ((p - at) * n).sum(1))[:, None], n, at
+
+
+low, n, at = above(brim, 0)
+brim = low - n * (((low - at) * n).sum(1) - .0035)[:, None]
+sheet = [foot - away * .004 - [0, .006, 0], fold - away * .003 - [0, .004, 0]]
+for t in LEAF:
+    p = fold + (brim - fold) * t
+    p = p + (away * .8 + [0, .6, 0]) * (.009 * np.sin(np.pi * t ** .75))[None] if t else p
+    sheet.append(above(p, .0035 + .0025 * (1 - t))[0] if t > .1 else p)
+sheet.append(sheet[-1] - n * .0025 + (fold - brim) * .02)         # the edge turns under, which gives it a thickness
+sheet = np.array(sheet)
+long = np.r_[[[-.012] * COLS, [-.004] * COLS], np.cumsum(np.linalg.norm(np.diff(sheet[2:], axis=0, prepend=sheet[2:3]), axis=2), axis=0)]
+rows = len(sheet)
+half = sheet.reshape(-1, 3)
+half[:, 0] = np.maximum(half[:, 0], 0)
+cv = np.concatenate([half, half * [-1, 1, 1]])
+cqs = [[k * COLS + i, k * COLS + i + 1, (k + 1) * COLS + i + 1, (k + 1) * COLS + i] for k in range(rows - 1) for i in range(COLS - 1)]
+cqs = np.array(cqs + [[rows * COLS + j for j in q[::-1]] for q in cqs])
+across = np.cumsum(np.r_[0, np.linalg.norm(np.diff(foot, axis=0), axis=1)])
+cuvs = np.stack([np.tile(across * 6.45, 2 * rows), np.tile(long.ravel() * 6.45, 2)], 1)
 cnrm = normals(cv, cqs)
-add('collar', cv, cqs, cqs, cuvs, cwv, cnrm)
+i = np.arange(rows) * COLS + COLS - 1                               # no seam down the back
+cnrm[i] = cnrm[rows * COLS + i] = (cnrm[i] + cnrm[rows * COLS + i]) / 2
+cnrm /= np.maximum(1e-9, np.linalg.norm(cnrm, axis=1, keepdims=True))
+d, i = tree.query(cv, k=6)
+k = 1 / np.maximum(d, .002)[..., None]
+add('collar', cv * 10 + [0, SOLE, 0], cqs, cqs, cuvs, (cw[i] * k).sum(1) / k.sum(1), cnrm)
 
 # Baseball cap: a smooth shell just outside the skull, plus a curved peak.
 H = kept['head']

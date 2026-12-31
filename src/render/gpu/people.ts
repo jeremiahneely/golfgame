@@ -408,7 +408,7 @@ makers({
       if (d.kind === 'shirt') c = THEIR_SHIRT({ c0: c, p: rest, dye0: v('uDye', 'color'), trim: v('uTrim', 'color'), accent: v('uAccent', 'color'), how: vec3(v('uCut', 'float'), v('uCrest', 'float'), v('uHem', 'float')), cloth: woven });
       else if (d.kind === 'trousers') c = THEIR_TROUSERS({ c0: c, p: rest, dye: v('uDye', 'color'), trim: v('uTrim', 'color'), accent: v('uAccent', 'color'), plaid: v('uPlaid', 'float'), cut: v('uCut', 'float'), belted: v('uBelt', 'float') });
       else if (d.kind === 'cap') { const kind = v('uMesh', 'float'), plain = THEIR_CAP({ c0: c, p: rest, trim: v('uTrim', 'color'), crest: v('uCrest', 'float'), kind }); c = Fn(() => { Discard(kind.lessThan(-0.5).and(rest.z.lessThan(0)).and(rest.y.greaterThan(1.757)).and(length(vec2(rest.x.div(0.036), rest.y.sub(1.757).div(0.034))).lessThan(1))); return plain; })(); }
-      else c = mix(c, CLUB({ x: woven.y.mul(11).add(0.3), ground: v('uDye', 'color'), band: v('uTrim', 'color'), thread: v('uAccent', 'color') }), v('uCut', 'float').greaterThan(10.5).toFloat());
+      else c = mix(c, CLUB({ x: woven.y.mul(11).sub(0.18), ground: v('uDye', 'color'), band: v('uTrim', 'color'), thread: v('uAccent', 'color') }), v('uCut', 'float').greaterThan(10.5).toFloat());
     } else if (d.panel === 'plain') c = PLAIN_BAND({ c, v: woven.y });
     else if (d.panel === 'cap') c = PANELS.cap({ c0: c, p: rest, front: frontFacing });
     else if (d.panel === 'trousers') c = PANELS.trousers({ c0: c, p: rest });
