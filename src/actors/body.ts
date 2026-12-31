@@ -6,7 +6,7 @@ import { makeUp, portraitMaterials, shapePortrait } from './portrait';
 import type { Look } from '../people/look';
 import { BUILD, Fabrics, OTHERS, bareheaded, flesh, headwear } from './wardrobe';
 import { fitted, modelled, reversed } from './build';
-import { Skull } from './hair';
+import { Skull, tucked } from './hair';
 import { smooth } from './smooth';
 import { bendPalm, knuckles } from './knuckles';
 import { port } from '../render/port';
@@ -78,7 +78,7 @@ export class Body {
       const base = this.own(m, look), brim = m.name === 'cap' && base.attributes.position.getZ(0) > 0.11;
       m.geometry = m.name === 'cap' && look.hat === 'backward' ? reversed(base) : look.face ? fitted(base, m.name, look) : base;
       // What is not worn leaves the list as well, or showing the face again would bring it back.
-      const on = m.name === 'cap' ? cap && (brim || !visor) : m.name === 'hair' ? !bare && look.cut !== 'shaved' : m.name === 'collar' ? look.pattern !== 8 : true, i = this.headParts.indexOf(m);
+      const on = m.name === 'cap' ? cap && (brim || !visor) : m.name === 'hair' ? !bare && !tucked(look) && look.cut !== 'shaved' : m.name === 'collar' ? look.pattern !== 8 : true, i = this.headParts.indexOf(m);
       m.visible = on; if (on && i < 0 && FACE.includes(m.name)) this.headParts.push(m); else if (!on && i >= 0) this.headParts.splice(i, 1);
     }
     // Hats and hair fall under the same shadows as the shirt.

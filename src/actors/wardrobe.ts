@@ -1,7 +1,7 @@
 import { Color, CylinderGeometry, DoubleSide, LatheGeometry, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Quaternion, Vector2, Vector3, BufferGeometry, Float32BufferAttribute, type IUniform } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Look } from '../people/look';
-import { band, beanie, hairColour, hairdo, ponytail, ropes, strandMaterial, Tail, whiskers, type Skull } from './hair';
+import { band, beanie, hairColour, hairdo, hatHair, tucked, ponytail, ropes, strandMaterial, Tail, whiskers, type Skull } from './hair';
 
 /**
  * Changes a figure on its standing body, before the bones move it. `b.x` is the belly from 0 to 1, `b.y` is 1 for a woman.
@@ -128,6 +128,7 @@ export function headwear(l: Look, rest: Record<string, { head: Vector3; tail: Ve
   if (l.glasses) put(shades(), fabric.dark, 'glasses');
   if (l.specs !== undefined) put(frames(new Color(l.specs)), fabric.metal, 'glasses');
   if (bareheaded(l)) { put(skull().scalp(), skin.material as MeshStandardMaterial, 'scalp'); const cut = hairdo(l, skull()); if (cut) put(cut, fabric.strands, 'hairdo'); }
+  if (tucked(l)) put(hatHair(l, skull()), fabric.strands, 'hairdo');
   if (l.mane) put(mane(), fabric.strands, 'mane'); else if (l.cut === 'braids') tied(ropes(), 1.768, -0.058); else if (l.cut === 'back' || (l.woman && !l.cut)) tied(ponytail(), 1.735, -0.05);
   const beard = whiskers(l, skin.geometry); if (beard) put(beard, fabric.strands, 'whiskers');
   if (l.earrings !== undefined) put(studs(new Color(l.earrings)), fabric.metal, 'earrings');

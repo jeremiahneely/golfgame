@@ -36,7 +36,7 @@ function face(p: Vector3, l: Look): void {
   if (y > 1500 && y < 1660) p.x *= 1 - w * 0.1 * step(1520, 1560, y) * step(1650, 1615, y);
 }
 /** Under a hat that sits close, the top of the head draws in, so that it cannot come through. */
-function under(p: Vector3): void { const k = 0.2 * step(1.758, 1.785, p.y); p.x *= 1 - k; p.z += (0.05 - p.z) * k; }
+function under(p: Vector3): void { const rim = 1.76 - 0.025 * step(0.077, -0.023, p.z), k = 0.2 * step(rim, rim + 0.027, p.y); p.x *= 1 - k; p.z += (0.05 - p.z) * k; }
 
 const MODELS = new WeakMap<BufferGeometry, Map<string, BufferGeometry>>();
 /** One of the shared meshes with the face that was modelled for one golfer. Made once, and kept for whoever wears it next. */

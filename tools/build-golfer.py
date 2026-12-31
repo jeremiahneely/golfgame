@@ -154,15 +154,15 @@ FACES = {'jerry': {
     'mouth/mouth-scale-depth-incr': 0.15, 'mouth/mouth-scale-horiz-incr': 0.42, 'mouth/mouth-scale-vert-incr': 0.45,
     'mouth/mouth-trans-forward': 0.15, 'mouth/mouth-trans-up': 0.19, 'mouth/mouth-upperlip-height-incr': 0.07,
     'mouth/mouth-upperlip-width-incr': 0.13, 'nose/nose-base-up': 0.6, 'nose/nose-curve-concave': 0.12, 'nose/nose-flaring-incr': 0.02,
-    'nose/nose-nostrils-angle-up': 0.8, 'nose/nose-nostrils-width-incr': 0.05, 'nose/nose-point-up': 0.5, 'nose/nose-scale-depth-incr': 0.11,
-    'nose/nose-scale-horiz-incr': 0.02, 'nose/nose-scale-vert-decr': 0.34, 'nose/nose-trans-forward': 0.32, 'nose/nose-trans-up': 0.37,
+    'nose/nose-nostrils-angle-up': 0.8, 'nose/nose-nostrils-width-incr': 0.05, 'nose/nose-point-up': 0.5, 'nose/nose-scale-depth-incr': 0.0,
+    'nose/nose-scale-horiz-incr': 0.02, 'nose/nose-scale-vert-decr': 0.34, 'nose/nose-trans-forward': 0.16, 'nose/nose-trans-up': 0.37,
     'nose/nose-width1-incr': 0.04, 'nose/nose-width3-incr': 0.05, 'nose/nose-volume-incr': 0.25, 'nose/nose-point-width-incr': 0.55,
     'mouth/mouth-cupidsbow-incr': 0.5, 'mouth/mouth-upperlip-volume-incr': 0.08, 'mouth/mouth-angles-down': 0.12}}
 
 
 # Small changes that no measure makes: at (x, y, z) on the shared head, over so wide, by so much. Millimetres, both sides alike.
 NUDGES = {'jerry': [
-    ((0, 1694, 180), (10, 9, 14), (0, 3.6, 0)), ((0, 1700, 184), (7, 5, 6), (0, 0, -1.6)), ((9, 1693, 168), (5, 7, 8), (.8, 1, 1.5)),      # the ball of the nose, round and level with its wings
+    ((0, 1694, 180), (10, 9, 14), (0, 3.6, 0)), ((0, 1700, 184), (8, 6, 7), (0, .4, -2.8)), ((9, 1693, 168), (5, 7, 8), (.8, 1, 1.5)),      # the ball of the nose, round and level with its wings
     ((56, 1660, 90), (30, 32, 60), (3.6, 0, 1)), ((38, 1634, 110), (20, 16, 32), (2.5, 0, 2)), ((0, 1606, 105), (30, 12, 25), (0, -3, 3)),      # fuller at the jaw beside the mouth, and softer under the chin
     ((78, 1720, 60), (14, 40, 40), (0, -5, 0))]}      # ears a little lower
 BROWS = {'jerry': 1.75}                          # how much deeper the eyebrows are than the picture of them
@@ -464,7 +464,14 @@ for i in range(P):
         near = np.argsort(-(unit @ dirs[i, j]))[:7]
         dome[i, j] = np.percentile(np.linalg.norm(pts[near], axis=1), 70)
 dome = nd.gaussian_filter(dome, (1.4, 3), mode=('nearest', 'wrap')) + .05
-dome[1:] -= (.1 * np.sin(2 * ph[1:]) ** 2)[:, None]
+# The sweatband is a plain oval round the head, and the crown one even dome with upright front panels: a cap that follows
+# the head's own bumps looks like a bathing cap. The game draws the head in below it, `under` in build.ts.
+size = np.linalg.norm(pts, axis=1)
+need = np.array([[(size * (unit @ dirs[i, j] > .985)).max() for j in range(T)] for i in range(P)]) + .02
+waves = np.stack([np.ones(T), np.cos(th), np.cos(2 * th)], 1)
+band = waves @ np.linalg.lstsq(waves, need[:3].mean(0), rcond=None)[0] + .03 * np.clip(-np.cos(th), 0, 1)
+tall, full = .89, 2.25
+dome = 1 / ((np.cos(ph)[:, None] / band) ** full + (np.sin(ph)[:, None] / tall) ** full) ** (1 / full)
 shell = centre + dirs * dome[..., None]
 shell[0, :, 1] -= .1
 back = np.clip(-np.cos(th), 0, 1)

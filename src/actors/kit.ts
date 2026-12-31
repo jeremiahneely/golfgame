@@ -22,10 +22,9 @@ export function tailor(g: BufferGeometry, part: string): void {
       // under the cap when viewed from below.
       if (brim) {
         const rim = 1 - smoothstep(z + 6 * x * x, 0.168, 0.207);
-        p.setXYZ(i, x * (1 - 0.04 * rim), y + rim * (0.002 + 1.12 * x * x), z - 0.006 * rim);
+        p.setXYZ(i, x * (1 - 0.04 * rim), y + rim * (0.002 + 1.12 * x * x) + 0.1 * Math.max(0, z - 0.14), z - 0.006 * rim);
       } else {
-        const crown = smoothstep(y, 1.76, 1.82);
-        p.setXYZ(i, x * 1.025, y + 0.006 * crown, z + 0.003 * crown);
+        p.setX(i, x * 1.02);
       }
       continue;
     }

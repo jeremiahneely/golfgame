@@ -186,7 +186,7 @@ export function makeUp(m: Record<string, MeshStandardMaterial>, l: Look): void {
   const marks = m.skin.userData.marks as FaceMarks, true_ = hairColour(l), dark = !!l.face;
   m.skin.color.copy(TONE).multiply(new Color(l.skin));
   // The picture of the hair is very dark, so its tint is worked out from what the hair should look like.
-  m.hair.color.set(true_.r / .062, true_.g / .044, true_.b / .033);
+  m.hair.color.set(true_.r / .074, true_.g / .049, true_.b / .034);
   marks.uBeard.value = l.beard; marks.uStubble.value.copy(dark ? true_ : new Color(l.hair).multiplyScalar(.55)); marks.uUnder.value = l.face ? 0 : .2; marks.uWoman.value = l.woman ? 1 : 0; marks.uShape.value = l.woman && !l.face ? 1 : 0; marks.uShaven.value = l.woman ? 1 : l.shaven ?? 0; marks.uAge.value = l.age ?? 0;
   marks.uSleeve.value = l.sleeve === null ? 0 : 1; marks.uArm.value.set(l.sleeve ?? 0); marks.uBuild.value.set(l.face ? 0 : l.belly, l.face || !l.woman ? 0 : 1);
   m.brows.color.copy(dark ? true_.clone().multiplyScalar(2.2) : new Color(l.hair).multiplyScalar(.7)); m.brows.opacity = l.woman ? .62 : l.face?.model ? .7 : 1; m.lashes.color.set(l.woman ? 0x1c1410 : 0x594232); m.lashes.opacity = l.woman ? .95 : .46;

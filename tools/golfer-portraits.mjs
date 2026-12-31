@@ -48,7 +48,7 @@ await page.goto(`${process.env.MENU_URL || 'http://localhost:4173'}/?manual&q=${
 const drawn = await page.evaluate(() => window.golf.view.backend ?? 'webgl'); if (drawn !== renderer) throw new Error(`Drawn with ${drawn}, not ${renderer}`); console.log('loaded');
 await page.setViewportSize(SIZE); await page.waitForFunction((w) => document.getElementById('view').width >= w, SIZE.width, { timeout: 300000 });
 for (const id of only.length ? only : Object.keys(GOLFER_LOOKS)) {
-  const s = { ...SPOT, look: GOLFER_LOOKS[id], yaw: 0 }; s.yaw = await page.evaluate(pose, s) + Number(process.env.MENU_YAW ?? FROM_SUN) - s.turn;
+  const s = { ...SPOT, look: id === 'jerry' ? { ...GOLFER_LOOKS[id], hat: 'none' } : GOLFER_LOOKS[id], yaw: 0 }; s.yaw = await page.evaluate(pose, s) + Number(process.env.MENU_YAW ?? FROM_SUN) - s.turn;
   const file = join(keep, `${id}.png`); writeFileSync(file, Buffer.from(await page.evaluate(shoot, s), 'base64')); console.log(id);
   execFileSync('python3', ['-c', `import sys
 from PIL import Image

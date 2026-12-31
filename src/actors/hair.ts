@@ -144,10 +144,10 @@ interface Crop { front: number; crown: number; side: number; nape: number; acros
 const CROPS: Partial<Record<Cut, Crop>> = {
   swept: { front: 23, crown: 12, side: 4.5, nape: 1.5, across: 0.95, loose: 0.04, line: [[0, 45], [16, 46], [30, 46], [42, 42], [52, 33], [60, 20], [67, 5], [72, -9], [78, -13], [86, 7], [104, 7], [115, -12], [135, -34], [180, -39]] },
 };
-function cropped(l: Look, skull: Skull, c: Crop): BufferGeometry {
+function cropped(l: Look, skull: Skull, c: Crop, under = false): BufferGeometry {
   const out = new Sheet(), r = rng((l.hair & 4095) + 11), rows = 30, around = 96, pole = way(180, 72), d = new Vector3(), end = new Vector3();
   const line = (deg: number) => round(c.line, deg), azimuth = (v: Vector3) => (Math.atan2(v.x, v.z) * 180) / Math.PI, height = (v: Vector3) => (Math.asin(clamp(v.y, -1, 1)) * 180) / Math.PI;
-  const press = (y: number, z: number, off: number) => (l.hat === 'visor' ? lerp(off, Math.min(off, 0.003), smoothstep(y, rim(z) - 0.012, rim(z) - 0.002) * (1 - smoothstep(y, rim(z) + 0.02, rim(z) + 0.034))) : off);
+  const press = (y: number, z: number, off: number) => (l.hat === 'none' ? off : lerp(off, Math.min(off, under ? 0.001 : 0.003), smoothstep(y, rim(z) - 0.012, rim(z) - 0.002) * (under ? 1 : 1 - smoothstep(y, rim(z) + 0.02, rim(z) + 0.034))) - (under ? 0.016 * smoothstep(y, rim(z) - 0.004, rim(z) + 0.022) : 0));
   // How much of the head's top a direction belongs to, and how far the hair stands off there: most above the forehead, a little to the side it is combed.
   const above = (v: Vector3) => smoothstep(height(v), 20 - 6 * v.z, 50 - 6 * v.z), stand = (v: Vector3) => {
     const over = height(v) - line(azimuth(v)), up = above(v), fore = smoothstep(v.z, -0.1, 0.62), low = smoothstep(height(v), -40, 8);
@@ -164,7 +164,8 @@ function cropped(l: Look, skull: Skull, c: Crop): BufferGeometry {
     out.point(d, lerp(0.72, 0.8, up), lerp(0.24, 1.08, smoothstep(edge, -0.01, lerp(0.24, 0.1, up))), (i / around) * 26, t * 6);
   }
   out.weave(rows + 1, around + 1, 0);
-  const g = out.done({ rows: rows + 1, across: around + 1 }), first = out.count, soft: number[] = [], n = new Vector3(), flow = new Vector3(), wide = new Vector3(), p = new Vector3(), bump = lumps(l.hair & 1023);
+  const g = out.done({ rows: rows + 1, across: around + 1 }); if (under) return g;
+  const first = out.count, soft: number[] = [], n = new Vector3(), flow = new Vector3(), wide = new Vector3(), p = new Vector3(), bump = lumps(l.hair & 1023);
   const N = 1900, FRONT = 170, STEPS = 5; for (let k = -FRONT; k < N; k++) {
     // Closer together along the front hairline, where every root shows.
     if (k < 0) { const deg = (r() - 0.5) * 92; d.copy(way(deg, line(deg) + 0.6 + 7 * r() ** 1.5)); } else { const y = 1 - ((k + 0.5) / N) * 1.6, a = k * 2.39996; d.set(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)); }
@@ -180,11 +181,15 @@ function cropped(l: Look, skull: Skull, c: Crop): BufferGeometry {
     }
     for (let j = 0; j < STEPS; j++) { const e = from + j * 2; out.index.push(e, e + 1, e + 2, e + 1, e + 3, e + 2); }
   }
-  const all = out.done(), nor = all.attributes.normal as BufferAttribute, under = g.attributes.normal; for (let i = 0; i < first; i++) nor.setXYZ(i, under.getX(i), under.getY(i), under.getZ(i));
+  const all = out.done(), nor = all.attributes.normal as BufferAttribute, flat = g.attributes.normal; for (let i = 0; i < first; i++) nor.setXYZ(i, flat.getX(i), flat.getY(i), flat.getZ(i));
   // A lock is lit like the head it lies on, not like the flat card it is.
   for (let i = first; i < nor.count; i++) { const e = (i - first) * 3; p.set(soft[e], soft[e + 1], soft[e + 2]).normalize(); nor.setXYZ(i, p.x, p.y, p.z); }
   return all;
 }
+
+/** What shows of a man's short hair below a hat: trimmed sides and a tapered nape, pressed flat from the sweatband up. */
+export const tucked = (l: Look): boolean => !!l.face && !l.woman && l.cut !== 'shaved' && !['none', 'visor'].includes(l.hat);
+export function hatHair(l: Look, skull: Skull): BufferGeometry { const c = CROPS.swept!; return cropped(l, skull, l.cut === 'fade' ? { ...c, side: 1.2, nape: 0.6 } : l.cut === 'messy' ? { ...c, side: 7, nape: 4 } : c, true); }
 
 /** The hair on a head without a hat, or with a visor, whose band presses it down. */
 export function hairdo(l: Look, skull: Skull): BufferGeometry | null {
