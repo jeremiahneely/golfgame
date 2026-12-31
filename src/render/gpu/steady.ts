@@ -5,8 +5,8 @@ import { type Node, interleavedGradientNoise, screenCoordinate, uniform, vec2, v
 
 /**
  * Frame blending: each picture is laid over the ones before it, so that what differs from frame to frame evens out. To gain from that, the grain in soft shadows and
- * thinning leaves changes with every frame, and everything that stands still is drawn a fraction of a pixel aside. Both are numbers that stay at nothing while
- * blending is off, so the shaders are the same either way.
+ * thinning leaves changes with every frame, and everything that stands still is drawn a fraction of a pixel aside. Both are numbers that stay at nothing in every other picture,
+ * such as a mirror, so the same shaders serve there.
  *
  * What moves by itself is never blended: people, balls, clubs, carts, water, rain. It would leave a trail. The fourth channel of the scene says how much of a pixel
  * may be blended, and those write nothing there.

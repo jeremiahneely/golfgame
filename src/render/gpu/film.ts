@@ -31,7 +31,7 @@ export class Film {
   readonly lens = new Vector2(10, 0);
   readonly size = new Vector2(1, 1);
   readonly exposure = uniform(1.1);
-  /** The last two blended pictures, each made from the one before, and what the later passes read: the newest of them, or the scene itself while blending is off. */
+  /** The last two blended pictures, each made from the one before, and what the later passes read: the newest of them, or the scene itself where `?bench` leaves blending out. */
   private readonly past: RenderTarget[]; private readonly older: Node; private readonly picture: Node; private readonly again = uniform(new Matrix4()); private readonly kept = uniform(0);
   private readonly was = { view: new Matrix4(), eye: new Vector3(), ahead: new Vector3(), scene: null as Scene | null }; private turn = 0; private blending = false;
   /** The floodlights' picture, for a night course. */
@@ -209,7 +209,7 @@ export class Film {
   /** Samples of soft shading a pixel; 0 leaves it out. */
   set occlusion(n: number) { this.steps = n; this.u.steps.value = Math.max(1, n); if (!n) this.shadeOn.value = 0; }
   get target(): RenderTarget { return this.scene; }
-  /** Lays each picture over the ones before it. */
+  /** Lays each picture over the ones before it. Always on in play; `?bench` turns it off to see what it costs. */
   set blend(on: boolean) { if (this.blending === on) return; this.blending = on; this.u.sharp.value = on ? 1.3 : 1; this.was.scene = null; this.fit(); if (!on) this.picture.value = this.scene.texture; }
   private fit(): void { for (const t of this.past) t.setSize(this.blending ? this.size.x : 1, this.blending ? this.size.y : 1); }
   /** Forgets the old pictures, for a view that has nothing to do with the last. */
