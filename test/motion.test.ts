@@ -194,5 +194,7 @@ it('swings a clubhead that has weight: one arc after the ball, slowed gradually,
     // The forearms roll the clubface shut after the ball: it looks away from the golfer going down, along the target line at the ball, and back past the golfer once the club is level again.
     const looks = (t: number) => new Vector3(1, 0, 0).applyQuaternion(at(t).club.turn).z;
     expect(looks(-0.06), club).toBeGreaterThan(0.6); expect(Math.abs(looks(0)), club).toBeLessThan(0.1); for (const t of [0.04, 0.06, 0.08, 0.1, 0.12, 0.16, 0.2, 0.25]) expect(looks(t), name(t)).toBeLessThan(-0.6);
+    // Behind the neck the club hangs: the shaft slopes down from the hands and the toe of the clubhead points at the ground, not the sky.
+    for (const t of [0.4, 0.5, 0.6, 0.9]) { const turn = at(t).club.turn, shaft = new Vector3(0, -1, 0).applyQuaternion(turn); expect(shaft.y, name(t)).toBeLessThan(-0.2); expect(shaft.cross(new Vector3(1, 0, 0).applyQuaternion(turn)).y, name(t)).toBeLessThan(-0.35); }
   }
 });
