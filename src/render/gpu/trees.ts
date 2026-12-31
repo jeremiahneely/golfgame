@@ -9,7 +9,7 @@ import type { Assets, TreeModel } from '../assets';
 import { GOLD, brightness, frame, leafMap, leafTint, send, townTrees, turned } from '../trees';
 import { NaturalMaterial } from './material';
 import { CASTS } from './sunlight';
-import { type Node, atan, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, length, max, min, mix, mod, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, saturate, sin, smoothstep, step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from './tsl';
+import { Discard, Fn, type Node, atan, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, length, max, min, mix, mod, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, saturate, sin, smoothstep, step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from './tsl';
 import { grain } from './steady';
 
 /** The most of a tree each of the three bands draws, as a share of its sprays and branches. */
@@ -137,12 +137,16 @@ export class GpuTrees {
     const cell = Math.min(this.cell, Math.floor(8192 / Math.max(VIEWS, this.rows.length))), target = () => { const t = new RenderTarget(VIEWS * cell, this.rows.length * cell, { type: UnsignedByteType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false, count: 1 }); t.texture.anisotropy = 4; return t; };
     const colour = target(), shape = target(); this.atlas.push(colour, shape);
     // Each is taken in a small smoothed frame and copied over. Smoothing the whole sheet at once would take over a gigabyte.
-    const film = new RenderTarget(cell, cell, { type: UnsignedByteType, samples: 4, generateMipmaps: false }), print = new NodeMaterial(); print.fragmentNode = texture(film.texture, vec2(uv().x, uv().y.oneMinus())); print.depthTest = print.depthWrite = false; print.blending = NoBlending;
+    // It is taken larger and brought down, so that single leaves and the gaps between them survive.
+    const fine = cell > 400 ? 2 : 3, big = cell * fine, film = new RenderTarget(big, big, { type: UnsignedByteType, samples: 4, generateMipmaps: false }), print = new NodeMaterial(), on = vec2(uv().x, uv().y.oneMinus()), steps = Array.from({ length: fine }, (_, i) => (i - (fine - 1) / 2) / big);
+    print.fragmentNode = steps.flatMap((x) => steps.map((y): Node => texture(film.texture, on.add(vec2(x, y))))).reduce((a, b) => a.add(b)).div(fine * fine); print.depthTest = print.depthWrite = false; print.blending = NoBlending;
     const sheet = new Mesh(new PlaneGeometry(2, 2), print), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new Scene(), eye = new OrthographicCamera(-0.5, 0.5, 1, 0, 0.1, 200); sheet.frustumCulled = false; flat.position.z = 0.5;
     const paint = (mode: number, map: Texture, leaf: boolean, tint: Color): NodeMaterial => {
-      const k = new NodeMaterial(), t = texture(map, uv()).bias(-0.7), ao = varying(attribute('ao', 'float')); k.side = DoubleSide; k.blending = NoBlending; if (leaf) k.maskNode = t.a.greaterThan(0.4);
+      const k = new NodeMaterial(), t = texture(map, uv()).bias(-0.7), ao = varying(attribute('ao', 'float')); k.side = DoubleSide; k.blending = NoBlending;
       const vein = leaf ? clamp(mix(float(0.8), dot(t.rgb, vec3(0.3, 0.6, 0.1)).mul(uniform(1 / brightness(map))), 0.62), 0.5, 1.5) : float(1);
-      k.fragmentNode = mode ? vec4(normalize(varying(attribute('normal', 'vec3'))).mul(0.5).add(0.5), 1) : vec4(t.rgb.mul(uniform(tint)).mul(vein).mul(leaf ? mix(0.68, 1.06, ao) : float(0.75)).sqrt(), 1); return k;
+      const seen: Node = mode ? vec4(normalize(varying(attribute('normal', 'vec3'))).mul(0.5).add(0.5), 1) : vec4(t.rgb.mul(uniform(tint)).mul(vein).mul(leaf ? mix(0.68, 1.06, ao) : float(0.75)).sqrt(), 1);
+      // A material with a fragment of its own ignores `maskNode`, and every spray would come out as a solid square.
+      k.fragmentNode = leaf ? Fn(() => { Discard(t.a.lessThan(0.4)); return seen; })() : seen; return k;
     };
     // Kept until all are taken, because a shader lasts only as long as something uses it, and every species is painted by the same few.
     const done: NodeMaterial[] = [];
