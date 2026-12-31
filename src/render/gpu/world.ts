@@ -98,7 +98,7 @@ export class GpuWorldView implements View {
     // Shared scenery asks for the haze's colour; the air itself is worked out in sky.ts.
     this.scene.fog = new FogExp2(day.haze.getHex(), HAZE_DENSITY); this.scene.fog.color.copy(day.haze); (this.scene as { fogNode?: unknown }).fogNode = airFog(course.data, course.height(course.pin.x, course.pin.z), !!course.data.look?.night);
 
-    this.uniforms = groundUniforms(course, this.sun); (this.uniforms.uNoise.value as Texture).dispose(); this.uniforms.uNoise.value = evenNoise(q.compact ? 256 : 512); this.pictures.push(this.uniforms.uNoise.value as Texture); this.marks = new GpuMarks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms); this.ground = groundNodes(this.uniforms);
+    this.uniforms = groundUniforms(course, this.sun, true); (this.uniforms.uNoise.value as Texture).dispose(); this.uniforms.uNoise.value = evenNoise(q.compact ? 256 : 512); this.pictures.push(this.uniforms.uNoise.value as Texture); this.marks = new GpuMarks(course.wear, q.treeRange > 60 ? 1536 : 1024); Object.assign(this.uniforms, this.marks.uniforms); this.ground = groundNodes(this.uniforms);
     this.sunlight = new Sunlight(this.scene, this.sun, day.color, SUN * day.sun, q.shadow / 2, q.actor, taps(q), q.compact, treeShade(this.ground)); if (course.data.look?.balloons || night) this.sunlight.cloud.value = 0;
     const near = this.post.shadeAt(positionWorld).toVar('nearShade'); r.contextNode = context({ ...builtinAOContext(near.x).value, ...builtinShadowContext(near.y, this.sunlight.light).value });
 

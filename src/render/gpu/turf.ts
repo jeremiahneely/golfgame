@@ -80,6 +80,8 @@ fn wornTurf(c0: vec3f, green: f32, tee: f32, worn: f32, path: f32, m1: vec4f, m2
   let bald = clamp(max(max(bare, verge), divots) * smoothstep(0.1, 0.6, worn), 0.0, 1.0) * (1.0 - green);
   return vec4f(mix(c, mix(lin(128., 106., 78.), lin(168., 144., 110.), n3.r), bald * 0.85), bald);
 }
+/** How much of the skylight trees and bushes keep from a spot. Some always comes in from the side and off the ground. */
+fn roofAt(cover: texture_2d_array<f32>, coverS: sampler, uv: vec2f) -> f32 { return 0.72 * textureSampleLevel(cover, coverS, uv, 2, 0.0).r; }
 /** \`a\` holds signed distances to green, fairway, sand and water. \`b\` and \`g\` are the two layers of cover. The last number of mownTint is how worn the course is, from 0 to 1. \`ill\` holds the thin, bare and weedy patches of a course in poor condition, and in w whether it is in one. */
 fn turfOf(p: vec2f, a: vec4f, b: vec4f, g: vec4f, n1: vec4f, n2: vec4f, n3: vec4f, wide: vec4f, near: vec4f, flags: vec4f, mownTint: vec4f, roughTint: vec4f, ill: vec4f) -> Turf {
   let mixed = step(0.001, flags.z) * step(flags.z, 0.01); let lawn = mixed * b.b; let links = flags.x * (1.0 - lawn); let fescue = flags.y * (1.0 - lawn); let shore = flags.w; let dune = links * fescue; let worn = mownTint.w; let soft = worn * worn; let hill = step(1.5, flags.z);  // hill: sandhills of longleaf and wiregrass

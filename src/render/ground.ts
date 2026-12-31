@@ -249,7 +249,8 @@ const SOFT_EDGE = 0.09;
 export interface GroundUniforms { [name: string]: IUniform }
 
 /** Uploads the course's distance fields and heights for shaders to read. */
-export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
+/** `open` adds a third layer of cover: how much of the sky the trees hide from each spot. */
+export function groundUniforms(course: Course, sun: Vector3, open = false): GroundUniforms {
   const h = course.heights, n = h.nx * h.nz;
   const f = course.fields, map = (data: Uint16Array<ArrayBuffer>, type: typeof HalfFloatType): DataTexture => {
     const t = new DataTexture(data, h.nx, h.nz, RGBAFormat, type);
@@ -261,13 +262,14 @@ export function groundUniforms(course: Course, sun: Vector3): GroundUniforms {
   const mown = course.data.look?.softEdge ? SOFT_EDGE : 1;
   [f.green, f.fairway, f.sand, f.water].forEach((g, c) => { const k = c === 1 ? mown : 1; for (let i = 0; i < n; i++) shapes[i * 4 + c] = DataUtils.toHalfFloat(g.get(i) * k); });
   // Tee distance to four metres either side, dry grass, needles, and tree shade for ground too far off for the shadow map.
-  const cover = new Uint8Array(n * 8), shade = distantShade(course, sun), lawn = course.lawn && lawnMap(course);
+  const cover = new Uint8Array(n * (open ? 12 : 8)), shade = distantShade(course, sun), lawn = course.lawn && lawnMap(course);
   for (let i = 0; i < n; i++) {
     cover[i * 4] = Math.max(0, Math.min(255, (f.tee.get(i) / 8 + 0.5) * 255)); cover[i * 4 + 1] = f.dry.get(i) * 255; cover[i * 4 + 2] = lawn ? lawn[i] : f.duff.get(i) * 255; cover[i * 4 + 3] = shade[i];
     const k = (n + i) * 4; cover[k] = f.waste.get(i) * 255; cover[k + 1] = Math.max(0, Math.min(255, (f.path.get(i) / 6 + 0.5) * 255)); cover[k + 2] = f.tarmac.get(i) * 255; if (course.prairie) cover[k + 3] = Math.min(255, (course.prairie.get(i) / TALL) * 255);
   }
   if (course.rock) for (let i = 0; i < n; i++) if (!course.lawn || !course.prairie || f.waste.get(i) > 0.02) cover[(n + i) * 4 + 3] = Math.min(255, course.rock.get(i) * 255);
-  const layers = new DataArrayTexture(cover, h.nx, h.nz, 2); layers.minFilter = layers.magFilter = LinearFilter; layers.needsUpdate = true;
+  if (open) { const roof = canopy(course); for (let i = 0; i < n; i++) cover[(2 * n + i) * 4] = roof[i]; }
+  const layers = new DataArrayTexture(cover, h.nx, h.nz, open ? 3 : 2); layers.minFilter = layers.magFilter = LinearFilter; layers.needsUpdate = true;
   const half = new Uint16Array(n);
   for (let i = 0; i < n; i++) half[i] = DataUtils.toHalfFloat(h.data[i]);
   const heightMap = new DataTexture(half, h.nx, h.nz, RedFormat, HalfFloatType);
@@ -313,6 +315,25 @@ function distantShade(course: Course, sun: Vector3): Uint8Array {
       const dark = 225 * smoothstep(1.12, 0.62, q); if (dark > out[i]) out[i] = dark;
     }
   }
+  return out;
+}
+
+/** How much of the sky trees and bushes hide from each spot on the ground, 0 to 255. Low, wide crowns hide the most, and a wood hides nearly all. */
+export function canopy(course: Course): Uint8Array {
+  const h = course.heights, out = new Uint8Array(h.nx * h.nz);
+  const over = (cx: number, cz: number, most: number, reach: number): void => {
+    const x0 = Math.max(0, Math.ceil((cx - reach - h.minX) / h.cell)), x1 = Math.min(h.nx - 1, Math.floor((cx + reach - h.minX) / h.cell));
+    const z0 = Math.max(0, Math.ceil((cz - reach - h.minZ) / h.cell)), z1 = Math.min(h.nz - 1, Math.floor((cz + reach - h.minZ) / h.cell));
+    for (let iz = z0; iz <= z1; iz++) for (let ix = x0; ix <= x1; ix++) {
+      const q = ((h.minX + ix * h.cell - cx) ** 2 + (h.minZ + iz * h.cell - cz) ** 2) / (reach * reach), i = iz * h.nx + ix; if (q < 1) out[i] += (255 - out[i]) * most * (1 - q) ** 2;
+    }
+  };
+  for (const t of course.trees) {
+    const s = TREE_SPECS[t.variant], r = s.canopyRadius * t.scale * t.spread, low = s.canopyBottom * t.scale * 0.7, off = (s.lean ?? 0) * t.scale * t.spread;
+    over(t.x + Math.cos(t.rotation) * off, t.z - Math.sin(t.rotation) * off, (0.72 * r * r) / (r * r + low * low), (r + low * 0.6) * 1.7);
+  }
+  // Bushes reach the ground, and what lies round their foot is in the shade of them.
+  for (const [x, z, r] of course.data.shrubs ?? []) over(x, z, 0.85, Math.max(1.5 * h.cell, r * 2.3));
   return out;
 }
 

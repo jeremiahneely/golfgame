@@ -58,12 +58,14 @@ fn sow(cell: vec2f, gap: f32, ring: vec4f, eye: vec3f, look: mat4x4f, focus: vec
   }
   if (d < 36.0) { let mk = marksAt(marks, marksS, window, p); if (mk.g + mk.a > 0.35) { return none; } len *= 1.0 - 0.75 * clamp(mk.b, 0.0, 1.0); }
   if (len < 0.004) { return none; }
-  return mat4x4f(vec4f(p.x, y, p.y, len), vec4f(color, h), vec4f(push, deep, t.trim), vec4f(1.0));
+  return mat4x4f(vec4f(p.x, y, p.y, len), vec4f(color, h), vec4f(push, deep, t.trim * 0.98 + floor(roofAt(cover, coverS, uv) * 60.0)), vec4f(1.0));
 }`, [TURF]);
 
 /** Bends one point of one blade. Column 0: where. Column 1: which way it faces. Column 2: its colour, and how high up the blade it is. */
 const BLADE = wgslFn(/* wgsl */`
-fn blade(root: vec4f, tone: vec4f, state: vec4f, blade: vec4f, kind: vec2f, eye: vec3f, time: f32, width: f32, spread: f32, gust: vec4f, wind: vec4f, flags: vec4f, noise: texture_2d<f32>, noiseS: sampler) -> mat4x4f {
+fn blade(root: vec4f, tone: vec4f, stood: vec4f, blade: vec4f, kind: vec2f, eye: vec3f, time: f32, width: f32, spread: f32, gust: vec4f, wind: vec4f, flags: vec4f, noise: texture_2d<f32>, noiseS: sampler) -> mat4x4f {
+  // Together with how close a blade is cut comes how much of the sky the trees above it hide.
+  let state = vec4f(stood.xyz, fract(stood.w) / 0.98); let roof = floor(stood.w) / 60.0;
   let turn = blade.z + tone.w * 6.2832; let dir = vec2f(cos(turn), sin(turn)); let toEye = eye.xz - root.xz; let d = length(toEye); let tall = step(0.01, state.z); let u = blade.y; let curve = u * u;
   let seed = fract(blade.z * 7.31 + tone.w * 13.7 + blade.w * 3.1); let stem = kind.x * tall; let len = root.w * blade.w * mix(1.0, 1.0 + 0.3 * stem, tall);
   let blow = textureSampleLevel(noise, noiseS, (root.xz - gust.xy) / 47.0, 0.0).r;
@@ -85,7 +87,7 @@ fn blade(root: vec4f, tone: vec4f, state: vec4f, blade: vec4f, kind: vec2f, eye:
     // Cool and warm blades mix, their tips are paler, and one in ten or so has dried.
     c *= mix(vec3f(1.0), mix(vec3f(0.8, 1.0, 0.86), vec3f(1.2, 1.05, 0.72), fract(seed * 7.7)), 0.85 - 0.4 * state.w); c = mix(c, vec3f(dot(c, vec3f(0.3, 0.6, 0.1))) * vec3f(2.2, 1.75, 0.95), step(0.9, seed) * (1.0 - 0.9 * state.w) * smoothstep(0.1, 0.7, u));
   }
-  return mat4x4f(vec4f(at, 1.0), vec4f(n, 0.0), vec4f(c, mix(u, 0.5 + 0.5 * u, state.w)), vec4f(0.0));
+  return mat4x4f(vec4f(at, 1.0), vec4f(n, roof), vec4f(c, mix(u, 0.5 + 0.5 * u, state.w)), vec4f(0.0));
 }`, [TURF]);
 
 class Ring {
@@ -105,9 +107,9 @@ class Ring {
 
     const m = new NaturalMaterial(), k = instanceIndex.mul(3), read = storage(cells, 'vec4', room * 3).toReadOnly(), noise = g3.noise;
     // The counter may run past the end when the whole belt is in view from above. What was not written is drawn as nothing.
-    const b = BLADE({ root: read.element(k), tone: read.element(k.add(1)), state: read.element(k.add(2)), blade: attribute('aBlade', 'vec4'), kind: attribute('aKind', 'vec2'), eye: cameraPosition, time: grass.time, width: uniform(width), spread: uniform(gap), gust: g3.gust, wind: g3.wind, flags: g3.flags, noise, noiseS: sampler(noise) }).toVar('bent');
-    m.side = DoubleSide; m.positionNode = Fn(() => b.element(0).xyz)(); const tint = varying(b.element(2), 'vBlade'), n = varying(b.element(1).xyz, 'vLean'), up = tint.w;
-    m.colorNode = vec4(tint.xyz.mul(up.sqrt().mul(1.02).add(0.3)), 1); m.normalNode = transformNormalToView(n.normalize()); m.roughnessNode = float(0.62); m.metalnessNode = float(0); m.specularNode = up.mul(0.75); m.edgeNode = float(0.3); m.aoNode = up.mul(0.6).add(0.45);
+    const b = BLADE({ root: read.element(k), tone: read.element(k.add(1)), stood: read.element(k.add(2)), blade: attribute('aBlade', 'vec4'), kind: attribute('aKind', 'vec2'), eye: cameraPosition, time: grass.time, width: uniform(width), spread: uniform(gap), gust: g3.gust, wind: g3.wind, flags: g3.flags, noise, noiseS: sampler(noise) }).toVar('bent');
+    m.side = DoubleSide; m.positionNode = Fn(() => b.element(0).xyz)(); const tint = varying(b.element(2), 'vBlade'), lean = varying(b.element(1), 'vLean'), n = lean.xyz, up = tint.w;
+    m.colorNode = vec4(tint.xyz.mul(up.sqrt().mul(1.02).add(0.3)), 1); m.normalNode = transformNormalToView(n.normalize()); m.roughnessNode = float(0.62); m.metalnessNode = float(0); m.specularNode = up.mul(0.75); m.edgeNode = float(0.3); m.aoNode = up.mul(0.6).add(0.45).mul(lean.w.oneMinus());
     m.throughNode = tint.xyz.mul(vec4(1.1, 1.2, 0.42, 1).xyz).mul(up.mul(0.9).add(0.1));
     this.mesh = new Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.layers.set(1); this.mesh.matrixAutoUpdate = false;
   }

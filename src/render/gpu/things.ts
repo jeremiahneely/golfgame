@@ -422,7 +422,9 @@ makers({
     // A spray seen edge on would be a streak, so it is left out.
     const broad = smoothstep(0.08, 0.32, abs(dot(normalize(cross(dFdx(positionView), dFdy(positionView))), positionViewDirection)));
     const cover = saturate(mix(cut, pic.a.mul(1.6), smoothstep(3, 8, shrunk))).mul(step(grit, min(open, broad).mul(1.001))).toVar(), ao = varying(attribute('ao', 'float'), 'vGorseAo');
-    m.maskNode = cover.greaterThan(0.06); m.maskShadowNode = pic.a.greaterThan(0.4); m.opacityNode = cover; m.colorNode = vec4(pic.rgb.mul(ao.mul(0.95).add(0.3)), 1);
+    // Little light finds its way in under the skirts of a bush, which is what sets it on the ground.
+    const foot = varying(mix(0.5, 1, smoothstep(-0.02, 0.26, positionGeometry.y)), 'vGorseFoot');
+    m.maskNode = cover.greaterThan(0.06); m.maskShadowNode = pic.a.greaterThan(0.4); m.opacityNode = cover; m.colorNode = vec4(pic.rgb.mul(ao.mul(0.95).add(0.3)).mul(foot), 1);
     m.normalNode = normalViewGeometry; m.specularNode = float(0.35); m.edgeNode = float(0.1); m.aoNode = mix(0.45, 1.1, ao); m.throughNode = diffuseColor.rgb.mul(vec3(0.5, 0.52, 0.24)).mul(ao);
     return m;
   },
