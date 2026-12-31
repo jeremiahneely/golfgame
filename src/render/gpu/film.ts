@@ -52,7 +52,7 @@ export class Film {
   private nightMap: DataTexture | null = null;
   night(light: NightLight): void { this.nightMap = light.map; this.lamps.value = light.map; this.lamp.on.value = 1; this.lamp.area.value.copy(light.area); }
   private readonly quad = new QuadMesh(undefined as never); private readonly jobs: Record<'settle' | 'flat' | 'occlude' | 'smooth' | 'blur' | 'gather' | 'spread' | 'grade' | 'finish', NodeMaterial>; private readonly downs: NodeMaterial[] = []; private readonly ups: NodeMaterial[] = [];
-  private readonly u = { unproject: uniform(new Matrix4()), project: uniform(new Matrix4()), sunView: uniform(new Vector3()), clip: uniform(new Vector2()), lens: uniform(this.lens), aspect: uniform(1), sunAt: uniform(new Vector3()), beams: uniform(0), time: uniform(0), double: uniform(0), steps: uniform(8), sharp: uniform(1) };
+  private readonly u = { unproject: uniform(new Matrix4()), project: uniform(new Matrix4()), sunView: uniform(new Vector3()), clip: uniform(new Vector2()), lens: uniform(this.lens), aspect: uniform(1), sunAt: uniform(new Vector3()), beams: uniform(0), time: uniform(0), double: uniform(0), steps: uniform(8), sharp: uniform(1), late: uniform(1) };
   /** The view the shade was made for, to find each point again a frame later. */
   private readonly before = uniform(new Matrix4()); private readonly eyeBefore = uniform(new Vector3()); private readonly shadeOn = uniform(0);
 
@@ -75,7 +75,9 @@ export class Film {
     const where = (p: Node): Node => { const q = u.project.mul(vec4(p, 1)); return vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5))); };
 
     const occlude = pass(Fn(() => {
-      const here = uv(), z = flatAt(here).toVar(), out = vec4(1, 1, z, 1).toVar();
+      // Beside the shade and the distance goes how much of the shade is cast by something that moves, so that the blending of frames does not hold on to it.
+      const here = uv(), z = flatAt(here).toVar(), out = vec4(1, 1, z, 0).toVar(), mover = float(0).toVar();
+      const still = (at: Node): Node => textureLoad(this.scene.texture, ivec2(clamp(at, 0.001, 0.999).mul(this.full))).a;
       If(z.greaterThan(0.08).and(z.lessThan(220)), () => {
         const px = vec2(1).div(vec2(this.pixels)).toVar(), p = point(here, z).toVar();
         const side = (o: Node): Node => { const at = here.add(o); return point(at, flatAt(at)); };
@@ -86,27 +88,29 @@ export class Film {
         Loop({ start: 0, end: u.steps.toInt(), type: 'int' }, ({ i }: { i: Node }) => {
           const k = float(i).add(0.5).div(u.steps), a = float(i).mul(2.39996).add(spin), at = here.add(vec2(cos(a).div(u.aspect), sin(a)).mul(wide).mul(k.mul(k).mul(0.8).add(k.mul(0.2)))).toVar();
           const v = point(at, flatAt(at)).sub(p).toVar(), d = length(v).toVar();
-          sum.addAssign(max(0, dot(v, n).div(max(d, 0.01)).sub(z.mul(0.0004).add(0.06))).mul(float(1).sub(smoothstep(reach.mul(0.5), reach.mul(1.4), d))));
+          const part = max(0, dot(v, n).div(max(d, 0.01)).sub(z.mul(0.0004).add(0.06))).mul(float(1).sub(smoothstep(reach.mul(0.5), reach.mul(1.4), d))).toVar(); sum.addAssign(part);
+          If(part.greaterThan(0), () => { mover.addAssign(part.mul(float(1).sub(still(at))).mul(2.3).div(u.steps)); });
         });
         out.x.assign(mix(saturate(float(1).sub(sum.mul(2.3).div(u.steps))), 1, smoothstep(120, 220, z)));
         // A short walk toward the sun finds what the shadow maps are too coarse for: the ball, blades, the lip of a bunker.
         const far = z.mul(0.035).add(0.06).min(1.4).toVar(), hit = float(0).toVar(), dither = interleavedGradientNoise(screenCoordinate.yx.add(17)).toVar();
         Loop(7, ({ i }: { i: Node }) => {
           const q = p.add(n.mul(z.mul(0.0015))).add(u.sunView.mul(far.mul(float(i).add(dither).add(0.15).div(7)))).toVar(), at = where(q), behind = q.z.negate().sub(flatAt(at)).toVar();
-          If(behind.greaterThan(z.mul(0.0012).add(0.002)).and(behind.lessThan(far.mul(0.6).add(0.03))), () => { hit.assign(max(hit, float(1).sub(float(i).div(9)))); });
+          If(behind.greaterThan(z.mul(0.0012).add(0.002)).and(behind.lessThan(far.mul(0.6).add(0.03))), () => { const part = float(1).sub(float(i).div(9)); hit.assign(max(hit, part)); mover.assign(max(mover, part.mul(float(1).sub(still(at))))); });
         });
         out.y.assign(float(1).sub(hit.mul(float(1).sub(smoothstep(30, 70, z)))));
+        out.w.assign(saturate(mover.mul(25)));
       });
       return out;
     })());
     // Nearest neighbours of the same distance share their noise out between them.
     const smooth = pass(Fn(() => {
-      const here = uv(), px = vec2(1).div(vec2(this.pixels)), mid = texture(this.rawShade.texture, here).toVar(), sum = vec2(0).toVar(), total = float(0).toVar();
+      const here = uv(), px = vec2(1).div(vec2(this.pixels)), mid = texture(this.rawShade.texture, here).toVar(), sum = vec2(0).toVar(), total = float(0).toVar(), mover = float(0).toVar();
       Loop({ start: -2, end: 1, type: 'int', condition: '<=', name: 'x' }, { start: -2, end: 1, type: 'int', condition: '<=', name: 'y' }, ({ x, y }: { x: Node; y: Node }) => {
         const s = texture(this.rawShade.texture, here.add(vec2(float(x).add(0.5), float(y).add(0.5)).mul(px))).level(0).toVar(), w = max(float(1).sub(abs(s.z.sub(mid.z)).div(mid.z.mul(0.04).add(0.03))), 0.001);
-        sum.addAssign(s.xy.mul(w)); total.addAssign(w);
+        sum.addAssign(s.xy.mul(w)); total.addAssign(w); mover.assign(max(mover, s.w));
       });
-      return vec4(sum.div(total), mid.z, 1);
+      return vec4(sum.div(total), mid.z, mover);
     })());
 
     let from: Node = this.picture;
@@ -162,6 +166,8 @@ export class Film {
     // Where a spot of the picture is in front of the eye, and whether that is part of the cart.
     const spotAt = (at: Node): Node => point(at, distanceOf(textureLoad(depth, ivec2(at.mul(this.full))).r));
     const inCart = (p: Node): Node => { const q = abs(this.fast.cart.mul(vec4(p, 1)).xyz).toVar(); return q.x.lessThan(1).and(q.y.lessThan(1)).and(q.z.lessThan(1)); };
+    // The light the shafts add at a point of the picture. It is blended with the scene where frames are blended, and added at the grade where they are not.
+    const shafts = (at: Node): Node => mix(vec3(1, 0.88, 0.7), vec3(1, 0.66, 0.34), look.y).mul(texture(this.beams[1].texture, at).level(0).r).mul(u.beams);
     const grade = pass(Fn(() => {
       const at = uv(), c = clamp(this.picture.sample(at).rgb, 0, 60).toVar();
       If(this.fast.much.greaterThan(0), () => {
@@ -194,7 +200,7 @@ export class Film {
       });
       c.addAssign(texture(this.glowUp[0].texture, at).rgb.mul(mix(0.045, 0.07, mood.x)));
       const d = at.sub(u.sunAt.xy).mul(vec2(u.aspect, 1)); c.addAssign(vec3(1, 0.9, 0.77).mul(u.sunAt.z).mul(mix(0.05, 0.02, mood.x)).mul(exp(dot(d, d).mul(-2.4))));
-      If(u.beams.greaterThan(0), () => { c.addAssign(mix(vec3(1, 0.88, 0.7), vec3(1, 0.66, 0.34), look.y).mul(texture(this.beams[1].texture, at).level(0).r).mul(u.beams)); });
+      If(u.beams.greaterThan(0).and(u.late.greaterThan(0.5)), () => { c.addAssign(shafts(at)); });
       const q = at.sub(0.5); c.mulAssign(float(1).sub(dot(q, q).mul(mix(0.2, 0.42, mood.x))));
       // The eye opens up in deep shade, so that however strong the sun, the lie of a ball in the shadow of a tree can still be read.
       const opened = smoothstep(0, 0.16, dot(c, vec3(0.2126, 0.7152, 0.0722))).oneMinus().mul(mood.x).mul(0.3).add(1);
@@ -220,25 +226,32 @@ export class Film {
     const pack = (c: Node): Node => { const s = c.div(max(c.r, max(c.g, c.b)).add(1)); return vec3(dot(s, vec3(0.25, 0.5, 0.25)), dot(s, vec3(0.5, 0, -0.5)), dot(s, vec3(-0.25, 0.5, -0.25))); };
     const unpack = (p: Node): Node => { const s = max(vec3(p.x.add(p.y).sub(p.z), p.x.add(p.z), p.x.sub(p.y).sub(p.z)), 0).toVar(); return s.div(max(float(1).sub(max(s.r, max(s.g, s.b))), 0.01)); };
     const settle = pass(Fn(() => {
-      const spot = ivec2(screenCoordinate.xy).toVar(), end = ivec2(this.full).sub(1).toVar(), now = textureLoad(this.scene.texture, spot).toVar(), here = pack(clamp(now.rgb, 0, 60)).toVar();
+      const spot = ivec2(screenCoordinate.xy).toVar(), end = ivec2(this.full).sub(1).toVar(), now = textureLoad(this.scene.texture, spot).toVar();
+      // The shafts go in before the blending, the same light on the spot and on its neighbours, which they are too wide to tell apart.
+      const lit = vec3(0).toVar(); If(u.beams.greaterThan(0), () => { lit.assign(shafts(uv())); }); now.rgb.addAssign(lit);
+      const here = pack(clamp(now.rgb, 0, 60)).toVar();
       const mean = here.toVar(), square = here.mul(here).toVar(), depth_ = float(0).toVar();
       // The nearest of five depths, so that the rim of a trunk goes with the trunk. The nearer, the larger the number.
       for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) depth_.assign(max(depth_, textureLoad(depth, spot.add(ivec2(x, y)).clamp(ivec2(0), end)).r));
-      for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const c = pack(clamp(textureLoad(this.scene.texture, spot.add(ivec2(x, y)).clamp(ivec2(0), end)).rgb, 0, 60)).toVar(); mean.addAssign(c); square.addAssign(c.mul(c)); }
+      for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const c = pack(clamp(textureLoad(this.scene.texture, spot.add(ivec2(x, y)).clamp(ivec2(0), end)).rgb.add(lit), 0, 60)).toVar(); mean.addAssign(c); square.addAssign(c.mul(c)); }
       const at = uv(), q = this.again.mul(vec4(at.x.mul(2).sub(1), float(1).sub(at.y.mul(2)), depth_, 1)).toVar(), then = vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5))).toVar();
       const inside = step(abs(then.x.sub(0.5)), 0.5).mul(step(abs(then.y.sub(0.5)), 0.5)).mul(step(0, q.w)), out = vec4(now.rgb, now.a).toVar();
+      // A spot shaded by something moving, the golfer's feet or the club, is neither blended nor carried into the next picture: the shade would stay behind.
+      const free = float(1).sub(texture(this.shade.texture, then).level(0).a.mul(this.shadeOn)).toVar(); out.a.assign(min(out.a, free));
       If(this.kept.mul(inside).mul(now.a).greaterThan(0.01), () => {
         // The old picture is read with a curve through its neighbours. Read plainly, it would grow softer with every frame of a moving view.
         const size = vec2(this.full), p = then.mul(size).toVar(), mid = p.sub(0.5).floor().add(0.5).toVar(), f = p.sub(mid).toVar();
         const w0 = f.mul(f.mul(float(1).sub(f.mul(0.5))).sub(0.5)).toVar(), w1 = f.mul(f).mul(f.mul(1.5).sub(2.5)).add(1).toVar(), w3 = f.mul(f).mul(f.mul(0.5).sub(0.5)).toVar(), w12 = float(1).sub(w0).sub(w3).toVar(), w2 = w12.sub(w1);
         const a = mid.sub(1).div(size).toVar(), b = mid.add(w2.div(w12)).div(size).toVar(), c = mid.add(2).div(size).toVar(), read = (u_: Node, v: Node): Node => this.older.sample(vec2(u_, v)).level(0);
         const parts: [Node, Node][] = [[read(b.x, b.y), w12.x.mul(w12.y)], [read(a.x, b.y), w0.x.mul(w12.y)], [read(c.x, b.y), w3.x.mul(w12.y)], [read(b.x, a.y), w12.x.mul(w0.y)], [read(b.x, c.y), w12.x.mul(w3.y)]];
-        const sum = vec4(0).toVar(), total = float(0).toVar(); for (const [s, w] of parts) { const k = w.toVar(); sum.addAssign(s.mul(k)); total.addAssign(k); } sum.divAssign(total);
+        // A part of the old picture that something moving had any share in is left out altogether. A rim or a thin club shaft covers only some of a pixel, and taking the
+        // rest of it on would carry its colour forward frame after frame, as a trail.
+        const sum = vec4(0).toVar(), total = float(0).toVar(), calm = float(1).toVar(); for (const [s, w] of parts) { const k = w.toVar(), t = s.toVar(); sum.addAssign(t.mul(k)); total.addAssign(k); calm.assign(min(calm, t.a)); } sum.divAssign(total);
         // What the old picture shows is held to the colours that are round this spot now, so that nothing which has gone lingers.
         mean.divAssign(9); const wide = sqrt(max(square.div(9).sub(mean.mul(mean)), 0)).mul(1.25).add(0.002).toVar(), old = pack(max(sum.rgb, 0)).sub(mean).toVar(), past = abs(old).div(wide).toVar();
         old.assign(mean.add(old.div(max(1, max(past.x, max(past.y, past.z))))));
-        const moved = length(then.sub(at).mul(size)), share = mix(0.92, 0.84, smoothstep(0.5, 12, moved)).mul(this.kept).mul(now.a).mul(saturate(sum.a));
-        out.assign(vec4(unpack(mix(here, old, share)), now.a));
+        const moved = length(then.sub(at).mul(size)), share = mix(0.92, 0.84, smoothstep(0.5, 12, moved)).mul(this.kept).mul(now.a).mul(smoothstep(0.9, 0.99, calm)).mul(free);
+        out.assign(vec4(unpack(mix(here, old, share)), min(now.a, free)));
       });
       return out;
     })());
@@ -292,20 +305,20 @@ export class Film {
     this.first ??= scene; const r = this.renderer, u = this.u, j = this.jobs;
     if (this.blending) stepAside(this.turn, this.size.x, this.size.y);
     r.setRenderTarget(this.scene); try { r.render(scene, camera); } finally { rest(); }
-    if (this.blending) this.settle(scene, camera);
     const e = camera.projectionMatrix.elements;
     // Distance is k / (z + j) for the projection three makes.
     u.clip.value.set(e[10], e[14]); u.unproject.value.copy(camera.projectionMatrixInverse); u.project.value.copy(camera.projectionMatrix); u.aspect.value = this.size.x / this.size.y; u.time.value = (time * 60) % 97; u.sunView.value.copy(sun).transformDirection(camera.matrixWorldInverse);
-    if (this.plain) { this.draw(j.grade, null); return; }
+    if (this.plain) { u.beams.value = 0; if (this.blending) this.settle(scene, camera); this.draw(j.grade, null); return; }
     const lens = this.lens.y > 0;
-    if (this.steps || lens) this.draw(j.flat, this.flat);
-    if (this.steps) { this.draw(j.occlude, this.rawShade); this.draw(j.smooth, this.shade); this.before.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.eyeBefore.value.copy(camera.position); this.shadeOn.value = 1; }
-    this.downs.forEach((m, i) => this.draw(m, this.glow[i])); for (let i = LEVELS - 2; i >= 0; i--) this.draw(this.ups[i], this.glowUp[i]);
-    if (lens) this.draw(j.blur, this.soft);
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = sun.dot(camera.getWorldDirection(AHEAD)); at.project(camera); u.sunAt.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, this.nightMap ? 0 : Math.max(0, facing) * this.glare); this.lamp.world.value.copy(camera.matrixWorld);
     // The beams fade out as the sun leaves the picture. Both passes run in the first frames whatever the view, so that no shader is built in play.
     const { mood } = this, on = scene === this.first ? mood.x * u.sunAt.value.z * fade(0.35, 0.85, facing) * (0.04 + 0.06 * mood.z + 0.06 * mood.y) : 0; u.beams.value = on;
     if (on > 0.001 || this.warm > 0) { this.warm--; this.draw(j.gather, this.beams[0]); this.draw(j.spread, this.beams[1]); }
+    u.late.value = this.blending ? 0 : 1; if (this.blending) this.settle(scene, camera);
+    if (this.steps || lens) this.draw(j.flat, this.flat);
+    if (this.steps) { this.draw(j.occlude, this.rawShade); this.draw(j.smooth, this.shade); this.before.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.eyeBefore.value.copy(camera.position); this.shadeOn.value = 1; }
+    this.downs.forEach((m, i) => this.draw(m, this.glow[i])); for (let i = LEVELS - 2; i >= 0; i--) this.draw(this.ups[i], this.glowUp[i]);
+    if (lens) this.draw(j.blur, this.soft);
     const { strength, travel, cart } = this.rush, f = this.fast; f.much.value = strength;
     if (strength) { f.travel.value.copy(travel); f.cart.value.copy(cart); }
     this.draw(j.grade, this.graded); this.draw(j.finish, null);

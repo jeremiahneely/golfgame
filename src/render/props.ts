@@ -84,6 +84,15 @@ diffuseColor.rgb *= (0.96 + 0.045*weave)*(1.0-0.14*hem);`);
   }
 }
 
+/**
+ * How long the ball's painted shadow is and how far from the ball its middle lies, for a sun whose shadows run `cot` metres for every metre of height. A low sun
+ * draws it out, but while the ball is on the ground the dark middle still reaches under it. Only height above the ground parts the two.
+ */
+export function ballShadow(cot: number, size: number, radius: number, lift: number): { long: number; away: number } {
+  const long = size * Math.min(3.2, Math.max(1.45, cot * 0.5));
+  return { long, away: lift * cot + Math.min(radius * 0.6 * cot, long * 0.22) };
+}
+
 export class BallView {
   readonly group = new Group();
   readonly mesh: Mesh;
@@ -113,12 +122,12 @@ export class BallView {
     const k = Math.max(1, (ballPixels(d) * pixel) / (2 * BALL_RADIUS));
     m.scale.setScalar(k);
     const ground = this.course.height(pos.x, pos.z), lift = Math.max(0, pos.y - BALL_RADIUS - ground);
-    const s = this.sun, size = BALL_RADIUS * 2.7 * k + lift * 0.03;
+    const s = this.sun, size = BALL_RADIUS * 2.7 * k + lift * 0.03, flat = Math.hypot(s.x, s.z), { long, away } = ballShadow(flat / s.y, size, BALL_RADIUS * k, lift);
     this.shadow.visible = lift < 25;
-    const sx = pos.x - (s.x / s.y) * (lift + BALL_RADIUS * 0.6), sz = pos.z - (s.z / s.y) * (lift + BALL_RADIUS * 0.6);
+    const sx = pos.x - (flat > 0 ? s.x / flat : 0) * away, sz = pos.z - (flat > 0 ? s.z / flat : 0) * away;
     this.shadow.position.set(sx, this.course.height(sx, sz) + 0.004, sz);
     this.shadow.rotation.set(-Math.PI / 2, Math.atan2(s.x, s.z), 0);
-    this.shadow.scale.set(size, size * 1.45, 1);
+    this.shadow.scale.set(size, long, 1);
     (this.shadow.material as MeshBasicMaterial).opacity = Math.max(0.12, 0.9 - lift * 0.12);
   }
 }
