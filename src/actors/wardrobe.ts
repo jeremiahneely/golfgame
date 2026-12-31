@@ -104,7 +104,7 @@ export const OTHERS = {
   }),
 };
 /** What the skin picture looks like on average, under this golfer's tint. */
-export const flesh = (l: Look): Color => new Color(0.57, 0.28, 0.165).multiply(new Color(l.skin));
+export const flesh = (l: Look): Color => new Color(0.63, 0.4, 0.31).multiply(new Color(l.skin));
 export const bareArm = (l: Look): Color => (l.sleeve === null ? flesh(l) : new Color(l.sleeve));
 
 /** The few materials that everything worn on the head and wrists is made of. They are kept from one golfer to the next. */

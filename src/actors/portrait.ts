@@ -97,6 +97,9 @@ export function aimEyes(body: Body, seconds: number, target: { x: number; y: num
   }
 }
 
+/** What the skin picture is multiplied by. The picture is a good deal more orange than anybody's skin in daylight, and this takes that out. */
+const TONE = new Color().setRGB(1, 1.14, 1.38);
+
 /** Other golfers than the player have a `look`: their own skin, hair and perhaps a beard, on the same pictures. */
 export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
   const hair = new MeshPhysicalMaterial({
@@ -108,7 +111,7 @@ export function portraitMaterials(tex: GolferAssets['tex'], look?: Look) {
   };
   port(hair, 'hair');
   const skin = new MeshPhysicalMaterial({
-    map: tex.skin, bumpMap: tex.skin, bumpScale: .27, color: 0xf4e7df, roughness: .59,
+    map: tex.skin, bumpMap: tex.skin, bumpScale: .27, color: TONE, roughness: .59,
     specularIntensity: .5, sheen: .11, sheenRoughness: .6, sheenColor: new Color(.9, .35, .22),
   });
   // Warm wrap at the light terminator. Keep the actor shadow over the face.
@@ -181,11 +184,11 @@ type FaceMarks = Record<'uBeard' | 'uUnder' | 'uWoman' | 'uShape' | 'uShaven' | 
 /** Gives the face and hair that `portraitMaterials` made for a look the colours of this one. */
 export function makeUp(m: Record<string, MeshStandardMaterial>, l: Look): void {
   const marks = m.skin.userData.marks as FaceMarks, true_ = hairColour(l), dark = !!l.face;
-  m.skin.color.set(0xf4e7df).multiply(new Color(l.skin));
+  m.skin.color.copy(TONE).multiply(new Color(l.skin));
   // The picture of the hair is very dark, so its tint is worked out from what the hair should look like.
   m.hair.color.set(true_.r / .062, true_.g / .044, true_.b / .033);
-  marks.uBeard.value = l.beard; marks.uStubble.value.copy(dark ? true_ : new Color(l.hair).multiplyScalar(.55)); marks.uUnder.value = l.face || l.hat === 'cap' ? 0 : .2; marks.uWoman.value = l.woman ? 1 : 0; marks.uShape.value = l.woman && !l.face ? 1 : 0; marks.uShaven.value = l.woman ? 1 : l.shaven ?? 0; marks.uAge.value = l.age ?? 0;
+  marks.uBeard.value = l.beard; marks.uStubble.value.copy(dark ? true_ : new Color(l.hair).multiplyScalar(.55)); marks.uUnder.value = l.face ? 0 : .2; marks.uWoman.value = l.woman ? 1 : 0; marks.uShape.value = l.woman && !l.face ? 1 : 0; marks.uShaven.value = l.woman ? 1 : l.shaven ?? 0; marks.uAge.value = l.age ?? 0;
   marks.uSleeve.value = l.sleeve === null ? 0 : 1; marks.uArm.value.set(l.sleeve ?? 0); marks.uBuild.value.set(l.face ? 0 : l.belly, l.face || !l.woman ? 0 : 1);
-  m.brows.color.copy(dark ? true_.clone().multiplyScalar(1.15) : new Color(l.hair).multiplyScalar(.7)); m.brows.opacity = l.woman ? .62 : 1; m.lashes.color.set(l.woman ? 0x1c1410 : 0x594232); m.lashes.opacity = l.woman ? .95 : .46;
+  m.brows.color.copy(dark ? true_.clone().multiplyScalar(2.2) : new Color(l.hair).multiplyScalar(.7)); m.brows.opacity = l.woman ? .62 : l.face?.model ? .9 : 1; m.lashes.color.set(l.woman ? 0x1c1410 : 0x594232); m.lashes.opacity = l.woman ? .95 : .46;
   if (m.eyes instanceof Eyes) m.eyes.iris.value.set(l.iris ?? 0);
 }

@@ -63,7 +63,7 @@ function facing(pos: Float32Array, was: { count: number; array: ArrayLike<number
 /** The same mesh on this golfer. Only places and directions are its own; everything else is shared with the rest. */
 export function fitted(g: BufferGeometry, name: string, l: Look): BufferGeometry {
   const head = name === 'skin' || name === 'lashes' || name === 'brows'; if (!['shirt', 'trousers', 'collar', 'skin'].includes(name)) return g;
-  const move = (p: Vector3) => { if (name !== 'skin' || p.y < 1.62) figure(p, l); if (head) { face(p, l); if (['bucket', 'straw', 'backward'].includes(l.hat)) under(p); } };
+  const move = (p: Vector3) => { if (name !== 'skin' || p.y < 1.62) figure(p, l); if (head) { face(p, l); if (l.hat !== 'none' && l.hat !== 'visor') under(p); } };
   const at = g.attributes.position, nor = g.attributes.normal, pos = new Float32Array(at.count * 3), dir = new Float32Array(at.count * 3), p = new Vector3(), n = new Vector3(), s = new Vector3(), t = new Vector3(), q = new Vector3(), e = 0.002;
   for (let i = 0; i < at.count; i++) {
     n.fromBufferAttribute(nor, i).normalize(); s.set(-n.z, 0, n.x); if (s.lengthSq() < 0.01) s.set(1, 0, 0); s.addScaledVector(n, -s.dot(n)).normalize(); t.crossVectors(n, s);

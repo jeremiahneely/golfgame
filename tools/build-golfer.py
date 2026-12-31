@@ -154,10 +154,11 @@ FACES = {'jerry': {
     'head/head-scale-vert-decr': 0.38, 'mouth/mouth-lowerlip-volume-incr': 0.15, 'mouth/mouth-philtrum-volume-decr': 0.18,
     'mouth/mouth-scale-depth-incr': 0.36, 'mouth/mouth-scale-horiz-incr': 0.21, 'mouth/mouth-scale-vert-incr': 0.69,
     'mouth/mouth-trans-forward': 0.35, 'mouth/mouth-trans-up': 0.19, 'mouth/mouth-upperlip-height-incr': 0.07,
-    'mouth/mouth-upperlip-width-incr': 0.13, 'nose/nose-base-up': 0.47, 'nose/nose-curve-concave': 0.12, 'nose/nose-flaring-incr': 0.16,
-    'nose/nose-nostrils-width-incr': 0.3, 'nose/nose-point-up': 0.49, 'nose/nose-scale-depth-incr': 0.11, 'nose/nose-scale-horiz-incr': 0.27,
-    'nose/nose-scale-vert-decr': 0.34, 'nose/nose-trans-forward': 0.32, 'nose/nose-trans-up': 0.37, 'nose/nose-volume-decr': 0.14,
-    'nose/nose-width1-incr': 0.04, 'nose/nose-width3-incr': 0.27}}
+    'mouth/mouth-upperlip-width-incr': 0.13, 'nose/nose-base-up': 0.6, 'nose/nose-curve-concave': 0.12, 'nose/nose-flaring-incr': 0.16,
+    'nose/nose-nostrils-angle-up': 0.45, 'nose/nose-nostrils-width-incr': 0.3, 'nose/nose-point-up': 0.49, 'nose/nose-scale-depth-incr': 0.11,
+    'nose/nose-scale-horiz-incr': 0.27, 'nose/nose-scale-vert-decr': 0.34, 'nose/nose-trans-forward': 0.32, 'nose/nose-trans-up': 0.37,
+    'nose/nose-width1-incr': 0.04, 'nose/nose-width3-incr': 0.4, 'nose/nose-volume-incr': 0.05, 'nose/nose-point-width-incr': 0.45,
+    'mouth/mouth-angles-up': 0.15}}
 
 
 def faced(table):
@@ -230,7 +231,7 @@ pos = pos + (inner - pos) * k
 
 limb = weights[:, [i for i, n in enumerate(KEEP) if n[:-2] in ('upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist') or n.startswith('finger')]].sum(1) > .5
 hand = weights[:, [i for i, n in enumerate(KEEP) if n.endswith('.L') and (n.startswith('finger') or n == 'wrist.L')]].sum(1) > .5
-capped = (pos[:, 1] > joint(bones['eye.L']['head'])[1] + .62) & (weights[:, kept['head']] > .9)
+capped = (pos[:, 1] > joint(bones['eye.L']['head'])[1] + .62 + .32 * np.clip(pos[:, 2] / .6, 0, 1)) & (weights[:, kept['head']] > .9)      # higher in front, where a high hairline shows it
 chest = (pos[:, 1] > SOLE + 14.7) & (np.abs(pos[:, 0]) < .7) & (pos[:, 2] > 0)      # behind the open button
 # The arms run on up inside the sleeves, so that no gap can open there. The legs stop at the socks.
 used = (~hidden[quads].all(1) | limb[quads].all(1) | chest[quads].all(1)) & ~capped[quads].all(1) & (quads < 13380).all(1) & (pos[quads][..., 1].mean(1) > SOLE + 4)
@@ -499,7 +500,50 @@ def bump(h, strength):
 
 
 image = lambda n: Image.fromarray(np.uint8(np.clip(n * 127.5 + 127.5, 0, 255)))
-Image.fromarray(np.uint8(np.clip(repainted(Image.open(tex / 'skin_middleage_caucasian_male.jpg')), 0, 255))).save(OUT / 'golfer-skin.webp', quality=88)
+def shaded(im):
+    """Darkens the picture of the head where the skin faces itself: nostrils, lips, ears, eye sockets."""
+    import bpy  # noqa: F401  (mathutils comes with it)
+    from mathutils.bvhtree import BVHTree
+    at, every = face * 10, quads[(quads < 13380).all(1)]
+    tree_, n_ = BVHTree.FromPolygons(at.tolist(), every.tolist()), normals(face, every)
+    k = np.arange(48) + .5
+    r_, a_ = np.sqrt(k / 48), k * 2.39996
+    rays = np.stack([r_ * np.cos(a_), r_ * np.sin(a_), np.sqrt(1 - k / 48)], 1)
+    light = np.ones(len(at))
+    for i in np.unique(every[(face[every][..., 1] - SOLE > 15.6).all(1)]):
+        n = n_[i]
+        t = np.cross(n, [0, 0, 1] if abs(n[2]) < .9 else [1, 0, 0])
+        t /= max(1e-9, np.linalg.norm(t))
+        out_ = rays @ np.stack([t, np.cross(n, t), n])
+        start, blocked = at[i] + n * .04, 0
+        for d in out_:
+            hit = tree_.ray_cast(start.tolist(), d.tolist(), 3.0)[3]       # centimetres
+            blocked += 0 if hit is None else 1 - hit / 3.0
+        light[i] = 1 - blocked / len(out_)
+    mask = np.ones((ATLAS, ATLAS))
+    faces = np.where(used & ~gloved & (face[quads][..., 1] - SOLE > 15.6).all(1))[0]
+    flat = skin_uv(faces).reshape(-1, 4, 2) * [ATLAS, -ATLAS] + [0, ATLAS] - .5
+    for q, uv in zip(quads[faces], flat):
+        for c in ((0, 1, 2), (0, 2, 3)):
+            a, b, d = uv[list(c)]
+            det = (b[0] - a[0]) * (d[1] - a[1]) - (b[1] - a[1]) * (d[0] - a[0])
+            if abs(det) < 1e-9:
+                continue
+            lo, hi = np.floor(np.minimum(np.minimum(a, b), d)).astype(int) - 1, np.ceil(np.maximum(np.maximum(a, b), d)).astype(int) + 2
+            lo, hi = np.clip(lo, 0, ATLAS), np.clip(hi, 0, ATLAS)
+            y, x = np.mgrid[lo[1]:hi[1], lo[0]:hi[0]]
+            v = ((x - a[0]) * (d[1] - a[1]) - (y - a[1]) * (d[0] - a[0])) / det
+            w = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / det
+            inside = (v >= -.02) & (w >= -.02) & (v + w <= 1.02)
+            got = light[q[c[0]]] * (1 - v - w) + light[q[c[1]]] * v + light[q[c[2]]] * w
+            box = mask[lo[1]:hi[1], lo[0]:hi[0]]
+            box[inside] = got[inside]
+    mask = np.clip(nd.gaussian_filter(mask, 1.2), 0, 1)[..., None]
+    # Light that bounces between folds of skin comes back red.
+    return im * np.clip(.1 + .9 * mask, 0, 1) ** [.62, .85, .9]
+
+
+Image.fromarray(np.uint8(np.clip(shaded(repainted(Image.open(tex / 'skin_middleage_caucasian_male.jpg'))), 0, 255))).save(OUT / 'golfer-skin.webp', quality=88)
 Image.open(tex / 'outfit_shoes05.jpg').convert('RGB').resize((512, 512), 1).save(OUT / 'golfer-shoes.webp', quality=82)
 Image.open(tex / 'hair_short02.png').convert('RGBA').resize((1024, 1024), 1).save(OUT / 'golfer-hair.webp', quality=82)
 Image.open(tex / 'eyes_brownlight.png').convert('RGBA').resize((256, 256), 1).save(OUT / 'golfer-eyes.webp', quality=85)

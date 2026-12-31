@@ -135,9 +135,50 @@ const STYLES: Record<Exclude<Cut, 'shaved'>, Style> = {
   back: { top: 7, side: 5, lumps: 0.6 }, braids: { top: 7, side: 5 }, bob: { top: 15, side: 11, lumps: 0.8, rows: 44 }, long: { top: 12, side: 9, lumps: 0.8, rows: 48 },
 };
 
+/**
+ * A short cut made of tufts: thin curved cards, each a few dozen strands wide, standing on a dark undercoat that thins out to skin.
+ * `top` and `side` are how long the hair is in millimetres, `front` how much more above the forehead, `rise` how far it stands up
+ * (0 lies flat, 1 straight up), `across` how far it is combed toward the golfer's left, and `mess` how much the tufts disagree.
+ */
+interface Crop { top: number; side: number; front: number; rise: number; across: number; mess: number; line: readonly (readonly [number, number])[]; /** How much skin shows through at the sides, from 0 to 1. */ fade: number }
+const CROPS: Partial<Record<Cut, Crop>> = {
+  swept: { top: 25, side: 5, front: 10, rise: 0.52, across: 0.55, mess: 0.26, fade: 0.5, line: [[0, 39], [18, 41], [32, 45], [43, 44], [53, 33], [61, 18], [67, 2], [73, -12], [80, -17], [92, -14], [104, -14], [116, -24], [135, -36], [180, -40]] },
+};
+function cropped(l: Look, skull: Skull, c: Crop): BufferGeometry {
+  const out = new Sheet(), r = rng((l.hair & 4095) + 11), rows = 18, around = 72, pole = way(180, 72), d = new Vector3(), end = new Vector3();
+  const line = (deg: number) => round(c.line, deg), azimuth = (v: Vector3) => (Math.atan2(v.x, v.z) * 180) / Math.PI, height = (v: Vector3) => (Math.asin(clamp(v.y, -1, 1)) * 180) / Math.PI;
+  // How much of the head's top a direction belongs to: the ridge where the long hair starts runs from the temple to the crown.
+  const above = (v: Vector3) => smoothstep(height(v), 27 - 8 * v.z, 46 - 8 * v.z), press = (y: number, z: number, off: number) => (l.hat === 'visor' ? lerp(off, Math.min(off, 0.003), smoothstep(y, rim(z) - 0.012, rim(z) - 0.002) * (1 - smoothstep(y, rim(z) + 0.02, rim(z) + 0.034))) : off);
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= around; i++) {
+    const deg = (i / around) * 360, t = j / rows, angle = pole.angleTo(end.copy(way(deg, line(deg)))) * (1 + 0.012 * Math.sin(i * 2.7) + 0.01 * Math.sin(i * 7.1)); d.copy(pole).multiplyScalar(Math.sin((1 - t) * angle) / Math.sin(angle)).addScaledVector(end, Math.sin(t * angle) / Math.sin(angle)).normalize();
+    const up = above(d), edge = 1 - t, reach = skull.reach(d), off = press(MIDDLE.y + d.y * reach, MIDDLE.z + d.z * reach, lerp(0.0012, 0.0045, up) * smoothstep(edge, 0, 0.16) + 0.0005);
+    out.point(d.clone().multiplyScalar(reach + off).add(MIDDLE), lerp(0.95, 0.66, up), lerp(1.02 - c.fade * smoothstep(-height(d), -34, 2), 1.1, up) * smoothstep(edge, -0.09, lerp(0.24, 0.05, up)), (i / around) * 16, t * 3.5);
+  }
+  out.weave(rows + 1, around + 1, 0);
+  const g = out.done({ rows: rows + 1, across: around + 1 }), first = out.count, soft: number[] = [], n = new Vector3(), flow = new Vector3(), wide = new Vector3(), p = new Vector3(), root = new Vector3(), bump = lumps(l.hair & 1023);
+  const N = 1650, STEPS = 3; for (let k = 0; k < N; k++) {
+    const y = 1 - ((k + 0.5) / N) * 1.45, a = k * 2.39996; d.set(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)); const over = height(d) - line(azimuth(d)), up = above(d); if (over < 0.8 || up < 0.12) continue;
+    // On top it runs forward and across, at the sides down and back, and from the crown to the nape straight down.
+    const back = smoothstep(-d.z, 0.35, 0.8), wild = bump(d.x * 5, d.y * 5, d.z * 5) * c.mess + (r() - 0.5) * c.mess * 1.6; n.copy(d); flow.set(lerp(c.across, 0, back) + wild, 0, lerp(1, -0.9, back)).multiplyScalar(up).add(root.set(0, -1, -0.55).multiplyScalar(1 - up)); if (up < 0.5) flow.x += wild * 0.2; else flow.y -= back * 0.6;
+    flow.addScaledVector(n, -flow.dot(n)).normalize(); wide.crossVectors(flow, n).normalize();
+    const fore = smoothstep(d.z, 0.25, 0.7) * up, long = (lerp(c.side * 1.7, c.top, up) + c.front * fore) * (0.72 + 0.5 * r()) * smoothstep(over, -3, 7) / 1000, rise = lerp(0.1, c.rise * (0.75 + 0.45 * r()) + 0.22 * fore, up), w = lerp(0.003, 0.0052, up) * (0.6 + 0.7 * r()), reach = skull.reach(d), from = out.count, u = r() * 3, v = r(), tint = 0.72 + 0.5 * r(), lean = (r() - 0.5) * 0.5;
+    root.copy(d).multiplyScalar(reach + 0.0004).add(MIDDLE);
+    for (let j = 0; j <= STEPS; j++) {
+      const t = j / STEPS, s = long * t, bend = 1 - 0.55 * t; p.copy(root).addScaledVector(n, press(root.y, root.z, s * rise * (1.25 - 0.5 * t) + 0.0012)).addScaledVector(flow, s * Math.sqrt(Math.max(0.05, 1 - rise * rise * bend))); 
+      for (const q of [-1, 1]) { out.point(p.clone().addScaledVector(wide, q * w * (1 - 0.82 * t * t)).addScaledVector(n, q * w * lean), tint * lerp(0.66, 1.4, t), j === STEPS ? 0.28 : 1.1 - 0.35 * t, u + q * w * 5, v + t * 0.4); soft.push(n.x + flow.x * 0.25 + q * wide.x * 0.35, n.y + flow.y * 0.25 + q * wide.y * 0.35, n.z + flow.z * 0.25 + q * wide.z * 0.35); }
+    }
+    for (let j = 0; j < STEPS; j++) { const e = from + j * 2; out.index.push(e, e + 1, e + 2, e + 1, e + 3, e + 2); }
+  }
+  const all = out.done(), nor = all.attributes.normal as BufferAttribute, under = g.attributes.normal; for (let i = 0; i < first; i++) nor.setXYZ(i, under.getX(i), under.getY(i), under.getZ(i));
+  // A tuft is lit like the head it grows from, not like the flat card it is.
+  for (let i = first; i < nor.count; i++) { const e = (i - first) * 3; p.set(soft[e], soft[e + 1], soft[e + 2]).normalize(); nor.setXYZ(i, p.x, p.y, p.z); }
+  return all;
+}
+
 /** The hair on a head without a hat, or with a visor, whose band presses it down. */
 export function hairdo(l: Look, skull: Skull): BufferGeometry | null {
   if (!l.cut || l.cut === 'shaved') return null;
+  const crop = CROPS[l.cut]; if (crop) return cropped(l, skull, crop);
   const s = STYLES[l.cut], fall = l.cut === 'bob' || l.cut === 'long', rows = s.rows ?? (s.curl ? 58 : 30), around = s.curl ? 180 : 110, out = new Sheet(), bump = lumps(l.hair & 1023), seed = rng((l.hair & 4095) + 5), pole = way(180, 66);
   const curls = s.curl && Array.from({ length: s.curl[0] }, (_, i) => { const y = 1 - (i + 0.5) / s.curl![0] * 1.62, a = i * 2.39996 + (seed() - 0.5) * 0.5; return { d: new Vector3(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)), k: 0.7 + 0.6 * seed() }; });
   let swirl: { d: Vector3; k: number } | null = null, high = 0;

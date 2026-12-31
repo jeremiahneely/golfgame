@@ -83,7 +83,7 @@ function between(pelvis: Quaternion, chest: Quaternion, k: number): Quaternion {
 const UPRIGHT = about(X, Math.PI / 2);
 const SIDES = ['L', 'R'] as const;
 const quat = (q: number[]): Quaternion => new Quaternion().fromArray(q).normalize(), held = new Quaternion();
-const FINGERS = [2, 3, 4, 5], CURL = [1.15, 1.45, 0.95];
+const FINGERS = [2, 3, 4, 5], /** How far each joint of a hand at rest is bent, for a curl of 1. */ EASY = [0.6, 1.1, 0.65], STILL = new Quaternion();
 /** The angle between each hand and the shaft it holds (lead, trail), and half the thickness of a grip and of a finger. */
 const THUMB = [[0, 0.15, 0.3], [-0.2, 0.15, 0.55]], SLANT = [0.84, 0.72], GRIP = 0.0115, FINGER = 0.0085;
 interface Grip {
@@ -117,7 +117,14 @@ export class Rig {
       const fold = new Vector3().crossVectors(along, palm).normalize();
       return { along, palm, hold, fold, ...this.wrap(s, along, palm, hold.clone().add(w), fold) };
     }) as [Grip, Grip];
+    // The skeleton stands with its fingers spread. At rest they lie almost side by side, and the thumb falls in beside the index finger.
+    this.rest = SIDES.map((s, i) => {
+      const { along, palm } = this.grips[i], run = (f: number) => body.rest[`finger${f}-2.${s}`].head.clone().sub(body.rest[`finger${f}-1.${s}`].head).normalize(), toward = (a: Vector3, b: Vector3, k: number) => STILL.clone().slerp(new Quaternion().setFromUnitVectors(a, b), k);
+      return Object.fromEntries([...FINGERS.map((f) => [f, toward(run(f), along.clone().addScaledVector(palm, run(f).dot(palm)).normalize(), 0.55)]), [1, toward(run(1), along.clone().addScaledVector(palm, 0.45).normalize(), 0.62)]]);
+    });
   }
+  /** What turns each finger, and the thumb as number 1, from the spread of the skeleton to a hand at rest. */
+  private readonly rest: Record<number, Quaternion>[];
 
   /** Closes a hand round a shaft: each finger runs under the grip and round it, and the thumb lies down the top. */
   private wrap(s: 'L' | 'R', along: Vector3, palm: Vector3, axis: Vector3, fold: Vector3): Pick<Grip, 'closed' | 'reach'> {
@@ -312,9 +319,9 @@ export class Rig {
       }
       const { fold, closed } = this.grips[i], firm = Math.min(1, Math.max(0, (h.curl - 0.5) / 0.4)), loose = Math.min(h.curl, 0.5);
       for (const n of FINGERS) for (let k = 0; k < 3; k++) {
-        const name = `finger${n}-${k + 1}`; B[name + L].quaternion.setFromAxisAngle(fold, CURL[k] * loose * (1 + (n - 3) * 0.05 * (1 - loose))).slerp(closed[name], firm);
+        const name = `finger${n}-${k + 1}`; B[name + L].quaternion.setFromAxisAngle(fold, EASY[k] * loose * (1 + (n - 3) * 0.16)); if (!k) B[name + L].quaternion.premultiply(this.rest[i][n]); B[name + L].quaternion.slerp(closed[name], firm);
       }
-      for (let k = 1; k < 4; k++) B[`finger1-${k}${L}`].quaternion.setFromAxisAngle(fold, k > 1 ? 0.16 * loose : 0).slerp(closed[`finger1-${k}`], firm);
+      for (let k = 1; k < 4; k++) B[`finger1-${k}${L}`].quaternion.setFromAxisAngle(fold, k > 1 ? 0.35 * loose : 0).premultiply(k === 1 ? this.rest[i][1] : STILL).slerp(closed[`finger1-${k}`], firm);
       if (h.joined > 0) for (const j of this.joints[i]) B[j.name].quaternion.slerp(held.slerpQuaternions(j.club, j.putt, h.putt), h.joined);
     });
   }
