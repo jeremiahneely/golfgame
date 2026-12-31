@@ -249,7 +249,7 @@ if any(r.wait() for r in runs):
 # Inside the sleeves the arm is thinner, so that it stays there however the shoulder turns.
 along = ((np.stack([np.abs(pos[:, 0]), pos[:, 1] - SOLE], 1) / 10) - [.215, 1.492]) @ np.array([.652, -.758])
 inner = slimmed(pos, .34)
-k = np.clip((.165 - along) / .03, 0, 1)[:, None] * (np.abs(pos[:, :1]) > 1.7)
+k = np.clip((.205 - along) / .06, 0, 1)[:, None] * (np.abs(pos[:, :1]) > 1.7)
 pos = pos + (inner - pos) * k
 
 limb = weights[:, [i for i, n in enumerate(KEEP) if n[:-2] in ('upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist') or n.startswith('finger')]].sum(1) > .5
