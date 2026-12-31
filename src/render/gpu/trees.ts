@@ -9,7 +9,7 @@ import type { Assets, TreeModel } from '../assets';
 import { GOLD, brightness, frame, leafMap, leafTint, send, townTrees, turned } from '../trees';
 import { NaturalMaterial } from './material';
 import { CASTS } from './sunlight';
-import { Discard, Fn, type Node, atan, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, length, max, min, mix, mod, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, saturate, sin, smoothstep, step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from './tsl';
+import { Discard, Fn, type Node, atan, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, length, max, min, mix, mod, normalize, positionGeometry, pow, positionView, positionViewDirection, positionWorld, saturate, sin, smoothstep, step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from './tsl';
 import { grain } from './steady';
 
 /** The most of a tree each of the three bands draws, as a share of its sprays and branches. */
@@ -223,7 +223,7 @@ export class GpuTrees {
     const crown = varying(attribute('iCrown', 'vec4'), 'vCrown'), s = this.sun, ray = varying(vec3(dot(s, side), s.y, dot(s, to)), 'vRay'), cx = varying(q.x.mul(wide), 'vCardX').div(crown.x), cy = varying(q.y.mul(high), 'vCardY').sub(crown.z).div(crown.y);
     const front = max(float(1).sub(cx.mul(cx)).sub(cy.mul(cy)), 0).sqrt().mul(mix(0.1, 0.95, inner));
     // Boughs shade their own far side too, which a flat picture cannot cast on itself.
-    k.sunNode = sunIn(vec3(cx, cy, front), ray.div(crown.xyx)).mul(mix(0.22, 1, smoothstep(-0.55, 0.75, dot(n, s))));
+    k.sunNode = pow(sunIn(vec3(cx, cy, front), ray.div(crown.xyx)), 1.5).mul(mix(0.22, 1, smoothstep(-0.55, 0.75, dot(n, s))));
     // The leaf stands about as far out from the trunk as it faces outward.
     k.receivedShadowPositionNode = positionWorld.add(n.mul(varying(wide.mul(0.3), 'vReach')).mul(vec3(1, 0.4, 1))); return k;
   }
