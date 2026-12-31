@@ -52,6 +52,11 @@ export class Terrain {
     const mesh = b.mesh = new Mesh(g, this.material); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; this.group.add(mesh); return mesh;
   }
 
+  /**
+   * Draws the ground after everything else that is solid, the nearest of it first. Working out a spot of ground costs more than anything that stands on it, and this way none is
+   * worked out for a spot that grass, a tree or a golfer covers. The picture is the same in any order. WebGL keeps the order it had.
+   */
+  last = false;
   private hole: { x: number; z: number } | null = null;
   /**
    * Opens the ground over the cup, in the finest mesh only; from further off nobody sees it. The WebGL picture leaves the opening out pixel by pixel instead, but a
@@ -169,9 +174,12 @@ export class Terrain {
       if (fine && d > 260 && this.frame - t.used > 600) { this.group.remove(fine); fine.geometry.dispose(); t.meshes[0] = null; }
     }
     for (const b of this.blocks) {
+      if (this.last) for (const t of b.tiles) { const order = LAST + Math.hypot(t.x + this.size / 2 - eye.x, t.z + this.size / 2 - eye.z) * 1e-5; for (const m of t.meshes) if (m) m.renderOrder = order; if (b.mesh) b.mesh.renderOrder = order; }
       const whole = b.tiles.length > 1 && b.tiles.every((t) => t.level === 2); if (whole && !b.mesh) this.join(b); if (b.mesh) b.mesh.visible = whole;
       for (const t of b.tiles) t.meshes.forEach((m, i) => { if (m) m.visible = !whole && i === t.level; });
     }
   }
 }
 const EYE = new Vector3();
+/** Later than any other solid thing is asked to be drawn. */
+const LAST = 0.5;

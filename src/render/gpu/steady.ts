@@ -13,8 +13,8 @@ import { type Node, interleavedGradientNoise, screenCoordinate, uniform, vec2, v
  */
 const TURN = uniform(0), SHIFT = uniform(new Vector2());
 
-/** Even grain over the picture, 0 to 1, for sharing few looks out between neighbours. */
-export const grain = (at: Node = screenCoordinate.xy): Node => interleavedGradientNoise(at.add(TURN));
+/** Even grain over the picture, 0 to 1, for sharing few looks out between neighbours. On what is never blended it stays put, or it would crawl. */
+export const grain = (by?: { object: Object3D; material: { transparent: boolean } }): Node => interleavedGradientNoise(by && (by.material.transparent || moves(by.object)) ? screenCoordinate.xy : screenCoordinate.xy.add(TURN));
 
 /** Frames before the pattern of small shifts starts over. */
 export const ROUND = 8;

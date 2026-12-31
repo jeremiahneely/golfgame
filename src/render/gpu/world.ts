@@ -104,7 +104,7 @@ export class GpuWorldView implements View {
 
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag()); this.debris = new Debris(course, 700);
     const soil = terrainMaterial(assets, course, this.uniforms, this.ground, q.compact ? 512 : 1024, q.compact); this.pictures.push(...soil.pictures);
-    this.terrain = new Terrain(course, soil.material as never, q.terrain); this.scene.add(this.terrain.group);
+    this.terrain = new Terrain(course, soil.material as never, q.terrain); this.terrain.last = true; this.scene.add(this.terrain.group);
     this.scene.add(createHorizon(assets, this.uniforms, course), createTown(course), createBuildings(course, assets), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
     this.ball = new BallView(course, this.sun); this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
     this.scene.add(this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);

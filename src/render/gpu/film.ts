@@ -210,7 +210,7 @@ export class Film {
   set occlusion(n: number) { this.steps = n; this.u.steps.value = Math.max(1, n); if (!n) this.shadeOn.value = 0; }
   get target(): RenderTarget { return this.scene; }
   /** Lays each picture over the ones before it. */
-  set blend(on: boolean) { if (this.blending === on) return; this.blending = on; this.was.scene = null; this.fit(); if (!on) this.picture.value = this.scene.texture; }
+  set blend(on: boolean) { if (this.blending === on) return; this.blending = on; this.u.sharp.value = on ? 1.3 : 1; this.was.scene = null; this.fit(); if (!on) this.picture.value = this.scene.texture; }
   private fit(): void { for (const t of this.past) t.setSize(this.blending ? this.size.x : 1, this.blending ? this.size.y : 1); }
   /** Forgets the old pictures, for a view that has nothing to do with the last. */
   cut(): void { this.was.scene = null; }
