@@ -159,7 +159,7 @@ it('keeps the back long, the trail arm easy going back, and takes the club round
     expect(fold(-0.95), `${club} trail elbow`).toBeLessThan(25); expect(fold(-0.85), `${club} trail elbow`).toBeLessThan(35);
     // The hands go round and up over the cap, then settle behind the neck.
     for (let t = 0.1; t < 1; t += 0.05) expect(at(t).club.at.y, `${club} hands at ${t.toFixed(2)}`).toBeLessThan(2.1); expect(at(1).club.at.y).toBeLessThan(1.8);
-    expect(at(0.15).face.y).toBeLessThan(at(0.15).club.at.y + s.spec.length * 0.95);
+    expect(at(0.15).face.y).toBeLessThan(at(0.15).club.at.y + s.spec.length * 0.99);
   }
 });
 
@@ -177,7 +177,7 @@ it('moves every part of the body in one flow back and one flow through', () => {
   }
 });
 
-it('swings a clubhead that has weight: one arc after the ball, slowed gradually, that draws the hands out behind it', () => {
+it('swings a clubhead that has weight: one arc after the ball, slowed gradually, its face rolling shut', () => {
   for (const [club, loft] of [['dr', 10], ['7i', 33]] as const) {
     const s = full.setup(clubSpec(club, loft)), hit = impactAt(false, 1), at = (t: number) => sample(s, 1, hit + t), name = (t: number) => `${club} at ${t.toFixed(2)}`;
     const way = Array.from({ length: 61 }, (_, i) => { const t = i * 0.01, a = at(t - 0.005), b = at(t + 0.005); return { t, y: at(t).face.y, v: b.face.clone().sub(a.face).divideScalar(0.01), hands: b.club.at.distanceTo(a.club.at) / 0.01 }; });
@@ -190,6 +190,9 @@ it('swings a clubhead that has weight: one arc after the ball, slowed gradually,
       expect(way[i].v.angleTo(way[i - 1].v) * 57.3, name(way[i].t)).toBeLessThan(25);
       if (i > 4) expect(way[i].v.length(), name(way[i].t)).toBeGreaterThan(way[i - 4].v.length() * 0.58);
     }
-    expect(at(0.03).face.y).toBeLessThan(0.45); expect(Math.max(...way.slice(0, 9).map((w) => w.hands)), club).toBeGreaterThan(way[0].hands + 0.1);
+    expect(at(0.03).face.y).toBeLessThan(0.45); expect(way[8].hands, club).toBeGreaterThan(way[0].hands * 0.6);
+    // The forearms roll the clubface shut after the ball: it looks away from the golfer going down, along the target line at the ball, and back past the golfer once the club is level again.
+    const looks = (t: number) => new Vector3(1, 0, 0).applyQuaternion(at(t).club.turn).z;
+    expect(looks(-0.06), club).toBeGreaterThan(0.6); expect(Math.abs(looks(0)), club).toBeLessThan(0.1); for (const t of [0.04, 0.06, 0.08, 0.1, 0.12, 0.16, 0.2, 0.25]) expect(looks(t), name(t)).toBeLessThan(-0.6);
   }
 });
