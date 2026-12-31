@@ -26,7 +26,7 @@ aw=W(3,2,2,3,5,2,20,3,5,3,3,3,4,3,4,5,3,.1,.1,.1)
 # length of the lead arm, 1 when straight
 ext=W(.995,.996,.996,.996,.996,.995,.993,.993,.995,.996,.996,.996,.996,.995,.993,.972,.87,.70,.62,.61)
 # clubhead speed in metres a hundredth of a second, times 100
-speed_t=W(0,8,20,34,48,60,72,82,90,97,104,109,113,117,121,125,130,138,150,170,200,241);speed_v=W(0,2.2,6.2,8.6,9.2,8.6,6.6,3.4,1.0,6,13.5,20,28.5,38.5,45,38.5,30,20,13,6,1,0)
+speed_t=W(0,8,20,34,48,60,72,82,90,97,104,109,113,117,121,125,130,138,150,170,200,241);speed_v=W(0,2.2,6.2,8.6,9.2,8.6,6.6,3.4,1.0,6,13.5,20,28.5,38.5,45,38.5,29,17.5,11,5.5,1,0)
 LENGTH,LIE,LEAN,BALL,HANDS,ATTACK=1.14,50.5,0,.15,.10,.05   # club, hands ahead of the face at impact, face and hands at address, climb of the clubhead
 if IRON:
     # Steeper and shorter: less sway and tilt behind the ball, shaft short of level at the top, hands well ahead and the head still falling.

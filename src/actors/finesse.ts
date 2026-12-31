@@ -37,6 +37,8 @@ const STYLES: Record<ShortKind, Style> = {
 };
 /** How straight the lead arm is, as a share of its full length: a soft eleven degrees at the elbow from the first move to well past the ball. */
 const LONG = 0.995;
+/** How straight the trail arm may get: about twelve degrees at the elbow. */
+const SOFT = 0.9945;
 /** Degrees the trail shoulder hangs below the lead one at address, since that hand is lower on the grip, and how much further it drops through the ball. */
 const TILT = 9, DROP = 6;
 const RAD = Math.PI / 180, INCH = 0.0254, HOLD = 0.9, LOWER = 1.2;
@@ -90,6 +92,13 @@ export class Finesse {
     plantFeet(this.rig, pose, k.stance, k.heel * smooth(hips / 45), k.open * RAD);
     for (const h of pose.hands) h.collar.set(0, 0, 0);
   }
+  /** Brings the trail shoulder forward on its collarbone, as far as it takes to leave that elbow a little soft. */
+  private ease(pose: Pose): void {
+    const h = pose.hands[1], set = this.rig.body.rest['upperarm01.R'].head.clone().sub(this.rig.body.rest['clavicle.R'].head).normalize(), to = this.rig.toward(pose, 1, h.at);
+    const over = (k: number): boolean => { h.collar.copy(set).lerp(to, k).normalize(); return this.rig.shoulder(pose, 1, h.at).distanceTo(h.at) > this.rig.armLength * SOFT; };
+    h.collar.set(0, 0, 0); if (this.rig.shoulder(pose, 1, h.at).distanceTo(h.at) <= this.rig.armLength * SOFT) return;
+    let lo = 0, hi = 0.75; for (let i = 0; i < 9; i++) { const k = (lo + hi) / 2; if (over(k)) lo = k; else hi = k; } over(hi);
+  }
   /** Puts a hand on the club, down from the end of the grip. */
   private hold(i: number, pose: Pose, club: ClubPose, s: ShortSetup): void {
     this.rig.join(i, pose.hands[i], new Vector3(0, -s.style.choke, 0).applyQuaternion(club.turn).add(club.at), club.turn);
@@ -127,7 +136,7 @@ export class Finesse {
 
     const turn = about(s.axis, swing * RAD), arm = s.arm.clone().applyQuaternion(turn);
     // The lead elbow only folds once the club is well past the ball, and more the longer the swing.
-    const long = (arm.length() / this.rig.armLength) * (1 - 0.075 * smooth((v - 0.25) / 0.95) * smooth((far - 30) / 60) * rest);
+    const long = (arm.length() / this.rig.armLength) * (1 - 0.03 * smooth((v - 0.25) / 0.95) * smooth((far - 30) / 60) * rest);
     const wrist = this.rig.reachOut(pose, 0, arm, long).addScaledVector(home, near);
     // The body goes with the hands where they have to be at the ball, so that the arm need not stretch for it.
     for (let n = 0; n < 3; n++) { const from = this.rig.shoulder(pose, 0, wrist), line = wrist.clone().sub(from), over = line.length() - long * this.rig.armLength; pose.hip.addScaledVector(line.normalize(), over); }
@@ -138,6 +147,7 @@ export class Finesse {
     // The sole brushes the ground and goes no deeper.
     const deep = 0.016 - faceOffset(s.spec).applyQuaternion(club.turn).add(club.at).y; if (deep > 0) club.at.y += deep;
     this.hold(0, pose, club, s); this.hold(1, pose, club, s);
+    this.ease(pose);
     const out = about(new Vector3(0, 1, 0), (chest + k.open * 0.35) * RAD); pose.hands[0].elbow.set(0.45, -0.7, -0.5).applyQuaternion(out); pose.hands[1].elbow.set(-0.35, -0.75, -0.45).applyQuaternion(out);
   }
 }

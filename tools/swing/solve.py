@@ -96,7 +96,7 @@ def res(x,full=False):
     for A_ in (F1,U1): r.append(lim(np.linalg.norm(A_[...,:,None,:]-F2[...,None,:,:],axis=-1),.095,9).reshape(x.shape[:-2]+(-1,1))*85)
     # collarbones: close to rest, can wrap forward or up
     for k,c in ((0,'cl'),(1,'cr')):
-        v=o[c]; dd=v-rest[k];r.append(dd*5.0);r.append(lim(np.linalg.norm(dd,axis=-1),0,.42)[...,None]*30)
+        v=o[c]; dd=v-rest[k];r.append(dd*np.where((ti>114)&(ti<142),7.,5.)[:,None]);r.append(lim(np.linalg.norm(dd,axis=-1),0,.42)[...,None]*30)
     r.append(x[...,13:17]*1.2);r.append((x[...,19:20,:]-x[...,18:19,:])*np.r_[np.ones(3)*9,20,np.ones(13)*9,0])      # a finish that is held
     # an elbow whose direction runs along its own arm could swing round to either side
     for a,b,q_ in (('sl','wl',o['pl']),('sr','wr',o['pr'])): r.append(lim((N(o[b]-o[a])*N(q_)).sum(-1),-.8,.8)[...,None]*40)
@@ -114,7 +114,7 @@ def res(x,full=False):
     # impact: hands a little ahead, ball height
     r.append((o['head'][...,KI[12],1:2]-o['head'][...,KI[0],1:2]-.02)[...,None,:]*150);r.append((o['head'][...,KI[12],2:3]-o['head'][...,KI[0],2:3])[...,None,:]*150)
     r.append((o['butt'][...,KI[12],0:1]-o['head'][...,KI[12],0:1]-LEAN)[...,None,:]*40)
-    r.append((o['butt'][...,KI[0],0:1]-HANDS)[...,None,:]*60);r.append((o['head'][...,KI[0],0:1]-BALL)[...,None,:]*150);r.append((o['head'][...,KI[12],0:1]-BALL)[...,None,:]*60)
+    r.append((o['butt'][...,KI[0],0:1]-HANDS)[...,None,:]*60);r.append((o['head'][...,KI[0],0:1]-BALL)[...,None,:]*150);r.append((o['head'][...,KI[12],0:1]-BALL)[...,None,:]*200)
     r.append((lim(o['head'][...,1]+(.012*((ti>121)&(ti<130)) if IRON else 0),.0+o['head'][...,KI[0],1][...,None],99))[...,None]*70)
     # finish: hands up by the lead ear, club across the back of the neck
     nk=trunkpt(hip,pel,che,B['neck01']);hc=qr(qi(che),(o['wl']+o['wr'])/2-nk);fin=ti>195;r.append((hc-W(.17,.20,.10))*45*fin[:,None])
@@ -127,7 +127,7 @@ def res(x,full=False):
     for k,wt in (('el',.45),('er',.45),('wl',.3),('wr',.3)):
         r.append(np.einsum('ij,...jk->...ik',D2,o[k])*wt)
     r.append(np.einsum('ij,...jk->...ik',D2,qr(o['club'],W(0,-.35,0)))*.3);r.append(np.einsum('ij,...jk->...ik',D2,qr(o['club'],W(.35,0,0)))*.12)
-    for k in ('cl','cr'): r.append(np.einsum('ij,...jk->...ik',D2,o[k])*.25)
+    for k in ('cl','cr'): r.append(np.einsum('ij,...jk->...ik',D2,o[k])*np.where(ti>112,.55,.25)[:,None])
     out=np.concatenate([v.reshape(v.shape[:x.ndim-2]+(-1,)) for v in r],-1)
     return (out,o) if full else out
 # derivative matrices on the uneven grid

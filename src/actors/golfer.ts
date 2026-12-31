@@ -108,7 +108,10 @@ export class Golfer {
         if (was !== flip) { this.from.mirror(); this.clubFrom.at.x *= -1; reflect(this.clubFrom.turn); m.multiply(MIRROR); }
         this.from.within(m); this.clubFrom.at.applyMatrix4(m); this.clubFrom.turn.premultiply(new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(m)));
         this.blend = 0; this.blendTime = seconds; this.stood = /^(play|move)/.test(this.doing);
-        if (what === 'move' && this.stood) this.steps.stand(this.from, this.place, this.rig.ankle);
+        if (what === 'move' && this.stood) {
+          // The foot behind, or the one already on its toe, takes the first step.
+          this.steps.stand(this.from, this.place, this.rig.ankle); const [l, r] = this.from.feet; this.gait.lead(l.at.z - l.at.y < r.at.z - r.at.y ? 0 : 1);
+        }
       }
       if (what !== 'move') this.steps.lift(); this.walking = what === 'move';
       this.doing = what;
@@ -156,9 +159,9 @@ export class Golfer {
   move(dt: number, x: number, z: number, yaw: number, s: Omit<Stride, 'ground'>, club: string | null): void {
     const y = this.height(x, z), sin = Math.sin(yaw), cos = Math.cos(yaw), side = this.left ? -1 : 1;
     this.face = 0; this.begin('move', this.doing === 'rise' ? 0.8 : 0.45, x, y, z, about(Y, yaw));
-    this.gait.advance(dt, s.speed);
+    this.gait.advance(dt, s.speed, this.steps.busy);
     this.gait.pose(this.want, { ...s, bank: s.bank * side, ground: (a, b) => Math.max(-0.35, Math.min(0.35, this.height(x + a * side * cos + b * sin, z - a * side * sin + b * cos) - y)) });
-    this.steps.hold(dt, this.want, this.place, this.gait.base, this.gait.down, s.speed);
+    this.steps.hold(dt, this.want, this.place, this.gait.base, this.gait.air, this.gait.up, s.speed, this.rig.legLength);
     if (club) { this.show(club); this.carry(); } else this.show('');
     this.finish(dt);
   }

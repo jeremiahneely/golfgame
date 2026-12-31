@@ -24,15 +24,17 @@ export class Gait {
   /** Called with 0 (left) or 1 (right) as each foot lands. */
   onStep: ((foot: number) => void) | null = null;
   private time = 0;
-  /** Where each sole belongs in the golfer's space, and whether it is on the ground. */
-  readonly base = [new Vector3(), new Vector3()]; readonly down = [true, true];
+  /** Where each sole belongs in the golfer's space, how far through its swing it is, from 0 to 1, or -1 on the ground, and how high. */
+  readonly base = [new Vector3(), new Vector3()]; readonly air = [-1, -1]; readonly up = [0, 0];
+  /** Sets off with one foot, 0 for the left, just about to leave the ground. */
+  lead(foot: number): void { this.phase = foot ? 0.1 : 0.6; }
 
   constructor(private readonly rig: Rig) {}
 
   static cycle(speed: number): number { const r = ease(2.1, 3.3, speed); return mix(0.62 + 0.55 * speed, 1.15 + 0.38 * speed, r); }
 
-  advance(dt: number, speed: number): void {
-    this.time += dt;
+  advance(dt: number, speed: number, wait = false): void {
+    this.time += dt; if (wait && speed < 1) return;
     const before = this.phase; this.phase = (this.phase + (speed * dt) / Gait.cycle(speed)) % 1;
     if (speed < 0.25) return;
     if (this.phase < before) this.onStep?.(0);
@@ -56,8 +58,8 @@ export class Gait {
       z += mix(0.03, -0.1, run) * going; pitch *= going; up *= going;
       const flare = side * mix(0.2, 0.09, going), x = side * wide, turn = about(new Vector3(0, 1, 0), flare).multiply(about(X, pitch));
       // Roll over the ball of the foot when the heel is up, and over the heel when the toes are.
-      const pivot = pitch > 0 ? 0.15 : -0.05, ankle = new Vector3(0, a, -pivot).applyQuaternion(turn), g = s.ground(x, z); sink[i] = g; this.base[i].set(x, 0, z); this.down[i] = f < duty;
-      foot.at.set(x + ankle.x, g + up + ankle.y, z + pivot + ankle.z); foot.turn.copy(turn); foot.toe = pitch > 0 && f < duty ? pitch * 0.85 : 0; foot.knee.set(side * mix(0.12, 0.05, run), 0, 1);
+      const pivot = pitch > 0 ? 0.15 : -0.05, ankle = new Vector3(0, a, -pivot).applyQuaternion(turn), g = s.ground(x, z); sink[i] = g; this.base[i].set(x, 0, z); this.air[i] = f < duty ? -1 : (f - duty) / (1 - duty); this.up[i] = up;
+      foot.at.set(x + ankle.x + Math.sin(flare) * pivot, g + up + ankle.y, z + ankle.z + Math.cos(flare) * pivot); foot.turn.copy(turn); foot.toe = pitch > 0 && f < duty ? pitch * 0.85 : 0; foot.knee.set(side * mix(0.12, 0.05, run), 0, 1);
     });
     const beat = Math.cos(2 * TAU * (this.phase - mid)), bob = mix(0.017 * beat, -0.042 * beat - 0.01, run) * going, crouch = mix(0.006, mix(0.028, 0.06, run), going);
     const lead = Math.cos(TAU * this.phase), over = Math.cos(TAU * (this.phase - mid));

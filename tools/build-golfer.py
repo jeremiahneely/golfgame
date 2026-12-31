@@ -324,7 +324,15 @@ def add_skin(name, p, faces):
 face = sculpted(pos)
 add_skin('skin', face, used & ~gloved)
 add_skin('glove', pos + normals(pos, quads) * .012, used & gloved)
-add('shoes', *(shoes[i] for i in (0, 2, 3, 4, 1)))
+# A shoe is stiff: it turns with the foot, bends only at the ball, and only the sock goes with the shin.
+at_ = (shoes[0] - [0, SOLE, 0]) / 10
+bend_ = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+stiff, shin, toe = np.zeros_like(shoes[1]), .9 * bend_(.095, .19, at_[:, 1]), bend_(.115, .175, at_[:, 2])
+for s in 'LR':
+    own = (at_[:, 0] > 0) == (s == 'L')
+    for n, share in (('lowerleg01', shin), ('toe1-1', (1 - shin) * toe), ('foot', (1 - shin) * (1 - toe))):
+        stiff[own, kept[f'{n}.{s}']] = share[own]
+add('shoes', shoes[0], shoes[2], shoes[3], shoes[4], stiff)
 for n, f in (('eyes', 'eyes_low-poly.pack'), ('brows', 'eyebrows_eyebrow001.pack'), ('lashes', 'eyelashes_eyelashes01.pack')):
     p = proxy(f)
     add(n, sculpted(p[0], True) if n == 'brows' else p[0], *(p[i] for i in (2, 3, 4, 1)))

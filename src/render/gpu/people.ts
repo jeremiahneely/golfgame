@@ -173,7 +173,7 @@ fn capSeam(p: vec3f) -> f32 { let c = p.xz - vec2f(0.0, 0.056); let r = length(c
 const RIDGE: Node = wgslFn(/* wgsl */`
 fn ridge(t: f32) -> f32 { return pow(0.5 + 0.5 * cos(6.2831853 * t), 2.2) - 0.36; }`);
 const KNEE_FOLDS: Node = wgslFn(/* wgsl */`
-fn kneeFolds(p: vec3f, k: vec4f) -> f32 { let l = p.x > 0.0; let knee = smoothstep(0.3, 1.0, select(k.y, k.x, l)); let hip = smoothstep(0.3, 1.2, select(k.w, k.z, l)); let x = abs(p.x); let wave = 0.007 * sin(p.x * 38.0 + p.z * 26.0) + 0.004 * sin(p.x * 23.0 - p.y * 31.0); let q = p.y - 0.565; let aside = x - 0.155; let back = smoothstep(-0.7, 0.6, (0.03 - p.z) / 0.075); let behind = ridge((q + wave + 6.0 * aside * aside * sign(q)) / (0.03 + 0.12 * abs(q))) * exp(-q * q / 0.0085) * back; let c = p.y - 0.945 - 0.42 * (x - 0.07); let front = smoothstep(0.015, 0.075, p.z); let groin = ridge((c + wave) / 0.031) * exp(-c * c / 0.0021) * front * smoothstep(0.012, 0.04, x); return 0.0048 * knee * behind + 0.0055 * hip * groin; }`, [RIDGE]);
+fn kneeFolds(p: vec3f, k: vec4f) -> f32 { let l = p.x > 0.0; let knee = smoothstep(0.3, 1.0, select(k.y, k.x, l)); let hip = smoothstep(0.3, 1.2, select(k.w, k.z, l)); let x = abs(p.x); let wave = 0.007 * sin(p.x * 38.0 + p.z * 26.0) + 0.004 * sin(p.x * 23.0 - p.y * 31.0); let q = p.y - 0.565; let aside = x - 0.155; let back = smoothstep(-0.7, 0.6, (0.03 - p.z) / 0.075); let behind = ridge((q + wave + 6.0 * aside * aside * q / (abs(q) + 0.025)) / (0.03 + 0.12 * abs(q))) * exp(-q * q / 0.0085) * back; let c = p.y - 0.945 - 0.42 * (x - 0.07); let front = smoothstep(0.015, 0.075, p.z); let groin = ridge((c + wave) / 0.031) * exp(-c * c / 0.0021) * front * smoothstep(0.012, 0.04, x); return 0.0048 * knee * behind + 0.0055 * hip * groin; }`, [RIDGE]);
 const PULL_FOLDS: Node = wgslFn(/* wgsl */`
 fn pullFolds(p: vec3f, k: vec4f) -> f32 { let twist = smoothstep(0.3, 1.0, abs(k.x)); let x = p.x * sign(k.x); let s = x * 0.78 - (p.y - 1.27) * 0.62; let t = x * 0.62 + (p.y - 1.27) * 0.78; let torso = 1.0 - smoothstep(0.16, 0.2, abs(p.x)); let front = smoothstep(-0.02, 0.06, p.z); let run = smoothstep(-0.27, -0.12, t) * (1.0 - smoothstep(0.1, 0.24, t)); let open = 0.05 + 0.05 * abs(t); return 0.0058 * twist * torso * front * run * ridge((s + 0.008 * sin(t * 21.0) + 0.004 * sin(p.x * 57.0)) / open) * exp(-s * s / 0.011); }`, [RIDGE]);
 type Kind = 'shirt' | 'trousers' | 'cap' | 'plain';
@@ -435,7 +435,8 @@ makers({
         const h = (pleats ? pleats({ p: rest, k: bent }) : CAP_HEIGHT({ p: rest })).toVar(), across = (f: Node): Node => f(h);
         const px = dFdx(positionView), py = dFdy(positionView), rx = cross(py, n), ry = cross(n, px), area = dot(px, rx);
         const slope = sign(area).mul(rx.mul(across(dFdx)).add(ry.mul(across(dFdy))));
-        n.assign(normalize(n.mul(abs(area)).sub(slope)));
+        const g = slope.div(max(abs(area), 1e-12));
+        n.assign(normalize(n.sub(g.mul(min(float(0.9).div(max(length(g), 1e-6)), 1)))));
       }
       return n;
     })();
