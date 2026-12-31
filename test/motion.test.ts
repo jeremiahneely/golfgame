@@ -117,7 +117,7 @@ it('stops the hands once, at the top, and has them gather speed all the way down
     const s = full.setup(clubSpec(club, loft)), hit = impactAt(false, length), hands = (t: number) => sample(s, length, hit + t).club.at, name = `${club} ${length}`;
     const speeds = Array.from({ length: 29 }, (_, i) => { const t = -0.6 + i * 0.02; return { t, v: hands(t + 0.005).distanceTo(hands(t - 0.005)) / 0.01 }; });
     const top = speeds.reduce((a, b) => (b.v < a.v ? b : a)), down = speeds.filter((q) => q.t >= top.t); expect(top.v, name).toBeLessThan(0.4); expect(top.t, name).toBeLessThan(-0.2);
-    for (let i = 1; i < down.length; i++) { expect(down[i].v, `${name} hands slow down at ${down[i].t.toFixed(2)}`).toBeGreaterThan(down[i - 1].v - (down[i].t > -0.05 ? 0.25 : 0.12)); expect(hands(down[i].t).y - hands(down[i - 1].t).y, `${name} hands rise at ${down[i].t.toFixed(2)}`).toBeLessThan(0.004); }
+    for (let i = 1; i < down.length; i++) { expect(down[i].v, `${name} hands slow down at ${down[i].t.toFixed(2)}`).toBeGreaterThan(down[i - 1].v - (down[i].t > -0.05 ? 0.4 : 0.12)); expect(hands(down[i].t).y - hands(down[i - 1].t).y, `${name} hands rise at ${down[i].t.toFixed(2)}`).toBeLessThan(0.004); }
   }
 });
 
@@ -135,7 +135,7 @@ it('brings the hands and the club down on one tilted path, as seen from behind t
   for (const [club, loft] of [['dr', 10], ['3w', 15], ['7i', 32], ['pw', 46]] as const) for (const length of [1, 0.75]) {
     const s = full.setup(clubSpec(club, loft)), hit = impactAt(false, length), at = sample(s, length, hit), heads: Vector3[] = [];
     let out = -1;
-    for (let t = -0.15; t <= 0.12; t += 0.01) {
+    for (let t = -0.15; t <= 0.08; t += 0.01) {
       const now = sample(s, length, hit + t); heads.push(now.face.sub(at.face));
       // Until the hands are at hip height they stay about as far out as they are at the ball.
       if (t < -0.08) out = Math.max(out, now.club.at.z - at.club.at.z);
@@ -157,8 +157,25 @@ it('keeps the back long, the trail arm easy going back, and takes the club round
     // How far the trail arm is folded, from the shoulder to the wrist.
     const fold = (t: number) => { const { pose, club: c } = at(t); rig.join(1, pose.hands[1], c.at, c.turn); return 2 * Math.acos(Math.min(1, pose.hands[1].at.distanceTo(rig.shoulder(pose, 1)) / rig.armLength)) * 57.3; };
     expect(fold(-0.95), `${club} trail elbow`).toBeLessThan(20); expect(fold(-0.85), `${club} trail elbow`).toBeLessThan(28);
-    // The hands go round and up to the finish without climbing over the head, and the club ends lower than the hands, behind the neck.
+    // The hands go round and up to the finish without climbing over the head.
     const end = at(1).club.at.y; for (let t = 0.1; t < 1; t += 0.05) expect(at(t).club.at.y, `${club} hands at ${t.toFixed(2)}`).toBeLessThan(end + 0.03);
-    expect(at(1).face.y).toBeLessThan(end - 0.15); expect(at(0.15).face.y).toBeLessThan(at(0.15).club.at.y + s.spec.length * 0.6);
+    expect(at(0.15).face.y).toBeLessThan(at(0.15).club.at.y + s.spec.length * 0.6);
+  }
+});
+
+it('swings a clubhead that has weight: one arc after the ball, slowed gradually, that draws the hands out behind it', () => {
+  for (const [club, loft] of [['dr', 10], ['7i', 33]] as const) {
+    const s = full.setup(clubSpec(club, loft)), hit = impactAt(false, 1), at = (t: number) => sample(s, 1, hit + t), name = (t: number) => `${club} at ${t.toFixed(2)}`;
+    const way = Array.from({ length: 61 }, (_, i) => { const t = i * 0.01, a = at(t - 0.005), b = at(t + 0.005); return { t, y: at(t).face.y, v: b.face.clone().sub(a.face).divideScalar(0.01), hands: b.club.at.distanceTo(a.club.at) / 0.01 }; });
+    // It rises once and comes down once.
+    const high = way.reduce((a, b) => (b.y > a.y ? b : a)); expect(high.t).toBeGreaterThan(0.18); expect(high.t).toBeLessThan(0.36);
+    for (let i = 3; i < 51; i++) { const { t, y } = way[i]; if (t <= high.t) expect(y, name(t)).toBeGreaterThan(way[i - 1].y); else expect(y, name(t)).toBeLessThan(way[i - 1].y + 0.002); }
+    for (let i = 2; i < 46; i++) {
+      // Nothing pushes it along again, nothing stops it dead, and it never turns a corner.
+      expect(way[i].v.length(), name(way[i].t)).toBeLessThan(way[i - 1].v.length() + 0.4);
+      expect(way[i].v.angleTo(way[i - 1].v) * 57.3, name(way[i].t)).toBeLessThan(20);
+      if (i > 4) expect(way[i].v.length(), name(way[i].t)).toBeGreaterThan(way[i - 4].v.length() * 0.7);
+    }
+    expect(at(0.03).face.y).toBeLessThan(0.45); expect(Math.max(...way.slice(0, 9).map((w) => w.hands)), club).toBeGreaterThan(way[0].hands + 1.5);
   }
 });

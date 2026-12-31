@@ -186,7 +186,7 @@ export class Strokes {
       if (deep > 0) club.turn.premultiply(about(new Vector3(-face.z, 0, face.x).divideScalar(out), Math.min(0.2, deep / out)));
     }
     this.rig.join(0, pose.hands[0], club.at, club.turn); this.rig.join(1, pose.hands[1], club.at, club.turn);
-    for (const i of [0, 1]) pose.hands[i].elbow.copy(f.elbows[i]).applyQuaternion(pose.chest);
+    for (const i of [0, 1]) { pose.hands[i].elbow.copy(f.elbows[i]).applyQuaternion(pose.chest); pose.hands[i].worked = 1; }
   }
   /** Putting: shoulders, arms and putter swing as one piece under a still head. */
   private rock(pose: Pose, club: ClubPose, s: Setup, swing: number): void {

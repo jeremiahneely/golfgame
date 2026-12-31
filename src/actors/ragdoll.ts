@@ -90,7 +90,7 @@ export class Ragdoll {
       // Knees and elbows only ever bend the right way, however the fall left them.
       const bend = (a: Joint, b: Joint, c: Joint, ahead: Vector3) => { const v = p[at(b, s)].clone().sub(p[at(a, s)].clone().lerp(p[at(c, s)], 0.5)), k = v.dot(ahead); return v.addScaledVector(ahead, Math.max(0.05, Math.abs(k)) - k).normalize(); };
       f.at.copy(p[at('foot', s)]); f.turn.copy(lay('knee', 'foot', out.pelvis)); f.toe = 0; f.knee.copy(bend('hip', 'knee', 'foot', new Vector3(0, 0, 1).applyQuaternion(out.pelvis)));
-      h.at.copy(p[at('hand', s)]); h.turn.copy(lay('elbow', 'hand', out.chest)); h.elbow.copy(bend('shoulder', 'elbow', 'hand', new Vector3(0, 0, -1).applyQuaternion(out.chest))); h.curl = 0.4; h.joined = 0; h.putt = 0; h.collar.set(0, 0, 0);
+      h.at.copy(p[at('hand', s)]); h.turn.copy(lay('elbow', 'hand', out.chest)); h.elbow.copy(bend('shoulder', 'elbow', 'hand', new Vector3(0, 0, -1).applyQuaternion(out.chest))); h.curl = 0.4; h.joined = 0; h.putt = 0; h.worked = 0; h.collar.set(0, 0, 0);
     }
   }
 }

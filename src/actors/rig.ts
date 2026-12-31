@@ -10,6 +10,8 @@ export interface HandPose { at: Vector3; turn: Quaternion; elbow: Vector3; curl:
   joined: number;
   /** 1 when they hold it the way a putter is held. */
   putt: number;
+  /** 1 when the elbow's place is already worked out together with the wrist, and needs no easing. */
+  worked: number;
   /** Which way the collarbone points, seen from the chest. At zero length it follows the arm instead. */
   collar: Vector3 }
 
@@ -48,13 +50,13 @@ export class Pose {
     for (const i of [0, 1]) {
       const a = this.feet[i], b = p.feet[i], c = this.hands[i], d = p.hands[i];
       a.at.lerp(b.at, k); a.turn.slerp(b.turn, k); a.toe += (b.toe - a.toe) * k; a.knee.lerp(b.knee, k);
-      c.at.lerp(d.at, k); c.turn.slerp(d.turn, k); c.elbow.lerp(d.elbow, k); c.curl += (d.curl - c.curl) * k; c.joined += (d.joined - c.joined) * k; c.putt += (d.putt - c.putt) * k; c.collar.lerp(d.collar, k);
+      c.at.lerp(d.at, k); c.turn.slerp(d.turn, k); c.elbow.lerp(d.elbow, k); c.curl += (d.curl - c.curl) * k; c.joined += (d.joined - c.joined) * k; c.putt += (d.putt - c.putt) * k; c.worked += (d.worked - c.worked) * k; c.collar.lerp(d.collar, k);
     }
     return this;
   }
 }
 const foot = (): FootPose => ({ at: new Vector3(), turn: new Quaternion(), toe: 0, knee: new Vector3(0, 0, 1) });
-const hand = (): HandPose => ({ at: new Vector3(), turn: new Quaternion(), elbow: new Vector3(0, 0, -1), curl: 0.3, joined: 0, putt: 0, collar: new Vector3() });
+const hand = (): HandPose => ({ at: new Vector3(), turn: new Quaternion(), elbow: new Vector3(0, 0, -1), curl: 0.3, joined: 0, putt: 0, worked: 0, collar: new Vector3() });
 
 /** A turn as it looks in a mirror that swaps x. */
 export const reflect = (q: Quaternion): Quaternion => q.set(q.x, -q.y, -q.z, q.w);
@@ -186,12 +188,12 @@ export class Rig {
     const g = this.grips[i], n = palm.clone().addScaledVector(down, -palm.dot(down)).normalize();
     const along = down.clone().applyQuaternion(about(n, i ? slant : -slant));
     out.turn.copy(carry(g.along, g.palm, along, n));
-    out.at.copy(at).sub(g.hold.clone().applyQuaternion(out.turn)); out.curl = 1; out.joined = 0; out.collar.set(0, 0, 0);
+    out.at.copy(at).sub(g.hold.clone().applyQuaternion(out.turn)); out.curl = 1; out.joined = 0; out.worked = 0; out.collar.set(0, 0, 0);
   }
   /** Joins a hand to a club whose butt is at `at`, exactly as in the solved grip. */
   join(i: number, out: HandPose, at: Vector3, turn: Quaternion, putt = false): void {
     const g: HandGrip = (putt ? PUTT_GRIP : CLUB_GRIP)[i], [x, y, z] = g.wrist, club = turn.clone().multiply(UPRIGHT);
-    out.at.set(x, y, z).applyQuaternion(club).add(at); out.turn.copy(club).multiply(quat(g.turn)); out.curl = 1; out.joined = 1; out.putt = putt ? 1 : 0;
+    out.at.set(x, y, z).applyQuaternion(club).add(at); out.turn.copy(club).multiply(quat(g.turn)); out.curl = 1; out.joined = 1; out.putt = putt ? 1 : 0; out.worked = 0;
   }
   /** The point and direction a closed hand would hold a shaft at. */
   held(i: number, h: HandPose, slant = SLANT[i]): { at: Vector3; down: Vector3; palm: Vector3 } {
@@ -244,7 +246,7 @@ export class Rig {
     h.elbow.set(0, 0, -1).applyQuaternion(q);
     // Thumbs lead, palms toward the thighs.
     h.turn.copy(carry(this.grips[i].along, this.grips[i].palm, lower.clone().addScaledVector(new Vector3(-s, 0, 0.4).applyQuaternion(q2), 0.1), new Vector3(-s, 0, -0.35).applyQuaternion(q2)));
-    h.curl = 0.45; h.joined = 0;
+    h.curl = 0.45; h.joined = 0; h.worked = 0;
   }
 
   apply(p: Pose): void {
@@ -346,13 +348,13 @@ export class Rig {
       const fore = line.clone().multiplyScalar(d - x).addScaledVector(out, -y).divideScalar(l2);
       const tilt = fore.dot(side) - (right ? 0.14 : -0.1), bend = 1 - fore.dot(palm);
       const dTilt = -y * across.dot(side) / l2, dBend = y * across.dot(palm) / l2;
-      const angle = hand.joined * Math.atan2(-14 * tilt * dTilt - 20 * bend * dBend,
+      const ease = hand.joined * (1 - hand.worked), angle = ease * Math.atan2(-14 * tilt * dTilt - 20 * bend * dBend,
         4 + 14 * dTilt * dTilt + 20 * dBend * dBend);
       out.multiplyScalar(Math.cos(angle)).addScaledVector(across, Math.sin(angle));
       if (right) {
         // The elbow is a hinge, and the forearm turns the palm up from there only so far. Past that the elbow has to come round, down toward the hip.
         const upper = line.clone().multiplyScalar(x).addScaledVector(out, y), lower = line.clone().multiplyScalar(d).sub(upper).normalize(), palmed = grip.palm.clone().applyQuaternion(hand.turn), flat = upper.normalize().cross(lower).negate().normalize();
-        const turned = Math.atan2(new Vector3().crossVectors(flat, palmed).dot(lower), flat.dot(palmed)), over = hand.joined * 0.85 * 0.12 * Math.log1p(Math.exp((turned - PALM_UP) / 0.12)) * (turned > 2.4 ? 0 : 1);
+        const turned = Math.atan2(new Vector3().crossVectors(flat, palmed).dot(lower), flat.dot(palmed)), over = ease * 0.85 * 0.12 * Math.log1p(Math.exp((turned - PALM_UP) / 0.12)) * (turned > 2.4 ? 0 : 1);
         out.applyQuaternion(about(line, over));
       }
     }
