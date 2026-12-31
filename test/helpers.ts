@@ -9,12 +9,13 @@ import { BallSim } from '../src/physics/ball';
 import { CLUBS, PERFECT, PUTTER, SHOT_TYPES, judgeLie, runToRest, type Lie } from '../src/physics/shot';
 import { airDensity, rng, type Conditions } from '../src/physics/types';
 
-export function loadCourse(id = 'dam9'): Course {
+/** What a course's files say, without building the course, which takes seconds. */
+export function courseData(id: string): ReturnType<typeof parseCourse> {
   const base = new URL(`../public/assets/${id}`, import.meta.url).pathname;
   const bin = Buffer.from(readFileSync(`${base}.b64.txt`, 'utf8'), 'base64');
-  return new Course(parseCourse(JSON.parse(readFileSync(`${base}.json`, 'utf8')),
-    bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length) as ArrayBuffer));
+  return parseCourse(JSON.parse(readFileSync(`${base}.json`, 'utf8')), bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length) as ArrayBuffer);
 }
+export function loadCourse(id = 'dam9'): Course { return new Course(courseData(id)); }
 /**
  * A course, and whatever else is worked out from it, for the tests of one `describe`. It is in memory only while they run: all the courses at once take several gigabytes.
  * What it returns is empty until then, so it can only be used inside a test.
