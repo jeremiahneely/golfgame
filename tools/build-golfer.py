@@ -72,6 +72,36 @@ remap = np.array([kept[owner(b['name'])] for b in base['bones']])
 off = arr['wOff'].astype(int)
 np.add.at(weights, (np.repeat(np.arange(len(pos)), np.diff(off)), remap[arr['wBone']]), arr['wVal'])
 
+# Where the joints really are, in decimetres from the sole. Leaving bones out of the source skeleton leaves some of the
+# rest hinged part of the way along: the shoulder 3.6 cm down the upper arm, the hips 2 cm too far apart and the pelvis
+# about the tailbone. These follow de Leva's segment lengths (J. Biomech. 29, 1996) for a man of this height.
+SOLE = -8.3598
+heads[:, 1] -= SOLE
+tails[:, 1] -= SOLE
+for n, at in dict([('root', (0, 10.08, -.04)), ('spine05', (0, 10.80, -.30)), ('spine03', (0, 11.80, -.22)), ('spine01', (0, 13.00, -.36)),
+                   ('upperarm01.L', (1.91, 15.20, .22)), ('upperleg01.L', (.95, 10.08, -.04)), ('toe1-1.L', (1.95, .45, 1.50))]).items():
+    for side in (1, -1) if n.endswith('.L') else (0,):
+        heads[kept[n if side >= 0 else n[:-1] + 'R']] = np.array(at) * [side or 1, 1, 1]
+for s in ('.L', '.R'):                      # the roll bones lie on the line of the limb
+    a, b = heads[kept['upperarm01' + s]], heads[kept['lowerarm01' + s]]
+    heads[kept['upperarm02' + s]] = a + (b - a) * .4
+# A bone ends where the next begins.
+for a, b in (('root', 'spine05'), ('spine05', 'spine03'), ('spine03', 'spine01'), ('spine01', 'neck01'), ('neck01', 'head')):
+    tails[kept[a]] = heads[kept[b]]
+for s in ('.L', '.R'):
+    for a, b in zip(('clavicle', 'upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'upperleg01', 'lowerleg01', 'foot'),
+                    ('upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist', 'lowerleg01', 'foot', 'toe1-1')):
+        tails[kept[a + s]] = heads[kept[b + s]]
+heads[:, 1] += SOLE
+tails[:, 1] += SOLE
+# The trunk bends evenly from the pelvis to the ribs, which move as one.
+spine = [kept[n] for n in ('root', 'spine05', 'spine03', 'spine01')]
+whole = weights[:, spine].sum(1)
+ease = lambda y, at, w: (lambda t: t * t * (3 - 2 * t))(np.clip((y - at) / (2 * w) + .5, 0, 1))
+steps = [ease(pos[:, 1] - SOLE, at, w) for at, w in ((10.7, .55), (11.8, .6), (12.9, .7))]
+share = np.stack([1 - steps[0], steps[0] * (1 - steps[1]), steps[0] * steps[1] * (1 - steps[2]), steps[0] * steps[1] * steps[2]], 1)
+weights[:, spine] = share * whole[:, None]
+
 # -------------------------------------------------------------------- pieces
 parts = []
 

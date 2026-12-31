@@ -82,7 +82,7 @@ export class Finesse {
     pose.pelvis.copy(trunk(bend * 0.55, (k.open * 0.7 + hips) * RAD, side * 0.4)); pose.chest.copy(trunk(bend, (k.open * 0.35 + chest) * RAD, side));
     // The eyes stay on the ball until it has gone, then follow it.
     pose.head.copy(trunk(bend + 0.24 - 0.5 * gone, (4 + 58 * gone) * RAD, -0.03 - 0.12 * gone));
-    pose.hip.set(k.lead + onward, this.rig.body.rest.root.head.y - k.crouch - 0.012, -0.075 - bend * 0.13);
+    pose.hip.set(k.lead + onward, this.rig.body.rest.root.head.y - k.crouch - 0.01 - bend * 0.032, -0.016 - bend * 0.14);
     plantFeet(this.rig, pose, k.stance, k.heel * smooth(hips / 45), k.open * RAD);
     for (const h of pose.hands) h.collar.set(0, 0, 0);
   }

@@ -69,6 +69,16 @@ function carry(a0: Vector3, b0: Vector3, a1: Vector3, b1: Vector3): Quaternion {
   return new Quaternion().setFromRotationMatrix(basis(a1, b1).multiply(basis(a0, b0).transpose()));
 }
 
+/**
+ * The turn part of the way up a spine from the pelvis to the chest. The lean goes straight from the one to the other and the
+ * twist is shared out apart from it, as in a real back. Mixing the two would swing the ribs out sideways in a full turn.
+ */
+function between(pelvis: Quaternion, chest: Quaternion, k: number): Quaternion {
+  const rel = pelvis.clone().invert().multiply(chest); if (rel.w < 0) rel.set(-rel.x, -rel.y, -rel.z, -rel.w);
+  const twist = new Quaternion(0, rel.y, 0, rel.w).normalize(), lean = rel.multiply(twist.clone().invert()), none = new Quaternion();
+  return pelvis.clone().multiply(none.clone().slerp(lean, k)).multiply(none.slerp(twist, k));
+}
+
 /** From the grip's frame (z down the shaft) to a club hanging from its butt (-y down the shaft). */
 const UPRIGHT = about(X, Math.PI / 2);
 const SIDES = ['L', 'R'] as const;
@@ -202,7 +212,7 @@ export class Rig {
   }
   private trunkPoint(p: Pose, rest: Vector3): Vector3 {
     const r = this.body.rest, at = p.hip.clone(), spine = ['root', 'spine05', 'spine03', 'spine01'];
-    for (let k = 0; k < 3; k++) at.add(r[spine[k + 1]].head.clone().sub(r[spine[k]].head).applyQuaternion(p.pelvis.clone().slerp(p.chest, k / 3)));
+    for (let k = 0; k < 3; k++) at.add(r[spine[k + 1]].head.clone().sub(r[spine[k]].head).applyQuaternion(between(p.pelvis, p.chest, k / 3)));
     return at.add(rest.clone().sub(r.spine01.head).applyQuaternion(p.chest));
   }
 
@@ -240,7 +250,7 @@ export class Rig {
   apply(p: Pose): void {
     const r = this.body.rest, B = this.body.bones, T = this.turned;
     B.root.position.copy(p.hip); this.set('root', p.pelvis);
-    this.set('spine05', p.pelvis.clone().slerp(p.chest, 1 / 3)); this.set('spine03', p.pelvis.clone().slerp(p.chest, 2 / 3)); this.set('spine01', p.chest);
+    this.set('spine05', between(p.pelvis, p.chest, 1 / 3)); this.set('spine03', between(p.pelvis, p.chest, 2 / 3)); this.set('spine01', p.chest);
     this.set('neck01', p.chest.clone().slerp(p.head, 0.45)); this.set('head', p.head);
     SIDES.forEach((s, i) => {
       const L = `.${s}`, f = p.feet[i], hipAt = p.hip.clone().add(r['upperleg01' + L].head.clone().sub(r.root.head).applyQuaternion(p.pelvis));

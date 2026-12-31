@@ -60,7 +60,7 @@ export class Gait {
     const beat = Math.cos(2 * TAU * (this.phase - mid)), bob = mix(0.017 * beat, -0.042 * beat - 0.01, run) * going, crouch = mix(0.006, mix(0.028, 0.06, run), going);
     const lead = Math.cos(TAU * this.phase), over = Math.cos(TAU * (this.phase - mid));
     const low = Math.min(sink[0], sink[1]), level = mix(Math.min(low + 0.03, (sink[0] + sink[1]) / 2), 0, run * 0.5);
-    p.hip.set(over * mix(0.022, 0.012, run) * going + breath * 0.004 * (1 - going), rest.root.head.y - crouch + bob + level, -0.063 + mix(0, 0.01, run));
+    p.hip.set(over * mix(0.022, 0.012, run) * going + breath * 0.004 * (1 - going), rest.root.head.y - crouch + bob + level, -0.004 + mix(0, 0.01, run));
     const lean = mix(0.02, mix(0.05, 0.16 + 0.012 * v, run), going) + s.lean, twist = mix(7, 9, run) * RAD * going;
     p.pelvis.copy(trunk(lean * 0.6, -lead * twist, -over * 0.035 * going - s.bank * 0.7));
     p.chest.copy(trunk(lean + breath * 0.006, lead * twist * mix(0.8, 1.5, run), -s.bank));

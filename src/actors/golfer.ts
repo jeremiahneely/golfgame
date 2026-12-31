@@ -223,7 +223,7 @@ export class Golfer {
     const at = new Vector3(), q = new Quaternion(); frame.decompose(at, q, new Vector3());
     this.begin('drive', 0.95, at.x, at.y, at.z, q, false); this.show('');
     const p = this.want, rest = this.body.rest, bump = Math.sin(this.time * 19) * 0.0025 * Math.min(1, speed / 4);
-    p.hip.set(SEAT.hip.x + lean * 0.05, SEAT.hip.y + 0.1 + bump, SEAT.hip.z - 0.12);
+    p.hip.set(SEAT.hip.x + lean * 0.05, SEAT.hip.y + 0.1 + bump, SEAT.hip.z - 0.062);
     p.pelvis.copy(trunk(-0.16, 0, lean * 0.4)); p.chest.copy(trunk(0.05, steer * 0.12, lean)); p.head.copy(trunk(0.04, steer * 0.55, lean * 0.4));
     for (const i of [0, 1]) {
       const side = i ? -1 : 1, f = p.feet[i], tilt = about(new Vector3(1, 0, 0), i ? -0.42 : -0.3);
@@ -247,7 +247,7 @@ export class Golfer {
   /** Gets up as far as one knee. `move` does the rest. */
   rise(dt: number, x: number, y: number, z: number, yaw: number): void {
     this.begin('rise', 0.95, x, y, z, about(Y, yaw), false); this.show('');
-    const p = this.want, up = this.rig.ankle; p.hip.set(0, 0.5, -0.06); p.pelvis.copy(trunk(0.45, 0)); p.chest.copy(trunk(0.7, 0)); p.head.copy(trunk(0.45, 0));
+    const p = this.want, up = this.rig.ankle; p.hip.set(0, 0.475, -0.007); p.pelvis.copy(trunk(0.45, 0)); p.chest.copy(trunk(0.7, 0)); p.head.copy(trunk(0.45, 0));
     p.feet[0].at.set(0.11, up, 0.2); p.feet[0].turn.identity(); p.feet[0].toe = 0; p.feet[0].knee.set(0.15, 0.4, 1);
     p.feet[1].at.set(-0.11, up + 0.07, -0.36); p.feet[1].turn.copy(about(X, 0.9)); p.feet[1].toe = 0.9; p.feet[1].knee.set(-0.1, -0.6, 1);
     for (const i of [0, 1]) this.rig.swingArm(p, i, 0.75, 0.12, 0.55);
