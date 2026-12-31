@@ -1,7 +1,7 @@
-import { DataTexture, DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, NearestFilter, NoBlending, RedFormat, RGBAFormat, Vector2, Vector3, Vector4, type PerspectiveCamera, type Scene } from 'three';
+import { DataTexture, DepthTexture, FloatType, HalfFloatType, LinearFilter, Matrix4, NearestFilter, NoBlending, RedFormat, RGBAFormat, Vector2, Vector3, Vector4, type Object3D, type PerspectiveCamera, type Scene } from 'three';
 import { NodeMaterial, QuadMesh, RenderTarget, type WebGPURenderer } from 'three/webgpu';
 import { type Node, Fn, If, Loop, abs, clamp, cos, cross, dot, exp, float, fract, interleavedGradientNoise, ivec2, length, log2, mat3, max, min, mix, normalize, pow, saturate, screenCoordinate, select, sin, smoothstep, sqrt, step, texture, textureLoad, uniform, uv, vec2, vec3, vec4 } from './tsl';
-import { rest, step as stepAside } from './steady';
+import { moves, rest, step as stepAside } from './steady';
 import { Rush } from '../rush';
 import type { Air } from '../sun';
 import { live } from './material';
@@ -75,9 +75,10 @@ export class Film {
     const where = (p: Node): Node => { const q = u.project.mul(vec4(p, 1)); return vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5))); };
 
     const occlude = pass(Fn(() => {
-      // Beside the shade and the distance goes how much of the shade is cast by something that moves, so that the blending of frames does not hold on to it.
-      const here = uv(), z = flatAt(here).toVar(), out = vec4(1, 1, z, 0).toVar(), mover = float(0).toVar();
-      const still = (at: Node): Node => textureLoad(this.scene.texture, ivec2(clamp(at, 0.001, 0.999).mul(this.full))).a;
+      // What moves casts none of this on what stands still. It is read a frame late and blended over many, so it would trail behind them; people and carts have true shadows and a soft
+      // edge at the foot of their own. Beside the shade and the distance goes whether this is part of something that moves.
+      const here = uv(), z = flatAt(here).toVar(), still = (at: Node): Node => step(0.9, textureLoad(this.scene.texture, ivec2(clamp(at, 0.001, 0.999).mul(this.full))).a), stands = still(here).toVar(), out = vec4(1, 1, z, stands.oneMinus()).toVar();
+      const counts = (at: Node): Node => max(stands.oneMinus(), still(at));
       If(z.greaterThan(0.08).and(z.lessThan(220)), () => {
         const px = vec2(1).div(vec2(this.pixels)).toVar(), p = point(here, z).toVar();
         const side = (o: Node): Node => { const at = here.add(o); return point(at, flatAt(at)); };
@@ -88,29 +89,28 @@ export class Film {
         Loop({ start: 0, end: u.steps.toInt(), type: 'int' }, ({ i }: { i: Node }) => {
           const k = float(i).add(0.5).div(u.steps), a = float(i).mul(2.39996).add(spin), at = here.add(vec2(cos(a).div(u.aspect), sin(a)).mul(wide).mul(k.mul(k).mul(0.8).add(k.mul(0.2)))).toVar();
           const v = point(at, flatAt(at)).sub(p).toVar(), d = length(v).toVar();
-          const part = max(0, dot(v, n).div(max(d, 0.01)).sub(z.mul(0.0004).add(0.06))).mul(float(1).sub(smoothstep(reach.mul(0.5), reach.mul(1.4), d))).toVar(); sum.addAssign(part);
-          If(part.greaterThan(0), () => { mover.addAssign(part.mul(float(1).sub(still(at))).mul(2.3).div(u.steps)); });
+          const part = max(0, dot(v, n).div(max(d, 0.01)).sub(z.mul(0.0004).add(0.06))).mul(float(1).sub(smoothstep(reach.mul(0.5), reach.mul(1.4), d))).toVar();
+          If(part.greaterThan(0), () => { sum.addAssign(part.mul(counts(at))); });
         });
         out.x.assign(mix(saturate(float(1).sub(sum.mul(2.3).div(u.steps))), 1, smoothstep(120, 220, z)));
         // A short walk toward the sun finds what the shadow maps are too coarse for: the ball, blades, the lip of a bunker.
         const far = z.mul(0.035).add(0.06).min(1.4).toVar(), hit = float(0).toVar(), dither = interleavedGradientNoise(screenCoordinate.yx.add(17)).toVar();
         Loop(7, ({ i }: { i: Node }) => {
           const q = p.add(n.mul(z.mul(0.0015))).add(u.sunView.mul(far.mul(float(i).add(dither).add(0.15).div(7)))).toVar(), at = where(q), behind = q.z.negate().sub(flatAt(at)).toVar();
-          If(behind.greaterThan(z.mul(0.0012).add(0.002)).and(behind.lessThan(far.mul(0.6).add(0.03))), () => { const part = float(1).sub(float(i).div(9)); hit.assign(max(hit, part)); mover.assign(max(mover, part.mul(float(1).sub(still(at))))); });
+          If(behind.greaterThan(z.mul(0.0012).add(0.002)).and(behind.lessThan(far.mul(0.6).add(0.03))), () => { hit.assign(max(hit, float(1).sub(float(i).div(9)).mul(counts(at)))); });
         });
         out.y.assign(float(1).sub(hit.mul(float(1).sub(smoothstep(30, 70, z)))));
-        out.w.assign(saturate(mover.mul(25)));
       });
       return out;
     })());
     // Nearest neighbours of the same distance share their noise out between them.
     const smooth = pass(Fn(() => {
-      const here = uv(), px = vec2(1).div(vec2(this.pixels)), mid = texture(this.rawShade.texture, here).toVar(), sum = vec2(0).toVar(), total = float(0).toVar(), mover = float(0).toVar();
+      const here = uv(), px = vec2(1).div(vec2(this.pixels)), mid = texture(this.rawShade.texture, here).toVar(), sum = vec2(0).toVar(), total = float(0).toVar();
       Loop({ start: -2, end: 1, type: 'int', condition: '<=', name: 'x' }, { start: -2, end: 1, type: 'int', condition: '<=', name: 'y' }, ({ x, y }: { x: Node; y: Node }) => {
-        const s = texture(this.rawShade.texture, here.add(vec2(float(x).add(0.5), float(y).add(0.5)).mul(px))).level(0).toVar(), w = max(float(1).sub(abs(s.z.sub(mid.z)).div(mid.z.mul(0.04).add(0.03))), 0.001);
-        sum.addAssign(s.xy.mul(w)); total.addAssign(w); mover.assign(max(mover, s.w));
+        const s = texture(this.rawShade.texture, here.add(vec2(float(x).add(0.5), float(y).add(0.5)).mul(px))).level(0).toVar(), w = max(float(1).sub(abs(s.z.sub(mid.z)).div(mid.z.mul(0.04).add(0.03))), 0.001).mul(max(float(1).sub(abs(s.w.sub(mid.w))), 0.001));
+        sum.addAssign(s.xy.mul(w)); total.addAssign(w);
       });
-      return vec4(sum.div(total), mid.z, mover);
+      return vec4(sum.div(total), mid.z, mid.w);
     })());
 
     let from: Node = this.picture;
@@ -236,8 +236,6 @@ export class Film {
       for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) { const c = pack(clamp(textureLoad(this.scene.texture, spot.add(ivec2(x, y)).clamp(ivec2(0), end)).rgb.add(lit), 0, 60)).toVar(); mean.addAssign(c); square.addAssign(c.mul(c)); }
       const at = uv(), q = this.again.mul(vec4(at.x.mul(2).sub(1), float(1).sub(at.y.mul(2)), depth_, 1)).toVar(), then = vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5))).toVar();
       const inside = step(abs(then.x.sub(0.5)), 0.5).mul(step(abs(then.y.sub(0.5)), 0.5)).mul(step(0, q.w)), out = vec4(now.rgb, now.a).toVar();
-      // A spot shaded by something moving, the golfer's feet or the club, is neither blended nor carried into the next picture: the shade would stay behind.
-      const free = float(1).sub(texture(this.shade.texture, then).level(0).a.mul(this.shadeOn)).toVar(); out.a.assign(min(out.a, free));
       If(this.kept.mul(inside).mul(now.a).greaterThan(0.01), () => {
         // The old picture is read with a curve through its neighbours. Read plainly, it would grow softer with every frame of a moving view.
         const size = vec2(this.full), p = then.mul(size).toVar(), mid = p.sub(0.5).floor().add(0.5).toVar(), f = p.sub(mid).toVar();
@@ -250,8 +248,8 @@ export class Film {
         // What the old picture shows is held to the colours that are round this spot now, so that nothing which has gone lingers.
         mean.divAssign(9); const wide = sqrt(max(square.div(9).sub(mean.mul(mean)), 0)).mul(1.25).add(0.002).toVar(), old = pack(max(sum.rgb, 0)).sub(mean).toVar(), past = abs(old).div(wide).toVar();
         old.assign(mean.add(old.div(max(1, max(past.x, max(past.y, past.z))))));
-        const moved = length(then.sub(at).mul(size)), share = mix(0.92, 0.84, smoothstep(0.5, 12, moved)).mul(this.kept).mul(now.a).mul(smoothstep(0.9, 0.99, calm)).mul(free);
-        out.assign(vec4(unpack(mix(here, old, share)), min(now.a, free)));
+        const moved = length(then.sub(at).mul(size)), share = mix(0.92, 0.84, smoothstep(0.5, 12, moved)).mul(this.kept).mul(now.a).mul(smoothstep(0.9, 0.99, calm));
+        out.assign(vec4(unpack(mix(here, old, share)), now.a));
       });
       return out;
     })());
@@ -259,14 +257,29 @@ export class Film {
   }
   private readonly pixels = uniform(new Vector2(1, 1)); private readonly full = uniform(new Vector2(1, 1));
 
-  /** Soft shade and short shadows at a point of the scene, from the frame before: x for skylight, y for sunlight. Anything that was hidden then is left alone. */
+  /**
+   * Soft shade and short shadows at a point of the scene, from the frame before: x for skylight, y for sunlight. Ground that was behind somebody then, or outside the picture, takes the
+   * shade of the ground around it. Under a low sun all rough is shaded this way, and left alone such ground would show as a bright copy of whoever moved.
+   */
   shadeAt(world: Node): Node {
-    return Fn(() => {
-      const out = vec2(1).toVar();
+    return Fn((builder: { object: Object3D }) => {
+      const out = vec2(1).toVar(), mover = moves(builder.object);
       If(this.shadeOn.greaterThan(0.5), () => {
-        const q = this.before.mul(vec4(world, 1)).toVar(), at = vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5))).toVar();
-        const s = texture(this.shade.texture, at).level(0).toVar(), z = q.w, seen = step(abs(at.x.sub(0.5)), 0.5).mul(step(abs(at.y.sub(0.5)), 0.5)).mul(step(0, z)).mul(float(1).sub(smoothstep(0.05, 0.12, abs(s.z.sub(z)).div(z.add(0.4)))));
-        out.assign(mix(vec2(1), s.xy, seen));
+        const q = this.before.mul(vec4(world, 1)).toVar(), at = vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5))).toVar(), read = (p: Node): Node => texture(this.shade.texture, p).level(0);
+        const s = read(at).toVar(), z = q.w, off = (v: Node): Node => abs(v.z.sub(z)).div(z.add(0.4)), seen = step(abs(at.x.sub(0.5)), 0.5).mul(step(abs(at.y.sub(0.5)), 0.5)).mul(step(0, z)).mul(float(1).sub(smoothstep(0.05, 0.12, off(s)))).toVar();
+        if (!mover) {
+          seen.mulAssign(s.w.oneMinus());
+          If(seen.lessThan(0.99).and(z.greaterThan(0.1)).and(z.lessThan(60)), () => {
+            // Far enough round the spot to look past a person, some 70 cm.
+            const wide = clamp(this.u.project.element(1).y.mul(0.35).div(z), 0.02, 0.2).toVar(), sum = vec2(0).toVar(), total = float(0).toVar();
+            Loop(8, ({ i }: { i: Node }) => {
+              const a = float(i).mul(2.39996), r = sqrt(float(i).add(0.5).div(8)).mul(wide), t = read(clamp(at.add(vec2(cos(a).div(this.u.aspect), sin(a)).mul(r)), 0.004, 0.996)).toVar();
+              const w = float(1).sub(smoothstep(0.1, 0.35, off(t))).mul(t.w.oneMinus()).toVar(); sum.addAssign(t.xy.mul(w)); total.addAssign(w);
+            });
+            out.assign(select(total.greaterThan(0.01), sum.div(max(total, 0.01)), vec2(1)));
+          });
+        }
+        out.assign(mix(out, s.xy, seen));
       });
       return out;
     })();
