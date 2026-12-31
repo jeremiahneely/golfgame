@@ -7,13 +7,12 @@ import * as T from 'three/tsl';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Node = any;
 export const {
-  renderGroup, Fn, If, Loop, Break, Continue, Discard, Return, select, float, int, uint, bool, vec2, vec3, vec4, ivec2, uvec2, uvec4, mat2, mat3, mat4, color, uniformArray, attribute, varying, property,
-  texture, textureLoad, textureSize, textureLevel, textureStore, sampler, reference, context, struct, storage, instancedArray, attributeArray, atomicAdd, atomicStore, atomicLoad, instanceIndex, vertexIndex,
-  positionLocal, positionWorld, positionView, positionGeometry, positionViewDirection, normalLocal, normalWorld, normalView, normalGeometry, normalViewGeometry, tangentLocal, uv, vertexColor, frontFacing, faceDirection,
-  cameraPosition, cameraViewMatrix, cameraWorldMatrix, cameraProjectionMatrix, cameraNear, cameraFar, modelWorldMatrix, modelViewMatrix, screenUV, screenCoordinate, screenSize, viewportUV,
-  materialColor, materialRoughness, materialMetalness, materialNormal, materialOpacity, materialEmissive, materialReference, instanceColor, diffuseColor, specularColor, specularColorBlended, specularF90, roughness, metalness, output,
-  sin, cos, tan, asin, acos, atan, abs, sign, floor, ceil, fract, mod, min, max, pow, exp, exp2, log2, sqrt, inverseSqrt, mix, clamp, saturate, smoothstep, step, length, distance, dot, cross, normalize, reflect, refract, dFdx, dFdy, fwidth, transpose, negate, oneMinus, equal, all, any, not, and, or,
-  referenceAttribute, hash, time, fog, shadow, pmremTexture, interleavedGradientNoise, vogelDiskSample, transformDirection, transformNormalToView, normalMap, bumpMap, mx_noise_float, cubeTexture, builtinAOContext, builtinShadowContext, bitcast, shiftLeft, shiftRight, drawIndex, instance,
+  renderGroup, Fn, If, Loop, Discard, select, float, int, uint, vec2, vec3, vec4, ivec2, mat3, uniformArray, attribute, varying, texture, textureLoad, textureLevel, sampler, reference,
+  context, storage, atomicAdd, atomicStore, instanceIndex, positionLocal, positionWorld, positionView, positionGeometry, positionViewDirection, normalLocal, normalWorld, normalView,
+  normalGeometry, normalViewGeometry, uv, frontFacing, faceDirection, cameraPosition, cameraViewMatrix, cameraWorldMatrix, cameraProjectionMatrix, modelWorldMatrix, modelViewMatrix,
+  screenCoordinate, screenSize, materialColor, materialNormal, instanceColor, diffuseColor, specularColor, specularColorBlended, specularF90, roughness, output, sin, cos, asin, atan, abs,
+  sign, floor, fract, mod, min, max, pow, exp, log2, sqrt, mix, clamp, saturate, smoothstep, step, length, dot, cross, normalize, reflect, dFdx, dFdy, fwidth, oneMinus, referenceAttribute,
+  fog, shadow, interleavedGradientNoise, transformNormalToView, builtinAOContext, builtinShadowContext,
 } = T as unknown as Record<string, Node>;
 
 /**
