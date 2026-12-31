@@ -10,8 +10,8 @@ import { band, beanie, hairColour, hairdo, hatHair, tucked, ponytail, ropes, str
 export const BUILD = /* glsl */`
 vec3 shaped(vec3 p, vec2 b) {
   float trunk = smoothstep(0.27, 0.19, abs(p.x)), front = smoothstep(-0.03, 0.12, p.z);
-  float gut = exp(-pow((p.y - 1.13) / 0.115, 2.0)) * trunk * b.x;
-  p.z += gut * (0.115 * front - 0.012 * (1.0 - front)); p.x *= 1.0 + gut * 0.17;
+  float gut = exp(-pow(abs(p.y - 1.17) / (p.y < 1.17 ? 0.1 : 0.17), 2.7)) * trunk * b.x;
+  p.z += gut * (0.092 * front - 0.012 * (1.0 - front)); p.x *= 1.0 + gut * 0.17;
   float waist = exp(-pow((p.y - 1.17) / 0.07, 2.0)) * trunk, hips = exp(-pow((p.y - 0.95) / 0.09, 2.0)) * trunk;
   float bust = exp(-pow((p.y - 1.315) / 0.055, 2.0)) * exp(-pow((abs(p.x) - 0.075) / 0.055, 2.0)) * front;
   p.x *= 1.0 + b.y * (0.13 * hips - 0.17 * waist - 0.06 * smoothstep(1.2, 1.3, p.y) * trunk); p.z += b.y * (0.044 * bust - 0.012 * waist * front);

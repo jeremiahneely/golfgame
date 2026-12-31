@@ -21,8 +21,8 @@ const SHAPED: Node = wgslFn(/* wgsl */`
 fn bodyShape(p0: vec3f, b: vec2f) -> vec3f {
   var p = p0;
   let trunk = smoothstep(0.27, 0.19, abs(p.x)); let front = smoothstep(-0.03, 0.12, p.z);
-  let g = (p.y - 1.13) / 0.115; let gut = exp(-g * g) * trunk * b.x;
-  p.z += gut * (0.115 * front - 0.012 * (1.0 - front)); p.x *= 1.0 + gut * 0.17;
+  let g = abs(p.y - 1.17) / select(0.17, 0.1, p.y < 1.17); let gut = exp(-pow(g, 2.7)) * trunk * b.x;
+  p.z += gut * (0.092 * front - 0.012 * (1.0 - front)); p.x *= 1.0 + gut * 0.17;
   let w = (p.y - 1.17) / 0.07; let h = (p.y - 0.95) / 0.09; let waist = exp(-w * w) * trunk; let hips = exp(-h * h) * trunk;
   let u = (p.y - 1.315) / 0.055; let v = (abs(p.x) - 0.075) / 0.055; let bust = exp(-u * u) * exp(-v * v) * front;
   p.x *= 1.0 + b.y * (0.13 * hips - 0.17 * waist - 0.06 * smoothstep(1.2, 1.3, p.y) * trunk); p.z += b.y * (0.044 * bust - 0.012 * waist * front);

@@ -10,8 +10,8 @@ const step = (a: number, b: number, x: number): number => { const t = Math.max(0
 
 const SHOULDER = [0.215, 1.492, 0.023], UPPER = [0.652, -0.758, -0.004], ELBOW = [0.389, 1.29, 0.022], FORE = [0.505, -0.487, 0.713];
 function figure(p: Vector3, l: Look): void {
-  const b = l.belly, w = l.woman ? 1 : 0, k = l.broad ?? 0, trunk = step(0.27, 0.19, Math.abs(p.x)), front = step(-0.03, 0.12, p.z), gut = hill(p.y, 1.13, 0.115) * trunk * b;
-  p.z += gut * (0.115 * front - 0.012 * (1 - front)); p.x *= 1 + gut * 0.17;
+  const b = l.belly, w = l.woman ? 1 : 0, k = l.broad ?? 0, trunk = step(0.27, 0.19, Math.abs(p.x)), front = step(-0.03, 0.12, p.z), gut = Math.exp(-(Math.abs((p.y - 1.17) / (p.y < 1.17 ? 0.1 : 0.17)) ** 2.7)) * trunk * b;
+  p.z += gut * (0.092 * front - 0.012 * (1 - front)); p.x *= 1 + gut * 0.17;
   const waist = hill(p.y, 1.17, 0.07) * trunk, hips = hill(p.y, 0.95, 0.09) * trunk, bust = hill(p.y, 1.315, 0.055) * hill(Math.abs(p.x), 0.075, 0.055) * front;
   p.x *= 1 + w * (0.13 * hips - 0.17 * waist - 0.06 * step(1.2, 1.3, p.y) * trunk) + k * (0.09 * waist + 0.05 * hips); p.z += w * (0.044 * bust - 0.012 * waist * front) + k * 0.022 * hill(p.y, 1.36, 0.1) * trunk * (front * 2 - 1);
   const s = Math.abs(p.x), side = Math.sign(p.x), out = step(0.08, 0.2, s) * (1 - step(0.24, 0.4, s)); p.x -= side * (w * 0.05 - k * 0.022) * out;
