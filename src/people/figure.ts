@@ -48,7 +48,7 @@ export function lowFigure(assets: GolferAssets, body: Body, rough = 1): BufferGe
   for (const { name, geometry } of shapes(assets, { ...assets.data, bones: knuckles(assets.data.bones) }, body.rest)) if (name in PART && !(rough > 1 && name === 'collar')) add(geometry, name as Piece, null);
   const head = BONES.indexOf('head'); for (const hat of ['bucket', 'straw'] as const) add(hatShape({ hat } as Look, 14)!, hat, head); add(tailShape(8, 8), 'tail', head);
   if (rough === 1) Object.values(STROKES).filter((s) => !s.short).forEach((s, i) => {
-    const spec = clubSpec(s.id, s.loft), club = buildClub(spec), L = spec.length, rod = (r: number, top: number, end: number) => { const g = new CylinderGeometry(r, r * 0.8, top - end, 4, 1, true); g.translate(0, (top + end) / 2, 0); return g; }; club.updateMatrixWorld(true);
+    const spec = clubSpec(s.id, s.loft), club = buildClub(spec, true), L = spec.length, rod = (r: number, top: number, end: number) => { const g = new CylinderGeometry(r, r * 0.8, top - end, 4, 1, true); g.translate(0, (top + end) / 2, 0); return g; }; club.updateMatrixWorld(true);
     add(rod(0.013, 0, -0.27), 'black', BONES.length + i, 0); add(rod(0.0065, -0.27, -L + 0.03), 'steel', BONES.length + i, 0);
     // Only the head needs its real shape.
     club.traverse((o: Object3D) => {
