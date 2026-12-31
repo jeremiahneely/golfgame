@@ -35,6 +35,10 @@ const STYLES: Record<ShortKind, Style> = {
   // Feet worked into the sand, and a full, unhurried swing past the ball.
   splash: { stance: 0.2, crouch: 0.048, choke: 0.03, reach: 0.22, open: 8, lead: 0.02, back: [34, 76], through: 1.2, hinge: 76, rehinge: 40, chest: [0.58, 0.85], hips: [0.2, 0.55], up: 0.78, down: 0.29, heel: 0.35 },
 };
+/** How straight the lead arm is, as a share of its full length: a soft eleven degrees at the elbow from the first move to well past the ball. */
+const LONG = 0.995;
+/** Degrees the trail shoulder hangs below the lead one at address, since that hand is lower on the grip, and how much further it drops through the ball. */
+const TILT = 9, DROP = 6;
 const RAD = Math.PI / 180, INCH = 0.0254, HOLD = 0.9, LOWER = 1.2;
 const smooth = (u: number): number => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
 /** How sharply the arms gather speed to the ball and give it up after. */
@@ -69,7 +73,7 @@ export class Finesse {
     let lo = 0.2, hi = 1.1, from = new Vector3();
     for (let i = 0; i < 20; i++) {
       s.bend = (lo + hi) / 2; this.body(pose, s, 0, 0, 0, 0); this.hold(0, pose, at, s);
-      from = this.rig.shoulder(pose, 0, pose.hands[0].at); if (from.distanceTo(pose.hands[0].at) > this.rig.armLength * 0.975) lo = s.bend; else hi = s.bend;
+      from = this.rig.shoulder(pose, 0, pose.hands[0].at); if (from.distanceTo(pose.hands[0].at) > this.rig.armLength * LONG) lo = s.bend; else hi = s.bend;
     }
     s.arm.copy(pose.hands[0].at).sub(from);
     const middle = from.add(this.rig.shoulder(pose, 1)).multiplyScalar(0.5); s.axis.copy(s.ball).sub(middle).setX(0).cross(X).normalize();
@@ -77,9 +81,9 @@ export class Finesse {
   }
 
   /** Legs, trunk and head for a moment of the swing: turns in degrees, open is positive. `gone` is how far the eyes have followed the ball, and `rise` how far the golfer has stood up. */
-  private body(pose: Pose, s: ShortSetup, chest: number, hips: number, onward: number, gone: number, rise = 0): void {
-    const { style: k } = s, bend = s.bend * (1 - 0.22 * gone - 0.42 * rise), side = (2 + 60 * k.lead) * RAD * 0.6;
-    pose.pelvis.copy(trunk(bend * 0.55, (k.open * 0.7 + hips) * RAD, side * 0.4)); pose.chest.copy(trunk(bend, (k.open * 0.35 + chest) * RAD, side));
+  private body(pose: Pose, s: ShortSetup, chest: number, hips: number, onward: number, gone: number, rise = 0, drop = 0): void {
+    const { style: k } = s, bend = s.bend * (1 - 0.22 * gone - 0.42 * rise), side = -(TILT + DROP * drop) * RAD * (1 - 0.7 * gone);
+    pose.pelvis.copy(trunk(bend * 0.55, (k.open * 0.7 + hips) * RAD, side * 0.35)); pose.chest.copy(trunk(bend, (k.open * 0.35 + chest) * RAD, side));
     // The eyes stay on the ball until it has gone, then follow it.
     pose.head.copy(trunk(bend + 0.24 - 0.5 * gone, (4 + 58 * gone) * RAD, -0.03 - 0.12 * gone));
     pose.hip.set(k.lead + onward, this.rig.body.rest.root.head.y - k.crouch * (1 - 0.8 * rise) - 0.01 - bend * 0.032, -0.016 - bend * 0.14);
@@ -118,11 +122,15 @@ export class Finesse {
     const hips = turnOf(k.hips, 0.078), chest = turnOf(k.chest, 0.042);
     const onward = (0.014 + 0.021 * l) * smooth((time - k.up * 0.68) / (k.down + after)) - 0.01 * l * lead * (1 - smooth(u));
     // A longer shot carries the golfer up out of the crouch and onto the lead foot, instead of leaving them sitting.
-    const gone = smooth((v - 0.35) / 1.1);
-    this.body(pose, s, chest, hips, onward + 0.02 * gone * far / 80, gone, gone * smooth((far - 20) / 60) * (0.35 + 0.65 * rest));
+    const gone = smooth((v - 0.35) / 1.1), near = Math.exp(-(((time - impactAt(k)) / (time < impactAt(k) ? 0.2 : 0.26)) ** 2));
+    this.body(pose, s, chest, hips, onward + 0.02 * gone * far / 80, gone, gone * smooth((far - 20) / 60) * (0.35 + 0.65 * rest), Math.exp(-(((time - impactAt(k) - 0.06) / (time < impactAt(k) + 0.06 ? 0.24 : 0.36)) ** 2)));
 
-    const turn = about(s.axis, swing * RAD), arm = s.arm.clone().applyQuaternion(turn), near = Math.exp(-(((time - impactAt(k)) / (time < impactAt(k) ? 0.16 : 0.2)) ** 2));
-    const wrist = this.rig.reachOut(pose, 0, arm, arm.length() / this.rig.armLength).addScaledVector(home, near);
+    const turn = about(s.axis, swing * RAD), arm = s.arm.clone().applyQuaternion(turn);
+    // The lead elbow only folds once the club is well past the ball, and more the longer the swing.
+    const long = (arm.length() / this.rig.armLength) * (1 - 0.075 * smooth((v - 0.25) / 0.95) * smooth((far - 30) / 60) * rest);
+    const wrist = this.rig.reachOut(pose, 0, arm, long).addScaledVector(home, near);
+    // The body goes with the hands where they have to be at the ball, so that the arm need not stretch for it.
+    for (let n = 0; n < 3; n++) { const from = this.rig.shoulder(pose, 0, wrist), line = wrist.clone().sub(from), over = line.length() - long * this.rig.armLength; pose.hip.addScaledVector(line.normalize(), over); }
     club.turn.copy(turn).multiply(s.club);
     // The lead forearm has rolled with the swing, so the wrists hinge in the plane of the swing: up behind going back, up in front coming through.
     if (cock) club.turn.premultiply(about(s.axis, cock * RAD));

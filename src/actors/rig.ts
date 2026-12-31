@@ -217,7 +217,7 @@ export class Rig {
     if (set > 0) turn.slerp(new Quaternion().setFromUnitVectors(r[`upperarm01.${SIDES[i]}`].head.clone().sub(root).normalize(), collar.clone().normalize()), set);
     return p.chest.clone().multiply(turn);
   }
-  private trunkPoint(p: Pose, rest: Vector3): Vector3 {
+  trunkPoint(p: Pose, rest: Vector3): Vector3 {
     const r = this.body.rest, at = p.hip.clone(), spine = ['root', 'spine05', 'spine03', 'spine01'];
     for (let k = 0; k < 3; k++) at.add(r[spine[k + 1]].head.clone().sub(r[spine[k]].head).applyQuaternion(between(p.pelvis, p.chest, k / 3)));
     return at.add(rest.clone().sub(r.spine01.head).applyQuaternion(p.chest));

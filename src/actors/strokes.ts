@@ -188,14 +188,16 @@ export class Strokes {
     this.rig.join(0, pose.hands[0], club.at, club.turn); this.rig.join(1, pose.hands[1], club.at, club.turn);
     for (const i of [0, 1]) pose.hands[i].elbow.copy(f.elbows[i]).applyQuaternion(pose.chest);
   }
-  /** Putting: shoulders, arms and putter swing as one piece, and nothing else moves. */
+  /** Putting: shoulders, arms and putter swing as one piece under a still head. */
   private rock(pose: Pose, club: ClubPose, s: Setup, swing: number): void {
     const bend = s.bend, side = -3 * RAD; for (const h of pose.hands) h.collar.set(0, 0, 0);
     pose.pelvis.copy(trunk(bend * 0.62, 0, side * 0.35)); pose.chest.copy(trunk(bend, 0, side)); pose.head.copy(trunk(1.0, 0, -0.04));
     pose.hip.set(0, this.rig.body.rest.root.head.y - s.crouch - bend * 0.036, -0.004 - bend * 0.145); plantFeet(this.rig, pose, s.stance, 0);
     const axis = new Vector3(0, -Math.sin(bend * 0.45), Math.cos(bend * 0.45)), pivot = this.rig.shoulder(pose, 0).add(this.rig.shoulder(pose, 1)).multiplyScalar(0.5), q = about(axis, swing * 0.31);
     club.at.copy(s.butt).sub(pivot).applyQuaternion(q).add(pivot); club.turn.copy(q).multiply(s.club);
-    pose.chest.premultiply(new Quaternion().slerp(q, 0.8));
+    // The shoulders rock about the base of the neck, which stays where it is: the back bends sideways under it, and the hips give only what is left.
+    const top = this.rig.body.rest.neck01.head, neck = this.rig.trunkPoint(pose, top);
+    pose.chest.premultiply(new Quaternion().slerp(q, 0.7)); pose.pelvis.premultiply(new Quaternion().slerp(q.clone().invert(), 0.28)); pose.hip.add(neck.sub(this.rig.trunkPoint(pose, top)));
     for (const i of [0, 1]) { this.rig.join(i, pose.hands[i], club.at, club.turn, true); pose.hands[i].elbow.set(i ? -0.35 : 0.35, -0.6, -0.7); }
   }
 }
