@@ -218,7 +218,7 @@ export class GpuTrees {
     const lit = c.toVar(), deep = way.xyz.div(max(way.a, 0.05)).mul(2).sub(1).toVar(), raw = normalize(deep), cs = varying(cos(root.w), 'vCos'), sn = varying(sin(root.w), 'vSin'), n = vec3(raw.x.mul(cs).add(raw.z.mul(sn)), raw.y, raw.z.mul(cs).sub(raw.x.mul(sn))).toVar();
     // Light in a crown falls off from its sunny side and top inward. How deep a leaf sits is kept in the length of its direction.
     const inner = saturate(length(deep).sub(0.3).div(0.7)).toVar();
-    k.colorNode = vec4(lit, 1); k.normalNode = transformNormalToView(n); k.roughnessNode = float(0.8); k.specularNode = mix(0.1, 0.4, inner); k.edgeNode = float(0.08); k.aoNode = mix(0.4, 1.2, inner); k.throughNode = lit.mul(vec3(1, 1.2, 0.42)).mul(mix(0.08, 0.5, inner));
+    k.colorNode = vec4(lit, 1); k.normalNode = transformNormalToView(n); k.roughnessNode = float(0.8); k.specularNode = mix(0.1, 0.4, inner); k.edgeNode = float(0.08); k.aoNode = mix(0.52, 1.2, inner); k.throughNode = lit.mul(vec3(1, 1.2, 0.42)).mul(mix(0.08, 0.5, inner));
     // The same way in for the sun as in a tree close by. What one sees of a crown is the side toward the eye.
     const crown = varying(attribute('iCrown', 'vec4'), 'vCrown'), s = this.sun, ray = varying(vec3(dot(s, side), s.y, dot(s, to)), 'vRay'), cx = varying(q.x.mul(wide), 'vCardX').div(crown.x), cy = varying(q.y.mul(high), 'vCardY').sub(crown.z).div(crown.y);
     const front = max(float(1).sub(cx.mul(cx)).sub(cy.mul(cy)), 0).sqrt().mul(mix(0.1, 0.95, inner));
