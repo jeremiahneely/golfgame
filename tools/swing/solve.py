@@ -90,16 +90,24 @@ def res(x,full=False):
     d=np.linalg.norm(o['wr']-o['sr'],axis=-1)/LEN; r.append(lim(d,0,.992)[...,None]*160);
     # the trail elbow stays near 90 degrees from the top until the hands are down, then opens once, and is straight just after the ball
     r.append((lim(np.interp(ti,[0,20,58,90],[.975,.97,.86,.645])-d,-.04,.04)*(ti<90))[...,None]*14)
-    r.append((lim(np.interp(ti,[90,104,109,113,117,121,126,130,135,142,152,165,180],[.63,.635,.655,.72,.835,.945,.972,.966,.955,.945,.925,.878,.828])-d,-(slack:=np.where((ti>122)&(ti<170),.004,.01)),slack)*np.where(ti<90,0,np.where(ti<170,180,14)))[...,None])
+    r.append((lim(np.interp(ti,[90,104,109,113,117,121,126,130,135,140,148,162,180],[.63,.635,.655,.72,.835,.945,.972,.966,.953,.935,.892,.868,.828])-d,-(slack:=np.where((ti>122)&(ti<170),.004,.01)),slack)*np.where(ti<90,0,np.where(ti<170,180,14)))[...,None])
     r.append((D2@d[...,None]*np.where(ti>126,1.6,0)[:,None]))      # and folds again without a wobble
     # two forearms side by side need about 8 centimetres, and so do the trail forearm and the lead upper arm
     K_=np.array([0,.25,.5,.72])[:,None];on=lambda a,b:a[...,None,:]+(b-a)[...,None,:]*K_
     F1,F2,U1=on(o['el'],o['wl']),on(o['er'],o['wr']),on(o['el'],o['sl'])
     for A_ in (F1,U1): r.append(lim(np.linalg.norm(A_[...,:,None,:]-F2[...,None,:,:],axis=-1),.095,9).reshape(x.shape[:-2]+(-1,1))*85)
+    # both arms stay outside the shirt, the neck and the jaw. A sleeve may press the ribs in by a centimetre or two near the shoulder; the forearm not at all
+    nb,hb=trunkpt(hip,pel,che,B['neck01']+W(0,-.02,0)),trunkpt(hip,pel,che,B['head']+W(0,.02,.01));jaw=trunkpt(hip,pel,che,B['head']+W(0,.05,.05))
+    for sh_,el_,wr_ in (('sl','el','wl'),('sr','er','wr')):
+        U=o[sh_][...,None,:]+(o[el_]-o[sh_])[...,None,:]*np.array([.33,.48,.64,.82,1])[:,None];F=on(o[el_],o[wr_])[...,1:,:]
+        r.append((np.minimum(0,outside(hip,pel,che,U)-np.array([.022,.032,.038,.038,.036]))*110).reshape(x.shape[:-2]+(-1,)+(1,)));r.append((np.minimum(0,outside(hip,pel,che,F)-.036)*90).reshape(x.shape[:-2]+(-1,)+(1,)))
+        A=np.concatenate([U,F],-2);u=np.clip(((A-nb[...,None,:])*(hb-nb)[...,None,:]).sum(-1)/((hb-nb)**2).sum(-1)[...,None],0,1)[...,None]
+        r.append((np.minimum(0,np.linalg.norm(A-nb[...,None,:]-u*(hb-nb)[...,None,:],axis=-1)-.105)*90).reshape(x.shape[:-2]+(-1,)+(1,)));r.append((np.minimum(0,np.linalg.norm(A-jaw[...,None,:],axis=-1)-.13)*90).reshape(x.shape[:-2]+(-1,)+(1,)))
     # collarbones: close to rest, can wrap forward or up
     for k,c in ((0,'cl'),(1,'cr')):
-        v=o[c]; dd=v-rest[k];r.append(dd*np.where((ti>114)&(ti<142),7.,5.)[:,None]);r.append(lim(np.linalg.norm(dd,axis=-1),0,.42)[...,None]*30)
-    r.append(x[...,13:17]*1.2);r.append((x[...,19:20,:]-x[...,18:19,:])*np.r_[np.ones(3)*9,20,np.ones(13)*9,0])      # a finish that is held
+        v=o[c]; dd=v-rest[k];r.append(dd*W(1,1,.6)*np.where((ti>114)&(ti<142),5.,4.)[:,None])      # coming forward round the ribs is easier than up or in
+        r.append(lim(np.linalg.norm(dd,axis=-1),0,.5)[...,None]*90)
+    r.append(x[...,13:17]*1.2);r.append((x[...,19:20,:]-x[...,18:19,:])*np.r_[np.ones(3)*20,20,np.ones(13)*20,0])      # a finish that is held
     # an elbow whose direction runs along its own arm could swing round to either side
     for a,b,q_ in (('sl','wl',o['pl']),('sr','wr',o['pr'])): r.append(lim((N(o[b]-o[a])*N(q_)).sum(-1),-.8,.8)[...,None]*40)
     # trail elbow points down at the top and stays in front of the ribs on the way down
@@ -112,9 +120,11 @@ def res(x,full=False):
     # lead shoulder. Without this the moments in keys.py can all be met by a club that is thrown out toward the ball between them.
     near=np.interp(ti,[98,104,109,131,137,142],[0,.6,1,1,.6,0])[:,None];up=W(0,np.cos(PLANE),np.sin(PLANE))
     r.append((o['shaft']*up).sum(-1)[...,None]*near*14);r.append(((o['head']-o['head'][...,KI[12]:KI[12]+1,:])*up).sum(-1)[...,None]*near*9)
+    # the hands go round to the finish, never up over the head and down again
+    top_=(o['wl'][...,1]+o['wr'][...,1])/2;r.append((lim(top_-top_[...,-1:],-9,0)*(ti>136))[...,None]*60)
     # speed
     hd=np.einsum('ij,...jk->...ik',DM,o['head']);v=np.linalg.norm(hd,axis=-1)*100;o['v']=v
-    vt=np.interp(ti,speed_t,speed_v);r.append(((v-vt)*np.where(ti<89,1.1,np.where((ti>100)&(ti<128),1.6,np.where(ti<126,.8,.9))))[...,None])
+    vt=np.interp(ti,speed_t,speed_v);r.append(((v-vt)*np.where(ti<89,1.1,np.where((ti>100)&(ti<128),1.6+.9*((ti>115)&(ti<126)),np.where(ti<126,.8,.9))))[...,None])
     r.append((hd[...,KI[12],1:2]*100/(35 if IRON else 41)-ATTACK)[...,None,:]*160);r.append((hd[...,KI[12],2:3]*100/(35 if IRON else 41)-.01)[...,None,:]*100)      # climb and path of the head through the ball
     r.append((o['head'][...,KI[0],1:2]-.018)[...,None,:]*120)
     # impact: hands a little ahead, ball height
@@ -123,7 +133,7 @@ def res(x,full=False):
     r.append((o['butt'][...,KI[0],0:1]-HANDS)[...,None,:]*60);r.append((o['head'][...,KI[0],0:1]-BALL)[...,None,:]*150);r.append((o['head'][...,KI[12],0:1]-BALL)[...,None,:]*200)
     r.append((lim(o['head'][...,1]+(.012*((ti>121)&(ti<130)) if IRON else 0),.0+o['head'][...,KI[0],1][...,None],99))[...,None]*70)
     # finish: hands up by the lead ear, club across the back of the neck
-    nk=trunkpt(hip,pel,che,B['neck01']);hc=qr(qi(che),(o['wl']+o['wr'])/2-nk);fin=ti>195;r.append((hc-W(.17,.20,.10))*45*fin[:,None])
+    nk=trunkpt(hip,pel,che,B['neck01']);hc=qr(qi(che),(o['wl']+o['wr'])/2-nk);fin=ti>195;r.append((hc-W(.18,.17,.15))*30*fin[:,None])
     # hands clear of the head
     hd0=trunkpt(hip,pel,che,B['head']+W(0,.09,.03));r.append(lim(np.linalg.norm((o['wl']+o['wr'])/2-hd0,axis=-1),.22,9)[...,None]*60)
     # club clear of the head and shoulders

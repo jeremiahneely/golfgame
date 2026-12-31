@@ -19,6 +19,9 @@ const MIRROR = new Matrix4().makeScale(-1, 1, 1);
 const CHOKED_REACH = 0.93, CHOKED_LIE = 66;
 export interface Ground { height(x: number, z: number): number }
 
+/** How much further out a wider golfer's arms hang when walking, in radians. */
+const girth = (wear?: Wear | Look) => (wear && 'name' in wear ? 0.09 * wear.belly + 0.075 * Math.max(0, wear.broad ?? 0) : 0);
+
 /** The player's character. Callers say what it is doing each frame; it blends from whatever it did before. */
 export class Golfer {
   /** Holds the body and the club. Its own space is the golfer's: +z ahead, +x to the left. */
@@ -56,14 +59,14 @@ export class Golfer {
   /** Turns the player's own golfer into somebody. False when it already is them. */
   become(look: Look): boolean {
     if (this.who === look) return false;
-    this.who = look; this.body.dress(look); this.left = !!look.left; this.tall = look.tall; this.group.scale.set(this.left ? -look.tall : look.tall, look.tall, look.tall); this.flipped = this.left; this.cut();
+    this.who = look; this.body.dress(look); this.rig.girth = girth(look); this.shorts.clear(); this.left = !!look.left; this.tall = look.tall; this.group.scale.set(this.left ? -look.tall : look.tall, look.tall, look.tall); this.flipped = this.left; this.cut();
     return true;
   }
 
   /** `like` is another golfer to share the body's shapes with, and `wear` what this one has on, or who it is. */
   constructor(assets: GolferAssets, private readonly ground: Ground, like?: Golfer, wear?: Wear | Look) {
     this.left = !!(wear && 'name' in wear && wear.left);
-    this.body = new Body(assets, like?.body, wear); this.rig = new Rig(this.body); this.strokes = new Strokes(this.rig); this.finesse = new Finesse(this.rig); this.gait = new Gait(this.rig);
+    this.body = new Body(assets, like?.body, wear); this.rig = new Rig(this.body); this.strokes = new Strokes(this.rig); this.finesse = new Finesse(this.rig); this.gait = new Gait(this.rig); this.rig.girth = girth(wear);
     this.body.meshes.forEach((m) => { m.castShadow = !['eyes', 'brows', 'lashes'].includes(m.name); m.receiveShadow = true; });
     this.group.add(this.body.group, this.footing);
   }

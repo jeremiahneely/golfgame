@@ -50,3 +50,18 @@ def wrists(turn,fore,i):  # flex(+ toward the back of the hand..), deviation, de
     al,pa,fo=(qr(turn,v) for v in hand[i]);f=N(fore);D=180/np.pi
     return np.arcsin(np.clip((f*pa).sum(-1),-1,1))*D,np.arctan2((f*fo).sum(-1),(f*al).sum(-1))*D
 def grip(i,club): return qr(qm(club,UP),gw[i]),qm(qm(club,UP),gt[i])
+# The shirt, measured on the standing golfer: height, half its width, how far it comes forward and how far back.
+SHIRT=np.array([[1.06,.170,.149,.101],[1.14,.170,.161,.089],[1.22,.185,.158,.086],[1.30,.205,.158,.089],[1.38,.186,.160,.092],[1.46,.160,.140,.093],[1.54,.090,.106,.078]])
+def outside(hip,pel,chest,p):
+    '''How far points p (...,k,3) are from the surface of the shirt; negative is inside.'''
+    far=[]
+    # the ribs turn with the chest; the waist is part of the way back to the hips
+    for bone,k,lo,hi in (('spine01',1.,1.24,1.54),('spine03',2/3,1.06,1.26)):
+        at=trunkpt(hip,pel,chest,B['spine01'])
+        if bone=='spine03': at=at-qr(between(pel,chest,2/3),B['spine01']-B['spine03'])
+        q=between(pel,chest,k) if k<1 else chest
+        v=qr(qi(q)[...,None,:],p-at[...,None,:])+B[bone];y=np.clip(v[...,1],lo,hi)
+        a,f,b=(np.interp(y,SHIRT[:,0],SHIRT[:,i]) for i in (1,2,3));r=np.hypot(v[...,0],v[...,2])+1e-6
+        rho=((np.abs(v[...,0])/a)**2.4+(np.abs(v[...,2])/np.where(v[...,2]>0,f,b))**2.4+1e-9)**(1/2.4)
+        far.append(np.hypot(r*(1-1/rho)*(rho>1),v[...,1]-y)+np.minimum(0,r*(1-1/np.maximum(rho,.2))))
+    return np.minimum(*far)

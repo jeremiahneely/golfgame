@@ -94,8 +94,12 @@ interface Grip {
   reach: number[];
 }
 
+/** How far the shoulders of a wider golfer sit forward, for each radian their arms hang further out. */
+const GIRTH = 3;
 /** Turns a `Pose` into bone rotations: spine shared out along its length, arms and legs solved to reach their ends. */
 export class Rig {
+  /** How much further out the arms of a wider golfer go, in radians. */
+  girth = 0;
   readonly armLength: number;
   readonly legLength: number;
   /** Height of the ankle above the sole. */
@@ -205,6 +209,11 @@ export class Rig {
     for (let n = 0; n < 3; n++) at.copy(this.shoulder(p, i, at)).add(arm);
     return at;
   }
+  /** Brings a shoulder forward round the ribs, by a share of the collarbone's length, so that an arm hanging in front of the chest lies on the shirt and not in it. */
+  forward(p: Pose, i: number, by: number): Vector3 {
+    const r = this.body.rest, L = `.${SIDES[i]}`;
+    return p.hands[i].collar.copy(r['upperarm01' + L].head).sub(r['clavicle' + L].head).normalize().add(new Vector3(0, 0, by)).normalize();
+  }
   /** The direction from the root of a collarbone to a point, seen from the chest. */
   toward(p: Pose, i: number, at: Vector3): Vector3 {
     return at.clone().sub(this.trunkPoint(p, this.body.rest[`clavicle.${SIDES[i]}`].head)).applyQuaternion(p.chest.clone().invert()).normalize();
@@ -214,7 +223,7 @@ export class Rig {
     const r = this.body.rest, root = r[`clavicle.${SIDES[i]}`].head, collar = p.hands[i].collar, set = Math.min(1, collar.length());
     const reach = this.toward(p, i, at), free = new Vector3(i ? -0.35 : 0.35, -0.9, 0.25).normalize();
     const turn = new Quaternion().slerp(new Quaternion().setFromUnitVectors(free, reach), 0.2);
-    if (set > 0) turn.slerp(new Quaternion().setFromUnitVectors(r[`upperarm01.${SIDES[i]}`].head.clone().sub(root).normalize(), collar.clone().normalize()), set);
+    if (set > 0) turn.slerp(new Quaternion().setFromUnitVectors(r[`upperarm01.${SIDES[i]}`].head.clone().sub(root).normalize(), collar.clone().normalize().add(new Vector3(0, 0, GIRTH * this.girth)).normalize()), set);
     return p.chest.clone().multiply(turn);
   }
   trunkPoint(p: Pose, rest: Vector3): Vector3 {
@@ -280,7 +289,7 @@ export class Rig {
         const limitReach = this.armLength * 0.9995 * Math.cos(relief);
         // Rock the shoulders together on putts. A low lead shoulder otherwise
         // folds the arm back toward the torso, forcing the wrist into a sharp kink.
-        const puttingReach = Math.min(limitReach, Math.max(distance, this.armLength * 0.997));
+        const puttingReach = Math.min(limitReach, Math.max(distance, this.armLength * 0.975));
         const reach = Math.min(limitReach, distance) * (1 - h.putt) + h.putt * puttingReach;
         if (Math.abs(distance - reach) > 1e-6) {
           const d = target.length(), r = bone.length();

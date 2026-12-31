@@ -132,7 +132,7 @@ it('brings the hands and the club down on one tilted path, as seen from behind t
     }
     let off = Infinity, tilt = 0;
     for (let k = 40; k <= 90; k++) { const a = k * Math.PI / 180, up = new Vector3(0, Math.cos(a), Math.sin(a)), far = Math.max(...heads.map((h) => Math.abs(h.dot(up)))); if (far < off) { off = far; tilt = k; } }
-    expect(off, `${club} ${length} strays from its path`).toBeLessThan(0.2); expect(out, `${club} ${length} hands`).toBeLessThan(0.14);
+    expect(off, `${club} ${length} strays from its path`).toBeLessThan(0.2); expect(out, `${club} ${length} hands`).toBeLessThan(0.16);
     expect(tilt).toBeGreaterThan(45); expect(tilt).toBeLessThan(75);
   }
 });

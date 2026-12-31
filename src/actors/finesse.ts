@@ -62,6 +62,8 @@ export interface ShortSetup {
 /** How far the golfer lines up left of the target for an open face, in degrees. */
 export const alignment = (face: number): number => Math.max(-6, face * 0.4);
 
+/** How far forward each shoulder sits in a short shot, lead and trail. */
+const AROUND = [0.32, 0.2];
 export class Finesse {
   constructor(private readonly rig: Rig) {}
 
@@ -88,16 +90,16 @@ export class Finesse {
     pose.pelvis.copy(trunk(bend * 0.55, (k.open * 0.7 + hips) * RAD, side * 0.35)); pose.chest.copy(trunk(bend, (k.open * 0.35 + chest) * RAD, side));
     // The eyes stay on the ball until it has gone, then follow it.
     pose.head.copy(trunk(bend + 0.24 - 0.5 * gone, (4 + 58 * gone) * RAD, -0.03 - 0.12 * gone));
-    pose.hip.set(k.lead + onward, this.rig.body.rest.root.head.y - k.crouch * (1 - 0.8 * rise) - 0.01 - bend * 0.032, -0.016 - bend * 0.14);
+    pose.hip.set(k.lead + onward, this.rig.body.rest.root.head.y - k.crouch * (1 - 0.8 * rise) - 0.01 - bend * 0.032, -0.016 - bend * 0.14 - 0.4 * this.rig.girth);
     plantFeet(this.rig, pose, k.stance, k.heel * smooth(hips / 45), k.open * RAD);
-    for (const h of pose.hands) h.collar.set(0, 0, 0);
+    this.rig.forward(pose, 0, AROUND[0] * Math.max(0, 1 - 1.5 * gone)); this.rig.forward(pose, 1, AROUND[1]);
   }
   /** Brings the trail shoulder forward on its collarbone, as far as it takes to leave that elbow a little soft. */
   private ease(pose: Pose): void {
-    const h = pose.hands[1], set = this.rig.body.rest['upperarm01.R'].head.clone().sub(this.rig.body.rest['clavicle.R'].head).normalize(), to = this.rig.toward(pose, 1, h.at);
+    const h = pose.hands[1], set = this.rig.forward(pose, 1, AROUND[1]).clone(), to = this.rig.toward(pose, 1, h.at);
     const over = (k: number): boolean => { h.collar.copy(set).lerp(to, k).normalize(); return this.rig.shoulder(pose, 1, h.at).distanceTo(h.at) > this.rig.armLength * SOFT; };
-    h.collar.set(0, 0, 0); if (this.rig.shoulder(pose, 1, h.at).distanceTo(h.at) <= this.rig.armLength * SOFT) return;
-    let lo = 0, hi = 0.75; for (let i = 0; i < 9; i++) { const k = (lo + hi) / 2; if (over(k)) lo = k; else hi = k; } over(hi);
+    if (this.rig.shoulder(pose, 1, h.at).distanceTo(h.at) <= this.rig.armLength * SOFT) return;
+    let lo = 0, hi = 0.9; for (let i = 0; i < 9; i++) { const k = (lo + hi) / 2; if (over(k)) lo = k; else hi = k; } over(hi);
   }
   /** Puts a hand on the club, down from the end of the grip. */
   private hold(i: number, pose: Pose, club: ClubPose, s: ShortSetup): void {
@@ -148,7 +150,7 @@ export class Finesse {
     const deep = 0.016 - faceOffset(s.spec).applyQuaternion(club.turn).add(club.at).y; if (deep > 0) club.at.y += deep;
     this.hold(0, pose, club, s); this.hold(1, pose, club, s);
     this.ease(pose);
-    const out = about(new Vector3(0, 1, 0), (chest + k.open * 0.35) * RAD); pose.hands[0].elbow.set(0.45, -0.7, -0.5).applyQuaternion(out); pose.hands[1].elbow.set(-0.35, -0.75, -0.45).applyQuaternion(out);
+    const out = about(new Vector3(0, 1, 0), (chest + k.open * 0.35) * RAD); pose.hands[0].elbow.set(0.45, -0.7, -0.5).applyQuaternion(out); pose.hands[1].elbow.set(-0.24 - 2 * this.rig.girth, -0.75, -0.45).applyQuaternion(out);
   }
 }
 const impactAt = (k: Style): number => k.up + k.down;

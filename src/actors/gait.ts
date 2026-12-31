@@ -72,7 +72,7 @@ export class Gait {
     for (const i of [0, 1]) {
       const w = (i ? 1 : -1) * Math.cos(TAU * (this.phase - 0.03)), reach = mix(0.06, mix(w * mix(0.3, 0.42, ease(1, 2, v)) + 0.06, w * mix(0.62, 0.95, ease(3, 7, v)) - 0.12, run), going);
       const bend = mix(0.22, mix(0.3 + 0.16 * Math.max(0, w), 1.5 + 0.35 * w, run), going);
-      this.rig.swingArm(p, i, reach, mix(0.13, mix(0.11, 0.17, run), going), bend, mix(0.05, mix(0.1, 0.32, run), going)); p.hands[i].curl = mix(mix(0.46, 0.4, going), 0.64, run);
+      this.rig.swingArm(p, i, reach, mix(0.15, mix(0.17, 0.2, run), going) + this.rig.girth, bend, mix(0.05, mix(0.1, 0.32, run), going)); p.hands[i].curl = mix(mix(0.46, 0.4, going), 0.64, run);
     }
   }
 }
