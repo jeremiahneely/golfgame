@@ -251,9 +251,12 @@ pos = pos + (inner - pos) * k
 limb = weights[:, [i for i, n in enumerate(KEEP) if n[:-2] in ('upperarm01', 'upperarm02', 'lowerarm01', 'lowerarm02', 'wrist') or n.startswith('finger')]].sum(1) > .5
 hand = weights[:, [i for i, n in enumerate(KEEP) if n.endswith('.L') and (n.startswith('finger') or n == 'wrist.L')]].sum(1) > .5
 capped = (pos[:, 1] > joint(bones['eye.L']['head'])[1] + .62 + .32 * np.clip(pos[:, 2] / .6, 0, 1)) & (weights[:, kept['head']] > .9)      # higher in front, where a high hairline shows it
+covered = (along < .12) & (np.abs(pos[:, 0]) > 1.25) & (pos[:, 1] < SOLE + 16)      # nothing of the arm inside the shoulder of the shirt, where it could show through the armpit
+limb &= ~covered
+hidden |= covered
 chest = (pos[:, 1] > SOLE + 14.7) & (np.abs(pos[:, 0]) < .7) & (pos[:, 2] > 0)      # behind the open button
-# The arms run on up inside the sleeves, so that no gap can open there. The legs stop at the socks.
-used = (~hidden[quads].all(1) | limb[quads].all(1) | chest[quads].all(1)) & ~capped[quads].all(1) & (quads < 13380).all(1) & (pos[quads][..., 1].mean(1) > SOLE + 4)
+# The arms run on for a hand's width inside the sleeves, so that no gap can open there. The legs stop at the socks.
+used = ~covered[quads].any(1) & (~hidden[quads].all(1) | limb[quads].all(1) | chest[quads].all(1)) & ~capped[quads].all(1) & (quads < 13380).all(1) & (pos[quads][..., 1].mean(1) > SOLE + 4)
 gloved = hand[quads].all(1)
 
 # The skin picture, packed again: the source spends most of itself on a back and legs nobody sees. The face comes first.

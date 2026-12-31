@@ -51,7 +51,9 @@ export function tailor(g: BufferGeometry, part: string): void {
         }
       }
       const total = w[0] + w[1] + w[2] + w[3];
-      w.forEach((v, k) => skinWeight.setComponent(i, k, v / total));
+      // Kept in 255ths, and they must still total exactly one or the point drifts.
+      const whole = w.map(v => Math.round(v / total * 255)); whole[w.indexOf(Math.max(...w))] += 255 - whole.reduce((a, b) => a + b);
+      whole.forEach((v, k) => skinWeight.setComponent(i, k, v / 255));
       normal.setY(i, normal.getY(i) * (1 - fit * 0.7));
     }
   }
