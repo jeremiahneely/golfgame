@@ -98,7 +98,7 @@ export function setAir(c: Place & { id: string }, w: Weather): boolean {
   const { azimuth, elevation } = sunAt(c.id, w.id, w.hour), up = Math.max(2, elevation), veil = (k.veil ?? 0) * fading, low = share(34, 7, up), t = share(42, 10, up), dusk = share(11, 2, up);
   l.azimuth = azimuth; l.elevation = up; aim(c, a);
   // White from overhead, gold in the last hours, orange at the end. Eyes get used to weaker light, so a low sun is not drawn weaker until it is nearly down.
-  if (up > 42) l.color.setRGB(1, mix(0.89, 0.93, share(42, 68, up)), mix(0.71, 0.81, share(42, 68, up))); else l.color.setRGB(1, mix(mix(0.89, 0.63, t), 0.45, dusk), mix(mix(0.71, 0.29, t), 0.15, dusk));
+  if (up > 42) l.color.setRGB(1, mix(0.89, 0.93, share(42, 68, up)), mix(0.71, 0.81, share(42, 68, up))); else l.color.setRGB(1, mix(mix(0.89, 0.65, t), 0.45, dusk), mix(mix(0.71, 0.34, t), 0.15, dusk));
   const fair = 1 - veil; l.sun = mix(1, k.sun, fading) * mix(mix(1.08, 1.5, t), 0.95, dusk);
   // A strong key over a weak, cool fill is what gives land its shape. Cloud lights from everywhere, so there the fill stays.
   l.ambient = mix(1, mix(0.94, 0.96, t), fair); a.clouds = mix(1, k.clouds, fading) * (1 - 0.55 * low);

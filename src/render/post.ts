@@ -112,7 +112,7 @@ export class Post {
       vec3 staged(vec3 c) {
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722)), green = clamp((c.g - max(c.r, c.b)) * 3.0, 0.0, 1.0);
         vec3 s = mix(c, mix(vec3(l), c * vec3(1.10, 0.97, 0.90), 0.93), green * (1.0 - 0.8 * uMood.z));
-        s *= mix(mix(vec3(0.96, 1.0, 1.05), vec3(1.04, 1.0, 0.94), smoothstep(0.08, 0.62, l)), mix(vec3(0.98, 0.99, 1.05), vec3(1.09, 1.0, 0.86), smoothstep(0.08, 0.55, l)), uMood.z);
+        s *= mix(mix(vec3(0.96, 1.0, 1.05), vec3(1.04, 1.0, 0.94), smoothstep(0.08, 0.62, l)), mix(vec3(0.98, 0.99, 1.05), vec3(1.06, 1.0, 0.91), smoothstep(0.08, 0.55, l)), uMood.z);
         s = mix(s, s * s * (3.0 - 2.0 * min(s, 1.0)), 0.26 * smoothstep(0.08, 0.35, l));
         return mix(c, s, uMood.x);
       }

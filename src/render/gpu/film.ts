@@ -23,7 +23,7 @@ const film = Fn(([light, mood]: Node[]) => {
   s.mulAssign(mix(vec3(0.985, 1.0, 1.02), vec3(1.012, 1.0, 0.985), smoothstep(0.08, 0.7, l)));
   // The print: teal in the shade and warm in the light, more of both as the sun goes down, turf a little less green, and more depth between. The same as in post.ts.
   const lum = dot(s, vec3(0.2126, 0.7152, 0.0722)).toVar(), green = saturate(s.g.sub(max(s.r, s.b)).mul(3)), p = mix(s, mix(vec3(lum), s.mul(vec3(1.1, 0.97, 0.9)), 0.93), green.mul(mood.z.mul(-0.8).add(1))).toVar();
-  p.mulAssign(mix(mix(vec3(0.96, 1, 1.05), vec3(1.04, 1, 0.94), smoothstep(0.08, 0.62, lum)), mix(vec3(0.98, 0.99, 1.05), vec3(1.09, 1, 0.86), smoothstep(0.08, 0.55, lum)), mood.z));
+  p.mulAssign(mix(mix(vec3(0.96, 1, 1.05), vec3(1.04, 1, 0.94), smoothstep(0.08, 0.62, lum)), mix(vec3(0.98, 0.99, 1.05), vec3(1.06, 1, 0.91), smoothstep(0.08, 0.55, lum)), mood.z));
   p.assign(mix(p, p.mul(p).mul(float(3).sub(min(p, 1).mul(2))), smoothstep(0.08, 0.35, lum).mul(0.26)));
   return back.mul(mix(s, p, mood.x));
 });
@@ -148,8 +148,8 @@ export class Film {
         // Four looks a few pixels apart, or single leaves would comb the light into stripes.
         const near = ivec2(clamp(spot, 0.004, 0.996).mul(this.full)), bare = (x: number, y: number): Node => step(textureLoad(depth, near.add(ivec2(x, y)).max(ivec2(0))).r, 0.0000003);
         const open = bare(0, 0).add(bare(2, -1)).add(bare(-1, -2)).add(bare(1, 2)).mul(0.25), d = spot.sub(u.sunAt.xy).mul(vec2(u.aspect, 1));
-        // Past the edge of the picture nobody knows, so it counts as half open.
-        sum.addAssign(mix(float(0.5), open, inside).mul(exp(dot(d, d).mul(-3.2))));
+        // Past the edge of the picture nobody knows, so it counts as a quarter open. Any more veils the trees and takes their depth away.
+        sum.addAssign(mix(float(0.25), open, inside).mul(exp(dot(d, d).mul(-3.2))));
       });
       return vec4(vec3(sum.div(8)), 1);
     })());
@@ -304,7 +304,7 @@ export class Film {
     if (lens) this.draw(j.blur, this.soft);
     const at = SCRATCH.copy(sun).multiplyScalar(1000).add(camera.position), facing = sun.dot(camera.getWorldDirection(AHEAD)); at.project(camera); u.sunAt.value.set(at.x * 0.5 + 0.5, 0.5 - at.y * 0.5, this.nightMap ? 0 : Math.max(0, facing) * this.glare); this.lamp.world.value.copy(camera.matrixWorld);
     // The beams fade out as the sun leaves the picture. Both passes run in the first frames whatever the view, so that no shader is built in play.
-    const { mood } = this, on = scene === this.first ? mood.x * u.sunAt.value.z * fade(0.35, 0.85, facing) * (0.07 + 0.13 * mood.z + 0.08 * mood.y) : 0; u.beams.value = on;
+    const { mood } = this, on = scene === this.first ? mood.x * u.sunAt.value.z * fade(0.35, 0.85, facing) * (0.04 + 0.06 * mood.z + 0.06 * mood.y) : 0; u.beams.value = on;
     if (on > 0.001 || this.warm > 0) { this.warm--; this.draw(j.gather, this.beams[0]); this.draw(j.spread, this.beams[1]); }
     const { strength, travel, cart } = this.rush, f = this.fast; f.much.value = strength;
     if (strength) { f.travel.value.copy(travel); f.cart.value.copy(cart); }
