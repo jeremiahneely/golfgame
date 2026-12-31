@@ -32,7 +32,7 @@ function pose(s) {
 }
 async function shoot(s) {
   const { view: v, course: c, game: g } = window.golf, h = c.hole, tee = h.tees[0], x = tee.x, z = tee.z, y = c.height(x, z), yaw = s.yaw, tall = s.look.tall, cam = v.camera;
-  g.golfer.group.visible = true; g.golfer.group.scale.setScalar(tall); g.golfer.cut();
+  g.golfer.group.visible = true; g.golfer.tall = tall; g.golfer.group.scale.setScalar(tall); g.golfer.cut();
   g.golfer.gesture = (p) => { const q = p.head.clone(); q.setFromAxisAngle({ x: 0, y: 1, z: 0 }, s.turn * 0.8); p.head.premultiply(q); q.setFromAxisAngle({ x: Math.cos(s.turn), y: 0, z: -Math.sin(s.turn) }, -s.lift); p.head.premultiply(q); };
   for (let i = 0; i < 3; i++) g.golfer.move(0.016, x, z, yaw, { speed: 0, lean: 0, bank: 0 }, '7i'); g.golfer.gesture = null;
   const a = yaw + s.turn; cam.clearViewOffset(); cam.fov = s.fov; cam.position.set(x + Math.sin(a) * s.back, y + s.high * tall, z + Math.cos(a) * s.back); cam.lookAt(x, y + 1.572 * tall, z); cam.updateProjectionMatrix();

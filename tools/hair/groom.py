@@ -153,10 +153,10 @@ def nodes(name, **values):
 
 
 nodes('Interpolate Hair Curves', **{'Follow Surface Normal': False, 'Part by Mesh Islands': False, 'Interpolation Guides': 4, 'Density': 10000., 'Seed': 3})
-nodes('Clump Hair Curves', **{'Factor': .5, 'Shape': .3, 'Tip Spread': .03, 'Guide Distance': .085, 'Existing Guide Map': False, 'Seed': 1})
-nodes('Clump Hair Curves', **{'Factor': .35, 'Shape': .45, 'Tip Spread': .015, 'Guide Distance': .03, 'Existing Guide Map': False, 'Seed': 2})
-nodes('Hair Curves Noise', **{'Factor': 1., 'Distance': .007, 'Scale': 3., 'Shape': .6, 'Offset per Curve': .25, 'Seed': 4})
-nodes('Frizz Hair Curves', **{'Factor': 1., 'Distance': .0014, 'Shape': .6, 'Seed': 6})
+nodes('Clump Hair Curves', **{'Factor': .5, 'Shape': .3, 'Tip Spread': .03, 'Guide Distance': .12, 'Existing Guide Map': False, 'Seed': 1})
+nodes('Clump Hair Curves', **{'Factor': .35, 'Shape': .45, 'Tip Spread': .015, 'Guide Distance': .04, 'Existing Guide Map': False, 'Seed': 2})
+nodes('Hair Curves Noise', **{'Factor': 1., 'Distance': .0045, 'Scale': 3., 'Shape': .6, 'Offset per Curve': .25, 'Seed': 4})
+nodes('Frizz Hair Curves', **{'Factor': 1., 'Distance': .0008, 'Shape': .6, 'Seed': 6})
 bpy.context.view_layer.update()
 done = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
 p = np.empty(len(done.points) * 3, 'f4')

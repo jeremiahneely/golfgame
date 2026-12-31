@@ -40,7 +40,7 @@ def install(data, assets=HERE.parents[1] / 'public/assets'):
 def main():
     R = np.array(json.load(open(sys.argv[1])), np.float32).reshape(141, 360)
     hair = np.load(sys.argv[2])['at'].astype('f8')
-    K = int((sys.argv[3:] or [1500])[0])
+    K = int((sys.argv[3:] or [3800])[0])
     rng = np.random.default_rng(3)
 
     def reach(d):
@@ -114,8 +114,8 @@ def main():
     kind = np.where(size < np.quantile(size, .2), rng.integers(0, 4, len(size)), rng.integers(4, TUFTS, len(size)))
     place = np.concatenate([np.round(d * 30000), np.round(off * 1e6 / 2)[..., None]], -1).clip(-32768, 32767)
     look = np.concatenate([np.round(np.stack([c[1] for c in cards]) * 127), np.round(np.array([c[2] for c in cards]) * 1e6 / 50)[:, None], kind[:, None]], 1)
-    # Nearest the scalp first, so that what lies on top is drawn last.
-    o = np.argsort(off[:, POINTS // 2])
+    # In no order, so that every third of them is a fair share of the whole.
+    o = rng.permutation(len(off))
     data = dict(at=place[o].astype('<i2'), deep=np.round(deep[o] * 255).astype('u1'), card=look[o].astype('i1'), tuft=tuft, coat=coat)
     np.savez_compressed(HERE / 'swept.npz', **data)
     install(data)

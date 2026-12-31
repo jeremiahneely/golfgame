@@ -159,7 +159,7 @@ export interface Combed { hairs: BufferGeometry; coat: BufferGeometry }
 export const combed = (l: Look): boolean => !!l.cut && !!COMBED[l.cut] && l.hat === 'none';
 export function comb(l: Look, skull: Skull, under: boolean): Combed {
   const long = !under ? 1 : l.cut === 'fade' ? 0.35 : l.cut === 'messy' ? 1.15 : 0.85;
-  return { hairs: tresses(skull, MIDDLE, under ? (y, z, off) => (y > rim(z) + 0.012 ? null : flat(y, z, off)) : (_y, _z, off) => off, long), coat: coat(skull, under, long) };
+  return { hairs: tresses(skull, MIDDLE, under ? (y, z, off) => (y > rim(z) + 0.012 ? null : flat(y, z, off)) : (_y, _z, off) => off, long, (d) => (Math.asin(clamp(d.y, -1, 1)) * 180) / Math.PI - round(LINE, (Math.atan2(d.x, d.z) * 180) / Math.PI)), coat: coat(skull, under, long) };
 }
 
 /** What shows of a man's short hair below a hat: trimmed sides and a tapered nape, pressed flat from the sweatband up. */

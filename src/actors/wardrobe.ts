@@ -2,7 +2,7 @@ import { Color, CylinderGeometry, DoubleSide, LatheGeometry, Mesh, MeshStandardM
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Look } from '../people/look';
 import { band, beanie, hairColour, coatMaterial, comb, combed, hairdo, tucked, ponytail, ropes, strandMaterial, Tail, whiskers, type Skull } from './hair';
-import { tressMaterial } from './tresses';
+import { Tresses, tressMaterial } from './tresses';
 
 /**
  * Changes a figure on its standing body, before the bones move it. `b.x` is the belly from 0 to 1, `b.y` is 1 for a woman.
@@ -120,7 +120,7 @@ export const bareheaded = (l: Look): boolean => !!l.cut && (l.hat === 'none' || 
 
 /** Hats that are not the cap, glasses, hair, beards and watches. Each hangs on one bone, and `rest` is where the bones turn. */
 export function headwear(l: Look, rest: Record<string, { head: Vector3; tail: Vector3 }>, fabric: Fabrics, skin: Mesh, skull: () => Skull): Extra[] {
-  const out: Extra[] = [], put = (g: BufferGeometry, m: MeshStandardMaterial, name: string, bone = 'head') => { const { head } = rest[bone]; g.translate(-head.x, -head.y, -head.z); const mesh = name === 'tail' ? new Tail(g, m) : new Mesh(g, m); mesh.name = name; mesh.receiveShadow = true; mesh.castShadow = !['glasses', 'whiskers', 'earrings', 'hairdo'].includes(name); mesh.frustumCulled = false; out.push({ mesh, bone }); };
+  const out: Extra[] = [], put = (g: BufferGeometry, m: MeshStandardMaterial, name: string, bone = 'head') => { const { head } = rest[bone]; g.translate(-head.x, -head.y, -head.z); const mesh = name === 'tail' ? new Tail(g, m) : name === 'tresses' ? new Tresses(g, m) : new Mesh(g, m); mesh.name = name; mesh.receiveShadow = true; mesh.castShadow = !['glasses', 'whiskers', 'earrings', 'tresses'].includes(name); mesh.frustumCulled = false; out.push({ mesh, bone }); };
   const tied = (g: BufferGeometry, y: number, z: number) => { put(g, fabric.strands, 'tail'); (out[out.length - 1].mesh as Tail).knot.set(0, y, z).sub(rest.head.head); };
   const hat = hatShape(l), hair = hairColour(l); fabric.strands.color.copy(hair);
   if (hat) { if (l.tilt) { hat.translate(0, -1.8, -0.055); hat.scale(1.06, 1.05, 1.06); hat.rotateZ(l.tilt); hat.rotateX(-0.6 * Math.abs(l.tilt)); hat.translate(0.05 * l.tilt, 1.8, 0.055); } fabric.felt.color.set(l.hat === 'straw' ? l.hatColour === 0xffffff ? 0xe9e2cc : 0xdcc48c : l.hatColour); put(hat, fabric.felt, 'hat'); }

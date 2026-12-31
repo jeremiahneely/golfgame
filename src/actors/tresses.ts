@@ -1,5 +1,6 @@
-import { BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, MathUtils, MeshPhysicalMaterial, type MeshStandardMaterial, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, type Camera, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MathUtils, Mesh, MeshPhysicalMaterial, type MeshStandardMaterial, RGBAFormat, SRGBColorSpace, Vector3 } from 'three';
 import type { GolferData } from './body';
+import { port } from '../render/port';
 import type { Skull } from './hair';
 
 const { smoothstep, lerp, clamp } = MathUtils;
@@ -49,29 +50,47 @@ function tufts(): DataTexture {
   }
   const t = picture = new DataTexture(mipmaps[0].data, W, TALL, RGBAFormat); t.colorSpace = SRGBColorSpace; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.mipmaps = mipmaps; t.generateMipmaps = false; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
-/** Light runs along hair as a band across it, which is what the anisotropy is for. Both sides of a ribbon are lit alike, so it is woven twice instead of asking for both sides, which turns the light round. */
+/** Light runs along hair as a band across it, which is what the anisotropy is for. Both sides of a ribbon share the normal that points out of the hair. */
 export function tressMaterial(): MeshStandardMaterial {
-  return new MeshPhysicalMaterial({ map: groom ? tufts() : null, vertexColors: true, roughness: 0.55, specularIntensity: 0.16, anisotropy: 0.7, alphaTest: 0.3, alphaToCoverage: true });
+  const m = new MeshPhysicalMaterial({ map: groom ? tufts() : null, vertexColors: true, roughness: 0.55, specularIntensity: 0.1, anisotropy: 0.7, side: DoubleSide, alphaTest: 0.3, alphaToCoverage: true });
+  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); }; m.customProgramCacheKey = () => 'tresses';
+  return port(m, 'hair');
 }
 
+/** How many of the ribbons are drawn from afar, and how much wider those are to cover for the rest. */
+const FEW = 3, WIDER = 1.75, AFAR = 2.2;
 /**
  * The ribbons on one head. `press` gives how far a place may stand off the scalp, from its height and depth on the head, or null where
- * there is no hair at all. `long` scales how far everything stands off.
+ * there is no hair at all. `long` scales how far everything stands off, and `edge` is how far a root is from the hairline in degrees.
  */
-export function tresses(skull: Skull, middle: Vector3, press: (y: number, z: number, off: number) => number | null, long = 1): BufferGeometry {
+export function tresses(skull: Skull, middle: Vector3, press: (y: number, z: number, off: number) => number | null, long: number, edge: (d: Vector3) => number): BufferGeometry {
   const { points: P, tufts: T, at, deep, card } = groom!, total = at.length / 4 / P, pos: number[] = [], nor: number[] = [], uv: number[] = [], tint: number[] = [], index: number[] = [], p = Array.from({ length: P }, () => new Vector3()), out = Array.from({ length: P }, () => new Vector3()), b = new Vector3(), side = new Vector3(), along = new Vector3(), n = new Vector3();
-  for (let k = 0; k < total; k++) {
-    let gone = false; for (let j = 0; j < P && !gone; j++) {
-      const o = (k * P + j) * 4, d = out[j].set(at[o], at[o + 1], at[o + 2]).normalize(), reach = skull.reach(d), off = press(middle.y + d.y * reach, middle.z + d.z * reach, Math.max(0.0004, at[o + 3] * 2e-6 * long)); if (off === null) gone = true; else p[j].copy(d).multiplyScalar(reach + off).add(middle);
+  let near = 0; for (const afar of [false, true]) {
+    for (let k = afar ? 1 : 0; k < total; k += afar ? FEW : 1) {
+      let gone = false; for (let j = 0; j < P && !gone; j++) {
+        const o = (k * P + j) * 4, d = out[j].set(at[o], at[o + 1], at[o + 2]).normalize(), reach = skull.reach(d), off = press(middle.y + d.y * reach, middle.z + d.z * reach, Math.max(0.0004, at[o + 3] * 2e-6 * long)); if (off === null) gone = true; else p[j].copy(d).multiplyScalar(reach + off).add(middle);
+      }
+      const chance = (k * 0.618034) % 1, rim = smoothstep(edge(out[0]), 0, 7); if (gone || chance > 0.5 + 0.5 * rim) continue;
+      const c = k * 5, half = card[c + 3] * 5e-5 * (afar ? WIDER : 1), tile = card[c + 4], shade = lerp(1.2, 1, rim) * (0.84 + 0.32 * ((k * 0.414214) % 1)), from = pos.length / 3, flip = k & 1 ? -1 : 1; b.set(card[c], card[c + 1], card[c + 2]).normalize(); let row = 0;
+      for (let j = 0; j < P; j++) {
+        // Three places are enough from afar.
+        if (afar && j !== 0 && j !== P - 1 && j !== P >> 1) continue;
+        const t = j / (P - 1); along.subVectors(p[Math.min(P - 1, j + 1)], p[Math.max(0, j - 1)]).normalize(); side.copy(b).addScaledVector(along, -b.dot(along)).normalize();
+        // Lit as the round tuft it is and as part of the head, not as the flat ribbon that carries it.
+        n.copy(out[j]).addScaledVector(along, -0.65 * out[j].dot(along)).normalize(); const v = shade * lerp(1.75, 0.85, (deep[k * P + j] / 255) ** 0.8) * lerp(lerp(1, 0.75, rim), 1.08, smoothstep(t, 0, 0.7));
+        for (const q of [-1, 1]) { pos.push(p[j].x + side.x * half * q, p[j].y + side.y * half * q, p[j].z + side.z * half * q); const e = 0.4 * q; nor.push(n.x + side.x * e, n.y + side.y * e, n.z + side.z * e); uv.push((tile + 0.5 + 0.485 * q * flip) / T, lerp(0.004, 0.996, t)); tint.push(v, v, v, lerp(0.35, 1, smoothstep(t, 0, 0.3))); }
+        if (row++) { const e = from + row * 2 - 2; index.push(e - 2, e - 1, e, e - 1, e + 1, e); }
+      }
     }
-    if (gone) continue; const c = k * 5, half = card[c + 3] * 5e-5, tile = card[c + 4], shade = 0.84 + 0.32 * ((k * 0.618034) % 1), from = pos.length / 3, flip = k & 1 ? -1 : 1; b.set(card[c], card[c + 1], card[c + 2]).normalize();
-    for (let j = 0; j < P; j++) {
-      const t = j / (P - 1); along.subVectors(p[Math.min(P - 1, j + 1)], p[Math.max(0, j - 1)]).normalize(); side.copy(b).addScaledVector(along, -b.dot(along)).normalize();
-      // Lit as the round tuft it is and as part of the head, not as the flat ribbon that carries it.
-      n.copy(out[j]).addScaledVector(along, -0.65 * out[j].dot(along)).normalize(); const v = shade * lerp(1.9, 0.85, (deep[k * P + j] / 255) ** 0.8) * lerp(0.75, 1.08, smoothstep(t, 0, 0.7));
-      for (const q of [-1, 1]) { pos.push(p[j].x + side.x * half * q, p[j].y + side.y * half * q, p[j].z + side.z * half * q); const e = 0.45 * q; nor.push(n.x + side.x * e, n.y + side.y * e, n.z + side.z * e); uv.push((tile + 0.5 + 0.485 * q * flip) / T, lerp(0.004, 0.996, t)); tint.push(v, v, v, lerp(0.35, 1, smoothstep(t, 0, 0.3))); }
-      if (j) { const e = from + j * 2; index.push(e - 2, e - 1, e, e - 1, e + 1, e, e, e - 1, e - 2, e, e + 1, e - 1); }
-    }
+    if (!afar) near = index.length;
   }
-  const g = new BufferGeometry(); for (const [name, list, size] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', tint, 4]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(list), size)); g.setIndex(index); return g;
+  const g = new BufferGeometry(); for (const [name, list, size] of [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2], ['color', tint, 4]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(list), size)); g.setIndex(index);
+  g.setDrawRange(0, near); g.userData.near = near; return g;
+}
+/** Draws a third of the ribbons, each wider, where a head is only some tens of pixels high. */
+export class Tresses extends Mesh<BufferGeometry> {
+  onBeforeRender = (_r: unknown, _s: unknown, camera: Camera): void => {
+    const g = this.geometry, near = g.userData.near as number, e = this.matrixWorld.elements, c = camera.matrixWorld.elements, afar = Math.hypot(e[12] - c[12], e[13] - c[13], e[14] - c[14]) > AFAR * camera.projectionMatrix.elements[5];
+    if (afar) g.setDrawRange(near, Infinity); else g.setDrawRange(0, near);
+  };
 }
