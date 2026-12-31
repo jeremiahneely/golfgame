@@ -28,6 +28,12 @@ describe('picture settings on a computer', () => {
     expect(g.drawRatio(s, 1, 2560, 1400)).toBe(1);
   });
 
+  it('blends frames only for whoever asked for it', async () => {
+    const g = await on('Apple GPU', true); expect(g.resolve(g.loadGraphics(), 'medium').blend).toBe(false);
+    for (const [kept, is] of [[true, true], ['yes', false]] as const) { vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ blend: kept }) }); expect(g.loadGraphics().blend).toBe(is); }
+    expect(g.resolve({ ...g.loadGraphics(), blend: true }, 'medium').blend).toBe(true);
+  });
+
   it('leaves a strong computer and a phone as they were', async () => {
     const strong = await on('NVIDIA GeForce RTX 4070'), a = strong.resolve(strong.loadGraphics(), 'ultra');
     expect(a).toMatchObject({ pixels: Infinity, grass: 1.25, mirror: 1280 });

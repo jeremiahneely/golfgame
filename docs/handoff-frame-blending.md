@@ -9,10 +9,10 @@ What the owner was promised: blending sits behind a switch, off by default, so t
 ## State
 
 - [x] Frame blending written, builds, runs in software rendering with no errors. Still pictures: dotted shadow edges on the tee are gone, tree cross-fade is smoother.
-- [ ] Look at moving pictures: trails behind golfer, club, ball; softness of swaying grass and leaves.
-- [ ] Cheaper ground: **not started**.
-- [ ] Tests: add some (below), run `npm run build`, `npx vitest run webgpu graphics terrain`, then `npm test`.
-- [ ] README section "The WebGPU picture": a paragraph on blending and on the ground.
+- [x] Moving pictures looked at: no trails behind golfer, club or ball.
+- [x] Cheaper ground: drawn last (`Terrain.last`), thinner far mesh (`Terrain.thin`), one texture read saved where it changes nothing.
+- [ ] Tests written; run `npm test`.
+- [x] README.
 - [ ] Pull request.
 
 ## How blending works

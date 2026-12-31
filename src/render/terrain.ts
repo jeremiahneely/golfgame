@@ -66,14 +66,16 @@ export class Terrain {
   /** The far mesh of a block with its even parts drawn in larger triangles. It shares the block's corners and leaves most of them out. */
   private thin(b: Block): Mesh {
     const from = (b.mesh ?? this.join(b)).geometry, pos = from.attributes.position.array, nor = from.attributes.normal.array, out: number[] = []; let base = 0;
-    const has = (x: number, z: number) => b.tiles.some((t) => Math.abs(t.x - x) < 1 && Math.abs(t.z - z) < 1), mixed = (m: number, p: number, q: number) => {
+    const near = (x: number, z: number) => b.tiles.find((t) => Math.abs(t.x - x) < 1 && Math.abs(t.z - z) < 1), rowsOf = (t: Tile) => t.meshes[2]!.geometry.attributes.position.count / t.cols, mixed = (m: number, p: number, q: number) => {
       if (Math.abs(pos[m * 3 + 1] - (pos[p * 3 + 1] + pos[q * 3 + 1]) / 2) > THIN.off) return true;
       for (let k = 0; k < 3; k++) if (Math.abs(nor[m * 4 + k] - (nor[p * 4 + k] + nor[q * 4 + k]) / 2) > THIN.turn) return true; return false;
     };
     for (const t of b.tiles) {
-      const cols = t.cols, count = t.meshes[2]!.geometry.attributes.position.count, rows = count / cols, at = (i: number, j: number) => base + j * cols + i, cell = (i: number, j: number) => { const a = at(i, j), e = at(i, j + 1); out.push(a, e, a + 1, a + 1, e, e + 1); };
+      const cols = t.cols, rows = rowsOf(t), count = cols * rows, at = (i: number, j: number) => base + j * cols + i, cell = (i: number, j: number) => { const a = at(i, j), e = at(i, j + 1); out.push(a, e, a + 1, a + 1, e, e + 1); };
       // The curtain is only needed round the outside of the block. Where it hangs, the edge keeps all its corners.
-      const left = !has(t.x - this.size, t.z), right = !has(t.x + this.size, t.z), top = !has(t.x, t.z - this.size), bottom = !has(t.x, t.z + this.size), n = cols - 3, m = rows - 3, evenX = n - (n % 2), evenZ = m - (m % 2);
+      const before = near(t.x - this.size, t.z), above = near(t.x, t.z - this.size), left = !before, right = !near(t.x + this.size, t.z), top = !above, bottom = !near(t.x, t.z + this.size), n = cols - 3, m = rows - 3, evenX = n - (n % 2), evenZ = m - (m % 2);
+      // A row of cells left over at the end of a tile keeps its corners, and so must whatever meets it there.
+      const west = !before || before.cols % 2 === 0, north = !above || rowsOf(above) % 2 === 0;
       for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
         const hangs = (i === 0 && left) || (i === cols - 2 && right) || (j === 0 && top) || (j === rows - 2 && bottom), inner = i > 0 && i < cols - 2 && j > 0 && j < rows - 2;
         if (inner ? i > evenX || j > evenZ : hangs) cell(i, j);
@@ -81,10 +83,10 @@ export class Terrain {
       for (let j = 1; j <= evenZ; j += 2) for (let i = 1; i <= evenX; i += 2) {
         const a = at(i, j), h = at(i + 2, j), e = at(i, j + 2), f = at(i + 2, j + 2), mid = at(i + 1, j + 1), ring = [a];
         // Two cells that share an edge judge it alike, so no gap opens between them.
-        if ((i === 1 && (left || evenX < n)) || mixed(at(i, j + 1), a, e)) ring.push(at(i, j + 1)); ring.push(e);
+        if ((i === 1 && west) || mixed(at(i, j + 1), a, e)) ring.push(at(i, j + 1)); ring.push(e);
         if ((j + 2 > evenZ && (bottom || evenZ < m)) || mixed(at(i + 1, j + 2), e, f)) ring.push(at(i + 1, j + 2)); ring.push(f);
         if ((i + 2 > evenX && (right || evenX < n)) || mixed(at(i + 2, j + 1), h, f)) ring.push(at(i + 2, j + 1)); ring.push(h);
-        if ((j === 1 && (top || evenZ < m)) || mixed(at(i + 1, j), a, h)) ring.push(at(i + 1, j));
+        if ((j === 1 && north) || mixed(at(i + 1, j), a, h)) ring.push(at(i + 1, j));
         if (ring.length === 4 && !mixed(mid, h, e)) out.push(a, e, h, h, e, f); else for (let k = 0; k < ring.length; k++) out.push(ring[k], ring[(k + 1) % ring.length], mid);
       }
       base += count;

@@ -16,6 +16,20 @@ describe('the ground in tiles', () => {
     }
   });
   it('takes far fewer draws than there are tiles', () => { look(c.pin.x, c.pin.z); const tiles = Math.ceil(((h.nx - 1) * h.cell) / 60) * Math.ceil(((h.nz - 1) * h.cell) / 60); expect(drawn().length).toBeLessThan(tiles / 2); });
+  it('leaves out corners far away only where the ground is even, and leaves no gap', () => {
+    const u = new Terrain(c, new MeshStandardMaterial(), 1); u.last = true; camera.position.set(h.minX + 5, 60, h.minZ + 5); camera.updateMatrixWorld(); u.update(camera, true);
+    const blocks = (u as unknown as { blocks: { mesh: Mesh | null; thin: Mesh | null }[] }).blocks.filter((b) => b.thin?.visible); expect(blocks.length).toBeGreaterThan(3); let full = 0, thin = 0;
+    for (const b of blocks) {
+      expect(b.mesh!.visible).toBe(false); const p = b.thin!.geometry.attributes.position.array;
+      // The ground as seen from above, without the upright curtain, and the edges that only one triangle has.
+      const seen = (m: Mesh) => { const i = m.geometry.index!.array, edges = new Map<string, number>(); let area = 0, least = 0; const at = (n: number) => `${p[n * 3].toFixed(2)},${p[n * 3 + 2].toFixed(2)}`;
+        for (let k = 0; k < i.length; k += 3) { const [q, r, s] = [i[k], i[k + 1], i[k + 2]], size = ((p[s * 3] - p[q * 3]) * (p[r * 3 + 2] - p[q * 3 + 2]) - (p[r * 3] - p[q * 3]) * (p[s * 3 + 2] - p[q * 3 + 2])) / 2; least = Math.min(least, size); if (Math.abs(size) < 1e-3) continue; area += size;
+          for (const [e, f] of [[q, r], [r, s], [s, q]]) { const back = `${at(f)} ${at(e)}`; if (edges.get(back)) edges.set(back, edges.get(back)! - 1); else edges.set(`${at(e)} ${at(f)}`, (edges.get(`${at(e)} ${at(f)}`) ?? 0) + 1); } }
+        let rim = 0; for (const n of edges.values()) rim += n; return { area, rim, least }; };
+      const a = seen(b.mesh!), z = seen(b.thin!); expect(z.area).toBeCloseTo(a.area, 0); expect(z.least).toBeGreaterThan(-1e-3); expect(z.rim).toBe(a.rim); full += b.mesh!.geometry.index!.count; thin += b.thin!.geometry.index!.count;
+    }
+    expect(thin / full).toBeLessThan(0.8);
+  });
   it('draws close ground finely again after it has been far away', () => {
     look(h.minX + 5, h.minZ + 5); look(c.pin.x, c.pin.z); const near = drawn().filter((m) => { m.geometry.computeBoundingBox(); return m.geometry.boundingBox!.containsPoint(camera.position.clone().setY(m.geometry.boundingBox!.min.y)); });
     expect(near.length).toBe(1); const { w } = flat(near[0]); expect(w).toBeLessThan(90); expect(near[0].geometry.attributes.position.count).toBeGreaterThan(1500);
