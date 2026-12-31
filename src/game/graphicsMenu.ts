@@ -43,7 +43,6 @@ export function graphicsMenu(display: Display): HTMLElement {
       ...(g.preset === 'custom' ? PARTS.map((p) => segment(PART_NAMES[p], quality, now[p], (v) => { g.parts[p] = v; change(false); })) : []),
       segment<Sharp>('Sharpness', [['auto', 'Auto'], ['soft', 'Soft'], ['normal', 'Normal'], ['sharp', 'Sharpest']], g.sharp, (v) => { g.sharp = v; change(false); }),
       segment<Backend>('Renderer', [['webgpu', 'WebGPU'], ['webgl', 'WebGL']], g.renderer, (v) => { g.renderer = v; if (v === 'webgpu') tryAgain(); change(true); }), el('p', drawnBy(display)),
-      ...(g.renderer === 'webgpu' ? [segment('Frame blending', [['off', 'Off'], ['on', 'On']], g.blend ? 'on' : 'off', (v) => { g.blend = v === 'on'; change(false); }), el('p', 'Evens out grain in shadows and leaves over several frames.')] : []),
       segment('Battery saver', [['off', 'Off'], ['on', 'On']], g.saver ? 'on' : 'off', (v) => { g.saver = v === 'on'; change(true); }),
       ...(g.saver ? [el('p', 'Holds the game to 30 frames a second.')] : []),
       segment('Show frame rate', [['off', 'Off'], ['on', 'On']], g.meter ? 'on' : 'off', (v) => { g.meter = v === 'on'; change(false); }), rate);

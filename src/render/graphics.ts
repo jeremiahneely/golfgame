@@ -13,8 +13,6 @@ export interface Graphics {
   meter: boolean;
   /** Draws 30 frames a second at most. */
   saver: boolean;
-  /** Evens out shadows and leaves over several frames. Only WebGPU does it. */
-  blend: boolean;
   /** Which renderer draws the course from the next one loaded. WebGPU falls back to WebGL where it cannot run. */
   renderer: Backend;
 }
@@ -35,8 +33,6 @@ export interface Settings {
   occlusion: number; lens: boolean;
   /** Holds the picture's colours in half the memory. */
   compact: boolean;
-  /** Lays each picture over the ones before it. */
-  blend: boolean;
 }
 
 const SHADOWS: Record<Quality, Pick<Settings, 'shadow' | 'actor'>> = {
@@ -98,7 +94,7 @@ export function resolve(g: Graphics, auto: Quality): Settings {
   const laptop = !phone && !STRONG.test(chipName());
   // Asking for the sharpest picture lifts the limit.
   const pixels = laptop && g.sharp !== 'sharp' ? LAPTOP[p.effects] : Infinity;
-  const s: Settings = { canvas: Math.max(phone && low ? 1.5 : 2, ratio), pixelRatio: ratio, pixels, ...SHADOWS[p.shadows], ...GRASS[p.grass], ...TREES[p.trees], ...WATER[p.water], ...EFFECTS[p.effects], compact: phone, blend: g.blend };
+  const s: Settings = { canvas: Math.max(phone && low ? 1.5 : 2, ratio), pixelRatio: ratio, pixels, ...SHADOWS[p.shadows], ...GRASS[p.grass], ...TREES[p.trees], ...WATER[p.water], ...EFFECTS[p.effects], compact: phone };
   // A phone browser closes a page that holds about a gigabyte, so the biggest pictures are smaller there, and its small screen hides it.
   if (phone) return { ...s, ...PHONE[p.shadows], card: Math.min(s.card, p.trees === 'low' ? 256 : 352), mirror: s.mirror * 0.66 | 0, grass: s.grass * 0.75 };
   // A laptop draws the same grass and reflections as a phone at its level. Its shadows are drawn once and kept, so they stay.
@@ -113,13 +109,13 @@ export function drawRatio(q: Pick<Settings, 'pixelRatio' | 'pixels'>, device: nu
 /** Marks what was saved since WebGPU became the default. */
 const KEY = 'veeter-graphics', SINCE = 2;
 export function loadGraphics(): Graphics {
-  const g: Graphics = { preset: 'auto', parts: every('high'), sharp: 'auto', meter: false, saver: false, blend: false, renderer: 'webgpu' };
+  const g: Graphics = { preset: 'auto', parts: every('high'), sharp: 'auto', meter: false, saver: false, renderer: 'webgpu' };
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Graphics> & { since?: number };
     if (s.preset && ['auto', 'custom', ...QUALITIES].includes(s.preset)) g.preset = s.preset;
     if (s.sharp && ['auto', 'soft', 'normal', 'sharp'].includes(s.sharp)) g.sharp = s.sharp;
     for (const p of PARTS) if (s.parts && QUALITIES.includes(s.parts[p])) g.parts[p] = s.parts[p];
-    g.meter = s.meter === true; g.saver = s.saver === true; g.blend = s.blend === true;
+    g.meter = s.meter === true; g.saver = s.saver === true;
     // Saves from before WebGPU was the default hold `webgl` whether or not anybody chose it.
     if (s.renderer === 'webgl' && s.since === SINCE) g.renderer = 'webgl';
   } catch { /* private windows, or an older save */ }
