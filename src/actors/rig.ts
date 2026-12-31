@@ -96,6 +96,8 @@ interface Grip {
 
 /** How far the shoulders of a wider golfer sit forward, for each radian their arms hang further out. */
 const GIRTH = 3;
+/** How far the trail forearm turns its palm up before the elbow has to follow, in radians. */
+const PALM_UP = 0.6;
 /** Turns a `Pose` into bone rotations: spine shared out along its length, arms and legs solved to reach their ends. */
 export class Rig {
   /** How much further out the arms of a wider golfer go, in radians. */
@@ -232,24 +234,6 @@ export class Rig {
     return at.add(rest.clone().sub(r.spine01.head).applyQuaternion(p.chest));
   }
 
-  /**
-   * Swings a bent elbow round to where the wrist is comfortable. A wrist bends back and forward freely but hardly
-   * sideways, so of all the places the elbow could be, those that would fold the hand sideways count for little.
-   * The elbow direction already in the pose breaks ties, and decides when the arm is nearly straight.
-   */
-  settleElbow(p: Pose, i: number): void {
-    const h = p.hands[i], g = this.grips[i], r = this.body.rest, L = `.${SIDES[i]}`, from = this.shoulder(p, i, h.at), line = h.at.clone().sub(from);
-    const l1 = r['lowerarm01' + L].head.distanceTo(r['upperarm01' + L].head), l2 = r['wrist' + L].head.distanceTo(r['lowerarm01' + L].head), d = Math.min(line.length(), (l1 + l2) * 0.9995); line.normalize();
-    const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x)), prefer = h.elbow.clone().addScaledVector(line, -h.elbow.dot(line)).normalize(), across = new Vector3().crossVectors(line, prefer);
-    const along = g.along.clone().applyQuaternion(h.turn), palm = g.palm.clone().applyQuaternion(h.turn), fold = g.fold.clone().applyQuaternion(h.turn), sum = new Vector3(), easy = i ? 0.35 + Math.min(0.6, (1 - d / (l1 + l2)) * 2) : 0.2;
-    for (let k = 0; k < 36; k++) {
-      const a = (k / 36) * Math.PI * 2, out = prefer.clone().multiplyScalar(Math.cos(a)).addScaledVector(across, Math.sin(a)), fore = line.clone().multiplyScalar(d - x).addScaledVector(out, -y).normalize();
-      const back = Math.asin(fore.dot(palm)), aside = Math.atan2(fore.dot(fold), fore.dot(along));
-      sum.addScaledVector(out, Math.exp(-(((back - easy) / 0.9) ** 2) - ((aside - (i ? 0.3 : -0.15)) / 0.8) ** 2 + 4 * Math.cos(a)));
-    }
-    h.elbow.copy(sum.normalize());
-  }
-
   /** Places a hand by the angles of its arm, for arms that swing freely. `forward` and `out` move the upper arm, `bend` the elbow. */
   swingArm(p: Pose, i: number, forward: number, out: number, bend: number, twist = 0): void {
     p.hands[i].collar.set(0, 0, 0);
@@ -365,6 +349,12 @@ export class Rig {
       const angle = hand.joined * Math.atan2(-14 * tilt * dTilt - 20 * bend * dBend,
         4 + 14 * dTilt * dTilt + 20 * dBend * dBend);
       out.multiplyScalar(Math.cos(angle)).addScaledVector(across, Math.sin(angle));
+      if (right) {
+        // The elbow is a hinge, and the forearm turns the palm up from there only so far. Past that the elbow has to come round, down toward the hip.
+        const upper = line.clone().multiplyScalar(x).addScaledVector(out, y), lower = line.clone().multiplyScalar(d).sub(upper).normalize(), palmed = grip.palm.clone().applyQuaternion(hand.turn), flat = upper.normalize().cross(lower).negate().normalize();
+        const turned = Math.atan2(new Vector3().crossVectors(flat, palmed).dot(lower), flat.dot(palmed)), over = hand.joined * 0.85 * 0.12 * Math.log1p(Math.exp((turned - PALM_UP) / 0.12)) * (turned > 2.4 ? 0 : 1);
+        out.applyQuaternion(about(line, over));
+      }
     }
     const joint = line.clone().multiplyScalar(x).addScaledVector(out, y), end = line.clone().multiplyScalar(d), hinge = new Vector3().crossVectors(out, line).normalize();
     const hinge0 = leg ? new Vector3().crossVectors(Z, u0).normalize() : new Vector3().crossVectors(u0, v0).normalize();

@@ -3,7 +3,7 @@ import type { Look } from '../people/look';
 import type { GolferAssets } from './body';
 
 /**
- * Gives a golfer a figure and a face of their own by moving the points of the standing body. The figure is the same as `BUILD`
+ * Gives a golfer a figure of their own by moving the points of the standing body. The figure is the same as `BUILD`
  * in wardrobe.ts draws for people seen in passing; done here instead, the shadows and the hair know about it too.
  */
 const step = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, hill = (x: number, at: number, wide: number): number => Math.exp(-(((x - at) / wide) ** 2));
@@ -23,18 +23,6 @@ function figure(p: Vector3, l: Look): void {
   // A thicker neck, and the collar that goes round it.
   { const neck = (k * 0.11 + b * 0.03) * step(1.5, 1.545, p.y) * (1 - step(1.575, 1.615, p.y)) * (1 - step(0.075, 0.14, s)); p.x *= 1 + neck; p.z = 0.01 + (p.z - 0.01) * (1 + neck); }
 }
-function face(p: Vector3, l: Look): void {
-  const w = l.woman ? 1 : 0, { jaw = 0, chin = 0, cheeks = 0, nose = 0, bridge = 0, lips = 0 } = l.face ?? {}, fx = p.x * 1000, y = p.y * 1000, z = p.z * 1000, a = Math.abs(fx), on = step(60, 95, z), low = step(1702, 1648, y) * step(1604, 1622, y);
-  if (y > 1600 && y < 1780 && z > 20) {
-    p.x *= 1 - w * on * low * 0.2 + 0.09 * jaw * step(30, 80, z) * low; p.y += w * on * 0.009 * step(1660, 1630, y) * step(1600, 1622, y) * step(55, 20, a) - 0.007 * chin * on * step(1662, 1628, y) * step(1600, 1618, y) * step(60, 20, a);
-    p.z += 0.004 * chin * hill(y, 1634, 16) * hill(a, 0, 22) * on;
-    const full = hill(a, 47, 20) * hill(y, 1684, 24) * step(50, 90, z) * (cheeks + 0.7 * Math.max(0, l.belly - 0.2) + 0.25 * w); p.x += Math.sign(p.x) * 0.0055 * full; p.z += 0.0035 * full;
-    const tip = hill(y, 1702, 15) * hill(a, 0, 17) * step(135, 160, z); p.z += on * tip * (-0.007 * w + 0.0035 * bridge); p.x *= 1 + on * tip * (0.24 * nose - 0.24 * w);
-    const ridge = hill(y, 1724, 13) * hill(a, 0, 9) * step(135, 155, z); p.z += on * ridge * 0.004 * bridge;
-    const mouth = hill(y, 1669, 8) * hill(a, 0, 20) * step(120, 145, z); p.z += mouth * (0.0022 * w + 0.0032 * lips); p.y += (y > 1669 ? 1 : -1) * mouth * 0.0012 * Math.max(0, lips);
-  }
-  if (y > 1500 && y < 1660) p.x *= 1 - w * 0.1 * step(1520, 1560, y) * step(1650, 1615, y);
-}
 /** Under a hat that sits close, the top of the head draws in, so that it cannot come through. */
 function under(p: Vector3): void { const rim = 1.752 - 0.025 * step(0.077, -0.023, p.z), k = 0.2 * step(rim, rim + 0.027, p.y); p.x *= 1 - k; p.z += (0.05 - p.z) * k; }
 
@@ -44,13 +32,19 @@ export function modelled(g: BufferGeometry, name: string, { data, bin }: Pick<Go
   const f = data.faces[who]; if (!f || (name !== 'skin' && name !== 'brows' && name !== 'lashes' && name !== 'eyes')) return g;
   let all = MODELS.get(g); if (!all) MODELS.set(g, all = new Map()); const known = all.get(who); if (known) return known;
   const from = g.attributes.position, pos = Float32Array.from(from.array), out = new (g.constructor as new () => BufferGeometry)();
-  for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a); out.setAttribute('position', new BufferAttribute(pos, 3)); out.setIndex(g.index); out.morphAttributes = g.morphAttributes; out.morphTargetsRelative = g.morphTargetsRelative; out.userData.shared = true;
+  for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a); out.setAttribute('position', new BufferAttribute(pos, 3)); out.setIndex(g.index); out.morphAttributes = g.morphAttributes; out.morphTargetsRelative = g.morphTargetsRelative; out.userData.shared = true; out.userData.like = from;
   if (name === 'eyes') { const [k, x, y, z, X, Y, Z] = f.eyes; for (let i = 0; i < pos.length; i += 3) { const s = Math.sign(pos[i]); pos[i] = (pos[i] - s * x) * k + s * X; pos[i + 1] = (pos[i + 1] - y) * k + Y; pos[i + 2] = (pos[i + 2] - z) * k + Z; } }
   else {
-    const by = new Int16Array(bin, f[name][0], f[name][1]); let j = 0; for (let i = 0; i < from.count; i++) if (Math.round(from.getY(i) * 16000) > 24000) for (let c = 0; c < 3; c++) pos[i * 3 + c] += by[j++] / 16000;
+    const [at, size, unit] = f[name], by = new Int8Array(bin, at, size), of = paired(from); for (let i = 0; i < from.count; i++) if (of[i] >= 0) for (let c = 0; c < 3; c++) pos[i * 3 + c] += by[of[i] * 3 + c] * unit * (c === 0 && from.getX(i) < 0 ? -1 : 1);
     if (name === 'skin') out.setAttribute('normal', new BufferAttribute(facing(pos, from, g.attributes.normal, g.index!.array), 3));
   }
   all.set(who, out); return out;
+}
+/** Which step of a face of its own moves each point, or -1 below the neck. Points on the left and right share one, and so do those where the picture on the skin is cut. */
+function paired(at: Pick<BufferAttribute, 'count' | 'getX' | 'getY' | 'getZ'>): Int16Array {
+  const out = new Int16Array(at.count).fill(-1), seen = new Map<string, number>(), whole = (v: number) => Math.round(v * 16000);
+  for (let i = 0; i < at.count; i++) { const y = whole(at.getY(i)); if (y <= 24000) continue; const k = `${Math.abs(whole(at.getX(i)))},${y},${whole(at.getZ(i))}`, n = seen.get(k) ?? seen.size; seen.set(k, n); out[i] = n; }
+  return out;
 }
 /** Which way a changed skin faces, with no seam where the picture on it is cut. Points that did not move keep what they had. */
 function facing(pos: Float32Array, was: { count: number; array: ArrayLike<number> }, old: { getX(i: number): number; getY(i: number): number; getZ(i: number): number }, index: ArrayLike<number>): Float32Array {
@@ -63,7 +57,7 @@ function facing(pos: Float32Array, was: { count: number; array: ArrayLike<number
 /** The same mesh on this golfer. Only places and directions are its own; everything else is shared with the rest. */
 export function fitted(g: BufferGeometry, name: string, l: Look): BufferGeometry {
   const head = name === 'skin' || name === 'lashes' || name === 'brows'; if (!['shirt', 'trousers', 'collar', 'skin'].includes(name)) return g;
-  const move = (p: Vector3) => { if (name !== 'skin' || p.y < 1.62) figure(p, l); if (head) { face(p, l); if (l.hat !== 'none' && l.hat !== 'visor') under(p); } };
+  const move = (p: Vector3) => { if (name !== 'skin' || p.y < 1.62) figure(p, l); if (head && l.hat !== 'none' && l.hat !== 'visor') under(p); };
   const at = g.attributes.position, nor = g.attributes.normal, pos = new Float32Array(at.count * 3), dir = new Float32Array(at.count * 3), p = new Vector3(), n = new Vector3(), s = new Vector3(), t = new Vector3(), q = new Vector3(), e = 0.002;
   for (let i = 0; i < at.count; i++) {
     n.fromBufferAttribute(nor, i).normalize(); s.set(-n.z, 0, n.x); if (s.lengthSq() < 0.01) s.set(1, 0, 0); s.addScaledVector(n, -s.dot(n)).normalize(); t.crossVectors(n, s);

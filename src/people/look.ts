@@ -4,10 +4,6 @@ import { GOLFER_LOOKS } from './golfers';
 export type Hat = 'cap' | 'bucket' | 'straw' | 'none' | 'visor' | 'trucker' | 'backward' | 'beanie';
 /** A haircut of its own, for a head that shows it. `ring` is what is left round a bald crown, `set` is short and curled, and `back` is drawn back into a ponytail. */
 export type Cut = 'fade' | 'short' | 'swept' | 'messy' | 'curls' | 'mop' | 'set' | 'ring' | 'back' | 'braids' | 'bob' | 'long' | 'shaved';
-/** What makes a face somebody's own, each from about -1 to 1 with 0 for the shared one. */
-export interface Face { jaw?: number; chin?: number; cheeks?: number; nose?: number; bridge?: number; lips?: number;
-  /** The name of a whole face modelled for this golfer alone (`FACES` in tools/build-golfer.py). */
-  model?: string }
 /** What one golfer looks like. Colours are sRGB numbers. */
 export interface Look {
   /** First name, for messages. */
@@ -33,7 +29,9 @@ export interface Look {
   trousers: number; plaid: boolean;
   shoes: number;
   // The rest is only for the golfers to choose from, who are seen close up.
-  cut?: Cut; face?: Face; iris?: number;
+  cut?: Cut; iris?: number;
+  /** The name of the face modelled for this golfer (`tools/golfer_faces.py`). Whoever has one is drawn in full, not as one of the crowd's. */
+  face?: string;
   /** How wide in the shoulder and thick in the arm, from 0 to 1. */
   broad?: number;
   /** Lines in the face, from 0 to 1. */

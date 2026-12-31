@@ -1,4 +1,5 @@
 import {
+  MathUtils,
   Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh, Vector3, Vector4, type IUniform, type Mesh, type Texture,
 } from 'three';
 import { CREASES, FOLDS, fold } from './creases';
@@ -14,14 +15,15 @@ import { bendPalm, knuckles } from './knuckles';
 import { port } from '../render/port';
 
 type Slice = [offset: number, length: number];
+type Moves = [at: number, size: number, step: number];
 interface PartData { name: string; position: Slice; normal: Slice; uv: Slice; bone: Slice; weight: Slice; index: Slice }
 export interface GolferData {
   bones: [name: string, parent: number, hx: number, hy: number, hz: number, tx: number, ty: number, tz: number][];
   parts: PartData[];
-  /** Whole faces: how far each point above 1.5 m moves, in 1/16000 m, and for the eyes their growth and where the left one was and is. */
   /** A cut of hair, as `tools/hair` left it. */
   hair?: { points: number; tufts: number; hairs: number; at: Slice; deep: Slice; card: Slice; tuft: Slice; coat: Slice };
-  faces: Record<string, { skin: Slice; brows: Slice; lashes: Slice; eyes: number[] }>;
+  /** Whole faces: how far each point above 1.5 m moves, in steps of the last number of metres, and for the eyes their growth and where the left one was and is. */
+  faces: Record<string, { skin: Moves; brows: Moves; lashes: Moves; eyes: number[] }>;
 }
 export interface GolferAssets {
   data: GolferData; bin: ArrayBuffer;
@@ -63,7 +65,7 @@ export class Body {
     if (look) this.dress(look);
   }
   /** The shape a mesh starts from: the one everybody shares, or that of a face modelled for this golfer. */
-  private own(m: SkinnedMesh, look: Look): BufferGeometry { const base = this.shape.get(m)!, face = look.face?.model; return face ? modelled(base, m.name, this.assets, face) : base; }
+  private own(m: SkinnedMesh, look: Look): BufferGeometry { const base = this.shape.get(m)!, face = look.face; return face ? modelled(base, m.name, this.assets, face) : base; }
   /** The shared shape of each mesh, whatever this golfer has made of it. */
   private readonly shape = new Map<SkinnedMesh, BufferGeometry>();
   private readonly worn: Mesh[] = [];
@@ -173,32 +175,36 @@ function cuff(g: BufferGeometry, wrist: Vector3, axis: Vector3, bone: number, fo
   let end = Infinity; const from: { along: number; angle: number; r: number; i: number }[] = [];
   for (let i = 0; i < pos.count; i++) {
     p.fromBufferAttribute(pos, i).sub(wrist); const along = p.dot(axis); end = Math.min(end, along);
-    if (along < 0.03) from.push({ along, angle: Math.atan2(p.dot(up), p.dot(side)), r: p.addScaledVector(axis, -along).length(), i });
+    if (along < 0.05) from.push({ along, angle: Math.atan2(p.dot(up), p.dot(side)), r: p.addScaledVector(axis, -along).length(), i });
   }
   // How far out the hand is in each direction, close to the edge, smoothed round the wrist.
-  const reach = Array.from({ length: AROUND }, (_, k) => { const a = (k / AROUND) * Math.PI * 2; let sum = 0, w = 0; for (const v of from) { const d = Math.atan2(Math.sin(v.angle - a), Math.cos(v.angle - a)), c = Math.exp(-((d / 0.25) ** 2) - ((v.along - end - 0.008) / 0.01) ** 2); sum += v.r * c; w += c; } return sum / w; });
+  const outline = (at: number) => Array.from({ length: AROUND }, (_, k) => { const a = (k / AROUND) * Math.PI * 2; let sum = 0, w = 0; for (const v of from) { const d = Math.atan2(Math.sin(v.angle - a), Math.cos(v.angle - a)), c = Math.exp(-((d / 0.25) ** 2) - ((v.along - end - at) / 0.01) ** 2); sum += v.r * c; w += c; } return sum / w; });
   const nearest = (q: Vector3) => { let best = 0, d = Infinity; for (const v of from) { const e = p.fromBufferAttribute(pos, v.i).distanceToSquared(q); if (e < d) { d = e; best = v.i; } } return best; };
   // Outline of the band: distance along the arm, and how far it stands off the hand.
   const rows = [[-0.003, -0.016], [-0.0055, 0.0018], [-0.004, 0.0036], [0.006, 0.0032], [0.02, 0.0027], [0.0245, 0.002], [0.026, -0.006]], base = pos.count;
   const grown = (name: string) => { const a = g.attributes[name] as BufferAttribute, more = new (a.array.constructor as new (n: number) => typeof a.array)(a.array.length + rows.length * AROUND * a.itemSize); more.set(a.array as never); const b = new BufferAttribute(more, a.itemSize, a.normalized); g.setAttribute(name, b); return { a, b }; };
   const ring: Vector3[] = [], near: number[] = [];
-  for (const [along, off] of rows) for (let k = 0; k < AROUND; k++) {
+  for (const [along, off] of rows) { const reach = outline(Math.max(0.008, along)); for (let k = 0; k < AROUND; k++) {
     const a = (k / AROUND) * Math.PI * 2, r = (reach[(k + 1) % AROUND] + reach[k] * 2 + reach[(k + AROUND - 1) % AROUND]) / 4 + off;
     const q = wrist.clone().addScaledVector(axis, end + along).addScaledVector(side, Math.cos(a) * r).addScaledVector(up, Math.sin(a) * r); ring.push(q); near.push(nearest(q));
-  }
+  } }
   const position = grown('position').b, normal = grown('normal').b; ring.forEach((q, i) => position.setXYZ(base + i, q.x, q.y, q.z));
   for (const name of ['uv', 'skinIndex', 'skinWeight']) { const { a, b } = grown(name); near.forEach((n, i) => { for (let c = 0; c < a.itemSize; c++) b.array[(base + i) * a.itemSize + c] = a.array[n * a.itemSize + c]; }); }
   const index: number[] = [...g.index!.array];
   for (let j = 0; j < rows.length - 1; j++) for (let k = 0; k < AROUND; k++) { const a = base + j * AROUND + k, b = base + j * AROUND + ((k + 1) % AROUND); index.push(a, b, a + AROUND, b, b + AROUND, a + AROUND); }
-  // The band moves as one piece with the hand, so the forearm turns inside it.
-  for (let i = 0; i < near.length; i++) { (g.attributes.skinIndex as BufferAttribute).setXYZW(base + i, bone, 0, 0, 0); (g.attributes.skinWeight as BufferAttribute).setXYZW(base + i, 1, 0, 0, 0); }
   g.setIndex(index);
   for (let j = 0; j < rows.length; j++) for (let k = 0; k < AROUND; k++) {
     const i = j * AROUND + k, along = ring[Math.min(rows.length - 1, j + 1) * AROUND + k].clone().sub(ring[Math.max(0, j - 1) * AROUND + k]), round = ring[j * AROUND + ((k + 1) % AROUND)].clone().sub(ring[j * AROUND + ((k + AROUND - 1) % AROUND)]);
     const n = round.cross(along).normalize(); if (n.dot(ring[i].clone().sub(wrist)) < 0 && j > 0 && j < rows.length - 1) n.negate(); normal.setXYZ(base + i, n.x, n.y, n.z);
   }
-  // The glove bends only with the hand, so no gap opens at its edge.
-  const joint = g.attributes.skinIndex as BufferAttribute; for (let i = 0; i < base * 4; i++) if (fore.includes(joint.array[i])) joint.array[i] = bone;
+  // The glove goes with the hand, and near its edge a little with the forearm too, so that a bent wrist stays in the middle of the band.
+  const joint = g.attributes.skinIndex as BufferAttribute, weight = g.attributes.skinWeight as BufferAttribute, bones = [0, 0, 0, 0], shares = [0, 0, 0, 0];
+  for (let i = 0; i < position.count; i++) {
+    const along = p.fromBufferAttribute(position, i).sub(wrist).dot(axis), loose = 0.5 * (1 - MathUtils.smoothstep(along, end - 0.004, end + 0.034));
+    for (let k = 0; k < 4; k++) { bones[k] = joint.getComponent(i, k); shares[k] = weight.getComponent(i, k); if (fore.includes(bones[k])) bones[k] = bone; }
+    if (loose > 0.004) { bones.splice(0, 4, bone, fore[1], bone, bone); shares.splice(0, 4, 1 - loose, loose, 0, 0); }
+    joint.setXYZW(i, bones[0], bones[1], bones[2], bones[3]); weight.setXYZW(i, shares[0], shares[1], shares[2], shares[3]);
+  }
 }
 
 /** The panels of a cap, worked out from where each point sits on the standing body (metres, y up). The folds of the clothes are in their pictures. */

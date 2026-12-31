@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { faceOffset, type ClubKind, type ClubSpec } from './clubs';
 import { X, Y, about, trunk, Pose, type Rig } from './rig';
-import { FRAMES, IMPACT, RATE, TOP, frameAt, mixed, type Frame, type Swing } from './swing-keys';
+import { FRAMES, IMPACT, RATE, TOP, frameAt, mixed, shifted, type Frame, type Swing } from './swing-keys';
 
 /** Where a club is in the golfer's space: `at` is the butt of the grip, `turn` its rotation from hanging straight down. */
 export interface ClubPose { at: Vector3; turn: Quaternion }
@@ -97,16 +97,16 @@ export class Strokes {
     const lower = rest * rest * (3 - 2 * rest);
     let f: Frame, hinge = smooth((arc - 0.35) / 0.65), set = 0;
     if (t <= 0) {
-      // Ease the first few centimetres and the change of direction without slowing the middle of the take-away.
-      const u = Math.max(0, 1 + t / backTime(false, l));
-      const slow = (t: number, width: number) => t * (1 - t / width) ** 2;
-      const at = top * (arc < 1 && u > 0.8 ? u + slow(1 - u, 0.2) : u);
+      // The full swing slows into its top by itself. A shorter one leaves that path early, so it goes back a little faster and slows evenly.
+      const u = Math.max(0, 1 + t / backTime(false, l)), ease = Math.min(0.42, (1 - arc) * 3), x = Math.max(0, (u - 1 + ease) / (ease || 1));
+      const at = (top * (Math.min(u, 1 - ease) + ease * (x - x ** 3 + x ** 4 / 2))) / (1 - ease / 2);
       f = frameAt(s.swing, at); hinge = smooth((at / TOP - 0.35) / 0.65); set = 1 - smooth(at / TOP / 0.6);
     } else if (t <= DOWN) {
-      // Blend short swings from exactly their top.
-      const u = t / DOWN, join = level(s.swing, top), down = frameAt(s.swing, join + (IMPACT - join) * u ** Math.max(1, (pace(l) * (IMPACT - TOP)) / (IMPACT - join)));
-      const weight = 1 - smooth(u / Math.max(0.05, Math.min(0.8, (1 - arc) * 5)));
-      f = weight && arc < 1 ? mixed(down, frameAt(s.swing, top), weight) : down;
+      // A shorter swing joins the full one part of the way down, where the lead arm is as high as at its own top. It starts from rest,
+      // meets the ball at its own pace, and gives up what is left between the two positions gradually, so that nothing lurches.
+      const u = t / DOWN, join = level(s.swing, top), start = Math.max(0, 1 - (join - TOP) / 6), end = Math.max(1, (pace(l) * (IMPACT - TOP)) / (IMPACT - join));
+      f = frameAt(s.swing, join + (IMPACT - join) * ((u ** 3 - 2 * u * u + u) * start + 3 * u * u - 2 * u ** 3 + (u ** 3 - u * u) * end));
+      if (arc < 1) f = shifted(f, frameAt(s.swing, join), frameAt(s.swing, top), 1 - smooth(u / 0.85));
       set = (1 - smooth(arc / 0.6)) * (1 - smooth(u));
       hinge *= 1 - smooth((u - 0.36) / 0.55);
     } else {
@@ -198,7 +198,7 @@ export class Strokes {
     // The shoulders rock about the base of the neck, which stays where it is: the back bends sideways under it, and the hips give only what is left.
     const top = this.rig.body.rest.neck01.head, neck = this.rig.trunkPoint(pose, top);
     pose.chest.premultiply(new Quaternion().slerp(q, 0.7)); pose.pelvis.premultiply(new Quaternion().slerp(q.clone().invert(), 0.28)); pose.hip.add(neck.sub(this.rig.trunkPoint(pose, top)));
-    for (const i of [0, 1]) { this.rig.join(i, pose.hands[i], club.at, club.turn, true); pose.hands[i].elbow.set((i ? -1 : 1) * (0.35 + 3 * this.rig.girth), -0.6, -0.7); }
+    for (const i of [0, 1]) { this.rig.join(i, pose.hands[i], club.at, club.turn, true); pose.hands[i].elbow.set((i ? -1 : 1) * ((i ? 0.35 : 0.85) + 3 * this.rig.girth), -0.6, -0.7); }
   }
 }
 /** The turn that hangs a club along `shaft` with its face looking toward `face`. */

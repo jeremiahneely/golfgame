@@ -111,6 +111,15 @@ it('turns the hips first, then the chest, then the arms, each slowing before the
   }
 });
 
+it('stops the hands once, at the top, and has them gather speed all the way down', () => {
+  for (const [club, loft] of [['dr', 10], ['7i', 33], ['pw', 46]] as const) for (const length of [1, 0.95, 0.85, 0.7, 0.5]) {
+    const s = full.setup(clubSpec(club, loft)), hit = impactAt(false, length), hands = (t: number) => sample(s, length, hit + t).club.at, name = `${club} ${length}`;
+    const speeds = Array.from({ length: 29 }, (_, i) => { const t = -0.6 + i * 0.02; return { t, v: hands(t + 0.005).distanceTo(hands(t - 0.005)) / 0.01 }; });
+    const top = speeds.reduce((a, b) => (b.v < a.v ? b : a)), down = speeds.filter((q) => q.t >= top.t); expect(top.v, name).toBeLessThan(0.4); expect(top.t, name).toBeLessThan(-0.2);
+    for (let i = 1; i < down.length; i++) { expect(down[i].v, `${name} hands slow down at ${down[i].t.toFixed(2)}`).toBeGreaterThan(down[i - 1].v - 0.12); expect(hands(down[i].t).y - hands(down[i - 1].t).y, `${name} hands rise at ${down[i].t.toFixed(2)}`).toBeLessThan(0.004); }
+  }
+});
+
 it('swings the putter through the ball without a speed step or a premature head turn', () => {
   const t = impactAt(true, 1), at = (offset: number) => sample(putter, 1, t + offset);
   const strike = at(0);

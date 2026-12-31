@@ -90,7 +90,7 @@ def res(x,full=False):
     d=np.linalg.norm(o['wr']-o['sr'],axis=-1)/LEN; r.append(lim(d,0,.992)[...,None]*160);
     # the trail elbow stays near 90 degrees from the top until the hands are down, then opens once, and is straight just after the ball
     r.append((lim(np.interp(ti,[0,20,58,90],[.975,.97,.86,.645])-d,-.04,.04)*(ti<90))[...,None]*14)
-    r.append((lim(np.interp(ti,[90,104,109,113,117,121,126,130,135,140,148,162,180],[.63,.635,.655,.72,.835,.945,.972,.966,.953,.935,.892,.868,.828])-d,-(slack:=np.where((ti>122)&(ti<170),.004,.01)),slack)*np.where(ti<90,0,np.where(ti<170,180,14)))[...,None])
+    r.append((lim(np.interp(ti,[90,104,109,113,117,121,126,132,138,144,152,162,175,190],[.63,.635,.665,.735,.84,.94,.977,.979,.972,.956,.93,.9,.864,.828])-d,-(slack:=np.where((ti>122)&(ti<170),.004,.01)),slack)*np.where(ti<90,0,np.where(ti<170,180,14)))[...,None])
     r.append((D2@d[...,None]*np.where(ti>126,1.6,0)[:,None]))      # and folds again without a wobble
     # two forearms side by side need about 8 centimetres, and so do the trail forearm and the lead upper arm
     K_=np.array([0,.25,.5,.72])[:,None];on=lambda a,b:a[...,None,:]+(b-a)[...,None,:]*K_
@@ -113,9 +113,20 @@ def res(x,full=False):
     # trail elbow points down at the top and stays in front of the ribs on the way down
     ec=qr(qi(che),o['er']-o['sr']);w=np.where((ti>50)&(ti<122),1.,0)
     r.append((lim(ec[...,2],.02,9))[...,None]*30*w[:,None]);r.append(lim(o['er'][...,1]-o['wr'][...,1],-9,-.10)[...,None]*25*np.where((ti>70)&(ti<98),1,0)[:,None])
-    # forearms rotate only so far
+    # The elbow is a hinge: it folds the forearm toward the inside of the upper arm, and the forearm can turn the palm up or down from there
+    # only so far. The trail palm looks a little up from the change of direction to the ball, with the elbow under it, by the trail hip.
     for i,(h,e,s_,w_) in enumerate(((o['h'][0],'el','sl','wl'),(o['h'][1],'er','sr','wr'))):
         a,b=twist(h,o[e],o[s_],o[w_],i);o['tw%d'%i]=a
+        if i:
+            up_=(a+360)%360-180;o['turn']=up_=np.where(up_<-150,up_+360,up_);hold=np.interp(ti,[0,30,55,118,124,130],[.4,.4,1,1,.7,.4])*np.minimum(1,b/.35)
+            r.append((lim(up_,np.interp(ti,[0,40,90,98,121,128],[-10,-10,-25,-5,5,-45]),np.interp(ti,[0,40,90,112,121,128],[60,60,40,42,30,40]))*hold)[...,None]*.12)
+            r.append((D2@up_[...,None])*np.where((ti>55)&(ti<122),.012,0)[:,None])
+    # The hands stop once, at the top, never rise again and never slow down before the ball
+    mid=(o['wl']+o['wr'])/2;vh=np.linalg.norm(np.einsum('ij,...jk->...ik',DM,mid),axis=-1)*1e4;o['vh']=vh
+    r.append(((vh-np.interp(ti,hand_t,hand_v)*(.93 if IRON else 1))*np.where((ti<50)|(ti>122),0,np.interp(ti,[50,80,86,104,121],[.02,.05,.14,.08,.03])))[...,None])
+    r.append((np.maximum(0,DM@mid[...,1:2])*np.where((ti>89)&(ti<119),900,0)[:,None]))
+    # the trail wrist is bent back at the top and stays so on the way down
+    r.append(lim(fr-np.interp(ti,[0,40,60,90,109,121],[33,42,48,52,50,32]),-8,8)[...,None]*np.where(ti<122,.1,0)[:,None])
     # Seen from behind, the shaft and the clubhead stay near one tilted plane from the change of direction until the club is past the
     # lead shoulder. Without this the moments in keys.py can all be met by a club that is thrown out toward the ball between them.
     near=np.interp(ti,[98,104,109,131,137,142],[0,.6,1,1,.6,0])[:,None];up=W(0,np.cos(PLANE),np.sin(PLANE))

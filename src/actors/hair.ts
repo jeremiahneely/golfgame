@@ -46,11 +46,12 @@ export class Skull {
   /** How high the skin goes, in degrees: it is cut away where every cap hides it. */
   private readonly brink = new Float32Array(ACROSS); private readonly paint = new Float32Array(ACROSS * UPWARD * 2);
   constructor(skin: BufferGeometry) {
-    const p = skin.attributes.position, idx = skin.index!.array, A = new Vector3(), B = new Vector3(), C = new Vector3(), n = new Vector3(), d = new Vector3(), { r, paint } = this, tex = skin.attributes.uv, STEP = STEP_UP, up = (v: Vector3) => (Math.asin(v.y / v.length()) * 180) / Math.PI, turn = (v: Vector3) => (Math.atan2(v.x, v.z) / (Math.PI * 2)) * ACROSS;
+    // The ears are found on the head that everybody shares, for a wide face can be as wide as they are.
+    const p = skin.attributes.position, like = (skin.userData.like as typeof p | undefined) ?? p, idx = skin.index!.array, A = new Vector3(), B = new Vector3(), C = new Vector3(), n = new Vector3(), d = new Vector3(), { r, paint } = this, tex = skin.attributes.uv, STEP = STEP_UP, up = (v: Vector3) => (Math.asin(v.y / v.length()) * 180) / Math.PI, turn = (v: Vector3) => (Math.atan2(v.x, v.z) / (Math.PI * 2)) * ACROSS;
     for (let k = 0; k < idx.length; k += 3) {
       A.fromBufferAttribute(p, idx[k]); B.fromBufferAttribute(p, idx[k + 1]); C.fromBufferAttribute(p, idx[k + 2]);
       // Without the ears, and without the mouth and the eye sockets, which face inward.
-      if (Math.min(A.y, B.y, C.y) < 1.6 || [A, B, C].some((v) => Math.abs(v.x) > 0.078 && v.y < 1.768 && v.y > 1.68)) continue;
+      if (Math.min(A.y, B.y, C.y) < 1.6 || [0, 1, 2].some((c) => { const i = idx[k + c], y = like.getY(i); return Math.abs(like.getX(i)) > 0.078 && y < 1.768 && y > 1.68; })) continue;
       for (const v of [A, B, C]) v.sub(MIDDLE); n.crossVectors(B.clone().sub(A), C.clone().sub(A)); const plane = n.dot(A); if (plane <= 0) continue;
       const ups = [up(A), up(B), up(C)], first = turn(A), turns = [first, ...[B, C].map((v) => { const t = turn(v); return t - first > ACROSS / 2 ? t - ACROSS : t - first < -ACROSS / 2 ? t + ACROSS : t; })];
       for (let j = Math.max(0, Math.ceil((Math.min(...ups) - LOW) / STEP - 0.2)); j <= Math.min(UPWARD - 1, (Math.max(...ups) - LOW) / STEP + 0.2); j++) for (let i = Math.ceil(Math.min(...turns) - 0.2); i <= Math.max(...turns) + 0.2; i++) {
@@ -59,10 +60,12 @@ export class Skull {
       }
     }
     const row = (el: number) => Math.round((el - LOW) / STEP), at = (i: number, j: number) => r[j * ACROSS + ((i % ACROSS) + ACROSS) % ACROSS], good = (i: number, j: number) => at(i, j) > 0.071;
+    // How high the crown is: as on the shared head, unless this one's skin goes up further.
+    let crown = CROWN; for (let i = 0; i < ACROSS; i++) for (let j = row(24); j < UPWARD && good(i, j); j++) crown = Math.max(crown, 1.07 * Math.sin(rad(LOW + j * STEP)) * at(i, j));
     for (let i = 0; i < ACROSS; i++) {
       let j = row(24); while (j < UPWARD && good(i, j)) j++; const el = LOW + (j - 1) * STEP, reach = at(i, j - 1); this.brink[i] = el;
       // The crown is round: an ellipse that carries on from the last of the skin.
-      const h = Math.sin(rad(el)) * reach, wide = (Math.cos(rad(el)) * reach) / Math.sqrt(1 - (h / CROWN) ** 2); for (; j < UPWARD; j++) { const a = rad(LOW + j * STEP); r[j * ACROSS + i] = 1 / Math.hypot(Math.cos(a) / wide, Math.sin(a) / CROWN); }
+      const h = Math.sin(rad(el)) * reach, wide = (Math.cos(rad(el)) * reach) / Math.sqrt(1 - (h / crown) ** 2); for (; j < UPWARD; j++) { const a = rad(LOW + j * STEP); r[j * ACROSS + i] = 1 / Math.hypot(Math.cos(a) / wide, Math.sin(a) / crown); }
     }
     // Where an ear was left out, the scalp goes straight across.
     const was = r.slice(); for (let j = 0; j < UPWARD; j++) for (let i = 0; i < ACROSS; i++) if (was[j * ACROSS + i] <= 0.071) {
@@ -104,7 +107,7 @@ function round(table: readonly (readonly [number, number])[], deg: number): numb
   return lerp(q, s, smoothstep(a, p, r));
 }
 /** Where the hair ends, in degrees above the middle of the head: forehead, temples, in front of the ears, over them and down to the nape. */
-const HAIRLINE: readonly (readonly [number, number])[] = [[0, 34], [22, 35], [40, 32], [55, 22], [64, 4], [70, -16], [78, -18], [83, 22], [104, 22], [111, -10], [124, -34], [150, -41], [180, -43]];
+const HAIRLINE: readonly (readonly [number, number])[] = [[0, 34], [22, 35], [40, 32], [55, 22], [64, 4], [70, -16], [78, -18], [83, 9], [104, 9], [111, -10], [124, -34], [150, -41], [180, -43]];
 
 /** Turns points into a sheet with normals, strands and a ragged edge. */
 class Sheet {
@@ -132,7 +135,7 @@ function lumps(seed: number): (x: number, y: number, z: number) => number {
 
 interface Style { /** Millimetres on top, at the sides and extra at the front. */ top: number; side: number; front?: number; lumps?: number; /** Curls: how many, how wide in degrees and how tall in millimetres. */ curl?: [n: number, wide: number, tall: number]; line?: readonly (readonly [number, number])[]; /** How far the hair is combed across. */ lean?: number; rows?: number; around?: number }
 /** A shorter cut: higher at the temples. */
-const SHORT: typeof HAIRLINE = [[0, 36], [16, 37], [32, 40], [45, 34], [56, 20], [65, 4], [70, -10], [78, -12], [83, 24], [104, 24], [111, -6], [124, -30], [150, -38], [180, -40]];
+const SHORT: typeof HAIRLINE = [[0, 36], [16, 37], [32, 40], [45, 34], [56, 20], [65, 4], [70, -10], [78, -12], [83, 11], [104, 11], [111, -6], [124, -30], [150, -38], [180, -40]];
 const STYLES: Record<Exclude<Cut, 'shaved'>, Style> = {
   fade: { top: 6, side: 1.2, lumps: 0.5 }, short: { top: 11, side: 4.5, front: 6, lumps: 1.4, line: SHORT, lean: 1.1 }, swept: { top: 13, side: 4, front: 17, lumps: 2, line: SHORT, lean: 1.7 }, messy: { top: 15, side: 8, front: 3, lumps: 5, lean: 0.6 },
   curls: { top: 13, side: 7, front: 5, curl: [300, 9.5, 11], line: SHORT }, mop: { top: 21, side: 14, front: 4, curl: [270, 10.5, 15] }, set: { top: 18, side: 13, curl: [260, 11, 10] }, ring: { top: 5, side: 8, lumps: 2 },

@@ -16,6 +16,17 @@ describe('how the golfers look', () => {
       for (const f of ['', '-face']) expect(existsSync(new URL(`../public/menu/golfers/${p.id}${f}.webp`, import.meta.url)), p.id).toBe(true);
     }
   });
+  it('gives each golfer a head and a face of their own, not the shared one in another colour', () => {
+    const body = new Body(golferAssets()), heads = PLAYERS.map((p) => {
+      body.dress({ ...GOLFER_LOOKS[p.id], hat: 'none', belly: 0 }); const at = body.meshes.find((m) => m.name === 'skin')!.geometry.attributes.position; return { id: p.id, at: Float32Array.from({ length: at.count * 3 }, (_, i) => at.getComponent(Math.floor(i / 3), i % 3)) };
+    });
+    const face = Array.from({ length: heads[0].at.length / 3 }, (_, i) => i).filter((i) => heads.every(({ at }) => at[i * 3 + 1] > 1.62 && at[i * 3 + 2] > 0.06));
+    expect(face.length).toBeGreaterThan(500);
+    for (let a = 0; a < heads.length; a++) for (let b = 0; b < a; b++) {
+      let sum = 0; for (const i of face) for (let c = 0; c < 3; c++) sum += (heads[a].at[i * 3 + c] - heads[b].at[i * 3 + c]) ** 2;
+      expect(Math.sqrt(sum / face.length) * 1000, `${heads[a].id} and ${heads[b].id}, millimetres apart`).toBeGreaterThan(2.5);
+    }
+  });
   it('never shows how fast anybody runs', () => {
     for (const f of ['menu', 'board', 'parts']) expect(readFileSync(new URL(`../src/menu/${f}.ts`, import.meta.url), 'utf8')).not.toMatch(/\.run\b/);
   });

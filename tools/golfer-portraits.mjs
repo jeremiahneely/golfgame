@@ -18,7 +18,7 @@ import { build } from 'esbuild';
 const [, , playwright, ...only] = process.argv, { chromium } = createRequire(import.meta.url)(playwright);
 const made = await build({ entryPoints: ['src/people/golfers.ts'], bundle: true, format: 'esm', write: false }), { GOLFER_LOOKS } = await import(`data:text/javascript;base64,${Buffer.from(made.outputFiles[0].contents).toString('base64')}`);
 /** Everybody stands in the same place, in the same light, a little turned from the camera. */
-const SPOT = { course: 'dam9', hole: 6, back: 2.6, high: 1.6, turn: 0.42, lift: 0.1, fov: 16 }, SIZE = { width: 1280, height: 1600 }, FROM_SUN = 0.7;
+const SPOT = { course: 'dam9', hole: 6, back: 2.6, high: 1.6, turn: 0.42, lift: 0.1, fov: 16 }, SIZE = { width: 960, height: 1200 }, FROM_SUN = 0.7;
 
 function pose(s) {
   const { view: v, course: c, game: g } = window.golf, body = g.golfer.figure.body, warm = window.warm;
@@ -36,7 +36,7 @@ async function shoot(s) {
   g.golfer.gesture = (p) => { const q = p.head.clone(); q.setFromAxisAngle({ x: 0, y: 1, z: 0 }, s.turn * 0.8); p.head.premultiply(q); q.setFromAxisAngle({ x: Math.cos(s.turn), y: 0, z: -Math.sin(s.turn) }, -s.lift); p.head.premultiply(q); };
   for (let i = 0; i < 3; i++) g.golfer.move(0.016, x, z, yaw, { speed: 0, lean: 0, bank: 0 }, '7i'); g.golfer.gesture = null;
   const a = yaw + s.turn; cam.clearViewOffset(); cam.fov = s.fov; cam.position.set(x + Math.sin(a) * s.back, y + s.high * tall, z + Math.cos(a) * s.back); cam.lookAt(x, y + 1.572 * tall, z); cam.updateProjectionMatrix();
-  for (let i = 0; i < 3; i++) { v.post.lens?.set(s.back, 0.018); v.render(i ? 0.016 : 1, { windX: 1, windZ: 0.5 }); await v.finished?.(); }
+  for (let i = 0; i < 3; i++) { v.post.lens?.set(s.back + 0.6, 0.006); v.render(i ? 0.016 : 1, { windX: 1, windZ: 0.5 }); await v.finished?.(); }
   return document.getElementById('view').toDataURL('image/png').split(',')[1];
 }
 
@@ -48,7 +48,7 @@ await page.goto(`${process.env.MENU_URL || 'http://localhost:4173'}/?manual&q=${
 const drawn = await page.evaluate(() => window.golf.view.backend ?? 'webgl'); if (drawn !== renderer) throw new Error(`Drawn with ${drawn}, not ${renderer}`); console.log('loaded');
 await page.setViewportSize(SIZE); await page.waitForFunction((w) => document.getElementById('view').width >= w, SIZE.width, { timeout: 300000 });
 for (const id of only.length ? only : Object.keys(GOLFER_LOOKS)) {
-  const s = { ...SPOT, look: id === 'jerry' ? { ...GOLFER_LOOKS[id], hat: 'none' } : GOLFER_LOOKS[id], yaw: 0 }; s.yaw = await page.evaluate(pose, s) + Number(process.env.MENU_YAW ?? FROM_SUN) - s.turn;
+  const s = { ...SPOT, look: GOLFER_LOOKS[id], yaw: 0 }; s.yaw = await page.evaluate(pose, s) + Number(process.env.MENU_YAW ?? FROM_SUN) - s.turn;
   const file = join(keep, `${id}.png`); writeFileSync(file, Buffer.from(await page.evaluate(shoot, s), 'base64')); console.log(id);
   execFileSync('python3', ['-c', `import sys
 from PIL import Image
