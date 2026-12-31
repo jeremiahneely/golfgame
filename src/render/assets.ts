@@ -107,7 +107,7 @@ export async function loadSounds(): Promise<SoundFile> {
   return { index, data };
 }
 
-const GOLFER_TEXTURES = [['skin', 'skin', true], ['shoes', 'shoes', true], ['hair', 'hair', true], ['eyes', 'eyes', true], ['brows', 'brows', true], ['lashes', 'lashes', true], ['cloth', 'cloth', true], ['clothNormal', 'cloth-normal', false], ['knit', 'knit', false]] as const;
+const GOLFER_TEXTURES = [['skin', 'skin', true], ['shoes', 'shoes', true], ['hair', 'hair', true], ['eyes', 'eyes', true], ['brows', 'brows', true], ['lashes', 'lashes', true], ['cloth', 'cloth', true], ['clothNormal', 'cloth-normal', false], ['folds', 'folds', false], ['knit', 'knit', false]] as const;
 
 type Progress = (f: number) => void;
 function tracker(progress: Progress): <T>(p: Promise<T>) => Promise<T> {

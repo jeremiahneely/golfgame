@@ -8,7 +8,7 @@ import * as T from 'three/tsl';
 export type Node = any;
 export const {
   renderGroup, Fn, If, Loop, Discard, select, float, int, uint, vec2, vec3, vec4, ivec2, mat3, uniformArray, attribute, varying, texture, textureLoad, textureLevel, sampler, reference,
-  context, storage, atomicAdd, atomicStore, instanceIndex, positionLocal, positionWorld, positionView, positionGeometry, positionViewDirection, normalLocal, normalWorld, normalView,
+  context, storage, atomicAdd, atomicStore, instanceIndex, positionLocal, positionWorld, positionView, positionGeometry, positionViewDirection, normalLocal, tangentView, bitangentView, normalWorld, normalView,
   normalGeometry, normalViewGeometry, uv, frontFacing, faceDirection, cameraPosition, cameraViewMatrix, cameraWorldMatrix, cameraProjectionMatrix, modelWorldMatrix, modelViewMatrix,
   screenCoordinate, screenSize, materialColor, materialNormal, instanceColor, diffuseColor, specularColor, specularColorBlended, specularF90, roughness, output, sin, cos, asin, atan, abs,
   sign, floor, fract, mod, min, max, pow, exp, log2, sqrt, mix, clamp, saturate, smoothstep, step, length, dot, cross, normalize, reflect, dFdx, dFdy, fwidth, oneMinus, referenceAttribute,
