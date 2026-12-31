@@ -26,3 +26,18 @@ it('steps into place instead of sliding when stopping, turning on the spot, addr
   x = golfer.group.position.x;
   expect(slide(golfer, 30, (i) => walk(Math.min(1.4, i * 0.12)))).toBeLessThan(0.022);
 });
+
+it('keeps its legs under it through starts, stops and turns while walking', () => {
+  const golfer = new Golfer(golferAssets(), { height: () => 0 }), dt = 1 / 24, feet = (golfer as unknown as { shown: { feet: { at: Vector3 }[] }; gait: { phase: number } });
+  let x = 0, z = 0, yaw = 0, narrow = 9, far = 0;
+  // Walk, stop, turn away and set off again, slowly and then briskly, turning all the while.
+  for (const [frames, speed, turn] of [[30, 1.4, 0], [20, 0, 2], [40, 0.8, 1.6], [6, 0, 0], [40, 1.55, -1.6], [30, 1, 0.8]]) for (let i = 0; i < frames; i++) {
+    yaw += turn * dt; x += Math.sin(yaw) * speed * dt; z += Math.cos(yaw) * speed * dt;
+    const phase = feet.gait.phase; golfer.move(dt, x, z, yaw, { speed, lean: 0, bank: 0 }, null);
+    // It never glides: the stride goes on whenever the golfer does.
+    if (speed > 0) expect(feet.gait.phase).not.toBe(phase);
+    if (speed > 0 && i > 8) { const [l, r] = feet.shown.feet; narrow = Math.min(narrow, l.at.x - r.at.x); far = Math.max(far, Math.abs(l.at.z - r.at.z)); }
+  }
+  expect(narrow).toBeGreaterThan(0.05);
+  expect(far).toBeLessThan(0.8);
+});

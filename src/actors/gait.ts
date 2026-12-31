@@ -29,6 +29,9 @@ export class Gait {
   /** Sets off with one foot, 0 for the left, just about to leave the ground. */
   lead(foot: number): void { this.phase = foot ? 0.1 : 0.6; }
 
+  /** Sets off from feet side by side: `foot` swings through from where it is while the body passes over the other. */
+  start(foot: number): void { this.phase = foot ? 0.31 : 0.81; }
+
   constructor(private readonly rig: Rig) {}
 
   static cycle(speed: number): number { const r = ease(2.1, 3.3, speed); return mix(0.62 + 0.55 * speed, 1.15 + 0.38 * speed, r); }
