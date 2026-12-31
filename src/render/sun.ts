@@ -70,8 +70,6 @@ function aim(c: Place, a: Air): void {
 }
 const rad = Math.PI / 180, mix = (a: number, b: number, t: number): number => a + (b - a) * t, share = (lo: number, hi: number, x: number): number => Math.max(0, Math.min(1, (x - lo) / (hi - lo)));
 
-/** How far the photographed sky is turned on a course, as a share of a full circle. */
-export const skyTurn = (c: Place): number => airOf(c).turn.value;
 /** Direction toward the sun in the frame of a course. It moves with the day, so keep hold of it rather than of a copy. */
 export const sunDirection = (c: Place): Vector3 => airOf(c).sun;
 export const SUN_INTENSITY = 6.6;

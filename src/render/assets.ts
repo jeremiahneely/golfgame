@@ -6,6 +6,7 @@ import { lightOf } from './sun';
 import type { GolferAssets, GolferData } from '../actors/body';
 import type { SoundFile } from '../game/audio';
 import { parseCourse, type CourseAsset, type CourseData } from '../course/data';
+import { unpackGround } from '../course/packing';
 import { smoothstep } from '../course/shapes';
 import { TREE_SPECS } from '../course/treeSpecs';
 
@@ -173,7 +174,10 @@ function part(bin: ArrayBuffer, m: PartMeta): BufferGeometry {
 export async function loadCourse(id: string, progress: Progress): Promise<Pick<Assets, 'course' | 'trees' | 'rock' | 'gorse' | 'brush'> & { sky?: Texture }> {
   const track = tracker(progress), texture = textures(track), pictures = new Map<string, Promise<Texture>>();
   const picture = (name: string) => { let p = pictures.get(name); if (!p) pictures.set(name, p = texture(`${name}.webp`, true, false)); return p; };
-  const [data, bin] = await Promise.all([track(get(`${id}.json`).then((r) => r.json() as Promise<CourseData>)), track(binary(id))]);
+  // The build packs the ground's heights (vite.config.ts); the dev server serves the files as they were fetched.
+  const packed = import.meta.env.PROD;
+  const [data, bin] = await Promise.all([track(get(`${id}.json`).then((r) => r.json() as Promise<CourseData>)), track(binary(packed ? `${id}.ground` : id))]);
+  if (packed) unpackGround(data, bin);
   const sky = data.look?.balloons ? texture(lightOf(data).sky, false, false) : undefined;
   const rock = data.look?.shore ? { broad: texture('rock-broad.webp', false), close: texture('rock-close.webp', false) } : undefined;
   const land = data.look?.region, gorse = data.shrubs?.length && (land === 'dunes' || land === 'links' || land === 'prairie' || data.look?.gorse) ? texture(land === 'dunes' ? 'gorse.webp' : land === 'prairie' ? 'thicket-prairie.webp' : 'gorse-links.webp', true, false) : undefined;

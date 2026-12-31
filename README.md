@@ -314,6 +314,10 @@ Traps: keep numbers small inside `tanh`, `exp` and the like, because they overfl
 
 All holes share one frame of metres; on the Dam 9 the origin is the back tee of the 6th. `src/render/terrain.ts` meshes the ground finely near the camera and coarsely far away. `WorldView` draws one shadow map around the camera and redraws it only when the view leaves it; past its edge, `distantShade` in `src/render/ground.ts` supplies tree shade worked out at load time.
 
+## What a player downloads
+
+The build (`vite.config.ts`) stores each course's ground heights as the differences between neighbouring points (`src/course/packing.ts`), which compresses to about half as much. `public/assets` and the tools that write it are unchanged, and `npm run dev` serves those files as they are. Short sounds go out as FLAC, which loses nothing (`tools/build-sounds.py`, needs ffmpeg). `public/_headers` lets a browser keep built scripts and styles, whose names change with their contents.
+
 ## What is measured and what is inferred
 
 Ground shape comes from the USGS 1 m elevation model and tree positions from USGS lidar. Greens, bunkers, water and buildings come from map outlines. Lengths follow the mapped tees and come within 5% of the scorecard, except the 2nd and 6th, whose back tees are mapped well forward of their scorecard yardage. The arroyo is drawn as sand and desert scrub. House roofs take their height and shape from lidar; walls, windows and colours are invented. Bunker depth, pond beds, pin positions, lines of play, tree species, pond reeds and green speeds are estimates.
