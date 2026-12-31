@@ -90,7 +90,7 @@ export class GpuWorldView implements View {
     this.health = health; health.broke = (why) => { if (this.crew?.working) crewFailed(); this.lost(why); };
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false;
     this.restore = keepNumbers(r); sendWhole(r); keepShare(r); r.setClearColor(0x000000, 1); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
-    this.post = new Film(r, 4, q.occlusion); this.post.blend = true;
+    this.post = new Film(r, 4, q.occlusion, airOf(course.data)); this.post.blend = true;
     this.sun = sunDirection(course.data);
     const sky = createSky(assets.tex.sky, course.data, this.sun); outdoors(airOf(course.data)); this.skylight = new Skylight(r, sky); this.scene.environment = this.skylight.texture; const day = lightOf(course.data); this.scene.environmentIntensity = SKY * day.ambient; this.scene.add(sky.mesh);
     // The sky that lights the shaded sides is taken by day; the one on show turns to dusk after.
@@ -229,7 +229,7 @@ export class GpuWorldView implements View {
   weather(w: Weather, balloons: boolean): void {
     if (this.balloons) this.balloons.group.visible = balloons; this.falling.set(w); this.ball.seen(w.id === 'snow'); outdoors(airOf(this.course.data));
     if (!setAir(this.course.data, w)) return; const { light: day, clouds, look } = airOf(this.course.data);
-    this.sunlight.shine(day.color, SUN * day.sun, 0.55 * clouds); this.scene.environmentIntensity = SKY * day.ambient; (this.scene.fog as FogExp2).color.copy(day.haze); this.post.glare = look.value.z ** 2; this.skylight.paint(); this.relight();
+    this.sunlight.shine(day.color, SUN * day.sun, 0.78 * clouds); this.scene.environmentIntensity = SKY * day.ambient; (this.scene.fog as FogExp2).color.copy(day.haze); this.post.glare = look.value.z ** 2; this.skylight.paint(); this.relight();
   }
 
   apply(next: Settings): void {

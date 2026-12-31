@@ -6,6 +6,7 @@
  *
  * SITE, WIDTH, HEIGHT and QUALITY change where the game is and how it is drawn. FRAMES=<n> also times that many frames.
  * PHONE=1 draws as a phone does, with its smaller pictures and simpler shaders.
+ * WEATHER=sunny@16,overcast@12 takes every view in each of these kinds of weather, at that hour by the sun.
  * Weather, time of day, pins and wind are fixed, so two runs differ only in how they are drawn.
  */
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -13,7 +14,7 @@ import { createRequire } from 'node:module';
 
 const [, , playwright, out, renderer = 'webgl', ...only] = process.argv;
 const { chromium } = createRequire(import.meta.url)(playwright);
-const { SITE = 'http://localhost:4173', WIDTH = 1600, HEIGHT = 900, QUALITY = 'high', FRAMES = 0, PHONE = '' } = process.env;
+const { SITE = 'http://localhost:4173', WIDTH = 1600, HEIGHT = 900, QUALITY = 'high', FRAMES = 0, PHONE = '', WEATHER = '' } = process.env;
 
 /** Metres right, up and forward of a spot on a hole, looking down the hole. `from` is the tee, the green, or a share of the way along. */
 const GOLFER = { from: 'tee', at: [-0.9, 1.0, -4.4], look: [-7, 0, 30], fov: 40, swing: 1.75 };
@@ -34,6 +35,9 @@ const SHOTS = {
   'castle-above': { course: 'st-andrews-castle', hole: 17, from: 'green', at: [-150, 420, -60], look: [-150, 0, 0], fov: 50 },
   'southern-above': { course: 'southern-hills', hole: 18, from: 'green', at: [0, 420, -160], look: [0, 0, -100], fov: 50 },
   'paako-far': { course: 'paako-ridge', hole: 17, from: 'green', at: [0, 40, -200], look: [0, -4, 40], fov: 40 },
+  // Far ahead, for the depth of the air and the sweep of the light over the land.
+  'augusta-tee': { course: 'augusta', hole: 13, ...GOLFER }, 'augusta-green': { course: 'augusta', hole: 12, from: 'green', at: [0, 3, -60], look: [0, 1, 10], fov: 44 },
+  'pebble-tee': { course: 'pebble-beach', hole: 7, ...GOLFER }, 'pebble-fairway': { course: 'pebble-beach', hole: 18, from: 0.4, at: [4, 2.4, 0], look: [-8, 1, 90], fov: 48 },
   'paako-green': { course: 'paako-ridge', hole: 17, from: 'green', at: [2, 1.6, -16], look: [0, 0.4, 0], fov: 45 },
 };
 
@@ -87,9 +91,12 @@ for (const id of courses) {
   await page.waitForFunction(() => window.golf && document.getElementById('menu').hidden, null, { timeout: 400000 });
   const load = Date.now() - begun;
   for (const [name, s] of wanted.filter(([, s]) => s.course === id)) {
-    await page.evaluate(place, s); const { url, ...rest } = await page.evaluate(shoot, { s, settle: Number(process.env.SETTLE ?? (renderer === 'webgpu' ? 3 : 2)), frames: Number(FRAMES) });
-    writeFileSync(`${out}/${name}.png`, Buffer.from(url.split(',')[1], 'base64'));
-    const line = JSON.stringify({ name, renderer, quality: QUALITY, size: `${WIDTH}x${HEIGHT}`, load, ...rest }); console.log(line); appendFileSync(`${out}/measured.jsonl`, `${line}\n`);
+  for (const air of WEATHER ? WEATHER.split(',') : ['']) {
+    const [id, hour] = air.split('@'), title = air ? `${name}-${id}-${hour}` : name;
+    await page.evaluate(place, s); if (air) await page.evaluate(([id, hour]) => { const v = window.golf.view; v.weather({ id, hour, much: 1, f: 65, mph: 5, windX: 2, windZ: 1, from: 250 }, false); }, [id, Number(hour)]); const { url, ...rest } = await page.evaluate(shoot, { s, settle: Number(process.env.SETTLE ?? (renderer === 'webgpu' ? 3 : 2)), frames: Number(FRAMES) });
+    writeFileSync(`${out}/${title}.png`, Buffer.from(url.split(',')[1], 'base64'));
+    const line = JSON.stringify({ name: title, renderer, quality: QUALITY, size: `${WIDTH}x${HEIGHT}`, load, ...rest }); console.log(line); appendFileSync(`${out}/measured.jsonl`, `${line}\n`);
+  }
   }
   await page.close();
 }
