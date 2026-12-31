@@ -59,7 +59,7 @@ export class Strokes {
   setup(spec: ClubSpec): Setup {
     const putt = spec.kind === 'putter' || !!spec.putting, swing: Swing = spec.kind === 'driver' || spec.kind === 'wood' ? 'driver' : 'iron', lie = spec.lie * RAD, shaft = new Vector3(0, -Math.sin(lie), Math.cos(lie)), club = clubTurn(shaft, X), face = faceOffset(spec).applyQuaternion(club);
     const butt = new Vector3(0, 0.018 - face.y, 0.27);
-    const s: Setup = { spec, putt, swing, ball: new Vector3(butt.x + face.x + 0.02, 0, butt.z + face.z), butt, shaft, bend: putt ? 43 * RAD : 0, stance: putt ? 0.15 : spec.kind === 'wedge' ? 0.17 : spec.kind === 'driver' ? 0.235 : 0.2, crouch: putt ? 0.05 : 0.02, club, aims: new Map() };
+    const s: Setup = { spec, putt, swing, ball: new Vector3(butt.x + face.x + 0.02, 0, butt.z + face.z), butt, shaft, bend: putt ? 43 * RAD : 0, stance: putt ? 0.15 : spec.kind === 'wedge' ? 0.17 : spec.kind === 'driver' ? 0.235 : 0.2, crouch: putt ? 0.024 : 0.02, club, aims: new Map() };
     if (!putt) {
       // The golfer bends until the club just reaches the ground, and the hands hang where the table has them while the face goes behind the ball.
       const pose = new Pose(), at: ClubPose = { at: new Vector3(), turn: new Quaternion() }, start = frameAt(swing, 0), low = (bend: number) => { s.bend = bend; this.build(pose, at, s, start, new Quaternion(), 0, 0, EASY); return this.faceOf(s, at); };

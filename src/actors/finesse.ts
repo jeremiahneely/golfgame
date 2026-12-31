@@ -27,13 +27,13 @@ interface Style {
 }
 const STYLES: Record<ShortKind, Style> = {
   // A brush: hardly any wrist, hands ahead of the head all the way.
-  chip: { stance: 0.085, crouch: 0.02, choke: 0.045, reach: 0.17, open: 14, lead: 0.035, back: [13, 40], through: 0.85, hinge: 14, rehinge: 0, chest: [0.6, 0.9], hips: [0.12, 0.6], up: 0.56, down: 0.3, heel: 0.12 },
+  chip: { stance: 0.085, crouch: 0, choke: 0.045, reach: 0.17, open: 14, lead: 0.035, back: [13, 40], through: 0.85, hinge: 14, rehinge: 0, chest: [0.6, 0.9], hips: [0.12, 0.6], up: 0.56, down: 0.3, heel: 0.12 },
   // The wrists set as the lead arm swings to level, and the chest turns through to face the target.
-  pitch: { stance: 0.115, crouch: 0.025, choke: 0.025, reach: 0.19, open: 10, lead: 0.025, back: [18, 64], through: 1.15, hinge: 62, rehinge: 12, chest: [0.62, 0.95], hips: [0.2, 0.62], up: 0.72, down: 0.28, heel: 0.4 },
+  pitch: { stance: 0.115, crouch: 0.003, choke: 0.025, reach: 0.19, open: 10, lead: 0.025, back: [18, 64], through: 1.15, hinge: 62, rehinge: 12, chest: [0.62, 0.95], hips: [0.2, 0.62], up: 0.72, down: 0.28, heel: 0.4 },
   // Low and wide, an early set, and the head passes the hands and finishes high.
-  flop: { stance: 0.19, crouch: 0.075, choke: 0.01, reach: 0.23, open: 6, lead: 0.005, back: [30, 74], through: 1.2, hinge: 82, rehinge: 48, chest: [0.55, 0.8], hips: [0.2, 0.5], up: 0.8, down: 0.3, heel: 0.3 },
+  flop: { stance: 0.19, crouch: 0.052, choke: 0.01, reach: 0.23, open: 6, lead: 0.005, back: [30, 74], through: 1.2, hinge: 82, rehinge: 48, chest: [0.55, 0.8], hips: [0.2, 0.5], up: 0.8, down: 0.3, heel: 0.3 },
   // Feet worked into the sand, and a full, unhurried swing past the ball.
-  splash: { stance: 0.2, crouch: 0.07, choke: 0.03, reach: 0.22, open: 8, lead: 0.02, back: [34, 76], through: 1.2, hinge: 76, rehinge: 40, chest: [0.58, 0.85], hips: [0.2, 0.55], up: 0.78, down: 0.29, heel: 0.35 },
+  splash: { stance: 0.2, crouch: 0.048, choke: 0.03, reach: 0.22, open: 8, lead: 0.02, back: [34, 76], through: 1.2, hinge: 76, rehinge: 40, chest: [0.58, 0.85], hips: [0.2, 0.55], up: 0.78, down: 0.29, heel: 0.35 },
 };
 const RAD = Math.PI / 180, INCH = 0.0254, HOLD = 0.9, LOWER = 1.2;
 const smooth = (u: number): number => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
@@ -60,7 +60,7 @@ export class Finesse {
   constructor(private readonly rig: Rig) {}
 
   setup(spec: ClubSpec, short: Short): ShortSetup {
-    const style = STYLES[short.kind], lie = (spec.lie - (style.crouch > 0.05 ? 5 : -2)) * RAD, ahead = 0.045 + (short.hands - short.ball) * INCH;
+    const style = STYLES[short.kind], lie = (spec.lie - (style.crouch > 0.04 ? 5 : -2)) * RAD, ahead = 0.045 + (short.hands - short.ball) * INCH;
     const lean = Math.atan(ahead / (spec.length * Math.sin(lie))), shaft = new Vector3(-Math.sin(lean), -Math.sin(lie) * Math.cos(lean), Math.cos(lie) * Math.cos(lean));
     const club = clubTurn(shaft, X), face = faceOffset(spec).applyQuaternion(club), butt = new Vector3(short.ball * INCH - face.x, 0.018 - face.y, style.reach);
     const s: ShortSetup = { spec, style, club, bend: 0.6, ball: new Vector3(short.ball * INCH + 0.021, 0, butt.z + face.z), arm: new Vector3(), axis: new Vector3(), homes: new Map(), butt };
@@ -76,13 +76,13 @@ export class Finesse {
     return s;
   }
 
-  /** Legs, trunk and head for a moment of the swing: turns in degrees, open is positive. */
-  private body(pose: Pose, s: ShortSetup, chest: number, hips: number, onward: number, gone: number): void {
-    const { style: k } = s, bend = s.bend * (1 - 0.22 * gone), side = (2 + 60 * k.lead) * RAD * 0.6;
+  /** Legs, trunk and head for a moment of the swing: turns in degrees, open is positive. `gone` is how far the eyes have followed the ball, and `rise` how far the golfer has stood up. */
+  private body(pose: Pose, s: ShortSetup, chest: number, hips: number, onward: number, gone: number, rise = 0): void {
+    const { style: k } = s, bend = s.bend * (1 - 0.22 * gone - 0.42 * rise), side = (2 + 60 * k.lead) * RAD * 0.6;
     pose.pelvis.copy(trunk(bend * 0.55, (k.open * 0.7 + hips) * RAD, side * 0.4)); pose.chest.copy(trunk(bend, (k.open * 0.35 + chest) * RAD, side));
     // The eyes stay on the ball until it has gone, then follow it.
     pose.head.copy(trunk(bend + 0.24 - 0.5 * gone, (4 + 58 * gone) * RAD, -0.03 - 0.12 * gone));
-    pose.hip.set(k.lead + onward, this.rig.body.rest.root.head.y - k.crouch - 0.01 - bend * 0.032, -0.016 - bend * 0.14);
+    pose.hip.set(k.lead + onward, this.rig.body.rest.root.head.y - k.crouch * (1 - 0.8 * rise) - 0.01 - bend * 0.032, -0.016 - bend * 0.14);
     plantFeet(this.rig, pose, k.stance, k.heel * smooth(hips / 45), k.open * RAD);
     for (const h of pose.hands) h.collar.set(0, 0, 0);
   }
@@ -117,7 +117,9 @@ export class Finesse {
     };
     const hips = turnOf(k.hips, 0.078), chest = turnOf(k.chest, 0.042);
     const onward = (0.014 + 0.021 * l) * smooth((time - k.up * 0.68) / (k.down + after)) - 0.01 * l * lead * (1 - smooth(u));
-    this.body(pose, s, chest, hips, onward, smooth((v - 0.35) / 1.1));
+    // A longer shot carries the golfer up out of the crouch and onto the lead foot, instead of leaving them sitting.
+    const gone = smooth((v - 0.35) / 1.1);
+    this.body(pose, s, chest, hips, onward + 0.02 * gone * far / 80, gone, gone * smooth((far - 20) / 60) * (0.35 + 0.65 * rest));
 
     const turn = about(s.axis, swing * RAD), arm = s.arm.clone().applyQuaternion(turn), near = Math.exp(-(((time - impactAt(k)) / (time < impactAt(k) ? 0.16 : 0.2)) ** 2));
     const wrist = this.rig.reachOut(pose, 0, arm, arm.length() / this.rig.armLength).addScaledVector(home, near);
