@@ -140,11 +140,12 @@ function pack(parts: Texture[], size = 1024): Texture {
   return t;
 }
 
-export async function loadShared(sharpSky: boolean, progress: Progress): Promise<Shared> {
-  const track = tracker(progress), texture = textures(track);
+export async function loadShared(large: boolean, progress: Progress): Promise<Shared> {
+  // A phone's screen is too small to show the difference, so it takes the turf at half the size: less to fetch and to hold.
+  const track = tracker(progress), texture = textures(track), turf = (name: string) => texture(`${name}${large ? '' : '-phone'}.webp`, false);
   const [golferData, golferBin, golferTex, ...list] = await Promise.all([
     track(get('golfer.json').then((r) => r.json() as Promise<GolferData>)), track(binary('golfer')), Promise.all(GOLFER_TEXTURES.map(([, file, srgb]) => texture(`golfer-${file}.webp`, srgb))),
-    texture(sharpSky ? 'sky-hd.webp' : 'sky.webp', false, false), texture('mown.webp', false), texture('mown-normal.webp', false), texture('rough.webp', false), texture('rough-normal.webp', false), texture('sand.webp', false),
+    texture(large ? 'sky-hd.webp' : 'sky.webp', false, false), turf('mown'), turf('mown-normal'), turf('rough'), turf('rough-normal'), texture('sand.webp', false),
     texture('sand-normal.webp', false), texture('duff.webp', false), texture('dry.webp', false), texture('gravel.webp', false),
     texture('leaf-pine.webp', true, false), texture('leaf-oak.webp', true, false), texture('leaf-locust.webp', true, false), texture('bark-pine-color.webp', true),
     texture('bark-pine-normal.webp', false), texture('bark-oak-color.webp', true), texture('bark-oak-normal.webp', false),
