@@ -4,6 +4,7 @@ import {
 import { STITCH, PANELS, leather, tailor } from './kit';
 import { makeUp, portraitMaterials, shapePortrait } from './portrait';
 import type { Look } from '../people/look';
+import { grown } from './tresses';
 import { BUILD, Fabrics, OTHERS, bareheaded, flesh, headwear } from './wardrobe';
 import { fitted, modelled, reversed } from './build';
 import { Skull, tucked } from './hair';
@@ -17,6 +18,8 @@ export interface GolferData {
   bones: [name: string, parent: number, hx: number, hy: number, hz: number, tx: number, ty: number, tz: number][];
   parts: PartData[];
   /** Whole faces: how far each point above 1.5 m moves, in 1/16000 m, and for the eyes their growth and where the left one was and is. */
+  /** A cut of hair, as `tools/hair` left it. */
+  hair?: { points: number; tufts: number; hairs: number; at: Slice; deep: Slice; card: Slice; tuft: Slice; coat: Slice };
   faces: Record<string, { skin: Slice; brows: Slice; lashes: Slice; eyes: number[] }>;
 }
 export interface GolferAssets {
@@ -38,6 +41,7 @@ export class Body {
 
   /** Every golfer shares one set of shapes and pictures, so `like` is only a promise. Without `wear` this is the player; with a `Look` it is somebody else altogether. */
   constructor(private readonly assets: GolferAssets, _like?: Body, wear?: Wear | Look) {
+    grown(assets.data, assets.bin);
     const data = { ...assets.data, bones: knuckles(assets.data.bones) }, list: Bone[] = [], look = wear && 'name' in wear ? wear : undefined, work = wear && !look ? wear as Wear : undefined;
     data.bones.forEach(([name, parent, hx, hy, hz, tx, ty, tz], i) => {
       const b = new Bone(); b.name = name;

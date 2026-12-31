@@ -46,7 +46,7 @@ it('keeps both wrist anchors rigid in club space through an interrupted equipmen
   address(0);
   const wrist = (side: string) => {
     g.group.updateMatrixWorld(true);
-    const clubs = g.group.children.slice(1).filter(c => c.visible);
+    const clubs = g.group.children.slice(1).filter(c => c.visible && c.name !== 'footing');
     expect(clubs).toHaveLength(1);
     return g.group.getObjectByName('wrist.' + side)!.getWorldPosition(new Vector3())
       .applyMatrix4(new Matrix4().copy(clubs[0].matrixWorld).invert());

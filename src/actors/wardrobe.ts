@@ -1,7 +1,8 @@
 import { Color, CylinderGeometry, DoubleSide, LatheGeometry, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry, Quaternion, Vector2, Vector3, BufferGeometry, Float32BufferAttribute, type IUniform } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Look } from '../people/look';
-import { band, beanie, hairColour, hairdo, hatHair, tucked, ponytail, ropes, strandMaterial, Tail, whiskers, type Skull } from './hair';
+import { band, beanie, hairColour, coatMaterial, comb, combed, hairdo, tucked, ponytail, ropes, strandMaterial, Tail, whiskers, type Skull } from './hair';
+import { tressMaterial } from './tresses';
 
 /**
  * Changes a figure on its standing body, before the bones move it. `b.x` is the belly from 0 to 1, `b.y` is 1 for a woman.
@@ -110,8 +111,8 @@ export const bareArm = (l: Look): Color => (l.sleeve === null ? flesh(l) : new C
 /** The few materials that everything worn on the head and wrists is made of. They are kept from one golfer to the next. */
 export class Fabrics {
   readonly felt = new MeshStandardMaterial({ roughness: 0.95, side: DoubleSide }); readonly knit = new MeshStandardMaterial({ roughness: 0.96, side: DoubleSide, vertexColors: true });
-  readonly dark = new MeshStandardMaterial({ color: 0x08090c, roughness: 0.12, metalness: 0.3 }); readonly metal = new MeshStandardMaterial({ roughness: 0.32, metalness: 0.45, vertexColors: true }); readonly strands = strandMaterial();
-  dispose(): void { for (const m of [this.felt, this.knit, this.dark, this.metal, this.strands]) m.dispose(); }
+  readonly dark = new MeshStandardMaterial({ color: 0x08090c, roughness: 0.12, metalness: 0.3 }); readonly metal = new MeshStandardMaterial({ roughness: 0.32, metalness: 0.45, vertexColors: true }); readonly strands = strandMaterial(); readonly tress = tressMaterial(); readonly coat = coatMaterial();
+  dispose(): void { for (const m of [this.felt, this.knit, this.dark, this.metal, this.strands, this.tress, this.coat]) m.dispose(); }
 }
 export interface Extra { mesh: Mesh; bone: string }
 /** Whether the top of the head shows. */
@@ -119,7 +120,7 @@ export const bareheaded = (l: Look): boolean => !!l.cut && (l.hat === 'none' || 
 
 /** Hats that are not the cap, glasses, hair, beards and watches. Each hangs on one bone, and `rest` is where the bones turn. */
 export function headwear(l: Look, rest: Record<string, { head: Vector3; tail: Vector3 }>, fabric: Fabrics, skin: Mesh, skull: () => Skull): Extra[] {
-  const out: Extra[] = [], put = (g: BufferGeometry, m: MeshStandardMaterial, name: string, bone = 'head') => { const { head } = rest[bone]; g.translate(-head.x, -head.y, -head.z); const mesh = name === 'tail' ? new Tail(g, m) : new Mesh(g, m); mesh.name = name; mesh.receiveShadow = true; mesh.castShadow = !['glasses', 'whiskers', 'earrings'].includes(name); mesh.frustumCulled = false; out.push({ mesh, bone }); };
+  const out: Extra[] = [], put = (g: BufferGeometry, m: MeshStandardMaterial, name: string, bone = 'head') => { const { head } = rest[bone]; g.translate(-head.x, -head.y, -head.z); const mesh = name === 'tail' ? new Tail(g, m) : new Mesh(g, m); mesh.name = name; mesh.receiveShadow = true; mesh.castShadow = !['glasses', 'whiskers', 'earrings', 'hairdo'].includes(name); mesh.frustumCulled = false; out.push({ mesh, bone }); };
   const tied = (g: BufferGeometry, y: number, z: number) => { put(g, fabric.strands, 'tail'); (out[out.length - 1].mesh as Tail).knot.set(0, y, z).sub(rest.head.head); };
   const hat = hatShape(l), hair = hairColour(l); fabric.strands.color.copy(hair);
   if (hat) { if (l.tilt) { hat.translate(0, -1.8, -0.055); hat.scale(1.06, 1.05, 1.06); hat.rotateZ(l.tilt); hat.rotateX(-0.6 * Math.abs(l.tilt)); hat.translate(0.05 * l.tilt, 1.8, 0.055); } fabric.felt.color.set(l.hat === 'straw' ? l.hatColour === 0xffffff ? 0xe9e2cc : 0xdcc48c : l.hatColour); put(hat, fabric.felt, 'hat'); }
@@ -127,8 +128,8 @@ export function headwear(l: Look, rest: Record<string, { head: Vector3; tail: Ve
   if (l.hat === 'visor') put(band(skull(), new Color(l.hatColour)), fabric.knit, 'hat');
   if (l.glasses) put(shades(), fabric.dark, 'glasses');
   if (l.specs !== undefined) put(frames(new Color(l.specs)), fabric.metal, 'glasses');
-  if (bareheaded(l)) { put(skull().scalp(), skin.material as MeshStandardMaterial, 'scalp'); const cut = hairdo(l, skull()); if (cut) put(cut, fabric.strands, 'hairdo'); }
-  if (tucked(l)) put(hatHair(l, skull()), fabric.strands, 'hairdo');
+  if (bareheaded(l)) { put(skull().scalp(), skin.material as MeshStandardMaterial, 'scalp'); const cut = combed(l) ? null : hairdo(l, skull()); if (cut) put(cut, fabric.strands, 'hairdo'); }
+  if (tucked(l) || combed(l)) { const { hairs, coat } = comb(l, skull(), tucked(l)); fabric.tress.color.copy(hair); fabric.coat.color.copy(hair); put(coat, fabric.coat, 'hairdo'); put(hairs, fabric.tress, 'tresses'); }
   if (l.mane) put(mane(), fabric.strands, 'mane'); else if (l.cut === 'braids') tied(ropes(), 1.768, -0.058); else if (l.cut === 'back' || (l.woman && !l.cut)) tied(ponytail(), 1.735, -0.05);
   const beard = whiskers(l, skin.geometry); if (beard) put(beard, fabric.strands, 'whiskers');
   if (l.earrings !== undefined) put(studs(new Color(l.earrings)), fabric.metal, 'earrings');

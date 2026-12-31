@@ -1,6 +1,7 @@
-import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix4, Mesh, MeshPhysicalMaterial, type MeshStandardMaterial, Quaternion, RGBAFormat, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, RGBAFormat, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
 import type { Cut, Look } from '../people/look';
 import { rng } from '../physics/types';
+import { depth, tresses } from './tresses';
 
 const { smoothstep, lerp, clamp, degToRad: rad } = MathUtils;
 
@@ -33,6 +34,9 @@ function strands(): DataTexture {
 export function strandMaterial(): MeshStandardMaterial {
   return new MeshPhysicalMaterial({ map: strands(), bumpMap: strands(), bumpScale: 1.1, vertexColors: true, roughness: 0.68, specularIntensity: 0.3, side: DoubleSide, alphaTest: 0.3, alphaToCoverage: true });
 }
+
+/** The coat under combed hair, which fades into the skin instead of ending. */
+export function coatMaterial(): MeshStandardMaterial { return new MeshStandardMaterial({ map: strands(), vertexColors: true, roughness: 0.85, transparent: true, depthWrite: false }); }
 
 // ---------------------------------------------------------------- the head underneath
 const MIDDLE = new Vector3(0, 1.735, 0.055), ACROSS = 90, UPWARD = 46, LOW = -50, CROWN = 0.114, STEP_UP = (90 - LOW) / (UPWARD - 1), cross = new Vector3(), edge = new Vector3(), off = new Vector3();
@@ -135,66 +139,35 @@ const STYLES: Record<Exclude<Cut, 'shaved'>, Style> = {
   back: { top: 7, side: 5, lumps: 0.6 }, braids: { top: 7, side: 5 }, bob: { top: 15, side: 11, lumps: 0.8, rows: 44 }, long: { top: 12, side: 9, lumps: 0.8, rows: 48 },
 };
 
-/**
- * A short cut that has been combed: a smooth body of hair that stands off the scalp, covered in long narrow locks that all follow
- * the comb and sink back into it at their tips. `front`, `crown`, `side` and `nape` are how far it stands off the head in millimetres.
- * At the front the locks rise from the hairline and sweep back and `across` toward the golfer's left; `loose` is the share that stray.
- */
-interface Crop { front: number; crown: number; side: number; nape: number; across: number; loose: number; line: readonly (readonly [number, number])[] }
-const CROPS: Partial<Record<Cut, Crop>> = {
-  swept: { front: 30, crown: 16, side: 5, nape: 1.5, across: 0.95, loose: 0.04, line: [[0, 45], [16, 46], [30, 46], [42, 42], [52, 33], [59, 22], [64, 6], [68, -9], [79, -11], [84, 7], [104, 7], [115, -12], [135, -34], [180, -39]] },
-};
-function cropped(l: Look, skull: Skull, c: Crop, under = false): BufferGeometry {
-  const out = new Sheet(), r = rng((l.hair & 4095) + 11), rows = 30, around = 96, pole = way(180, 72), d = new Vector3(), end = new Vector3();
-  const line = (deg: number) => round(c.line, deg), azimuth = (v: Vector3) => (Math.atan2(v.x, v.z) * 180) / Math.PI, height = (v: Vector3) => (Math.asin(clamp(v.y, -1, 1)) * 180) / Math.PI;
-  const press = (y: number, z: number, off: number) => (l.hat === 'none' ? off : lerp(off, Math.min(off, under ? 0.001 : 0.003), smoothstep(y, rim(z) - 0.012, rim(z) - 0.002) * (under ? 1 : 1 - smoothstep(y, rim(z) + 0.02, rim(z) + 0.034))) - (under ? 0.016 * smoothstep(y, rim(z) - 0.004, rim(z) + 0.022) : 0));
-  // How much of the head's top a direction belongs to, and how far the hair stands off there: most above the forehead, a little to the side it is combed.
-  const above = (v: Vector3) => smoothstep(height(v), 20 - 6 * v.z, 50 - 6 * v.z), stand = (v: Vector3) => {
-    const over = height(v) - line(azimuth(v)), up = above(v), fore = smoothstep(v.z, -0.1, 0.62), low = smoothstep(height(v), -40, 8);
-    return (lerp(lerp(c.nape, c.side, low), lerp(c.crown, c.front * (1 + 0.16 * clamp(v.x * 2, -1, 1)), fore), up) * Math.pow(smoothstep(over, -1.5, lerp(26, 13, up)), 0.7)) / 1000;
-  };
-  // Which way the comb went: up from the forehead, across and back over the top, and down behind and at the sides.
-  const comb = (v: Vector3, to: Vector3) => {
-    const up = above(v), back = smoothstep(-v.z, 0.2, 0.75), side = Math.sign(v.x) || 1; to.set(lerp(c.across, 0.1, back), lerp(0.25, -0.9, back), -0.62).multiplyScalar(up);
-    to.x += 0.12 * side * (1 - up); to.y -= 1 - up; to.z -= 0.5 * (1 - up); return to.addScaledVector(v, -to.dot(v)).normalize();
-  };
+/** The cut that was grown strand by strand, for the men who have it, and what shows of any man's short hair below a hat. */
+const COMBED: Partial<Record<Cut, true>> = { swept: true };
+const LINE: typeof HAIRLINE = [[0, 45], [14, 45.5], [28, 46], [38, 43], [47, 35], [54, 25], [60, 14], [64, 2], [68, -8], [79, -9], [84, 8], [104, 8], [115, -12], [135, -33], [180, -38]];
+/** Under a hat the hair lies flat from the sweatband up, and stops a little above it. */
+const flat = (y: number, z: number, off: number): number => lerp(off, Math.min(off, 0.001), smoothstep(y, rim(z) - 0.014, rim(z) - 0.002)) - 0.016 * smoothstep(y, rim(z) - 0.004, rim(z) + 0.022);
+/** The shadow between the hairs: a dark skin that lies low in them and fades out where they thin. */
+function coat(skull: Skull, under: boolean, long: number): BufferGeometry {
+  const out = new Sheet(), rows = 30, around = 96, pole = way(180, 72), d = new Vector3(), end = new Vector3();
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= around; i++) {
-    const deg = (i / around) * 360, t = j / rows, angle = pole.angleTo(end.copy(way(deg, line(deg) + 2.2 * smoothstep(line(deg), 26, 40)))) * (1 + 0.008 * Math.sin(i * 2.7) + 0.007 * Math.sin(i * 7.1)); d.copy(pole).multiplyScalar(Math.sin((1 - t) * angle) / Math.sin(angle)).addScaledVector(end, Math.sin(t * angle) / Math.sin(angle)).normalize();
-    const up = above(d), edge = 1 - t, reach = skull.reach(d); d.multiplyScalar(reach + press(MIDDLE.y + d.y * reach, MIDDLE.z + d.z * reach, 0.8 * stand(d)) + 0.0005).add(MIDDLE);
-    out.point(d, lerp(0.72, 0.8, up), lerp(0.24, 1.08, smoothstep(edge, -0.01, lerp(0.24, 0.1, up))), (i / around) * 26, t * 6);
+    const deg = (i / around) * 360, t = j / rows, angle = pole.angleTo(end.copy(way(deg, round(LINE, deg) - lerp(3, 0.5, smoothstep(Math.cos(rad(deg)), 0.6, 0.85))))); d.copy(pole).multiplyScalar(Math.sin((1 - t) * angle) / Math.sin(angle)).addScaledVector(end, Math.sin(t * angle) / Math.sin(angle)).normalize();
+    const thick = smoothstep(1 - t, 0, 0.25), reach = skull.reach(d), y = MIDDLE.y + d.y * reach, z = MIDDLE.z + d.z * reach, off = lerp(0.0006, 0.75 * long * depth((Math.atan2(d.x, d.z) * 180) / Math.PI, (Math.asin(clamp(d.y, -1, 1)) * 180) / Math.PI), thick);
+    d.multiplyScalar(reach + (under ? flat(y, z, off) : off)).add(MIDDLE); out.point(d, 0.8, 1.5 * smoothstep(1 - t, 0, lerp(0.17, 0.05, smoothstep(d.z, 0.2, 0.6))), (i / around) * 26, t * 6);
   }
-  out.weave(rows + 1, around + 1, 0);
-  const g = out.done({ rows: rows + 1, across: around + 1 }); if (under) return g;
-  const first = out.count, soft: number[] = [], n = new Vector3(), flow = new Vector3(), wide = new Vector3(), p = new Vector3(), bump = lumps(l.hair & 1023);
-  const N = 1900, FRONT = 420, STEPS = 5; for (let k = -FRONT; k < N; k++) {
-    // Closer together along the front hairline, where every root shows.
-    if (k < 0) { const deg = (r() - 0.5) * 92; d.copy(way(deg, line(deg) - 1.6 + 8 * r() ** 1.4)); } else { const y = 1 - ((k + 0.5) / N) * 1.6, a = k * 2.39996; d.set(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)); }
-    const over = height(d) - line(azimuth(d)); const top = above(d); if (over < (k < 0 ? -2 : 0.4) || top < 0.42 + 0.4 * r()) continue;
-    const  fore = smoothstep(d.z, 0.1, 0.6) * top, stray = r() < c.loose * top, long = lerp(0.008, 0.032 + 0.012 * fore, top) * (0.75 + 0.5 * r()), w = lerp(0.0014, 0.0021, top) * (0.7 + 0.6 * r()) * (stray ? 0.3 : k < 0 ? 0.5 : 1), layer = 0.86 + 0.2 * r(), tint = lerp(0.76, 1, top) * (0.86 + 0.28 * r()) * (r() < 0.12 * top ? 1.18 : 1), from = out.count, u = r() * 3, v = r(), tilt = (r() - 0.5) * 0.35, sway = bump(d.x * 4, d.y * 4, d.z * 4) * 0.16 + (r() - 0.5) * 0.16;
-    for (let j = 0; j <= STEPS; j++) {
-      const t = j / STEPS, reach = skull.reach(d); comb(d, flow); wide.crossVectors(flow, n.copy(d)).normalize(); flow.addScaledVector(wide, sway).normalize(); wide.crossVectors(flow, n).normalize();
-      // Out of the scalp, up onto the body of the hair, along it, and back in at the tip.
-      const off = stand(d) * layer * lerp(0.25, 1, smoothstep(t, 0, 0.42)) * (1 - 0.1 * t * t) + 0.0006 + (stray ? 0.004 * t * t : 0);
-      p.copy(d).multiplyScalar(reach + press(MIDDLE.y + d.y * reach, MIDDLE.z + d.z * reach, off)).add(MIDDLE); const half = w * (0.75 + 0.5 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.72)) * (1 - 0.8 * t ** 4);
-      for (const q of [-1, 1]) { out.point(p.clone().addScaledVector(wide, q * half).addScaledVector(n, q * half * tilt), tint * lerp(0.72, 1.12, smoothstep(t, 0, 0.7)), j === STEPS ? 0.3 : j === 0 ? lerp(0.45, 1, smoothstep(over, 1, 9)) : 1.08 - 0.25 * t, u + q * half * 24, v + t * long * 9); soft.push(n.x + q * wide.x * 0.3, n.y + q * wide.y * 0.3, n.z + q * wide.z * 0.3); }
-      d.addScaledVector(flow, long / STEPS / (reach + off)).normalize();
-    }
-    for (let j = 0; j < STEPS; j++) { const e = from + j * 2; out.index.push(e, e + 1, e + 2, e + 1, e + 3, e + 2); }
-  }
-  const all = out.done(), nor = all.attributes.normal as BufferAttribute, flat = g.attributes.normal; for (let i = 0; i < first; i++) nor.setXYZ(i, flat.getX(i), flat.getY(i), flat.getZ(i));
-  // A lock is lit like the head it lies on, not like the flat card it is.
-  for (let i = first; i < nor.count; i++) { const e = (i - first) * 3; p.set(soft[e], soft[e + 1], soft[e + 2]).normalize(); nor.setXYZ(i, p.x, p.y, p.z); }
-  return all;
+  out.weave(rows + 1, around + 1, 0); return out.done({ rows: rows + 1, across: around + 1 });
+}
+/** Hair for a head: the ribbons, and the dark coat below them. */
+export interface Combed { hairs: BufferGeometry; coat: BufferGeometry }
+export const combed = (l: Look): boolean => !!l.cut && !!COMBED[l.cut] && l.hat === 'none';
+export function comb(l: Look, skull: Skull, under: boolean): Combed {
+  const long = !under ? 1 : l.cut === 'fade' ? 0.35 : l.cut === 'messy' ? 1.15 : 0.85;
+  return { hairs: tresses(skull, MIDDLE, under ? (y, z, off) => (y > rim(z) + 0.012 ? null : flat(y, z, off)) : (_y, _z, off) => off, long), coat: coat(skull, under, long) };
 }
 
 /** What shows of a man's short hair below a hat: trimmed sides and a tapered nape, pressed flat from the sweatband up. */
 export const tucked = (l: Look): boolean => !!l.face && !l.woman && l.cut !== 'shaved' && !['none', 'visor'].includes(l.hat);
-export function hatHair(l: Look, skull: Skull): BufferGeometry { const c = CROPS.swept!; return cropped(l, skull, l.cut === 'fade' ? { ...c, side: 1.2, nape: 0.6 } : l.cut === 'messy' ? { ...c, side: 7, nape: 4 } : c, true); }
 
 /** The hair on a head without a hat, or with a visor, whose band presses it down. */
 export function hairdo(l: Look, skull: Skull): BufferGeometry | null {
   if (!l.cut || l.cut === 'shaved') return null;
-  const crop = CROPS[l.cut]; if (crop) return cropped(l, skull, crop);
   const s = STYLES[l.cut], fall = l.cut === 'bob' || l.cut === 'long', rows = s.rows ?? (s.curl ? 58 : 30), around = s.curl ? 180 : 110, out = new Sheet(), bump = lumps(l.hair & 1023), seed = rng((l.hair & 4095) + 5), pole = way(180, 66);
   const curls = s.curl && Array.from({ length: s.curl[0] }, (_, i) => { const y = 1 - (i + 0.5) / s.curl![0] * 1.62, a = i * 2.39996 + (seed() - 0.5) * 0.5; return { d: new Vector3(Math.cos(a) * Math.sqrt(1 - y * y), y, Math.sin(a) * Math.sqrt(1 - y * y)), k: 0.7 + 0.6 * seed() }; });
   let swirl: { d: Vector3; k: number } | null = null, high = 0;
