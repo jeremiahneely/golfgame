@@ -316,7 +316,7 @@ All holes share one frame of metres; on the Dam 9 the origin is the back tee of 
 
 ## What a player downloads
 
-The build (`vite.config.ts`) stores each course's ground heights as the differences between neighbouring points (`src/course/packing.ts`), which compresses to about half as much. `public/assets` and the tools that write it are unchanged, and `npm run dev` serves those files as they are. Short sounds go out as FLAC, which loses nothing (`tools/build-sounds.py`, needs ffmpeg). `public/_headers` lets a browser keep built scripts and styles, whose names change with their contents.
+The build (`vite.config.ts`) stores each course's ground heights as the differences between neighbouring points (`src/course/packing.ts`), which compresses to about half as much. `public/assets` and the tools that write it are unchanged, and `npm run dev` serves those files as they are. Short sounds go out as FLAC, which loses nothing (`tools/build-sounds.py`, needs ffmpeg). Phones load the four 2048-pixel turf pictures at 1024 (`*-phone.webp`, resized from the originals with Pillow; redo them when an original changes). `public/_headers` lets a browser keep built scripts and styles, whose names change with their contents.
 
 ## What is measured and what is inferred
 
