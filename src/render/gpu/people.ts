@@ -287,9 +287,7 @@ const LEATHER: Record<'shoe' | 'glove', Node> = {
 fn shoeLeather(c0: vec3f, p: vec3f) -> vec3f {
   let sole = p.y - 0.004 * cos(31.0 * p.z); let tread = 1.0 - smoothstep(0.011, 0.014, sole);
   var rubber = mix(vec3f(0.74, 0.76, 0.72), vec3f(0.01, 0.027, 0.038), tread); rubber *= 1.0 - 0.28 * seamStripe(sole - 0.025, 0.001);
-  let c = mix(min(vec3f(0.9), c0 * 1.34), rubber, 1.0 - smoothstep(0.029, 0.031, sole));
-  let counter = seamStripe(p.y + 0.45 * p.z - 0.056, 0.007) * (1.0 - smoothstep(-0.01, 0.03, p.z));
-  return mix(c, vec3f(0.01, 0.27, 0.24), counter);
+  return mix(min(vec3f(0.9), c0 * 1.34), rubber, 1.0 - smoothstep(0.029, 0.031, sole));
 }`, [SEAM]),
   glove: wgslFn(/* wgsl */`
 fn gloveLeather(c0: vec3f, p: vec3f) -> vec3f {

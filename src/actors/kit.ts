@@ -143,8 +143,6 @@ const SHOE = /* glsl */`
   vec3 rubber = mix(vec3(0.74, 0.76, 0.72), vec3(0.01, 0.027, 0.038), tread);
   rubber *= 1.0 - 0.28 * stripe(sole - 0.025, 0.001);
   diffuseColor.rgb = mix(min(vec3(0.9), diffuseColor.rgb * 1.34), rubber, 1.0 - smoothstep(0.029, 0.031, sole));
-  float counter = stripe(p.y + 0.45 * p.z - 0.056, 0.007) * (1.0 - smoothstep(-0.01, 0.03, p.z));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.01, 0.27, 0.24), counter);
 `;
 
 /** Add leather detailing in the existing draw calls, using the original shoe atlas. */
