@@ -393,6 +393,49 @@ def hemmed(p, q, uv, uvq, w):
     return p, q, uvq, w
 
 
+def cuffed(p, q, uv, uvq, w):
+    """Trouser legs that hang clear of the shoe, resting on its laces in front and lower at the heel, with a lip turned under."""
+    at = (p - [0, SOLE, 0]) / 10
+    side, low = np.sign(at[:, 0]), at[:, 1] < .30
+    out = np.stack([at[:, 0] - side * .203, at[:, 2] - .008], 1)
+    r, front = np.hypot(*out.T), out[:, 1] / np.maximum(np.hypot(*out.T), 1e-6)
+    ease = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    clear = .0655 + .013 * np.clip(front, 0, 1) ** 2 + .004 * np.clip(-front, 0, 1) ** 2
+    wide = np.where(low, r + np.maximum(0, clear - r) * (1 - ease(.09, .27, at[:, 1])), r)
+    lift = np.where(low, (.036 * np.clip(front, 0, 1) ** 1.5 + .004) * (1 - ease(.06, .21, at[:, 1])), 0)
+    k = wide / np.maximum(r, 1e-6)
+    p = np.stack([side * .203 + out[:, 0] * k, at[:, 1] + lift, .008 + out[:, 1] * k], 1) * 10 + [0, SOLE, 0]
+    p[~low] = at[~low] * 10 + [0, SOLE, 0]
+    # The hem lies on the shoe and goes with it some of the way.
+    w = w.copy()
+    for s in 'LR':
+        own = low & (side == (1 if s == 'L' else -1))
+        share = (.42 * (1 - ease(.065, .15, at[:, 1])) * own)[:, None]
+        w = w * (1 - share)
+        w[:, kept['foot.' + s]] += share[:, 0]
+    for ring in loops(q):
+        if (at[ring, 1] > .3).any():
+            continue
+        size, k = len(p), len(ring)
+        c = p[ring].mean(0)
+        inward = (c - p[ring]) * [1, 0, 1]
+        inward /= np.linalg.norm(inward, axis=1, keepdims=True)
+        p = np.concatenate([p, p[ring] + inward * .03, p[ring] + inward * .035 + [0, .14, 0]])
+        w = np.concatenate([w, w[ring], w[ring]])
+        of = {}
+        for f, g in zip(q, uvq):
+            for v, t in zip(f, g):
+                of.setdefault(v, t)
+        t, new, to = np.array([of[v] for v in ring]), [], []
+        for i in range(k):
+            j = (i + 1) % k
+            for lo, hi in ((lambda m: ring[m], lambda m: size + m), (lambda m: size + m, lambda m: size + k + m)):
+                new.append([lo(j), lo(i), hi(i), hi(j)])
+                to.append([t[j], t[i], t[i], t[j]] if abs(np.subtract(uv[t[i]], uv[t[j]])).max() < .1 else [t[i]] * 4)
+        q, uvq = np.concatenate([q, new]), np.concatenate([uvq, to])
+    return p, q, uvq, w
+
+
 worn = {}
 for n in ('shirt', 'trousers'):
     m = np.load(WORK / f'{n}-mesh.npz')
@@ -431,6 +474,8 @@ for n in ('shirt', 'trousers'):
     back = back.reshape(-1, 4)
     if n == 'shirt':
         p, q, back, w = hemmed(p, q, unique, back, w)
+    else:
+        p, q, back, w = cuffed(p, q, unique, back, w)
     worn[n] = p, w, q
     add(n, p, q, back, unique, w)
 
@@ -697,6 +742,10 @@ for n, m in maps.items():
     fill[..., 2] += 1e-3
     even = nd.gaussian_filter(ao * (on & ~bad), 5) / good
     nrm = np.where(bad[..., None], fill, nrm)
+    if n == 'trousers':                 # folds caught against the shoe would stay there as stains
+        k = np.clip((.20 - y) / .08, 0, 1)
+        ao, nrm = ao + (np.maximum(ao, .86) - ao) * k, nrm + (np.array([0, 0, 1]) - nrm) * (k * .55)[..., None]
+        even = even + (np.maximum(even, .86) - even) * k
     if n == 'shirt':                    # what hangs between the pectorals reads as a row of buttons
         k = np.exp(-(x / .022) ** 2) * (z > 0) * (y < 1.40) * .75
         nrm = nrm * (1 - k)[..., None] + np.array([0, 0, 1]) * k[..., None]
@@ -790,3 +839,8 @@ for who, shape in own.items():
 (OUT / 'golfer.json').write_text(json.dumps(meta, separators=(',', ':')))
 (OUT / 'golfer.b64.txt').write_text(base64.b64encode(blob).decode())
 print('height', (max(p['position'][:, 1].max() for p in parts) - floor) / 10, 'triangles', {p['name']: len(p['index']) // 3 for p in parts}, 'bytes', len(blob))
+# The hair is combed apart from this, by tools/hair, and joins the file last.
+sys.path.insert(0, str(Path(__file__).parent / 'hair'))
+import cards
+
+cards.install(np.load(Path(cards.HERE) / 'swept.npz'))

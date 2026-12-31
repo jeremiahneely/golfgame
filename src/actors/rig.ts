@@ -324,6 +324,7 @@ export class Rig {
       for (let k = 1; k < 4; k++) B[`finger1-${k}${L}`].quaternion.setFromAxisAngle(fold, k > 1 ? 0.35 * loose : 0).premultiply(k === 1 ? this.rest[i][1] : STILL).slerp(closed[`finger1-${k}`], firm);
       if (h.joined > 0) for (const j of this.joints[i]) B[j.name].quaternion.slerp(held.slerpQuaternions(j.club, j.putt, h.putt), h.joined);
     });
+    this.body.crease();
   }
 
   private static readonly PARENT: Record<string, string> = { spine05: 'root', spine03: 'spine05', spine01: 'spine03', neck01: 'spine01', head: 'neck01', foot: 'lowerleg01', 'toe1-1': 'foot', clavicle: 'spine01' };
