@@ -111,12 +111,13 @@ it('turns the hips first, then the chest, then the arms, each slowing before the
   }
 });
 
+// In the last twentieth of a second the club swings past the hands and may hold them back a little, as it does in a real swing.
 it('stops the hands once, at the top, and has them gather speed all the way down', () => {
   for (const [club, loft] of [['dr', 10], ['7i', 33], ['pw', 46]] as const) for (const length of [1, 0.95, 0.85, 0.7, 0.5]) {
     const s = full.setup(clubSpec(club, loft)), hit = impactAt(false, length), hands = (t: number) => sample(s, length, hit + t).club.at, name = `${club} ${length}`;
     const speeds = Array.from({ length: 29 }, (_, i) => { const t = -0.6 + i * 0.02; return { t, v: hands(t + 0.005).distanceTo(hands(t - 0.005)) / 0.01 }; });
     const top = speeds.reduce((a, b) => (b.v < a.v ? b : a)), down = speeds.filter((q) => q.t >= top.t); expect(top.v, name).toBeLessThan(0.4); expect(top.t, name).toBeLessThan(-0.2);
-    for (let i = 1; i < down.length; i++) { expect(down[i].v, `${name} hands slow down at ${down[i].t.toFixed(2)}`).toBeGreaterThan(down[i - 1].v - 0.12); expect(hands(down[i].t).y - hands(down[i - 1].t).y, `${name} hands rise at ${down[i].t.toFixed(2)}`).toBeLessThan(0.004); }
+    for (let i = 1; i < down.length; i++) { expect(down[i].v, `${name} hands slow down at ${down[i].t.toFixed(2)}`).toBeGreaterThan(down[i - 1].v - (down[i].t > -0.05 ? 0.25 : 0.12)); expect(hands(down[i].t).y - hands(down[i - 1].t).y, `${name} hands rise at ${down[i].t.toFixed(2)}`).toBeLessThan(0.004); }
   }
 });
 
@@ -143,5 +144,21 @@ it('brings the hands and the club down on one tilted path, as seen from behind t
     for (let k = 40; k <= 90; k++) { const a = k * Math.PI / 180, up = new Vector3(0, Math.cos(a), Math.sin(a)), far = Math.max(...heads.map((h) => Math.abs(h.dot(up)))); if (far < off) { off = far; tilt = k; } }
     expect(off, `${club} ${length} strays from its path`).toBeLessThan(0.2); expect(out, `${club} ${length} hands`).toBeLessThan(0.16);
     expect(tilt).toBeGreaterThan(45); expect(tilt).toBeLessThan(75);
+  }
+});
+
+it('keeps the back long, the trail arm easy going back, and takes the club round the body after the ball', () => {
+  for (const [club, loft] of [['dr', 10], ['7i', 33]] as const) {
+    const s = full.setup(clubSpec(club, loft)), hit = impactAt(false, 1), at = (t: number) => sample(s, 1, hit + t);
+    const up = (q: Quaternion) => new Vector3(0, 1, 0).applyQuaternion(q), bend = (t: number) => up(at(t).pose.pelvis).angleTo(up(at(t).pose.chest)) * 57.3;
+    // The hips tip with the chest. Upright hips under a bent chest look like a broken back.
+    for (const t of [-1.2, -0.9, -0.6, -0.31, -0.17, -0.1]) expect(bend(t), `${club} back bends at ${t}`).toBeLessThan(19);
+    for (const t of [0, 0.08, 0.16, 0.25]) expect(bend(t), `${club} back bends at ${t}`).toBeLessThan(26);
+    // How far the trail arm is folded, from the shoulder to the wrist.
+    const fold = (t: number) => { const { pose, club: c } = at(t); rig.join(1, pose.hands[1], c.at, c.turn); return 2 * Math.acos(Math.min(1, pose.hands[1].at.distanceTo(rig.shoulder(pose, 1)) / rig.armLength)) * 57.3; };
+    expect(fold(-0.95), `${club} trail elbow`).toBeLessThan(20); expect(fold(-0.85), `${club} trail elbow`).toBeLessThan(28);
+    // The hands go round and up to the finish without climbing over the head, and the club ends lower than the hands, behind the neck.
+    const end = at(1).club.at.y; for (let t = 0.1; t < 1; t += 0.05) expect(at(t).club.at.y, `${club} hands at ${t.toFixed(2)}`).toBeLessThan(end + 0.03);
+    expect(at(1).face.y).toBeLessThan(end - 0.15); expect(at(0.15).face.y).toBeLessThan(at(0.15).club.at.y + s.spec.length * 0.6);
   }
 });
