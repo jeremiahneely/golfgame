@@ -240,7 +240,7 @@ def compare():
         where, nor = np.zeros(on.shape + (3,)), np.zeros(on.shape + (3,))
         where[on], nor[on] = (fine[fine_f[j][row, corner2]] * share2).sum(1), goal
         # In a fold the cloth round about stands further out, by some millimetres.
-        deep = sum(((np.stack([blur(where[..., c], r) for c in range(3)], 2) - where) * nor).sum(2) * k for r, k in ((5, 65), (11, 28)))
+        deep = sum(((np.stack([blur(where[..., c], r) for c in range(3)], 2) - where) * nor).sum(2) * k for r, k in ((5, 24), (11, 12)))
         deep = deep - blur(deep * whole, 28)                             # a leg is round, and that alone is no fold
         shade = np.ones(on.shape)
         shade[on] = 1 - np.clip(deep[on], -.04, .3) * (1 - step(.95, .99, height)) * step(.10, .17, height) * (1 if name == 'stand' else .4 + .6 * step(.25, .5, height))

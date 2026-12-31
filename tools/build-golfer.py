@@ -4,8 +4,8 @@
     npm pack ara3d-data && tar xzf ara3d-data-*.tgz        # only its CC0 data files are read
     python tools/build-golfer.py package/assets work
 
-The clothes are draped and baked in Blender by golfer-cloth.py, and the trousers' folds by golfer-folds.py, which takes about
-eight minutes. What it makes is kept in
+The clothes are draped and baked in Blender by golfer-cloth.py, and the trousers' folds by golfer-folds.py, about eight
+minutes in all. What they make is kept in
 the folder `work`; delete it to drape them afresh.
 
 The body faces +z with its left hand toward +x, feet on y = 0, in metres. Bones have no rest rotation: only positions.
