@@ -69,11 +69,21 @@ function carry(a0: Vector3, b0: Vector3, a1: Vector3, b1: Vector3): Quaternion {
   return new Quaternion().setFromRotationMatrix(basis(a1, b1).multiply(basis(a0, b0).transpose()));
 }
 
+/**
+ * The turn part of the way up a spine from the pelvis to the chest. The lean goes straight from the one to the other and the
+ * twist is shared out apart from it, as in a real back. Mixing the two would swing the ribs out sideways in a full turn.
+ */
+function between(pelvis: Quaternion, chest: Quaternion, k: number): Quaternion {
+  const rel = pelvis.clone().invert().multiply(chest); if (rel.w < 0) rel.set(-rel.x, -rel.y, -rel.z, -rel.w);
+  const twist = new Quaternion(0, rel.y, 0, rel.w).normalize(), lean = rel.multiply(twist.clone().invert()), none = new Quaternion();
+  return pelvis.clone().multiply(none.clone().slerp(lean, k)).multiply(none.slerp(twist, k));
+}
+
 /** From the grip's frame (z down the shaft) to a club hanging from its butt (-y down the shaft). */
 const UPRIGHT = about(X, Math.PI / 2);
 const SIDES = ['L', 'R'] as const;
 const quat = (q: number[]): Quaternion => new Quaternion().fromArray(q).normalize(), held = new Quaternion();
-const FINGERS = [2, 3, 4, 5], CURL = [1.15, 1.45, 0.95];
+const FINGERS = [2, 3, 4, 5], /** How far each joint of a hand at rest is bent, for a curl of 1. */ EASY = [0.75, 1.5, 0.9], STILL = new Quaternion();
 /** The angle between each hand and the shaft it holds (lead, trail), and half the thickness of a grip and of a finger. */
 const THUMB = [[0, 0.15, 0.3], [-0.2, 0.15, 0.55]], SLANT = [0.84, 0.72], GRIP = 0.0115, FINGER = 0.0085;
 interface Grip {
@@ -84,8 +94,12 @@ interface Grip {
   reach: number[];
 }
 
+/** How far the shoulders of a wider golfer sit forward, for each radian their arms hang further out. */
+const GIRTH = 3;
 /** Turns a `Pose` into bone rotations: spine shared out along its length, arms and legs solved to reach their ends. */
 export class Rig {
+  /** How much further out the arms of a wider golfer go, in radians. */
+  girth = 0;
   readonly armLength: number;
   readonly legLength: number;
   /** Height of the ankle above the sole. */
@@ -107,7 +121,14 @@ export class Rig {
       const fold = new Vector3().crossVectors(along, palm).normalize();
       return { along, palm, hold, fold, ...this.wrap(s, along, palm, hold.clone().add(w), fold) };
     }) as [Grip, Grip];
+    // The skeleton stands with its fingers spread. At rest they lie almost side by side, and the thumb falls in beside the index finger.
+    this.rest = SIDES.map((s, i) => {
+      const { along, palm } = this.grips[i], run = (f: number) => body.rest[`finger${f}-2.${s}`].head.clone().sub(body.rest[`finger${f}-1.${s}`].head).normalize(), toward = (a: Vector3, b: Vector3, k: number) => STILL.clone().slerp(new Quaternion().setFromUnitVectors(a, b), k);
+      return Object.fromEntries([...FINGERS.map((f) => [f, toward(run(f), along.clone().addScaledVector(palm, run(f).dot(palm)).normalize(), 0.55)]), [1, toward(run(1), along.clone().addScaledVector(palm, 0.45).normalize(), 0.62)]]);
+    });
   }
+  /** What turns each finger, and the thumb as number 1, from the spread of the skeleton to a hand at rest. */
+  private readonly rest: Record<number, Quaternion>[];
 
   /** Closes a hand round a shaft: each finger runs under the grip and round it, and the thumb lies down the top. */
   private wrap(s: 'L' | 'R', along: Vector3, palm: Vector3, axis: Vector3, fold: Vector3): Pick<Grip, 'closed' | 'reach'> {
@@ -188,6 +209,11 @@ export class Rig {
     for (let n = 0; n < 3; n++) at.copy(this.shoulder(p, i, at)).add(arm);
     return at;
   }
+  /** Brings a shoulder forward round the ribs, by a share of the collarbone's length, so that an arm hanging in front of the chest lies on the shirt and not in it. */
+  forward(p: Pose, i: number, by: number): Vector3 {
+    const r = this.body.rest, L = `.${SIDES[i]}`;
+    return p.hands[i].collar.copy(r['upperarm01' + L].head).sub(r['clavicle' + L].head).normalize().add(new Vector3(0, 0, by)).normalize();
+  }
   /** The direction from the root of a collarbone to a point, seen from the chest. */
   toward(p: Pose, i: number, at: Vector3): Vector3 {
     return at.clone().sub(this.trunkPoint(p, this.body.rest[`clavicle.${SIDES[i]}`].head)).applyQuaternion(p.chest.clone().invert()).normalize();
@@ -197,12 +223,12 @@ export class Rig {
     const r = this.body.rest, root = r[`clavicle.${SIDES[i]}`].head, collar = p.hands[i].collar, set = Math.min(1, collar.length());
     const reach = this.toward(p, i, at), free = new Vector3(i ? -0.35 : 0.35, -0.9, 0.25).normalize();
     const turn = new Quaternion().slerp(new Quaternion().setFromUnitVectors(free, reach), 0.2);
-    if (set > 0) turn.slerp(new Quaternion().setFromUnitVectors(r[`upperarm01.${SIDES[i]}`].head.clone().sub(root).normalize(), collar.clone().normalize()), set);
+    if (set > 0) turn.slerp(new Quaternion().setFromUnitVectors(r[`upperarm01.${SIDES[i]}`].head.clone().sub(root).normalize(), collar.clone().normalize().add(new Vector3(0, 0, GIRTH * this.girth)).normalize()), set);
     return p.chest.clone().multiply(turn);
   }
-  private trunkPoint(p: Pose, rest: Vector3): Vector3 {
+  trunkPoint(p: Pose, rest: Vector3): Vector3 {
     const r = this.body.rest, at = p.hip.clone(), spine = ['root', 'spine05', 'spine03', 'spine01'];
-    for (let k = 0; k < 3; k++) at.add(r[spine[k + 1]].head.clone().sub(r[spine[k]].head).applyQuaternion(p.pelvis.clone().slerp(p.chest, k / 3)));
+    for (let k = 0; k < 3; k++) at.add(r[spine[k + 1]].head.clone().sub(r[spine[k]].head).applyQuaternion(between(p.pelvis, p.chest, k / 3)));
     return at.add(rest.clone().sub(r.spine01.head).applyQuaternion(p.chest));
   }
 
@@ -240,7 +266,7 @@ export class Rig {
   apply(p: Pose): void {
     const r = this.body.rest, B = this.body.bones, T = this.turned;
     B.root.position.copy(p.hip); this.set('root', p.pelvis);
-    this.set('spine05', p.pelvis.clone().slerp(p.chest, 1 / 3)); this.set('spine03', p.pelvis.clone().slerp(p.chest, 2 / 3)); this.set('spine01', p.chest);
+    this.set('spine05', between(p.pelvis, p.chest, 1 / 3)); this.set('spine03', between(p.pelvis, p.chest, 2 / 3)); this.set('spine01', p.chest);
     this.set('neck01', p.chest.clone().slerp(p.head, 0.45)); this.set('head', p.head);
     SIDES.forEach((s, i) => {
       const L = `.${s}`, f = p.feet[i], hipAt = p.hip.clone().add(r['upperleg01' + L].head.clone().sub(r.root.head).applyQuaternion(p.pelvis));
@@ -263,7 +289,7 @@ export class Rig {
         const limitReach = this.armLength * 0.9995 * Math.cos(relief);
         // Rock the shoulders together on putts. A low lead shoulder otherwise
         // folds the arm back toward the torso, forcing the wrist into a sharp kink.
-        const puttingReach = Math.min(limitReach, Math.max(distance, this.armLength * 0.997));
+        const puttingReach = Math.min(limitReach, Math.max(distance, this.armLength * 0.975));
         const reach = Math.min(limitReach, distance) * (1 - h.putt) + h.putt * puttingReach;
         if (Math.abs(distance - reach) > 1e-6) {
           const d = target.length(), r = bone.length();
@@ -302,11 +328,12 @@ export class Rig {
       }
       const { fold, closed } = this.grips[i], firm = Math.min(1, Math.max(0, (h.curl - 0.5) / 0.4)), loose = Math.min(h.curl, 0.5);
       for (const n of FINGERS) for (let k = 0; k < 3; k++) {
-        const name = `finger${n}-${k + 1}`; B[name + L].quaternion.setFromAxisAngle(fold, CURL[k] * loose * (1 + (n - 3) * 0.05 * (1 - loose))).slerp(closed[name], firm);
+        const name = `finger${n}-${k + 1}`; B[name + L].quaternion.setFromAxisAngle(fold, EASY[k] * loose * (1 + (n - 3) * 0.16)); if (!k) B[name + L].quaternion.premultiply(this.rest[i][n]); B[name + L].quaternion.slerp(closed[name], firm);
       }
-      for (let k = 1; k < 4; k++) B[`finger1-${k}${L}`].quaternion.setFromAxisAngle(fold, k > 1 ? 0.16 * loose : 0).slerp(closed[`finger1-${k}`], firm);
+      for (let k = 1; k < 4; k++) B[`finger1-${k}${L}`].quaternion.setFromAxisAngle(fold, k > 1 ? 0.35 * loose : 0).premultiply(k === 1 ? this.rest[i][1] : STILL).slerp(closed[`finger1-${k}`], firm);
       if (h.joined > 0) for (const j of this.joints[i]) B[j.name].quaternion.slerp(held.slerpQuaternions(j.club, j.putt, h.putt), h.joined);
     });
+    this.body.crease();
   }
 
   private static readonly PARENT: Record<string, string> = { spine05: 'root', spine03: 'spine05', spine01: 'spine03', neck01: 'spine01', head: 'neck01', foot: 'lowerleg01', 'toe1-1': 'foot', clavicle: 'spine01' };

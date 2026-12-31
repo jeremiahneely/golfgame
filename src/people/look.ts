@@ -5,7 +5,9 @@ export type Hat = 'cap' | 'bucket' | 'straw' | 'none' | 'visor' | 'trucker' | 'b
 /** A haircut of its own, for a head that shows it. `ring` is what is left round a bald crown, `set` is short and curled, and `back` is drawn back into a ponytail. */
 export type Cut = 'fade' | 'short' | 'swept' | 'messy' | 'curls' | 'mop' | 'set' | 'ring' | 'back' | 'braids' | 'bob' | 'long' | 'shaved';
 /** What makes a face somebody's own, each from about -1 to 1 with 0 for the shared one. */
-export interface Face { jaw?: number; chin?: number; cheeks?: number; nose?: number; bridge?: number; lips?: number }
+export interface Face { jaw?: number; chin?: number; cheeks?: number; nose?: number; bridge?: number; lips?: number;
+  /** The name of a whole face modelled for this golfer alone (`FACES` in tools/build-golfer.py). */
+  model?: string }
 /** What one golfer looks like. Colours are sRGB numbers. */
 export interface Look {
   /** First name, for messages. */
@@ -24,7 +26,7 @@ export interface Look {
   skin: number; hair: number; beard: number;
   hat: Hat; hatColour: number; glasses: boolean;
   shirt: number; trim: number;
-  /** 0 plain, 1 wide hoops, 2 fine stripes, 3 a contrast yoke, 4 argyle, 5 a loud print, 6 cable knit, 7 cut on the slant, 8 a hooded top, 9 braces over a plain shirt, 10 a windowpane check. */
+  /** 0 plain, 1 wide hoops, 2 fine stripes, 3 a contrast yoke, 4 argyle, 5 a loud print, 6 cable knit, 7 cut on the slant, 8 a hooded top, 9 braces over a plain shirt, 10 a windowpane check, 11 club stripes edged in the accent, collar and all. */
   pattern: number;
   /** Forearms: bare, or in sleeves of this colour. */
   sleeve: number | null;

@@ -13,7 +13,7 @@ export function tailor(g: BufferGeometry, part: string): void {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     if (part === 'shoes') {
       // Taper the socks inside the hem, including when the foot rolls onto its toe.
-      const taper = 0.42 * smoothstep(y, 0.094, 0.155);
+      const taper = 0.6 * smoothstep(y, 0.068, 0.125);
       p.setXYZ(i, lerp(x, Math.sign(x) * 0.2, taper), y, lerp(z, 0.021, taper));
       continue;
     }
@@ -22,21 +22,15 @@ export function tailor(g: BufferGeometry, part: string): void {
       // under the cap when viewed from below.
       if (brim) {
         const rim = 1 - smoothstep(z + 6 * x * x, 0.168, 0.207);
-        p.setXYZ(i, x * (1 - 0.04 * rim), y + rim * (0.002 + 1.12 * x * x), z - 0.006 * rim);
+        p.setXYZ(i, x * (1 - 0.04 * rim), y + rim * (0.002 + 1.12 * x * x) + 0.1 * Math.max(0, z - 0.14), z - 0.006 * rim);
       } else {
-        const crown = smoothstep(y, 1.76, 1.82);
-        p.setXYZ(i, x * 1.025, y + 0.006 * crown, z + 0.003 * crown);
+        p.setX(i, x * 1.02);
       }
       continue;
     }
-    if (part === 'trousers' && y < 0.56) {
-      const taper = 1 - smoothstep(y, 0.09, 0.56);
-      const axis = Math.sign(x) * lerp(0.154, 0.201, taper);
-      p.setXYZ(i, lerp(x, axis, 0.14 * taper), y + 0.013 * taper, lerp(z, 0.03, 0.105 * taper));
-    }
     if (y < 0.965 || y > 1.171 || Math.abs(x) > 0.225) continue;
     const shirt = part === 'shirt';
-    const fit = shirt ? 1 - smoothstep(y, 1.072, 1.171) : smoothstep(y, 0.965, 1.04);
+    const fit = shirt ? 1 - smoothstep(y, 1.064, 1.086) : smoothstep(y, 0.965, 1.04);
     const waist = Math.atan2(x / 0.171, (z - 0.027) / 0.122);
     const tuck = shirt ? lerp(-0.009, 0.006, smoothstep(y, 1.057, 1.084))
       : lerp(0.002, -0.015, smoothstep(y, 1.066, 1.087));
@@ -56,7 +50,9 @@ export function tailor(g: BufferGeometry, part: string): void {
         }
       }
       const total = w[0] + w[1] + w[2] + w[3];
-      w.forEach((v, k) => skinWeight.setComponent(i, k, v / total));
+      // Kept in 255ths, and they must still total exactly one or the point drifts.
+      const whole = w.map(v => Math.round(v / total * 255)); whole[w.indexOf(Math.max(...w))] += 255 - whole.reduce((a, b) => a + b);
+      whole.forEach((v, k) => skinWeight.setComponent(i, k, v / 255));
       normal.setY(i, normal.getY(i) * (1 - fit * 0.7));
     }
   }
@@ -86,14 +82,10 @@ const SHIRT = /* glsl */`
   vec3 dye = mix(vec3(0.007, 0.029, 0.052), vec3(0.012, 0.205, 0.222), band) * (1.0 - 0.55 * under);
   float rib = 0.5 + 0.5 * cos(course * 418.88);
   dye *= 1.0 + 0.25 * band * rib * rib * (1.0 - smoothstep(0.002, 0.009, fwidth(course)));
-  // The fitted sun sleeves start below the rib-knit polo cuff.
   float sleeve = smoothstep(0.231, 0.257, arm);
-  float cuff = smoothstep(0.162, 0.166, hem);
+  float cuff = smoothstep(0.136, 0.138, hem);
   dye = mix(dye, vec3(0.009, 0.025, 0.044), sleeve * cuff);
-  dye = mix(dye, vec3(0.29, 0.69, 0.56), sleeve * stripe(hem - 0.179, 0.002));
-  dye = mix(dye, vec3(0.51, 0.63, 0.68), sleeve * smoothstep(0.19, 0.193, hem));
-  float wrist = dot(vec3(arm, p.yz) - vec3(0.527, 1.157, 0.218), vec3(-0.505, 0.483, -0.716));
-  dye *= 1.0 - sleeve * (0.16 * stripe(wrist - 0.046, 0.016) + 0.25 * stripe(wrist - 0.058, 0.001));
+  dye = mix(dye, vec3(0.29, 0.69, 0.56), sleeve * stripe(hem - 0.146, 0.002));
   float mark = monogram((p.xy - vec2(0.094, 1.438)) * 0.63) * step(0.103, p.z);
   dye = mix(dye, vec3(0.88, 0.96, 0.89), mark);
   diffuseColor.rgb *= dye;
@@ -111,7 +103,7 @@ const TROUSERS = /* glsl */`
 `;
 
 const CAP = /* glsl */`
-  float bill = step(0.115, p.z) * (1.0 - step(1.767, p.y));
+  float bill = step(0.1, p.z) * step(p.y, 1.767) * step(1.0, length(vec2(p.x / 0.0905, (p.z - 0.056) / 0.107)));
   float edge = length(vec2(p.x * 1.08, p.z - 0.157));
   float piping = stripe(edge - 0.079, 0.0008) + stripe(edge - 0.074, 0.0006);
   vec3 ink = vec3(0.006, 0.033, 0.05);
@@ -151,8 +143,6 @@ const SHOE = /* glsl */`
   vec3 rubber = mix(vec3(0.74, 0.76, 0.72), vec3(0.01, 0.027, 0.038), tread);
   rubber *= 1.0 - 0.28 * stripe(sole - 0.025, 0.001);
   diffuseColor.rgb = mix(min(vec3(0.9), diffuseColor.rgb * 1.34), rubber, 1.0 - smoothstep(0.029, 0.031, sole));
-  float counter = stripe(p.y + 0.45 * p.z - 0.056, 0.007) * (1.0 - smoothstep(-0.01, 0.03, p.z));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.01, 0.27, 0.24), counter);
 `;
 
 /** Add leather detailing in the existing draw calls, using the original shoe atlas. */

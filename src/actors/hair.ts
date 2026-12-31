@@ -1,6 +1,7 @@
-import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix4, Mesh, MeshStandardMaterial, Quaternion, RGBAFormat, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DataTexture, DoubleSide, LinearFilter, LinearMipmapLinearFilter, MathUtils, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, RGBAFormat, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three';
 import type { Cut, Look } from '../people/look';
 import { rng } from '../physics/types';
+import { depth, tresses } from './tresses';
 
 const { smoothstep, lerp, clamp, degToRad: rad } = MathUtils;
 
@@ -31,8 +32,11 @@ function strands(): DataTexture {
 }
 /** One material serves hair, tail and beard, so changing golfer needs no new shader. */
 export function strandMaterial(): MeshStandardMaterial {
-  return new MeshStandardMaterial({ map: strands(), bumpMap: strands(), bumpScale: 1.1, vertexColors: true, roughness: 0.62, side: DoubleSide, alphaTest: 0.3, alphaToCoverage: true });
+  return new MeshPhysicalMaterial({ map: strands(), bumpMap: strands(), bumpScale: 1.1, vertexColors: true, roughness: 0.68, specularIntensity: 0.3, side: DoubleSide, alphaTest: 0.3, alphaToCoverage: true });
 }
+
+/** The coat under combed hair, which fades into the skin instead of ending. */
+export function coatMaterial(): MeshStandardMaterial { return new MeshStandardMaterial({ map: strands(), vertexColors: true, roughness: 0.85, transparent: true, depthWrite: false }); }
 
 // ---------------------------------------------------------------- the head underneath
 const MIDDLE = new Vector3(0, 1.735, 0.055), ACROSS = 90, UPWARD = 46, LOW = -50, CROWN = 0.114, STEP_UP = (90 - LOW) / (UPWARD - 1), cross = new Vector3(), edge = new Vector3(), off = new Vector3();
@@ -135,6 +139,32 @@ const STYLES: Record<Exclude<Cut, 'shaved'>, Style> = {
   back: { top: 7, side: 5, lumps: 0.6 }, braids: { top: 7, side: 5 }, bob: { top: 15, side: 11, lumps: 0.8, rows: 44 }, long: { top: 12, side: 9, lumps: 0.8, rows: 48 },
 };
 
+/** The cut that was grown strand by strand, for the men who have it, and what shows of any man's short hair below a hat. */
+const COMBED: Partial<Record<Cut, true>> = { swept: true };
+const LINE: typeof HAIRLINE = [[0, 45], [14, 45.5], [28, 46], [38, 43], [47, 35], [54, 25], [60, 14], [64, 2], [68, -8], [79, -9], [84, 8], [104, 8], [115, -12], [135, -33], [180, -38]];
+/** Under a hat the hair lies flat from the sweatband up, and stops a little above it. */
+const flat = (y: number, z: number, off: number): number => lerp(off, Math.min(off, 0.001), smoothstep(y, rim(z) - 0.014, rim(z) - 0.002)) - 0.016 * smoothstep(y, rim(z) - 0.004, rim(z) + 0.022);
+/** The shadow between the hairs: a dark skin that lies low in them and fades out where they thin. */
+function coat(skull: Skull, under: boolean, long: number): BufferGeometry {
+  const out = new Sheet(), rows = 30, around = 96, pole = way(180, 72), d = new Vector3(), end = new Vector3();
+  for (let j = 0; j <= rows; j++) for (let i = 0; i <= around; i++) {
+    const deg = (i / around) * 360, t = j / rows, angle = pole.angleTo(end.copy(way(deg, round(LINE, deg) - lerp(3, 0.5, smoothstep(Math.cos(rad(deg)), 0.6, 0.85))))); d.copy(pole).multiplyScalar(Math.sin((1 - t) * angle) / Math.sin(angle)).addScaledVector(end, Math.sin(t * angle) / Math.sin(angle)).normalize();
+    const thick = smoothstep(1 - t, 0, 0.25), reach = skull.reach(d), y = MIDDLE.y + d.y * reach, z = MIDDLE.z + d.z * reach, off = lerp(0.0006, 0.75 * long * depth((Math.atan2(d.x, d.z) * 180) / Math.PI, (Math.asin(clamp(d.y, -1, 1)) * 180) / Math.PI), thick);
+    d.multiplyScalar(reach + (under ? flat(y, z, off) : off)).add(MIDDLE); out.point(d, 0.8, 1.5 * smoothstep(1 - t, 0, lerp(0.17, 0.05, smoothstep(d.z, 0.2, 0.6))), (i / around) * 26, t * 6);
+  }
+  out.weave(rows + 1, around + 1, 0); return out.done({ rows: rows + 1, across: around + 1 });
+}
+/** Hair for a head: the ribbons, and the dark coat below them. */
+export interface Combed { hairs: BufferGeometry; coat: BufferGeometry }
+export const combed = (l: Look): boolean => !!l.cut && !!COMBED[l.cut] && l.hat === 'none';
+export function comb(l: Look, skull: Skull, under: boolean): Combed {
+  const long = !under ? 1 : l.cut === 'fade' ? 0.35 : l.cut === 'messy' ? 1.15 : 0.85;
+  return { hairs: tresses(skull, MIDDLE, under ? (y, z, off) => (y > rim(z) + 0.012 ? null : flat(y, z, off)) : (_y, _z, off) => off, long, (d) => (Math.asin(clamp(d.y, -1, 1)) * 180) / Math.PI - round(LINE, (Math.atan2(d.x, d.z) * 180) / Math.PI)), coat: coat(skull, under, long) };
+}
+
+/** What shows of a man's short hair below a hat: trimmed sides and a tapered nape, pressed flat from the sweatband up. */
+export const tucked = (l: Look): boolean => !!l.face && !l.woman && l.cut !== 'shaved' && !['none', 'visor'].includes(l.hat);
+
 /** The hair on a head without a hat, or with a visor, whose band presses it down. */
 export function hairdo(l: Look, skull: Skull): BufferGeometry | null {
   if (!l.cut || l.cut === 'shaved') return null;
@@ -175,7 +205,7 @@ export function hairdo(l: Look, skull: Skull): BufferGeometry | null {
   const g = out.done({ rows: rows + 1, across: around + 1 }); return g;
 }
 /** The lower edge of a cap, and so the height of a visor's band. */
-const rim = (z: number): number => 1.766 - 0.025 * clamp((0.077 - z) / 0.1, 0, 1);
+const rim = (z: number): number => 1.759 - 0.025 * clamp((0.077 - z) / 0.1, 0, 1);
 
 /** Hair tied behind the head. It lies along the back when the head bends forward over the ball, turning about the knot. */
 export class Tail extends Mesh {

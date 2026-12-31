@@ -75,8 +75,13 @@ it('loads the trail side, transfers toward a planted lead foot and accelerates t
     return rig.body.bones['toe1-1.R'].getWorldPosition(new Vector3());
   };
   const planted = trailToe(top);
+  expect(trailToe(at(0).pose).distanceTo(planted)).toBeLessThan(0.001);
+  // After the ball the toe is drawn along the ground behind the body, so that the knees finish side by side.
   for (const offset of [0.1, 0.25, 0.55, 1.3, 3.9]) {
-    expect(trailToe(at(offset).pose).distanceTo(planted)).toBeLessThan(0.001);
+    const moved = trailToe(at(offset).pose).sub(planted);
+    expect(Math.abs(moved.y)).toBeLessThan(0.001);
+    expect(moved.x).toBeGreaterThan(-0.001);
+    expect(moved.length()).toBeLessThan(0.14);
   }
   const speed = (offset: number) => at(offset + 0.005).face.distanceTo(at(offset - 0.005).face) / 0.01;
   expect(speed(-0.15)).toBeLessThan(speed(-0.06));
@@ -88,6 +93,24 @@ it('loads the trail side, transfers toward a planted lead foot and accelerates t
   expect(at(0).pose).toEqual(impact);
 });
 
+it('gives the driver and the irons swings of their own', () => {
+  const iron = full.setup(clubSpec('7i', 33)), t = impactAt(false, 1), climb = (s: typeof iron) => sample(s, 1, t + 0.002).face.y - sample(s, 1, t - 0.002).face.y;
+  expect(driver.swing).toBe('driver'); expect(iron.swing).toBe('iron');
+  // The driver sweeps up through a ball off the lead heel, and an iron is still falling at one in the middle.
+  expect(climb(driver)).toBeGreaterThan(0); expect(climb(iron)).toBeLessThan(0);
+  expect(driver.ball.x).toBeGreaterThan(iron.ball.x + 0.08);
+  const shaft = (s: typeof iron) => new Vector3(0, -1, 0).applyQuaternion(sample(s, 1, t).club.turn);
+  expect(shaft(iron).x).toBeLessThan(-0.08); expect(Math.abs(shaft(driver).x)).toBeLessThan(0.03);
+});
+
+it('turns the hips first, then the chest, then the arms, each slowing before the ball', () => {
+  for (const s of [driver, full.setup(clubSpec('7i', 33))]) {
+    const t = impactAt(false, 1), peak = (of: (time: number) => Quaternion) => { let best = 0, when = 0; for (let k = -0.3; k < 0.1; k += 0.01) { const w = of(t + k - 0.004).angleTo(of(t + k + 0.004)); if (w > best) { best = w; when = k; } } return when; };
+    const hips = peak((k) => sample(s, 1, k).pose.pelvis.clone()), chest = peak((k) => sample(s, 1, k).pose.chest.clone());
+    expect(hips).toBeLessThan(chest); expect(chest).toBeLessThan(-0.05);
+  }
+});
+
 it('swings the putter through the ball without a speed step or a premature head turn', () => {
   const t = impactAt(true, 1), at = (offset: number) => sample(putter, 1, t + offset);
   const strike = at(0);
@@ -96,4 +119,20 @@ it('swings the putter through the ball without a speed step or a premature head 
   expect(at(-0.3).pose.head.angleTo(strike.pose.head)).toBeLessThan(1e-6);
   expect(at(0.8).pose.head.angleTo(strike.pose.head)).toBeGreaterThan(0.5);
   expect(at(1.8).club.at.distanceTo(putter.butt)).toBeLessThan(at(0.4).club.at.distanceTo(putter.butt));
+});
+
+it('brings the hands and the club down on one tilted path, as seen from behind the golfer', () => {
+  for (const [club, loft] of [['dr', 10], ['3w', 15], ['7i', 32], ['pw', 46]] as const) for (const length of [1, 0.75]) {
+    const s = full.setup(clubSpec(club, loft)), hit = impactAt(false, length), at = sample(s, length, hit), heads: Vector3[] = [];
+    let out = -1;
+    for (let t = -0.15; t <= 0.12; t += 0.01) {
+      const now = sample(s, length, hit + t); heads.push(now.face.sub(at.face));
+      // Until the hands are at hip height they stay about as far out as they are at the ball.
+      if (t < -0.08) out = Math.max(out, now.club.at.z - at.club.at.z);
+    }
+    let off = Infinity, tilt = 0;
+    for (let k = 40; k <= 90; k++) { const a = k * Math.PI / 180, up = new Vector3(0, Math.cos(a), Math.sin(a)), far = Math.max(...heads.map((h) => Math.abs(h.dot(up)))); if (far < off) { off = far; tilt = k; } }
+    expect(off, `${club} ${length} strays from its path`).toBeLessThan(0.2); expect(out, `${club} ${length} hands`).toBeLessThan(0.16);
+    expect(tilt).toBeGreaterThan(45); expect(tilt).toBeLessThan(75);
+  }
 });

@@ -42,7 +42,7 @@ export function gesture(p: Pose, rig: Rig, act: Act, t: number): void {
     // A long sweep of one arm: come on through.
     const sweep = Math.sin(t * Math.PI); p.head.slerp(trunk(0, 0.2), k); arm(0, 1.35 + 0.2 * sweep, 0.55 - 0.5 * sweep, 0.35 + 0.5 * Math.max(0, sweep), 0.1);
   } else {
-    p.hip.y -= 0.24 * k; p.hip.z -= 0.1 * k; made.hip.copy(p.hip); made.pelvis.copy(trunk(0.45, 0)); made.chest.copy(trunk(0.75, 0)); p.pelvis.slerp(made.pelvis, k); p.chest.slerp(made.chest, k); p.head.slerp(trunk(1.05, 0), k);
+    p.hip.y -= 0.265 * k; p.hip.z -= 0.106 * k; made.hip.copy(p.hip); made.pelvis.copy(trunk(0.45, 0)); made.chest.copy(trunk(0.75, 0)); p.pelvis.slerp(made.pelvis, k); p.chest.slerp(made.chest, k); p.head.slerp(trunk(1.05, 0), k);
     for (const i of [0, 1]) arm(i, 2.35, 0.3, 2.15, 0.3);
   }
 }
@@ -51,7 +51,7 @@ export function gesture(p: Pose, rig: Rig, act: Act, t: number): void {
 function attend(p: Pose, rig: Rig, act: Watching, t: number): void {
   const seated = act === 'sit' || act === 'sitclap', made = rig.pose().copy(p), arm = (i: number, forward: number, out: number, bend: number, curl = 0.3) => { rig.swingArm(made, i, forward, out, bend); const h = p.hands[i], w = made.hands[i]; h.at.copy(w.at); h.turn.copy(w.turn); h.elbow.copy(w.elbow); h.collar.copy(w.collar); h.curl = curl; h.joined = 0; };
   if (seated) {
-    p.hip.y = SEATED + 0.1; p.hip.z = -0.04; p.pelvis.copy(trunk(-0.08, 0)); p.chest.copy(trunk(0.06, 0)); p.head.copy(trunk(0.02, 0));
+    p.hip.y = SEATED + 0.1; p.hip.z = 0.018; p.pelvis.copy(trunk(-0.08, 0)); p.chest.copy(trunk(0.06, 0)); p.head.copy(trunk(0.02, 0));
     for (const i of [0, 1]) { const f = p.feet[i], s = i ? -1 : 1; f.at.x = s * 0.15; f.at.z += 0.42; f.knee.set(s * 0.12, 0.5, 1); }
   } else if (act !== 'cheer') { p.head.copy(trunk(0.05, 0)); }
   made.copy(p);

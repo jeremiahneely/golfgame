@@ -32,7 +32,7 @@ function pose(s) {
 }
 async function shoot(s) {
   const { view: v, course: c, game: g } = window.golf, h = c.hole, tee = h.tees[0], x = tee.x, z = tee.z, y = c.height(x, z), yaw = s.yaw, tall = s.look.tall, cam = v.camera;
-  g.golfer.group.visible = true; g.golfer.group.scale.setScalar(tall); g.golfer.cut();
+  g.golfer.group.visible = true; g.golfer.tall = tall; g.golfer.group.scale.setScalar(tall); g.golfer.cut();
   g.golfer.gesture = (p) => { const q = p.head.clone(); q.setFromAxisAngle({ x: 0, y: 1, z: 0 }, s.turn * 0.8); p.head.premultiply(q); q.setFromAxisAngle({ x: Math.cos(s.turn), y: 0, z: -Math.sin(s.turn) }, -s.lift); p.head.premultiply(q); };
   for (let i = 0; i < 3; i++) g.golfer.move(0.016, x, z, yaw, { speed: 0, lean: 0, bank: 0 }, '7i'); g.golfer.gesture = null;
   const a = yaw + s.turn; cam.clearViewOffset(); cam.fov = s.fov; cam.position.set(x + Math.sin(a) * s.back, y + s.high * tall, z + Math.cos(a) * s.back); cam.lookAt(x, y + 1.572 * tall, z); cam.updateProjectionMatrix();
@@ -48,7 +48,7 @@ await page.goto(`${process.env.MENU_URL || 'http://localhost:4173'}/?manual&q=${
 const drawn = await page.evaluate(() => window.golf.view.backend ?? 'webgl'); if (drawn !== renderer) throw new Error(`Drawn with ${drawn}, not ${renderer}`); console.log('loaded');
 await page.setViewportSize(SIZE); await page.waitForFunction((w) => document.getElementById('view').width >= w, SIZE.width, { timeout: 300000 });
 for (const id of only.length ? only : Object.keys(GOLFER_LOOKS)) {
-  const s = { ...SPOT, look: GOLFER_LOOKS[id], yaw: 0 }; s.yaw = await page.evaluate(pose, s) + Number(process.env.MENU_YAW ?? FROM_SUN) - s.turn;
+  const s = { ...SPOT, look: id === 'jerry' ? { ...GOLFER_LOOKS[id], hat: 'none' } : GOLFER_LOOKS[id], yaw: 0 }; s.yaw = await page.evaluate(pose, s) + Number(process.env.MENU_YAW ?? FROM_SUN) - s.turn;
   const file = join(keep, `${id}.png`); writeFileSync(file, Buffer.from(await page.evaluate(shoot, s), 'base64')); console.log(id);
   execFileSync('python3', ['-c', `import sys
 from PIL import Image

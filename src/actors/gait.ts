@@ -24,13 +24,17 @@ export class Gait {
   /** Called with 0 (left) or 1 (right) as each foot lands. */
   onStep: ((foot: number) => void) | null = null;
   private time = 0;
+  /** Where each sole belongs in the golfer's space, how far through its swing it is, from 0 to 1, or -1 on the ground, and how high. */
+  readonly base = [new Vector3(), new Vector3()]; readonly air = [-1, -1]; readonly up = [0, 0];
+  /** Sets off with one foot, 0 for the left, just about to leave the ground. */
+  lead(foot: number): void { this.phase = foot ? 0.1 : 0.6; }
 
   constructor(private readonly rig: Rig) {}
 
   static cycle(speed: number): number { const r = ease(2.1, 3.3, speed); return mix(0.62 + 0.55 * speed, 1.15 + 0.38 * speed, r); }
 
-  advance(dt: number, speed: number): void {
-    this.time += dt;
+  advance(dt: number, speed: number, wait = false): void {
+    this.time += dt; if (wait && speed < 1) return;
     const before = this.phase; this.phase = (this.phase + (speed * dt) / Gait.cycle(speed)) % 1;
     if (speed < 0.25) return;
     if (this.phase < before) this.onStep?.(0);
@@ -54,13 +58,13 @@ export class Gait {
       z += mix(0.03, -0.1, run) * going; pitch *= going; up *= going;
       const flare = side * mix(0.2, 0.09, going), x = side * wide, turn = about(new Vector3(0, 1, 0), flare).multiply(about(X, pitch));
       // Roll over the ball of the foot when the heel is up, and over the heel when the toes are.
-      const pivot = pitch > 0 ? 0.15 : -0.05, ankle = new Vector3(0, a, -pivot).applyQuaternion(turn), g = s.ground(x, z); sink[i] = g;
-      foot.at.set(x + ankle.x, g + up + ankle.y, z + pivot + ankle.z); foot.turn.copy(turn); foot.toe = pitch > 0 && f < duty ? pitch * 0.85 : 0; foot.knee.set(side * mix(0.12, 0.05, run), 0, 1);
+      const pivot = pitch > 0 ? 0.15 : -0.05, ankle = new Vector3(0, a, -pivot).applyQuaternion(turn), g = s.ground(x, z); sink[i] = g; this.base[i].set(x, 0, z); this.air[i] = f < duty ? -1 : (f - duty) / (1 - duty); this.up[i] = up;
+      foot.at.set(x + ankle.x + Math.sin(flare) * pivot, g + up + ankle.y, z + ankle.z + Math.cos(flare) * pivot); foot.turn.copy(turn); foot.toe = pitch > 0 && f < duty ? pitch * 0.85 : 0; foot.knee.set(side * mix(0.12, 0.05, run), 0, 1);
     });
     const beat = Math.cos(2 * TAU * (this.phase - mid)), bob = mix(0.017 * beat, -0.042 * beat - 0.01, run) * going, crouch = mix(0.006, mix(0.028, 0.06, run), going);
     const lead = Math.cos(TAU * this.phase), over = Math.cos(TAU * (this.phase - mid));
     const low = Math.min(sink[0], sink[1]), level = mix(Math.min(low + 0.03, (sink[0] + sink[1]) / 2), 0, run * 0.5);
-    p.hip.set(over * mix(0.022, 0.012, run) * going + breath * 0.004 * (1 - going), rest.root.head.y - crouch + bob + level, -0.063 + mix(0, 0.01, run));
+    p.hip.set(over * mix(0.022, 0.012, run) * going + breath * 0.004 * (1 - going), rest.root.head.y - crouch + bob + level, -0.004 + mix(0, 0.01, run));
     const lean = mix(0.02, mix(0.05, 0.16 + 0.012 * v, run), going) + s.lean, twist = mix(7, 9, run) * RAD * going;
     p.pelvis.copy(trunk(lean * 0.6, -lead * twist, -over * 0.035 * going - s.bank * 0.7));
     p.chest.copy(trunk(lean + breath * 0.006, lead * twist * mix(0.8, 1.5, run), -s.bank));
@@ -68,7 +72,7 @@ export class Gait {
     for (const i of [0, 1]) {
       const w = (i ? 1 : -1) * Math.cos(TAU * (this.phase - 0.03)), reach = mix(0.06, mix(w * mix(0.3, 0.42, ease(1, 2, v)) + 0.06, w * mix(0.62, 0.95, ease(3, 7, v)) - 0.12, run), going);
       const bend = mix(0.22, mix(0.3 + 0.16 * Math.max(0, w), 1.5 + 0.35 * w, run), going);
-      this.rig.swingArm(p, i, reach, mix(0.13, mix(0.11, 0.17, run), going), bend, mix(0.05, mix(0.1, 0.32, run), going)); p.hands[i].curl = mix(0.42, 0.72, run);
+      this.rig.swingArm(p, i, reach, mix(0.15, mix(0.17, 0.2, run), going) + this.rig.girth, bend, mix(0.05, mix(0.1, 0.32, run), going)); p.hands[i].curl = mix(mix(0.46, 0.4, going), 0.64, run);
     }
   }
 }
