@@ -6,6 +6,8 @@ const smooth = (u: number): number => { u = Math.min(1, Math.max(0, u)); return 
 const SLACK = 0.6, OFF = 0.045, TWISTED = 0.4;
 /** Seconds one short step takes, and how high it lifts. */
 const STEP = 0.3, LIFT = 0.045, /** From the middle of the hips to the top of a leg. */ HIP = 0.095;
+/** A walk under way keeps a planted foot only this near where its stride has it, and turned no further, and lets the rest slide: held through a turn, the legs cross. */
+const GIVE = 0.06, PIVOT = 0.2, /** How much faster than standing a walk is fully under way. */ UNDER_WAY = 0.6;
 /** Below this speed the golfer is standing, and both feet are on the ground. */
 export const STANDING = 0.25;
 
@@ -37,7 +39,7 @@ export class Steps {
 
   /** `base` is where the walk puts each sole, in the golfer's space, `air` how far through its swing it is, from 0 to 1, or -1 on the ground, and `up` how high. */
   hold(dt: number, pose: Pose, place: Matrix4, base: readonly Vector3[], air: readonly number[], up: readonly number[], speed: number, leg: number): void {
-    const still = speed < STANDING, back = place.clone().invert(), way = (i: number) => new Vector3(0, 0, 1).applyQuaternion(pose.feet[i].turn).setY(0).normalize();
+    const still = speed < STANDING, going = smooth((speed - STANDING) / UNDER_WAY), slack = SLACK + (GIVE - SLACK) * going, pivot = Math.PI + (PIVOT - Math.PI) * going, back = place.clone().invert(), way = (i: number) => new Vector3(0, 0, 1).applyQuaternion(pose.feet[i].turn).setY(0).normalize();
     this.feet.forEach((f, i) => {
       const p = pose.feet[i], to = way(i);
       if (!this.set) { f.off.set(0, 0, 0); f.twist = 0; f.step = -1; }
@@ -49,7 +51,7 @@ export class Steps {
         const at = f.at.clone().applyMatrix4(back), w = f.way.clone().transformDirection(back);
         f.off.set(at.x - base[i].x, 0, at.z - base[i].z); f.twist = Math.atan2(to.z * w.x - to.x * w.z, to.x * w.x + to.z * w.z);
         // Somewhere else altogether: put there, not walked there.
-        if (f.off.length() > 1.2) f.off.set(0, 0, 0); f.off.clampLength(0, SLACK); f.gone = false;
+        if (f.off.length() > 1.2) f.off.set(0, 0, 0); f.off.clampLength(0, slack); f.twist = Math.max(-pivot, Math.min(pivot, f.twist)); f.gone = false;
         // Only one foot leaves the ground at a time, and the one further off goes first.
         const other = this.feet[1 - i], far = (g: Foot) => g.off.length() + Math.abs(g.twist) * 0.11;
         if (still && other.step < 0 && up[1 - i] < 0.004 && far(f) >= far(other) - 0.001 && (f.off.length() > OFF || Math.abs(f.twist) > TWISTED)) { f.step = 0; f.from.copy(f.off); f.turn = f.twist; }
@@ -66,7 +68,8 @@ export class Steps {
     // The hips stay between the feet.
     pose.hip.x += (this.feet[0].off.x + this.feet[1].off.x) * 0.3; pose.hip.z += (this.feet[0].off.z + this.feet[1].off.z) * 0.3;
     // And low enough for both legs to reach the ground.
-    const apart = Math.min(1, (this.feet[0].off.length() + this.feet[1].off.length()) / 0.1); let low = pose.hip.y;
+    // A walk under way has its own rise and fall, which this would dip out of step.
+    const apart = Math.min(1, (this.feet[0].off.length() + this.feet[1].off.length()) / 0.1) * (1 - going); let low = pose.hip.y;
     this.feet.forEach((f, i) => { if ((!still && air[i] >= 0) || f.step >= 0) return; const a = pose.feet[i].at, far = Math.hypot(a.x - pose.hip.x - (i ? -HIP : HIP), a.z - pose.hip.z), long = leg * 0.997; low = Math.min(low, a.y + Math.sqrt(Math.max(0.4, long * long - far * far))); });
     pose.hip.y += (low - pose.hip.y) * apart;
   }

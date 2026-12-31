@@ -5,7 +5,7 @@ import { SEAT } from './cart';
 import { buildClub, clubSpec } from './clubs';
 import { Footing } from './footing';
 import { Gait, type Stride } from './gait';
-import { Steps, roll, shuffle } from './steps';
+import { STANDING, Steps, roll, shuffle } from './steps';
 import { Ragdoll, type Obstacles } from './ragdoll';
 import { Pose, Rig, X, Y, about, reflect, trunk } from './rig';
 import type { Look } from '../people/look';
@@ -45,7 +45,7 @@ export class Golfer {
   private time = 0;
   private readonly footing = new Footing(); private readonly steps = new Steps();
   /** Whether the pose blended from stood on the ground, so that its feet step across; `walking` when the walk places them itself. */
-  private stood = false; private walking = false;
+  private stood = false; private walking = false; private pace = 0;
   private readonly place = new Matrix4();
   private readonly before = new Matrix4();
 
@@ -162,7 +162,9 @@ export class Golfer {
   move(dt: number, x: number, z: number, yaw: number, s: Omit<Stride, 'ground'>, club: string | null): void {
     const y = this.height(x, z), sin = Math.sin(yaw), cos = Math.cos(yaw), side = this.left ? -1 : 1;
     this.face = 0; this.begin('move', this.doing === 'rise' ? 0.8 : 0.45, x, y, z, about(Y, yaw));
-    this.gait.advance(dt, s.speed, this.steps.busy);
+    // Setting off again after a stop, the foot behind goes first.
+    if (this.pace < STANDING && s.speed >= STANDING && this.blend >= 1) { const [l, r] = this.shown.feet; this.gait.start(l.at.z <= r.at.z ? 0 : 1); }
+    this.pace = s.speed; this.gait.advance(dt, s.speed, this.steps.busy && this.blend < 1);
     this.gait.pose(this.want, { ...s, bank: s.bank * side, ground: (a, b) => Math.max(-0.35, Math.min(0.35, this.height(x + a * side * cos + b * sin, z - a * side * sin + b * cos) - y)) });
     this.steps.hold(dt, this.want, this.place, this.gait.base, this.gait.air, this.gait.up, s.speed, this.rig.legLength);
     if (club) { this.show(club); this.carry(); } else this.show('');
