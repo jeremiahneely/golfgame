@@ -49,13 +49,18 @@ COURSE = dict(
     add=dict(tee=PADS, straw=_mulch()),
     # Every building is drawn by src/courses/wynn.ts, from Blender's models.
     drop=dict(building=json.loads(Path(__file__).with_name('wynn-buildings.json').read_text())),
-    # What src/courses/wynn.ts draws and a ball can hit: the event pavilion, the rock of the waterfall, the clubhouse front and the Tee House.
+    # What src/courses/wynn.ts draws and a ball can hit: the event pavilion, the clubhouse front and the Tee House.
     buildings=[dict(outline=near(-115.161560, 36.124710, 23), above=7, kind='house', hidden=True),
-               dict(outline=box(-260.5, -104, -230, -98), above=9, kind='wall', hidden=True),
                dict(outline=box(-334, -66, -324, -34), above=8.5, kind='clubhouse', hidden=True),
                dict(outline=box(276, -105, 288, -99), above=3.2, kind='clubhouse', hidden=True)],
     # The club's three chipping targets are not on any map: the practice green serves for chipping too.
     practice=dict(putting=[(-115.162759, 36.127344)], chipping=[(-115.162759, 36.127344)]),
+    # The stand of pines and broadleaves on the shelf to the right of the waterfall, as photographs show it: (x, z, height, radius, kind).
+    trees=[(x, z, h, r, k) for x, z, h, r, k in (
+        (-228, -99, 8.5, 2.8, 1), (-224, -91, 7.0, 2.6, 0), (-227, -86, 6.0, 2.4, 0), (-221, -97, 9.5, 3.0, 1), (-219, -87, 8.0, 3.0, 0),
+        (-225, -79, 5.5, 2.4, 0), (-217, -79, 8.5, 2.8, 1), (-221, -74, 6.0, 2.4, 0), (-213, -92, 9.0, 3.0, 1), (-255, -108, 7.5, 2.6, 1),
+        (-246, -110, 8.0, 2.8, 1),
+        (-231, -84, 5.5, 2.2, 0), (-229, -90, 7.5, 2.6, 1), (-233, -95, 6.5, 2.4, 0), (-228, -76, 4.5, 2.0, 0), (-237, -109, 7.0, 2.6, 0), (-230, -106, 9.0, 3.0, 1), (-264, -109, 8.0, 3.0, 0))],
     # Trees that stand square in front of the 4th's Black tee and the 7th's Gold.
     felled=[(-57.5, 278), (343.5, -317), (344, -326.5), (345.5, -322), (347.5, -335),
             # and those that hid the waterfall from the 18th.

@@ -12,6 +12,7 @@ Build: `python3 tools/fetch_course.py wynn`, then `python3 tools/roads.py wynn`.
 - Scenery: [tools/wynn/README.md](../wynn/README.md).
 
 ## Guesses
+- The waterfall's rock and strands (`src/courses/wynn/falls.ts`) are laid on the surveyed shelf; the trees to its right are placed by hand.
 - The order of the holes. No map numbers them and no official plan was found.
 - Tees the map lacks (`PADS` in `wynn.py`). Chipping shares the practice green. The club has no driving range, only putting, chipping and a net.
 - Stroke indexes differ between GolfPass (used) and 18Birdies.

@@ -51,7 +51,7 @@ export function boulder(detail = 2): BufferGeometry {
 }
 
 /** Thin glassy water where it runs level, breaking into white streaks where it falls. */
-function waterfall(flow: { value: number }): MeshStandardMaterial {
+export function waterfall(flow: { value: number }): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.25, transparent: true, depthWrite: false, side: DoubleSide });
   m.defines = { USE_UV: '' };
   m.onBeforeCompile = (s) => {
