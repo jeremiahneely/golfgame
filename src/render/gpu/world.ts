@@ -284,7 +284,7 @@ export class GpuWorldView implements View {
     if (this.fitted.x !== width || this.fitted.y !== height) { this.fitted.x = width; this.fitted.y = height; this.renderer.setSize(width, height, false); }
     const { picture, share, pixels } = this.settings, part = share < 1, k = drawRatio({ pixelRatio: picture, pixels }, devicePixelRatio, width, height) * (part ? 1 : this.scale);
     // Where the scene is smaller than the picture, a phone that runs slow draws a smaller scene still, and the picture keeps its size.
-    this.post.resize(width * k, height * k, part ? share * this.scale : 1);
+    this.post.resize(width * k, height * k, part ? share : 1); if (part) this.post.narrow(this.scale);
     this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
   }
   scaleResolution(k: number): void { this.scale = k; }
@@ -426,7 +426,7 @@ class Health {
   async within<T>(step: Promise<T>, doing: string, patience = PATIENCE): Promise<T> {
     // A phone holds everything up while the game is out of sight, so then the wait starts over.
     let timer = 0, from = performance.now(); const late = new Promise<never>((_, no) => { const wait = (): void => { timer = window.setTimeout(() => { if (awaySince(from)) { from = performance.now(); wait(); return; } no(new Unfit(`WebGPU got stuck while ${doing}.${this.errors[0] ? ` First error: ${this.errors[0]}` : ''}`)); }, patience); }; wait(); });
-    try { return await Promise.race([step, late, this.stop]); } catch (e) { throw e instanceof Unfit ? new Unfit(`${e.message}${e.message.includes(doing) ? '' : ` It was ${doing}.`}`) : new Unfit(`WebGPU failed while ${doing}: ${e instanceof Error ? e.message : String(e)}`); } finally { clearTimeout(timer); }
+    try { return await Promise.race([step, late, this.stop]); } catch (e) { throw e instanceof Unfit ? Object.assign(new Unfit(`${e.message}${e.message.includes(doing) ? '' : ` It was ${doing}.`}`), { excused: e.excused }) : new Unfit(`WebGPU failed while ${doing}: ${e instanceof Error ? e.message : String(e)}`); } finally { clearTimeout(timer); }
   }
   check(doing: string): void { if (this.errors.length) throw new Unfit(`WebGPU reported ${this.errors.length} error${this.errors.length > 1 ? 's' : ''} while ${doing}. First error: ${this.errors[0]}`); }
   end(): void { this.over = true; setConsoleFunction(null as never); }

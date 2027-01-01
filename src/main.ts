@@ -16,7 +16,8 @@ import { CLUBS } from './physics/shot';
 import { loadCourse, loadShared, type Shared } from './render/assets';
 import { QUALITIES, levels, resolve, saveGraphics } from './render/graphics';
 import { Unfit, asksSoFar, giveUp, givenUp, hindrance, openView, wanted } from './render/backend';
-import { away, back } from './render/away';
+import { back } from './render/away';
+import { Ease } from './render/ease';
 import { Sharpness } from './render/sharpness';
 import { spacing } from './render/pace';
 
@@ -48,7 +49,7 @@ export async function play(id: string, start: Start, shell: Omit<Shell, 'signal'
     // A device that cannot carry the WebGPU picture says so before play starts, and the course opens once more with WebGL.
     // Where the phone only stopped the graphics because the player had left the game, it tries the same again once they are back.
     for (let excused = false, last = false; !open;) {
-      try { open = await load(id, shell, sound, progress); } catch (e) { if (!(e instanceof Unfit) || last) throw e; if (!excused && away()) { excused = true; await back(); } else { last = true; giveUp(e.message); } await paint(); }
+      try { open = await load(id, shell, sound, progress); } catch (e) { if (!(e instanceof Unfit) || last) throw e; if (!excused && e.excused) { excused = true; await back(); } else { last = true; giveUp(e.message); } await paint(); }
     }
   }
   open.begin(start);
@@ -84,11 +85,14 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const resize = () => view.resize(innerWidth, innerHeight);
   addEventListener('resize', resize, { signal }); resize();
 
-  // Where a phone builds its picture from a smaller scene, the scene keeps at least half the picture's width, or six tenths where the picture itself is small.
-  const steady = () => { const { share } = resolve(graphics, display.auto); return new Sharpness((k) => { view.scaleResolution(k); resize(); }, share < 1 ? (graphics.sharp === 'sharp' ? 0.5 : 0.599) / share : 0); };
+  // A phone builds its picture from a smaller scene, whose size can change at any time. It keeps at least 45 in a hundred of the picture's width at Sharpest, where the picture is largest, half at most others, and six tenths at Soft.
+  const steady = () => {
+    const { share } = resolve(graphics, display.auto), change = (k: number) => { view.scaleResolution(k); resize(); };
+    return view.backend === 'webgpu' && share < 1 ? new Ease(change, Math.min(1, { sharp: 0.45, soft: 0.6, auto: 0.5, normal: 0.5 }[graphics.sharp] / share)) : graphics.sharp === 'auto' ? new Sharpness(change) : null;
+  };
   let sharpness = steady();
   display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, display.auto)); others.quality = levels(graphics, display.auto).effects; view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter || !running; };
-  let shown = 0, last = 0, slow = 0, work = 0, running = false, next = 0, missed = 0;
+  let shown = 0, last = 0, slow = 0, work = 0, running = false, next = 0, missed = 0, tickedAt = 0; const lates: number[] = [];
   // Phones take the graphics memory back when they run short, or while the game is in the background. Start again, lighter.
   let lost = false;
   const again = () => {
@@ -104,6 +108,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const tick = (dt: number) => { game.update(dt); traffic?.show(view.camera.position); view.render(dt, game.wind); };
   const loop = (t: number) => {
     if (signal.aborted || lost || !running) return;
+    if (sharpness instanceof Ease && tickedAt) sharpness.tick(t - tickedAt); tickedAt = t;
     // A frame that would only wait behind others is left out, so what is counted below is what is really drawn.
     if (view.busy?.()) { next = requestAnimationFrame(loop); return; }
     const panel = game.covered, least = spacing({ touch: phone, panel, saver: graphics.saver });
@@ -121,12 +126,14 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
     }
     if (timed && raw < 0.25 && raw > 0.002) {
       // Held to 30, a smaller picture could not show that it was any faster.
-      if ((graphics.sharp === 'auto' || (view.backend === 'webgpu' && resolve(graphics, display.auto).share < 1)) && !graphics.saver) sharpness.frame(raw * 1000);
+      if (!graphics.saver) sharpness?.frame(raw * 1000);
       display.fps = display.fps ? display.fps * 0.96 + 0.04 / Math.max(raw, 1e-3) : 1 / Math.max(raw, 1e-3);
       // Left to choose for itself, the game drops a level when a smaller picture was not enough. Phones saving power run at 30 on purpose.
       slow = display.fps < 27 ? slow + raw : 0;
       if (slow > 6 && graphics.preset === 'auto' && display.auto !== 'low') { slow = 0; display.auto = QUALITIES[QUALITIES.indexOf(display.auto) - 1]; display.apply(); }
-      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms, ${BACKENDS[view.backend]}${graphics.saver ? ', held to 30 by Battery saver' : ''}`; }
+      // The average hides a single late picture, which is what a stutter is, so those of the last ten seconds are told too.
+      if (raw > 0.024 && !graphics.saver) lates.push(t); while (lates.length && lates[0] < t - 10000) lates.shift();
+      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms, ${BACKENDS[view.backend]}${graphics.saver ? ', held to 30 by Battery saver' : `, ${lates.length} late in 10 s${sharpness instanceof Ease ? `, scene ${Math.round(sharpness.scale * 100)}%` : ''}`}`; }
     }
     next = requestAnimationFrame(loop);
   };

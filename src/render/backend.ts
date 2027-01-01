@@ -12,7 +12,10 @@ export function wanted(graphics: Pick<Graphics, 'renderer'>, search = location.s
 }
 
 /** Thrown when WebGPU started but could not carry the course. Its message is for the player. */
-export class Unfit extends Error {}
+export class Unfit extends Error {
+  /** Whether it went wrong while the player was away, which may come out only later, at the next step of loading. */
+  excused = away();
+}
 
 /** What went wrong with WebGPU on this visit. While this is set the game draws with WebGL. */
 let gaveUp: string | null = null;
