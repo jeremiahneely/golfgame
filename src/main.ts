@@ -148,17 +148,17 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   // `?bench` times the parts of the picture a few seconds into play and leaves the answer on the screen.
   const measure = async () => {
     if (checking) return; checking = true;
-    const { bench } = await import('./render/bench'), lines = [`${course.data.name}, hole ${course.hole.number}, graphics ${graphics.preset}, sharpness ${graphics.sharp}`, `Loading: ${stages.join(', ')}`, ...view.loading ?? []]; cancelAnimationFrame(next); notice.hidden = false; notice.style.whiteSpace = 'pre-line';
+    const lines = [`${course.data.name}, hole ${course.hole.number}, graphics ${graphics.preset}, sharpness ${graphics.sharp}`, `Loading: ${stages.join(', ')}`, ...view.loading ?? []]; cancelAnimationFrame(next); notice.hidden = false; notice.style.whiteSpace = 'pre-line';
     const say = (line: string) => { lines.push(line); notice.textContent = lines.join('\n'); };
     view.scaleResolution(1); sharpness = steady(); resize();
-    try { await bench(view, game.wind, say); say('Done.'); } catch (e) { say(e instanceof Error ? e.message : String(e)); }
+    try { const { bench } = await import('./render/bench'); await bench(view, game.wind, say); say('Done.'); } catch (e) { say(e instanceof Error ? e.message : String(e)); }
     checking = false; if (!running || signal.aborted) return; last = performance.now(); tickedAt = 0; next = requestAnimationFrame(loop);
   };
   // With the frame rate on show, a tap on it finds out why the game is slow while it is.
   const look = async () => {
-    if (!running || checking || !view.finished) return; checking = true; cancelAnimationFrame(next); const { checkup } = await import('./render/bench'), lines = [`${course.data.name}, hole ${course.hole.number}, graphics ${graphics.preset}, sharpness ${graphics.sharp}`, meter.textContent ?? '']; notice.style.whiteSpace = 'pre-line';
+    if (!running || checking || !view.finished) return; checking = true; cancelAnimationFrame(next); const lines = [`${course.data.name}, hole ${course.hole.number}, graphics ${graphics.preset}, sharpness ${graphics.sharp}`, meter.textContent ?? '']; notice.style.whiteSpace = 'pre-line';
     meter.textContent = 'Checking, some 20 seconds…'; const body = document.body.classList;
-    try { await checkup(view, game.wind, fresh, (what) => { body.toggle('bare', what === 'controls'); canvas.style.visibility = what === 'picture' ? 'hidden' : ''; }, (line) => { if (!running) throw new Error('Stopped'); lines.push(line); }); } catch (e) { lines.push(e instanceof Error ? e.message : String(e)); }
+    try { const { checkup } = await import('./render/bench'); await checkup(view, game.wind, fresh, (what) => { body.toggle('bare', what === 'controls'); canvas.style.visibility = what === 'picture' ? 'hidden' : ''; }, (line) => { if (!running) throw new Error('Stopped'); lines.push(line); }); } catch (e) { lines.push(e instanceof Error ? e.message : String(e)); }
     checking = false; if (signal.aborted) return; view.scaleResolution(1); sharpness = steady(); resize(); tickedAt = 0; lates.length = 0; if (!running) return;
     notice.textContent = lines.join('\n'); notice.hidden = false; last = performance.now(); next = requestAnimationFrame(loop);
   };
