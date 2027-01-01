@@ -218,6 +218,10 @@ export class Tracer {
 }
 const MAX = 700;
 
+/** For paint on the ground that stands still. See-through things count as moving where frames are blended, so they are drawn in one place while the ground shifts under them, and a thin line flickered. */
+const PAINT = { userData: { painted: true } };
+/** For paint that runs over the ground, which cannot shift with it: lifted, or the two would take turns in front. */
+const OVER = { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 };
 /** Target ring, aim line, predicted roll and the shot-pattern dots, all laid on the ground. */
 export class AimGuide {
   readonly group = new Group();
@@ -227,16 +231,16 @@ export class AimGuide {
   private readonly dots: InstancedMesh;
   private readonly flight: InstancedMesh;
   private dotSize = 0.3;
-  private readonly white = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: DoubleSide });
+  private readonly white = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, ...PAINT, side: DoubleSide });
   constructor(private readonly course: Course) {
     const ringG = new RingGeometry(0.86, 1, 56); ringG.rotateX(-Math.PI / 2);
     this.ring = new Mesh(ringG, this.white);
-    this.line = new Mesh(strip(LINE), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, side: DoubleSide }));
-    this.path = new Mesh(strip(PATH), new MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.8, depthWrite: false, side: DoubleSide }));
+    this.line = new Mesh(strip(LINE), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false, ...PAINT, side: DoubleSide }));
+    this.path = new Mesh(strip(PATH), new MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.8, depthWrite: false, ...PAINT, side: DoubleSide }));
     const dot = new CircleGeometry(1, 14); dot.rotateX(-Math.PI / 2);
-    this.dots = new InstancedMesh(dot, new MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false }), 64);
+    this.dots = new InstancedMesh(dot, new MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false, ...PAINT }), 64);
     this.dots.setColorAt(0, new Color());
-    this.flight = new InstancedMesh(new SphereGeometry(1, 8, 6), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }), ARC); this.flight.count = 0;
+    this.flight = new InstancedMesh(new SphereGeometry(1, 8, 6), new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, ...PAINT }), ARC); this.flight.count = 0;
     for (const m of [this.ring, this.line, this.path, this.dots, this.flight]) { m.renderOrder = 4; m.frustumCulled = false; m.layers.set(1); }
     this.group.add(this.ring, this.line, this.path, this.dots, this.flight);
   }
@@ -278,7 +282,7 @@ export class AimGuide {
     for (let i = 0; i < n; i++) {
       const p = pts[i], a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)];
       const width = perspective ? base * (3 + Math.hypot(p.x - pts[0].x, p.z - pts[0].z)) : base;
-      const y = Math.max(this.course.height(p.x, p.z), this.course.waterLevel(p.x, p.z)) + 0.012;
+      const y = Math.max(this.course.height(p.x, p.z), this.course.waterLevel(p.x, p.z)) + 0.012 + (perspective ? 0.0005 * Math.hypot(p.x - pts[0].x, p.z - pts[0].z) : 0);
       const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, sx = (-dz / l) * width, sz = (dx / l) * width;
 
       attr.setXYZ(i * 2, p.x + sx, y, p.z + sz); attr.setXYZ(i * 2 + 1, p.x - sx, y, p.z - sz);
@@ -304,7 +308,7 @@ export class SlopeBeads {
   private seeds: { x: number; z: number; gx: number; gz: number; s: number; phase: number }[] = [];
   constructor(private readonly course: Course) {
     const dot = new CircleGeometry(0.028, 10); dot.rotateX(-Math.PI / 2);
-    this.mesh = new InstancedMesh(dot, new MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false }), MOST);
+    this.mesh = new InstancedMesh(dot, new MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false, ...OVER }), MOST);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.layers.set(1);
     this.place();
   }
