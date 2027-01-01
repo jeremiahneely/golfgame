@@ -40,4 +40,11 @@ describe('a frame in one piece', () => {
     b.frame(() => { const e = device.createCommandEncoder(); e.beginRenderPass(view('one')).end(); device.queue.submit([e.finish()]); P.destroy.call({}); });
     expect(did.slice(-2)).toEqual(['submit', 'destroy']);
   });
+  it('forgets a frame that could not be handed over', () => {
+    const { did, device } = card(), b = new Bundle(device), P = (globalThis as unknown as { GPUBuffer: { prototype: { destroy(): void } } }).GPUBuffer.prototype; P.destroy = () => { did.push('destroy'); };
+    const draw = (name: string) => b.frame(() => { device.queue.writeBuffer(buffer('a'), 0, four); const e = device.createCommandEncoder(), p = e.beginRenderPass(view(name)); if (name === 'bad') (p as unknown as { draw(n: unknown): void }).draw({ get name() { throw new TypeError('bad pass'); } }); p.end(); device.queue.submit([e.finish()]); P.destroy.call({}); });
+    for (let i = 0; i < 3; i++) expect(() => draw('bad')).toThrow('bad pass');
+    expect(did.filter((d) => d === 'destroy')).toHaveLength(3); did.length = 0; draw('good');
+    expect(did).toEqual(['write stage 16', 'copy 0 a 0 16', 'begin good', 'draw.end', 'submit', 'destroy']);
+  });
 });

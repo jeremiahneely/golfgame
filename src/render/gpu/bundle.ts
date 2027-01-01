@@ -64,27 +64,30 @@ export class Bundle {
   }
 
   private flush(): void {
-    const { log, real, device } = this; if (log.length) {
-      const first: Entry[] = [], rest: Entry[] = [], touched = new Set<unknown>();
-      // Numbers that no earlier pass of this frame reads go over together before the first of them.
-      for (const e of log) {
-        if ('copy' in e) { if (touched.has(e.copy.to)) rest.push(e); else first.push(e); continue; } rest.push(e);
-        if ('direct' in e) { for (const v of e.direct[1]) touched.add(v); continue; }
-        for (const [n, a] of e.ops) { if (n === 'setBindGroup') { for (const b of this.holds.get(a[1] as object) ?? []) touched.add(b); } else for (const v of a) if (v && typeof v === 'object') touched.add(v); }
-      }
-      if (this.used) {
-        const size = Math.ceil(this.used / 4) * 4; if (!this.stage || this.stage.size < size) { this.stage?.destroy(); this.stage = device.createBuffer({ label: 'numbers of a frame', size: this.bytes.length, usage: STAGE }); }
-        real.write(this.stage, 0, this.bytes as Uint8Array<ArrayBuffer>, 0, size);
-      }
-      const enc = real.encoder(), call = (o: unknown, [n, a]: Op): void => { (o as Record<string, (...v: unknown[]) => void>)[n](...a); };
-      for (const e of [...first, ...rest]) {
-        if ('copy' in e) enc.copyBufferToBuffer(this.stage!, e.copy.from, e.copy.to, e.copy.at, e.copy.size);
-        else if ('direct' in e) call(enc, e.direct);
-        else { const p = e.kind === 'render' ? enc.beginRenderPass(e.what as GPURenderPassDescriptor) : enc.beginComputePass(e.what); for (const o of e.ops) call(p, o); p.end(); }
-      }
-      real.submit([enc.finish()]); this.sent++; this.log = []; this.used = 0;
+    // Taken off the list first: a frame that cannot be handed over is lost, and must not come back with the next one.
+    const { log, used } = this; this.log = []; this.used = 0;
+    try { if (log.length) this.send(log, used); } finally { if (!this.on) for (const f of this.over.splice(0)) f(); }
+  }
+  private send(log: Entry[], used: number): void {
+    const { real, device } = this;
+    const first: Entry[] = [], rest: Entry[] = [], touched = new Set<unknown>();
+    // Numbers that no earlier pass of this frame reads go over together before the first of them.
+    for (const e of log) {
+      if ('copy' in e) { if (touched.has(e.copy.to)) rest.push(e); else first.push(e); continue; } rest.push(e);
+      if ('direct' in e) { for (const v of e.direct[1]) touched.add(v); continue; }
+      for (const [n, a] of e.ops) { if (n === 'setBindGroup') { for (const b of this.holds.get(a[1] as object) ?? []) touched.add(b); } else for (const v of a) if (v && typeof v === 'object') touched.add(v); }
     }
-    if (!this.on) for (const f of this.over.splice(0)) f();
+    if (used) {
+      const size = Math.ceil(used / 4) * 4; if (!this.stage || this.stage.size < size) { this.stage?.destroy(); this.stage = device.createBuffer({ label: 'numbers of a frame', size: this.bytes.length, usage: STAGE }); }
+      real.write(this.stage, 0, this.bytes as Uint8Array<ArrayBuffer>, 0, size);
+    }
+    const enc = real.encoder(), call = (o: unknown, [n, a]: Op): void => { (o as Record<string, (...v: unknown[]) => void>)[n](...a); };
+    for (const e of [...first, ...rest]) {
+      if ('copy' in e) enc.copyBufferToBuffer(this.stage!, e.copy.from, e.copy.to, e.copy.at, e.copy.size);
+      else if ('direct' in e) call(enc, e.direct);
+      else { const p = e.kind === 'render' ? enc.beginRenderPass(e.what as GPURenderPassDescriptor) : enc.beginComputePass(e.what); for (const o of e.ops) call(p, o); p.end(); }
+    }
+    real.submit([enc.finish()]); this.sent++;
   }
   dispose(): void { this.stage?.destroy(); this.stage = null; }
 }
