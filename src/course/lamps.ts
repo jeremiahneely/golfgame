@@ -9,9 +9,9 @@ const REACH = 6;
 
 /**
  * Light on level ground, 0 in the dark to 255 full in the lamps. A lamp throws most toward the spot it is aimed at, some all round, and fades with the
- * slant of the beam as a real point of light does. Several lamps add up and level off, as eyes do.
+ * slant of the beam as a real point of light does. Several lamps add up and level off, as eyes do. `power` is their strength beside an ordinary park floodlight's.
  */
-export function lampMap(lamps: readonly Lamp[], minX: number, minZ: number, sizeX: number, sizeZ: number, cell = 4): LampMap {
+export function lampMap(lamps: readonly Lamp[], minX: number, minZ: number, sizeX: number, sizeZ: number, cell = 4, power = 1): LampMap {
   const width = Math.ceil(sizeX / cell) + 1, height = Math.ceil(sizeZ / cell) + 1, sum = new Float32Array(width * height);
   for (const [x, z, h, ax, az] of lamps) {
     const reach = h * REACH, aim = Math.hypot(ax - x, az - z) || 1, dx = (ax - x) / aim, dz = (az - z) / aim;
@@ -26,7 +26,7 @@ export function lampMap(lamps: readonly Lamp[], minX: number, minZ: number, size
     }
   }
   const data = new Uint8Array(width * height);
-  for (let k = 0; k < sum.length; k++) data[k] = Math.round(255 * (1 - Math.exp(-1.9 * sum[k])));
+  for (let k = 0; k < sum.length; k++) data[k] = Math.round(255 * (1 - Math.exp(-1.9 * power * sum[k])));
   // Texel centres sit on the samples.
   return { data, width, height, minX: minX - cell / 2, minZ: minZ - cell / 2, cell };
 }

@@ -24,6 +24,8 @@ PLACES = {
     'scottsdale': ('72278903192', -7, ALL, DAY),
     'tulsa': ('72356453908', -6, range(4, 11), DAY),
     'tulsa-night': ('72356453908', -6, range(4, 11), (20, 23)),
+    'las-vegas': ('72386023169', -8, ALL, DAY),
+    'las-vegas-night': ('72386023169', -8, ALL, (18, 22)),
     'wichita': ('72450003928', -6, range(4, 11), DAY),
     'hutchinson': ('72450613986', -6, range(4, 11), DAY),
     'san-antonio': ('72253012921', -6, ALL, DAY),

@@ -42,6 +42,7 @@ const PLACES: Record<string, Place> = {
   albuquerque: place(35.15, -106.6, -6, ['dam9', 'arroyo-del-oso', 'ladera', 'ladera-executive', 'paradise-hills', 'los-altos', 'los-altos-short', 'puerto-del-sol', 'unm-north', 'paako-ridge']),
   fiesta: place(35.15, -106.6, -6, ['sandia', 'unm-championship'], -5), launch: place(35.19, -106.6, -6, ['balloon-fiesta-park'], -5), 'santa-fe': place(35.65, -106.35, -6, ['cochiti']),
   scottsdale: place(33.64, -111.9, -7, ['tpc-scottsdale', 'bad-little-nine']), tulsa: place(36.1, -95.9, -5, ['bailey-ranch', 'blackjack-ridge', 'lafortune', 'south-lakes', 'southern-hills']), 'tulsa-night': place(36.1, -95.9, -5, ['lafortune-par3']),
+  'las-vegas': place(36.13, -115.16, -7, ['shadow-creek']), 'las-vegas-night': place(36.13, -115.16, -7, ['shadow-creek-night']),
   wichita: place(37.7, -97.3, -5, ['arthur-b-sim', 'auburn-hills', 'macdonald', 'tex-consolver']), hutchinson: place(38.1, -97.9, -5, ['prairie-dunes']), 'san-antonio': place(29.7, -98.5, -5, ['canyon-springs', 'tapatio-springs']),
   carroll: place(42.1, -94.9, -5, ['carroll-national']), cincinnati: place(39.2, -84.3, -4, ['little-miami']), augusta: place(33.5, -82, -4, ['augusta']), pinehurst: place(35.2, -79.5, -4, ['pinehurst-2']), 'ponte-vedra': place(30.2, -81.4, -4, ['tpc-sawgrass']), southampton: place(40.9, -72.4, -4, ['shinnecock']),
   pittsburgh: place(40.53, -79.83, -4, ['oakmont']),
@@ -59,8 +60,10 @@ const HOME = new Map(Object.entries(PLACES).flatMap(([at, { courses }]) => cours
 export const climateOf = (course: string): string | undefined => HOME.get(course);
 const at = (course: string): Place => PLACES[climateOf(course) ?? 'albuquerque'], climate = (course: string): Climate => CLIMATES[climateOf(course) ?? 'albuquerque'];
 
-/** Two courses belong to one time of day: the par 3 under lights, and the one beside the balloons as they go up. */
-const FIXED: Record<string, { start: number; part: number }> = { 'tulsa-night': { start: 21, part: 4 }, launch: { start: 7.2, part: 0 } };
+/** Places that are only played after dark, under lights. */
+const NIGHTS: readonly (string | undefined)[] = ['tulsa-night', 'las-vegas-night'];
+/** These courses belong to one time of day: those under lights, and the one beside the balloons as they go up. */
+const FIXED: Record<string, { start: number; part: number }> = { 'tulsa-night': { start: 21, part: 4 }, 'las-vegas-night': { start: 19, part: 4 }, launch: { start: 7.2, part: 0 } };
 export const timesAt = (course: string): TimeId[] => (FIXED[climateOf(course) ?? ''] ? [] : PARTS);
 /** Balloons only fly in weather like this, and only in the first hours of the day. */
 const FLYABLE: readonly WeatherId[] = ['sunny', 'cloudy', 'overcast', 'cold'];
@@ -78,7 +81,7 @@ export function weathersAt(course: string, time: TimeId): WeatherId[] {
 export const choiceAt = (course: string, time: TimeId, wanted: unknown): WeatherChoice => (isWeather(wanted) && weathersAt(course, time).includes(wanted) ? wanted : 'forecast');
 
 /** What the weather is called on a course. The sun does not shine at night, and Fife has its own word for fog off the sea. */
-export function weatherName(id: WeatherId, course = ''): string { const p = climateOf(course); return id === 'sunny' && p === 'tulsa-night' ? 'Clear' : id === 'fog' && p === 'st-andrews' ? 'Haar' : WEATHER[id].name; }
+export function weatherName(id: WeatherId, course = ''): string { const p = climateOf(course); return id === 'sunny' && NIGHTS.includes(p) ? 'Clear' : id === 'fog' && p === 'st-andrews' ? 'Haar' : WEATHER[id].name; }
 
 const rad = Math.PI / 180, clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v)), ease = (lo: number, hi: number, v: number): number => { const t = clamp((v - lo) / (hi - lo), 0, 1); return t * t * (3 - 2 * t); };
 /** Degrees the sun stands north of the equator. It is lower in the season of snow and frost. */
@@ -131,7 +134,7 @@ const FROST_LASTS = 3.6;
 export function weatherAt(course: { id: string; heading: number }, d: Day, n = 0): Weather {
   const c = climate(course.id), m = c.kinds[d.id] ?? c.kinds.sunny!, hour = d.start + d.pace * n, [side, jitter, force, warmth] = d.luck, early = d.start < 11.5;
   const much = d.id === 'frost' ? 1 - clamp((hour - d.start) / FROST_LASTS, 0, 1) : d.id === 'fog' && early ? 1 - ease(d.start + 0.5, d.start + 3, hour) : 1;
-  const f = Math.round(along([m.f[0], (m.f[0] + m.f[1]) / 2, m.f[1]], warmth) + (climateOf(course.id) === 'tulsa-night' ? 0 : read(c.warmer, hour)));
+  const f = Math.round(along([m.f[0], (m.f[0] + m.f[1]) / 2, m.f[1]], warmth) + (NIGHTS.includes(climateOf(course.id)) ? 0 : read(c.warmer, hour)));
   if (d.fixed) return { id: d.id, hour, ...d.fixed, from: 0, f: 72, much };
   const a = bearing(m.am, side, jitter), b = bearing(m.pm ?? m.am, side, jitter), turn = ((b - a + 540) % 360) - 180, wander = Math.sin(n * 1.7 + jitter * 40), from = (a + turn * ease(10.5, 13.5, hour) + 7 * wander + 360) % 360;
   const strong = d.id === 'windy' ? 15 : d.id === 'storm' ? 20 : d.id === 'dust' ? 18 : 0, mph = clamp(along(m.mph, force) * read(c.windier, hour) ** (strong ? 0.4 : 0.7) * (1 + 0.07 * Math.sin(n * 2.3 + force * 30)), strong, GALE);
@@ -146,7 +149,7 @@ export const pointOf = (from: number): string => POINTS[Math.round(from / 45) % 
 export function weatherHint(course: string, time: TimeId, choice: WeatherChoice): string {
   const c = climate(course), ids = weathersAt(course, time), id = choiceAt(course, time, choice), hour = schedule(course, 'sunny', time, 18).start, usual = (m: Measured): string => { const { angle, agree } = mean(hour < 12 ? m.am : m.pm ?? m.am); return agree > 0.4 ? pointOf(angle) : ''; };
   if (id === 'forecast') { const [a, b] = ids, wind = usual(c.kinds[a]!); return `As it comes here: mostly ${weatherName(a, course).toLowerCase()} or ${weatherName(b, course).toLowerCase()}${wind ? `, wind usually from the ${wind}` : ''}.`; }
-  const m = c.kinds[id]!, wind = usual(m), [lo, , hi] = m.mph, warm = climateOf(course) === 'tulsa-night' ? 0 : read(c.warmer, hour);
+  const m = c.kinds[id]!, wind = usual(m), [lo, , hi] = m.mph, warm = NIGHTS.includes(climateOf(course)) ? 0 : read(c.warmer, hour);
   const change = id === 'frost' ? ' It thaws as you play.' : id === 'fog' && hour < 11.5 ? ' It lifts as the morning goes on.' : '';
   return `Wind ${lo} to ${hi} mph, ${wind ? `usually from the ${wind}` : 'from any side'}.${id === 'frost' ? '' : ` ${Math.round(m.f[0] + warm)} to ${Math.round(m.f[1] + warm)}°F to start.`}${change}`;
 }

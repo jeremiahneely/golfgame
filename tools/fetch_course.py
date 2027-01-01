@@ -582,7 +582,8 @@ for spot_, coat in COURSE.get('paint', {}).items():
     buildings[hit].update(coat)
 buildings = [b for b in buildings if not b.pop('drop', False)]
 # A floodlight pole stands as solid as a wall to a ball or a cart; src/render/lamps.ts draws it.
-POLES = [dict(outline=[(x - .18, z - .18), (x + .18, z - .18), (x + .18, z + .18), (x - .18, z + .18)], above=h, kind='wall', hidden=True) for x, z, h, _, _ in COURSE.get('lights', [])]
+POST = COURSE.get('lamp_post', .18)
+POLES = [dict(outline=[(x - POST, z - POST), (x + POST, z - POST), (x + POST, z + POST), (x - POST, z + POST)], above=h, kind='wall', hidden=True) for x, z, h, _, _ in COURSE.get('lights', [])]
 for b in [*COURSE.get('buildings', []), *POLES]:
     b = {**b, 'outline': [[round(x, 2), round(z, 2)] for x, z in place(b['outline'])]}
     if 'above' in b:  # a flat top this far over the highest ground it stands on

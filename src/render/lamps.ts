@@ -19,7 +19,7 @@ const OUT = 170;
 export function nightLight(course: Course): NightLight | null {
   const d = course.data; if (!d.look?.night) return null;
   // Reaches past the ground as far as any lamp does, so that its edge, which stands for everything beyond, is dark.
-  const g = d.grid, m = lampMap(d.lights ?? [], g.x - OUT, g.z - OUT, (g.nx - 1) * g.cell + OUT * 2, (g.nz - 1) * g.cell + OUT * 2);
+  const g = d.grid, m = lampMap(d.lights ?? [], g.x - OUT, g.z - OUT, (g.nx - 1) * g.cell + OUT * 2, (g.nz - 1) * g.cell + OUT * 2, 4, d.look.towers);
   const map = new DataTexture(m.data, m.width, m.height, RedFormat, UnsignedByteType);
   map.minFilter = map.magFilter = LinearFilter; map.wrapS = map.wrapT = ClampToEdgeWrapping; map.generateMipmaps = false; map.unpackAlignment = 1; map.needsUpdate = true;
   return { map, area: new Vector4(m.minX, m.minZ, 1 / (m.width * m.cell), 1 / (m.height * m.cell)) };
@@ -62,7 +62,7 @@ export class Lamps {
 }
 
 function poles(course: Course): Group {
-  const lamps = course.data.lights ?? [], group = new Group(); if (!lamps.length) return group;
+  const lamps = course.data.lights ?? [], group = new Group(); if (!lamps.length || course.data.look?.towers) return group;
   const night = !!course.data.look?.night, steel = new MeshStandardMaterial({ color: 0x8d9296, roughness: 0.5, metalness: 0.6 });
   const post = new CylinderGeometry(0.09, 0.17, 1, 8).translate(0, 0.5, 0), arm = new BoxGeometry(1.5, 0.12, 0.12), head = new BoxGeometry(0.55, 0.36, 0.2);
   const stems = new InstancedMesh(post as BufferGeometry, steel, lamps.length), arms = new InstancedMesh(arm, steel, lamps.length);

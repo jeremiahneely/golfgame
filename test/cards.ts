@@ -40,6 +40,9 @@ export const CARDS: Record<string, Card> = {
   'kawana-fuji': { pars: '445534434354445344', index: [9, 15, 3, 1, 13, 7, 5, 11, 17, 16, 4, 10, 8, 14, 2, 12, 6, 18], tees: ['Black', 'Blue', 'White', 'Brown'], within: 0.12,
     long: [415, 411, 450, 482, 181, 434, 393, 150, 367, 143, 619, 404, 395, 416, 480, 185, 410, 366] },
   lafortune: { par: 72, within: 0 },
+  // The 11th's mapped tees all stand about 25 yards short of the card; every other hole is within 20.
+  ...Object.fromEntries(['shadow-creek', 'shadow-creek-night'].map((id) => [id, { pars: '444534534444344535', index: [13, 9, 3, 7, 15, 1, 11, 17, 5, 12, 18, 14, 8, 4, 2, 6, 16, 10],
+    long: [415, 435, 486, 581, 202, 507, 571, 200, 460, 437, 324, 405, 257, 493, 482, 622, 154, 529], within: 28 }])),
   'lafortune-par3': { pars: '333333333333333333', within: 10, long: [120, 158, 169, 138, 122, 104, 155, 119, 137, 101, 140, 112, 130, 148, 96, 184, 143, 125] },
   'lofoten-links': { pars: '434443554443544434', index: [15, 7, 13, 11, 9, 17, 3, 1, 5, 10, 8, 6, 16, 2, 14, 4, 18, 12], tees: ['61', '55', '48', '42'], within: 0.12, metres: true,
     long: [301, 138, 420, 375, 344, 149, 481, 518, 321, 343, 383, 222, 478, 381, 319, 430, 146, 343] },

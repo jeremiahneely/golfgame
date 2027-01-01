@@ -1,9 +1,11 @@
-"""Shadow Creek's own things, drawn in Blender: pip install bpy, then python3 tools/bake-shadow-creek.py <folder> [--preview].
+"""Shadow Creek's own things, drawn in Blender: pip install bpy, then python3 tools/bake-shadow-creek.py <folder> [--preview] [--game].
+
+--game writes the ones the course draws into src/courses/planting/shadow-creek-things.json, packed small; src/courses/shadow-creek.ts unpacks them.
 
 Writes one .glb a thing (metres, y up in the file, vertex colours, no textures) and, with --preview, a picture of each.
 Sizes are judged from photographs, not surveyed. Nothing here carries a logo or a name.
 """
-import math, random, sys
+import base64, json, math, random, struct, sys
 from pathlib import Path
 
 import bpy
@@ -90,9 +92,9 @@ def ledge(t):
             w = random.uniform(.6, 1.3); t.rock((x + w / 2, dy, z), (w * 1.12, .8, .42), random.choice(RED_STONE), .16); x += w
 
 def bridge(t):
-    """The fieldstone footbridge: one round arch, 11 m long, 2.4 m wide."""
-    L, W, R = 11.0, 2.4, 2.3
-    top = lambda x: 2.75 + .45 * math.cos(x / L * math.pi)
+    """The fieldstone bridge that carries the drive over the creek: one round arch, 14 m long, 8.6 m wide."""
+    L, W, R = 14.0, 8.6, 2.5
+    top = lambda x: 3.55 + .3 * math.cos(x / L * math.pi)
     under = lambda x: math.sqrt(max(R * R - x * x, 0)) if abs(x) < R else 0
     n = 44
     xs = [-L / 2 + L * i / n for i in range(n + 1)]
@@ -103,10 +105,10 @@ def bridge(t):
         if under(a) or under(b):
             t.face([(a, W / 2, under(a)), (b, W / 2, under(b)), (b, -W / 2, under(b)), (a, -W / 2, under(a))], 0x4f4b45, .15)
     for side in (-W / 2 - .03, W / 2 + .03):
-        for _ in range(420):
-            x, z = random.uniform(-L / 2 + .15, L / 2 - .15), random.uniform(.12, 3.1)
+        for _ in range(330):
+            x, z = random.uniform(-L / 2 + .15, L / 2 - .15), random.uniform(.12, 3.7)
             if z > top(x) - .18 or math.hypot(x, z) < R + .38: continue
-            t.rock((x, side, z), (random.uniform(.22, .5), .14, random.uniform(.16, .34)), random.choice(GREY_STONE), .2, detail=1)
+            t.rock((x, side, z), (random.uniform(.3, .75), .16, random.uniform(.2, .42)), random.choice(GREY_STONE), .2, detail=1)
         for i in range(23):  # the ring of arch stones
             a = math.pi * (i + .5) / 23
             m = Matrix.Translation((math.cos(a) * (R + .18), side, math.sin(a) * (R + .18))) @ Matrix.Rotation(-a, 4, 'Y')
@@ -138,24 +140,23 @@ def log_edging(t):
             t.rod((x, y + random.uniform(-.03, .03), .1), (x + w - .03, y + random.uniform(-.03, .03), .1), .13, random.choice((0x8a4e33, 0x75412c, 0x9a5b3a)), 8, jitter=.1); x += w
     t.box(-1.5, 1.5, -.62, .62, 0, .02, 0xc4b193)
 
-def pampas(t):
-    """A clump of pampas grass with its plumes, about 2 m."""
-    def blade(a, lean, h, w, colour):
-        prev = None
-        for i in range(6):
-            s = i / 5; r = .15 + lean * s * s * 1.5
-            p = Vector((math.cos(a) * r, math.sin(a) * r, h * (s - .42 * lean * s * s)))
-            side = Vector((-math.sin(a), math.cos(a), 0)) * w * (1 - s * .85)
-            if prev: t.face([prev[0], prev[1], p + side, p - side], colour, .15)
+def pampas(t, plumes=9):
+    """A clump of pampas grass with its plumes, about 2 m: few enough faces to plant a hundred."""
+    for i in range(54):
+        a, lean, h, w = random.uniform(0, 6.283), random.uniform(.25, 1.1), random.uniform(.8, 1.35), random.uniform(.035, .06); c = random.choice((0xa7a56a, 0x8f9459, 0xc2b47c, 0xb5a86e)); prev = None
+        for k in range(4):
+            s = k / 3; r = .12 + lean * s * s * 1.3; p = Vector((math.cos(a) * r, math.sin(a) * r, h * (s - .45 * lean * s * s))); side = Vector((-math.sin(a), math.cos(a), 0)) * w * (1 - s * .8)
+            if prev: t.face([prev[0], prev[1], p + side, p - side], c, .15)
             prev = (p - side, p + side)
-    for _ in range(260): blade(random.uniform(0, 6.283), random.uniform(.2, 1.05), random.uniform(.8, 1.4), .026, random.choice((0xa7a56a, 0x8f9459, 0xc2b47c)))
-    for _ in range(16):
-        a, r = random.uniform(0, 6.283), random.uniform(0, .45); base = Vector((math.cos(a) * r, math.sin(a) * r, 0))
-        tip = base + Vector((math.cos(a) * r * .7, math.sin(a) * r * .7, random.uniform(1.6, 2.1)))
-        t.rod(base, tip, .008, 0xb9a977, 3)
-        for _ in range(45):
-            u = random.random(); p = tip + Vector((0, 0, u * .42 - .06)); q = random.uniform(0, 6.283); s = .13 * (1 - u * .8)
-            t.face([p, p + Vector((math.cos(q) * s, math.sin(q) * s, -.07)), p + Vector((math.cos(q + .5) * s, math.sin(q + .5) * s, -.07))], 0xe4d6b4, .1)
+    for _ in range(plumes):
+        a, r = random.uniform(0, 6.283), random.uniform(.05, .4); base = Vector((math.cos(a) * r, math.sin(a) * r, 0)); tip = base * 1.9 + Vector((0, 0, random.uniform(1.5, 2.0)))
+        side = Vector((-math.sin(a), math.cos(a), 0)) * .012; t.face([base - side, base + side, tip + side, tip - side], 0xb9a977)
+        for turn in (0, 1.05, 2.1):  # a plume: three crossed leaf shapes, widest a third of the way up
+            d = Vector((math.cos(a + turn), math.sin(a + turn), 0)) * .085; up = Vector((0, 0, 1)); t.face([tip - up * .12, tip + d + up * .1, tip + up * .48 + base * .15, tip - d + up * .1], 0xe4d6b4, .1)
+def tuft(t): pampas(t, 0)
+def boulder_a(t): t.rock((0, 0, 0), (1.5, 1.1, .8), RED_STONE[0], .3)
+def boulder_b(t): t.rock((0, 0, 0), (1.1, 1.0, .9), RED_STONE[3], .34)
+def boulder_c(t): t.rock((0, 0, 0), (2.0, 1.2, .7), RED_STONE[1], .24)
 
 def light_tower(t):
     """One of the Showdown's light towers: a scaffold wrapped in dark screening, about 12 m, with LED heads held out
@@ -219,8 +220,29 @@ def gatehouse(t):
     t.box(-2.4, -.9, -1.6, 1.6, 0, 3.1, WHITE); window(t, -1.65, -1.6, 1.0, 1.0, 1.4)
     t.box(-2.9, 2.9, -2.1, 2.1, 3.4, 3.8, GREEN); t.box(-2.9, 2.9, -2.1, 2.1, 3.8, 4.1, WHITE); hip_roof(t, -2.6, 2.6, -1.8, 1.8, 4.1, 1.6, SLATE)
 
-THINGS = dict(waterfall=waterfall, ledge=ledge, bridge=bridge, telephone=telephone, log_edging=log_edging, pampas=pampas,
+THINGS = dict(waterfall=waterfall, ledge=ledge, bridge=bridge, telephone=telephone, log_edging=log_edging, pampas=pampas, tuft=tuft, boulder_a=boulder_a, boulder_b=boulder_b, boulder_c=boulder_c,
               light_tower=light_tower, clubhouse=clubhouse, gatehouse=gatehouse)
+
+GAME = ('ledge', 'bridge', 'telephone', 'pampas', 'tuft', 'boulder_a', 'boulder_b', 'boulder_c', 'light_tower', 'gatehouse')
+
+def pack(t, name):
+    """Corners in centimetres as 16-bit numbers, x right, y up and z toward the viewer; then, for each triangle, three corners and a colour of the palette.
+    Faces that nothing can see, on the back of the stones set in the bridge's walls, are left out."""
+    at, corners, palette, tris = {}, [], [], []
+    def corner(v):
+        k = (round(v.x * 100), round(v.z * 100), round(-v.y * 100))
+        if k not in at: at[k] = len(corners); corners.append(k)
+        return at[k]
+    for f, c in zip(t.f, t.c):
+        p = [t.v[i] for i in f]
+        if name == 'bridge' and len(p) == 3 and (p[1] - p[0]).cross(p[2] - p[0]).y * (p[0].y + p[1].y + p[2].y) < 0 and max(q.z for q in p) < 3.4: continue
+        hexed = ''.join(f'{min(31, max(0, round((v ** (1 / 2.2)) * 31))) * 255 // 31:02x}' for v in c[:3])
+        if hexed not in palette: palette.append(hexed)
+        k = [corner(q) for q in p]
+        for i in range(1, len(k) - 1):
+            if len({k[0], k[i], k[i + 1]}) == 3: tris.append((k[0], k[i], k[i + 1], palette.index(hexed)))
+    data = b''.join(struct.pack('<3h', *c) for c in corners) + b''.join(struct.pack('<4H', *q) for q in tris)
+    return dict(corners=len(corners), triangles=len(tris), palette=palette, data=base64.b64encode(data).decode())
 
 def preview(o, path):
     scene = bpy.context.scene
@@ -237,9 +259,14 @@ def preview(o, path):
     scene.render.engine = 'CYCLES'; scene.cycles.samples = 24; scene.render.resolution_x, scene.render.resolution_y = 640, 440
     scene.view_settings.view_transform = 'Standard'; scene.render.filepath = str(path); bpy.ops.render.render(write_still=True)
 
+packed = {}
 for name, make in THINGS.items():
     bpy.ops.wm.read_factory_settings(use_empty=True); random.seed(name)
     t = Thing(); make(t); o = t.make(name); o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(OUT / f'{name}.glb'), use_selection=True, export_format='GLB')
     print(name, sum(len(f) - 2 for f in t.f), 'triangles', (OUT / f'{name}.glb').stat().st_size // 1024, 'KB')
+    if name in GAME: packed[name] = pack(t, name)
     if '--preview' in sys.argv: preview(o, OUT / f'{name}.png')
+if '--game' in sys.argv:
+    f = Path(__file__).resolve().parent.parent / 'src/courses/planting/shadow-creek-things.json'; f.write_text(json.dumps(packed, separators=(',', ':')) + '\n')
+    print('game', {k: v['triangles'] for k, v in packed.items()}, f.stat().st_size // 1024, 'KB')
