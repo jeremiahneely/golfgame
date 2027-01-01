@@ -12,7 +12,8 @@ const turn = (): Promise<void> => new Promise((done) => { const c = new MessageC
 const AHEAD = 2;
 
 /**
- * Times the picture on the device in hand, whole and with one part left out at a time. Frames follow each other without a pause, a second or two of them each time: a phone
+ * Times the picture on the device in hand, whole and with one part left out at a time. A phone slows down by a fifth as it warms up, more than most parts cost, so the whole picture is timed
+ * again after every part, and each part is set against the whole just before and just after it. Frames follow each other without a pause, a second or two of them each time: a phone
  * slows its chip down between frames that come one by one, and then everything reads about twice too slow. The eye walks forward and back meanwhile, because some work is done only
  * for a moving eye. At the end it runs and looks about, which is when work comes in bursts, and the slowest frames are told too. Needs a view that can tell when a frame is done.
  */
@@ -31,7 +32,8 @@ export async function bench(view: View, wind: { windX: number; windZ: number }, 
   const whole = await time(), size = view.drawn?.(), s = view.stats(); step(`Walking: ${whole.all.toFixed(1)} ms a frame, of which the processor ${whole.own.toFixed(1)} ms`);
   step(`${size ? `${size.x} by ${size.y}, ` : ''}${s.calls} draws, ${Math.round(s.triangles / 1000)}k triangles`);
   step(`Standing: ${(await time('stand')).all.toFixed(1)} ms`);
-  for (const t of view.trials!()) { t.off(); let n; try { n = await time('walk', Math.ceil(long / 1.5)); } finally { t.on(); } step(`Without ${t.name}: ${n.all.toFixed(1)} ms`); }
+  const short = Math.ceil(long / 2); let before = (await time('walk', short)).all; step('What each part costs:');
+  for (const t of view.trials!()) { t.off(); let n; try { n = (await time('walk', short)).all; } finally { t.on(); } const after = (await time('walk', short)).all; step(`${t.name}: ${((before + after) / 2 - n).toFixed(1)} ms of ${((before + after) / 2).toFixed(1)}`); before = after; }
   step(`Walking again: ${(await time()).all.toFixed(1)} ms`);
   const run = await time('run', long * 3); step(`Running and looking about: ${run.all.toFixed(1)} ms, one in twenty over ${run.slow.toFixed(1)}, the slowest ${run.worst.toFixed(1)}, processor up to ${run.busiest.toFixed(1)}`);
 }

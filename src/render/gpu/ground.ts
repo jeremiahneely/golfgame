@@ -42,6 +42,8 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   // Wear stays a number sent along, so that courses of every condition share one shader.
   // Two more than it stands for a course in poor condition.
   let poor = step(1.5, extra.w); let worn = extra.w - 2.0 * poor; let mownTint = vec4f(${constant(mownTint)}.rgb, worn); const roughTint = ${constant(roughTint)};
+  // What the speed test leaves out to see what it costs.
+  if (extra.x > 1.5) { return mat4x4f(vec4f(0.09, 0.14, 0.03, 0.88), vec4f(0.0, 0.0, 0.42, 0.22), vec4f(0.02, 0.03, 0.01, 1.0), vec4f(0.0)); }
   let p = w.xz; let uv = (p - area.xy) * area.zw; let toEye = eye - w; let dist = length(toEye); let v = toEye / max(dist, 0.001); let foot = max(length(dx), length(dy));
   let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let store = keptIn(p, keptMid, keptHalf, dots);
   // The finest octave fades to its mean where a pixel covers several of its spots, or the sum of the two would draw stripes of its own.
@@ -63,7 +65,7 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   let trim = max(t.trim, t.green); let bare = max(t.waste, t.path); let loose = max(t.sand, t.waste);
   let mid = smoothstep(6.0, 30.0, dist); let far = smoothstep(30.0, 140.0, dist);
   // Patches a stride across, and grit, each at a slant of its own and each fading as it shrinks below a pixel.
-  var t2 = vec4f(0.5); if (foot < 0.8) { t2 = freely(noise, noiseS, turned(p, -0.74, 0.67) / 1.63 + vec2f(0.48, 0.17), foot / 1.63); }
+  var t2 = vec4f(0.5); let dice = fract(dots * 7.13 + 0.37); if (foot < 0.8) { t2 = ${lean ? 'freelyOne' : 'freely'}(noise, noiseS, turned(p, -0.74, 0.67) / 1.63 + vec2f(0.48, 0.17), foot / 1.63${lean ? ', dots' : ''}); }
   let pick = t1.a * 0.7 + n3.a * 0.3;
 
   // Grass. Rough is a mat of leaves with dark gaps, and gets paler where leaf tips catch the light; mown turf is short, dense and even.
@@ -71,8 +73,8 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   var c = t.color; var tilt = vec2f(0.0); var rough = 0.88; var shine = 0.42; var edge = 0.22; var glow = vec3f(0.0); var hollow = 1.0;
   if (grassy > 0.01) {
     var d = vec4f(0.5); var weight = 0.0;
-    if (trim < 0.99) { d = mix(d, detail(fine, fineS, 1, p, 1.35, dx, dy, pick), 1.0 - trim); }
-    if (trim > 0.01) { let size = mix(0.62, 0.34, t.green); d = mix(d, detail(fine, fineS, 0, p, size, dx, dy, pick), trim); }
+    if (trim < 0.99) { d = mix(d, detail(fine, fineS, 1, p, 1.35, dx, dy, pick, dice), 1.0 - trim); }
+    if (trim > 0.01) { let size = mix(0.62, 0.34, t.green); d = mix(d, detail(fine, fineS, 0, p, size, dx, dy, pick, dice), trim); }
     let depth = mix(1.0, mix(0.7, 0.62, t.green), trim); let l = d.r * 2.0;
     // Squaring pulls the gaps between leaves down to real shadow close by. Its average stays where it was.
     let close = mix(l, l * l * 0.86, 0.55 * (1.0 - mid));
@@ -97,15 +99,15 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   }
 
   // Bare ground: needles under trees, dry grass, paths, and desert of gravel over sand with darker crust.
-  if (t.duff > 0.01) { let d = detail(fine, fineS, 3, p, 1.5, dx, dy, pick); c = mix(c, lin(128., 94., 62.) * d.r * d.r * 3.6 * (0.75 + 0.5 * t1.g), t.duff * 0.85); tilt = mix(tilt, d.ba * 2.0 - 1.0, t.duff * 0.6); }
-  if (t.bald > 0.01) { let d = detail(fine, fineS, 4, p, 1.9, dx, dy, pick); c = mix(c, c * d.r * 2.0, t.bald * 0.7); tilt *= 1.0 - 0.5 * t.bald; glow *= 1.0 - t.bald; }
-  if (t.dry > 0.01) { let d = detail(fine, fineS, 4, p, 2.9, dx, dy, pick); c = mix(c, c * mix(1.0, d.r * 2.0, 0.8), t.dry * 0.8); }
+  if (t.duff > 0.01) { let d = detail(fine, fineS, 3, p, 1.5, dx, dy, pick, dice); c = mix(c, lin(128., 94., 62.) * d.r * d.r * 3.6 * (0.75 + 0.5 * t1.g), t.duff * 0.85); tilt = mix(tilt, d.ba * 2.0 - 1.0, t.duff * 0.6); }
+  if (t.bald > 0.01) { let d = detail(fine, fineS, 4, p, 1.9, dx, dy, pick, dice); c = mix(c, c * d.r * 2.0, t.bald * 0.7); tilt *= 1.0 - 0.5 * t.bald; glow *= 1.0 - t.bald; }
+  if (t.dry > 0.01) { let d = detail(fine, fineS, 4, p, 2.9, dx, dy, pick, dice); c = mix(c, c * mix(1.0, d.r * 2.0, 0.8), t.dry * 0.8); }
   if (t.waste > 0.01 || t.path > 0.01) {
     var earth = mix(lin(168., 140., 108.), lin(208., 184., 150.), clamp(0.5 + (n1.r - 0.5) * 0.9 + (n2.r - 0.5) * 0.7 + (t1.b - 0.5) * 0.5, 0.0, 1.0));
     earth = mix(earth, mix(lin(106., 84., 62.), lin(162., 136., 104.), clamp(0.5 + (n1.r - 0.5) + (t1.b - 0.5), 0.0, 1.0)), min(flags.z, 1.0) * 0.85);
     // Pale quartz sand under fallen wiregrass and stray needles.
     if (flags.z > 1.5) { earth = mix(mix(lin(160., 134., 100.), lin(200., 176., 138.), n2.r), mix(lin(120., 90., 56.), lin(158., 126., 82.), n3.a), 0.80 * smoothstep(0.38, 0.62, n2.a * 0.5 + n3.g * 0.35 + t1.b * 0.15)); earth = mix(earth, mix(lin(92., 94., 50.), lin(134., 128., 74.), n3.r), 0.6 * smoothstep(0.52, 0.66, n2.b * 0.6 + n3.a * 0.4)); }
-    let stone = detail(fine, fineS, 5, p, 2.1, dx, dy, pick); let crust = detail(fine, fineS, 4, p, 5.3, dx, dy, t1.g);
+    let stone = detail(fine, fineS, 5, p, 2.1, dx, dy, pick, dice); let crust = detail(fine, fineS, 4, p, 5.3, dx, dy, t1.g, dice);
     // Pebbles stand proud of the sand, with a dark side, and litter gathers between the bushes.
     let pebbles = smoothstep(0.52, 0.74, stone.r);
     earth *= mix(crust.r * 2.0, 1.0, 0.45) * (0.72 + 0.56 * t2.g) * mix(1.0, stone.r * 2.0, 0.75); earth = mix(earth, earth * vec3f(1.05, 1.02, 1.0) + 0.02, pebbles);
@@ -138,7 +140,7 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   let marine = sea.y * t.waste * (1.0 - t.sand) * (1.0 - t.rock);
   if (marine > 0.02 && above < 14.0) {
     let q = vec2f(dot(p, coast), dot(p, vec2f(-coast.y, coast.x))); let lobes = textureSampleLevel(noise, noiseS, q / vec2f(19.3, 71.7) + vec2f(0.13, 0.49), 0.0); let streak = textureSampleLevel(noise, noiseS, q / vec2f(4.1, 23.9) + vec2f(0.4, 0.2), 0.0);
-    let s = detail(fine, fineS, 2, p, 1.1, dx, dy, pick);
+    let s = detail(fine, fineS, 2, p, 1.1, dx, dy, pick, dice);
     let damp = 1.0 - smoothstep(0.35, 2.3, above + (lobes.r - 0.5) * 1.5 + (streak.g - 0.5) * 0.5);
     let phase = extra.z * 0.105 + lobes.g * 0.9; let run = 0.5 + 0.5 * sin(phase * 6.2832); let reach = 0.12 + 0.55 * run + (streak.r - 0.5) * 0.25; let film = 1.0 - smoothstep(reach - 0.04, reach + 0.02, above);
     var beach = mix(mix(lin(186., 172., 146.), lin(214., 201., 174.), lobes.b), mix(lin(104., 96., 82.), lin(136., 124., 104.), streak.b), damp) * mix(1.0, s.r * 2.0, 0.7 * (1.0 - damp * 0.6));
@@ -155,7 +157,7 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   }
 
   if (t.sand > 0.005) {
-    let s = detail(fine, fineS, 2, p, 0.95, dx, dy, pick); let coarse = detail(fine, fineS, 2, turned(p, 0.8, 0.6), 3.7, dx, dy, t1.g);
+    let s = detail(fine, fineS, 2, p, 0.95, dx, dy, pick, dice); let coarse = detail(fine, fineS, 2, turned(p, 0.8, 0.6), 3.7, dx, dy, t1.g, dice);
     // Rake lines follow the bunker's edge, and are lost where the sand has slumped or been stood on.
     let line = a.b * 118.0 + n3.r * 14.0 + t1.r * 3.0; let raked = smoothstep(0.12, 0.5, a.b) * smoothstep(0.3, 0.55, t1.b * 0.7 + 0.25) * (1.0 - worn) * (1.0 - smoothstep(0.02, 0.055, foot));
     var sc = sandColor * mix(1.0, s.r * 2.0, 0.85) * mix(1.0, coarse.r * 2.0, 0.4) * (0.86 + 0.28 * t1.g) * (1.0 + 0.09 * sin(line) * raked);
@@ -188,17 +190,13 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   return mat4x4f(vec4f(max(c, vec3f(0.0)), rough), vec4f(tilt, shine, edge), vec4f(max(glow, vec3f(0.0)) * (1.0 - wet), hollow * (1.0 - 0.35 * t.duff) * (1.0 - roofAt(cover, coverS, uv))), vec4f(max(t.green * 0.86, max(t.tee, t.path) * 0.68), 0.85 * grassy * (1.0 - t.duff), 0.0, 0.0));
 }`, [TURF, wgsl(KEPT_WGSL, [TURF]), wgslFn(lean ? /* wgsl */`
 // On a phone one look each, at a level between what the long and the short side of the stretched pixel ask for. Two looks along the slope cost it several times more.
-fn detail(t: texture_2d_array<f32>, s: sampler, layer: i32, p: vec2f, size: f32, dx: vec2f, dy: vec2f, pick: f32) -> vec4f {
+fn detail(t: texture_2d_array<f32>, s: sampler, layer: i32, p: vec2f, size: f32, dx: vec2f, dy: vec2f, pick: f32, dice: f32) -> vec4f {
   let l = pick * 13.0; let i = floor(l); let f = fract(l); let u = p / size; let wide = max(max(length(dx), length(dy)), 1e-6); let thin = max(abs(dx.x * dy.y - dx.y * dy.x) / wide, wide / 8.0);
-  let level = log2(max(pow(wide, 0.6) * pow(thin, 0.4) * f32(textureDimensions(t).x) / size, 1.0)); let a = textureSampleLevel(t, s, u + fract(sin(i * vec2f(12.9898, 78.233)) * 437.58), layer, level);
-  // Shrunk to a few spots, the picture is the same wherever it is read.
-  if (level > f32(textureNumLevels(t)) - 3.5) { return a; }
-  // Over about a third of the ground the first look is the whole answer.
-  let other = smoothstep(0.2, 0.8, f - 0.4 * (a.r - 0.5)); if (other <= 0.0) { return a; }
-  return mix(a, textureSampleLevel(t, s, u + fract(sin((i + 1.0) * vec2f(12.9898, 78.233)) * 437.58), layer, level), other);
+  let level = log2(max(pow(wide, 0.6) * pow(thin, 0.4) * f32(textureDimensions(t).x) / size, 1.0)); // Where one look gives way to the next, each pixel takes either, by chance, and the blended frames make up the mix.
+  return textureSampleLevel(t, s, u + fract(sin((i + step(dice, smoothstep(0.3, 0.7, f))) * vec2f(12.9898, 78.233)) * 437.58), layer, level);
 }` : /* wgsl */`
 // Two looks at the picture, each slid by an amount that changes every few strides, so no square of it repeats next to itself.
-fn detail(t: texture_2d_array<f32>, s: sampler, layer: i32, p: vec2f, size: f32, dx: vec2f, dy: vec2f, pick: f32) -> vec4f {
+fn detail(t: texture_2d_array<f32>, s: sampler, layer: i32, p: vec2f, size: f32, dx: vec2f, dy: vec2f, pick: f32, dice: f32) -> vec4f {
   let l = pick * 13.0; let i = floor(l); let f = fract(l); let u = p / size;
   let a = textureSampleGrad(t, s, u + fract(sin(i * vec2f(12.9898, 78.233)) * 437.58), layer, dx / size, dy / size); let b = textureSampleGrad(t, s, u + fract(sin((i + 1.0) * vec2f(12.9898, 78.233)) * 437.58), layer, dx / size, dy / size);
   return mix(a, b, smoothstep(0.2, 0.8, f - 0.4 * (a.r - b.r)));

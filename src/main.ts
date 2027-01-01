@@ -80,8 +80,8 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const resize = () => view.resize(innerWidth, innerHeight);
   addEventListener('resize', resize, { signal }); resize();
 
-  // Where a phone builds its picture from a smaller scene, the scene keeps at least half the picture's width.
-  const steady = () => { const { share } = resolve(graphics, display.auto); return new Sharpness((k) => { view.scaleResolution(k); resize(); }, share < 1 ? 0.599 / share : 0); };
+  // Where a phone builds its picture from a smaller scene, the scene keeps at least half the picture's width, or six tenths where the picture itself is small.
+  const steady = () => { const { share } = resolve(graphics, display.auto); return new Sharpness((k) => { view.scaleResolution(k); resize(); }, share < 1 ? (graphics.sharp === 'sharp' ? 0.5 : 0.599) / share : 0); };
   let sharpness = steady();
   display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, display.auto)); others.quality = levels(graphics, display.auto).effects; view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter || !running; };
   let shown = 0, last = 0, slow = 0, work = 0, running = false, next = 0, missed = 0;
@@ -131,6 +131,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const measure = async () => {
     const { bench } = await import('./render/bench'), lines = [`${course.data.name}, hole ${course.hole.number}, graphics ${graphics.preset}, sharpness ${graphics.sharp}`, `Loading: ${stages.join(', ')}`, ...view.loading ?? []]; running = false; cancelAnimationFrame(next); notice.hidden = false; notice.style.whiteSpace = 'pre-line';
     const say = (line: string) => { lines.push(line); notice.textContent = lines.join('\n'); };
+    view.scaleResolution(1); sharpness = steady(); resize();
     try { await bench(view, game.wind, say); say('Done.'); } catch (e) { say(e instanceof Error ? e.message : String(e)); }
     running = true; last = performance.now(); next = requestAnimationFrame(loop);
   };
