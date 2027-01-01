@@ -5,7 +5,7 @@ import { Bundle } from '../src/render/gpu/bundle';
 function card() {
   const did: string[] = [], pass = (kind: string) => new Proxy({}, { get: (_, n: string) => (...a: { name?: string }[]) => { did.push(`${kind}.${n}${a.length ? ` ${a.map((v) => v?.name ?? v).join(' ')}` : ''}`); } });
   const device = {
-    createCommandEncoder: () => ({ beginRenderPass: (d: { name: string }) => { did.push(`begin ${d.name}`); return pass('draw'); }, beginComputePass: () => { did.push('begin sums'); return pass('sum'); }, copyBufferToBuffer: (_: unknown, from: number, to: { name: string }, at: number, size: number) => { did.push(`copy ${from} ${to.name} ${at} ${size}`); }, finish: () => ({}) }),
+    createCommandEncoder: () => ({ copyTextureToTexture: (a: { texture: { name: string } }, b: { texture: { name: string } }, size: { width: number }) => { did.push(`picture ${a.texture.name} ${b.texture.name} ${size.width}`); }, beginRenderPass: (d: { name: string }) => { did.push(`begin ${d.name}`); return pass('draw'); }, beginComputePass: () => { did.push('begin sums'); return pass('sum'); }, copyBufferToBuffer: (_: unknown, from: number, to: { name: string }, at: number, size: number) => { did.push(`copy ${from} ${to.name} ${at} ${size}`); }, finish: () => ({}) }),
     createBindGroup: (o: { name: string }) => ({ name: o.name }), createBuffer: (o: { size: number }) => ({ size: o.size, destroy() {} }),
     queue: { submit: () => { did.push('submit'); }, writeBuffer: (b: { name?: string }, _at: number, _d: unknown, _from: number, size: number) => { did.push(`write ${b.name ?? 'stage'} ${size}`); }, writeTexture: () => { did.push('picture'); }, copyExternalImageToTexture: () => {}, onSubmittedWorkDone: () => Promise.resolve() },
   };
@@ -34,6 +34,11 @@ describe('a frame in one piece', () => {
     b.frame(() => { ask(); did.push('asked'); const e = device.createCommandEncoder(); e.beginRenderPass(view('one')).end(); device.queue.submit([e.finish()]); device.queue.writeTexture({} as never, four, {}, [1, 1]); });
     expect(did).toEqual(['copy 0 answer 0 4', 'submit', 'asked', 'begin one', 'draw.end', 'submit', 'picture']);
     did.length = 0; device.queue.writeBuffer(buffer('a'), 0, four, 0, 4); expect(did).toEqual(['write a 4']);
+  });
+  it('remembers the ends of a copy, which three fills in over and over', () => {
+    const { did, device } = card(), b = new Bundle(device), from = { texture: { name: 'a' } as unknown, origin: { x: 0 } }, to = { texture: { name: 'b' } as unknown, origin: { x: 0 } }, size = { width: 8, height: 8, depthOrArrayLayers: 1 };
+    b.frame(() => { const e = device.createCommandEncoder(); e.copyTextureToTexture(from as never, to as never, size); from.texture = to.texture = null; size.width = 0; device.queue.submit([e.finish()]); });
+    expect(did).toEqual(['picture a b 8', 'submit']);
   });
   it('throws nothing away before the frame that used it is gone', () => {
     const { did, device } = card(), b = new Bundle(device), P = (globalThis as unknown as { GPUBuffer: { prototype: { destroy(): void } } }).GPUBuffer.prototype; P.destroy = () => { did.push('destroy'); };

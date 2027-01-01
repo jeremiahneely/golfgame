@@ -49,7 +49,7 @@ import { GpuSea } from './sea';
 import type { Body } from '../prairie';
 import { Skylight, airFog, createSky } from './sky';
 import { Sunlight } from './sunlight';
-import { GpuTrees } from './trees';
+import { GpuTrees, sameEverywhere } from './trees';
 import { builtinAOContext, builtinShadowContext, context, positionWorld } from './tsl';
 
 /** Sunlight against skylight. The sun is a good deal stronger than in the WebGL picture, which is what makes shade look like shade. */
@@ -90,7 +90,7 @@ export class GpuWorldView implements View {
   }
 
   private constructor(readonly renderer: WebGPURenderer, private readonly course: Course, private readonly assets: Assets, private settings: Settings, health: Health) {
-    const r = renderer, q = settings; this.bundle = new Bundle((r.backend as unknown as { device: GPUDevice }).device);
+    const r = renderer, q = settings, { device } = r.backend as unknown as { device: GPUDevice }; sameEverywhere(device); this.bundle = new Bundle(device);
     this.health = health; health.broke = (why) => { if (this.crew?.working) crewFailed(); this.lost(why); };
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false;
     this.restore = keepNumbers(r); sendWhole(r); keepShare(r); r.setClearColor(0x000000, 1); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);

@@ -1,5 +1,5 @@
-import { DirectionalLight, Object3D, SkinnedMesh, Vector2, Vector3, type OrthographicCamera } from 'three';
-import { type DirectionalLightShadow } from 'three/webgpu';
+import { type BufferGeometry, DirectionalLight, type InstancedBufferGeometry, type InstancedMesh, Object3D, SkinnedMesh, Vector2, Vector3, type OrthographicCamera } from 'three';
+import { type DepthTexture, type DirectionalLightShadow, type Mesh, type Renderer, RenderTarget, type Scene } from 'three/webgpu';
 import { type Node, Fn, If, Loop, cos, cameraPosition, clamp, float, ivec2, max, min, mix, positionWorld, shadow, sin, smoothstep, sqrt, texture, textureLoad, uniform, vec2, vec3, wgslFn } from './tsl';
 import { simpler } from '../../actors/body';
 import { grain } from './steady';
@@ -10,6 +10,28 @@ const ACTOR = 5, STILL = 7;
 
 /** Stands in for a light, because each shadow map wants one of its own to be aimed by. */
 class Lamp extends Object3D { readonly target = new Object3D(); shadow!: DirectionalLightShadow }
+
+/** How many triangles go into a map that is being redrawn behind the one on show, in one frame. */
+const SLICE = 80000;
+/** How many triangles a mesh draws. */
+export const triangles = (o: Object3D, g: BufferGeometry): number => {
+  const all = g.index?.count ?? g.getAttribute('position')?.count ?? 0, several = (g as InstancedBufferGeometry).isInstancedBufferGeometry ? (g as InstancedBufferGeometry).instanceCount : 1;
+  return (Math.min(all, g.drawRange.count) / 3) * ((o as InstancedMesh).isInstancedMesh ? (o as InstancedMesh).count : several);
+};
+/** Lets through, each frame, the next things of a scene up to a number of triangles, until each has had its turn. The first always goes, however large it is. */
+export class Turns {
+  private readonly had = new Set<object>(); private now: object | null = null; private spent = 0;
+  /** Set when something had to wait for the next frame. */
+  more = false;
+  start(): void { this.spent = 0; this.more = false; this.now = null; }
+  next(o: object, cost: number, most: number): boolean {
+    if (o === this.now) return true; if (this.had.has(o)) return false;
+    if (this.spent && this.spent + cost > most) { this.more = true; return false; }
+    this.had.add(o); this.now = o; this.spent += cost; return true;
+  }
+}
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Shadow = { shadowMap: RenderTarget; renderShadow(frame: { renderer: Renderer; scene: Scene }): void };
 
 /** One shadow map: a square of ground seen from the sun. */
 class Map {
@@ -25,16 +47,36 @@ class Map {
     this.width = uniform(half * 2); this.depth = uniform(range);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (s as any).filterNode = filter(this.width, this.depth, taps, soft, lean);
-    this.node = shadow(this.lamp, s);
+    this.node = shadow(this.lamp, s); const own = this.node as unknown as Shadow, whole = own.renderShadow.bind(own); own.renderShadow = (f) => { if (this.turns) this.part(own, f.renderer, f.scene); else whole(f); };
   }
+  /** What the next picture is drawn from, and how far it has come. Until it is finished the last one stays on show. */
+  private readonly to = new Lamp(); private turns: Turns | null = null; private behind: RenderTarget | null = null;
+  get busy(): boolean { return !!this.turns; }
+  /** Draws the next few things. All of them at once are more work than a whole ordinary frame, and made the picture stutter on a phone at every few steps. */
+  private part(own: Shadow, renderer: Renderer, scene: Scene): void {
+    const s = this.lamp.shadow, turns = this.turns!, shown = own.shadowMap, { width, height } = s.mapSize; let to = this.behind;
+    if (!to || to.width !== width) { to?.dispose(); to = this.behind = new RenderTarget(width, height, { count: 0 }); const d = to.depthTexture = (shown.depthTexture as DepthTexture).clone(); d.name = 'Shadow / Behind'; d.image = { width, height, depth: 1 }; d.compareFunction = shown.depthTexture!.compareFunction; }
+    const draw = renderer.getRenderObjectFunction() as any, clears = renderer.autoClear; turns.start();
+    renderer.setRenderObjectFunction(((o: Mesh, sc: Scene, c: any, g: BufferGeometry, ...rest: any[]) => { if (o.castShadow && turns.next(o, triangles(o, g), SLICE)) draw(o, sc, c, g, ...rest); }) as any);
+    s.updateMatrices(this.to as any); renderer.setRenderTarget(to); renderer.autoClear = !this.begun; renderer.render(scene, s.camera); renderer.autoClear = clears; this.begun = true;
+    if (!turns.more) { renderer.copyTextureToTexture(to.depthTexture!, shown.depthTexture!); this.place(this.to.position, this.to.target.position); this.turns = null; }
+    s.updateMatrices(this.lamp as any);
+  }
+  private begun = false;
+  private place(from: Vector3, at: Vector3): void { const { lamp } = this; lamp.position.copy(from); lamp.target.position.copy(at); lamp.updateMatrixWorld(); lamp.target.updateMatrixWorld(); }
+  dispose(): void { this.lamp.shadow.dispose(); this.behind?.dispose(); }
   get eye(): OrthographicCamera { return this.lamp.shadow.camera as OrthographicCamera; }
-  resize(pixels: number): void { this.lamp.shadow.mapSize.set(pixels, pixels); this.redraw(); }
+  resize(pixels: number): void { this.turns = null; this.lamp.shadow.mapSize.set(pixels, pixels); this.redraw(); }
   redraw(): void { this.lamp.shadow.needsUpdate = true; }
-  /** Centres it on a spot. The centre moves in whole pixels, so a still leaf keeps its shadow's edge. */
-  aim(at: Vector3, sun: Vector3): void {
-    const across = ACROSS.set(sun.z, 0, -sun.x).normalize(), up = UP.crossVectors(sun, across).normalize(), texel = (this.half * 2) / this.lamp.shadow.mapSize.x, to = this.lamp.target.position.copy(at);
+  /**
+   * Centres it on a spot. The centre moves in whole pixels, so a still leaf keeps its shadow's edge. With `slowly` the map is redrawn over several frames, and moves when it is done:
+   * call `redraw` in each of them while it is `busy`.
+   */
+  aim(at: Vector3, sun: Vector3, slowly = false): void {
+    const across = ACROSS.set(sun.z, 0, -sun.x).normalize(), up = UP.crossVectors(sun, across).normalize(), texel = (this.half * 2) / this.lamp.shadow.mapSize.x, to = this.to.target.position.copy(at);
     for (const axis of [across, up]) { const v = to.dot(axis); to.addScaledVector(axis, Math.round(v / texel) * texel - v); }
-    this.lamp.position.copy(to).addScaledVector(sun, this.range / 2); this.lamp.updateMatrixWorld(); this.lamp.target.updateMatrixWorld(); this.redraw();
+    this.to.position.copy(to).addScaledVector(sun, this.range / 2); this.to.updateMatrixWorld(); this.to.target.updateMatrixWorld(); this.begun = false;
+    this.turns = slowly ? new Turns() : null; if (!slowly) this.place(this.to.position, to); this.redraw();
   }
 }
 const ACROSS = new Vector3(), UP = new Vector3(), AT = new Vector3();
@@ -159,10 +201,12 @@ export class Sunlight {
   /** Moves the maps with the eye. Nothing that stands still is drawn again until the eye has gone some way. `prepare` sets out what the trees cast. */
   update(eye: Vector3, ahead: Vector3, ground: number, parked: (o: Object3D) => boolean, prepare: (map: 'near' | 'wide', at: Vector3, half: number) => void): void {
     if (this.still) return; const flat = Math.hypot(ahead.x, ahead.z) || 1, ax = ahead.x / flat, az = ahead.z / flat;
-    AT.set(eye.x + ax * 16, ground, eye.z + az * 16);
-    if (Math.hypot(AT.x - this.spot.x, AT.z - this.spot.z) > 9) { this.spot.copy(AT); this.sortCasters(); prepare('near', AT, 34); this.near.aim(AT, this.sun); }
-    AT.set(eye.x + ax * 70, ground, eye.z + az * 70);
-    if (Math.hypot(AT.x - this.far.x, AT.z - this.far.z) > 45) { this.far.copy(AT); prepare('wide', AT, 150); this.wide.aim(AT, this.sun); }
+    // Only one of the two large maps is redrawn at a time. A jump to somewhere else is drawn at once, as the old map says nothing about the new place.
+    const { near, wide } = this; for (const m of [near, wide]) if (m.busy) m.redraw();
+    AT.set(eye.x + ax * 16, ground, eye.z + az * 16); let gone = Math.hypot(AT.x - this.spot.x, AT.z - this.spot.z);
+    if (gone > 9 && (gone > 40 || !(near.busy || wide.busy))) { this.spot.copy(AT); this.sortCasters(); prepare('near', AT, 34); near.aim(AT, this.sun, gone < 40); }
+    AT.set(eye.x + ax * 70, ground, eye.z + az * 70); gone = Math.hypot(AT.x - this.far.x, AT.z - this.far.z);
+    if (gone > 45 && (gone > 160 || !(near.busy || wide.busy))) { this.far.copy(AT); prepare('wide', AT, 150); wide.aim(AT, this.sun, gone < 160); }
     for (const { of, by } of this.stand) { by.geometry = simpler(of.geometry); by.visible = of.visible; }
     for (const m of this.movers) {
       const seen = m.object.visible && m.object.position.distanceToSquared(eye) < 140 ** 2; m.map.on.value = seen ? 1 : 0; if (!seen) continue;
@@ -170,7 +214,7 @@ export class Sunlight {
       m.drawn = key; m.object.getWorldPosition(AT); AT.y += m.lift; m.map.aim(AT, this.sun);
     }
   }
-  dispose(): void { for (const m of [this.near, this.wide, ...this.spare]) m.lamp.shadow.dispose(); }
+  dispose(): void { for (const m of [this.near, this.wide, ...this.spare]) m.dispose(); }
 }
 
 /** Soft noise for the clouds. The four corners of a cell are worked out together, because this is part of every lit shader. */
