@@ -62,7 +62,7 @@ import type { Ragdoll } from '../actors/ragdoll';
 import { cartPrice } from '../net/card';
 import { doorstep, houseOf, type Bar } from '../course/bars';
 import type { Verdict } from '../course/coliseum';
-import { affected, airshot, conditionFrom, COOLER, fresh, hunger, luck, mood as feeling, stuffed, tiredness, wearOff, type Condition } from '../physics/refreshment';
+import { affected, airshot, bloodAlcohol, conditionFrom, COOLER, fresh, hunger, impaired, luck, mood as feeling, stuffed, tiredness, wearOff, type Condition } from '../physics/refreshment';
 import { Room } from '../render/room';
 import { GROUNDS, PINS, conditionsOn, dealPins, expectedStrokes, isNormalGround, isPins, nth, scoreName, toPar, type GroundId } from './rules';
 import { Scars } from './scars';
@@ -187,6 +187,7 @@ export class Game {
     this.explorer.others = () => [...collectors.solids, ...(this.driveway && !this.driveway.car.hunting ? this.driveway.car.rounds : []), ...(others.gallery.visitors.length ? others.gallery.about(this.explorer.at.x, this.explorer.at.z, 3).map((f) => ({ x: f.x, z: f.z, r: 0.3 })) : []), ...(this.party?.solids() ?? []), ...this.drinks.solids((s) => this.hunted(s), (s, v) => { if (v > 1.5 && this.explorer.cartSpeed > 1.5) this.spite(s, false, v, true); })]; this.explorer.onSwipe = (yaw) => this.clout(yaw);
     collectors.onNoise = (n, at, c) => { this.unheard.push([n, at, c]); }; collectors.onSweep = (...a) => { view.practice.sweep(...a); };
     this.explorer.folk = () => { const about: readonly Spot[] = this.party ? this.others.field.people.filter((p) => p.act !== 'ride' && p.act !== 'fall') : this.show ? this.show.near(this.explorer.at, 3) : this.others.field.people; return this.looper?.person.group.visible ? [...about, this.looper.at] : about; }; others.field.onNews = (n) => this.news(n);
+    this.explorer.sky = () => this.cond;
     this.explorer.onDown = (c) => this.injure(c);
     this.explorer.onUp = () => this.getUp();
     this.explorer.onWrecked = () => this.wrecked();
@@ -383,13 +384,13 @@ export class Game {
   private end: { crash: Crash; at: number; shown: 0 | 1 | 2 } | null = null; private after: Start = 'round';
 
   /** How much of an early start is still on the golfer, and the day it is being worked out from. */
-  private tired = 0; private day: Day | null = null;
+  private tired = 0; private day: Day | null = null; /** Blood alcohol in percent. */ private bac = 0;
   /** Makes every distance follow from who is playing and what hurts. */
   private feel(): void {
     const r = this.round ?? this.waiting, f = this.fare.state; if (r) { r.hurts = [...this.hurts]; r.carts = this.carts; r.fare = f; }
     const who = upgradedPlayer(playerBy(this.round?.player ?? this.options.player), this.show?.tour.career?.upgrades), day = (this.round ?? this.waiting)?.day ?? this.day, tired = day ? tiredness(f, who, clockHour(this.course.data.id, day.start), clockHour(this.course.data.id, this.weather.hour)) : 0; this.explorer.pace = who.run * (1 - 0.3 * stuffed(f)); this.fare.weight = who.weight;
     if (this.golfer.become(GOLFER_LOOKS[who.id])) this.view.join(this.golfer.group); this.hud.hand(who.left);
-    this.tired = tired; this.caddie.player = affected(hurt(who, this.hurts), f, tired); this.explorer.stagger.sway = this.fare.tipsy; this.hud.mood(feeling(f, tired));
+    this.tired = tired; this.caddie.player = affected(hurt(who, this.hurts), f, tired); this.explorer.stagger.sway = this.fare.tipsy; this.bac = bloodAlcohol(f, !!GOLFER_LOOKS[who.id]?.woman); this.explorer.stagger.wheel = impaired(this.bac); this.hud.mood(feeling(f, tired));
     const n = this.hurts.length; this.hud.hurt(n ? `${n > 1 ? `${n} injuries` : nameOf(this.hurts[0])}, ${Math.round((1 - left(this.hurts)) * 100)}% shorter` : '');
   }
   private wreckage(v: number, at: Vector3, solid: boolean): void {
@@ -465,12 +466,13 @@ export class Game {
   private racing(dt: number): boolean {
     const e = this.explorer;
     if (!this.race?.trial) {
-      if (this.race?.declined || !this.raceable) return false; this.race ??= new Race(this.course, this.view.scene, (n) => this.hud.layer(n));
+      if (this.race?.declined || !this.raceable) return false; this.race ??= new Race(this.course, this.view.scene, (n) => this.hud.layer(n), () => this.cond);
       if (!this.race.ready(e.driving) || !e.driving || e.speed < 1) return false; this.race.offer(() => { this.endRace(); this.race!.declined = true; }); this.hud.root.classList.add('racing');
     }
     const r = this.race, t = r.trial!;
     // Out of the cart before the clock starts: back to golf, until they drive off again.
     if (!t.started && !e.driving) { this.endRace(); return false; }
+    if (e.driving) t.drank(this.bac);
     if (r.update(dt, e.body, e.body.yaw, e.driving, e.beneath === 'path', e.speed)) { this.sound.gate(t.over || t.next === 1); if (t.next === 1) this.hud.hideToast(); }
     if (t.over && !e.crashing) { this.raceOver(); return true; }
     if (e.crashing) return true; if (this.offered) { this.offered = null; this.hud.find(null); }
@@ -485,7 +487,7 @@ export class Game {
   /** Takes the gates and the clock away. */
   private endRace(): void { this.race?.clear(); this.hud.root.classList.remove('racing'); }
   /** The run so far as a card, or null when it never got anywhere. */
-  private runCard(): RunCard | null { const t = this.race?.trial; return t && t.next > 1 ? t.card(crypto.randomUUID(), this.options.name, this.course.data.id, this.course.holes.length, Date.now()) : null; }
+  private runCard(): RunCard | null { const t = this.race?.trial; return t && t.next > 1 ? t.card(crypto.randomUUID(), this.options.name, this.course.data.id, this.course.holes.length, Date.now(), this.weather.id) : null; }
   private raceOver(): void {
     const t = this.race!.trial!, c = this.runCard(), key = trialRecord(this.course.data.id), old = this.options.bests[key], tenths = Math.floor(t.time * 10), best = t.ending === 'done' && (old === undefined || tenths < old);
     if (best) { this.options.bests = { ...this.options.bests, [key]: tenths }; saveOptions(this.options); }

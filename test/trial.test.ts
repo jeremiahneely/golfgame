@@ -6,7 +6,7 @@ import { loopOf, type Gate, type Loop } from '../src/course/loop';
 import { CameraRig } from '../src/game/camera';
 import { Explorer } from '../src/game/explore';
 import { Trial } from '../src/game/trial';
-import { ahead, clock, onPath, portion, runFrom, type RunCard } from '../src/net/run';
+import { bacText, ahead, clock, onPath, portion, runFrom, type RunCard } from '../src/net/run';
 import { golferAssets } from './golferFixture';
 import { loadCourse } from './helpers';
 
@@ -20,14 +20,14 @@ describe('a cart path time trial', () => {
     const t = new Trial(line); drive(t, [0, -20], [0, -1]); expect(t.time).toBe(0); expect(t.started).toBe(false);
     drive(t, [0, -1], [0, 30]); drive(t, [0, 30], [0, 49], false); drive(t, [0, 49], [0, 79], false); expect(t.under).toBe('gap'); expect(t.drop({ x: 0, y: 0, z: 60 })).toBeCloseTo(10); drive(t, [0, 79], [0, 101]);
     expect(t.ending).toBe('done'); expect(t.done).toBe(1); expect(t.time).toBeCloseTo(10, 0); expect(t.off).toBeCloseTo(2, 0); expect(t.gap).toBeCloseTo(3, 0); expect(t.path).toBeCloseTo(5, 0); expect(t.path + t.off + t.gap).toBeCloseTo(t.time, 5);
-    expect(runFrom(t.card('a-run-of-it', 'Ann', 'dam9', 9, 1000), 2000)).not.toBeNull();
+    expect(runFrom(t.card('a-run-of-it', 'Ann', 'dam9', 9, 1000, 'sunny'), 2000)).not.toBeNull();
   });
   it('sends the driver back for a gate that was missed', () => {
     const t = new Trial(line); drive(t, [0, -5], [0, 40]); drive(t, [0, 40], [8, 45]); drive(t, [8, 45], [8, 60]); expect(t.next).toBe(1); expect(t.missed).toBe(true);
     drive(t, [8, 60], [0, 45]); drive(t, [0, 45], [0, 52]); expect(t.next).toBe(2); expect(t.missed).toBe(false);
   });
   it('gives an unfinished run the share of the loop behind it', () => {
-    const t = new Trial(line); drive(t, [0, -5], [0, 60]); t.stop('wreck'); const c = t.card('a-run-of-it', 'Ann', 'dam9', 9, 1000); expect([c.ending, c.done, c.passed, portion(c)]).toEqual(['wreck', 500, 2, '50%']); drive(t, [0, 60], [0, 101]); expect(t.next).toBe(2);
+    const t = new Trial(line); drive(t, [0, -5], [0, 60]); t.drank(0.012); expect(t.bac).toBe(0); t.drank(0.0812); t.drank(0.05); t.stop('wreck'); const c = t.card('a-run-of-it', 'Ann', 'dam9', 9, 1000, 'sunny'); expect([c.ending, c.done, c.passed, portion(c), bacText(c)]).toEqual(['wreck', 500, 2, '50%', '0.08%']); drive(t, [0, 60], [0, 101]); expect(t.next).toBe(2);
   });
   it('can be driven round a real course', () => {
     const course = loadCourse('dam9'), loop = loopOf(course)!, golfer: Golfer = new Golfer(golferAssets(), { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), e = new Explorer(course, golfer, new Cart(), new CameraRig(new PerspectiveCamera(), course)), P = loop.points, t = new Trial(loop), g = loop.gates[0], car = e.body;
@@ -44,10 +44,10 @@ describe('a cart path time trial', () => {
 });
 
 describe('the time trial board', () => {
-  const run: RunCard = { id: 'run-0001', name: 'Ann', course: 'dam9', holes: 9, ending: 'done', gates: 46, passed: 46, done: 1000, metres: 2832, time: 400_000, path: 300_000, off: 50_000, gap: 50_000, top: 180, at: 1000 };
+  const run: RunCard = { id: 'run-0001', name: 'Ann', course: 'dam9', holes: 9, ending: 'done', gates: 46, passed: 46, done: 1000, metres: 2832, time: 400_000, path: 300_000, off: 50_000, gap: 50_000, top: 180, weather: 'sunny', bac: 0, at: 1000 };
   it('takes an honest run and nothing that cannot be', () => {
     expect(runFrom({ ...run, extra: 1, at: 9e12 }, 5000)).toEqual({ ...run, at: 5000 });
-    for (const bad of [null, 'x', { ...run, name: ' ' }, { ...run, ending: 'constructor' }, { ...run, done: 990 }, { ...run, passed: 45 }, { ...run, time: 20_000, path: 1, off: 1, gap: 1 }, { ...run, path: 500_000 }, { ...run, top: 400 }, { ...run, time: 1.5 }]) expect(runFrom(bad, 5000), JSON.stringify(bad)).toBeNull();
+    for (const bad of [null, 'x', { ...run, name: ' ' }, { ...run, ending: 'constructor' }, { ...run, done: 990 }, { ...run, passed: 45 }, { ...run, time: 20_000, path: 1, off: 1, gap: 1 }, { ...run, path: 500_000 }, { ...run, top: 400 }, { ...run, weather: 'hail' }, { ...run, bac: -1 }, { ...run, bac: undefined }, { ...run, time: 1.5 }]) expect(runFrom(bad, 5000), JSON.stringify(bad)).toBeNull();
   });
   it('puts finished runs first, by time, then whoever got furthest', () => {
     const half = { ...run, ending: 'wreck' as const, done: 500 }, far = { ...half, done: 900, time: 900_000 }, slow = { ...run, time: 500_000 }; expect([half, far, slow, run].sort(ahead)).toEqual([run, slow, far, half]);

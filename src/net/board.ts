@@ -54,3 +54,5 @@ export async function browse(q: Query): Promise<Page> {
 /** The courses somebody has driven round, and the runs on one of them, best first. */
 export const coursesDriven = async (): Promise<Played[]> => { const got = (await read<{ courses: Played[] }>({}, RUNS)).courses; if (!Array.isArray(got)) throw new Error('The board is out of date'); return got; };
 export const runsOn = async (course: string): Promise<RunCard[]> => (await read<{ runs: RunCard[] }>({ course }, RUNS)).runs;
+/** The last so many runs, on one course or on any, newest first. */
+export const latestRuns = async (last: number, course: string): Promise<RunCard[]> => (await read<{ runs: RunCard[] }>({ last: String(last), course }, RUNS)).runs;

@@ -45,6 +45,10 @@ export class Board extends DurableObject {
   async runs(course: string): Promise<RunCard[]> {
     return this.ctx.storage.sql.exec<{ card: string }>('SELECT card FROM runs WHERE course = ? ORDER BY done DESC, time, at LIMIT 200', course).toArray().map((r) => JSON.parse(r.card) as RunCard);
   }
+  /** The last so many runs, on one course or on any, newest first. */
+  async latest(last: number, course: string): Promise<RunCard[]> {
+    return this.ctx.storage.sql.exec<{ card: string }>("SELECT card FROM runs WHERE ? IN ('', course) ORDER BY at DESC, id LIMIT ?", course, last).toArray().map((r) => JSON.parse(r.card) as RunCard);
+  }
   async driven(): Promise<Played[]> { return this.played('runs'); }
   private played(table: 'rounds' | 'runs'): Played[] { return this.ctx.storage.sql.exec<{ course: string; rounds: number; last: number }>(`SELECT course, COUNT(*) AS rounds, MAX(at) AS last FROM ${table} GROUP BY course ORDER BY last DESC`).toArray(); }
 

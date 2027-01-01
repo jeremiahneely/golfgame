@@ -1,69 +1,63 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from 'three';
+import { BufferGeometry, CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, type Object3D } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Gate, GateKind } from '../course/loop';
 
-/** How many gates stand at once: the one to drive through, and a glimpse of where to go after it. */
+/** How many gates are lit at once: the one to drive through, and a glimpse of where to go after it. */
 const SHOWN = 3;
-/** Height of the cloth's lower edge, clear of the roof of a cart, and how deep it hangs. */
-const CLEAR = 2.35, DEEP = 0.72;
-const POST = 0.07;
-/** What each kind says on its cloth, the colours of the cloth and the writing, in the order of the strips on the sheet. */
-const LOOKS: Record<GateKind, [string, string, string]> = {
-  start: ['START', '#1f8a4c', '#ffffff'], path: ['', '#f4f3ec', '#14201b'], leave: ['PATH ENDS', '#ff9a1f', '#1d1204'],
-  join: ['PATH RESUMES', '#ff9a1f', '#1d1204'], grass: ['', '#ff9a1f', '#1d1204'], finish: ['FINISH', 'checks', '#ffffff'],
-};
-const KINDS = Object.keys(LOOKS) as GateKind[], WIDE = 1024, TALL = 160;
+/** How strongly each of them shines. */
+const SHINE = [1, 0.5, 0.25];
+/** Height and width of a beam, which shows over most trees and from the gate before, and height of the glow between the two of a gate, in metres. */
+const TALL = 30, BROAD = 2.4, LOW = 1.3;
+/** Brighter than white paper in the sun, or it would look like paint. */
+const GLOW = 1.9;
+/** The colours of the bars on screen: green along the path, and amber where there is none. The finish is white. */
+const PATH = 0x3dff8b, GAP = 0xff7a00;
+const COLOURS: Record<GateKind, number> = { start: PATH, path: PATH, leave: GAP, join: GAP, grass: GAP, finish: 0xffffff };
 
-/** The gates of a time trial. Each is two posts and a cloth between them, and they move on ahead of the cart as it goes through. */
+/** The gates of a time trial: two beams of light standing in the grass, with a glow along the ground between them. They move on ahead of the cart as it goes through. */
 export class Gates {
   readonly group = new Group();
-  private readonly spots: { frame: Mesh; cloth: Mesh }[] = [];
-  private readonly cloths = new Map<GateKind, BufferGeometry>();
-  private readonly sheet: CanvasTexture; private readonly cloth: MeshStandardMaterial; private readonly faint: MeshStandardMaterial; private readonly post: MeshStandardMaterial;
-  /** The posts of a gate, by half its width. */
-  private readonly posts = new Map<number, BufferGeometry>();
+  private readonly lights: Mesh<BufferGeometry, MeshBasicMaterial>[] = [];
+  /** The shape of a gate, by half its width. */
+  private readonly shapes = new Map<number, BufferGeometry>();
+  private readonly sheet = print();
 
   constructor(private readonly scene: Object3D) {
-    this.sheet = print(); this.group.userData.moves = true;
-    // A little light of its own keeps the cloth readable in shade and after dark.
-    const cloth = (shine: number) => new MeshStandardMaterial({ map: this.sheet, emissiveMap: this.sheet, emissive: 0xffffff, emissiveIntensity: shine, roughness: 0.8, side: DoubleSide });
-    this.cloth = cloth(0.45); this.faint = cloth(0.12); this.post = new MeshStandardMaterial({ color: 0xf4f3ec, roughness: 0.45 });
-    KINDS.forEach((k, i) => {
-      // Two faces, so that the words read the right way round from either side.
-      const both = [0, Math.PI].map((turn) => { const g = new PlaneGeometry(2, DEEP), uv = g.getAttribute('uv') as BufferAttribute; for (let n = 0; n < uv.count; n++) uv.setY(n, 1 - (i + 1 - uv.getY(n)) / KINDS.length); g.translate(0, CLEAR + DEEP / 2, 0.02); g.rotateY(turn); return g; });
-      this.cloths.set(k, mergeGeometries(both));
-    });
-    for (let i = 0; i < SHOWN; i++) {
-      const frame = new Mesh(this.pair(1), this.post), cloth = new Mesh(this.cloths.get('path'), i ? this.faint : this.cloth); for (const m of [frame, cloth]) { m.layers.set(1); m.castShadow = false; m.receiveShadow = false; m.visible = false; this.group.add(m); } this.spots.push({ frame, cloth });
+    this.group.userData.moves = true;
+    for (const shine of SHINE.slice(0, SHOWN)) {
+      const m = new Mesh(this.shape(2), new MeshBasicMaterial({ map: this.sheet, transparent: true, opacity: shine, depthWrite: false, side: DoubleSide, fog: false }));
+      m.layers.set(1); m.renderOrder = 4; m.visible = false; this.group.add(m); this.lights.push(m);
     }
     scene.add(this.group);
   }
 
-  /** Stands up the gates from the `next`th on. */
+  /** Lights the gates from the `next`th on. */
   show(gates: readonly Gate[], next: number): void {
-    this.spots.forEach(({ frame, cloth }, i) => {
-      const g = gates[next + i]; frame.visible = cloth.visible = !!g; if (!g) return; cloth.geometry = this.cloths.get(g.kind)!;
-      for (const m of [frame, cloth]) { m.position.set(g.x, g.y, g.z); m.rotation.y = Math.atan2(g.ux, g.uz) + Math.PI; }
-      cloth.scale.x = g.half; frame.geometry = this.pair(g.half);
+    this.lights.forEach((m, i) => {
+      const g = gates[next + i]; m.visible = !!g; if (!g) return;
+      m.geometry = this.shape(g.half); m.material.color.set(COLOURS[g.kind]).multiplyScalar(GLOW); m.position.set(g.x, g.y, g.z); m.rotation.y = Math.atan2(g.ux, g.uz);
     });
   }
-  private pair(half: number): BufferGeometry {
-    let g = this.posts.get(half); if (!g) this.posts.set(half, g = mergeGeometries([-half, half].map((x) => { const p = new CylinderGeometry(POST, POST, CLEAR + DEEP + 0.35, 10); p.translate(x, (CLEAR + DEEP - 0.25) / 2, 0); return p; }))); return g;
+  private shape(half: number): BufferGeometry {
+    const had = this.shapes.get(half); if (had) return had; const parts: BufferGeometry[] = [];
+    // Three sheets through one line look round from anywhere. They start below the ground, which may slope.
+    for (const x of [-half, half]) for (const turn of [0, 1, 2]) { const p = new PlaneGeometry(BROAD, TALL); crop(p, 0, 0.5); p.rotateY((turn * Math.PI) / 3); p.translate(x, TALL / 2 - 0.4, 0); parts.push(p); }
+    const low = new PlaneGeometry(half * 2, LOW); crop(low, 0.5, 1); low.translate(0, LOW / 2 - 0.2, 0); parts.push(low);
+    const g = mergeGeometries(parts); this.shapes.set(half, g); return g;
   }
-  dispose(): void { this.scene.remove(this.group); this.posts.forEach((g) => g.dispose()); this.cloths.forEach((g) => g.dispose()); for (const m of [this.cloth, this.faint, this.post]) m.dispose(); this.sheet.dispose(); }
+  dispose(): void { this.scene.remove(this.group); this.shapes.forEach((g) => g.dispose()); for (const m of this.lights) m.material.dispose(); this.sheet.dispose(); }
 }
+/** Takes only the part of the sheet between `a` and `b` across. */
+function crop(g: BufferGeometry, a: number, b: number): void { const uv = g.getAttribute('uv'); for (let i = 0; i < uv.count; i++) uv.setX(i, a + (b - a) * uv.getX(i)); }
 
-/** All the cloths on one sheet, a strip for each kind. */
+/** Light on a clear sheet: a beam on the left half, and on the right the glow between two of them. */
 function print(): CanvasTexture {
-  const c = document.createElement('canvas'); c.width = WIDE; c.height = TALL * KINDS.length; const g = c.getContext('2d')!; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${TALL * 0.66}px 'Archivo Variable', system-ui, sans-serif`;
-  KINDS.forEach((k, i) => {
-    const [text, ground, ink] = LOOKS[k], y = i * TALL, size = TALL / 4;
-    if (ground === 'checks') { for (let a = 0; a * size < WIDE; a++) for (let b = 0; b < 4; b++) { g.fillStyle = (a + b) % 2 ? '#111' : '#f4f3ec'; g.fillRect(a * size, y + b * size, size, size); } g.fillStyle = '#111'; g.fillRect(WIDE * 0.24, y + 14, WIDE * 0.52, TALL - 28); }
-    else { g.fillStyle = ground; g.fillRect(0, y, WIDE, TALL); }
-    g.fillStyle = g.strokeStyle = ink;
-    // A gate along the way says nothing: three arrowheads point on through it.
-    if (!text) { g.lineWidth = 20; g.lineJoin = 'miter'; for (const x of [0.25, 0.5, 0.75]) { g.beginPath(); g.moveTo(WIDE * x - 62, y + TALL * 0.72); g.lineTo(WIDE * x, y + TALL * 0.3); g.lineTo(WIDE * x + 62, y + TALL * 0.72); g.stroke(); } }
-    else g.fillText(text, WIDE / 2, y + TALL * 0.54, WIDE * 0.92);
-  });
-  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t;
+  const w = 128, h = 128, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d')!, d = g.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const up = 1 - y / (h - 1), i = (y * w + x) * 4, beam = x < w / 2, off = (x - w / 4 + 0.5) / (w / 4);
+    // A bright core in a soft halo, gone before the edge and fading toward the top.
+    const a = beam ? (0.6 * Math.exp(-((off / 0.15) ** 2)) + 0.3 * Math.exp(-((off / 0.45) ** 2))) * (1 - off * off) * (1 - up) ** 1.5 : 0.5 * (1 - up) ** 2.2;
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = Math.round(255 * Math.max(0, a));
+  }
+  g.putImageData(d, 0, 0); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }

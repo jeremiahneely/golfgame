@@ -1,5 +1,7 @@
 import type { Gate, Loop } from '../course/loop';
+import type { WeatherId } from '../course/weather';
 import type { RunCard, RunEnding } from '../net/run';
+import { TELLS } from '../physics/refreshment';
 
 type Spot = { x: number; y: number; z: number };
 /** What the cart is on: a path, anything else, or a stretch where there is no path to be on. */
@@ -18,6 +20,8 @@ export class Trial {
   time = 0; path = 0; off = 0; gap = 0;
   /** The fastest yet, in metres a second. */
   top = 0;
+  /** The most alcohol in the driver's blood while it told on the driving, in percent. */
+  bac = 0;
   missed = false; ending: RunEnding | null = null;
   /** What the cart was on a moment ago. */
   under: Under = 'path';
@@ -46,16 +50,18 @@ export class Trial {
     if (!through) { if (b > PAST && b < 40 && Math.hypot(at.x - g.x, at.z - g.z) < 40 && a <= PAST) this.missed = this.started; return null; }
     this.missed = false; this.next++; if (this.next === this.loop.gates.length) this.ending = 'done'; return g;
   }
+  /** Takes note of the driver's blood alcohol, when there is enough of it to matter. */
+  drank(bac: number): void { if (bac >= TELLS) this.bac = Math.max(this.bac, bac); }
   stop(how: RunEnding): void { this.ending ??= how; }
   /** How far it is along the route to the next place where a fast cart would leave the ground, or null when there is none close ahead. */
   drop(at: Spot): number | null {
     const g = this.gate; if (!g || !this.started) return null; const here = g.s + along(g, at), d = this.loop.drops.find((s) => s > here - 3 && s < here + 60); return d === undefined ? null : Math.max(0, d - here);
   }
   /** The run as the leaderboard keeps it. */
-  card(id: string, name: string, course: string, holes: number, now: number): RunCard {
+  card(id: string, name: string, course: string, holes: number, now: number, weather: WeatherId): RunCard {
     const ms = (s: number) => Math.round(s * 1000), done = this.ending === 'done';
     return { id, name, course, holes, ending: this.ending ?? 'quit', gates: this.loop.gates.length, passed: this.next, done: done ? 1000 : Math.min(999, Math.floor(this.done * 1000)), metres: Math.round(this.loop.length),
-      time: ms(this.time), path: ms(this.path), off: ms(this.off), gap: ms(this.gap), top: Math.round(this.top * 10), at: now };
+      time: ms(this.time), path: ms(this.path), off: ms(this.off), gap: ms(this.gap), top: Math.round(this.top * 10), weather, bac: Math.min(999, Math.round(this.bac * 1000)), at: now };
   }
 }
 const along = (g: Gate, p: { x: number; z: number }): number => (p.x - g.x) * g.ux + (p.z - g.z) * g.uz;

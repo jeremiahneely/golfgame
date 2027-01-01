@@ -1,7 +1,8 @@
 import type { Course } from '../course/course';
 import { findLoop, hasLoop, type Loop } from '../course/loop';
+import { weatherName } from '../course/weather';
 import { walkingOnly } from '../course/walking';
-import { ENDINGS, clock, onPath, portion, type RunCard } from '../net/run';
+import { ENDINGS, bacText, clock, onPath, portion, type RunCard } from '../net/run';
 import { runs, sign } from '../net/board';
 import { NAME, tidyName } from '../net/protocol';
 import { box, el } from '../menu/parts';
@@ -21,7 +22,7 @@ export class Race {
   private loop: Loop | null = null; private work: Generator<void, Loop | null> | null;
   private gates: Gates | null = null; private panel: TrialPanel | null = null;
 
-  constructor(private readonly course: Course, private readonly scene: Object3D, private readonly lay: (node: HTMLElement) => void) { this.work = findLoop(course); }
+  constructor(private readonly course: Course, private readonly scene: Object3D, private readonly lay: (node: HTMLElement) => void, private readonly sky: () => { wet?: number; snow?: number }) { this.work = findLoop(course); }
   static on(course: Course): boolean { return !walkingOnly(course.data.id) && hasLoop(course); }
 
   /** True while the clock runs, or ran to the end and is being looked at. */
@@ -35,7 +36,8 @@ export class Race {
   /** Puts up the gates and the clock, which waits for the first of them. */
   offer(exit: () => void): void {
     this.clear(); this.trial = new Trial(this.loop!); this.gates = new Gates(this.scene); this.gates.show(this.loop!.gates, 0);
-    this.panel = new TrialPanel(this.loop!, this.course.holes.map((h) => h.number), exit); this.lay(this.panel.root);
+    const { wet = 0, snow = 0 } = this.sky(), today = snow ? 'Snow today: the path is icy, and off it the snow holds you back.' : wet > 0.3 ? 'Wet today: less grip, and longer to stop.' : '';
+    this.panel = new TrialPanel(this.loop!, this.course.holes.map((h) => h.number), today, exit); this.lay(this.panel.root);
   }
   /** Takes everything down again. */
   clear(): void { this.trial = null; this.gates?.dispose(); this.gates = null; this.panel?.root.remove(); this.panel = null; }
@@ -57,7 +59,7 @@ export class Race {
 
 const table = (rows: [string, string][]): HTMLElement => { const t = el('table'); for (const [k, v] of rows) { const tr = el('tr'); tr.append(el('td', k), el('td', v, 'num')); t.append(tr); } return t; };
 /** What a run came to, in full. */
-export const runTable = (r: RunCard): HTMLElement => table([['Time', clock(r.time)], ['Driven', r.ending === 'done' ? 'The whole loop' : `${portion(r)}, ${r.passed} of ${r.gates} gates`],
+export const runTable = (r: RunCard): HTMLElement => table([['Weather', weatherName(r.weather, r.course)], ...(r.bac ? [['Blood alcohol', bacText(r)] as [string, string]] : []), ['Time', clock(r.time)], ['Driven', r.ending === 'done' ? 'The whole loop' : `${portion(r)}, ${r.passed} of ${r.gates} gates`],
   ['On the cart path', `${clock(r.path)} (${Math.round(onPath(r) * 100)}%)`], ['Off the cart path', clock(r.off)], ...(r.gap ? [['Where there is no path', clock(r.gap)] as [string, string]] : []), ['Top speed', `${Math.round((r.top / 10) * MPH)} mph`]]);
 export const runTitle = (r: RunCard): string => (r.ending === 'done' ? clock(r.time) : ENDINGS[r.ending]);
 

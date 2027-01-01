@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BLACKOUT, FINISHED, ITEMS, affected, airshot, conditionFrom, consume, felt, fresh, hunger, jitters, luck, stuffed, tiredness, mood, refused, stage, strength, sway, wearOff, type Condition } from '../src/physics/refreshment';
+import { BLACKOUT, FINISHED, ITEMS, affected, airshot, bloodAlcohol, conditionFrom, consume, felt, fresh, hunger, impaired, jitters, luck, stuffed, tiredness, mood, refused, stage, strength, sway, wearOff, type Condition } from '../src/physics/refreshment';
 import { AVERAGE_WEIGHT, PLAYERS, SCRATCH, playerBy } from '../src/physics/player';
 
 const item = (id: string) => ITEMS.get(id)!;
@@ -18,6 +18,10 @@ describe('drink', () => {
   });
   it('leaves balance alone at first and wrecks it in the end', () => {
     expect(sway(after(2))).toBe(0); expect(airshot(after(3))).toBe(0); expect(sway(after(7))).toBeGreaterThan(0.85); expect(airshot(after(7))).toBeGreaterThan(0.1); expect(stage(after(7))).toBe(4);
+  });
+  it('puts blood alcohol where Widmark would, and lets coffee change none of it', () => {
+    const two = after(2); expect(bloodAlcohol(two)).toBeCloseTo(0.05, 1); expect(bloodAlcohol(two, true)).toBeGreaterThan(bloodAlcohol(two)); expect(bloodAlcohol(consume(two, ITEMS.get('coffee')!))).toBe(bloodAlcohol(two));
+    expect(impaired(0.01)).toBe(0); const at = [0.02, 0.05, 0.08, 0.1, 0.15, 0.2].map(impaired); at.forEach((v, i) => expect(v).toBeGreaterThan(at[i - 1] ?? 0));
   });
   it('wears off with holes played, and with nothing else', () => {
     const d = after(4).drink;

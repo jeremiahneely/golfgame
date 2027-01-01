@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { CODE, LETTERS, blowFrom, type Down, type Ice, type Up } from '../src/net/protocol';
 import { Room, type RoomData } from './room';
 import { Board } from './board';
-import { cardFrom, queryFrom } from '../src/net/card';
+import { LASTS, cardFrom, queryFrom } from '../src/net/card';
 import { runFrom } from '../src/net/run';
 
 export { Board };
@@ -52,8 +52,9 @@ async function rounds(request: Request, url: URL, env: Env): Promise<Response> {
 async function runs(request: Request, url: URL, env: Env): Promise<Response> {
   const board = env.BOARD.getByName('all'), fresh = { headers: { 'Cache-Control': 'no-store' } };
   if (request.method !== 'GET') return post(request, url, 'run', runFrom, (r) => board.addRun(r));
-  const course = url.searchParams.get('course');
-  return course ? Response.json({ runs: await board.runs(course.slice(0, 24)) }, fresh) : Response.json({ courses: await board.driven() }, fresh);
+  const course = (url.searchParams.get('course') ?? '').slice(0, 24), last = Number(url.searchParams.get('last'));
+  if ((LASTS as readonly number[]).includes(last)) return Response.json({ runs: await board.latest(last, course) }, fresh);
+  return course ? Response.json({ runs: await board.runs(course) }, fresh) : Response.json({ courses: await board.driven() }, fresh);
 }
 /** Takes one thing for the board, once it has been looked over. */
 async function post<T>(request: Request, url: URL, what: string, check: (v: unknown, now: number) => T | null, add: (c: T) => Promise<'kept' | 'busy' | 'full'>): Promise<Response> {

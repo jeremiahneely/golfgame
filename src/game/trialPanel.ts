@@ -22,7 +22,7 @@ export class TrialPanel {
   private readonly speed = el('b', '0', 'num'); private readonly needle: SVGPathElement; private readonly map = el('canvas'); private readonly dial: HTMLElement;
   private readonly score: HTMLElement; private due = 0; private last = '';
 
-  constructor(private readonly loop: Loop, private readonly numbers: readonly number[], onExit: () => void) {
+  constructor(private readonly loop: Loop, private readonly numbers: readonly number[], /** What the weather does to the cart today. */ private readonly today: string, onExit: () => void) {
     this.exit.onclick = onExit; this.said.setAttribute('role', 'status'); this.score = box('bars', this.bars.path.row, this.bars.off.row);
     const arc = 'M14 62A36 36 0 1 1 66 62';
     this.dial = box('dial panel'); this.dial.innerHTML = `<svg viewBox="0 0 80 72" aria-hidden="true"><path d="${arc}"/><path class="on" pathLength="100" d="${arc}"/></svg>`; this.needle = this.dial.querySelector('.on')!; this.dial.append(box('mph', this.speed, el('small', 'mph')));
@@ -37,7 +37,7 @@ export class TrialPanel {
     this.exit.hidden = started; this.where.hidden = this.score.hidden = !started; this.root.classList.toggle('waiting', !started);
     put(this.time, started ? clock(t.time * 1000) : 'Time trial'); put(this.where, `${hole} · gate ${Math.min(gates, t.next + 1)} of ${gates}`);
     const all = t.path + t.off; for (const k of ['path', 'off'] as const) { const share = all ? t[k] / all : k === 'path' ? 1 : 0, b = this.bars[k]; b.fill.style.transform = `scaleX(${share.toFixed(3)})`; put(b.text, clock(t[k] * 1000).replace(/\.\d$/, '')); b.row.classList.toggle('now', t.under === k); }
-    const drop = t.drop(at), [text, tone] = !started ? ['Drive through the start gate and the clock begins.', ''] : t.missed ? ['Missed gate. Go back through it.', 'bad'] : drop !== null ? ['Slow down. The ground drops away ahead.', 'bad'] : t.under === 'gap' ? ['No path here, so neither bar counts.', 'gap'] : gate?.kind === 'leave' ? ['The path ends at the next gate.', 'gap'] : ['', ''];
+    const drop = t.drop(at), [text, tone] = !started ? [`Drive between the lights and the clock begins.${this.today ? ` ${this.today}` : ''}`, ''] : t.missed ? ['Missed gate. Go back through it.', 'bad'] : drop !== null ? ['Slow down. The ground drops away ahead.', 'bad'] : t.under === 'gap' ? ['No path here, so neither bar counts.', 'gap'] : gate?.kind === 'leave' ? ['The path ends at the next gate.', 'gap'] : ['', ''];
     if (text !== this.last) { this.last = text; this.said.textContent = text; this.said.className = tone; this.said.hidden = !text; }
     const mph = Math.round(speed * MPH); put(this.speed, String(mph)); this.needle.style.strokeDashoffset = (100 - Math.min(1, mph / DIAL) * 100).toFixed(0);
     this.draw(t, at, yaw);
