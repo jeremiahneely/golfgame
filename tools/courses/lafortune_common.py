@@ -18,6 +18,14 @@ from pathlib import Path
 FOUND = json.loads(Path(__file__).with_name('lafortune-ground.json').read_text())
 X0, Y0 = FOUND['origin']
 
+# Cart bridges. The club's drawing of the par 3 shows the first two; the third, between the main 4th and 8th greens, is where the mapped path crosses the creek.
+# Their timber, rails and gentle rise are guesses. Each end runs on to the bank, a couple of centimetres above it.
+BRIDGES = [
+    dict(line=[(-282.3, -193.6), (-277.65, -205.6), (-273, -217.6)], width=3.2, top=[-10.17, -10.1, -10.58], thick=.35, kind='wood', rail=1.0),
+    dict(line=[(-32.6, -767.8), (-26.2, -761.5), (-19.8, -755.2)], width=3.2, top=[-7.79, -7.66, -7.99], thick=.35, kind='wood', rail=1.0),
+]
+MAIN_BRIDGE = dict(line=[(-4.2, 497.5), (-1.9, 492.05), (.4, 486.6)], width=3.2, top=[-2.17, -2.05, -2.19], thick=.35, kind='wood', rail=1.0)
+
 SHARED = dict(
     place='LaFortune Park, Tulsa', epsg=26915, origin=(X0, Y0), toward=(X0, Y0 + 1),
     dem=['1m/Projects/OK_Woodward_UTM15_B6_2016/TIFF/USGS_one_meter_x23y400_OK_Woodward_UTM15_B6_2016'],

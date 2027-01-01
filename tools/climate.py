@@ -22,6 +22,7 @@ PLACES = {
     'launch': ('72365023050', -7, (10,), (6, 9)),
     'santa-fe': ('72365623049', -7, range(4, 11), DAY),
     'scottsdale': ('72278903192', -7, ALL, DAY),
+    'las-vegas': ('72386023169', -8, ALL, DAY),
     'tulsa': ('72356453908', -6, range(4, 11), DAY),
     'tulsa-night': ('72356453908', -6, range(4, 11), (20, 23)),
     'wichita': ('72450003928', -6, range(4, 11), DAY),

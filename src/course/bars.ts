@@ -96,6 +96,10 @@ const HOUSES: Record<string, House> = {
   'puerto-del-sol': { currency: '$', decor: { ...DESERT, seat: '#2f5a74', awning: '#2f5a74' }, bars: [
     { kind: 'room', name: 'Clubhouse', at: [-146, 242], toward: [-112, 228], menu: { burger: 9, burrito: 7, ...TURN } },
   ] },
+  'wynn': { currency: '$', decor: { wall: '#eadcc2', panel: '#7c2a28', wood: '#4a2a1a', floor: '#7a4a36', seat: '#6e1c22', awning: '#8a2128', beams: false }, bars: [
+    { kind: 'room', name: 'The Country Club', at: [-324, -50], toward: [-258, -54], menu: { burger: 26, club: 24, hotdog: 16, crisps: 6, water: 8, sports: 9, coffee: 8, beer: 14, wine: 19, whisky: 24, transfusion: 21 } },
+    { kind: 'window', name: 'Tee House', at: [282, -99], toward: [300, -95], menu: { hotdog: 14, burrito: 15, crisps: 6, candy: 5, water: 8, sports: 9, soda: 7, coffee: 8, beer: 14, seltzer: 15 } },
+  ] },
   'tpc-scottsdale': { currency: '$', decor: { ...DESERT, wall: '#d9c29c', panel: '#8a6a4a' }, bars: [
     { kind: 'room', name: 'Clubhouse grill', stand: 0.5, at: [653, -32], toward: [545, -41], menu: { burger: 18, burrito: 12, hotdog: 8, club: 17, water: 4, sports: 5, coffee: 4, beer: 9, seltzer: 10, margarita: 14, transfusion: 14 } },
   ] },

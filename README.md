@@ -370,6 +370,14 @@ How tall grass works, on any course whose file has a `plant` function:
 - `src/render/prairie.ts` draws it in three distance bands of opaque blades without textures: single blades and seed heads to 15 m, broader ones to 46 m, and clumps to 100 to 170 m, by the grass setting. Past that the ground shader takes the canopy's colour. Only patches in view are drawn.
 - Gusts cross it as waves in the direction of the wind in play. It parts round the golfer, the cart and the ball, stays down where wheels have been, and is cut short where it would hide the golfer.
 
+### Wynn Golf Club
+The resort course behind the Wynn on the Las Vegas Strip, par 70.
+
+- **Measured or mapped:** ground and trees from USGS lidar of 2022; greens, tees, fairways, bunkers, water, building footprints and heights and the monorail from Overture Maps; mulch beds from USDA aerial photographs; pars, stroke indexes and yardages from the scorecard as GolfPass lists it.
+- **Worked out:** the order of the holes, which no map numbers, from the card's lengths, the doglegs and the water. Eight teeing grounds that the map lacks are laid at the card's lengths.
+- **Landmarks** (`src/courses/wynn.ts`, modelled in Blender by `tools/wynn`): the Strip round the course, a Sphere that has something to say about your shots, the High Roller, the 18th's waterfall, the event pavilion.
+- **Guessed:** colours and shapes of the towers, the clubhouse front and the Tee House, the waterfall's rock, pins, lines of play, tree species, green speed 11, the chipping green, the food and the tournament.
+
 ### Southern Hills
 The championship course in Tulsa, par 71. The West Nine beside it is scenery.
 
@@ -531,7 +539,8 @@ Two 18-hole courses in LaFortune Park, Tulsa, sharing one clubhouse, range and s
 - **Measured:** ground and trees from the USGS survey of the winter of 2016 to 2017; greens, tees, fairways, bunkers and water from OpenStreetMap, the main course's checked against an aerial photograph. The par 3's numbers come from the club's own drawing of its 2018 rebuild, and every hole measures within about 6 yards of its card.
 - **Worked out:** the main 18's order of play, from its card. No numbered map was found, but the four of its holes that show on the par 3 drawing agree. The back tees on the map are 17 to 55 yards short of the card's Black yardage on the 3rd to 6th, 8th, 9th, 14th, 17th and 18th, and were left where the map has them.
 - **Out of date:** the survey is older than the par 3's rebuild, so its newer greens have the older ground's slopes. The aerial photograph on the 2022 USGS map is older too. Trees that the club's drawing of the new course no longer has were taken out; any planted since are missing.
-- **Guesses:** where each floodlight pole stands and how high it is, from the club's night photographs; the grill's menu and prices, range flags, pins, lines of play and tournament names.
+- **Cart bridges:** the club's drawing shows the par 3's two, over the pond by the 2nd and the stream between the 8th and 9th. The main course's is where the mapped path crosses the creek between the 4th and 8th greens.
+- **Guesses:** where each floodlight pole stands and how high it is, from the club's night photographs; what the cart bridges are made of; the grill's menu and prices, range flags, pins, lines of play and tournament names.
 
 ### Paradise Hills
 
