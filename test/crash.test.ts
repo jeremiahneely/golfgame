@@ -126,8 +126,8 @@ it('counts each cart written off once, and sends none to somebody barred', () =>
   dam.e.barred = true; dam.e.reset(); expect(dam.e.cartState).toBe('gone'); expect(dam.e.call()).toBe(false); dam.e.tidy({ x: OPEN.x, z: OPEN.z }, 0, 1); expect(dam.e.cartState).toBe('gone'); expect(dam.e.nearCart).toBe(false); expect(dam.cart.group.visible).toBe(false);
   dam.e.barred = false; dam.e.reset(); expect(dam.e.cartState).toBe('fine'); expect(dam.cart.group.visible).toBe(true);
 });
-it('carries a cart over every bridge of Greatest Hits: Links, both ways', () => {
-  const d = driver('fantasy-links'); expect(walkingOnly('fantasy-links')).toBe(false); expect(d.course.data.decks.length).toBe(3);
+it.each([['fantasy-links', 3], ['lafortune', 3], ['lafortune-par3', 2]])('carries a cart over every bridge of %s, both ways', (id, bridges) => {
+  const d = driver(id); expect(walkingOnly(id)).toBe(false); expect(d.course.data.decks.length).toBe(bridges);
   for (const deck of d.course.data.decks) for (const line of [deck.line, [...deck.line].reverse()]) {
     const [a, b] = line, l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], end = line[line.length - 1]; let short = Infinity, low = Infinity;
     d.at(a[0] - u[0] * 4, a[1] - u[1] * 4, Math.atan2(u[0], u[1]), 3);
