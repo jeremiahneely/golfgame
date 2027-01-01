@@ -1,4 +1,4 @@
-import { type Texture, BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { type Texture, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
 import { send } from './trees';
 import { BRUSH, overhangs, pathsNear } from '../course/clearance';
 import type { Course } from '../course/course';
@@ -62,7 +62,7 @@ export class Scrub {
     const autumn = course.data.look?.season === 'autumn';
     const shapes = sonoran ? [small(BRITTLE, 0.45), pricklyPear(random), tuft(random), rock(random)]
       : [small(SAGE, 0), small(CHAMISA, autumn ? 0.75 : 0, 1.15), tuft(random), rock(random)];
-    shapes.forEach((g, i) => { const m = new InstancedMesh(g, i === 3 ? stone : i === 0 || (i === 1 && !sonoran) ? (leaves ?? leafy) : leafy, most); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, new Color()); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m); });
+    shapes.forEach((g, i) => { const m = new InstancedMesh(g, i === 3 ? stone : i === 0 || (i === 1 && !sonoran) ? (leaves ?? leafy) : leafy, most); m.setColorAt(0, new Color()); m.count = 0; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m); });
     if (brush) this.map(course, brush);
   }
 
@@ -90,7 +90,7 @@ export class Scrub {
       const count = this.mapped.filter((p) => p.kind === this.brush.length / 3).length;
       // Three shapes of each, from a few dozen sprays close by to a handful far off.
       [mound(random, 8, 4, 110, 0.27, bloom, sheet), mound(random, 8, 3, 34, 0.36, bloom, sheet), mound(random, 6, 2, 7, 0.46, bloom, sheet)].forEach((g, i) => {
-        const m = new InstancedMesh(g, material, Math.max(1, count)); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
+        const m = new InstancedMesh(g, material, Math.max(1, count)); m.setColorAt(0, WHITE); m.count = 0; m.castShadow = i < 2; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.brush.push(m); this.group.add(m);
       });
     }
   }

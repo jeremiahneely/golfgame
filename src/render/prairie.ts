@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardMaterial, Sphere, Vector3, Vector4, type PerspectiveCamera,
+  BufferAttribute, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardMaterial, Sphere, Vector3, Vector4, type PerspectiveCamera,
 } from 'three';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
@@ -63,7 +63,7 @@ export class Prairie {
     g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(n * 3), 3));
     g.setAttribute('aBlade', new BufferAttribute(blade, 4)); g.setAttribute('aKind', new BufferAttribute(kinds, 2)); g.setIndex(new BufferAttribute(new Uint32Array(index), 1));
     const side = Math.ceil(band.to / patch) * 2 + 3, offsets = new InstancedBufferAttribute(new Float32Array(side * side * 4), 4);
-    offsets.setUsage(DynamicDrawUsage); g.setAttribute('aPatch', offsets); g.instanceCount = 0; g.boundingSphere = new Sphere(new Vector3(), 1e5);
+    g.setAttribute('aPatch', offsets); g.instanceCount = 0; g.boundingSphere = new Sphere(new Vector3(), 1e5);
     const mesh = new Mesh(g, this.material(uniforms, band)); mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.layers.set(1);
     this.group.add(mesh); this.rings.push({ band, mesh, offsets, spots: [], lastX: 1e9, lastZ: 1e9 });
   }

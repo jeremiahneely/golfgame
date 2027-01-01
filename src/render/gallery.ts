@@ -1,5 +1,5 @@
 import {
-  BufferGeometry, CanvasTexture, DataTexture, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshDepthMaterial, MeshStandardMaterial, PlaneGeometry, RGBADepthPacking, SRGBColorSpace, Vector3, Vector4, type PerspectiveCamera,
+  BufferGeometry, CanvasTexture, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshDepthMaterial, MeshStandardMaterial, PlaneGeometry, RGBADepthPacking, SRGBColorSpace, Vector3, Vector4, type PerspectiveCamera,
 } from 'three';
 import type { Body, GolferAssets } from '../actors/body';
 import { BUILD } from '../actors/wardrobe';
@@ -80,7 +80,7 @@ export class Gallery {
     dark.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${POSE}`).replace('#include <begin_vertex>', 'vec3 transformed = stood();'); }; dark.customProgramCacheKey = () => 'gallery-dark';
     const plain = lowFigure(assets, body, 3.5), fine = lowFigure(assets, body, 1.5), most = LEVELS.ultra.most, batch = (g: BufferGeometry, n: number): Batch => {
       const geometry = new InstancedBufferGeometry(); geometry.setIndex(g.index); for (const [k, a] of Object.entries(g.attributes)) geometry.setAttribute(k, a); geometry.instanceCount = 0;
-      const make = (name: string, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(DynamicDrawUsage); geometry.setAttribute(name, a); return a; }, at = make('aAt', 4), who = make('aWho', 4), hit = make('aHit', 1), mesh = new Mesh(geometry, cloth); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.layers.set(1); this.group.add(mesh); return { mesh, at, who, hit, geometry };
+      const make = (name: string, size: number) => { const a = new InstancedBufferAttribute(new Float32Array(n * size), size); geometry.setAttribute(name, a); return a; }, at = make('aAt', 4), who = make('aWho', 4), hit = make('aHit', 1), mesh = new Mesh(geometry, cloth); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.layers.set(1); this.group.add(mesh); return { mesh, at, who, hit, geometry };
     };
     this.far = batch(plain, most); this.near = batch(fine, LEVELS.ultra.near); this.shade = batch(plain, most); this.shade.mesh.castShadow = true; this.shade.mesh.receiveShadow = false; this.shade.mesh.layers.set(SHADE); this.shade.mesh.customDepthMaterial = dark;
     // Under WebGPU the sharp shadow map near the player is told to see them too.

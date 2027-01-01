@@ -22,6 +22,7 @@ import { AimGuide, BallView, Flag, SlopeBeads, Tracer, teeMarkers } from '../pro
 import { createReeds } from '../reeds';
 import type { Room } from '../room';
 import { createHorizon, createTown } from '../scenery';
+import { Cells } from '../cells';
 import { Scrub } from '../scrub';
 import { Lamps, nightLight } from '../lamps';
 import type { Weather } from '../../course/weather';
@@ -34,6 +35,9 @@ import './ports-all';
 import { GpuGrass } from './grass';
 import { Crew, crewAsked, crewFailed, crewSize } from './crew';
 import { Film } from './film';
+import { Bundle } from './bundle';
+import { readCounts } from './count';
+import { Kept } from './kept';
 import { groundNodes, terrainMaterial, treeShade, type GroundNodes } from './ground';
 import { GpuMarks } from './marks';
 import { evenNoise } from './noise';
@@ -61,7 +65,7 @@ export class GpuWorldView implements View {
   readonly water: GpuPonds; private readonly sea: GpuSea | null; private frame = 0;
   private readonly marks: GpuMarks; private readonly mini: MiniGolfView | null; private readonly scrub: Scrub; private readonly trees: GpuTrees; private grass: GpuGrass; private readonly balloons: Balloons | null; readonly ascent: AscentView | null;
   private readonly actors: Object3D[] = [];
-  private readonly uniforms: GroundUniforms; private readonly ground: GroundNodes; private readonly sun: Vector3; private readonly skylight: Skylight; private readonly falling: Falling; private readonly sunlight: Sunlight; readonly post: Film;
+  private readonly uniforms: GroundUniforms; private readonly ground: GroundNodes; private readonly kept: Kept; private readonly sun: Vector3; private readonly skylight: Skylight; private readonly falling: Falling; private readonly sunlight: Sunlight; readonly post: Film;
   private readonly pictures: Texture[] = [];
   private scale = 1; private readonly reedTime = { value: 0 }; time = 0;
   private readonly last = new Vector3(1e9, 0, 0);
@@ -86,7 +90,7 @@ export class GpuWorldView implements View {
   }
 
   private constructor(readonly renderer: WebGPURenderer, private readonly course: Course, private readonly assets: Assets, private settings: Settings, health: Health) {
-    const r = renderer, q = settings;
+    const r = renderer, q = settings; this.bundle = new Bundle((r.backend as unknown as { device: GPUDevice }).device);
     this.health = health; health.broke = (why) => { if (this.crew?.working) crewFailed(); this.lost(why); };
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false;
     this.restore = keepNumbers(r); sendWhole(r); keepShare(r); r.setClearColor(0x000000, 1); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
@@ -103,18 +107,18 @@ export class GpuWorldView implements View {
     const near = this.post.shadeAt(positionWorld).toVar('nearShade'); r.contextNode = context({ ...builtinAOContext(near.x).value, ...builtinShadowContext(near.y, this.sunlight.light).value });
 
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag()); this.debris = new Debris(course, 700);
-    const soil = terrainMaterial(assets, course, this.uniforms, this.ground, q.compact ? 512 : 1024, q.compact); this.pictures.push(...soil.pictures);
+    this.kept = new Kept(r, this.ground); const soil = terrainMaterial(assets, course, this.uniforms, this.ground, q.compact ? 512 : 1024, q.compact, this.kept); this.pictures.push(...soil.pictures);
     this.terrain = new Terrain(course, soil.material as never, q.terrain); this.terrain.last = true; this.scene.add(this.terrain.group);
-    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(course), createBuildings(course, assets), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
+    this.scene.add(this.cells.cut(createHorizon(assets, this.uniforms, course)), this.cells.cut(createTown(course), Infinity, 2500), this.cells.within(createBuildings(course, assets)), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
     this.ball = new BallView(course, this.sun); this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
-    this.scene.add(this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
+    this.scene.add(this.ball.group, this.flag.group, ...this.others.map((f) => f.group), this.cells.cut(teeMarkers(course), 400, 1500), this.tracer.mesh, this.guide.group, this.beads.mesh);
     this.water = new GpuPonds(course, this.uniforms, this.ground, this.sun, q.mirror); this.sea = course.data.sea === undefined ? null : new GpuSea(course, this.uniforms, this.ground, { x: 2, z: 1 }); for (const m of this.water.meshes) this.scene.add(m); if (this.sea) this.scene.add(this.sea.mesh);
     this.trees = new GpuTrees(r, course, assets, q.treeRange, q.card); this.grass = new GpuGrass(r, course, this.uniforms, this.ground, q.grass); this.scene.add(this.trees.group, this.grass.group);
     this.scrub = new Scrub(course, q.treeRange, assets.gorse, assets.brush);
     this.balloons = course.data.look?.balloons === true ? new Balloons(course, assets.course.horizon, this.sun, q.compact ? 220 : 340) : null; if (this.balloons) this.scene.add(this.balloons.group);
     this.ascent = course.data.look?.balloons === 'ascent' ? new AscentView(course, assets.course.horizon, this.sun) : null; if (this.ascent) this.scene.add(this.ascent.group);
     this.lamps = new Lamps(course); this.scene.add(this.lamps.group);
-    this.scene.add(this.practice.group, this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
+    this.scene.add(this.practice.group, this.debris.group, this.scrub.group, this.cells.cut(createReeds(course, q.grass, this.reedTime), Infinity, 2500));
     this.mini = course.mini && new MiniGolfView(course.mini); if (this.mini) this.scene.add(this.mini.group);
     this.falling = new Falling(q.compact); this.scene.add(this.falling.mesh);
     this.camera.layers.enable(1); this.guide.group.visible = false; this.beads.mesh.visible = false; this.movePin();
@@ -122,6 +126,8 @@ export class GpuWorldView implements View {
   /** Seconds since the course opened, for anything that moves by itself. */
   private readonly time_ = { value: 0 };
 
+  private readonly bundle: Bundle; private readonly cells = new Cells();
+  place(o: Object3D): void { this.scene.add(this.cells.within(o)); }
   addActor(o: Object3D, size: number, lift: number): void { o.userData.dry = true; this.scene.add(o); this.actors.push(o); this.sunlight.add(o, size, lift); }
   parked: (o: Object3D) => boolean = () => false;
   before: ((r: Painter) => void) | null = null;
@@ -250,7 +256,7 @@ export class GpuWorldView implements View {
     this.lost = () => {}; this.crew?.end(); this.health.end(); const seen = new Set<Material>();
     this.scene.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); for (const m of [o.material].flat() as Material[]) seen.add(m); } }); for (const m of seen) m.dispose();
     for (const t of [...this.pictures, ...Object.values(this.assets.tex), ...Object.values(this.assets.golfer.tex), ...Object.values(this.assets.rock ?? {}), ...(this.assets.gorse ? [this.assets.gorse] : []), ...(this.assets.brush ? [this.assets.brush] : [])]) t.dispose();
-    this.skylight.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.trees.dispose(); this.grass.dispose(); this.water.dispose(); this.sea?.dispose(); this.post.dispose(); this.renderer.dispose(); this.restore();
+    this.skylight.dispose(); this.sunlight.dispose(); this.marks.dispose(); this.kept.dispose(); this.trees.dispose(); this.grass.dispose(); this.water.dispose(); this.sea?.dispose(); this.post.dispose(); this.bundle.dispose(); this.renderer.dispose(); this.restore();
   }
   set painted(_metres: number) { /* its haze belongs to each material, and painted scenery asks for none */ }
   set double(k: number) { this.post.double = k; }
@@ -258,7 +264,9 @@ export class GpuWorldView implements View {
   set grid(v: number) { this.uniforms.uGrid.value = v; }
 
   resize(width: number, height: number): void {
-    this.renderer.setSize(width, height, false); const k = drawRatio(this.settings, devicePixelRatio, width, height) * this.scale; this.post.resize(width * k, height * k);
+    this.renderer.setSize(width, height, false); const { picture, share, pixels } = this.settings, part = share < 1, k = drawRatio({ pixelRatio: picture, pixels }, devicePixelRatio, width, height) * (part ? 1 : this.scale);
+    // Where the scene is smaller than the picture, a phone that runs slow draws a smaller scene still, and the picture keeps its size.
+    this.post.resize(width * k, height * k, part ? share * this.scale : 1);
     this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
   }
   scaleResolution(k: number): void { this.scale = k; }
@@ -271,11 +279,11 @@ export class GpuWorldView implements View {
     // Grass, water and trees set their own visibility every frame, so they leave the scene instead.
     const take = (name: string, things: Object3D[]): Trial => ({ name, off: () => { this.scene.remove(...things); }, on: () => { this.scene.add(...things); } });
     const known = new Set<Object3D>([this.trees.group, this.grass.group, this.terrain.group, ...this.actors, ...this.water.meshes, ...(this.sea ? [this.sea.mesh] : [])]);
-    const { x, y } = this.post.size, size = (name: string, k: number): Trial => ({ name, off: () => { this.post.resize(x * k, y * k); }, on: () => { this.post.resize(x, y); } }), nothing = this.scene.children.filter((o) => (o as Mesh).isMesh || (o as Group).isGroup);
+    const { x, y } = this.post.whole, { share } = this.post, size = (name: string, k: number): Trial => ({ name, off: () => { this.post.resize(x * k, y * k, share); }, on: () => { this.post.resize(x, y, share); } }), nothing = this.scene.children.filter((o) => (o as Mesh).isMesh || (o as Group).isGroup);
     return [
       take('trees', [this.trees.group]), take('grass', [this.grass.group]), take('the ground', [this.terrain.group]), take('golfer and cart', this.actors), take('water', [...this.water.meshes, ...(this.sea ? [this.sea.mesh] : [])]),
       { name: 'reflections', off: () => { this.water.off = true; }, on: () => { this.water.off = false; } }, hide('everything else', nothing.filter((o) => !known.has(o))),
-      { name: 'frame blending', off: () => { this.post.blend = false; }, on: () => { this.post.blend = true; } }, { name: 'effects', off: () => { this.post.plain = true; }, on: () => { this.post.plain = false; } }, size('half the pixels', Math.SQRT1_2), size('nine tenths of the pixels', Math.sqrt(0.1)), take('anything at all', nothing),
+      { name: 'shadows', off: () => { this.sunlight.still = true; }, on: () => { this.sunlight.still = false; } }, { name: 'planting grass', off: () => { this.grass.rest = true; }, on: () => { this.grass.rest = false; } }, { name: 'frame blending', off: () => { this.post.blend = false; }, on: () => { this.post.blend = true; } }, { name: 'effects', off: () => { this.post.plain = true; }, on: () => { this.post.plain = false; } }, size('half the pixels', Math.SQRT1_2), size('nine tenths of the pixels', Math.sqrt(0.1)), take('anything at all', nothing),
     ];
   }
   /** Frames handed over and not yet drawn. Safari ends the whole graphics process when work has waited for three seconds. */
@@ -288,10 +296,11 @@ export class GpuWorldView implements View {
     if (ball.y - this.course.height(ball.x, ball.z) < 0.3) bodies.push({ x: ball.x, z: ball.z, r: 0.5 });
     if (golfer?.visible) bodies.push({ x: golfer.position.x, z: golfer.position.z, r: 0.95 }); if (cart?.visible) bodies.push({ x: cart.position.x, z: cart.position.z, r: 2.1 });
     if (golfer?.visible && golfer.position.distanceTo(eye) < 14) FOCUS.copy(golfer.position).setY(golfer.position.y + 0.9); else FOCUS.copy(ball.distanceTo(eye) < 45 ? ball : eye);
-    this.grass.update(this.camera, this.post.size.y / this.scale, this.time, dt, wind, bodies, FOCUS);
+    this.grass.update(this.camera, this.post.whole.y / (this.settings.share < 1 ? 1 : this.scale), this.time, dt, wind, bodies, FOCUS);
   }
 
-  render(dt: number, wind: { windX: number; windZ: number }): void {
+  render(dt: number, wind: { windX: number; windZ: number }): void { this.bundle.frame(() => { this.picture(dt, wind); }); readCounts(this.renderer); }
+  private picture(dt: number, wind: { windX: number; windZ: number }): void {
     const cam = this.camera, r = this.renderer; r.info.reset();
     this.time += dt; this.reedTime.value = this.time_.value = this.uniforms.uSeaTime.value = this.time; cam.updateMatrixWorld();
     if (this.room) { this.room.update(dt); if (!this.furnished.has(this.room)) { if (this.room.ready && this.furnishing !== this.room) void this.furnish(this.room); return; } this.post.render(this.room.scene, cam, cam.getWorldDirection(AHEAD).negate(), this.time); return; }
@@ -300,11 +309,12 @@ export class GpuWorldView implements View {
     for (const f of this.others) f.update(this.time, wind.windX, wind.windZ, cam.position, pixel);
     this.terrain.update(cam, cam.position.distanceToSquared(this.last) > 400); this.last.copy(cam.position);
     const ahead = cam.getWorldDirection(AHEAD), flat = Math.hypot(ahead.x, ahead.z) || 1; this.marks.follow(r, cam.position.x, cam.position.z, ahead.x / flat, ahead.z / flat);
-    this.lamps.update(cam); this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position, FOCUS); this.balloons?.update(cam.position, this.time); this.ascent?.update(cam, this.time);
-    this.part(cam.position, dt, wind); this.trees.update(cam.position, this.time, cam, this.post.size.y);
+    this.kept.follow(cam.position, cam.position.y - this.course.height(cam.position.x, cam.position.z));
+    this.lamps.update(cam); this.cells.look(cam.position); this.practice.look(cam.position); this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position, FOCUS); this.balloons?.update(cam.position, this.time); this.ascent?.update(cam, this.time);
+    this.part(cam.position, dt, wind); this.trees.update(cam.position, this.time, cam, this.post.whole.y);
     this.sunlight.drift.value.set(this.time * 3.1, this.time * 1.4);
     this.sunlight.update(cam.position, ahead, this.course.height(cam.position.x, cam.position.z), this.parked, (map, at, half) => this.trees.cast(map, at, half, this.sun));
-    this.falling.update(dt, cam, this.post.size.y); this.sea?.update(cam.position); this.water.update(r, this.scene, cam, this.time, wind, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
+    this.falling.update(dt, cam, this.post.whole.y); this.sea?.update(cam.position); this.water.update(r, this.scene, cam, this.time, wind, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
     this.before?.(r as unknown as Painter);
     this.post.render(this.scene, cam, this.sun, this.time); if (this.open) this.send(); this.backlog.sent(this.finished());
   }

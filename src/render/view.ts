@@ -31,6 +31,8 @@ export interface View {
   before: ((r: Painter) => void) | null;
   /** Double vision, from 0 for none to 1. */
   set double(k: number); set painted(metres: number); set grid(v: number);
+  /** Adds scenery that stands still, cut up so that only what is in view is drawn. */
+  place(o: Object3D): void;
   /** Adds something that moves. `size` is the width in metres its shadow map covers, centred `lift` above its origin. */
   addActor(o: Object3D, size: number, lift: number): void;
   /** Gets something that joins the scene later ready to be drawn. Where that takes more than a moment, what comes back settles when it is. */

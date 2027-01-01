@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferAttribute, Color, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
+  BoxGeometry, BufferAttribute, Color, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial,
   PlaneGeometry, Quaternion, ShaderMaterial, Vector3, type Camera,
 } from 'three';
 import type { Course } from '../course/course';
@@ -28,15 +28,15 @@ export class Debris {
     this.colours = Object.fromEntries(Object.entries(TINT).map(([k, v]) => [k, new Color(k === 'sand' ? course.data.look?.sand ?? v : v)])) as Record<Stuff, Color>;
     // Grains are lit as if from above on every side: light passes through and between them.
     const grain = new IcosahedronGeometry(1, 0), up = grain.attributes.normal as BufferAttribute; for (let i = 0; i < up.count; i++) up.setXYZ(i, 0, 1, 0);
-    this.mesh = new InstancedMesh(grain, new MeshStandardMaterial({ roughness: 1 }), count); this.mesh.frustumCulled = false; this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    this.mesh = new InstancedMesh(grain, new MeshStandardMaterial({ roughness: 1 }), count); this.mesh.frustumCulled = false;
     this.mesh.setColorAt(0, this.colours.sand); this.mesh.count = 0;
-    const plane = new PlaneGeometry(1, 1); this.look = new InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4); this.look.setUsage(DynamicDrawUsage); plane.setAttribute('aLook', this.look);
+    const plane = new PlaneGeometry(1, 1); this.look = new InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4); plane.setAttribute('aLook', this.look);
     this.cloud = new InstancedMesh(plane, new ShaderMaterial({
       transparent: true, depthWrite: false,
       vertexShader: 'attribute vec4 aLook; varying vec4 vLook; varying vec2 vAt; void main() { vLook = aLook; vAt = uv - 0.5; vec4 c = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy * length(instanceMatrix[0].xyz); gl_Position = projectionMatrix * c; }',
       fragmentShader: 'varying vec4 vLook; varying vec2 vAt; void main() { float r = length(vAt) * 2.0, a = atan(vAt.y, vAt.x), n = 0.5 + 0.5 * sin(a * 3.0 + vLook.a * 40.0) * sin(a * 5.0 - vLook.a * 23.0); float d = smoothstep(1.0, 0.0, r + n * 0.22); gl_FragColor = vec4(vLook.rgb, d * d * vLook.a); }',
     }), PUFFS);
-    port(this.cloud.material as ShaderMaterial, 'puffs'); this.cloud.frustumCulled = false; this.cloud.instanceMatrix.setUsage(DynamicDrawUsage); this.cloud.count = 0; this.cloud.renderOrder = 4;
+    port(this.cloud.material as ShaderMaterial, 'puffs'); this.cloud.frustumCulled = false; this.cloud.count = 0; this.cloud.renderOrder = 4;
     this.group.userData.moves = true; for (const m of [this.mesh, this.cloud]) m.layers.set(1);
     // Never shown. It lets the renderer get ready for a divot before the first one flies.
     const sod = new Mesh(this.sodShape, this.sodSkin); sod.visible = false; this.group.add(this.mesh, this.cloud, sod);

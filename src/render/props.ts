@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh,
+  BufferAttribute, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RepeatWrapping, RingGeometry, ShaderMaterial, SphereGeometry, Vector3, type Texture,
 } from 'three';
 import type { Course } from '../course/course';
@@ -180,7 +180,7 @@ export class Tracer {
   constructor() {
     const g = new BufferGeometry(), index: number[] = [];
     for (let i = 0; i < MAX - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-    g.setAttribute('position', new BufferAttribute(this.pos, 3).setUsage(DynamicDrawUsage)); g.setAttribute('aFade', new BufferAttribute(this.fade, 1).setUsage(DynamicDrawUsage));
+    g.setAttribute('position', new BufferAttribute(this.pos, 3)); g.setAttribute('aFade', new BufferAttribute(this.fade, 1));
     g.setIndex(index);
     this.material = new ShaderMaterial({
       transparent: true, depthWrite: false, side: DoubleSide, uniforms: { uOpacity: { value: 1 }, uColour: { value: new Color(WHITE) } },
@@ -290,7 +290,7 @@ const LINE = 90, PATH = 400, ARC = 26;
 function strip(n: number): BufferGeometry {
   const g = new BufferGeometry(), index: number[] = [];
   for (let i = 0; i < n - 1; i++) index.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
-  g.setAttribute('position', new BufferAttribute(new Float32Array(n * 6), 3).setUsage(DynamicDrawUsage)); g.setIndex(index);
+  g.setAttribute('position', new BufferAttribute(new Float32Array(n * 6), 3)); g.setIndex(index);
   return g;
 }
 
@@ -305,7 +305,6 @@ export class SlopeBeads {
   constructor(private readonly course: Course) {
     const dot = new CircleGeometry(0.028, 10); dot.rotateX(-Math.PI / 2);
     this.mesh = new InstancedMesh(dot, new MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false }), MOST);
-    this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 3; this.mesh.layers.set(1);
     this.place();
   }

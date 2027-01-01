@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardMaterial, Sphere, Vector3, type PerspectiveCamera,
+  BufferAttribute, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshStandardMaterial, Sphere, Vector3, type PerspectiveCamera,
 } from 'three';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
@@ -50,7 +50,6 @@ export class Grass {
     g.setIndex(new BufferAttribute(new Uint32Array(index), 1));
     const side = Math.ceil(to / PATCH) * 2 + 3, max = side * side;
     const offsets = new InstancedBufferAttribute(new Float32Array(max * 4), 4);
-    offsets.setUsage(DynamicDrawUsage);
     g.setAttribute('aPatch', offsets);
     g.instanceCount = 0;
     g.boundingSphere = new Sphere(new Vector3(), 1e5);

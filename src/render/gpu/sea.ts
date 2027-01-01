@@ -5,6 +5,7 @@ import { coastDistance, foamCells } from '../sea';
 import { rippleNormals } from '../sky';
 import type { GroundNodes } from './ground';
 import { NaturalMaterial, live } from './material';
+import { finer } from './steady';
 import { Fn, cameraPosition, dFdx, dFdy, float, positionGeometry, positionLocal, sampler, texture, transformNormalToView, uniform, varying, vec2, vec4, wgsl, wgslFn } from './tsl';
 import { TURF } from './turf';
 
@@ -109,7 +110,7 @@ export class GpuSea {
     const lift = Fn(() => LIFT({ p: spot, r, ...shared }).toVar('lifted'))();
     // The world curves away under it.
     m.positionNode = vec4(spot.x.add(lift.x), lift.y.add(g.sea.x).sub(r.mul(r).div(2 * 6371000 * 1.16)), spot.y.add(lift.z), 1).xyz;
-    const p = varying(spot, 'vSea'), at = varying(positionLocal, 'vSeaAt'), s = SHADE({ p, at, eye: cameraPosition, dx: dFdx(p), dy: dFdy(p), rocky: g.flags.w, ripple: rip, rippleS: sampler(rip), foams, foamsS: sampler(foams), ...shared }).toVar('water');
+    const p = varying(spot, 'vSea'), at = varying(positionLocal, 'vSeaAt'), s = SHADE({ p, at, eye: cameraPosition, dx: dFdx(p).mul(finer), dy: dFdy(p).mul(finer), rocky: g.flags.w, ripple: rip, rippleS: sampler(rip), foams, foamsS: sampler(foams), ...shared }).toVar('water');
     m.colorNode = vec4(s.element(0).xyz, 1); m.opacityNode = s.element(2).x; m.transparent = true; m.depthWrite = true; m.roughnessNode = s.element(0).w; m.metalnessNode = float(0); m.normalNode = transformNormalToView(s.element(1).xyz); m.specularNode = float(0.55); m.edgeNode = s.element(1).w;
     this.mesh = new Mesh(shape, m); this.mesh.frustumCulled = false; this.mesh.layers.set(1); this.mesh.receiveShadow = true; this.mesh.renderOrder = -2; this.mesh.matrixAutoUpdate = false;
   }

@@ -23,6 +23,8 @@ export const PARTS: readonly Part[] = ['shadows', 'grass', 'trees', 'water', 'ef
 /** `canvas` and `pixelRatio` are screen pixels per point: the size of the final picture, and of the scene drawn for it. */
 export interface Settings {
   canvas: number; pixelRatio: number;
+  /** With WebGPU on a phone: screen pixels per point of the picture, and the share of its width and height that the scene is drawn at. Frame blending makes up the rest. */
+  picture: number; share: number;
   /** The most pixels the scene is drawn with, however large the window. See `drawRatio`. */
   pixels: number;
   shadow: number; actor: number;
@@ -94,7 +96,8 @@ export function resolve(g: Graphics, auto: Quality): Settings {
   const laptop = !phone && !STRONG.test(chipName());
   // Asking for the sharpest picture lifts the limit.
   const pixels = laptop && g.sharp !== 'sharp' ? LAPTOP[p.effects] : Infinity;
-  const s: Settings = { canvas: Math.max(phone && low ? 1.5 : 2, ratio), pixelRatio: ratio, pixels, ...SHADOWS[p.shadows], ...GRASS[p.grass], ...TREES[p.trees], ...WATER[p.water], ...EFFECTS[p.effects], compact: phone };
+  const canvas = Math.max(phone && low ? 1.5 : 2, ratio), share = phone ? { auto: low ? 0.8 : 0.7, soft: 0.6, normal: 0.8, sharp: 0.6 }[g.sharp] : 1;
+  const s: Settings = { canvas, pixelRatio: ratio, picture: phone ? canvas : ratio, share, pixels, ...SHADOWS[p.shadows], ...GRASS[p.grass], ...TREES[p.trees], ...WATER[p.water], ...EFFECTS[p.effects], compact: phone };
   // A phone browser closes a page that holds about a gigabyte, so the biggest pictures are smaller there, and its small screen hides it.
   if (phone) return { ...s, ...PHONE[p.shadows], card: Math.min(s.card, p.trees === 'low' ? 256 : 352), mirror: s.mirror * 0.66 | 0, grass: s.grass * 0.75 };
   // A laptop draws the same grass and reflections as a phone at its level. Its shadows are drawn once and kept, so they stay.

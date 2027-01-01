@@ -1,6 +1,7 @@
-import { DirectionalLight, Object3D, Vector2, Vector3, type OrthographicCamera } from 'three';
+import { DirectionalLight, Object3D, SkinnedMesh, Vector2, Vector3, type OrthographicCamera } from 'three';
 import { type DirectionalLightShadow } from 'three/webgpu';
 import { type Node, Fn, If, Loop, cos, cameraPosition, clamp, float, ivec2, max, min, mix, positionWorld, shadow, sin, smoothstep, sqrt, texture, textureLoad, uniform, vec2, vec3, wgslFn } from './tsl';
+import { simpler } from '../../actors/body';
 import { grain } from './steady';
 
 /** Layers that only one shadow map sees, for things that cast a simpler shape than they show. */
@@ -88,6 +89,8 @@ export class Sunlight {
   private readonly spare: Map[];
   /** How many times each pixel looks into a shadow map, near and far. */
   private readonly taps = uniform(9, 'int'); private readonly tapsFar = uniform(6, 'int');
+  /** What moves has no frames before it to even its shadow out, so each pixel looks more often. Only the soft edge of a shadow does, a small part of the picture. */
+  private readonly tapsOwn = uniform(16, 'int');
   private readonly spot = new Vector3(1e9, 0, 0); private readonly far = new Vector3(1e9, 0, 0);
 
   /** Across and along the squares of ground that the maps cover. */
@@ -103,7 +106,7 @@ export class Sunlight {
     this.near = new Map(l, pixels, 34, 170, this.taps, 0.03, 0.05, lean); this.wide = new Map(l, pixels, 150, 460, this.tapsFar, 0.08, 0.16, lean);
     this.near.eye.layers.set(STILL); this.wide.eye.layers.set(STILL); this.near.eye.layers.enable(CASTS.near); this.wide.eye.layers.enable(CASTS.wide);
     // Shaders are built once, so the maps of things that join later exist from the start.
-    this.spare = [0, 1].map((i) => { const m = new Map(l, actor, 2.4, 14, this.taps, 0.012, 0.012, lean); m.eye.layers.set(ACTOR + i); m.on.value = 0; m.lamp.shadow.needsUpdate = false; return m; });
+    this.spare = [0, 1].map((i) => { const m = new Map(l, actor, 2.4, 14, this.tapsOwn, 0.012, 0.012, lean); m.eye.layers.set(ACTOR + i); m.on.value = 0; m.lamp.shadow.needsUpdate = false; return m; });
     scene.add(l, l.target); for (const m of [this.near, this.wide, ...this.spare]) scene.add(m.lamp, m.lamp.target);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (l.shadow as any).shadowNode = this.shade(distant, lean); this.shine(color, power, this.cloud.value);
@@ -131,11 +134,19 @@ export class Sunlight {
   add(object: Object3D, size: number, lift: number): void {
     const i = this.movers.length, map = this.spare[i]; if (!map) return;
     const e = map.eye; map.half = size / 2; map.width.value = size; e.left = e.bottom = -size / 2; e.right = e.top = size / 2; e.updateProjectionMatrix();
-    object.traverse((o) => { if (o.castShadow) { o.layers.enable(ACTOR + i); o.layers.disable(STILL); o.userData.mover = true; } });
+    const bodies: SkinnedMesh[] = [];
+    object.traverse((o) => { if (o.castShadow) { o.layers.enable(ACTOR + i); o.layers.disable(STILL); o.userData.mover = true; if ((o as SkinnedMesh).isSkinnedMesh) bodies.push(o as SkinnedMesh); } });
+    // A body is drawn twice, and its shadow is a few hundred spots across. A simpler shape casts the same one.
+    for (const of of bodies) {
+      const by = new SkinnedMesh(simpler(of.geometry), of.material); by.bind(of.skeleton, of.bindMatrix); by.name = of.name; by.castShadow = true; by.receiveShadow = of.receiveShadow; by.frustumCulled = false; by.userData.mover = true; by.layers.set(ACTOR + i);
+      of.userData.casts = of.layers.mask; of.layers.disable(ACTOR + i); of.parent!.add(by); this.stand.push({ of, by });
+    }
     this.movers.push({ object, map, lift, size, drawn: '' });
   }
+  /** What casts each body's shadow in its place. */
+  private readonly stand: { of: SkinnedMesh; by: SkinnedMesh }[] = [];
   indoors(_: Object3D, yes: boolean): void { if (yes) for (const m of this.movers) m.map.on.value = 0; }
-  soften(taps: number): void { this.taps.value = taps; this.tapsFar.value = Math.max(4, taps - 3); }
+  soften(taps: number): void { this.taps.value = taps; this.tapsFar.value = Math.max(4, taps - 3); this.tapsOwn.value = Math.max(16, taps); }
   resize(pixels: number, actor: number): void { this.near.resize(pixels); this.wide.resize(pixels); for (const m of this.spare) m.resize(actor); this.stale(); }
   /** Has everything drawn again. */
   stale(): void { this.spot.set(1e9, 0, 0); this.far.set(1e9, 0, 0); for (const m of this.movers) m.drawn = ''; }
@@ -143,13 +154,16 @@ export class Sunlight {
   /** Marks what stands still, so that the two large maps leave out the things that have a map of their own. */
   private sortCasters(): void { this.scene.traverse((o) => { if (o.castShadow && !o.userData.mover && o.layers.isEnabled(0)) o.layers.enable(STILL); }); }
 
+  /** Leaves every map as it was last drawn, for `?bench`. */
+  still = false;
   /** Moves the maps with the eye. Nothing that stands still is drawn again until the eye has gone some way. `prepare` sets out what the trees cast. */
   update(eye: Vector3, ahead: Vector3, ground: number, parked: (o: Object3D) => boolean, prepare: (map: 'near' | 'wide', at: Vector3, half: number) => void): void {
-    const flat = Math.hypot(ahead.x, ahead.z) || 1, ax = ahead.x / flat, az = ahead.z / flat;
+    if (this.still) return; const flat = Math.hypot(ahead.x, ahead.z) || 1, ax = ahead.x / flat, az = ahead.z / flat;
     AT.set(eye.x + ax * 16, ground, eye.z + az * 16);
     if (Math.hypot(AT.x - this.spot.x, AT.z - this.spot.z) > 9) { this.spot.copy(AT); this.sortCasters(); prepare('near', AT, 34); this.near.aim(AT, this.sun); }
     AT.set(eye.x + ax * 70, ground, eye.z + az * 70);
     if (Math.hypot(AT.x - this.far.x, AT.z - this.far.z) > 45) { this.far.copy(AT); prepare('wide', AT, 150); this.wide.aim(AT, this.sun); }
+    for (const { of, by } of this.stand) { by.geometry = simpler(of.geometry); by.visible = of.visible; }
     for (const m of this.movers) {
       const seen = m.object.visible && m.object.position.distanceToSquared(eye) < 140 ** 2; m.map.on.value = seen ? 1 : 0; if (!seen) continue;
       m.object.updateWorldMatrix(true, false); const key = parked(m.object) ? m.object.matrixWorld.elements.join() : ''; if (key && key === m.drawn) continue;

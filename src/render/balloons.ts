@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4, MeshStandardMaterial,
+  BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4, MeshStandardMaterial,
   SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -102,13 +102,13 @@ export class Balloons {
     this.flights = flights(course.data, count);
     for (let i = 0; i < count; i++) { const l = livery(random); this.dyes.push(l.dyes); this.styles.push(l.style); }
     const cloth = fabric(sun, this.time), mesh = (g: BufferGeometry) => {
-      const m = new InstancedMesh(g, cloth, count); m.instanceMatrix.setUsage(DynamicDrawUsage); m.count = 0; m.frustumCulled = false;
-      for (const [name, size] of [['aDyeA', 3], ['aDyeB', 3], ['aDyeC', 3], ['aStyle', 4]] as const) { const a = new InstancedBufferAttribute(new Float32Array(count * size), size); a.setUsage(DynamicDrawUsage); g.setAttribute(name, a); }
+      const m = new InstancedMesh(g, cloth, count); m.count = 0; m.frustumCulled = false;
+      for (const [name, size] of [['aDyeA', 3], ['aDyeB', 3], ['aDyeC', 3], ['aStyle', 4]] as const) { const a = new InstancedBufferAttribute(new Float32Array(count * size), size); g.setAttribute(name, a); }
       this.group.add(m); return m;
     };
     this.near = mesh(envelope(48, 22, true)); this.far = mesh(envelope(14, 9, false));
     const painted = new MeshStandardMaterial({ vertexColors: true, roughness: 0.65, side: DoubleSide });
-    this.shapes = [chile(), saguaro(), bee()].map((g) => { const m = new InstancedMesh(g, painted, 3); m.count = 0; m.instanceMatrix.setUsage(DynamicDrawUsage); m.frustumCulled = false; this.group.add(m); return m; });
+    this.shapes = [chile(), saguaro(), bee()].map((g) => { const m = new InstancedMesh(g, painted, 3); m.count = 0; m.frustumCulled = false; this.group.add(m); return m; });
   }
 
   update(eye: Vector3, time: number): void {

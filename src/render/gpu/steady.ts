@@ -1,5 +1,5 @@
 import { CustomBlending, HalfFloatType, NoBlending, NormalBlending, OneFactor, OneMinusSrcAlphaFactor, SrcAlphaFactor, Vector2, ZeroFactor, type AdditiveBlending, type Material, type Object3D } from 'three';
-import { NodeMaterial, type WebGPURenderer } from 'three/webgpu';
+import { NodeMaterial, TextureNode, type WebGPURenderer } from 'three/webgpu';
 import { dryIn } from '../actorShadow';
 import { type Node, interleavedGradientNoise, screenCoordinate, uniform, vec2, vec4 } from './tsl';
 
@@ -11,7 +11,12 @@ import { type Node, interleavedGradientNoise, screenCoordinate, uniform, vec2, v
  * What moves by itself is never blended: people, balls, clubs, carts, water, rain. It would leave a trail. The fourth channel of the scene says how much of a pixel
  * may be blended, and those write nothing there.
  */
-const TURN = uniform(0), SHIFT = uniform(new Vector2());
+const TURN = uniform(0), SHIFT = uniform(new Vector2()), LEVEL = uniform(0);
+/**
+ * A phone draws the scene with fewer pixels than the picture has, and the blending puts the picture together from several frames. Surfaces are then read as finely as the picture
+ * wants them, not as the scene alone would. This is how wide a pixel of the picture is, as a share of one of the scene.
+ */
+export const finer = uniform(1);
 
 /** Even grain over the picture, 0 to 1, for sharing few looks out between neighbours. On what is never blended it stays put, or it would crawl. */
 export const grain = (by?: { object: Object3D; material: { transparent: boolean } }): Node => interleavedGradientNoise(by && (by.material.transparent || moves(by.object)) ? screenCoordinate.xy : screenCoordinate.xy.add(TURN));
@@ -20,10 +25,13 @@ export const grain = (by?: { object: Object3D; material: { transparent: boolean 
 export const ROUND = 8;
 const halton = (i: number, base: number): number => { let f = 1, r = 0; for (; i > 0; i = Math.floor(i / base)) { f /= base; r += f * (i % base); } return r; };
 /** How far aside frame `n` is drawn, in pixels. Four samples a pixel already smooth the edges, so this stays well within one. */
-export const shiftOf = (n: number): [number, number] => { const i = (n % ROUND) + 1; return [(halton(i, 2) - 0.5) * SPREAD, (halton(i, 3) - 0.5) * SPREAD]; };
+export const shiftOf = (n: number, round = ROUND, spread = SPREAD): [number, number] => { const i = (n % round) + 1; return [(halton(i, 2) - 0.5) * spread, (halton(i, 3) - 0.5) * spread]; };
 const SPREAD = 0.7;
-export function step(n: number, width: number, height: number): void { const [x, y] = shiftOf(n); TURN.value = (n % 64) * 5.588238; SHIFT.value.set((2 * x) / width, (2 * y) / height); }
-export function rest(): void { TURN.value = 0; SHIFT.value.set(0, 0); }
+/** Sets frame `n` aside and returns by how much, in pixels of the scene. With a scene smaller than the picture (`share` under one) the shifts cover a whole pixel, in more steps the smaller it is. */
+export function step(n: number, width: number, height: number, share = 1): [number, number] {
+  const at = share < 1 ? shiftOf(n, Math.ceil(ROUND / share ** 2), 1) : shiftOf(n); TURN.value = (n % 64) * 5.588238; SHIFT.value.set((2 * at[0]) / width, (2 * at[1]) / height); finer.value = share; LEVEL.value = Math.log2(share); return at;
+}
+export function rest(): void { TURN.value = 0; SHIFT.value.set(0, 0); finer.value = 1; LEVEL.value = 0; }
 
 /** Whether something moves by itself: whatever is kept out of the weather, and what says so. */
 export const moves = (o: Object3D | null): boolean => { if (dryIn(o)) return true; for (let p = o; p; p = p.parent) if (p.userData.moves) return true; return false; };
@@ -38,6 +46,18 @@ type Any = Material & { isShadowPassMaterial?: boolean; setupVertex(b: Built): N
   };
   p.setupOutput = function (b, o) {
     const out = output.call(this, b, o); return this.transparent || this.alphaToCoverage || this.blending !== NormalBlending || !moves(b.object) ? out : vec4(out.rgb, 0);
+  };
+}
+
+{
+  // Every picture that chooses its own sharpness by slope is read that much sharper. What moves is not blended, and would only crawl.
+  type Picture = { value: { mipmaps?: unknown[] | null; generateMipmaps: boolean } | null; generateSnippet(b: Building, ...s: (string | string[] | null)[]): string };
+  type Building = Built & { shaderStage: string };
+  const p = TextureNode.prototype as unknown as Picture, snippet = p.generateSnippet;
+  p.generateSnippet = function (b, name, at, level, bias, deep, compare, slopes, gather, ...rest_) {
+    const many = this.value?.generateMipmaps || (this.value?.mipmaps?.length ?? 0) > 1;
+    if (many && b.shaderStage === 'fragment' && !level && !compare && !slopes && !gather && b.object && !moves(b.object)) { const l = LEVEL.build(b, 'float') as string; bias = bias ? `( ${bias as string} + ${l} )` : l; }
+    return snippet.call(this, b, name, at, level, bias, deep, compare, slopes, gather, ...rest_);
   };
 }
 

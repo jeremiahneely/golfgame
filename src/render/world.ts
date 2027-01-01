@@ -26,6 +26,7 @@ import { AscentView } from './ascent';
 import { Balloons } from './balloons';
 import { createBuildings } from './buildings';
 import { createHorizon, createTown } from './scenery';
+import { Cells } from './cells';
 import type { Room } from './room';
 import { Sea } from './sea';
 import { Scrub } from './scrub';
@@ -119,19 +120,19 @@ export class WorldView implements View {
     this.practice = new PracticeGround(course); this.others = [...course.holes, ...rangeFlags(course)].map(() => new Flag());
     this.debris = new Debris(course, 700);
     this.terrain = new Terrain(course, terrainMaterial(assets, this.uniforms, q.compact), q.terrain); this.scene.add(this.terrain.group);
-    this.scene.add(createHorizon(assets, this.uniforms, course), createTown(course), createBuildings(course, assets), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
+    this.scene.add(this.cells.cut(createHorizon(assets, this.uniforms, course)), this.cells.cut(createTown(course), Infinity, 2500), this.cells.within(createBuildings(course, assets)), createBars(course), createCliffs(course, assets, this.uniforms, q.compact));
     this.trees = new Trees(r, course, assets, assets.trees, q.treeRange, q.card, { value: light.shadow.matrix });
     this.grass = new Grass(course, this.uniforms, q.grass); this.prairie = new Prairie(course, this.uniforms, q.grass);
     this.water = new Water(course, this.uniforms, rippleNormals(), this.sun, q.mirror);
     this.sea = course.data.sea === undefined ? null : new Sea(course, assets, this.uniforms, this.sun); if (this.sea) this.scene.add(this.sea.mesh);
     this.ball = new BallView(course, this.sun);
     this.guide = new AimGuide(course); this.beads = new SlopeBeads(course);
-    this.scene.add(this.trees.group, this.grass.group, this.prairie.group, ...this.water.meshes, this.ball.group, this.flag.group, ...this.others.map((f) => f.group), teeMarkers(course), this.tracer.mesh, this.guide.group, this.beads.mesh);
+    this.scene.add(this.trees.group, this.grass.group, this.prairie.group, ...this.water.meshes, this.ball.group, this.flag.group, ...this.others.map((f) => f.group), this.cells.cut(teeMarkers(course), 400, 1500), this.tracer.mesh, this.guide.group, this.beads.mesh);
     this.scrub = new Scrub(course, q.treeRange, assets.gorse, assets.brush);
     this.balloons = course.data.look?.balloons === true ? new Balloons(course, assets.course.horizon, this.sun, q.compact ? 220 : 340) : null; if (this.balloons) this.scene.add(this.balloons.group);
     this.ascent = course.data.look?.balloons === 'ascent' ? new AscentView(course, assets.course.horizon, this.sun) : null; if (this.ascent) this.scene.add(this.ascent.group);
     this.lamps = new Lamps(course); this.scene.add(this.lamps.group);
-    this.scene.add(this.practice.group, this.debris.group, this.scrub.group, createReeds(course, q.grass, this.reedTime));
+    this.scene.add(this.practice.group, this.debris.group, this.scrub.group, this.cells.cut(createReeds(course, q.grass, this.reedTime), Infinity, 2500));
     this.mini = course.mini && new MiniGolfView(course.mini); if (this.mini) this.scene.add(this.mini.group);
     this.falling = new Falling(q.compact); this.scene.add(this.falling.mesh);
     this.camera.layers.enable(1);
@@ -140,6 +141,8 @@ export class WorldView implements View {
     this.movePin();
   }
 
+  private readonly cells = new Cells();
+  place(o: Object3D): void { this.scene.add(this.cells.within(o)); }
   /** Adds something that moves. `size` is the width in metres its shadow map covers, centred `lift` above its origin. */
   addActor(o: Object3D, size: number, lift: number): void { o.userData.dry = true; this.scene.add(o); this.actors.push(o); this.actorShadows.add(o, size, lift); }
   /** Tells which of the moving things are standing still in one shape. */
@@ -277,7 +280,7 @@ export class WorldView implements View {
     for (const f of this.others) f.update(this.time, wind.windX, wind.windZ, cam.position, pixel);
     this.terrain.update(cam, cam.position.distanceToSquared(this.last) > 400); this.last.copy(cam.position);
     const ahead = cam.getWorldDirection(AHEAD), flat = Math.hypot(ahead.x, ahead.z) || 1; this.marks.update(this.renderer, cam.position.x, cam.position.z, ahead.x / flat, ahead.z / flat);
-    this.lamps.update(cam); this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position, FOCUS); this.balloons?.update(cam.position, this.time); this.ascent?.update(cam, this.time);
+    this.lamps.update(cam); this.cells.look(cam.position); this.practice.look(cam.position); this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position, FOCUS); this.balloons?.update(cam.position, this.time); this.ascent?.update(cam, this.time);
     this.bakeShadows();
     this.trees.update(cam.position, this.time, cam, this.renderer.domElement.clientHeight);
     this.actorShadows.cloud.x = this.time * 3.1; this.actorShadows.cloud.y = this.time * 1.4;

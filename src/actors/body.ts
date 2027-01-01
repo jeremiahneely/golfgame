@@ -1,6 +1,6 @@
 import {
   MathUtils,
-  Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh, Vector3, Vector4, type IUniform, type Mesh, type Texture,
+  Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, Skeleton, SkinnedMesh, Sphere, Vector3, Vector4, type IUniform, type Mesh, type Texture,
 } from 'three';
 import { CREASES, LEGS, fold } from './creases';
 import { STITCH, PANELS, leather, tailor } from './kit';
@@ -58,7 +58,7 @@ export class Body {
     const skeleton = new Skeleton(list, inverses), material = look ? {} : materials(assets, undefined, work);
     for (const { name, geometry } of shapes(assets, data, this.rest)) {
       const m = new SkinnedMesh(geometry, material[name]);
-      m.bind(skeleton, new Matrix4()); m.frustumCulled = false; m.name = name;
+      m.bind(skeleton, new Matrix4()); m.boundingSphere = new Sphere(new Vector3(0, 0.9, 0), ROOM); m.name = name;
       this.group.add(m); this.meshes.push(m); this.shape.set(m, geometry);
       if (FACE.includes(name)) this.headParts.push(m);
     }
@@ -91,7 +91,7 @@ export class Body {
     // Hats and hair fall under the same shadows as the shirt.
     const like = this.meshes.find((m) => m.name === 'shirt')!;
     for (const { mesh, bone } of headwear(look, this.rest, fabric, skin, () => skullOf(this.own(skin, look)))) {
-      if (mesh.castShadow) mesh.layers.mask = like.layers.mask; mesh.castShadow = mesh.castShadow && (like.castShadow || like.layers.mask === 1); this.bones[bone].add(mesh); this.worn.push(mesh); if (bone === 'head') this.headParts.push(mesh);
+      if (mesh.castShadow) mesh.layers.mask = (like.userData.casts as number | undefined) ?? like.layers.mask; mesh.castShadow = mesh.castShadow && (like.castShadow || like.layers.mask === 1); this.bones[bone].add(mesh); this.worn.push(mesh); if (bone === 'head') this.headParts.push(mesh);
     }
     if (far) this.far(true);
   }
@@ -126,15 +126,19 @@ export class Body {
 const FACE = ['cap', 'hair', 'eyes', 'brows', 'lashes', 'collar'];
 const SKULLS = new WeakMap<BufferGeometry, Skull>();
 function skullOf(skin: BufferGeometry): Skull { let s = SKULLS.get(skin); if (!s) SKULLS.set(skin, s = new Skull(skin)); return s; }
-const COARSE = new WeakMap<BufferGeometry, BufferGeometry>();
+/** Room round a golfer's feet, in metres, that holds them in any pose, club arm and all. */
+const ROOM = 3;
+const COARSE = new WeakMap<BufferGeometry, BufferGeometry>(), CAST = new WeakMap<BufferGeometry, BufferGeometry>();
+/** The shape that casts a body's shadow: nothing moves by more than a spot or two of the shadow map. */
+export const simpler = (g: BufferGeometry): BufferGeometry => coarse(g, 0.011, CAST);
 /** The same surface with every point within a small cell drawn at one of them. Made once for each shape. */
-function coarse(g: BufferGeometry, cell = 0.022): BufferGeometry {
-  const known = COARSE.get(g); if (known) return known;
+function coarse(g: BufferGeometry, cell = 0.022, kept = COARSE): BufferGeometry {
+  const known = kept.get(g); if (known) return known;
   const p = g.attributes.position, seen = new Map<string, number>(), to = Array.from({ length: p.count }, (_, i) => { const k = [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v / cell)).join(); if (!seen.has(k)) seen.set(k, i); return seen.get(k)!; });
   const index: number[] = [], from = g.index!.array; for (let i = 0; i < from.length; i += 3) { const a = to[from[i]], b = to[from[i + 1]], c = to[from[i + 2]]; if (a !== b && b !== c && c !== a) index.push(a, b, c); }
   const out = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) out.setAttribute(k, a); out.setIndex(index);
   // The eyelid's movement comes along unused, because a shape without it would need a shader of its own.
-  out.morphAttributes = g.morphAttributes; out.morphTargetsRelative = g.morphTargetsRelative; COARSE.set(g, out); return out;
+  out.morphAttributes = g.morphAttributes; out.morphTargetsRelative = g.morphTargetsRelative; kept.set(g, out); return out;
 }
 /** Colours of a golfer's clothes, for anyone who is not the player. */
 export interface Wear { shirt: number; cap: number; trousers: number; collar: number }

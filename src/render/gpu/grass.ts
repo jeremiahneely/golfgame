@@ -1,4 +1,4 @@
-import { BufferAttribute, DoubleSide, Group, InstancedBufferGeometry, Matrix4, Mesh, Vector2, Vector3, Vector4, type PerspectiveCamera } from 'three';
+import { BufferAttribute, DoubleSide, Group, InstancedBufferGeometry, Matrix4, Mesh, Vector2, Vector3, Vector4, type PerspectiveCamera, type Quaternion } from 'three';
 import { StorageInstancedBufferAttribute, type ComputeNode, type WebGPURenderer } from 'three/webgpu';
 import type { Course } from '../../course/course';
 import { rng } from '../../physics/types';
@@ -26,7 +26,7 @@ fn sow(cell: vec2f, gap: f32, ring: vec4f, eye: vec3f, look: mat4x4f, focus: vec
   let p = (cell + vec2f(h, h2)) * gap; let off = eye.xz - p; let d = length(off);
   if (d > ring.y * (1.0 - 0.16 * h3) || d < ring.x * (1.0 - 0.16 * h3)) { return none; }
   let uv = (p - area.xy) * area.zw; if (any(uv < vec2f(0.002)) || any(uv > vec2f(0.998))) { return none; }
-  let y = textureSampleLevel(height, heightS, uv, 0.0).r; let q = look * vec4f(p.x, y + 0.1, p.y, 1.0); let slack = 0.9 + ring.w * 1.3;
+  let y = textureSampleLevel(height, heightS, uv, 0.0).r; let q = look * vec4f(p.x, y + 0.1, p.y, 1.0); let slack = 1.2 + ring.w * 1.3;
   // A tuft reaches some way (slack) past its foot. The first row's length turns that into widths of the picture, whichever way the eye faces.
   let wide = length(vec3f(look[0].x, look[1].x, look[2].x));
   if (d > 1.5 && (q.w < -slack || abs(q.x) > q.w * 1.03 + slack * wide * 1.2 || q.y < -q.w * 1.03 - slack * 2.0 - 0.6)) { return none; }
@@ -126,6 +126,30 @@ function tuft(blades: number, rows: number, gap: number): InstancedBufferGeometr
   const g = new InstancedBufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aBlade', new BufferAttribute(blade, 4)); g.setAttribute('aKind', new BufferAttribute(kind, 2)); g.setIndex(new BufferAttribute(new Uint16Array(index), 1)); return g;
 }
 
+/** How far the grass is planted past each edge of the picture, and how far the eye may turn before it is planted again, in radians. */
+const SPARE = 0.056, TURN = 0.044;
+/** What the camera would see if it saw `by` further to every side. */
+export function wider(camera: PerspectiveCamera, by: number): Matrix4 {
+  const m = WIDE.copy(camera.projectionMatrix), e = m.elements; for (const i of [0, 5]) { const half = Math.atan(1 / e[i]); e[i] = 1 / Math.tan(Math.min(1.5, half + by)); } return m;
+}
+const WIDE = new Matrix4();
+/** What the grass was last planted for. */
+interface Sight { eye: Vector3; turn: Quaternion; fov: number; aspect: number; hand: number; bodies: readonly Body[]; focus: Vector3 | null; key: string }
+/**
+ * Says when the grass has to be planted again. While walking the camera never rests, and it used to be planted for every picture: some 160,000 squares looked at,
+ * and on an iPhone three counts read back as well.
+ */
+export class Plot {
+  private was: Sight | null = null;
+  /** `stride` is how many metres the eye may go first. */
+  stale(now: Sight, stride: number): boolean {
+    const w = this.was, far = (a: { x: number; z: number }, b: { x: number; z: number }, by: number): boolean => Math.hypot(a.x - b.x, a.z - b.z) > by;
+    if (w && w.key === now.key && w.aspect === now.aspect && Math.abs(w.fov - now.fov) < 0.3 && Math.abs(w.hand - now.hand) < 0.5 && w.eye.distanceTo(now.eye) < stride && w.turn.angleTo(now.turn) < TURN && w.bodies.length === now.bodies.length
+      && !now.bodies.some((b, i) => far(b, w.bodies[i], b.r < 0.6 ? 0.02 : 0.1)) && !(now.focus && (!w.focus || w.focus.distanceTo(now.focus) > 0.15))) return false;
+    this.was = { ...now, eye: now.eye.clone(), turn: now.turn.clone(), bodies: now.bodies.map((b) => ({ ...b })), focus: now.focus?.clone() ?? null }; return true;
+  }
+}
+
 /**
  * Rough, the nap of fairways underfoot, and prairie and fescue to shoulder height. The graphics card itself plants it, straight from the course's
  * maps, whenever the eye moves: it looks at every square of four grids, each coarser than the last, keeps those in view that grass grows on, and draws
@@ -136,7 +160,12 @@ export class GpuGrass {
   readonly eye = uniform(new Vector3()); readonly look = uniform(new Matrix4()); readonly focus = uniform(new Vector3()); readonly time = uniform(0); readonly reach: number;
   /** Where the last of the blades end, and what stands beyond them. */
   readonly last = uniform(1); private readonly far: FarGrass | null = null; private readonly most: number;
-  private readonly spots = Array.from({ length: BODIES }, () => new Vector4(1e6, 1e6, 1, 0)); readonly bodies: Node = uniformArray(this.spots as never, 'vec4'); private seen = '';
+  private readonly spots = Array.from({ length: BODIES }, () => new Vector4(1e6, 1e6, 1, 0)); readonly bodies: Node = uniformArray(this.spots as never, 'vec4'); private readonly plot = new Plot();
+  /** Everything that plants, in one go, and what it counts. */
+  private readonly jobs: ComputeNode[]; private readonly counts: Count[];
+
+  /** Leaves the grass as it was last planted, for `?bench`. */
+  rest = false;
 
   constructor(private readonly renderer: WebGPURenderer, private readonly course: Course, private readonly uniforms: GroundUniforms, readonly nodes: GroundNodes, density: number) {
     const k = Math.sqrt(0.8 / density), far = density > 0.6 ? 55 : density > 0.35 ? 36 : 22; this.reach = far;
@@ -144,6 +173,7 @@ export class GpuGrass {
     if (course.prairie) belts.push({ from: far, to: Math.min(far * 2.9, BLADES_END), gap: 0.8 * k, blades: 16, rows: 2, width: 0.032 * k, tall: 1, last: true }); (uniforms.uGust.value as Vector4).w = course.prairie ? far * 2.9 : far;
     this.rings = belts.map((b) => new Ring(b, this)); for (const r of this.rings) this.group.add(r.mesh);
     this.most = this.last.value = far * 2.9; if (course.prairie) this.group.add((this.far = new FarGrass(this, density)).group);
+    const rows = [...this.rings, ...this.far?.rows ?? []]; this.jobs = rows.flatMap((x) => x.jobs); this.counts = rows.map((x) => x.count);
   }
   /** `pixels` is how many the picture is high. */
   update(camera: PerspectiveCamera, pixels: number, time: number, dt: number, wind: { windX: number; windZ: number }, bodies: readonly Body[], focus: Vector3): void {
@@ -152,12 +182,13 @@ export class GpuGrass {
     gust.x = (gust.x + wind.windX * 0.85 * dt) % 47; gust.y = (gust.y + wind.windZ * 0.85 * dt) % 47; blow.set(wind.windX / (speed || 1), wind.windZ / (speed || 1), Math.min(1, 0.12 + speed / 11), 0); this.time.value = time;
     this.group.visible = eye.y - this.course.height(eye.x, eye.z) < (this.course.prairie ? 70 : 28); if (!this.group.visible) return;
     this.spots.forEach((v, i) => { const b = bodies[i]; if (b) v.set(b.x, b.z, b.r, b.r < 0.6 ? 1 : 0); else v.set(1e6, 1e6, 1, 0); });
-    this.focus.value.copy(focus); this.eye.value.copy(eye); this.look.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const hand = handover(pixels / (2 * Math.tan((camera.fov * Math.PI) / 360)), this.most); this.last.value = lastBlade(hand); if (this.far) this.far.from = hand;
-    // Only a change of view, or of who stands in the grass, plants it afresh.
-    const now = [...this.look.value.elements.map((v: number) => v.toFixed(3)), ...bodies.flatMap((b) => [b.x.toFixed(2), b.z.toFixed(2)]), (this.uniforms.uMarksAt.value as Vector4).x, this.uniforms.uWorn.value, this.uniforms.uPoor.value, hand].join(); if (now === this.seen) return; this.seen = now;
-    for (const r of this.rings) { r.aim(eye); this.renderer.compute(r.jobs as never); r.count.read(this.renderer); }
-    this.far?.plant(this.renderer, eye);
+    // Planted a little past the edges of the picture, the grass serves until the eye has gone a step or turned a little, or somebody in it has moved.
+    const tall = this.course.prairie, now = { eye, turn: camera.quaternion, fov: camera.fov, aspect: camera.aspect, hand, bodies: bodies.filter((b) => tall || b.r < 0.6), focus: tall ? focus : null, key: `${(this.uniforms.uMarksAt.value as Vector4).x},${this.uniforms.uWorn.value},${this.uniforms.uPoor.value}` };
+    if (this.rest || !this.plot.stale(now, tall ? 0.15 : 0.3)) return;
+    this.focus.value.copy(focus); this.eye.value.copy(eye); this.look.value.copy(wider(camera, SPARE)).multiply(camera.matrixWorldInverse);
+    for (const r of this.rings) r.aim(eye); this.far?.aim(eye);
+    this.renderer.compute(this.jobs as never); for (const c of this.counts) c.read();
   }
   dispose(): void { for (const r of this.rings) r.dispose(); this.far?.dispose(); }
 }

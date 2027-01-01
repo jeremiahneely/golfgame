@@ -1,5 +1,5 @@
 import {
-  Color, CustomBlending, DataTexture, DynamicDrawUsage, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, MeshStandardMaterial, NearestFilter, NoBlending, PlaneGeometry, Quaternion, RedFormat, RGBAFormat,
+  Color, CustomBlending, DataTexture, FloatType, Group, InstancedBufferAttribute, InstancedMesh, LinearFilter, Matrix4, MeshStandardMaterial, NearestFilter, NoBlending, PlaneGeometry, Quaternion, RedFormat, RGBAFormat,
   Scene, ShaderMaterial, SphereGeometry, SrcColorFactor, UnsignedByteType, Vector3, WebGLRenderTarget, ZeroFactor, OrthographicCamera, type BufferGeometry, DoubleSide,
 } from 'three';
 import type { Body, GolferAssets } from '../actors/body';
@@ -48,8 +48,8 @@ export class Crowd {
   constructor(assets: GolferAssets, body: Body, private readonly poses: Poses, cast: readonly Look[], private readonly sun: Vector3) {
     this.face();
     const g = lowFigure(assets, body), looks = this.looks = palette(cast), shared = { uPoses: { value: poses.texture }, uLooks: { value: looks } };
-    this.pose = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4).setUsage(DynamicDrawUsage); this.slope = new InstancedBufferAttribute(new Float32Array(MOST * 3), 3).setUsage(DynamicDrawUsage); g.setAttribute('aPose', this.pose); g.setAttribute('aSlope', this.slope);
-    this.people = new InstancedMesh(g, clothes(shared), MOST); this.people.instanceMatrix.setUsage(DynamicDrawUsage); this.people.receiveShadow = true; this.people.frustumCulled = false;
+    this.pose = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4); this.slope = new InstancedBufferAttribute(new Float32Array(MOST * 3), 3); g.setAttribute('aPose', this.pose); g.setAttribute('aSlope', this.slope);
+    this.people = new InstancedMesh(g, clothes(shared), MOST); this.people.receiveShadow = true; this.people.frustumCulled = false;
     const { right, up } = this, light = { uRight: { value: right }, uUp: { value: up }, uSun: { value: sun } };
     this.tiles = new WebGLRenderTarget(TILE * ACROSS, TILE * DOWN, { format: RedFormat, type: UnsignedByteType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
     const from = `vec2 tileAt(float i) { return vec2(mod(i, ${ACROSS}.0), floor(i / ${ACROSS}.0)); }`;
@@ -79,7 +79,7 @@ export class Crowd {
         }`,
     }), 'crowd-ground', { ...light, uTiles: { value: this.tiles.texture }, grid }), MOST); this.ground.frustumCulled = false; this.ground.renderOrder = -1;
     this.cast.instanceMatrix = this.ground.instanceMatrix = this.people.instanceMatrix;
-    const ball = new SphereGeometry(BALL_RADIUS, 10, 8); this.balls = new InstancedMesh(ball, new MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }), BALLS); this.balls.instanceMatrix.setUsage(DynamicDrawUsage); this.balls.frustumCulled = false; this.balls.count = 0;
+    const ball = new SphereGeometry(BALL_RADIUS, 10, 8); this.balls = new InstancedMesh(ball, new MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 }), BALLS); this.balls.frustumCulled = false; this.balls.count = 0;
     this.group.add(this.people, this.ground, this.balls); for (const m of [this.ground, this.balls]) m.layers.set(1); this.show([]);
   }
   get triangles(): number { return (this.people.geometry as BufferGeometry).index!.count / 3; }
@@ -101,7 +101,7 @@ export class Crowd {
     this.face();
     if (!this.count || !this.group.visible) return;
     const was = r.getRenderTarget(), color = r.getClearColor(new Color()), alpha = r.getClearAlpha(), bake = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false;
-    r.setRenderTarget(this.tiles); r.setClearColor(0x000000, 0); r.clear(); r.render(this.dark, this.flat); r.setRenderTarget(was); r.setClearColor(color, alpha); r.shadowMap.needsUpdate = bake;
+    r.setRenderTarget(this.tiles); r.setClearColor(0x000000, 0); r.render(this.dark, this.flat); r.setRenderTarget(was); r.setClearColor(color, alpha); r.shadowMap.needsUpdate = bake;
   }
   dispose(): void { this.tiles.dispose(); this.looks.dispose(); this.poses.texture.dispose(); (this.cast.material as ShaderMaterial).dispose(); }
 }

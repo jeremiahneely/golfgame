@@ -63,7 +63,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const asked = wanted(graphics), { view, canvas, why, news } = await openView(asked, course, assets, resolve(graphics, display.auto)); display.drawn = { backend: view.backend, why };
   let landmarks; try { landmarks = await scenery(id, course); } catch (e) { view.dispose(); display.drawn = null; throw e; }
   const traffic = course.roads && new TrafficView(course); if (traffic) { traffic.show(view.camera.position); view.scene.add(traffic.group); }
-  for (const o of landmarks) { view.scene.add(o); if (typeof o.userData.painted === 'number') view.painted = o.userData.painted; }
+  for (const o of landmarks) { view.place(o); if (typeof o.userData.painted === 'number') view.painted = o.userData.painted; }
   // Building shaders is most of the wait with WebGPU, and next to none of it with WebGL. The bar is shared out to match.
   stage('course built'); progress(share); await paint();
   const golfer: Golfer = new Golfer(assets.golfer, { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), cart = new Cart();
@@ -80,7 +80,8 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const resize = () => view.resize(innerWidth, innerHeight);
   addEventListener('resize', resize, { signal }); resize();
 
-  const steady = () => new Sharpness((k) => { view.scaleResolution(k); resize(); });
+  // Where a phone builds its picture from a smaller scene, the scene keeps at least half the picture's width.
+  const steady = () => { const { share } = resolve(graphics, display.auto); return new Sharpness((k) => { view.scaleResolution(k); resize(); }, share < 1 ? 0.599 / share : 0); };
   let sharpness = steady();
   display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, display.auto)); others.quality = levels(graphics, display.auto).effects; view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter || !running; };
   let shown = 0, last = 0, slow = 0, work = 0, running = false, next = 0, missed = 0;
@@ -116,12 +117,12 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
     }
     if (timed && raw < 0.25 && raw > 0.002) {
       // Held to 30, a smaller picture could not show that it was any faster.
-      if (graphics.sharp === 'auto' && !graphics.saver) sharpness.frame(raw * 1000);
+      if ((graphics.sharp === 'auto' || (view.backend === 'webgpu' && resolve(graphics, display.auto).share < 1)) && !graphics.saver) sharpness.frame(raw * 1000);
       display.fps = display.fps ? display.fps * 0.96 + 0.04 / Math.max(raw, 1e-3) : 1 / Math.max(raw, 1e-3);
       // Left to choose for itself, the game drops a level when a smaller picture was not enough. Phones saving power run at 30 on purpose.
       slow = display.fps < 27 ? slow + raw : 0;
       if (slow > 6 && graphics.preset === 'auto' && display.auto !== 'low') { slow = 0; display.auto = QUALITIES[QUALITIES.indexOf(display.auto) - 1]; display.apply(); }
-      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms, ${BACKENDS[view.backend]}`; }
+      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms, ${BACKENDS[view.backend]}${graphics.saver ? ', held to 30 by Battery saver' : ''}`; }
     }
     next = requestAnimationFrame(loop);
   };
