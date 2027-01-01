@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, Scene, UnsignedByteType, Vector3, Vector4, type PerspectiveCamera, type Texture,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, EqualDepth, LessEqualDepth, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, Scene, UnsignedByteType, Vector3, Vector4, type PerspectiveCamera, type Texture,
 } from 'three';
 import { NodeMaterial, RenderTarget, type WebGPURenderer } from 'three/webgpu';
 import type { Course, PlacedTree } from '../../course/course';
@@ -9,24 +9,48 @@ import type { Assets, TreeModel } from '../assets';
 import { GOLD, brightness, frame, leafMap, leafTint, send, townTrees, turned } from '../trees';
 import { NaturalMaterial } from './material';
 import { CASTS } from './sunlight';
+import { CORNERS, trimmed, type Corner } from './trim';
 import { Discard, Fn, type Node, atan, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, length, max, min, mix, mod, normalize, positionGeometry, pow, positionView, positionViewDirection, positionWorld, saturate, sin, smoothstep, step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from './tsl';
 import { finer, grain } from './steady';
 
 /** The most of a tree each of the three bands draws, as a share of its sprays and branches. */
 const BANDS = [1, 0.45, 0.26], VIEWS = 8, TURN = (Math.PI * 2) / VIEWS;
-interface Stand extends PlacedTree { far: boolean; tint: number; turn: number; size: number; row: number; full: boolean }
+interface Stand extends PlacedTree { far: boolean; tint: number; turn: number; size: number; row: number; full: boolean; /** What its picture needs: root, form and crown. */ card: Float32Array }
 /** One draw of one part of one species: its trees' places, sizes and how much of each to show. */
 class Batch {
   readonly mesh: Mesh; count = 0; readonly root: InstancedBufferAttribute; readonly form: InstancedBufferAttribute;
   constructor(from: BufferGeometry, material: NodeMaterial, room: number, readonly share: number, readonly most: number) {
     const g = new InstancedBufferGeometry(); g.index = from.index; for (const [k, a] of Object.entries(from.attributes)) g.setAttribute(k, a);
     g.setAttribute('iRoot', this.root = new InstancedBufferAttribute(new Float32Array(room * 4), 4)); g.setAttribute('iForm', this.form = new InstancedBufferAttribute(new Float32Array(room * 4), 4));
-    g.setDrawRange(0, Math.ceil((from.index!.count * share) / 6) * 6); g.instanceCount = 0;
+    g.setDrawRange(0, Math.ceil((from.index!.count * share) / SPRAY) * SPRAY); g.instanceCount = 0;
     this.mesh = new Mesh(g, material); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.matrixAutoUpdate = false;
   }
   /** `show` is the share of the tree drawn, plus twice how far it has faded into its picture. */
   put(t: Stand, show: number): void { if (this.count >= this.most) return; const i = this.count++; this.root.setXYZW(i, t.x, t.y, t.z, t.rotation); this.form.setXYZW(i, t.scale * t.spread, t.scale, show, t.tint * 0.98 + Math.round(t.turn * 20)); }
   send(): void { (this.mesh.geometry as InstancedBufferGeometry).instanceCount = this.count; this.mesh.visible = this.count > 0; send(this.root, this.count); send(this.form, this.count); }
+}
+/**
+ * Lays down where the leaves are before any is lit. A crown is many leaves deep, and each has holes, so a phone cannot tell which will show: on an iPhone every layer was lit in full,
+ * some five for each spot of the picture, and that was two thirds of a frame. Only what this leaves in the depth picture is lit after it, by a material that draws
+ * where the distance is the very same and so needs no holes of its own. Both must place a leaf alike to the last digit (`sameEverywhere`).
+ */
+class Outline extends NodeMaterial {
+  constructor(of: NaturalMaterial) {
+    super(); this.side = of.side; this.positionNode = of.positionNode; this.maskNode = of.maskNode; this.opacityNode = of.opacityNode; this.colorNode = vec4(0, 0, 0, 1);
+    this.alphaToCoverage = true; this.colorWrite = false; this.fog = this.lights = false;
+    of.maskNode = of.opacityNode = null; of.alphaToCoverage = false; of.depthWrite = false; of.depthFunc = EqualDepth;
+  }
+  /** The same outline in a glaring red, which stays to be seen wherever the lit leaf misses it. */
+  glaring(): NodeMaterial { const k = new NodeMaterial(); k.side = this.side; k.positionNode = this.positionNode; k.maskNode = this.maskNode; k.opacityNode = this.opacityNode; k.colorNode = vec4(1000, 0, 0, 1); k.alphaToCoverage = true; k.fog = k.lights = false; return k; }
+  /** Gives the lit material its holes back, to be drawn by itself as before. */
+  undo(of: NodeMaterial): void { of.maskNode = this.maskNode; of.opacityNode = this.opacityNode; of.alphaToCoverage = of.depthWrite = true; of.depthFunc = LessEqualDepth; of.needsUpdate = true; }
+}
+/** Gives a mesh of leaves its outline, which shares its places and comes and goes with it. */
+function outlined(mesh: Mesh, outline: Outline): void { const o = new Mesh(mesh.geometry, outline); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = -1; o.layers.mask = mesh.layers.mask; mesh.add(o); }
+/** Has the graphics card work out the place of a leaf the same way in every shader, or the lit one would miss its own outline here and there. */
+export function sameEverywhere(device: GPUDevice): void {
+  const make = device.createShaderModule.bind(device);
+  device.createShaderModule = (d) => make(/@vertex/.test(d.code) && /\biForm\b/.test(d.code) ? { ...d, code: d.code.replace(/(@builtin\(\s*position\s*\)\s*\w+\s*:)/, '@invariant $1') } : d);
 }
 /** The rounded mass of a crown, in metres on its model: its middle, half its height and its radius. */
 interface Crown { middle: Vector3; half: number; radius: number }
@@ -64,6 +88,8 @@ export class GpuTrees {
   private readonly cards: Mesh; private readonly cardRoot: InstancedBufferAttribute; private readonly cardForm: InstancedBufferAttribute;
   private readonly atlas: RenderTarget[] = []; private readonly time = uniform(0); private readonly last = new Vector3(1e9, 0, 0); private readonly facing = new Vector3(); private fov = 0; private high = 0;
   private readonly sun = uniform(new Vector3(0, 1, 0)); private readonly cardCrown: InstancedBufferAttribute;
+  /** The pictures chosen, in rings by how far off they stand: the first tree of each ring, the one behind it, and how much of its picture shows. */
+  private readonly ring = new Int32Array(256); private readonly behind: Int32Array; private readonly shown: Float32Array;
   private readonly yard: { box: Vector4; top: number } | null = null;
 
   constructor(renderer: WebGPURenderer, course: Course, assets: Assets, public range: number, private readonly cell: number) {
@@ -71,20 +97,22 @@ export class GpuTrees {
     const random = rng(77), fall = rng(1010), autumn = course.data.look?.season === 'autumn', models = assets.trees;
     const all = [...course.trees.map((t) => ({ t, far: false })), ...townTrees(course, assets).map((t) => ({ t, far: true }))]; this.rows = [...new Set(all.map((a) => a.t.variant))].sort((a, b) => a - b);
     for (const k of this.rows) if (!models[k]) throw new Error(`${TREE_SPECS[k].id} grows here, but none of the course's tree sets holds it`);
-    this.spots = all.map(({ t, far }) => ({ ...t, far, tint: random(), turn: autumn ? turned(TREE_SPECS[t.variant].id, fall) : 0, size: frame(models[t.variant]!) * t.scale, row: this.rows.indexOf(t.variant), full: false }));
+    this.spots = all.map(({ t, far }) => ({ ...t, far, tint: random(), turn: autumn ? turned(TREE_SPECS[t.variant].id, fall) : 0, size: frame(models[t.variant]!) * t.scale, row: this.rows.indexOf(t.variant), full: false, card: new Float32Array(12) }));
+    for (const t of this.spots) { const c = crownOf(models[t.variant]!); t.card.set([t.x, t.y, t.z, t.rotation, t.size * t.spread, t.size, t.row, t.tint * 0.98 + Math.round(t.turn * 20), c.radius * t.scale * t.spread, c.half * t.scale, c.middle.y * t.scale, 0]); }
+    this.behind = new Int32Array(this.spots.length); this.shown = new Float32Array(this.spots.length);
     this.rows.forEach((k, row) => {
-      const m = models[k]!, total = Math.max(1, course.trees.filter((t) => t.variant === k).length), leafShape = sprays(m.leaves, k), barkShape = limbs(m.bark);
+      const m = models[k]!, total = Math.max(1, course.trees.filter((t) => t.variant === k).length), leafShape = sprays(m.leaves, k, trimmed(leafMap(m, assets))), barkShape = limbs(m.bark);
       const leaf = this.leafMaterial(m, assets, autumn), skin = this.barkMaterial(m, assets), shade = this.shadeMaterial(leafMap(m, assets)), post = this.shadeMaterial(null);
       const batches = (g: BufferGeometry, mat: NodeMaterial) => BANDS.map((b, i) => { const n = Math.min(total, [90, 260, 700][i]); return new Batch(g, mat, n, b, n); });
       const leaves = batches(leafShape, leaf), bark = batches(barkShape, skin);
       const cast = (layer: number, share: number, room: number): [Batch, Batch] => { const n = Math.min(total, room), c: [Batch, Batch] = [new Batch(leafShape, shade, n, share, n), new Batch(barkShape, post, n, share, n)]; for (const b of c) { b.mesh.layers.set(layer); b.mesh.castShadow = true; } return c; };
-      const kind: Kind = { row, model: m, leaves, bark, near: cast(CASTS.near, 0.5, 200), wide: cast(CASTS.wide, 0.13, 900), triangles: (leafShape.index!.count + barkShape.index!.count) / 3 };
-      for (const b of [...leaves, ...bark]) { b.mesh.receiveShadow = true; this.group.add(b.mesh); } for (const b of [...kind.near, ...kind.wide]) this.group.add(b.mesh);
+      const kind: Kind = { row, model: m, leaves, bark, near: cast(CASTS.near, 0.5, 200), wide: cast(CASTS.wide, 0.13, 900), triangles: (leafShape.index!.count / SPRAY) * 2 + barkShape.index!.count / 3 };
+      for (const b of [...leaves, ...bark]) { b.mesh.receiveShadow = true; this.group.add(b.mesh); } const outline = new Outline(leaf); for (const b of leaves) outlined(b.mesh, outline); for (const b of [...kind.near, ...kind.wide]) this.group.add(b.mesh);
       this.kinds[k] = kind;
     });
     const { colour, shape } = this.photograph(renderer, assets), plane = new PlaneGeometry(1, 1), g = new InstancedBufferGeometry(); plane.translate(0, 0.5, 0); g.index = plane.index; for (const [k, a] of Object.entries(plane.attributes)) g.setAttribute(k, a);
     g.setAttribute('iRoot', this.cardRoot = new InstancedBufferAttribute(new Float32Array(this.spots.length * 4), 4)); g.setAttribute('iForm', this.cardForm = new InstancedBufferAttribute(new Float32Array(this.spots.length * 4), 4)); g.setAttribute('iCrown', this.cardCrown = new InstancedBufferAttribute(new Float32Array(this.spots.length * 4), 4)); g.instanceCount = 0;
-    this.cards = new Mesh(g, this.cardMaterial(colour, shape, autumn)); this.cards.frustumCulled = false; this.cards.receiveShadow = true; this.group.add(this.cards);
+    this.cards = new Mesh(g, this.cardMaterial(colour, shape, autumn)); this.cards.frustumCulled = false; this.cards.receiveShadow = true; this.group.add(this.cards); outlined(this.cards, new Outline(this.cards.material as NaturalMaterial));
   }
 
   /** Where a spot on a model stands in the world, and which way it faces there. `alive` is false for sprays this tree has shed. */
@@ -231,27 +259,34 @@ export class GpuTrees {
   /** Chooses how much of each tree to draw. Called every frame, but works only once the eye has moved or turned. */
   update(eye: Vector3, time: number, camera: PerspectiveCamera, height: number): void {
     this.time.value = time; camera.getWorldDirection(AHEAD).setY(0).normalize();
-    if (this.last.distanceToSquared(eye) < 2.2 && this.facing.dot(AHEAD) > 0.992 && camera.fov === this.fov && height === this.high) return;
+    if (this.last.distanceToSquared(eye) < 2.2 && this.facing.dot(AHEAD) > 0.985 && camera.fov === this.fov && height === this.high) return;
     this.last.copy(eye); this.facing.copy(AHEAD); this.fov = camera.fov; this.high = height;
     const pixels = Math.min(height, 1100) / (2 * Math.tan((camera.fov * Math.PI) / 360)), cone = Math.cos(Math.min(3, Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + 0.24));
-    const reach = this.range * 1.9, budget = this.range <= 18 ? 220000 : this.range <= 30 ? 420000 : this.range <= 50 ? 850000 : 1700000, close: { t: Stand; d: number; away: number; share: number }[] = []; let want = 0, cards = 0;
+    const reach = this.range * 1.9, budget = this.range <= 18 ? 220000 : this.range <= 30 ? 420000 : this.range <= 50 ? 850000 : 1700000, close: { i: number; t: Stand; d: number; away: number; share: number }[] = []; let want = 0, cards = 0;
     for (const k of this.kinds) if (k) for (const b of [...k.leaves, ...k.bark]) b.count = 0;
-    const far: { t: Stand; here: number; d: number }[] = [], card = (t: Stand, here: number, d: number) => { far.push({ t, here, d }); }, put = ({ t, here }: { t: Stand; here: number }) => { const i = cards++, c = crownOf(this.kinds[t.variant]!.model); this.cardCrown.setXYZW(i, c.radius * t.scale * t.spread, c.half * t.scale, c.middle.y * t.scale, 0); this.cardRoot.setXYZW(i, t.x, t.y, t.z, t.rotation); this.cardForm.setXYZW(i, t.size * t.spread, t.size, t.row + Math.min(0.99, here), t.tint * 0.98 + Math.round(t.turn * 20)); };
-    for (const t of this.spots) {
+    const { ring, behind, shown, spots } = this; ring.fill(-1);
+    const card = (i: number, here: number, d: number): void => { const r = Math.min(255, (Math.sqrt(d) * 8) | 0); behind[i] = ring[r]; ring[r] = i; shown[i] = Math.min(0.99, here); };
+    for (let i = 0; i < spots.length; i++) {
+      const t = spots[i];
       const dx = t.x - eye.x, dz = t.z - eye.z, d = Math.hypot(dx, dz), wide = t.size * t.spread; if (d > wide + 4 && (dx * AHEAD.x + dz * AHEAD.z + wide) / d < cone) continue;
-      const near = reach * (TREE_SPECS[t.variant].near ?? 1) * Math.min(1.25, Math.max(0.4, t.size / 11)); if (t.far || d > near) { card(t, 1, d); continue; }
+      const near = reach * (TREE_SPECS[t.variant].near ?? 1) * Math.min(1.25, Math.max(0.4, t.size / 11)); if (t.far || d > near) { card(i, 1, d); continue; }
       // Sprays are shed as each gets smaller in the picture.
-      const share = Math.min(1, Math.max(0.2, ((t.scale * pixels) / Math.max(d, 1) / 24) ** 1.5)); want += share * this.kinds[t.variant]!.triangles; close.push({ t, d: d / near, away: d, share });
+      const share = Math.min(1, Math.max(0.2, ((t.scale * pixels) / Math.max(d, 1) / 24) ** 1.5)); want += share * this.kinds[t.variant]!.triangles; close.push({ i, t, d: d / near, away: d, share });
     }
     const spare = Math.min(1, budget / Math.max(want, 1));
-    for (const { t, d, away, share } of close) {
+    // The nearest first, so that what they hide is never worked out.
+    close.sort((a, b) => a.away - b.away);
+    for (const { i, t, d, away, share } of close) {
       const k = this.kinds[t.variant]!, f = Math.max(0.12, share * (share > 0.7 && spare > 0.5 ? Math.sqrt(spare) : spare)), band = f > BANDS[1] / 1.1 ? 0 : f > BANDS[2] / 1.1 ? 1 : 2, gone = Math.max(0, Math.min(1, (d - 0.86) / 0.14));
       // The picture comes up behind the whole tree before the tree goes, so the sky never shows through a crown half way.
-      if (gone > 0) card(t, Math.min(1, gone * 2), away); const show = Math.min(1, f) * 0.999 + 2 * Math.floor(Math.max(0, gone * 2 - 1) * 99); if (k.leaves[band].count >= k.leaves[band].most) { if (!gone) card(t, 1, away); continue; }
+      if (gone > 0) card(i, Math.min(1, gone * 2), away); const show = Math.min(1, f) * 0.999 + 2 * Math.floor(Math.max(0, gone * 2 - 1) * 99); if (k.leaves[band].count >= k.leaves[band].most) { if (!gone) card(i, 1, away); continue; }
       k.leaves[band].put(t, show); k.bark[band].put(t, show);
     }
-    // The nearest first, so that what they hide is never worked out.
-    far.sort((a, b) => a.d - b.d).forEach(put);
+    // The pictures go in the same order, ring by ring.
+    const root = this.cardRoot.array, form = this.cardForm.array, crown = this.cardCrown.array;
+    for (const first of ring) for (let i = first; i >= 0; i = behind[i]) {
+      const c = spots[i].card, o = cards++ * 4; for (let k = 0; k < 4; k++) { root[o + k] = c[k]; form[o + k] = c[k + 4]; crown[o + k] = c[k + 8]; } form[o + 2] += shown[i];
+    }
     for (const k of this.kinds) if (k) for (const b of [...k.leaves, ...k.bark]) b.send();
     (this.cards.geometry as InstancedBufferGeometry).instanceCount = cards; this.cards.visible = cards > 0; send(this.cardRoot, cards); send(this.cardForm, cards); send(this.cardCrown, cards);
   }
@@ -268,21 +303,50 @@ export class GpuTrees {
     }
     for (const k of this.kinds) if (k) for (const b of k[map]) b.send();
   }
+  /**
+   * Stands a few trees alone before the eye, or the pictures of them that stand far off, their outlines in red, to see whether this device puts a leaf in the same place twice. Gives back what ends it, or nothing where no tree
+   * grows. Were the two to differ, the leaves would be gone or flicker.
+   */
+  rehearse(eye: Vector3, ahead: Vector3, far: boolean): (() => void) | null {
+    const k = this.kinds.find((k) => k); if (!k) return null; const b = k.leaves[0], t = this.spots.find((t) => this.kinds[t.variant] === k)!, stands = this.group.children.filter((o) => o.visible), lit = far ? this.cards : b.mesh, mesh = lit.children[0] as Mesh, was = mesh.material as Outline, red = was.glaring();
+    for (const o of stands) o.visible = false; b.count = 0; let cards = 0;
+    for (const [away, side] of [[1.2, 0], [4, -1], [9, 3]]) {
+      const d = away * t.size, x = eye.x + ahead.x * d - ahead.z * side * t.size, y = eye.y - t.size * 0.5, z = eye.z + ahead.z * d + ahead.x * side * t.size; if (!far) { b.put({ ...t, x, y, z }, 0.999); continue; }
+      if (cards >= this.spots.length) break; const c = t.card, i = cards++; this.cardRoot.setXYZW(i, x, y, z, c[3]); this.cardForm.setXYZW(i, c[4], c[5], c[6] + 0.99, c[7]); this.cardCrown.setXYZW(i, c[8], c[9], c[10], 0);
+    }
+    const give = (n: number): void => { (this.cards.geometry as InstancedBufferGeometry).instanceCount = n; this.cards.visible = n > 0; for (const a of [this.cardRoot, this.cardForm, this.cardCrown]) send(a, n); };
+    b.send(); give(cards); mesh.material = red; return () => { mesh.material = was; red.dispose(); b.count = 0; b.send(); give(0); for (const o of stands) o.visible = true; this.last.set(1e9, 0, 0); };
+  }
+  /** Goes back to lighting every layer of leaves, each with its own holes, and says which things need their shaders again. */
+  eachByItself(): Mesh[] {
+    const all = [...this.kinds.flatMap((k) => (k ? k.leaves.map((b) => b.mesh) : [])), this.cards], done = new Set<unknown>();
+    return all.filter((m) => { const o = m.children[0] as Mesh, lit = m.material as NodeMaterial; m.remove(o); if (done.has(lit)) return false; done.add(lit); (o.material as Outline).undo(lit); return true; });
+  }
   dispose(): void { for (const t of this.atlas) t.dispose(); }
 }
 const AHEAD = new Vector3();
 
-/** Shuffles a crown's sprays, so that the first few hundred of them already make the whole crown, and notes for each where it grows from and its turn. */
-function sprays(from: BufferGeometry, seed: number): BufferGeometry {
-  const n = from.getAttribute('position').count / 4, order = Array.from({ length: n }, (_, i) => i), random = rng(900 + seed); for (let i = n - 1; i > 0; i--) { const j = (random() * (i + 1)) | 0; [order[i], order[j]] = [order[j], order[i]]; }
-  const g = new BufferGeometry(), take = (name: string, item: number): Float32Array => { const a = from.getAttribute(name), out = new Float32Array(n * 4 * item); order.forEach((s, i) => { for (let v = 0; v < 4; v++) for (let c = 0; c < item; c++) out[(i * 4 + v) * item + c] = a.getComponent(s * 4 + v, c); }); return out; };
-  const p = take('position', 3), centre = new Float32Array(n * 16), index = new Uint32Array(n * 6);
+/** How many numbers a spray's triangles take in the index. */
+const SPRAY = (CORNERS - 2) * 3;
+/**
+ * Shuffles a crown's sprays, so that the first few hundred of them already make the whole crown, and notes for each where it grows from and its turn. Each comes as a square with
+ * a quarter of the leaf picture on it, and is cut close round its leaves (`cuts`).
+ */
+function sprays(from: BufferGeometry, seed: number, cuts: Corner[][]): BufferGeometry {
+  const was = { p: from.getAttribute('position'), n: from.getAttribute('normal'), uv: from.getAttribute('uv'), ao: from.getAttribute('ao') }, n = was.p.count / 4, order = Array.from({ length: n }, (_, i) => i), random = rng(900 + seed); for (let i = n - 1; i > 0; i--) { const j = (random() * (i + 1)) | 0; [order[i], order[j]] = [order[j], order[i]]; }
+  const K = CORNERS, p = new Float32Array(n * K * 3), N = new Int8Array(n * K * 4), at = new Float32Array(n * K * 2), ao = new Float32Array(n * K), centre = new Float32Array(n * K * 4), index = new Uint32Array(n * SPRAY), c = [0, 0, 0];
   for (let i = 0; i < n; i++) {
-    for (let v = 0; v < 4; v++) { for (let c = 0; c < 3; c++) centre[(i * 4 + v) * 4 + c] = (p[i * 12 + c] + p[i * 12 + 3 + c]) * 0.3 + (p[i * 12 + 6 + c] + p[i * 12 + 9 + c]) * 0.2; centre[(i * 4 + v) * 4 + 3] = i / n; }
-    index.set([0, 1, 2, 0, 2, 3].map((k) => i * 4 + k), i * 6);
+    const q = order[i] * 4, us = [0, 1, 2, 3].map((v) => was.uv.getX(q + v)), vs = [0, 1, 2, 3].map((v) => was.uv.getY(q + v)), u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
+    const cut = cuts[(u0 + u1 > 1 ? 1 : 0) + (v0 + v1 > 1 ? 2 : 0)];
+    for (let k = 0; k < 3; k++) c[k] = (was.p.getComponent(q, k) + was.p.getComponent(q + 1, k)) * 0.3 + (was.p.getComponent(q + 2, k) + was.p.getComponent(q + 3, k)) * 0.2;
+    for (let v = 0; v < K; v++) {
+      // A cut with fewer corners says its last one again. The triangles between are nothing.
+      const [x, y] = cut[Math.min(v, cut.length - 1)], o = i * K + v, w = us.map((u, e) => (u > (u0 + u1) / 2 ? x : 1 - x) * (vs[e] > (v0 + v1) / 2 ? y : 1 - y)), mixed = (a: { getComponent(i: number, k: number): number }, k: number): number => w.reduce((sum, share, e) => sum + share * a.getComponent(q + e, k), 0);
+      for (let k = 0; k < 3; k++) { p[o * 3 + k] = mixed(was.p, k); N[o * 4 + k] = mixed(was.n, k) * 127; centre[o * 4 + k] = c[k]; } centre[o * 4 + 3] = i / n; at[o * 2] = mixed(was.uv, 0); at[o * 2 + 1] = mixed(was.uv, 1); ao[o] = mixed(was.ao, 0);
+      if (v > 1) index.set([i * K, o - 1, o], i * SPRAY + (v - 2) * 3);
+    }
   }
-  const N = take('normal', 3), small = new Int8Array(n * 16); for (let i = 0; i < n * 4; i++) for (let c = 0; c < 3; c++) small[i * 4 + c] = N[i * 3 + c] * 127;
-  g.setAttribute('position', new BufferAttribute(p, 3)); g.setAttribute('normal', new BufferAttribute(small, 4, true)); g.setAttribute('uv', new BufferAttribute(take('uv', 2), 2)); g.setAttribute('ao', new BufferAttribute(take('ao', 1), 1)); g.setAttribute('centre', new BufferAttribute(centre, 4)); g.setIndex(new BufferAttribute(index, 1)); return g;
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(p, 3)); g.setAttribute('normal', new BufferAttribute(N, 4, true)); g.setAttribute('uv', new BufferAttribute(at, 2)); g.setAttribute('ao', new BufferAttribute(ao, 1)); g.setAttribute('centre', new BufferAttribute(centre, 4)); g.setIndex(new BufferAttribute(index, 1)); return g;
 }
 /** Sorts a tree's wood by size, so that drawing only the start of it leaves out the twigs. */
 function limbs(from: BufferGeometry): BufferGeometry {

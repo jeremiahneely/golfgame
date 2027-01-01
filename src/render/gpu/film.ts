@@ -401,6 +401,12 @@ export class Film {
     };
     return !(await lit(0.15) && await lit(0.85));
   }
+  /** The share of the leaves in the scene just drawn that were missed by their light, or nothing where too few are to be seen to tell. */
+  async missed(): Promise<number | null> {
+    const p = await this.renderer.readRenderTargetPixelsAsync(this.scene, 0, 0, this.size.x, this.size.y) as Uint16Array; let red = 0, lit = 0;
+    // Half floats in a row, of which 0x5640 is 100. No leaf is half as bright.
+    for (let i = 0; i < p.length; i += 4) if (p[i] > 0x5640 && p[i] < 0x8000) red++; else if (p[i + 1]) lit++; return red + lit > 200 ? red / (red + lit) : null;
+  }
   dispose(): void { this.nightMap?.dispose(); for (const t of [this.scene, ...this.past, this.flat, this.rawShade, this.shade, this.soft, ...this.beams, ...this.glow, ...this.glowUp]) t.dispose(); }
 }
 const fade = (lo: number, hi: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
