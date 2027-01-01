@@ -15,6 +15,8 @@ from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from sphere_art import ROWS
 OUT = HERE / 'out'; OUT.mkdir(exist_ok=True)
 data = json.loads((HERE / 'skyline.json').read_text())
 LON, LAT = data['origin']
@@ -215,7 +217,7 @@ def scene():
         if name == 'screen':
             img = nodes.new('ShaderNodeTexImage'); img.image = bpy.data.images.load(str(tex)); img.extension = 'EXTEND'
             coord = nodes.new('ShaderNodeUVMap'); scale = nodes.new('ShaderNodeMapping')
-            scale.inputs['Scale'].default_value = (.25, 1 / 3, 1); scale.inputs['Location'].default_value = (0, 2 / 3, 0)
+            scale.inputs['Scale'].default_value = (.25, 1 / ROWS, 1); scale.inputs['Location'].default_value = (0, (ROWS - 1) / ROWS, 0)
             link(coord.outputs['UV'], scale.inputs['Vector']); link(scale.outputs['Vector'], img.inputs['Vector'])
             link(img.outputs['Color'], bsdf.inputs['Base Color']); link(img.outputs['Color'], bsdf.inputs['Emission Color'])
             bsdf.inputs['Emission Strength'].default_value = .7
@@ -226,7 +228,7 @@ def scene():
 def frame(i):
     """Puts picture `i` of sphere_art.FRAMES on the Sphere."""
     n = bpy.data.materials['screen'].node_tree.nodes['Mapping']
-    n.inputs['Location'].default_value = ((i % 4) / 4, (2 - i // 4) / 3, 0)
+    n.inputs['Location'].default_value = ((i % 4) / 4, (ROWS - 1 - i // 4) / ROWS, 0)
 
 def renders(folder):
     folder = Path(folder); folder.mkdir(parents=True, exist_ok=True)
@@ -247,7 +249,7 @@ def renders(folder):
     shot('west.png', (150, -100, 12), (-500, 100, 90))
     shot('north.png', (0, -150, 12), (0, 1300, 120))
     shot('overhead.png', (900, 1300, 900), (-400, -200, 0), 35, (1600, 1000))
-    for i in (1, 5, 7): frame(i); shot(f'sphere-{i}.png', (0, 60, 12), (-205, -520, 62), 85, (700, 500))
+    for i in (1, 8, 11): frame(i); shot(f'sphere-{i}.png', (0, 60, 12), (-205, -520, 62), 85, (700, 500))
     frame(0)
 
 def export(path=OUT / 'skyline.bin'):

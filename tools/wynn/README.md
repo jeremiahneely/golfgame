@@ -16,7 +16,7 @@ Follow `docs/adding-a-course.md` for the build.
 | --- | --- |
 | `routing.json` | the 18 holes: green and tee positions, worked out from card lengths, doglegs and water. Not from an official map |
 | `skyline.py`, `skyline.json` | Blender script and footprints for the surroundings |
-| `sphere_art.py` | twelve pictures for the Sphere |
+| `sphere_art.py` | 24 pictures for the Sphere |
 | `course.py` | Blender script for the 18th's waterfall and the event pavilion |
 | `out/` | what they make. The `.bin` layout is described at `export` in `skyline.py` |
 
@@ -31,6 +31,8 @@ Follow `docs/adding-a-course.md` for the build.
 - The green near the first tee that no hole uses is taken for the practice putting green. No driving range is mapped.
 - The skyline is about 68,000 triangles and 1.4 MB, more than it needs to be: window lines as a small texture would cut
   most of it. Check the camera's far distance: the Strat is 2.4 km out.
-- Sphere ideas: the eye follows the ball, the wince for water, sunglasses for a birdie, the yawn for slow play, the
-  snowman for an eight.
+- Sphere: Jeremiah kept the golf ball, sunglasses, yawn, side eye, gopher, "outlook: slice", "fore!" and handicap loading
+  pictures, and turned down the eyeball, the wince, the snowman and the "do not hit" sign. The golf ball is the idle one.
+  Reactions: shock or the duck for water, hearts for close to the pin, sunglasses or jackpot for a birdie, ace for a hole
+  in one, the yawn for slow play.
 - Not yet made: the clubhouse, whose outside I found no photograph of.
