@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, SRGBColorSpace, TextureLoader, Vector3, type Camera } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, IcosahedronGeometry, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, SRGBColorSpace, TextureLoader, Vector3, type Camera } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
@@ -185,7 +185,7 @@ class Heather {
       const mesh = new InstancedMesh(dome, material, list.length); list.forEach((k, j) => { mesh.setMatrixAt(j, this.spots[k].matrix); mesh.setColorAt(j, this.spots[k].tint); });
       mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.group.add(mesh);
     }
-    this.near = new InstancedMesh(clump(random, 18), material, NEAR); this.near.instanceMatrix.setUsage(DynamicDrawUsage); this.near.setColorAt(0, new Color()); for (let k = 0; k < NEAR; k++) this.near.setMatrixAt(k, NOTHING); this.near.receiveShadow = true; this.near.frustumCulled = false;
+    this.near = new InstancedMesh(clump(random, 18), material, NEAR); this.near.setColorAt(0, new Color()); for (let k = 0; k < NEAR; k++) this.near.setMatrixAt(k, NOTHING); this.near.receiveShadow = true; this.near.frustumCulled = false;
     this.near.onBeforeRender = (_r, _s, camera) => this.follow(camera); this.group.add(this.near);
   }
 

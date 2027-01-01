@@ -59,7 +59,7 @@ export class Film {
   constructor(private readonly renderer: WebGPURenderer, samples: number, steps: number, air: Air) {
     const mood = live(air.mood, 'vec3'), look = live(air.look, 'vec4');
     const target = (o: object = {}) => new RenderTarget(1, 1, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, ...o });
-    this.scene = target({ depthBuffer: true, samples, depthTexture: new DepthTexture(1, 1, FloatType) }); const depth = this.scene.depthTexture!; depth.minFilter = depth.magFilter = NearestFilter;
+    this.scene = target({ depthBuffer: true, samples, storeMultisampledColorBuffer: false, depthTexture: new DepthTexture(1, 1, FloatType) }); const depth = this.scene.depthTexture!; depth.minFilter = depth.magFilter = NearestFilter;
     this.flat = target({ type: FloatType, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter }); this.rawShade = target(); this.shade = target({ minFilter: NearestFilter, magFilter: NearestFilter }); this.graded = target(); this.soft = target(); this.beams = [target(), target()];
     for (let i = 0; i < LEVELS; i++) { this.glow.push(target()); this.glowUp.push(target()); }
     this.past = [target(), target()]; this.older = texture(this.past[1].texture); this.picture = texture(this.scene.texture);

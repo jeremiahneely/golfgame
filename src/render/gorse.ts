@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Vector3, type Texture } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Vector3, type Texture } from 'three';
 import { BRUSH, overhangs, pathsNear } from '../course/clearance';
 import type { Course } from '../course/course';
 import { noise } from '../course/coast';
@@ -73,7 +73,7 @@ export class Gorse {
     const kind = (sheet: Sheet, bloom: number, far: number): BufferGeometry[] => [mound(random, 8, 4, full ? 64 : links ? 20 : 34, full ? 0.36 : links ? 0.46 : 0.4, bloom, sheet), mound(random, 8, 3, full ? 30 : 18, full ? 0.36 : 0.42, links ? bloom : bloom * 0.6, sheet),
       ...(engine.gpu ? [crown(random, 4, 1, sheet), crown(random, 3, 1, sheet)] : [mound(random, 6, 2, 4, 0.46, far, sheet)])];
     (prairie ? [...kind(PLUM, 0, 0), ...kind(SUMAC, 0.2, 0.2)] : links ? [...kind(GREEN, 0.14, 0.14), ...kind(GOLD, 0.7, 0.7)] : kind(DUNES, 0.03, 0)).forEach((g, i) => {
-      const k = i % this.shapes, m = new InstancedMesh(g, material, k === CLOSE ? Math.min(6000, n * 14) : n); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, SHADES[0]); m.count = 0;
+      const k = i % this.shapes, m = new InstancedMesh(g, material, k === CLOSE ? Math.min(6000, n * 14) : n); m.setColorAt(0, SHADES[0]); m.count = 0;
       m.castShadow = k < FAR; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.meshes.push(m); this.group.add(m);
     });
   }

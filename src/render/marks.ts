@@ -1,5 +1,5 @@
 import {
-  CustomBlending, DynamicDrawUsage, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, LinearFilter, Mesh, OneFactor, RGBAFormat,
+  CustomBlending, HalfFloatType, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, LinearFilter, Mesh, OneFactor, RGBAFormat,
   OrthographicCamera, Scene, ShaderMaterial, Vector4, WebGLRenderTarget, type IUniform,
 } from 'three';
 import { SHAPE, type Mark, type Wear } from '../course/wear';
@@ -40,7 +40,7 @@ export class Marks {
     this.target = new WebGLRenderTarget(pixels * 2, pixels, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
     this.uniforms = { uMarks: { value: this.target.texture }, uMarksAt: { value: new Vector4(1e6, 1e6, 1e6, 1e6) } };
     const g = this.geometry; g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    const attribute = (name: string) => { const a = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4); a.setUsage(DynamicDrawUsage); g.setAttribute(name, a); return a; };
+    const attribute = (name: string) => { const a = new InstancedBufferAttribute(new Float32Array(MOST * 4), 4); g.setAttribute(name, a); return a; };
     this.place = attribute('aPlace'); this.size = attribute('aSize'); this.tone = attribute('aTone');
     const mesh = new Mesh(g, new ShaderMaterial({
       uniforms: { uWindow: this.window }, depthTest: false, depthWrite: false, transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor,

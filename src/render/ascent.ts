@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, DynamicDrawUsage, Euler, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Sphere, SrcColorFactor, Vector3, ZeroFactor,
+  BufferAttribute, BufferGeometry, Color, CustomBlending, DoubleSide, Euler, Frustum, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, Sphere, SrcColorFactor, Vector3, ZeroFactor,
   type PerspectiveCamera,
 } from 'three';
 import { Ascent, OUTLINE, PERIOD, blank, type Burst, type Pose } from '../course/ascent';
@@ -28,16 +28,16 @@ export class AscentView {
     this.morning = new Ascent(course); const random = rng(2026), n = this.morning.launches.length; this.liveries = this.morning.launches.map(() => livery(random));
     const cloth = fabric(sun, this.time, true);
     this.kinds = [envelope(48, 22, true), envelope(24, 13, true, true), envelope(14, 9, false)].map((g) => {
-      const m = new InstancedMesh(g, cloth, n); m.instanceMatrix.setUsage(DynamicDrawUsage); m.count = 0; m.frustumCulled = false;
-      for (const [name, size] of LOOKS) g.setAttribute(name, new InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(DynamicDrawUsage)); this.group.add(m); return m;
+      const m = new InstancedMesh(g, cloth, n); m.count = 0; m.frustumCulled = false;
+      for (const [name, size] of LOOKS) g.setAttribute(name, new InstancedBufferAttribute(new Float32Array(n * size), size)); this.group.add(m); return m;
     });
     // A shadow is a sheet laid over the ground in the outline of the balloon, soft at the sides.
     const rows = ROWS.length, cols = ACROSS.length, g = new BufferGeometry(), index: number[] = []; for (let k = 0; k < SHADES; k++) for (let i = 0; i < rows - 1; i++) for (let j = 0; j < cols - 1; j++) { const a = (k * rows + i) * cols + j; index.push(a, a + 1, a + cols, a + 1, a + cols + 1, a + cols); }
-    this.spots = new BufferAttribute(new Float32Array(SHADES * rows * cols * 3), 3).setUsage(DynamicDrawUsage); this.dark = new BufferAttribute(new Float32Array(SHADES * rows * cols * 3), 3).setUsage(DynamicDrawUsage);
+    this.spots = new BufferAttribute(new Float32Array(SHADES * rows * cols * 3), 3); this.dark = new BufferAttribute(new Float32Array(SHADES * rows * cols * 3), 3);
     g.setAttribute('position', this.spots); g.setAttribute('color', this.dark); g.setIndex(index); g.setDrawRange(0, 0);
     this.shade = new Mesh(g, new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide, fog: false, toneMapped: false, blending: CustomBlending, blendSrc: ZeroFactor, blendDst: SrcColorFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
     this.shade.frustumCulled = false; this.shade.renderOrder = 1; this.shade.layers.set(1); this.group.add(this.shade);
-    this.scraps = new InstancedMesh(new PlaneGeometry(1, 0.7), new MeshStandardMaterial({ roughness: 0.7, side: DoubleSide }), SCRAPS); this.scraps.count = 0; this.scraps.frustumCulled = false; this.scraps.instanceMatrix.setUsage(DynamicDrawUsage); this.scraps.setColorAt(0, new Color(1, 1, 1)); this.scraps.instanceColor!.setUsage(DynamicDrawUsage); this.group.add(this.scraps);
+    this.scraps = new InstancedMesh(new PlaneGeometry(1, 0.7), new MeshStandardMaterial({ roughness: 0.7, side: DoubleSide }), SCRAPS); this.scraps.count = 0; this.scraps.frustumCulled = false; this.scraps.setColorAt(0, new Color(1, 1, 1)); this.group.add(this.scraps);
   }
 
   update(cam: PerspectiveCamera, time: number): void {

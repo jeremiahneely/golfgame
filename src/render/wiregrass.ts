@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, type Material, Matrix4, Quaternion, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Color, Group, InstancedMesh, type Material, Matrix4, Quaternion, Vector3 } from 'three';
 import type { Course } from '../course/course';
 import { noise } from '../course/coast';
 import { smoothstep } from '../course/shapes';
@@ -26,7 +26,7 @@ export class Wiregrass {
   constructor(private readonly course: Course, material: Material, trees: number) {
     const random = rng(1907);
     this.meshes = [clump(random, 96, 0.0038), clump(random, 26, 0.0105), clump(random, 9, 0.028), cone()].map((g, i) => {
-      const m = new InstancedMesh(g, material, MOST[i]); m.instanceMatrix.setUsage(DynamicDrawUsage); m.setColorAt(0, new Color()); m.instanceColor!.setUsage(DynamicDrawUsage);
+      const m = new InstancedMesh(g, material, MOST[i]); m.setColorAt(0, new Color());
       m.count = 0; m.castShadow = i === 0; m.receiveShadow = true; m.frustumCulled = false; m.layers.set(1); this.group.add(m); return m;
     });
     this.range = trees;
