@@ -16,6 +16,7 @@ import { CLUBS } from './physics/shot';
 import { loadCourse, loadShared, type Shared } from './render/assets';
 import { QUALITIES, levels, resolve, saveGraphics } from './render/graphics';
 import { Unfit, asksSoFar, giveUp, givenUp, hindrance, openView, wanted } from './render/backend';
+import { away, back } from './render/away';
 import { Sharpness } from './render/sharpness';
 import { spacing } from './render/pace';
 
@@ -45,7 +46,10 @@ export function pause(): void { open?.pause(); }
 export async function play(id: string, start: Start, shell: Omit<Shell, 'signal'>, sound: Sound, progress: (f: number) => void): Promise<void> {
   if (open?.id !== id || open.asked !== wanted(shell.display.graphics) || open.asks !== asksSoFar()) { open?.close(); open = null; await paint();
     // A device that cannot carry the WebGPU picture says so before play starts, and the course opens once more with WebGL.
-    try { open = await load(id, shell, sound, progress); } catch (e) { if (!(e instanceof Unfit)) throw e; giveUp(e.message); await paint(); open = await load(id, shell, sound, progress); }
+    // Where the phone only stopped the graphics because the player had left the game, it tries the same again once they are back.
+    for (let excused = false, last = false; !open;) {
+      try { open = await load(id, shell, sound, progress); } catch (e) { if (!(e instanceof Unfit) || last) throw e; if (!excused && away()) { excused = true; await back(); } else { last = true; giveUp(e.message); } await paint(); }
+    }
   }
   open.begin(start);
 }

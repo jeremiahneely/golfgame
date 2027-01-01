@@ -1,3 +1,4 @@
+import { away } from '../away';
 import type { Answer, Job, Plan, Stage } from './helper';
 
 /** Three clears its lists out after use, so they are copied, two levels down. */
@@ -102,15 +103,11 @@ export function crewSize(): number {
 /** Why fewer helpers start than could, for `?bench`. */
 export function crewCut(): string { const { at, n } = failures(); return n && crewAsked() === null ? `${crewSize()} shader helpers instead of ${SIZES[0]}: the graphics stopped ${n === 1 ? 'once' : `${n} times`} while they worked, last on ${new Date(at).toLocaleString()}` : ''; }
 
-/** When the page last went out of sight or came back. */
-let turned = -Infinity; if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { turned = performance.now(); });
 /**
  * The graphics process died while the helpers were at work. They may have been too much for it, so the next visits start fewer, and after a second time none.
  * A phone also ends it to save memory once the game is out of sight, which is no fault of theirs.
  */
 export function crewFailed(): void {
-  if (document.hidden || performance.now() - turned < AWAY) return;
+  if (away()) return;
   try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), n: failures().n + 1 })); } catch { /* no storage, no memory of it */ }
 }
-/** How long after the page has come back a loss still counts as the phone's own doing, in milliseconds. */
-const AWAY = 5000;

@@ -33,6 +33,7 @@ import type { Painter, View } from '../view';
 import './cliffs';
 import './ports-all';
 import { GpuGrass } from './grass';
+import { awaySince } from '../away';
 import { Crew, crewAsked, crewCut, crewFailed, crewSize } from './crew';
 import { Film } from './film';
 import { Bundle } from './bundle';
@@ -423,7 +424,8 @@ class Health {
   }
   /** Waits for a step of opening the course, unless the device goes away or never answers. */
   async within<T>(step: Promise<T>, doing: string, patience = PATIENCE): Promise<T> {
-    let timer = 0; const late = new Promise<never>((_, no) => { timer = window.setTimeout(() => no(new Unfit(`WebGPU got stuck while ${doing}.${this.errors[0] ? ` First error: ${this.errors[0]}` : ''}`)), patience); });
+    // A phone holds everything up while the game is out of sight, so then the wait starts over.
+    let timer = 0, from = performance.now(); const late = new Promise<never>((_, no) => { const wait = (): void => { timer = window.setTimeout(() => { if (awaySince(from)) { from = performance.now(); wait(); return; } no(new Unfit(`WebGPU got stuck while ${doing}.${this.errors[0] ? ` First error: ${this.errors[0]}` : ''}`)); }, patience); }; wait(); });
     try { return await Promise.race([step, late, this.stop]); } catch (e) { throw e instanceof Unfit ? new Unfit(`${e.message}${e.message.includes(doing) ? '' : ` It was ${doing}.`}`) : new Unfit(`WebGPU failed while ${doing}: ${e instanceof Error ? e.message : String(e)}`); } finally { clearTimeout(timer); }
   }
   check(doing: string): void { if (this.errors.length) throw new Unfit(`WebGPU reported ${this.errors.length} error${this.errors.length > 1 ? 's' : ''} while ${doing}. First error: ${this.errors[0]}`); }
