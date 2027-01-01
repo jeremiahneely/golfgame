@@ -116,12 +116,12 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
     }
     if (timed && raw < 0.25 && raw > 0.002) {
       // Held to 30, a smaller picture could not show that it was any faster.
-      if (graphics.sharp === 'auto' && !graphics.saver) sharpness.frame(raw * 1000);
+      if ((graphics.sharp === 'auto' || (view.backend === 'webgpu' && resolve(graphics, display.auto).share < 1)) && !graphics.saver) sharpness.frame(raw * 1000);
       display.fps = display.fps ? display.fps * 0.96 + 0.04 / Math.max(raw, 1e-3) : 1 / Math.max(raw, 1e-3);
       // Left to choose for itself, the game drops a level when a smaller picture was not enough. Phones saving power run at 30 on purpose.
       slow = display.fps < 27 ? slow + raw : 0;
       if (slow > 6 && graphics.preset === 'auto' && display.auto !== 'low') { slow = 0; display.auto = QUALITIES[QUALITIES.indexOf(display.auto) - 1]; display.apply(); }
-      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms, ${BACKENDS[view.backend]}`; }
+      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms, ${BACKENDS[view.backend]}${graphics.saver ? ', held to 30 by Battery saver' : ''}`; }
     }
     next = requestAnimationFrame(loop);
   };

@@ -10,7 +10,7 @@ import { GOLD, brightness, frame, leafMap, leafTint, send, townTrees, turned } f
 import { NaturalMaterial } from './material';
 import { CASTS } from './sunlight';
 import { Discard, Fn, type Node, atan, attribute, cameraPosition, clamp, cos, cross, dFdx, dFdy, dot, exp, float, floor, fract, fwidth, length, max, min, mix, mod, normalize, positionGeometry, pow, positionView, positionViewDirection, positionWorld, saturate, sin, smoothstep, step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4 } from './tsl';
-import { grain } from './steady';
+import { finer, grain } from './steady';
 
 /** The most of a tree each of the three bands draws, as a share of its sprays and branches. */
 const BANDS = [1, 0.45, 0.26], VIEWS = 8, TURN = (Math.PI * 2) / VIEWS;
@@ -207,10 +207,10 @@ export class GpuTrees {
     const turn = varying(atan(to.x, to.z).sub(root.w).div(TURN).add(VIEWS * 4), 'vView').toVar(), grit = grain().toVar(), view = floor(turn).toVar(), blend = smoothstep(0.2, 0.8, turn.sub(view)).toVar();
     const spot = varying(vec2(q.x.mul(0.996).add(0.5), float(1).sub(clamp(q.y, 0.003, 0.997))), 'vSpot'), row = varying(floor(form.z), 'vRow'), at = (v: Node): Node => vec2(mod(v, VIEWS).add(spot.x).div(VIEWS), row.add(spot.y).div(rows));
     // The step from one picture to the next must not look like a tiny tree to the sampler, so its slope is taken before the step.
-    const scale = vec2(1 / VIEWS, 1 / rows), gx = dFdx(spot).mul(scale).mul(0.72), gy = dFdy(spot).mul(scale).mul(0.72), look = (t: Texture): Node => mix(texture(t, at(view)).grad(gx, gy), texture(t, at(view.add(1))).grad(gx, gy), blend);
+    const scale = vec2(1 / VIEWS, 1 / rows), gx = dFdx(spot).mul(scale).mul(finer).mul(0.72), gy = dFdy(spot).mul(scale).mul(finer).mul(0.72), look = (t: Texture): Node => mix(texture(t, at(view)).grad(gx, gy), texture(t, at(view.add(1))).grad(gx, gy), blend);
     const pic = look(colour).toVar(), way = look(shape).toVar(), shrunk = length(fwidth(spot).mul(this.cell));
     const rim = min(spot.x, spot.x.oneMinus()).div(max(fwidth(spot.x), 0.001)).min(spot.y.div(max(fwidth(spot.y), 0.001))), cut = pic.a.sub(0.45).div(max(fwidth(pic.a), 0.02)).add(0.5);
-    const cover = saturate(mix(cut, pic.a.mul(1.3), smoothstep(0.8, 1.8, shrunk))).mul(smoothstep(0.6, 1.6, rim)), here = varying(form.z.fract(), 'vHere'), kept = saturate(cover.mul(here).add(grit.sub(0.5).mul(here.oneMinus()).mul(0.3))).toVar(); k.opacityNode = kept; k.maskNode = kept.greaterThan(0.06);
+    const cover = saturate(mix(cut, pic.a.mul(1.3), smoothstep(0.8, 1.8, shrunk))).mul(smoothstep(0.6, 1.6, rim)), here = smoothstep(0.3, 1, varying(form.z.fract(), 'vHere')).toVar(), kept = saturate(cover.mul(here).add(grit.sub(0.5).mul(here.oneMinus()).mul(0.3))).toVar(); k.opacityNode = kept; k.maskNode = kept.greaterThan(0.06);
     // Edges are blended with empty black, so the share of leaf is divided back out.
     const leaf = pic.rgb.div(max(pic.a, 0.05)).toVar(), tint = varying(form.w.fract(), 'vCardTint'), hue = sin(tint.mul(42.73)); let c: Node = leaf.mul(leaf).mul(vec3(hue.mul(0.045).add(1.04), 1, hue.mul(-0.055).add(0.92))).mul(float(0.8).add(tint.mul(0.4)));
     if (autumn) c = c.mul(mix(vec3(1), uniform(GOLD), varying(floor(form.w).div(20), 'vCardTurn').mul(smoothstep(0.92, 1.12, leaf.g.div(max(leaf.r, 0.01))))));

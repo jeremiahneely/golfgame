@@ -258,7 +258,9 @@ export class GpuWorldView implements View {
   set grid(v: number) { this.uniforms.uGrid.value = v; }
 
   resize(width: number, height: number): void {
-    this.renderer.setSize(width, height, false); const k = drawRatio(this.settings, devicePixelRatio, width, height) * this.scale; this.post.resize(width * k, height * k);
+    this.renderer.setSize(width, height, false); const { picture, share, pixels } = this.settings, part = share < 1, k = drawRatio({ pixelRatio: picture, pixels }, devicePixelRatio, width, height) * (part ? 1 : this.scale);
+    // Where the scene is smaller than the picture, a phone that runs slow draws a smaller scene still, and the picture keeps its size.
+    this.post.resize(width * k, height * k, part ? share * this.scale : 1);
     this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
   }
   scaleResolution(k: number): void { this.scale = k; }
@@ -271,7 +273,7 @@ export class GpuWorldView implements View {
     // Grass, water and trees set their own visibility every frame, so they leave the scene instead.
     const take = (name: string, things: Object3D[]): Trial => ({ name, off: () => { this.scene.remove(...things); }, on: () => { this.scene.add(...things); } });
     const known = new Set<Object3D>([this.trees.group, this.grass.group, this.terrain.group, ...this.actors, ...this.water.meshes, ...(this.sea ? [this.sea.mesh] : [])]);
-    const { x, y } = this.post.size, size = (name: string, k: number): Trial => ({ name, off: () => { this.post.resize(x * k, y * k); }, on: () => { this.post.resize(x, y); } }), nothing = this.scene.children.filter((o) => (o as Mesh).isMesh || (o as Group).isGroup);
+    const { x, y } = this.post.whole, { share } = this.post, size = (name: string, k: number): Trial => ({ name, off: () => { this.post.resize(x * k, y * k, share); }, on: () => { this.post.resize(x, y, share); } }), nothing = this.scene.children.filter((o) => (o as Mesh).isMesh || (o as Group).isGroup);
     return [
       take('trees', [this.trees.group]), take('grass', [this.grass.group]), take('the ground', [this.terrain.group]), take('golfer and cart', this.actors), take('water', [...this.water.meshes, ...(this.sea ? [this.sea.mesh] : [])]),
       { name: 'reflections', off: () => { this.water.off = true; }, on: () => { this.water.off = false; } }, hide('everything else', nothing.filter((o) => !known.has(o))),
@@ -288,7 +290,7 @@ export class GpuWorldView implements View {
     if (ball.y - this.course.height(ball.x, ball.z) < 0.3) bodies.push({ x: ball.x, z: ball.z, r: 0.5 });
     if (golfer?.visible) bodies.push({ x: golfer.position.x, z: golfer.position.z, r: 0.95 }); if (cart?.visible) bodies.push({ x: cart.position.x, z: cart.position.z, r: 2.1 });
     if (golfer?.visible && golfer.position.distanceTo(eye) < 14) FOCUS.copy(golfer.position).setY(golfer.position.y + 0.9); else FOCUS.copy(ball.distanceTo(eye) < 45 ? ball : eye);
-    this.grass.update(this.camera, this.post.size.y / this.scale, this.time, dt, wind, bodies, FOCUS);
+    this.grass.update(this.camera, this.post.whole.y / (this.settings.share < 1 ? 1 : this.scale), this.time, dt, wind, bodies, FOCUS);
   }
 
   render(dt: number, wind: { windX: number; windZ: number }): void {
@@ -301,10 +303,10 @@ export class GpuWorldView implements View {
     this.terrain.update(cam, cam.position.distanceToSquared(this.last) > 400); this.last.copy(cam.position);
     const ahead = cam.getWorldDirection(AHEAD), flat = Math.hypot(ahead.x, ahead.z) || 1; this.marks.follow(r, cam.position.x, cam.position.z, ahead.x / flat, ahead.z / flat);
     this.lamps.update(cam); this.mini?.update(cam.position); this.debris.update(dt, cam); this.scrub.update(cam.position, FOCUS); this.balloons?.update(cam.position, this.time); this.ascent?.update(cam, this.time);
-    this.part(cam.position, dt, wind); this.trees.update(cam.position, this.time, cam, this.post.size.y);
+    this.part(cam.position, dt, wind); this.trees.update(cam.position, this.time, cam, this.post.whole.y);
     this.sunlight.drift.value.set(this.time * 3.1, this.time * 1.4);
     this.sunlight.update(cam.position, ahead, this.course.height(cam.position.x, cam.position.z), this.parked, (map, at, half) => this.trees.cast(map, at, half, this.sun));
-    this.falling.update(dt, cam, this.post.size.y); this.sea?.update(cam.position); this.water.update(r, this.scene, cam, this.time, wind, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
+    this.falling.update(dt, cam, this.post.whole.y); this.sea?.update(cam.position); this.water.update(r, this.scene, cam, this.time, wind, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
     this.before?.(r as unknown as Painter);
     this.post.render(this.scene, cam, this.sun, this.time); if (this.open) this.send(); this.backlog.sent(this.finished());
   }

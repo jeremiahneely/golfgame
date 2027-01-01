@@ -4,6 +4,7 @@ import type { Assets } from '../assets';
 import type { GroundUniforms } from '../ground';
 import { GROUND } from './sunlight';
 import { NaturalMaterial, live } from './material';
+import { finer } from './steady';
 import { type Node, cameraPosition, dFdx, dFdy, float, normalLocal, normalize, positionWorld, sampler, smoothstep, texture, transformNormalToView, uniform, varying, vec3, vec4, wgslFn } from './tsl';
 import { TURF } from './turf';
 
@@ -220,7 +221,7 @@ export function terrainMaterial(assets: Assets, course: Course, u: GroundUniform
   const m = new NaturalMaterial(), fine = detail(assets, size), pic = texture(fine), grid = u.uGrid ?? (u.uGrid = { value: 0 });
   const at = varying(positionWorld, 'vGround'), up = normalize(varying(normalLocal, 'vUpward')), extra = uniform(new Vector4()).onRenderUpdate(() => EXTRA.set(u.uPlain.value as number, grid.value as number, u.uSeaTime.value as number, (u.uWorn.value as number) + 2 * (u.uPoor.value as number)));
   const s = surface(g.flags.value, g.sea.value, g.mownTint.value, g.roughTint.value, lean)({
-    w: at, up, eye: cameraPosition, dx: dFdx(at.xz), dy: dFdy(at.xz), ...g.maps, fine: pic, fineS: sampler(pic), area: g.area, marksWindow: g.window,
+    w: at, up, eye: cameraPosition, dx: dFdx(at.xz).mul(finer), dy: dFdy(at.xz).mul(finer), ...g.maps, fine: pic, fineS: sampler(pic), area: g.area, marksWindow: g.window,
     sandColor: uniform(new Color(course.data.look?.sand ?? '#c4ae8a')), gust: g.gust, extra, coast: uniform(u.uCoastAxis.value as Vector2),
   }).toVar('surface');
   const e = (i: number): Node => s.element(i);
