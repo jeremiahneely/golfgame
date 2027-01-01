@@ -1,6 +1,6 @@
 import {
   BufferAttribute, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, IcosahedronGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Vector3,
+  MeshStandardMaterial, PlaneGeometry, SRGBColorSpace, Sphere, Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Course } from '../course/course';
@@ -55,8 +55,9 @@ export class PracticeGround {
     const m = new MeshStandardMaterial({ color: 0xf2f1ea, roughness: 0.4 });
     m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position * clamp(distance(instanceMatrix[3].xyz, cameraPosition) / 24.0, 1.0, 3.2);'); };
     port(m, 'litter');
-    this.balls = new InstancedMesh(new IcosahedronGeometry(BALL_RADIUS, 1), m, spots.length + OWN); this.balls.frustumCulled = false; this.fixed = spots.length; this.lies = spots.slice(this.baskets);
+    this.balls = new InstancedMesh(new IcosahedronGeometry(BALL_RADIUS, 1), m, spots.length + OWN); this.fixed = spots.length; this.lies = spots.slice(this.baskets);
     spots.forEach((p, i) => this.balls.setMatrixAt(i, new Matrix4().setPosition(...p))); this.balls.count = spots.length; this.group.add(this.balls);
+    this.round = this.balls.boundingSphere = new Sphere(); if (spots.length) this.round.setFromPoints(spots.map((p) => new Vector3(...p))); this.round.radius += 1;
 
     // A practice green has several holes cut at once, marked by short pins. The one in play gets the real flag.
     const greens = new Map(course.areas.filter((a) => a.kind !== 'range').flatMap((a) => a.holes).map((h) => [h.outline, h])), at = [...greens.values()].flatMap((h) => h.pins);
@@ -75,10 +76,14 @@ export class PracticeGround {
     this.pins.at.forEach((p, i) => { const m = Math.hypot(p.x - pin.x, p.z - pin.z) < 0.4 ? HIDDEN : new Matrix4().makeRotationY(0.9).setPosition(p.x, this.course.height(p.x, p.z), p.z); for (const mesh of this.pins.meshes) mesh.setMatrixAt(i, m); });
     for (const mesh of this.pins.meshes) mesh.instanceMatrix.needsUpdate = true;
   }
+  /** Where all the balls lie. */
+  private readonly round: Sphere;
+  /** From here on even the balls drawn a little large are a small part of a pixel. */
+  look(eye: Vector3): void { this.balls.visible = this.round.center.distanceTo(eye) - this.round.radius < 600; }
   /** Leaves a struck ball where it finished. The oldest is picked up once there are many. */
   leave(p: { x: number; y: number; z: number }): void {
     this.balls.setMatrixAt(this.fixed + (this.spent++ % OWN), new Matrix4().setPosition(p.x, p.y, p.z));
-    this.balls.count = this.fixed + Math.min(OWN, this.spent); this.balls.instanceMatrix.needsUpdate = true;
+    this.round.expandByPoint(this.lying.set(p.x, p.y, p.z)); this.balls.count = this.fixed + Math.min(OWN, this.spent); this.balls.instanceMatrix.needsUpdate = true;
   }
   private readonly gathered = new Matrix4(); private readonly lying = new Vector3();
   /** Picks up every ball within `wide` of the middle of a line across the range at `x, z`, facing `fx, fz`. Someone else soon hits it out again somewhere further on. */

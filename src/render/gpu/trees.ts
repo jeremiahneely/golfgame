@@ -234,22 +234,24 @@ export class GpuTrees {
     if (this.last.distanceToSquared(eye) < 2.2 && this.facing.dot(AHEAD) > 0.992 && camera.fov === this.fov && height === this.high) return;
     this.last.copy(eye); this.facing.copy(AHEAD); this.fov = camera.fov; this.high = height;
     const pixels = Math.min(height, 1100) / (2 * Math.tan((camera.fov * Math.PI) / 360)), cone = Math.cos(Math.min(3, Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + 0.24));
-    const reach = this.range * 1.9, budget = this.range <= 18 ? 220000 : this.range <= 30 ? 420000 : this.range <= 50 ? 850000 : 1700000, close: { t: Stand; d: number; share: number }[] = []; let want = 0, cards = 0;
+    const reach = this.range * 1.9, budget = this.range <= 18 ? 220000 : this.range <= 30 ? 420000 : this.range <= 50 ? 850000 : 1700000, close: { t: Stand; d: number; away: number; share: number }[] = []; let want = 0, cards = 0;
     for (const k of this.kinds) if (k) for (const b of [...k.leaves, ...k.bark]) b.count = 0;
-    const card = (t: Stand, here: number) => { const i = cards++, c = crownOf(this.kinds[t.variant]!.model); this.cardCrown.setXYZW(i, c.radius * t.scale * t.spread, c.half * t.scale, c.middle.y * t.scale, 0); this.cardRoot.setXYZW(i, t.x, t.y, t.z, t.rotation); this.cardForm.setXYZW(i, t.size * t.spread, t.size, t.row + Math.min(0.99, here), t.tint * 0.98 + Math.round(t.turn * 20)); };
+    const far: { t: Stand; here: number; d: number }[] = [], card = (t: Stand, here: number, d: number) => { far.push({ t, here, d }); }, put = ({ t, here }: { t: Stand; here: number }) => { const i = cards++, c = crownOf(this.kinds[t.variant]!.model); this.cardCrown.setXYZW(i, c.radius * t.scale * t.spread, c.half * t.scale, c.middle.y * t.scale, 0); this.cardRoot.setXYZW(i, t.x, t.y, t.z, t.rotation); this.cardForm.setXYZW(i, t.size * t.spread, t.size, t.row + Math.min(0.99, here), t.tint * 0.98 + Math.round(t.turn * 20)); };
     for (const t of this.spots) {
       const dx = t.x - eye.x, dz = t.z - eye.z, d = Math.hypot(dx, dz), wide = t.size * t.spread; if (d > wide + 4 && (dx * AHEAD.x + dz * AHEAD.z + wide) / d < cone) continue;
-      const far = reach * (TREE_SPECS[t.variant].near ?? 1) * Math.min(1.25, Math.max(0.4, t.size / 11)); if (t.far || d > far) { card(t, 1); continue; }
+      const near = reach * (TREE_SPECS[t.variant].near ?? 1) * Math.min(1.25, Math.max(0.4, t.size / 11)); if (t.far || d > near) { card(t, 1, d); continue; }
       // Sprays are shed as each gets smaller in the picture.
-      const share = Math.min(1, Math.max(0.2, ((t.scale * pixels) / Math.max(d, 1) / 24) ** 1.5)); want += share * this.kinds[t.variant]!.triangles; close.push({ t, d: d / far, share });
+      const share = Math.min(1, Math.max(0.2, ((t.scale * pixels) / Math.max(d, 1) / 24) ** 1.5)); want += share * this.kinds[t.variant]!.triangles; close.push({ t, d: d / near, away: d, share });
     }
     const spare = Math.min(1, budget / Math.max(want, 1));
-    for (const { t, d, share } of close) {
+    for (const { t, d, away, share } of close) {
       const k = this.kinds[t.variant]!, f = Math.max(0.12, share * (share > 0.7 && spare > 0.5 ? Math.sqrt(spare) : spare)), band = f > BANDS[1] / 1.1 ? 0 : f > BANDS[2] / 1.1 ? 1 : 2, gone = Math.max(0, Math.min(1, (d - 0.86) / 0.14));
       // The picture comes up behind the whole tree before the tree goes, so the sky never shows through a crown half way.
-      if (gone > 0) card(t, Math.min(1, gone * 2)); const show = Math.min(1, f) * 0.999 + 2 * Math.floor(Math.max(0, gone * 2 - 1) * 99); if (k.leaves[band].count >= k.leaves[band].most) { if (!gone) card(t, 1); continue; }
+      if (gone > 0) card(t, Math.min(1, gone * 2), away); const show = Math.min(1, f) * 0.999 + 2 * Math.floor(Math.max(0, gone * 2 - 1) * 99); if (k.leaves[band].count >= k.leaves[band].most) { if (!gone) card(t, 1, away); continue; }
       k.leaves[band].put(t, show); k.bark[band].put(t, show);
     }
+    // The nearest first, so that what they hide is never worked out.
+    far.sort((a, b) => a.d - b.d).forEach(put);
     for (const k of this.kinds) if (k) for (const b of [...k.leaves, ...k.bark]) b.send();
     (this.cards.geometry as InstancedBufferGeometry).instanceCount = cards; this.cards.visible = cards > 0; send(this.cardRoot, cards); send(this.cardForm, cards); send(this.cardCrown, cards);
   }

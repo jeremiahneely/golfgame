@@ -1,5 +1,5 @@
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, Vector4,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, Vector4,
 } from 'three';
 import type { Course } from '../course/course';
 import type { CourseData } from '../course/data';
@@ -168,8 +168,8 @@ const SANDSTONE = [0xb5a98f, 0xa89c85, 0xc2b699, 0x9b9180, 0xd6cfbd, 0xe2ddd0];
 const STUCCO = [0xcbb391, 0xc2a27c, 0xd6c6a8, 0xb8946f, 0xd9cdb8, 0xc7ab8c];
 
 /** The neighbourhood, from mapped building footprints. */
-export function createTown(course: Course): Group {
-  const links = course.links || course.shore, group = new Group();
+export function createTown(course: Course): InstancedMesh {
+  const links = course.links || course.shore;
   const box = links ? cottage() : new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
   const material = new MeshStandardMaterial({ roughness: 0.95 }); if (links) material.defines = { ...material.defines, PITCHED: '' };
   material.onBeforeCompile = (s) => {
@@ -192,19 +192,16 @@ else {
   port(material, 'town', { eaves: links ? EAVES : 1 });
   const h = course.heights, inside = (x: number, z: number) => x > h.minX && z > h.minZ && x < h.minX + (h.nx - 1) * h.cell && z < h.minZ + (h.nz - 1) * h.cell;
   const random = rng(5), walls = course.shore || course.data.look?.moor ? STUCCO : course.links && !course.dunes ? SANDSTONE : course.data.look?.region === 'prairie' || course.data.look?.fescue ? BOARDS : STUCCO, q = new Quaternion(), up = new Vector3(0, 1, 0), m = new Matrix4(), c = new Color();
-  // A large town is kept in blocks, so that streets out of view cost nothing.
+  // The order of the houses decides their colours.
   const blocks = new Map<string, CourseData['town']>(), size = links ? 420 : Infinity;
   for (const b of course.data.town) { const k = `${Math.floor(b[0] / size)},${Math.floor(b[1] / size)}`, l = blocks.get(k); if (l) l.push(b); else blocks.set(k, [b]); }
-  for (const town of blocks.values()) {
-  const mesh = new InstancedMesh(box, material, town.length); group.add(mesh);
+  const town = [...blocks.values()].flat(), mesh = new InstancedMesh(box, material, town.length);
   town.forEach(([x, z, y, length, width, angle, height], i) => {
     m.compose(new Vector3(x, (inside(x, z) ? course.height(x, z) : y) - 1.5, z), q.setFromAxisAngle(up, -(links && width > length ? angle + Math.PI / 2 : angle)), links && width > length ? new Vector3(width, height + 1.5, length) : new Vector3(length, height + 1.5, width));
     mesh.setMatrixAt(i, m);
     mesh.setColorAt(i, c.set(walls[(random() * walls.length) | 0]).multiplyScalar(0.8 + 0.3 * random()));
   });
-  if (links) mesh.computeBoundingSphere(); else mesh.frustumCulled = false;
-  }
-  return group;
+  return mesh;
 }
 
 /** Where the walls of a town house end and its roof begins, as a share of its height. */

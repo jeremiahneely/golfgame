@@ -4,8 +4,9 @@ import type { Assets } from '../assets';
 import type { GroundUniforms } from '../ground';
 import { GROUND } from './sunlight';
 import { NaturalMaterial, live } from './material';
-import { finer } from './steady';
-import { type Node, cameraPosition, dFdx, dFdy, float, normalLocal, normalize, positionWorld, sampler, smoothstep, texture, transformNormalToView, uniform, varying, vec3, vec4, wgslFn } from './tsl';
+import { KEPT_WGSL, type Kept } from './kept';
+import { finer, grain } from './steady';
+import { type Node, cameraPosition, dFdx, dFdy, float, normalLocal, normalize, positionWorld, sampler, smoothstep, texture, transformNormalToView, uniform, varying, vec3, vec4, wgsl, wgslFn } from './tsl';
 import { TURF } from './turf';
 
 /** Rows of the detail pictures: mown grass, rough, sand, needles, dry earth, gravel. */
@@ -36,25 +37,32 @@ const constant = (v: Vector4): string => `vec4f(${v.toArray().map((x) => x.toFix
 /** What never changes on a course goes in as constants, so that the code for shores, links and cliffs is not even built where there are none. */
 const surface = (flags: Vector4, sea: Vector4, mownTint: Vector4, roughTint: Vector4, lean: boolean): Node => wgslFn(/* wgsl */`
 fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: texture_2d<f32>, shapesS: sampler, cover: texture_2d_array<f32>, coverS: sampler, noise: texture_2d<f32>, noiseS: sampler, fine: texture_2d_array<f32>, fineS: sampler, marks: texture_2d_array<f32>, marksS: sampler,
-  area: vec4f, marksWindow: vec4f, sandColor: vec3f, gust: vec4f, extra: vec4f, coast: vec2f) -> mat4x4f {
+  area: vec4f, marksWindow: vec4f, sandColor: vec3f, gust: vec4f, extra: vec4f, coast: vec2f, kept: texture_2d_array<f32>, keptS: sampler, keptMid: vec4f, keptHalf: vec2f, dots: f32) -> mat4x4f {
   const flags = ${constant(flags)}; const sea = ${constant(sea)};
   // Wear stays a number sent along, so that courses of every condition share one shader.
   // Two more than it stands for a course in poor condition.
   let poor = step(1.5, extra.w); let worn = extra.w - 2.0 * poor; let mownTint = vec4f(${constant(mownTint)}.rgb, worn); const roughTint = ${constant(roughTint)};
   let p = w.xz; let uv = (p - area.xy) * area.zw; let toEye = eye - w; let dist = length(toEye); let v = toEye / max(dist, 0.001); let foot = max(length(dx), length(dy));
-  let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let b = textureSampleLevel(cover, coverS, uv, 0, 0.0); let g = textureSampleLevel(cover, coverS, uv, 1, 0.0);
+  let a = textureSampleLevel(shapes, shapesS, uv, 0.0); let store = keptIn(p, keptMid, keptHalf, dots);
   // The finest octave fades to its mean where a pixel covers several of its spots, or the sum of the two would draw stripes of its own.
-  let n1 = noiseAt(noise, noiseS, p, 0); let n2 = freely(noise, noiseS, turned(p, 0.62, -0.78) / 23.1 + vec2f(0.37, 0.82), foot / 23.1); let n3 = textureSampleLevel(noise, noiseS, turned(p, 0.80, 0.60) / 2.97 + vec2f(0.71, 0.23), levelOf(noise, foot / 2.97));
+  var n1 = vec4f(0.5); var n2 = vec4f(0.5); let n3 = textureSampleLevel(noise, noiseS, turned(p, 0.80, 0.60) / 2.97 + vec2f(0.71, 0.23), levelOf(noise, foot / 2.97));
+  var t: Turf; var t1: vec4f;
+  if (store >= 0) { t = turfKept(kept, keptS, p, store); t1 = keptAt(kept, keptS, p, store, 4); }
+  if (store < 0 || max(t.waste, t.path) > 0.01) { n1 = noiseAt(noise, noiseS, p, 0); n2 = freely(noise, noiseS, turned(p, 0.62, -0.78) / 23.1 + vec2f(0.37, 0.82), foot / 23.1); }
+  if (store < 0) {
+  let b = textureSampleLevel(cover, coverS, uv, 0, 0.0); let g = textureSampleLevel(cover, coverS, uv, 1, 0.0);
   var wide = vec4f(0.5); var near = vec4f(0.5); if (worn > 0.0) { wide = wearAt(noise, noiseS, p, 0, foot); near = wearAt(noise, noiseS, p, 1, foot); }
   var ill = vec4f(0.0); if (poor > 0.5) { ill = vec4f(blightSeen(p, foot * 0.5), 1.0); }
-  var t = turfOf(p, a, b, g, n1, n2, n3, wide, near, flags, mownTint, roughTint, ill);
+  t = turfOf(p, a, b, g, n1, n2, n3, wide, near, flags, mownTint, roughTint, ill);
+  // Tufts a hand across.
+  t1 = freely(noise, noiseS, turned(p, 0.36, 0.93) / 9.7 + vec2f(0.19, 0.57), foot / 9.7);
+  }
   let plain = extra.x > 0.5;
   // The upright face of a revetted bunker is stacked turf, not sand.
   let wall = sea.z * smoothstep(-0.3, -0.05, a.b) * smoothstep(1.35, 0.95, a.b) * smoothstep(0.9, 0.74, up.y); t.sand *= 1.0 - wall;
   let trim = max(t.trim, t.green); let bare = max(t.waste, t.path); let loose = max(t.sand, t.waste);
   let mid = smoothstep(6.0, 30.0, dist); let far = smoothstep(30.0, 140.0, dist);
-  // Tufts a hand across, patches a stride across, and grit, each at a slant of its own and each fading as it shrinks below a pixel.
-  let t1 = freely(noise, noiseS, turned(p, 0.36, 0.93) / 9.7 + vec2f(0.19, 0.57), foot / 9.7);
+  // Patches a stride across, and grit, each at a slant of its own and each fading as it shrinks below a pixel.
   var t2 = vec4f(0.5); if (foot < 0.8) { t2 = freely(noise, noiseS, turned(p, -0.74, 0.67) / 1.63 + vec2f(0.48, 0.17), foot / 1.63); }
   let pick = t1.a * 0.7 + n3.a * 0.3;
 
@@ -178,7 +186,7 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
   if (extra.y > 0.0 && a.r > -1.4) { let q = abs(fract(p - 0.5) - 0.5) / max(abs(dx) + abs(dy), vec2f(1e-4)); c = mix(c, vec3f(0.85, 0.95, 0.9), (1.0 - min(min(q.x, q.y) / 1.3, 1.0)) * 0.17 * extra.y * smoothstep(40.0, 20.0, dist)); }
   rough = mix(rough, 0.16, wet); shine = mix(shine, 1.0, wet); edge = mix(edge, 1.0, wet); tilt *= 1.0 - 0.7 * wet;
   return mat4x4f(vec4f(max(c, vec3f(0.0)), rough), vec4f(tilt, shine, edge), vec4f(max(glow, vec3f(0.0)) * (1.0 - wet), hollow * (1.0 - 0.35 * t.duff) * (1.0 - roofAt(cover, coverS, uv))), vec4f(max(t.green * 0.86, max(t.tee, t.path) * 0.68), 0.85 * grassy * (1.0 - t.duff), 0.0, 0.0));
-}`, [TURF, wgslFn(lean ? /* wgsl */`
+}`, [TURF, wgsl(KEPT_WGSL, [TURF]), wgslFn(lean ? /* wgsl */`
 // On a phone one look each, at a level between what the long and the short side of the stretched pixel ask for. Two looks along the slope cost it several times more.
 fn detail(t: texture_2d_array<f32>, s: sampler, layer: i32, p: vec2f, size: f32, dx: vec2f, dy: vec2f, pick: f32) -> vec4f {
   let l = pick * 13.0; let i = floor(l); let f = fract(l); let u = p / size; let wide = max(max(length(dx), length(dy)), 1e-6); let thin = max(abs(dx.x * dy.y - dx.y * dy.x) / wide, wide / 8.0);
@@ -217,12 +225,12 @@ export const treeShade = (g: GroundNodes) => (p: Node): Node => {
   return float(1).sub(texture(g.cover.value, at).depth(0).level(0).a.mul(0.9).mul(smoothstep(3.5, 0.4, over)));
 };
 
-export function terrainMaterial(assets: Assets, course: Course, u: GroundUniforms, g: GroundNodes, size: number, lean: boolean): { material: NaturalMaterial; pictures: Texture[] } {
-  const m = new NaturalMaterial(), fine = detail(assets, size), pic = texture(fine), grid = u.uGrid ?? (u.uGrid = { value: 0 });
+export function terrainMaterial(assets: Assets, course: Course, u: GroundUniforms, g: GroundNodes, size: number, lean: boolean, kept: Kept): { material: NaturalMaterial; pictures: Texture[] } {
+  const store = texture(kept.picture), m = new NaturalMaterial(), fine = detail(assets, size), pic = texture(fine), grid = u.uGrid ?? (u.uGrid = { value: 0 });
   const at = varying(positionWorld, 'vGround'), up = normalize(varying(normalLocal, 'vUpward')), extra = uniform(new Vector4()).onRenderUpdate(() => EXTRA.set(u.uPlain.value as number, grid.value as number, u.uSeaTime.value as number, (u.uWorn.value as number) + 2 * (u.uPoor.value as number)));
   const s = surface(g.flags.value, g.sea.value, g.mownTint.value, g.roughTint.value, lean)({
     w: at, up, eye: cameraPosition, dx: dFdx(at.xz).mul(finer), dy: dFdy(at.xz).mul(finer), ...g.maps, fine: pic, fineS: sampler(pic), area: g.area, marksWindow: g.window,
-    sandColor: uniform(new Color(course.data.look?.sand ?? '#c4ae8a')), gust: g.gust, extra, coast: uniform(u.uCoastAxis.value as Vector2),
+    sandColor: uniform(new Color(course.data.look?.sand ?? '#c4ae8a')), gust: g.gust, extra, coast: uniform(u.uCoastAxis.value as Vector2), kept: store, keptS: sampler(store), keptMid: uniform(kept.at), keptHalf: uniform(kept.half), dots: grain(),
   }).toVar('surface');
   const e = (i: number): Node => s.element(i);
   m.userData[GROUND] = true;

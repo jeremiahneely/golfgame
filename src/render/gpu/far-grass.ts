@@ -1,11 +1,11 @@
 import { BufferAttribute, DataTexture, DoubleSide, Group, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoColorSpace, RGBAFormat, UnsignedByteType, Vector2, Vector4, type Vector3 } from 'three';
-import { StorageInstancedBufferAttribute, type ComputeNode, type WebGPURenderer } from 'three/webgpu';
+import { StorageInstancedBufferAttribute, type ComputeNode } from 'three/webgpu';
 import { rng } from '../../physics/types';
 import { TALL } from '../ground';
 import { Count } from './count';
 import type { GpuGrass } from './grass';
 import { NaturalMaterial } from './material';
-import { Fn, If, atomicAdd, atomicStore, attribute, float, fwidth, instanceIndex, int, mix, sampler, saturate, smoothstep, storage, texture, transformNormalToView, uint, uniform, varying, vec2, vec4, wgslFn, type Node } from './tsl';
+import { Fn, If, atomicAdd, atomicStore, attribute, cameraPosition, float, fwidth, instanceIndex, int, mix, sampler, saturate, smoothstep, storage, texture, transformNormalToView, uint, uniform, varying, vec2, vec4, wgslFn, type Node } from './tsl';
 import { grain } from './steady';
 import { TURF } from './turf';
 
@@ -125,7 +125,7 @@ class Cards {
     this.jobs = [Fn(() => { atomicStore(count.element(uint(1)), uint(0)); })().compute(1), sow] as ComputeNode[];
 
     const m = new NaturalMaterial(), k = instanceIndex.mul(3), read = storage(cells, 'vec4', room * 3).toReadOnly(), corner = attribute('aCorner', 'vec2');
-    const s = CARD({ root: read.element(k), tone: read.element(k.add(1)), state: read.element(k.add(2)), corner, wide: float(wide), eye: grass.eye, time: grass.time, gust: g.gust, wind: g.wind, flags: g.flags, area: g.area, ...maps }).toVar('stood');
+    const s = CARD({ root: read.element(k), tone: read.element(k.add(1)), state: read.element(k.add(2)), corner, wide: float(wide), eye: cameraPosition, time: grass.time, gust: g.gust, wind: g.wind, flags: g.flags, area: g.area, ...maps }).toVar('stood');
     m.side = DoubleSide; m.alphaToCoverage = true; m.positionNode = Fn(() => s.element(0).xyz)();
     const face = varying(s.element(1), 'vFace'), tint = varying(s.element(2), 'vStand'), tips = varying(s.element(3), 'vTips'), at = varying(vec2(corner.x.add(read.element(k.add(2)).z.mul(PICTURE.kinds).floor()).div(PICTURE.kinds), corner.y), 'vAcross'), open = varying(s.element(0).w, 'vOpen');
     // Crisp where the picture is larger than its points. Smaller, its own blur is the share of the light that the grass stops.
@@ -151,7 +151,7 @@ export function card(parts: number): InstancedBufferGeometry {
 
 /** Fescue, marram and prairie from where their blades are lost to sight out to a quarter of a kilometre and more. Nothing of it stands any nearer. */
 export class FarGrass {
-  readonly group = new Group(); private readonly rows: Cards[]; private readonly rings: Node[]; private readonly picture: DataTexture; private at = 0; private readonly end: number;
+  readonly group = new Group(); readonly rows: Cards[]; private readonly rings: Node[]; private readonly picture: DataTexture; private at = 0; private readonly end: number;
   constructor(grass: GpuGrass, density: number) {
     const p = this.picture = new DataTexture(tussocks(), PICTURE.wide, PICTURE.high, RGBAFormat, UnsignedByteType); p.magFilter = LinearFilter; p.minFilter = LinearMipmapLinearFilter; p.generateMipmaps = true; p.anisotropy = 2; p.colorSpace = NoColorSpace; p.needsUpdate = true;
     const k = density > 0.6 ? 1 : 1.2, rows: Row[] = [{ gap: 0.98 * k, wide: 1.3 * k, reach: 150 }, { gap: 2.05 * k, wide: 2.3 * k, reach: density > 0.6 ? 300 : 240 }];
@@ -162,6 +162,6 @@ export class FarGrass {
     if (metres === this.at) return; this.at = metres; const [a, b] = this.rings.map((r) => r.value), turn = Math.min(125, metres * 1.7);
     a.set(metres * 0.92, metres * 1.12, turn * 0.92, turn * 1.18); b.set(turn * 0.88, turn * 1.12, this.end * 0.74, this.end * 0.98);
   }
-  plant(r: WebGPURenderer, eye: Vector3): void { for (const s of this.rows) { s.aim(eye); r.compute(s.jobs as never); s.count.read(r); } }
+  aim(eye: Vector3): void { for (const s of this.rows) s.aim(eye); }
   dispose(): void { for (const s of this.rows) s.dispose(); this.picture.dispose(); }
 }
