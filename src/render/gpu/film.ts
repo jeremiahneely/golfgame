@@ -356,8 +356,8 @@ export class Film {
     const other = this.whole.x !== W || this.whole.y !== H; this.share = share; this.u.tight.value = -2 / share ** 2; this.whole.set(W, H); this.out.value.set(W, H);
     const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
     this.size.set(w, h); this.full.value.set(w, h); this.pixels.value.set(hw, hh); this.scene.setSize(w, h);
-    // The pictures before it stay good where only the scene behind them changes size.
-    if (other) { this.fit(); this.cut(); } for (const t of [this.flat, this.rawShade, this.shade, this.soft]) t.setSize(hw, hh); for (const t of this.beams) t.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
+    // The pictures before it stay good where only the scene behind them changes size. So does the last shade, which the next scene reads: emptied here, leaves would flash for a frame.
+    if (other) { this.fit(); this.cut(); this.shade.setSize(hw, hh); } for (const t of [this.flat, this.rawShade, this.soft]) t.setSize(hw, hh); for (const t of this.beams) t.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
     this.glow.forEach((g, i) => { for (const t of [g, this.glowUp[i]]) t.setSize(Math.max(4, w >> (i + 2)), Math.max(4, h >> (i + 2))); });
   }
 
@@ -384,7 +384,7 @@ export class Film {
     if (on > 0.001 || this.warm > 0) { this.warm--; this.draw(j.gather, this.beams[0]); this.draw(j.spread, this.beams[1]); }
     u.late.value = this.blending ? 0 : 1; if (this.blending) this.settle(scene, camera);
     if (this.steps || lens) this.draw(j.flat, this.flat);
-    if (this.steps) { this.draw(j.occlude, this.rawShade); this.draw(j.smooth, this.shade); this.before.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.eyeBefore.value.copy(camera.position); this.shadeOn.value = 1; }
+    if (this.steps) { this.draw(j.occlude, this.rawShade); this.shade.setSize(this.rawShade.width, this.rawShade.height); this.draw(j.smooth, this.shade); this.before.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.eyeBefore.value.copy(camera.position); this.shadeOn.value = 1; }
     this.downs.forEach((m, i) => this.draw(m, this.glow[i])); for (let i = LEVELS - 2; i >= 0; i--) this.draw(this.ups[i], this.glowUp[i]);
     if (lens) this.draw(j.blur, this.soft);
     const { strength, travel, cart } = this.rush, f = this.fast; f.much.value = strength;
