@@ -168,8 +168,10 @@ export class GpuWorldView implements View {
   private send(): void {
     if (this.giving || --this.wait > 0) return; this.wait = 1;
     if (!this.ahead.length) { this.ahead = this.unseen(1500); if (!this.ahead.length) { this.wait = 90; return; } }
-    const lot: Mesh[] = []; let bytes = 0;
-    while (lot.length < 8 && bytes < 4e5) { const m = this.ahead.pop(); if (!m) break; if (!m.parent || this.given.has(m)) continue; this.given.add(m); lot.push(m); for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) bytes += a?.array.byteLength ?? 0; }
+    const lot: Mesh[] = [], weight = (m: Mesh): number => [...Object.values(m.geometry.attributes), m.geometry.index].reduce((n, a) => n + (a?.array.byteLength ?? 0), 0); let bytes = 0;
+    while (lot.length < 8 && this.ahead.length) { const m = this.ahead[this.ahead.length - 1]; if (!m.parent || this.given.has(m)) { this.ahead.pop(); continue; } const more = weight(m); if (lot.length && bytes + more > LOAD) break; this.ahead.pop(); this.given.add(m); lot.push(m); bytes += more; }
+    // What is heavy by itself goes alone, and the frames after it get a rest.
+    this.wait = Math.max(1, Math.ceil(bytes / LOAD));
     if (!lot.length) return; const done = () => { this.giving = false; }; this.giving = true; this.prepare(lot).then(done, done);
   }
   /**
@@ -404,6 +406,8 @@ async function briskly<T>(build: () => Promise<T>): Promise<T> {
 
 /** Longest that any one step of opening a course may take before the graphics card counts as stuck. */
 const PATIENCE = 60000;
+/** How much scenery goes over in one frame, in bytes, short of a single thing that weighs more. */
+const LOAD = 4e5;
 
 /** Watches the graphics device: whether it is still there, and what it has complained about. */
 class Health {

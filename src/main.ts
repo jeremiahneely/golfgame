@@ -92,7 +92,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   };
   let sharpness = steady();
   display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, display.auto)); others.quality = levels(graphics, display.auto).effects; view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter || !running; };
-  let shown = 0, last = 0, slow = 0, work = 0, running = false, next = 0, missed = 0, tickedAt = 0; const lates: number[] = [];
+  let shown = 0, last = 0, slow = 0, work = 0, running = false, next = 0, missed = 0, tickedAt = 0, gap = 0; const lates: { t: number; chip: boolean }[] = [];
   // Phones take the graphics memory back when they run short, or while the game is in the background. Start again, lighter.
   let lost = false;
   const again = () => {
@@ -108,7 +108,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const tick = (dt: number) => { game.update(dt); traffic?.show(view.camera.position); view.render(dt, game.wind); };
   const loop = (t: number) => {
     if (signal.aborted || lost || !running) return;
-    if (sharpness instanceof Ease && tickedAt) sharpness.tick(t - tickedAt); tickedAt = t;
+    if (sharpness instanceof Ease && tickedAt) sharpness.tick(t - tickedAt); if (tickedAt) gap = Math.max(gap, t - tickedAt); tickedAt = t;
     // A frame that would only wait behind others is left out, so what is counted below is what is really drawn.
     if (view.busy?.()) { next = requestAnimationFrame(loop); return; }
     const panel = game.covered, least = spacing({ touch: phone, panel, saver: graphics.saver });
@@ -131,10 +131,12 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
       // Left to choose for itself, the game drops a level when a smaller picture was not enough. Phones saving power run at 30 on purpose.
       slow = display.fps < 27 ? slow + raw : 0;
       if (slow > 6 && graphics.preset === 'auto' && display.auto !== 'low') { slow = 0; display.auto = QUALITIES[QUALITIES.indexOf(display.auto) - 1]; display.apply(); }
-      // The average hides a single late picture, which is what a stutter is, so those of the last ten seconds are told too.
-      if (raw > 0.024 && !graphics.saver) lates.push(t); while (lates.length && lates[0] < t - 10000) lates.shift();
-      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms, ${BACKENDS[view.backend]}${graphics.saver ? ', held to 30 by Battery saver' : `, ${lates.length} late in 10 s${sharpness instanceof Ease ? `, scene ${Math.round(sharpness.scale * 100)}%` : ''}`}`; }
+      // The average hides a single late picture, which is what a stutter is, so those of the last ten seconds are told too. Where the screen asked in time and
+      // the picture was left out, the graphics chip was behind; otherwise the browser or the game itself held things up.
+      if (raw > 0.024 && !graphics.saver) lates.push({ t, chip: gap < 24 }); while (lates.length && lates[0].t < t - 10000) lates.shift();
+      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms, ${BACKENDS[view.backend]}${graphics.saver ? ', held to 30 by Battery saver' : `, ${lates.length} late in 10 s (${lates.filter((l) => l.chip).length} by the chip)${sharpness instanceof Ease ? `, scene ${Math.round(sharpness.scale * 100)}%` : ''}`}`; }
     }
+    gap = 0;
     next = requestAnimationFrame(loop);
   };
   const close = () => { running = false; cancelAnimationFrame(next); over.abort(); sound.engine(null); others.dispose(); view.dispose(); display.apply = () => saveGraphics(graphics); display.fps = 0; display.drawn = null; };
