@@ -4,7 +4,7 @@ import type { Course } from '../course/course';
 import { boulder, createCascades, type Fall } from '../render/cascade';
 import { rng } from '../physics/types';
 import { Kit } from './kit';
-import { along, oblong, prism, ring, windows, type Spot } from './plan';
+import { along, oblong, prism, ring, table, windows, type Spot } from './plan';
 import THINGS from './planting/shadow-creek-things.json';
 import PLANTING from './planting/shadow-creek.json';
 
@@ -25,7 +25,7 @@ export function build(course: Course): Object3D {
   set('ledge', PLANTING.ledges.map(([x, z, y, turn, tall]) => place(x, y - 0.1, z, turn, 1, Math.min(1.5, (tall + 0.25) / 1.1))));
   for (const plumes of [0, 1]) {
     const own = PLANTING.clumps.filter((c) => c[4] === plumes);
-    set(plumes ? 'pampas' : 'tuft', own.map(([x, z, , size]) => place(x, course.height(x, z) - 0.05, z, random() * 6.28, size)), grass, own.map(() => new Color().setScalar(0.85 + random() * 0.3)));
+    set(plumes ? 'pampas' : 'tuft', own.map(([x, z, , size]) => place(x, course.height(x, z) - 0.05, z, random() * 6.28, size)), grass, own.map(() => new Color().setScalar(0.6 + random() * 0.28)));
   }
   set('telephone', PLANTING.telephones.map(([x, z, turn]) => place(x, course.height(x, z), z, turn, 1)));
   if (course.data.look?.night) set('light_tower', course.data.lights!.map(([x, z, h, ax_, az_]) => place(x, course.height(x, z) - 0.1, z, Math.atan2(ax_ - x, az_ - z), 1, h / 13)));
@@ -120,8 +120,10 @@ function clubhouse(kit: Kit): void {
   const bay = ring(98.6, 9, 5.2); for (const i of [6, 7, 0, 1]) { const a = bay[i], b = bay[(i + 1) % 8]; along(kit, b, a, (l) => { kit.window(0, 0.75, 0, l * 0.74, 1.9, false, [3, 2]); awning(kit, l + 0.5); }); }
   rail(kit, [101.2, -16.5], [101.2, 2.4]); rail(kit, [101.2, 15.6], [101.2, 28.5]);
   // The terrace's broad green canopy round the south-east corner, on white posts.
-  for (const [x0, x1, z0, z1] of [[98, 105, 29, 43.5], [90, 98, 39, 43.5]]) { kit.box(x0, x1, 2.75, 2.95, z0, z1, GREEN).box(x0, x1, -0.3, 0.02, z0, z1, 0xb9b0a0).box(x0, x1, -1.8, -0.3, z0 + 0.1, z1 - 0.1, 0xa9a59b); }
+  for (const [x0, x1, z0, z1] of [[98, 105, 29, 43.5], [90, 98, 39, 43.5]]) { kit.box(x0, x1, 2.75, 2.95, z0, z1, GREEN).box(x0, x1, -0.3, 0.16, z0, z1, 0xb9b0a0).box(x0, x1, -1.8, -0.3, z0 + 0.1, z1 - 0.1, 0xa9a59b); }
   for (const [x, z] of [[104.8, 29.2], [104.8, 33.9], [104.8, 38.6], [104.8, 43.3], [99.9, 43.3], [95, 43.3], [90.2, 43.3]]) kit.box(x - 0.1, x + 0.1, 0, 2.8, z - 0.1, z + 0.1, WALL);
+  front(kit, [90.3, 39], [97.8, 39], false); front(kit, [90, 45.8], [90, 39.2], false);
+  kit.within(0, 0.16, 0, 0, () => { for (const [x, z] of [[93.2, 41.6], [97.4, 41.5], [102.2, 40.6]]) table(kit, x, z, GREEN); });
   rail(kit, [104.8, 29.2], [104.8, 31.8]); rail(kit, [104.8, 36.4], [104.8, 43.3]); rail(kit, [90.2, 43.3], [104.8, 43.3]);
   // The porch: a many-sided roof on square piers, and the double doors.
   prism(kit, ring(79.2, 10, 5.3), EAVE - 0.55, EAVE + 0.02, WALL); cone(kit, 79.2, 10, 6, EAVE, 6.1);
