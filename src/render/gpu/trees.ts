@@ -304,14 +304,18 @@ export class GpuTrees {
     for (const k of this.kinds) if (k) for (const b of k[map]) b.send();
   }
   /**
-   * Stands a few trees alone before the eye, their outlines in red, to see whether this device puts a leaf in the same place twice. Gives back what ends it, or nothing where no tree
+   * Stands a few trees alone before the eye, or the pictures of them that stand far off, their outlines in red, to see whether this device puts a leaf in the same place twice. Gives back what ends it, or nothing where no tree
    * grows. Were the two to differ, the leaves would be gone or flicker.
    */
-  rehearse(eye: Vector3, ahead: Vector3): (() => void) | null {
-    const k = this.kinds.find((k) => k); if (!k) return null; const b = k.leaves[0], t = this.spots.find((t) => this.kinds[t.variant] === k)!, mesh = b.mesh.children[0] as Mesh, was = mesh.material as Outline, red = was.glaring(), shown = this.group.children.filter((o) => o.visible);
-    for (const o of shown) o.visible = false; b.count = 0;
-    for (const [away, side] of [[1.2, 0], [4, -1], [9, 3]]) { const d = away * t.size; b.put({ ...t, x: eye.x + ahead.x * d - ahead.z * side * t.size, y: eye.y - t.size * 0.5, z: eye.z + ahead.z * d + ahead.x * side * t.size }, 0.999); }
-    b.send(); mesh.material = red; return () => { mesh.material = was; red.dispose(); b.count = 0; b.send(); for (const o of shown) o.visible = true; this.last.set(1e9, 0, 0); };
+  rehearse(eye: Vector3, ahead: Vector3, far: boolean): (() => void) | null {
+    const k = this.kinds.find((k) => k); if (!k) return null; const b = k.leaves[0], t = this.spots.find((t) => this.kinds[t.variant] === k)!, stands = this.group.children.filter((o) => o.visible), lit = far ? this.cards : b.mesh, mesh = lit.children[0] as Mesh, was = mesh.material as Outline, red = was.glaring();
+    for (const o of stands) o.visible = false; b.count = 0; let cards = 0;
+    for (const [away, side] of [[1.2, 0], [4, -1], [9, 3]]) {
+      const d = away * t.size, x = eye.x + ahead.x * d - ahead.z * side * t.size, y = eye.y - t.size * 0.5, z = eye.z + ahead.z * d + ahead.x * side * t.size; if (!far) { b.put({ ...t, x, y, z }, 0.999); continue; }
+      if (cards >= this.spots.length) break; const c = t.card, i = cards++; this.cardRoot.setXYZW(i, x, y, z, c[3]); this.cardForm.setXYZW(i, c[4], c[5], c[6] + 0.99, c[7]); this.cardCrown.setXYZW(i, c[8], c[9], c[10], 0);
+    }
+    const give = (n: number): void => { (this.cards.geometry as InstancedBufferGeometry).instanceCount = n; this.cards.visible = n > 0; for (const a of [this.cardRoot, this.cardForm, this.cardCrown]) send(a, n); };
+    b.send(); give(cards); mesh.material = red; return () => { mesh.material = was; red.dispose(); b.count = 0; b.send(); give(0); for (const o of stands) o.visible = true; this.last.set(1e9, 0, 0); };
   }
   /** Goes back to lighting every layer of leaves, each with its own holes, and says which things need their shaders again. */
   eachByItself(): Mesh[] {

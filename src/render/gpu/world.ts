@@ -201,12 +201,15 @@ export class GpuWorldView implements View {
   }
   /** Trees are drawn in two steps that have to meet to the last digit (`Outline` in trees.ts). Where a device cannot do that they are drawn the slower way. */
   private async checkLeaves(): Promise<void> {
-    const { scene, camera: cam, renderer: r } = this, ahead = cam.getWorldDirection(new Vector3()).setY(0).normalize(), to = cam.position.clone().add(ahead), turn = cam.quaternion.clone(), end = this.trees.rehearse(cam.position, ahead); if (!end) return;
-    const hidden = scene.children.filter((o) => o.visible && o !== this.trees.group && !(o as Light).isLight), target = r.getRenderTarget(); let missed: number | null;
-    try { for (const o of hidden) o.visible = false; cam.lookAt(to); cam.updateMatrixWorld(); r.setRenderTarget(this.post.target); r.render(scene, cam); missed = await this.health.within(this.post.missed(), 'looking at the leaves'); }
-    finally { r.setRenderTarget(target); for (const o of hidden) o.visible = true; cam.quaternion.copy(turn); cam.updateMatrixWorld(); end(); }
-    this.loading.push(`Leaves ${missed === null ? 'not seen, taken as they are' : `missed by their light: ${(missed * 100).toFixed(1)}%`}`); if (missed === null || missed < 0.01) return;
+    const near = await this.missed(false), far = await this.missed(true), tell = (m: number | null): string => (m === null ? 'not seen' : `${(m * 100).toFixed(1)}%`); this.loading.push(`Leaves missed by their light: ${tell(near)}, far trees ${tell(far)}`); if (Math.max(near ?? 0, far ?? 0) < 0.01) return;
     const again = this.trees.eachByItself(); for (let i = 0; i < again.length; i += 4) await this.health.within(briskly(() => this.prepare(again.slice(i, i + 4))), 'building shaders'); this.loading.push('Leaves drawn the slower way');
+  }
+  /** The share of leaves that their light misses, on trees close by or on the pictures of them that stand far off. */
+  private async missed(far: boolean): Promise<number | null> {
+    const { scene, camera: cam, renderer: r } = this, ahead = cam.getWorldDirection(new Vector3()).setY(0).normalize(), to = cam.position.clone().add(ahead), turn = cam.quaternion.clone(), end = this.trees.rehearse(cam.position, ahead, far); if (!end) return null;
+    const hidden = scene.children.filter((o) => o.visible && o !== this.trees.group && !(o as Light).isLight), target = r.getRenderTarget();
+    try { for (const o of hidden) o.visible = false; cam.lookAt(to); cam.updateMatrixWorld(); r.setRenderTarget(this.post.target); r.render(scene, cam); return await this.health.within(this.post.missed(), 'looking at the leaves'); }
+    finally { r.setRenderTarget(target); for (const o of hidden) o.visible = true; cam.quaternion.copy(turn); cam.updateMatrixWorld(); end(); }
   }
   /** Builds what the game could start without, a few things at a time, and sends the helpers home. */
   private async finish(crew: Crew, rest: Object3D[]): Promise<void> {
