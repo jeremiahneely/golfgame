@@ -108,7 +108,8 @@ def buildings():
             tower(ring, base, h, glass, shade(glass, 1.22), 11, .25)
         else:
             wall = rgb(rng.choice([0xd9ccb4, 0xcbb89a, 0xe3dccd, 0xb8a58c, 0xcdc6ba, 0xc49c7c]))
-            block(ring, base, max(h, base + 3), wall, shade(rgb(rng.choice([0x8d877d, 0xb9b4aa, 0x6f6b66, 0xa5927c])), 1))
+            block(ring, base, max(h, base + 3) + rng.uniform(0, .5), wall,   # overlapping roofs at one height render black
+                   shade(rgb(rng.choice([0x8d877d, 0xb9b4aa, 0x6f6b66, 0xa5927c])), 1))
 
 def sphere():
     """157 m across and 112 m high. The picture is laid on the side toward the course, as it would look from far off."""
