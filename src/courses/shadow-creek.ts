@@ -14,14 +14,14 @@ import PLANTING from './planting/shadow-creek.json';
  * survey; what is placed by rule and what is guessed is listed in tools/courses/shadow-creek.md. The models are built by tools/bake-shadow-creek.py.
  */
 export function build(course: Course): Object3D {
-  const group = new Group(), paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), grass = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: DoubleSide }), random = rng(1989);
-  const set = (name: Thing, spots: Matrix4[], material: Material = paint, tints?: Color[]) => { const g = unpack(name); if (material === grass) upright(g); instanced(group, g, material, spots, tints); };
+  const group = new Group(), paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), grass = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), random = rng(1989);
+  const set = (name: Thing, spots: Matrix4[], material: Material = paint, tints?: Color[]) => { const g = unpack(name); instanced(group, material === grass ? upright(g) : g, material, spots, tints, material !== grass); };
 
   const falls = PLANTING.falls.map(([x, z, dx, dz, top, drop]): Fall => { const l = 1 + drop * (z > 199 && z < 209 && x > 400 ? 0.75 : 0.45); return { from: [x - dx * l, z - dz * l], to: [x + dx * l, z + dz * l], top, foot: top - drop, width: drop > 1 ? 3.6 : 2.3 }; });
   group.add(createCascades(course, falls, []));
   // Desert stone, tan to rose, half sunk in the banks and the beds of the creeks.
   const stone = new MeshStandardMaterial({ roughness: 0.95, flatShading: true }), rock = boulder(1), hues = ['#b9a08c', '#b08d7a', '#a8917f', '#9c8375', '#c0ab98', '#a67f6c'];
-  instanced(group, rock, stone, PLANTING.stones.map(([x, z, y, size, turn]) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0.25, 1, 0.1).normalize(), turn), new Vector3(size * 0.72, size * 0.5, size * 0.6))), PLANTING.stones.map(() => new Color(hues[(random() * 6) | 0]).multiplyScalar(0.7 + random() * 0.4)));
+  instanced(group, rock, stone, PLANTING.stones.map(([x, z, y, size, turn]) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0.25, 1, 0.1).normalize(), turn), new Vector3(size * 0.72, size * 0.5, size * 0.6))), PLANTING.stones.map(() => new Color(hues[(random() * 6) | 0]).multiplyScalar(0.7 + random() * 0.4)), false);
   set('ledge', PLANTING.ledges.map(([x, z, y, turn, tall]) => place(x, y - 0.1, z, turn, 1, Math.min(1.5, (tall + 0.25) / 1.1))));
   for (const plumes of [0, 1]) {
     const own = PLANTING.clumps.filter((c) => c[4] === plumes);
@@ -52,16 +52,19 @@ function unpack(name: Thing): BufferGeometry {
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('color', new BufferAttribute(rgb, 3)); g.computeVertexNormals(); return g;
 }
 
-/** Lit from above on both sides of every blade, as thin grass is. */
-function upright(g: BufferGeometry): void { const n = g.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
+/** Every blade with a back of its own, both lit from above as thin grass is. */
+function upright(g: BufferGeometry): BufferGeometry {
+  const back = g.clone(), p = back.getAttribute('position'); for (let i = 0; i < p.count; i += 3) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, x, y, z); }
+  const both = mergeGeometries([g, back]), n = both.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); return both;
+}
 
 /** Copies of a model in squares of land, so that those out of sight cost nothing. */
-function instanced(group: Group, geometry: BufferGeometry, material: Material, spots: Matrix4[], tints?: Color[]): void {
+function instanced(group: Group, geometry: BufferGeometry, material: Material, spots: Matrix4[], tints?: Color[], shade = true): void {
   const tiles = new Map<string, number[]>();
-  spots.forEach((m, i) => { const key = `${Math.floor(m.elements[12] / 200)},${Math.floor(m.elements[14] / 200)}`, l = tiles.get(key); if (l) l.push(i); else tiles.set(key, [i]); });
+  spots.forEach((m, i) => { const key = `${Math.floor(m.elements[12] / 400)},${Math.floor(m.elements[14] / 400)}`, l = tiles.get(key); if (l) l.push(i); else tiles.set(key, [i]); });
   for (const list of tiles.values()) {
     const mesh = new InstancedMesh(geometry, material, list.length); list.forEach((i, j) => { mesh.setMatrixAt(j, spots[i]); if (tints) mesh.setColorAt(j, tints[i]); });
-    mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+    mesh.castShadow = shade; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
   }
 }
 

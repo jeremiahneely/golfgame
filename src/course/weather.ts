@@ -41,8 +41,9 @@ const place = (lat: number, lon: number, clock: number, courses: string[], sun =
 const PLACES: Record<string, Place> = {
   albuquerque: place(35.15, -106.6, -6, ['dam9', 'arroyo-del-oso', 'ladera', 'ladera-executive', 'paradise-hills', 'los-altos', 'los-altos-short', 'puerto-del-sol', 'unm-north', 'paako-ridge']),
   fiesta: place(35.15, -106.6, -6, ['sandia', 'unm-championship'], -5), launch: place(35.19, -106.6, -6, ['balloon-fiesta-park'], -5), 'santa-fe': place(35.65, -106.35, -6, ['cochiti']),
+  'las-vegas': place(36.13, -115.16, -7, ['wynn', 'shadow-creek']),
+  'las-vegas-night': place(36.13, -115.16, -7, ['shadow-creek-night']),
   scottsdale: place(33.64, -111.9, -7, ['tpc-scottsdale', 'bad-little-nine']), tulsa: place(36.1, -95.9, -5, ['bailey-ranch', 'blackjack-ridge', 'lafortune', 'south-lakes', 'southern-hills']), 'tulsa-night': place(36.1, -95.9, -5, ['lafortune-par3']),
-  'las-vegas': place(36.13, -115.16, -7, ['shadow-creek']), 'las-vegas-night': place(36.13, -115.16, -7, ['shadow-creek-night']),
   wichita: place(37.7, -97.3, -5, ['arthur-b-sim', 'auburn-hills', 'macdonald', 'tex-consolver']), hutchinson: place(38.1, -97.9, -5, ['prairie-dunes']), 'san-antonio': place(29.7, -98.5, -5, ['canyon-springs', 'tapatio-springs']),
   carroll: place(42.1, -94.9, -5, ['carroll-national']), cincinnati: place(39.2, -84.3, -4, ['little-miami']), augusta: place(33.5, -82, -4, ['augusta']), pinehurst: place(35.2, -79.5, -4, ['pinehurst-2']), 'ponte-vedra': place(30.2, -81.4, -4, ['tpc-sawgrass']), southampton: place(40.9, -72.4, -4, ['shinnecock']),
   pittsburgh: place(40.53, -79.83, -4, ['oakmont']),

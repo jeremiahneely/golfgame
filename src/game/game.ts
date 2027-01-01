@@ -1563,6 +1563,7 @@ export class Game {
 
   /** The stadium's opinion of the shot just played. */
   private arena(v: Omit<Verdict, 'tee'>): void {
+    this.course.onShot?.(v);
     if (!this.inArena) return; const mood = this.course.coliseum!.react({ ...v, tee: this.shotStart.surface === 'tee' }, performance.now() / 1000); if (!mood) return;
     if (mood.kind === 'boo') this.sound.boo(mood.size); else this.sound.applause(1, mood.size);
   }

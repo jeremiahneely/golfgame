@@ -56,7 +56,7 @@ PLANT = ROOT / 'src/courses/planting/shadow-creek.json'; PLANTED = dict(logs=[],
 def block(x0, x1, z0, z1, **more): return dict(outline=[(x0, z0), (x1, z0), (x1, z1), (x0, z1)], hidden=True, kind='clubhouse', **more)
 # The clubhouse in the blocks that shadow-creek.ts draws, so that a ball meets the walls it sees.
 SOLID = [block(80.5, 98, -17, 39, above=5), block(61, 82, -17, -4.5, above=5), block(67.5, 90, 30.5, 46, above=5), block(112.5, 119.5, 27, 31, above=3), *(block(x - .5, x + .5, z - .5, z + .5, above=2.3) for x, z, _ in PLANTED['telephones']), block(PLANTED['gate'][0] - 2, PLANTED['gate'][0] + 2, PLANTED['gate'][1] - 2, PLANTED['gate'][1] + 2, above=5)]
-LOOK = dict(region='woods', stars=5, sand='#f1ece0', flag='#f2d22e', stick='#f2efe2', reeds=True, birds=True, farTrees=['pine-a', 'pine-b'], bareEdge=True)
+LOOK = dict(region='woods', stars=5, sand='#f1ece0', flag='#f2d22e', stick='#f2efe2', reeds=False, birds=True, farTrees=['pine-a', 'pine-b'], bareEdge=True)
 SHARED = dict(
     place='North Las Vegas, Nevada', epsg=26911, origin=(X0, Y0), toward=(X0, Y0 + 1), extent=(-700, 715, -430, 450), cell=1,
     dem=[], ept=[], min_tree=3, max_tree=26, lone_echoes=1.2, level_tees=True, clear_paths=True, lots=True,

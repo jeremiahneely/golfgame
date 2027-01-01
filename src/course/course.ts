@@ -49,6 +49,8 @@ export class Course implements World {
   readonly trees: PlacedTree[] = [];
   readonly data: CourseData;
   readonly structures: Structures;
+  /** Scenery that has something to say about a shot (the Sphere at the Wynn) sets this. `over` counts only for a holed ball. */
+  onShot?: (shot: { holed: boolean; lost: boolean; onGreen: boolean; left: number; over: number }) => void;
   /** The stadium round one hole, on the one course that has one. */
   readonly coliseum: Coliseum | null = null;
   /** The public roads through and beside it, with their traffic. */
