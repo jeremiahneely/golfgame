@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { Cart } from '../src/actors/cart';
 import { Golfer } from '../src/actors/golfer';
 import { CameraRig } from '../src/game/camera';
-import { Explorer, tipping, type Crash } from '../src/game/explore';
+import { Explorer, footing, tipping, type Crash } from '../src/game/explore';
 import { loadRound, saveRound, type Round } from '../src/game/round';
 import { Caddie } from '../src/game/caddie';
 import { add, fatal, healed, hurt, injuriesFrom, left, loss, severity, worsened, type Injury } from '../src/physics/injury';
@@ -12,6 +12,7 @@ import { CLUBS, judgeLie, typeBy } from '../src/physics/shot';
 import { airDensity } from '../src/physics/types';
 import { golferAssets } from './golferFixture';
 import { loadCourse } from './helpers';
+import { loopOf } from '../src/course/loop';
 import { walkingOnly } from '../src/course/walking';
 
 const DT = 1 / 60;
@@ -138,4 +139,13 @@ it.each([['fantasy-links', 3], ['lafortune', 3], ['lafortune-par3', 2]])('carrie
     }
     expect(short, `from ${a}`).toBeLessThan(1.6); expect(d.downs).toEqual([]); expect(low, `from ${a}`).toBeGreaterThan(Math.min(...deck.top) - 0.8);
   }
+});
+it('holds the ground less in rain, slides on icy paths and ploughs through snow', () => {
+  const g = loopOf(dam.course)!.gates[0], yaw = Math.atan2(g.ux, g.uz), PATH = { x: g.x, z: g.z, yaw }, skies = { dry: {}, rain: { wet: 1 }, snow: { snow: 1 } };
+  const brake = (o: typeof PATH) => Object.values(skies).map((sky) => { dam.e.sky = () => sky; dam.at(o.x, o.z, o.yaw, 14); let far = 0; for (let t = 0; t < 8 && dam.e.cartSpeed > 0.5; t += DT) { far += dam.e.cartSpeed * DT; dam.run(DT / 2, -1); } return far; });
+  const slip = Object.values(skies).map((sky) => { dam.e.sky = () => sky; dam.at(PATH.x, PATH.z, yaw, 9); let most = 0; for (let t = 0; t < 1; t += DT) { dam.run(DT / 2, 0.3, 0.5); most = Math.max(most, Math.abs(dam.car.vx * Math.cos(dam.car.yaw) - dam.car.vz * Math.sin(dam.car.yaw))); } return most; });
+  const pace = Object.values(skies).map((sky) => { dam.e.sky = () => sky; dam.at(OPEN.x, OPEN.z, OPEN.yaw, 12); dam.run(3, 1); return dam.e.cartSpeed; }); const path = brake(PATH), grass = brake(OPEN); dam.e.sky = () => ({});
+  expect(path[1]).toBeGreaterThan(path[0] * 1.25); expect(path[2]).toBeGreaterThan(path[0] * 1.7); expect(grass[1]).toBeGreaterThan(grass[0] * 1.3);
+  expect(slip[1]).toBeGreaterThan(slip[0]); expect(slip[2]).toBeGreaterThan(slip[0] * 1.7); expect(pace[1]).toBeGreaterThan(pace[0] * 0.85); expect(pace[2]).toBeLessThan(pace[0] * 0.55);
+  expect(footing('path', 0, 0)).toEqual({ grip: 1, top: 1, drag: 1 }); expect(footing('path', 0, 1).top).toBe(1);
 });

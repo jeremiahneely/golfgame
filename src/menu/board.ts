@@ -10,11 +10,19 @@ import { box, el, segment } from './parts';
 /** What is being looked at, kept while the game is open. */
 const chosen = { course: '', holes: '', golfer: '', weather: '', pins: '', ground: '', help: '', only: '', length: '', sort: 'best', last: '10', size: '10' };
 type View = 'best' | 'recent' | 'all';
-const UNREACHED = 'The leaderboard could not be reached. It works at the game’s own web address.';
+export const UNREACHED = 'The leaderboard could not be reached. It works at the game’s own web address.';
 let view: View = 'best';
-const courseName = (id: string): string => CARDS.find((c) => c.id === id)?.name ?? id;
+export const courseName = (id: string): string => CARDS.find((c) => c.id === id)?.name ?? id;
 const spentOf = (c: Card): string => `${c.money}${c.spent % 1 ? c.spent.toFixed(2) : c.spent}`;
-const dateOf = (at: number): string => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(at).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+export const dateOf = (at: number): string => new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(at).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
+
+/** Asks for a name to put to rounds or runs that were finished without one. `then` follows once it is given. */
+export function nameless(said: string, named: (name: string) => void, then: () => void): HTMLElement {
+  const input = el('input'), go = el('button', 'Post'), slip = box('slip', el('p', said), box('slipname', input, go));
+  input.maxLength = NAME; input.placeholder = 'Your name'; input.setAttribute('aria-label', 'Your name');
+  const post = () => { const name = tidyName(input.value); if (!name) { input.focus(); return; } named(name); sign(name); slip.remove(); then(); };
+  go.onclick = post; input.onkeydown = (e) => { if (e.key === 'Enter') post(); }; return slip;
+}
 
 /** The friends' leaderboard: the best on one course, the latest rounds, or all of them. `named` hears a name typed for rounds that were waiting for one. */
 export function leaderboard(data: MenuData, named: (name: string) => void): HTMLElement {
@@ -108,12 +116,7 @@ export function leaderboard(data: MenuData, named: (name: string) => void): HTML
   };
   // Rounds finished while there was no name, or no line, go up now.
   const unnamed = waiting().filter((c) => !c.name).length;
-  if (unnamed) {
-    const input = el('input'), go = el('button', 'Post'), form = box('slipname', input, go), box_ = box('slip', el('p', unnamed === 1 ? 'One finished round is waiting for your name.' : `${unnamed} finished rounds are waiting for your name.`), form);
-    input.maxLength = NAME; input.placeholder = 'Your name'; input.setAttribute('aria-label', 'Your name');
-    const post = () => { const name = tidyName(input.value); if (!name) { input.focus(); return; } named(name); sign(name); box_.remove(); void send().then(open); };
-    go.onclick = post; input.onkeydown = (e) => { if (e.key === 'Enter') post(); }; root.append(box_);
-  }
+  if (unnamed) root.append(nameless(unnamed === 1 ? 'One finished round is waiting for your name.' : `${unnamed} finished rounds are waiting for your name.`, named, () => { void send().then(open); }));
   const views = segment<View>('Show', [['best', 'Best'], ['recent', 'Recent'], ['all', 'All rounds']], view, (v) => { view = v; filters.replaceChildren(); void open(); });
   list.setAttribute('role', 'list'); root.append(views, filters, note, list, pages);
   void send().then(open);

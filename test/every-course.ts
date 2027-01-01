@@ -12,6 +12,7 @@ import type { Maps, MenuData } from '../src/menu/data';
 import json from '../src/menu/menu-data.json';
 import { Trolley } from '../src/people/trolley';
 import { drivable } from '../src/people/way';
+import { hasLoop, loopOf } from '../src/course/loop';
 import { BallSim } from '../src/physics/ball';
 import { PLAYERS, SCRATCH } from '../src/physics/player';
 import { ITEMS } from '../src/physics/refreshment';
@@ -53,6 +54,7 @@ export function checkEveryCourse(part: number, parts: number): void {
     const sound = (wrong: string[]) => { const news = wrong.filter((w) => !listed.delete(w)); expect(news, news.join('\n')).toEqual([]); };
     it('is as its scorecard says', () => { sound(card(id, at.course)); expect(at.course.links).toBe(LINKS.includes(id)); });
     it('has tees, pins and fairways that can be played', () => { sound([...tees(at.course), ...pins(at.course), ...trees(at.course)]); });
+    it('has a way round by cart, marked by gates', () => { sound(trialFaults(at.course)); });
     // One pushed off a path may, rarely, come to rest beside another.
     it('has cart paths with a clear view ahead', () => { const wrong = blocked(at.course); expect(wrong.length, wrong.join('\n')).toBeLessThanOrEqual(1); });
     it('can be got away from every tee', () => { sound(openings(at.course)); });
@@ -69,6 +71,19 @@ export function checkEveryCourse(part: number, parts: number): void {
 }
 
 type Spot = { x: number; z: number };
+/** Courses with carts whose paths are too short to drive round on. */
+const NO_LOOP = ['paradise-hills'];
+/** The route of the cart path time trial: gates close enough to follow, one at each end of every stretch without a path, and nothing in the way of a cart. */
+function trialFaults(c: Course): string[] {
+  if (!hasLoop(c)) return []; const l = loopOf(c), wrong: string[] = []; if (!l) return NO_LOOP.includes(c.data.id) ? [] : ['no way round']; const { gates, points } = l;
+  if (gates[0].kind !== 'start' || gates[gates.length - 1].kind !== 'finish') wrong.push('it does not go from a start to a finish');
+  gates.forEach((g, i) => { const was = gates[i - 1]; if (!was) return; if (g.s <= was.s) wrong.push(`gate ${i + 1} comes before gate ${i}`); if (g.s - was.s > 130) wrong.push(`${Math.round(g.s - was.s)} m from gate ${i} to gate ${i + 1}`);
+    if (g.gap !== was.gap && i > 1 && !['leave', 'start'].includes(was.kind) && g.gap) wrong.push(`no gate where the path stops before gate ${i + 1}`); });
+  // Little par threes can share a stretch of path.
+  if (new Set(points.map((p) => p.hole)).size < c.holes.length - (c.holes.length <= 9 ? 2 : 0) || points.some((p, i) => i && p.hole < points[i - 1].hole)) wrong.push('it misses a hole');
+  for (const p of points) if (c.fenced(p.x, p.z) || c.treesNear(p.x, p.z).some((t) => t.trunkRadius > 0 && Math.hypot(t.x - p.x, t.z - p.z) < t.trunkRadius + 0.55)) wrong.push(`something in the way at ${Math.round(p.x)}, ${Math.round(p.z)}`);
+  return wrong;
+}
 /** Trees that stand on a cart path, or whose crowns hang between the driver and the way ahead: neither looked over nor driven under. */
 function blocked(c: Course): string[] {
   const near = pathsNear(c.data.paths);
