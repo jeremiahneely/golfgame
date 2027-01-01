@@ -1,4 +1,5 @@
 import type { Course } from '../course/course';
+import { away } from './away';
 import type { Assets } from './assets';
 import type { Graphics, Settings } from './graphics';
 import { engine } from './port';
@@ -11,7 +12,10 @@ export function wanted(graphics: Pick<Graphics, 'renderer'>, search = location.s
 }
 
 /** Thrown when WebGPU started but could not carry the course. Its message is for the player. */
-export class Unfit extends Error {}
+export class Unfit extends Error {
+  /** Whether it went wrong while the player was away, which may come out only later, at the next step of loading. */
+  excused = away();
+}
 
 /** What went wrong with WebGPU on this visit. While this is set the game draws with WebGL. */
 let gaveUp: string | null = null;
@@ -66,9 +70,9 @@ export async function openView(asked: Backend, course: Course, assets: Assets, s
       const canvas = freshCanvas();
       try {
         engine.gpu = true; const { GpuWorldView } = await import('./gpu/world'), view = await GpuWorldView.open(canvas, course, assets, settings);
-        const since = performance.now(); view.lost = (what) => { losses++; if (performance.now() - since < SOON) giveUp(what); canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true })); };
+        const since = performance.now(); view.lost = (what) => { if (!away()) { losses++; if (performance.now() - since < SOON) giveUp(what); } canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true })); };
         return { view, canvas };
-      } catch (e) { console.warn('WebGPU could not start, so WebGL draws instead.', e); why = `WebGPU could not start (${e instanceof Error ? e.message : 'unknown reason'}).`; news = true; remember(why); }
+      } catch (e) { console.warn('WebGPU could not start, so WebGL draws instead.', e); why = `WebGPU could not start (${e instanceof Error ? e.message : 'unknown reason'}).`; news = true; if (!away()) remember(why); }
     } else console.info(`WebGL draws instead of WebGPU. ${why}`);
   }
   engine.gpu = false;

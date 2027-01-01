@@ -22,7 +22,9 @@ fn layTurf(p: vec2f, spot: f32, area: vec4f, flags: vec4f, mownTint: vec4f, roug
   var wide = vec4f(0.5); var near = vec4f(0.5); if (worn > 0.0) { wide = wearAt(noise, noiseS, p, 0, spot); near = wearAt(noise, noiseS, p, 1, spot); }
   var ill = vec4f(0.0); if (poor > 0.5) { ill = vec4f(blightSeen(p, spot * 0.5), 1.0); }
   let t = turfOf(p, a, b, g, n1, n2, n3, wide, near, flags, vec4f(mownTint.rgb, worn), roughTint, ill);
-  return mat4x4f(vec4f(sqrt(max(t.color, vec3f(0.0))), t.sand), vec4f(t.trim, t.green, t.nap * 0.5 + 0.5), vec4f(t.duff, t.bald, t.dry, t.waste), vec4f(t.path, t.prairie, t.rock, select(t.tee * 0.5, 0.5 + 0.5 * t.tarmac, t.path > 0.01)));
+  // Plain grass, most of a course, is marked by a nothing here, and two more looks are saved where it is read.
+  let plain = max(max(t.sand, max(t.duff, t.bald)), max(max(t.dry, t.waste), max(max(t.path, t.prairie), max(t.rock, t.tee)))) < 0.004;
+  return mat4x4f(vec4f(sqrt(max(t.color, vec3f(0.0))), select(0.2 + 0.8 * t.sand, 0.0, plain)), vec4f(t.trim, t.green, t.nap * 0.5 + 0.5), vec4f(t.duff, t.bald, t.dry, t.waste), vec4f(t.path, t.prairie, t.rock, select(t.tee * 0.5, 0.5 + 0.5 * t.tarmac, t.path > 0.01)));
 }`, [TURF]);
 const TUFTS = wgslFn(/* wgsl */`
 fn layTufts(p: vec2f, spot: f32, noise: texture_2d<f32>, noiseS: sampler) -> vec4f { return freely(noise, noiseS, turned(p, 0.36, 0.93) / 9.7 + vec2f(0.19, 0.57), spot / 9.7); }`, [TURF]);
@@ -38,8 +40,9 @@ fn keptAt(t: texture_2d_array<f32>, s: sampler, p: vec2f, window: i32, layer: i3
   return textureSampleLevel(t, s, p / select(${(KEPT.size * KEPT.spot[1]).toFixed(3)}, ${(KEPT.size * KEPT.spot[0]).toFixed(3)}, window == 0), window * ${KEPT.layers} + layer, 0.0);
 }
 fn turfKept(t: texture_2d_array<f32>, s: sampler, p: vec2f, w: i32) -> Turf {
-  let c = keptAt(t, s, p, w, 0); let m = keptAt(t, s, p, w, 1); let u = keptAt(t, s, p, w, 2); let v = keptAt(t, s, p, w, 3); var o: Turf;
-  o.color = c.rgb * c.rgb; o.sand = c.a; o.trim = m.r; o.green = m.g; o.nap = m.ba * 2.0 - 1.0; o.duff = u.r; o.bald = u.g; o.dry = u.b; o.waste = u.a; o.path = v.r; o.prairie = v.g; o.rock = v.b;
+  let c = keptAt(t, s, p, w, 0); let m = keptAt(t, s, p, w, 1); var o: Turf;
+  o.color = c.rgb * c.rgb; o.trim = m.r; o.green = m.g; o.nap = m.ba * 2.0 - 1.0; if (c.a <= 0.0) { return o; }
+  let u = keptAt(t, s, p, w, 2); let v = keptAt(t, s, p, w, 3); o.sand = clamp(c.a * 1.25 - 0.25, 0.0, 1.0); o.duff = u.r; o.bald = u.g; o.dry = u.b; o.waste = u.a; o.path = v.r; o.prairie = v.g; o.rock = v.b;
   o.tee = clamp(v.a * 2.0, 0.0, 1.0); o.tarmac = clamp(v.a * 2.0 - 1.0, 0.0, 1.0); return o;
 }`;
 

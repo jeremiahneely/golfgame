@@ -30,6 +30,13 @@ fn freely(t: texture_2d<f32>, s: sampler, q: vec2f, foot: f32) -> vec4f {
   if (b.z > 0.0) { sum += b.z * (textureSampleLevel(t, s, q + strew(c2), level) - 0.5); }
   return clamp(sum / sqrt(dot(b, b)) + 0.5, vec4f(0.0), vec4f(1.0));
 }
+// The same from one look instead of up to three: each pixel takes one corner, by chance and as often as it counts, and the blended frames make up the mix.
+fn freelyOne(t: texture_2d<f32>, s: sampler, q: vec2f, foot: f32, dice: f32) -> vec4f {
+  let k = q * 1.7; let skew = vec2f(k.x + k.y * 0.57735, k.y * 1.1547); let cell = floor(skew); let f = fract(skew); let up = step(1.0, f.x + f.y); let side = 1.0 - 2.0 * up;
+  let near = vec3f(side * (1.0 - f.x - f.y), select(f.x, 1.0 - f.y, up > 0.5), select(f.y, 1.0 - f.x, up > 0.5)); var b = max(near, vec3f(0.0)); b = b * b; b /= max(b.x + b.y + b.z, 1e-5); b = max(b - 0.03, vec3f(0.0)); b /= b.x + b.y + b.z;
+  let corner = select(select(cell + vec2f(0.0, 1.0), cell + vec2f(1.0, 0.0), dice < b.x + b.y), cell + up, dice < b.x);
+  return clamp((textureSampleLevel(t, s, q + strew(corner), levelOf(t, foot)) - 0.5) / sqrt(dot(b, b)) + 0.5, vec4f(0.0), vec4f(1.0));
+}
 fn levelOf(t: texture_2d<f32>, foot: f32) -> f32 { return log2(max(foot * f32(textureDimensions(t).x), 1.0)); }
 fn strew(c: vec2f) -> vec2f { return vec2f(hash21(c + 17.31), hash21(c.yx + 91.77)); }
 // Three octaves whose directions and periods share no common step, so their sum never comes round again on a course.

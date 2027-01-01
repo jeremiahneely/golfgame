@@ -9,7 +9,7 @@ import { type Node, interleavedGradientNoise, screenCoordinate, uniform, vec2, v
  * such as a mirror, so the same shaders serve there.
  *
  * What moves by itself is never blended: people, balls, clubs, carts, water, rain. It would leave a trail. The fourth channel of the scene says how much of a pixel
- * may be blended, and those write nothing there.
+ * may be blended, and those write nothing there. See-through things count as moving, but for paint on the ground (`userData.painted` on its material), which stands as still as the ground.
  */
 const TURN = uniform(0), SHIFT = uniform(new Vector2()), LEVEL = uniform(0);
 /**
@@ -41,7 +41,7 @@ type Any = Material & { isShadowPassMaterial?: boolean; setupVertex(b: Built): N
 {
   const p = NodeMaterial.prototype as unknown as Any, { setupVertex: vertex, setupOutput: output } = p;
   p.setupVertex = function (b) {
-    const at = vertex.call(this, b); if (this.transparent || this.blending === NoBlending || this.isShadowPassMaterial || moves(b.object)) return at;
+    const at = vertex.call(this, b); if ((this.transparent && !this.userData.painted) || this.blending === NoBlending || this.isShadowPassMaterial || moves(b.object)) return at;
     const clip = at.toVar(); return vec4(clip.xy.add(vec2(SHIFT).mul(clip.w)), clip.zw);
   };
   p.setupOutput = function (b, o) {
@@ -71,7 +71,8 @@ export function keepShare(r: WebGPURenderer): void {
   pipes.createRenderPipeline = (d, promises) => {
     const m = d.material, was = { blending: m.blending, blendSrc: m.blendSrc, blendDst: m.blendDst, blendSrcAlpha: m.blendSrcAlpha, blendDstAlpha: m.blendDstAlpha }, scene = d.context.depth && d.context.textures?.[0]?.type === HalfFloatType;
     const with_ = (src: Material['blendSrc'], dst: Material['blendDst'], keep: Material['blendDst']) => Object.assign(m, { blending: CustomBlending, blendSrc: src, blendDst: dst, blendSrcAlpha: ZeroFactor, blendDstAlpha: keep });
-    if (scene && m.transparent && !m.premultipliedAlpha) { if (m.blending === NormalBlending) with_(SrcAlphaFactor, OneMinusSrcAlphaFactor, OneMinusSrcAlphaFactor); else if (m.blending === ADDITIVE) with_(SrcAlphaFactor, OneFactor, OneMinusSrcAlphaFactor); }
+    if (scene && m.userData.painted) with_(SrcAlphaFactor, OneMinusSrcAlphaFactor, OneFactor);
+    else if (scene && m.transparent && !m.premultipliedAlpha) { if (m.blending === NormalBlending) with_(SrcAlphaFactor, OneMinusSrcAlphaFactor, OneMinusSrcAlphaFactor); else if (m.blending === ADDITIVE) with_(SrcAlphaFactor, OneFactor, OneMinusSrcAlphaFactor); }
     else if (scene && !m.transparent && m.alphaToCoverage) { if (moves(d.object)) with_(OneFactor, ZeroFactor, ZeroFactor); else leaf = true; }
     // The description of a pipeline is read before this returns.
     try { make(d, promises); } finally { Object.assign(m, was); leaf = false; }
