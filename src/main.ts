@@ -79,7 +79,10 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const collectors = new Collectors(course, assets.golfer, golfer, view.debris); view.scene.add(collectors.group);
   const others = new Others(course, assets.golfer, golfer); others.quality = levels(graphics, display.auto).effects; others.dress = (g) => view.join(g.group); view.before = (r) => others.draw(r); view.scene.add(others.group, others.gallery.group); others.gallery.dress = (g) => view.join(g); if (others.gallery.visitors.length) others.gallery.set(null, course, eventOf(course.data.id));
   view.addActor(golfer.group, 4.6, 0.95); view.addActor(cart.group, 5, 0.95);
-  try { await view.actorsReady((f) => progress(share + (1 - share) * f), [others.stand]); } catch (e) { others.dispose(); view.dispose(); display.drawn = null; throw e; } others.ready(); stage('shaders and first pictures'); view.parked = (o) => o === cart.group;
+  try { await view.actorsReady((f) => progress(share + (1 - share) * f), [others.stand]); } catch (e) { others.dispose(); view.dispose(); display.drawn = null; throw e; } others.ready(); stage('shaders and first pictures');
+  // Before the first frame of play, or the rounds would queue behind it.
+  const fresh: Pace | null = graphics.meter && view.gauge ? await Promise.race([import('./render/bench').then((b) => b.paceOf(view)).catch(() => null), new Promise<null>((r) => { setTimeout(() => r(null), 5000); })]) : null;
+  view.parked = (o) => o === cart.group;
 
   const over = new AbortController(), { signal } = over;
   const game = new Game(course, view, canvas, golfer, cart, collectors, others, sound, { ...shell, signal });
@@ -93,7 +96,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   };
   let sharpness = steady();
   display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, display.auto)); others.quality = levels(graphics, display.auto).effects; view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter || !running; };
-  let shown = 0, last = 0, slow = 0, work = 0, running = false, next = 0, missed = 0, tickedAt = 0, beat = 99, behind = false; const lates: { t: number; chip: boolean }[] = [];
+  let shown = 0, last = 0, slow = 0, work = 0, running = false, /** Whether the picture is being timed, and the game stands still meanwhile. */ checking = false, next = 0, missed = 0, tickedAt = 0, behind = false; const beats: number[] = []; const lates: { t: number; chip: boolean }[] = [];
   // Phones take the graphics memory back when they run short, or while the game is in the background. Start again, lighter.
   let lost = false;
   const again = () => {
@@ -109,7 +112,8 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const tick = (dt: number) => { game.update(dt); traffic?.show(view.camera.position); view.render(dt, game.wind); };
   const loop = (t: number) => {
     if (signal.aborted || lost || !running) return;
-    if (sharpness instanceof Ease && tickedAt) sharpness.tick(t - tickedAt); beat = Math.min(beat, t - tickedAt); tickedAt = t;
+    if (tickedAt && graphics.meter) beats.push(t - tickedAt);
+    if (sharpness instanceof Ease && tickedAt) sharpness.tick(t - tickedAt); tickedAt = t;
     // A frame that would only wait behind others is left out, so what is counted below is what is really drawn.
     if (view.busy?.()) { behind = true; next = requestAnimationFrame(loop); return; }
     const panel = game.covered, least = spacing({ touch: phone, panel, saver: graphics.saver });
@@ -135,7 +139,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
       // The average hides a single late picture, which is what a stutter is, so those of the last ten seconds are told too. Where a picture was left out to wait
       // for the graphics chip, it was the chip; otherwise it may have been the browser, the game itself, or a browser that waits for the chip.
       if (raw > 0.024 && !graphics.saver) lates.push({ t, chip: behind }); while (lates.length && lates[0].t < t - 10000) lates.shift();
-      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms${view.chip ? ` and ${Math.round(view.chip())} on the chip` : ''}, ${BACKENDS[view.backend]}${graphics.saver ? ', held to 30 by Battery saver' : `, ${lates.length} late in 10 s (${lates.filter((l) => l.chip).length} by the chip)${sharpness instanceof Ease ? `, scene ${Math.round(sharpness.scale * 100)}%` : ''}, screen at ${Math.round(1000 / Math.max(1, beat))}`}`; beat = 99; }
+      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms${view.chip ? ` and ${Math.round(view.chip())} on the chip` : ''}, ${BACKENDS[view.backend]}${graphics.saver ? ', held to 30 by Battery saver' : `, ${lates.length} late in 10 s (${lates.filter((l) => l.chip).length} by the chip)${sharpness instanceof Ease ? `, scene ${Math.round(sharpness.scale * 100)}%` : ''}, screen at ${Math.round(1000 / Math.max(1, beats.sort((a, b) => a - b)[beats.length >> 1] ?? 1000))}`}`; beats.length = 0; }
     }
     behind = false;
     next = requestAnimationFrame(loop);
@@ -143,19 +147,20 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const close = () => { running = false; cancelAnimationFrame(next); over.abort(); sound.engine(null); others.dispose(); view.dispose(); display.apply = () => saveGraphics(graphics); display.fps = 0; display.drawn = null; };
   // `?bench` times the parts of the picture a few seconds into play and leaves the answer on the screen.
   const measure = async () => {
-    const { bench } = await import('./render/bench'), lines = [`${course.data.name}, hole ${course.hole.number}, graphics ${graphics.preset}, sharpness ${graphics.sharp}`, `Loading: ${stages.join(', ')}`, ...view.loading ?? []]; running = false; cancelAnimationFrame(next); notice.hidden = false; notice.style.whiteSpace = 'pre-line';
+    if (checking) return; checking = true;
+    const { bench } = await import('./render/bench'), lines = [`${course.data.name}, hole ${course.hole.number}, graphics ${graphics.preset}, sharpness ${graphics.sharp}`, `Loading: ${stages.join(', ')}`, ...view.loading ?? []]; cancelAnimationFrame(next); notice.hidden = false; notice.style.whiteSpace = 'pre-line';
     const say = (line: string) => { lines.push(line); notice.textContent = lines.join('\n'); };
     view.scaleResolution(1); sharpness = steady(); resize();
     try { await bench(view, game.wind, say); say('Done.'); } catch (e) { say(e instanceof Error ? e.message : String(e)); }
-    running = true; last = performance.now(); next = requestAnimationFrame(loop);
+    checking = false; if (!running || signal.aborted) return; last = performance.now(); tickedAt = 0; next = requestAnimationFrame(loop);
   };
   // With the frame rate on show, a tap on it finds out why the game is slow while it is.
-  let fresh: Pace | null = null;
   const look = async () => {
-    if (!running || !view.finished) return; const { checkup } = await import('./render/bench'), lines = [`${course.data.name}, hole ${course.hole.number}, graphics ${graphics.preset}, sharpness ${graphics.sharp}`, meter.textContent ?? '']; running = false; cancelAnimationFrame(next); notice.style.whiteSpace = 'pre-line';
+    if (!running || checking || !view.finished) return; checking = true; cancelAnimationFrame(next); const { checkup } = await import('./render/bench'), lines = [`${course.data.name}, hole ${course.hole.number}, graphics ${graphics.preset}, sharpness ${graphics.sharp}`, meter.textContent ?? '']; notice.style.whiteSpace = 'pre-line';
     meter.textContent = 'Checking, some 20 seconds…'; const body = document.body.classList;
-    try { await checkup(view, game.wind, fresh, (what) => { body.toggle('bare', what === 'controls'); canvas.style.visibility = what === 'picture' ? 'hidden' : ''; }, (line) => { lines.push(line); }); } catch (e) { lines.push(e instanceof Error ? e.message : String(e)); }
-    notice.textContent = lines.join('\n'); notice.hidden = false; view.scaleResolution(1); sharpness = steady(); resize(); running = true; last = performance.now(); tickedAt = 0; lates.length = 0; next = requestAnimationFrame(loop);
+    try { await checkup(view, game.wind, fresh, (what) => { body.toggle('bare', what === 'controls'); canvas.style.visibility = what === 'picture' ? 'hidden' : ''; }, (line) => { if (!running) throw new Error('Stopped'); lines.push(line); }); } catch (e) { lines.push(e instanceof Error ? e.message : String(e)); }
+    checking = false; if (signal.aborted) return; view.scaleResolution(1); sharpness = steady(); resize(); tickedAt = 0; lates.length = 0; if (!running) return;
+    notice.textContent = lines.join('\n'); notice.hidden = false; last = performance.now(); next = requestAnimationFrame(loop);
   };
   meter.addEventListener('click', () => { void look(); }, { signal });
   const manual = query.has('manual'); if (manual) Object.assign(window, { golf: { game, view, course, tick } });
@@ -163,8 +168,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
     id, asked, asks,
     begin: (start) => {
       game.begin(start); tell(news || query.get('renderer') === 'webgpu' ? why : undefined); resize(); meter.hidden = !graphics.meter; tick(0.016);
-      if (graphics.meter && !fresh && view.gauge) void import('./render/bench').then((b) => b.paceOf(view)).then((p) => { fresh = p; }, () => {});
-      if (!running) { running = true; last = performance.now(); if (!manual) next = requestAnimationFrame(loop); if (query.has('bench') && view.trials) setTimeout(() => { if (running) void measure(); }, 9000); }
+      if (!running) { running = true; last = performance.now(); if (!manual && !checking) next = requestAnimationFrame(loop); if (query.has('bench') && view.trials) setTimeout(() => { if (running) void measure(); }, 9000); }
     },
     pause: () => { running = false; cancelAnimationFrame(next); meter.hidden = true; sound.engine(null); sound.pause(); },
     close,

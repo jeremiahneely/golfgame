@@ -57,11 +57,11 @@ export async function checkup(view: View, wind: { windX: number; windZ: number }
   const play = async (name: string, ahead = 3): Promise<void> => {
     let waiting = 0, drawn = 0, late = 0, done = 0, left = 0; const own: number[] = [], chip: number[] = [], beats: number[] = []; let was = await asked(), last = was; const from = was;
     for (let i = 0; i < long; i++) {
-      const t = await asked(); beats.push(t - was); was = t; if (waiting >= ahead) { left++; continue; } if (t - last > 24) late++; last = t;
+      const t = await asked(); beats.push(t - was); was = t; if (t - last < 10) continue; if (waiting >= ahead) { left++; continue; } if (t - last > 24) late++; last = t;
       const sent = performance.now(); view.render(1 / 60, wind); own.push(performance.now() - sent); waiting++; drawn++;
       const over = (): void => { const now = performance.now(); chip.push(now - Math.max(sent, done)); done = now; waiting--; }; view.finished!().then(over, over);
     }
-    step(`${name}: ${((drawn * 1000) / (was - from)).toFixed(0)} a second, ${late} late; chip ${mean(chip).toFixed(1)} ms, processor ${mean(own).toFixed(1)} ms, the screen asked every ${mean(beats).toFixed(1)} ms, ${left} times for nothing`);
+    step(`${name}: ${((drawn * 1000) / (was - from)).toFixed(0)} a second, ${late} late; chip ${mean(chip).toFixed(1)} ms, processor ${mean(own).toFixed(1)} ms, the screen asked every ${among(beats).toFixed(1)} ms, ${left} times for nothing`);
     for (let i = 0; i < 60 && waiting; i++) await asked();
   };
   const now = await paceOf(view), against = (a: number, b: number | null | undefined): string => (b ? `${a.toFixed(1)} ms, ${(a / b).toFixed(1)} times what it took when play began` : `${a.toFixed(1)} ms`);

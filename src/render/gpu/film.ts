@@ -170,7 +170,7 @@ export class Film {
     const inCart = (p: Node): Node => { const q = abs(this.fast.cart.mul(vec4(p, 1)).xyz).toVar(); return q.x.lessThan(1).and(q.y.lessThan(1)).and(q.z.lessThan(1)); };
     // The light the shafts add at a point of the picture. It is blended with the scene where frames are blended, and added at the grade where they are not.
     const shafts = (at: Node): Node => mix(vec3(1, 0.88, 0.7), vec3(1, 0.66, 0.34), look.y).mul(texture(this.beams[1].texture, at).level(0).r).mul(u.beams);
-    // The streaks of speed, at half the picture's width and height: what is smeared over dozens of pixels needs no more. How far a spot is taken over by them goes along.
+    // The streaks of speed, at half the picture's width and height: what is smeared over dozens of pixels needs no more. How far a spot is taken over by them goes along, and is counted in already, so that what stands still beside them gets no dark rim.
     const streak = pass(Fn(() => {
       const at = uv(), p = spotAt(at).toVar(), was = p.add(this.fast.travel).toVar(); was.z.assign(min(was.z, -0.3));
       // Where this spot was on the screen as the shutter opened, the eye not yet having travelled so far.
@@ -182,7 +182,7 @@ export class Film {
           const spot = at.add(way.mul(float(i).add(jitter).div(12).sub(0.5))).toVar(), w = select(inCart(spotAt(spot)), float(0), float(1)).toVar();
           sum.addAssign(clamp(this.picture.sample(spot).level(0).rgb, 0, 60).mul(w)); total.addAssign(w);
         });
-        out.assign(vec4(sum.div(total), smoothstep(0.0015, 0.005, len)));
+        const much = smoothstep(0.0015, 0.005, len).toVar(); out.assign(vec4(sum.div(total).mul(much), much));
       });
       return out;
     })());
@@ -199,7 +199,7 @@ export class Film {
         c.assign(mix(c, clamp(this.picture.sample(at.add(o)).level(0).rgb, 0, 60).add(clamp(this.picture.sample(at.sub(o.mul(0.6))).level(0).rgb, 0, 60)).mul(0.5), min(0.62, u.double)));
       });
       // The cart travels with the eye and stays sharp. Everything else takes its streaks from the smaller picture of them.
-      If(this.fast.much.greaterThan(0), () => { If(inCart(spotAt(at)).not(), () => { const s = texture(this.streaks.texture, at).level(0).toVar(); c.assign(mix(c, s.rgb, s.a)); }); });
+      If(this.fast.much.greaterThan(0), () => { If(inCart(spotAt(at)).not(), () => { const s = texture(this.streaks.texture, at).level(0).toVar(); c.assign(c.mul(s.a.oneMinus()).add(s.rgb)); }); });
       const raw = float(1).toVar(), sky = raw.lessThanEqual(0.0000003); If(this.lamp.on.greaterThan(0.5), () => { raw.assign(textureLoad(depth, ivec2(at.mul(this.full))).r); });
       // At night the lens leaves the sky sharp: what it spreads there from the trees has not been dimmed yet, and would ring them with light.
       If(u.lens.y.greaterThan(0).and(this.lamp.on.lessThan(0.5).or(sky.not())), () => { const b = texture(this.soft.texture, at); c.assign(mix(c, b.rgb, b.a)); });
