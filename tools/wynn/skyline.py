@@ -148,7 +148,8 @@ def buildings():
                    shade(rgb(rng.choice([0x8d877d, 0xb9b4aa, 0x6f6b66, 0xa5927c])), 1))
 
 def sphere():
-    """157 m across and 112 m high. The picture is laid on the side toward the course, as it would look from far off."""
+    """157 m across and 112 m high. The picture is wrapped round the side toward the course, by angle, so that it foreshortens
+    toward the edges as a picture on a ball does."""
     cx, cy = local(-115.16207, 36.12124); R, H = 78.5, 112; zc = H - R
     front = Vector((-cx, -cy, 0)).normalized()
     right = Vector((-front.y, front.x, 0))     # to the right of someone looking at it from the course
@@ -163,7 +164,8 @@ def sphere():
             pts = [(cx + R * n.x, cy + R * n.y, zc + R * n.z) for n in q]
             behind = sum(n.dot(front) for n in q) < -.05 * len(q)
             # the middle of the picture sits where the middle of what shows above the base is
-            uv = [(.02, .98) if behind else (min(1, max(0, .5 + .52 * n.dot(right))), min(1, max(0, .5 + .68 * (n.z - .3)))) for n in q]
+            wrap = lambda n: (.5 + math.atan2(n.dot(right), n.dot(front)) / math.radians(125), .5 + (math.asin(max(-1, min(1, n.z))) - math.radians(23)) / math.radians(115))
+            uv = [(.02, .98) if behind else tuple(min(1, max(0, t)) for t in wrap(n)) for n in q]
             face('screen', pts, (1, 1, 1), uv)
     block(disc_ring(cx, cy, 74, 40), 0, 9, rgb(0x2a2c30), rgb(0x3a3c40))
 

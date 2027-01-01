@@ -1,6 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial,
-  MeshStandardMaterial, RepeatWrapping, RGBAFormat, SRGBColorSpace, TextureLoader, type Material, type Object3D,
+  BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, RepeatWrapping, RGBAFormat, SRGBColorSpace, TextureLoader, type Material, type Object3D,
 } from 'three';
 import type { Course } from '../course/course';
 import { Kit } from './kit';
@@ -129,8 +128,8 @@ function sphere(course: Course): { material: Material; show: () => void } {
     const i = t < until ? remark : idle;
     map.offset.set((i % ACROSS) / ACROSS, (DOWN - 1 - Math.floor(i / ACROSS)) / DOWN);
   };
-  // A screen makes its own light, whatever the hour.
-  return { material: new MeshBasicMaterial({ map, toneMapped: false }), show };
+  // The sun lights and shades it like any ball its size, and the screen's own glow keeps the picture readable on the shaded side.
+  return { material: new MeshStandardMaterial({ map, color: 0xbfbfbf, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.22, roughness: 0.38, metalness: 0.15 }), show };
 }
 
 /** The clubhouse front that looks over the 18th: cream walls, tall bronze windows, a red awning and a terrace. */
