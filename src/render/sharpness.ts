@@ -28,6 +28,8 @@ export class Sharpness {
   private readonly sizes: number[];
   /** Frame time that has been accepted; only something clearly slower starts another search. */
   private accepted = SLOW;
+  /** How long it stays accepted. Doubled by each smaller picture that gained nothing, as on a screen held to 30 pictures a second. */
+  private wears = WEARS;
 
   /** `least` is the smallest size that may be used. */
   constructor(private readonly apply: (scale: number) => void, least = 0) { this.sizes = SIZES.filter((s, i) => !i || s >= least); }
@@ -39,7 +41,7 @@ export class Sharpness {
     this.sum += ms; if (ms > this.top) { this.next = this.top; this.top = ms; } else if (ms > this.next) this.next = ms;
     if (this.count < SETTLE + SAMPLE) return;
     const pace = (this.sum - this.top - this.next) / (SAMPLE - 2); this.count = SETTLE; this.sum = this.top = this.next = 0;
-    this.calm++; if (this.accepted > SLOW && this.calm > WEARS) { this.accepted = SLOW; this.calm = 0; }
+    this.calm++; if (this.accepted > SLOW && this.calm > this.wears) { this.accepted = SLOW; this.calm = 0; }
     if (this.mode === 'watch') {
       if (pace > this.accepted && this.size < this.sizes.length - 1) {
         if (this.rose && this.calm < SOON) this.patience = Math.min(MOST, this.patience * 2);
@@ -51,7 +53,7 @@ export class Sharpness {
     }
     const climbed = this.mode === 'climb'; this.mode = 'watch';
     if (climbed) { if (pace > SLOW) { this.patience = Math.min(MOST, this.patience * 2); this.set(this.size + 1); } else { this.accepted = SLOW; this.rose = true; this.calm = 0; } return; }
-    if (pace > EASY && pace > this.before * 0.95) { this.accepted = this.before * 1.3; this.set(this.from); return; }
+    if (pace > EASY && pace > this.before * 0.95) { this.accepted = this.before * 1.3; this.calm = 0; this.wears = Math.min(WEARS * 8, this.wears * 2); this.set(this.from); return; }
     // Smaller is faster. Keep it, and go on if that was not enough.
     this.accepted = SLOW;
   }

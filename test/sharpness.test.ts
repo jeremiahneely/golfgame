@@ -31,3 +31,4 @@ test('a phone that only just keeps up does not go up and down for ever', () => {
   let changes = 0; const s = new Sharpness(() => { changes++; }, 0.5 / 0.6); for (let i = 0; i < 36000; i++) s.frame(s.scale === 1 && i % 15 === 0 ? 33.3 : 16.7); expect(changes).toBeLessThan(20);
 });
 test('a phone that gains little at first tries again as it gets warmer', () => { const s = new Sharpness(() => {}, 0.5 / 0.6); for (let i = 0; i < 20000; i++) s.frame(i < 4000 ? 17.9 + 0.2 * s.scale : 12 + 9 * s.scale ** 2); expect(s.scale).toBeLessThan(1); });
+test('a phone held to 30 frames a second is tried less and less often', () => { let changes = 0; const s = new Sharpness(() => { changes++; }, 0.5 / 0.6); for (let i = 0; i < 18000; i++) s.frame(33.3); expect(changes).toBeLessThan(7); });
