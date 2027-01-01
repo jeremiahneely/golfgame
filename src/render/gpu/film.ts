@@ -70,7 +70,7 @@ export class Film {
 
     // Distance ahead of the eye, at half size.
     const distanceOf = (raw: Node): Node => u.clip.y.div(max(raw.add(u.clip.x), 1e-9));
-    const flat = pass(Fn(() => vec4(min(distanceOf(textureLoad(depth, ivec2(screenCoordinate.xy.floor().mul(2))).r), 6e4), 0, 0, 1))());
+    const flat = pass(Fn(() => vec4(min(distanceOf(textureLoad(depth, ivec2(screenCoordinate.xy.floor().mul(2).mul(vec2(this.full).div(vec2(this.room))))).r), 6e4), 0, 0, 1))());
     const flatAt = (at: Node): Node => texture(this.flat.texture, clamp(at, 0.001, 0.999)).level(0).r;
     // A point in front of the eye, from where it is in the picture and how far off.
     const point = (at: Node, z: Node): Node => { const q = u.unproject.mul(vec4(at.x.mul(2).sub(1), float(1).sub(at.y.mul(2)), 0.5, 1)); const d = q.xyz.div(q.w); return d.mul(z.div(d.z.negate())); };
@@ -278,7 +278,7 @@ export class Film {
       total.assign(dot(kx, vec3(1)).mul(dot(ky, vec3(1)))); shares.assign(dot(gx, vec3(1)).mul(dot(gy, vec3(1))));
       near.assign(exp(min(X2.x, min(X2.y, X2.z)).add(min(Y2.x, min(Y2.y, Y2.z))).mul(u.tight)));
       // The nearest of the four depths round the spot, in one look.
-      const four = texture(depth, spot.sub(u.aside).div(low)).gather(0).toVar(); depth_.assign(max(max(four.x, four.y), max(four.z, four.w)));
+      const four = texture(depth, spot.sub(u.aside).div(vec2(this.room))).gather(0).toVar(); depth_.assign(max(max(four.x, four.y), max(four.z, four.w)));
       const still = calm.div(shares).toVar(), here = clamp(sum.div(total), least, most).toVar();
       // The rim of somebody moving has only this frame to go by, and the crisp curve would show it as steps.
       // It is drawn along the edge instead: far along it, and only a little way across.
@@ -305,7 +305,7 @@ export class Film {
     })());
     this.jobs = { settle, rise, flat, occlude, smooth, blur, gather, spread, show };
   }
-  private readonly pixels = uniform(new Vector2(1, 1)); private readonly full = uniform(new Vector2(1, 1)); private readonly out = uniform(new Vector2(1, 1));
+  private readonly pixels = uniform(new Vector2(1, 1)); private readonly full = uniform(new Vector2(1, 1)); /** Pixels that there is room for in the scene's target, of which `full` are drawn. */ private readonly room = uniform(new Vector2(1, 1)); private readonly out = uniform(new Vector2(1, 1));
 
   /**
    * Soft shade and short shadows at a point of the scene, from the frame before: x for skylight, y for sunlight. Ground that was behind somebody then, or outside the picture, takes the
@@ -352,13 +352,22 @@ export class Film {
 
   /** `width` and `height` are the picture's. The scene is drawn at `share` of them. */
   resize(width: number, height: number, share = 1): void {
-    const even = (v: number) => Math.max(16, Math.round(v)), W = even(width), H = even(height), w = even(width * share), h = even(height * share); if (this.size.x === w && this.size.y === h && this.whole.x === W && this.whole.y === H) return;
-    const other = this.whole.x !== W || this.whole.y !== H; this.share = share; this.u.tight.value = -2 / share ** 2; this.whole.set(W, H); this.out.value.set(W, H);
+    const even = (v: number) => Math.max(16, Math.round(v)), W = even(width), H = even(height), w = even(width * share), h = even(height * share); if (this.scene.width === w && this.scene.height === h && this.whole.x === W && this.whole.y === H) return;
+    this.whole.set(W, H); this.out.value.set(W, H);
     const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
-    this.size.set(w, h); this.full.value.set(w, h); this.pixels.value.set(hw, hh); this.scene.setSize(w, h);
-    // The pictures before it stay good where only the scene behind them changes size. So does the last shade, which the next scene reads: emptied here, leaves would flash for a frame.
-    if (other) { this.fit(); this.cut(); this.shade.setSize(hw, hh); } for (const t of [this.flat, this.rawShade, this.soft]) t.setSize(hw, hh); for (const t of this.beams) t.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
+    this.pixels.value.set(hw, hh); this.room.value.set(w, h); this.scene.setSize(w, h); this.most = share; this.narrow(1);
+    this.fit(); this.cut(); for (const t of [this.flat, this.rawShade, this.shade, this.soft]) t.setSize(hw, hh); for (const t of this.beams) t.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
     this.glow.forEach((g, i) => { for (const t of [g, this.glowUp[i]]) t.setSize(Math.max(4, w >> (i + 2)), Math.max(4, h >> (i + 2))); });
+  }
+
+  private most = 1;
+  /**
+   * Draws the scene at `k` of its size from now on, in a corner of its target. Nothing is made anew, so a phone can do this at any time without holding up a frame: with targets
+   * of another size it has some fourteen pictures to set up, and over a hundred lists that name them. All that is made from the scene keeps its size.
+   */
+  narrow(k: number): void {
+    const { x, y } = this.room.value as Vector2, w = Math.max(16, Math.round(x * k)), h = Math.max(16, Math.round(y * k)); this.share = this.most * k; this.u.tight.value = -2 / this.share ** 2;
+    this.size.set(w, h); this.full.value.set(w, h); this.scene.viewport.set(0, 0, w, h);
   }
 
   private draw(m: NodeMaterial, to: RenderTarget | null): void { this.quad.material = m; this.renderer.setRenderTarget(to); this.quad.render(this.renderer); }
@@ -384,7 +393,7 @@ export class Film {
     if (on > 0.001 || this.warm > 0) { this.warm--; this.draw(j.gather, this.beams[0]); this.draw(j.spread, this.beams[1]); }
     u.late.value = this.blending ? 0 : 1; if (this.blending) this.settle(scene, camera);
     if (this.steps || lens) this.draw(j.flat, this.flat);
-    if (this.steps) { this.draw(j.occlude, this.rawShade); this.shade.setSize(this.rawShade.width, this.rawShade.height); this.draw(j.smooth, this.shade); this.before.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.eyeBefore.value.copy(camera.position); this.shadeOn.value = 1; }
+    if (this.steps) { this.draw(j.occlude, this.rawShade); this.draw(j.smooth, this.shade); this.before.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.eyeBefore.value.copy(camera.position); this.shadeOn.value = 1; }
     this.downs.forEach((m, i) => this.draw(m, this.glow[i])); for (let i = LEVELS - 2; i >= 0; i--) this.draw(this.ups[i], this.glowUp[i]);
     if (lens) this.draw(j.blur, this.soft);
     const { strength, travel, cart } = this.rush, f = this.fast; f.much.value = strength;

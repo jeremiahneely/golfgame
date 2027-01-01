@@ -33,7 +33,8 @@ import type { Painter, View } from '../view';
 import './cliffs';
 import './ports-all';
 import { GpuGrass } from './grass';
-import { Crew, crewAsked, crewFailed, crewSize } from './crew';
+import { awaySince } from '../away';
+import { Crew, crewAsked, crewCut, crewFailed, crewSize } from './crew';
 import { Film } from './film';
 import { Bundle } from './bundle';
 import { readCounts } from './count';
@@ -167,8 +168,10 @@ export class GpuWorldView implements View {
   private send(): void {
     if (this.giving || --this.wait > 0) return; this.wait = 1;
     if (!this.ahead.length) { this.ahead = this.unseen(1500); if (!this.ahead.length) { this.wait = 90; return; } }
-    const lot: Mesh[] = []; let bytes = 0;
-    while (lot.length < 8 && bytes < 4e5) { const m = this.ahead.pop(); if (!m) break; if (!m.parent || this.given.has(m)) continue; this.given.add(m); lot.push(m); for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) bytes += a?.array.byteLength ?? 0; }
+    const lot: Mesh[] = [], weight = (m: Mesh): number => [...Object.values(m.geometry.attributes), m.geometry.index].reduce((n, a) => n + (a?.array.byteLength ?? 0), 0); let bytes = 0;
+    while (lot.length < 8 && this.ahead.length) { const m = this.ahead[this.ahead.length - 1]; if (!m.parent || this.given.has(m)) { this.ahead.pop(); continue; } const more = weight(m); if (lot.length && bytes + more > LOAD) break; this.ahead.pop(); this.given.add(m); lot.push(m); bytes += more; }
+    // What is heavy by itself goes alone, and the frames after it get a rest.
+    this.wait = Math.max(1, Math.ceil(bytes / LOAD));
     if (!lot.length) return; const done = () => { this.giving = false; }; this.giving = true; this.prepare(lot).then(done, done);
   }
   /**
@@ -178,6 +181,7 @@ export class GpuWorldView implements View {
   async actorsReady(progress: (f: number) => void = () => {}, later: Object3D[] = []): Promise<void> {
     // Only the helpers can build beside the game. Without them, a shader built in play would stop it.
     const { health, crew } = this, rest = crew?.working ? later.flatMap((o) => samples(o)) : [], all = samples(this.scene, rest.length ? later : []), LOT = 6, SHADERS = 0.75; this.scene.updateMatrixWorld(true);
+    const cut = crewCut(); if (cut) this.loading.push(cut);
     let since = performance.now(); const lap = (): string => { const now = performance.now(), took = now - since; since = now; return `${(took / 1000).toFixed(1)} s`; }, slow: { took: number; name: string }[] = [];
     await health.within(this.finished(), 'preparing the course'); this.loading.push(`Course handed over in ${lap()}`);
     for (let i = 0; i < all.length;) {
@@ -282,7 +286,7 @@ export class GpuWorldView implements View {
     if (this.fitted.x !== width || this.fitted.y !== height) { this.fitted.x = width; this.fitted.y = height; this.renderer.setSize(width, height, false); }
     const { picture, share, pixels } = this.settings, part = share < 1, k = drawRatio({ pixelRatio: picture, pixels }, devicePixelRatio, width, height) * (part ? 1 : this.scale);
     // Where the scene is smaller than the picture, a phone that runs slow draws a smaller scene still, and the picture keeps its size.
-    this.post.resize(width * k, height * k, part ? share * this.scale : 1);
+    this.post.resize(width * k, height * k, part ? share : 1); if (part) this.post.narrow(this.scale);
     this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
   }
   scaleResolution(k: number): void { this.scale = k; }
@@ -402,6 +406,8 @@ async function briskly<T>(build: () => Promise<T>): Promise<T> {
 
 /** Longest that any one step of opening a course may take before the graphics card counts as stuck. */
 const PATIENCE = 60000;
+/** How much scenery goes over in one frame, in bytes, short of a single thing that weighs more. */
+const LOAD = 4e5;
 
 /** Watches the graphics device: whether it is still there, and what it has complained about. */
 class Health {
@@ -422,8 +428,9 @@ class Health {
   }
   /** Waits for a step of opening the course, unless the device goes away or never answers. */
   async within<T>(step: Promise<T>, doing: string, patience = PATIENCE): Promise<T> {
-    let timer = 0; const late = new Promise<never>((_, no) => { timer = window.setTimeout(() => no(new Unfit(`WebGPU got stuck while ${doing}.${this.errors[0] ? ` First error: ${this.errors[0]}` : ''}`)), patience); });
-    try { return await Promise.race([step, late, this.stop]); } catch (e) { throw e instanceof Unfit ? new Unfit(`${e.message}${e.message.includes(doing) ? '' : ` It was ${doing}.`}`) : new Unfit(`WebGPU failed while ${doing}: ${e instanceof Error ? e.message : String(e)}`); } finally { clearTimeout(timer); }
+    // A phone holds everything up while the game is out of sight, so then the wait starts over.
+    let timer = 0, from = performance.now(); const late = new Promise<never>((_, no) => { const wait = (): void => { timer = window.setTimeout(() => { if (awaySince(from)) { from = performance.now(); wait(); return; } no(new Unfit(`WebGPU got stuck while ${doing}.${this.errors[0] ? ` First error: ${this.errors[0]}` : ''}`)); }, patience); }; wait(); });
+    try { return await Promise.race([step, late, this.stop]); } catch (e) { throw e instanceof Unfit ? Object.assign(new Unfit(`${e.message}${e.message.includes(doing) ? '' : ` It was ${doing}.`}`), { excused: e.excused }) : new Unfit(`WebGPU failed while ${doing}: ${e instanceof Error ? e.message : String(e)}`); } finally { clearTimeout(timer); }
   }
   check(doing: string): void { if (this.errors.length) throw new Unfit(`WebGPU reported ${this.errors.length} error${this.errors.length > 1 ? 's' : ''} while ${doing}. First error: ${this.errors[0]}`); }
   end(): void { this.over = true; setConsoleFunction(null as never); }
