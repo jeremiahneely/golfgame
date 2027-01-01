@@ -20,14 +20,14 @@ export const triangles = (o: Object3D, g: BufferGeometry): number => {
 };
 /** Lets through, each frame, the next things of a scene up to a number of triangles, until each has had its turn. The first always goes, however large it is. */
 export class Turns {
-  private readonly had = new Set<object>(); private now: object | null = null; private spent = 0;
+  private readonly had = new Set<object>(); private readonly now = new Set<object>(); private spent = 0;
   /** Set when something had to wait for the next frame. */
   more = false;
-  start(): void { this.spent = 0; this.more = false; this.now = null; }
+  start(): void { this.spent = 0; this.more = false; this.now.clear(); }
   next(o: object, cost: number, most: number): boolean {
-    if (o === this.now) return true; if (this.had.has(o)) return false;
+    if (this.now.has(o)) return true; if (this.had.has(o)) return false;
     if (this.spent && this.spent + cost > most) { this.more = true; return false; }
-    this.had.add(o); this.now = o; this.spent += cost; return true;
+    this.had.add(o); this.now.add(o); this.spent += cost; return true;
   }
 }
 /* eslint-disable @typescript-eslint/no-explicit-any */

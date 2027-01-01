@@ -1,4 +1,4 @@
-import { FogExp2, Group, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, type Vector4, setConsoleFunction, type BufferAttribute, type Material, type Object3D, type Texture } from 'three';
+import { FogExp2, type Light, Group, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, type Vector4, setConsoleFunction, type BufferAttribute, type Material, type Object3D, type Texture } from 'three';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { Unfit } from '../backend';
 import type { Trial } from '../bench';
@@ -43,7 +43,8 @@ import { GpuMarks } from './marks';
 import { evenNoise } from './noise';
 import { GpuPonds } from './ponds';
 import { outdoors } from './material';
-import { keepShare } from './steady';
+import { keepShare, moves } from './steady';
+import { dryIn } from '../actorShadow';
 import { dress } from './ports';
 import { GpuSea } from './sea';
 import type { Body } from '../prairie';
@@ -93,7 +94,7 @@ export class GpuWorldView implements View {
     const r = renderer, q = settings, { device } = r.backend as unknown as { device: GPUDevice }; sameEverywhere(device); this.bundle = new Bundle(device);
     this.health = health; health.broke = (why) => { if (this.crew?.working) crewFailed(); this.lost(why); };
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false;
-    this.restore = keepNumbers(r); sendWhole(r); keepShare(r); r.setClearColor(0x000000, 1); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
+    this.restore = keepNumbers(r); sendWhole(r); tellApart(r); keepShare(r); r.setClearColor(0x000000, 1); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
     this.post = new Film(r, 4, q.occlusion, airOf(course.data)); this.post.blend = true;
     this.sun = sunDirection(course.data);
     const sky = createSky(assets.tex.sky, course.data, this.sun); outdoors(airOf(course.data)); this.skylight = new Skylight(r, sky); this.scene.environment = this.skylight.texture; const day = lightOf(course.data); this.scene.environmentIntensity = SKY * day.ambient; this.scene.add(sky.mesh);
@@ -164,10 +165,10 @@ export class GpuWorldView implements View {
    * twenty megabytes, and a phone stops for a second or two to take that in at once.
    */
   private send(): void {
-    if (this.giving || --this.wait > 0) return; this.wait = 2;
+    if (this.giving || --this.wait > 0) return; this.wait = 1;
     if (!this.ahead.length) { this.ahead = this.unseen(1500); if (!this.ahead.length) { this.wait = 90; return; } }
     const lot: Mesh[] = []; let bytes = 0;
-    while (lot.length < 4 && bytes < 4e5) { const m = this.ahead.pop(); if (!m) break; if (!m.parent || this.given.has(m)) continue; this.given.add(m); lot.push(m); for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) bytes += a?.array.byteLength ?? 0; }
+    while (lot.length < 8 && bytes < 4e5) { const m = this.ahead.pop(); if (!m) break; if (!m.parent || this.given.has(m)) continue; this.given.add(m); lot.push(m); for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) bytes += a?.array.byteLength ?? 0; }
     if (!lot.length) return; const done = () => { this.giving = false; }; this.giving = true; this.prepare(lot).then(done, done);
   }
   /**
@@ -195,8 +196,17 @@ export class GpuWorldView implements View {
     // What stands along the hole goes over now, and the rest while the game runs.
     const near = this.unseen(60); for (const m of near) this.given.add(m); for (let i = 0; i < near.length; i += LOT * 2) { await health.within(briskly(() => this.prepare(near.slice(i, i + LOT * 2))), 'sending the scenery'); }
     if (await health.within(this.post.dark(), 'reading the first picture')) throw new Unfit('WebGPU drew only a black picture here, so WebGL draws instead.');
-    this.last.set(1e9, 0, 0); this.relight(); this.open = true;
+    await this.checkLeaves(); this.last.set(1e9, 0, 0); this.relight(); this.open = true;
     if (crew) void this.finish(crew, rest);
+  }
+  /** Trees are drawn in two steps that have to meet to the last digit (`Outline` in trees.ts). Where a device cannot do that they are drawn the slower way. */
+  private async checkLeaves(): Promise<void> {
+    const { scene, camera: cam, renderer: r } = this, ahead = cam.getWorldDirection(new Vector3()).setY(0).normalize(), to = cam.position.clone().add(ahead), turn = cam.quaternion.clone(), end = this.trees.rehearse(cam.position, ahead); if (!end) return;
+    const hidden = scene.children.filter((o) => o.visible && o !== this.trees.group && !(o as Light).isLight), target = r.getRenderTarget(); let missed: number | null;
+    try { for (const o of hidden) o.visible = false; cam.lookAt(to); cam.updateMatrixWorld(); r.setRenderTarget(this.post.target); r.render(scene, cam); missed = await this.health.within(this.post.missed(), 'looking at the leaves'); }
+    finally { r.setRenderTarget(target); for (const o of hidden) o.visible = true; cam.quaternion.copy(turn); cam.updateMatrixWorld(); end(); }
+    this.loading.push(`Leaves ${missed === null ? 'not seen, taken as they are' : `missed by their light: ${(missed * 100).toFixed(1)}%`}`); if (missed === null || missed < 0.01) return;
+    const again = this.trees.eachByItself(); for (let i = 0; i < again.length; i += 4) await this.health.within(briskly(() => this.prepare(again.slice(i, i + 4))), 'building shaders'); this.loading.push('Leaves drawn the slower way');
   }
   /** Builds what the game could start without, a few things at a time, and sends the helpers home. */
   private async finish(crew: Crew, rest: Object3D[]): Promise<void> {
@@ -325,6 +335,15 @@ const AHEAD = new Vector3(), FOCUS = new Vector3();
 const FLAGS = ['#c92f25', '#f2efe2', '#2456a8', '#f2c81a', '#1d1e22', '#e8762c'];
 const rangeFlags = (c: Course): readonly Hole[] => c.areas.find((a) => a.kind === 'range')?.holes ?? [];
 
+/**
+ * Three works out a shader once for everything of one material and one kind of shape, and takes it from a list after that. What moves or stays dry has a shader of its own here,
+ * which three cannot know, so it is told apart in the name. For the list to work at all a material must not change while its shader is worked out: three counts every field of it
+ * but those that begin with a line (`_lies` in material.ts).
+ */
+function tellApart(r: WebGPURenderer): void {
+  type Drawn = { object: Object3D; initialCacheKey: number }; const names = new WeakMap<Drawn, string>();
+  (r as unknown as { _nodes: { getForRenderCacheKey(o: Drawn): unknown } })._nodes.getForRenderCacheKey = (o) => { let n = names.get(o); if (!n) names.set(o, n = `${o.initialCacheKey}${dryIn(o.object) ? 'd' : moves(o.object) ? 'm' : ''}`); return n; };
+}
 /**
  * Three sends each changed number of a uniform buffer by itself. The buffers are small and every upload costs far more than its bytes, above all in
  * Safari, so a buffer with more than one change goes in one piece.

@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, Color, DoubleSide, EqualDepth, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, Scene, UnsignedByteType, Vector3, Vector4, type PerspectiveCamera, type Texture,
+  BufferAttribute, BufferGeometry, Color, DoubleSide, EqualDepth, LessEqualDepth, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, Scene, UnsignedByteType, Vector3, Vector4, type PerspectiveCamera, type Texture,
 } from 'three';
 import { NodeMaterial, RenderTarget, type WebGPURenderer } from 'three/webgpu';
 import type { Course, PlacedTree } from '../../course/course';
@@ -40,6 +40,10 @@ class Outline extends NodeMaterial {
     this.alphaToCoverage = true; this.colorWrite = false; this.fog = this.lights = false;
     of.maskNode = of.opacityNode = null; of.alphaToCoverage = false; of.depthWrite = false; of.depthFunc = EqualDepth;
   }
+  /** The same outline in a glaring red, which stays to be seen wherever the lit leaf misses it. */
+  glaring(): NodeMaterial { const k = new NodeMaterial(); k.side = this.side; k.positionNode = this.positionNode; k.maskNode = this.maskNode; k.opacityNode = this.opacityNode; k.colorNode = vec4(1000, 0, 0, 1); k.alphaToCoverage = true; k.fog = k.lights = false; return k; }
+  /** Gives the lit material its holes back, to be drawn by itself as before. */
+  undo(of: NodeMaterial): void { of.maskNode = this.maskNode; of.opacityNode = this.opacityNode; of.alphaToCoverage = of.depthWrite = true; of.depthFunc = LessEqualDepth; of.needsUpdate = true; }
 }
 /** Gives a mesh of leaves its outline, which shares its places and comes and goes with it. */
 function outlined(mesh: Mesh, outline: Outline): void { const o = new Mesh(mesh.geometry, outline); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = -1; o.layers.mask = mesh.layers.mask; mesh.add(o); }
@@ -298,6 +302,21 @@ export class GpuTrees {
       for (const b of this.kinds[t.variant]![map]) b.put(t, Math.min(share, b.share));
     }
     for (const k of this.kinds) if (k) for (const b of k[map]) b.send();
+  }
+  /**
+   * Stands a few trees alone before the eye, their outlines in red, to see whether this device puts a leaf in the same place twice. Gives back what ends it, or nothing where no tree
+   * grows. Were the two to differ, the leaves would be gone or flicker.
+   */
+  rehearse(eye: Vector3, ahead: Vector3): (() => void) | null {
+    const k = this.kinds.find((k) => k); if (!k) return null; const b = k.leaves[0], t = this.spots.find((t) => this.kinds[t.variant] === k)!, mesh = b.mesh.children[0] as Mesh, was = mesh.material as Outline, red = was.glaring(), shown = this.group.children.filter((o) => o.visible);
+    for (const o of shown) o.visible = false; b.count = 0;
+    for (const [away, side] of [[1.2, 0], [4, -1], [9, 3]]) { const d = away * t.size; b.put({ ...t, x: eye.x + ahead.x * d - ahead.z * side * t.size, y: eye.y - t.size * 0.5, z: eye.z + ahead.z * d + ahead.x * side * t.size }, 0.999); }
+    b.send(); mesh.material = red; return () => { mesh.material = was; red.dispose(); b.count = 0; b.send(); for (const o of shown) o.visible = true; this.last.set(1e9, 0, 0); };
+  }
+  /** Goes back to lighting every layer of leaves, each with its own holes, and says which things need their shaders again. */
+  eachByItself(): Mesh[] {
+    const all = [...this.kinds.flatMap((k) => (k ? k.leaves.map((b) => b.mesh) : [])), this.cards], done = new Set<unknown>();
+    return all.filter((m) => { const o = m.children[0] as Mesh, lit = m.material as NodeMaterial; m.remove(o); if (done.has(lit)) return false; done.add(lit); (o.material as Outline).undo(lit); return true; });
   }
   dispose(): void { for (const t of this.atlas) t.dispose(); }
 }
