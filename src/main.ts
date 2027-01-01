@@ -19,7 +19,7 @@ import { Unfit, asksSoFar, giveUp, givenUp, hindrance, openView, wanted } from '
 import { back } from './render/away';
 import { Ease } from './render/ease';
 import { Sharpness } from './render/sharpness';
-import { spacing } from './render/pace';
+import { Rest, spacing } from './render/pace';
 import type { Pace } from './render/bench';
 
 export { loadSounds } from './render/assets';
@@ -110,18 +110,19 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   let halved = false;
   const phone = matchMedia('(pointer: coarse)').matches;
   const tick = (dt: number) => { game.update(dt); traffic?.show(view.camera.position); view.render(dt, game.wind); };
+  const rest = new Rest(); if (phone) for (const k of ['pointerdown', 'pointermove', 'pointerup', 'keydown'] as const) addEventListener(k, () => { rest.stir(performance.now()); }, { signal, capture: true, passive: true });
   const loop = (t: number) => {
     if (signal.aborted || lost || !running) return;
     if (tickedAt && graphics.meter) beats.push(t - tickedAt);
     if (sharpness instanceof Ease && tickedAt) sharpness.tick(t - tickedAt); tickedAt = t;
     // A frame that would only wait behind others is left out, so what is counted below is what is really drawn.
     if (view.busy?.()) { behind = true; next = requestAnimationFrame(loop); return; }
-    const panel = game.covered, least = spacing({ touch: phone, panel, saver: graphics.saver });
+    const panel = game.covered, calm = phone && !panel && rest.resting(t), least = spacing({ touch: phone, panel, saver: graphics.saver, rest: calm });
     if (t - last < least) { next = requestAnimationFrame(loop); return; }
     // Frames left out behind a panel say nothing about how fast the device is, and neither does the first one after them.
-    const timed = !panel && !halved; halved = panel;
+    const timed = !panel && !calm && !halved; halved = panel || calm;
     const raw = (t - last) / 1000; last = t;
-    const from = performance.now(); try { tick(Math.min(0.05, Math.max(0.001, raw))); work += (performance.now() - from - work) * 0.06; missed = 0; } catch (e) {
+    const from = performance.now(); try { tick(Math.min(0.05, Math.max(0.001, raw))); work += (performance.now() - from - work) * 0.06; missed = 0; if (phone) rest.drawn(t, view.camera, game.moving); } catch (e) {
       // One bad frame is passed over. Only when they keep coming is something really broken.
       if (++missed < 20) { console.error(e); next = requestAnimationFrame(loop); return; }
       const why = e instanceof Error ? e.message : String(e);
@@ -139,8 +140,8 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
       // The average hides a single late picture, which is what a stutter is, so those of the last ten seconds are told too. Where a picture was left out to wait
       // for the graphics chip, it was the chip; otherwise it may have been the browser, the game itself, or a browser that waits for the chip.
       if (raw > 0.024 && !graphics.saver) lates.push({ t, chip: behind }); while (lates.length && lates[0].t < t - 10000) lates.shift();
-      if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms${view.chip ? ` and ${Math.round(view.chip())} on the chip` : ''}, ${BACKENDS[view.backend]}${graphics.saver ? ', held to 30 by Battery saver' : `, ${lates.length} late in 10 s (${lates.filter((l) => l.chip).length} by the chip)${sharpness instanceof Ease ? `, scene ${Math.round(sharpness.scale * 100)}%` : ''}, screen at ${Math.round(1000 / Math.max(1, beats.sort((a, b) => a - b)[beats.length >> 1] ?? 1000))}`}`; beats.length = 0; }
     }
+    if (graphics.meter && t - shown > 500) { shown = t; meter.textContent = `${Math.round(display.fps)} fps, ${Math.round(work)} ms${view.chip ? ` and ${Math.round(view.chip())} on the chip` : ''}, ${BACKENDS[view.backend]}${graphics.saver ? ', held to 30 by Battery saver' : calm ? ', resting at 30 while nothing moves' : `, ${lates.length} late in 10 s (${lates.filter((l) => l.chip).length} by the chip)${sharpness instanceof Ease ? `, scene ${Math.round(sharpness.scale * 100)}%` : ''}, screen at ${Math.round(1000 / Math.max(1, beats.sort((a, b) => a - b)[beats.length >> 1] ?? 1000))}`}`; beats.length = 0; }
     behind = false;
     next = requestAnimationFrame(loop);
   };
