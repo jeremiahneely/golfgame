@@ -132,6 +132,9 @@ This is where a good course and a great one part. List the five things that some
 - Hills painted on the horizon: set `group.userData.painted` to the distance in metres where they start, or the haze turns them grey. A material with `fog: false` needs `userData.far = true`.
 - Only `.json` files that are courses may lie directly in `src/courses/`; put other data in a folder below it, such as `src/courses/planting/`.
 - Lean low plants with the slope they stand on, or they look like stepping stones.
+- A creek that runs through a pipe under a road or path must not be cut through it. Leave the ground there as surveyed, or traffic drops into the bed (`PIPES` in `shadow_creek_survey.py`).
+- A tee can match the card's yards and still belong to no hole. Look from it: if a wood stands in front, match it again.
+- The same course by day and by night is two thin configs over one shared file, as `shadow-creek.py` and `shadow-creek-night.py`.
 - The game draws with WebGPU by default and falls back to WebGL. The tour uses WebGL, which is quicker without a graphics card; the menu pictures use WebGPU, so look at those with the same care.
 - A new material with its own shader needs a second version for WebGPU. Avoid it: a plain material with vertex colours and a texture the game already has does nearly everything.
 
