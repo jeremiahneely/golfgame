@@ -262,7 +262,7 @@ export class Film {
     const rise = pass(Fn(() => {
       const at = uv(), low = vec2(this.full), end = ivec2(this.full).sub(1).toVar(), spot = at.mul(low).toVar(), base = floor(spot.sub(u.aside)).toVar(), mid = ivec2(base).clamp(ivec2(0), end).toVar();
       const lit = vec3(0).toVar(); If(u.beams.greaterThan(0), () => { lit.assign(shafts(at)); });
-      const mean = vec3(0).toVar(), square = vec3(0).toVar(), least = vec3(9).toVar(), most = vec3(-9).toVar(), sum = vec3(0).toVar(), total = float(0).toVar(), calm = float(0).toVar(), shares = float(0).toVar(), near = float(0).toVar(), depth_ = float(0).toVar();
+      const mean = vec3(0).toVar(), square = vec3(0).toVar(), least = vec3(9).toVar(), most = vec3(-9).toVar(), sum = vec3(0).toVar(), total = float(0).toVar(), even = vec3(0).toVar(), calm = float(0).toVar(), shares = float(0).toVar(), near = float(0).toVar(), depth_ = float(0).toVar();
       // A curve through the samples that keeps edges crisp.
       const curve = (d: Node): Node => { const x = abs(d), x2 = x.mul(x); return select(x.lessThan(1), x2.mul(x).mul(1.5).sub(x2.mul(2.5)).add(1), x2.mul(x).mul(-0.5).add(x2.mul(2.5)).sub(x.mul(4)).add(2).mul(x.lessThan(2).select(float(1), float(0)))); };
       const rim: [Node, Node][] = [];
@@ -270,7 +270,7 @@ export class Film {
         const s = textureLoad(this.scene.texture, mid.add(ivec2(x, y)).clamp(ivec2(0), end)).toVar(), c = pack(clamp(s.rgb.add(lit), 0, 60)).toVar();
         // What moves by itself was not drawn aside.
         const off = base.add(vec2(x + 0.5, y + 0.5)).add(u.aside.mul(s.a)).sub(spot).toVar(), k = curve(off.x).mul(curve(off.y)).toVar(), g = exp(dot(off, off).mul(-2.5)).toVar(); rim.push([c, off]);
-        sum.addAssign(c.mul(k)); total.addAssign(k); calm.addAssign(s.a.mul(g)); shares.addAssign(g); near.assign(max(near, exp(dot(off, off).mul(u.tight)))); mean.addAssign(c); square.addAssign(c.mul(c)); least.assign(min(least, c)); most.assign(max(most, c));
+        sum.addAssign(c.mul(k)); total.addAssign(k); even.addAssign(c.mul(g)); calm.addAssign(s.a.mul(g)); shares.addAssign(g); near.assign(max(near, exp(dot(off, off).mul(u.tight)))); mean.addAssign(c); square.addAssign(c.mul(c)); least.assign(min(least, c)); most.assign(max(most, c));
       }
       for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) depth_.assign(max(depth_, textureLoad(depth, mid.add(ivec2(x, y)).clamp(ivec2(0), end)).r));
       const still = calm.div(shares).toVar(), here = clamp(sum.div(total), least, most).toVar();
@@ -282,15 +282,19 @@ export class Film {
         for (const [c, off] of rim) { const across = dot(off, over), along = off.x.mul(over.y).sub(off.y.mul(over.x)), k = exp(across.mul(across).mul(mix(3.2, 5, edge)).add(along.mul(along).mul(mix(3.2, 0.8, edge))).negate()).toVar(); all.addAssign(c.mul(k)); weight.addAssign(k); }
         here.assign(mix(here, all.div(weight), max(edge, smoothstep(0, 0.25, still).mul(smoothstep(0, 0.25, still.oneMinus())))));
       });
+      // A spot with little before it to go by shows mostly this frame's few samples, and the crisp curve would turn blades of grass into dots. It is read more evenly.
+      const alone = float(1).toVar(), old_ = vec3(0).toVar(), share = float(0).toVar(); even.divAssign(shares);
       const q = this.again.mul(vec4(at.x.mul(2).sub(1), float(1).sub(at.y.mul(2)), depth_, 1)).toVar(), then = vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5))).toVar();
       const inside = step(abs(then.x.sub(0.5)), 0.5).mul(step(abs(then.y.sub(0.5)), 0.5)).mul(step(0, q.w));
       If(this.kept.mul(inside).mul(still).greaterThan(0.01), () => {
         const [seen, rest_] = before(then, vec2(this.out)), moved = length(then.sub(at).mul(vec2(this.out))).toVar(); mean.divAssign(9);
         const wide = sqrt(max(square.div(9).sub(mean.mul(mean)), 0)).mul(mix(1.8, 1.25, smoothstep(0.1, 1.5, moved))).add(0.002).toVar(), old = pack(max(seen, 0)).sub(mean).toVar(), past = abs(old).div(wide).toVar(); const strange = max(past.x, max(past.y, past.z)).toVar(); old.assign(mean.add(old.div(max(1, strange))));
         // Where what was there does not fit what is there now, blades in the wind for one, all nine samples count at once. One here and one there would look like grit.
-        const fresh = max(smoothstep(0.8, 2.2, strange).mul(0.3), max(mix(0.1, 0.18, smoothstep(0.5, 12, moved)), u.young).mul(near.mul(0.95).add(0.05)));
-        here.assign(mix(here, old, fresh.oneMinus().mul(this.kept).mul(still).mul(smoothstep(0.9, 0.99, rest_))));
+        // In a fast turn no spot is looked at twice, so all count alike.
+        const fast = smoothstep(12, 40, moved).toVar(), fresh = max(smoothstep(0.8, 2.2, strange).mul(0.3), max(mix(0.1, 0.18, smoothstep(0.5, 12, moved)), u.young).mul(mix(near.mul(0.95).add(0.05), 1, fast)));
+        old_.assign(old); share.assign(fresh.oneMinus().mul(this.kept).mul(still).mul(smoothstep(0.9, 0.99, rest_))); alone.assign(max(smoothstep(0.18, 0.32, share.oneMinus()), fast));
       });
+      here.assign(mix(mix(here, even, alone.mul(smoothstep(0.9, 1, still))), old_, share));
       return vec4(unpack(here), still);
     })());
     this.jobs = { settle, rise, flat, occlude, smooth, blur, gather, spread, show };
