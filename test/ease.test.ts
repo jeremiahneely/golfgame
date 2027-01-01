@@ -31,5 +31,6 @@ describe('a phone at 60', () => {
     const q = play((k, m) => hot(m < 2 ? 20 : 13)(k), { mins: 8 }); expect(q.low).toBeLessThan(0.9); expect(q.end).toBeGreaterThan(0.97);
   });
   test('keeps its sharpness where the time goes somewhere else', () => { expect(play(hot(26, 0), { mins: 10 }).mean).toBeGreaterThan(0.85); });
+  test('stays small for a chip so slow that every picture is late at any size, as long as more of them come', () => { const p = play(hot(45), { mins: 10 }); expect(p.fps).toBeGreaterThan(30); expect(p.mean).toBeLessThan(0.8); });
   test('never goes below the least size it is given', () => { expect(play(hot(40)).low).toBe(0.75); expect(play(hot(40), { least: 1 }).changes).toBe(0); });
 });

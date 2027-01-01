@@ -73,6 +73,8 @@ import type { Ascent, Burst } from '../course/ascent';
 import type { Fan } from '../tour/gallery';
 
 /** `tv` is something the television is showing before a tee shot. */
+/** Radians a second across the view from which on 30 pictures a second show as steps: some two points of a phone's screen from one to the next. */
+const SWEEP = 0.08, AHEAD = new Vector3();
 type State = 'tv' | 'plan' | 'swing' | 'strike' | 'flight' | 'rest' | 'walk' | 'inside' | 'done' | 'dead';
 /** What the game needs from the page around it. */
 export interface Shell { signal: AbortSignal; options: Options; display: Display;
@@ -1937,6 +1939,19 @@ export class Game {
 
   /** A dialog, the map or a card is up, over a dimmed course. */
   get covered(): boolean { return this.hud.modalOpen; }
+
+  /**
+   * Whether anything in view moves fast enough across the screen for 60 pictures a second to look better than 30. Grass, leaves, water, a golfer shifting from foot to foot and
+   * somebody walking far away do not.
+   */
+  get moving(): boolean {
+    const { state: s, explorer: e, view } = this; if (this.live || this.party || this.rush || this.sip.lifting || e.swiping !== null || (s !== 'plan' && s !== 'walk' && s !== 'done') || this.ball.moving || e.crashing || (s === 'walk' && e.speed > 0.03)) return true;
+    const { position: eye } = view.camera, ahead = view.camera.getWorldDirection(AHEAD), { field } = this.others, car = this.driveway?.car;
+    const seen = (p: Spot, speed: number): boolean => { const x = p.x - eye.x, z = p.z - eye.z, d = Math.hypot(x, z); return speed > d * SWEEP && (d < 6 || x * ahead.x + z * ahead.z > d * 0.5); };
+    // Arms and clubs in a swing are quicker than the one who swings.
+    return field.groups.some((g) => g.people.some((p) => seen(p, p.stroke || p.over ? 2 : p.speed))) || this.drinks.all.some((d) => seen(d.at, Math.abs(d.at.speed))) || this.collectors.list.some((c) => seen(c.at, Math.abs(c.speed)))
+      || (!!car && car.mode !== 'parked') || !!this.course.roads?.traffic.vehicles.some((v) => seen(v, Math.abs(v.speed)));
+  }
 
   update(dt: number): void {
     this.now += dt; this.digest(dt);

@@ -35,7 +35,7 @@ const film = Fn(([light, mood]: Node[]) => {
  * takes away skylight and a shadow takes away sunlight. After that come glow, focus, the film response and a touch of sharpening.
  */
 export class Film {
-  private readonly scene: RenderTarget; private readonly flat: RenderTarget; private readonly rawShade: RenderTarget; private readonly shade: RenderTarget; private readonly soft: RenderTarget; private readonly beams: [RenderTarget, RenderTarget];
+  private readonly scene: RenderTarget; private readonly flat: RenderTarget; private readonly rawShade: RenderTarget; private readonly shade: RenderTarget; private readonly soft: RenderTarget; private readonly streaks: RenderTarget; private readonly beams: [RenderTarget, RenderTarget];
   private readonly glow: RenderTarget[] = []; private readonly glowUp: RenderTarget[] = [];
   /** Where the lens is focused in metres, and how wide the blur behind that grows as a share of the picture's height. */
   readonly lens = new Vector2(10, 0);
@@ -53,7 +53,7 @@ export class Film {
   private readonly lamp = { on: uniform(0), area: uniform(new Vector4()), world: uniform(new Matrix4()) };
   private nightMap: DataTexture | null = null;
   night(light: NightLight): void { this.nightMap = light.map; this.lamps.value = light.map; this.lamp.on.value = 1; this.lamp.area.value.copy(light.area); }
-  private readonly quad = new QuadMesh(undefined as never); private readonly jobs: Record<'settle' | 'rise' | 'flat' | 'occlude' | 'smooth' | 'blur' | 'gather' | 'spread' | 'show', NodeMaterial>; private readonly downs: NodeMaterial[] = []; private readonly ups: NodeMaterial[] = [];
+  private readonly quad = new QuadMesh(undefined as never); private readonly jobs: Record<'settle' | 'rise' | 'streak' | 'flat' | 'occlude' | 'smooth' | 'blur' | 'gather' | 'spread' | 'show', NodeMaterial>; private readonly downs: NodeMaterial[] = []; private readonly ups: NodeMaterial[] = [];
   private readonly u = { /** How many of its pixels the shade is read to the side by. */ loose: uniform(0), /** How quickly a sample counts for less with its distance, in the scene's pixels: about half a pixel of the picture. */ tight: uniform(-2), /** Moves the grain of the soft shade on with every frame, where many frames make one picture. Standing still it would show as a comb. */ turn: uniform(0), unproject: uniform(new Matrix4()), project: uniform(new Matrix4()), sunView: uniform(new Vector3()), clip: uniform(new Vector2()), lens: uniform(this.lens), aspect: uniform(1), sunAt: uniform(new Vector3()), beams: uniform(0), time: uniform(0), double: uniform(0), steps: uniform(8), sharp: uniform(1), late: uniform(1), aside: uniform(new Vector2()), young: uniform(1) };
   /** The view the shade was made for, to find each point again a frame later. */
   private readonly before = uniform(new Matrix4()); private readonly eyeBefore = uniform(new Vector3()); private readonly shadeOn = uniform(0);
@@ -62,7 +62,7 @@ export class Film {
     const mood = live(air.mood, 'vec3'), look = live(air.look, 'vec4');
     const target = (o: object = {}) => new RenderTarget(1, 1, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, ...o });
     this.scene = target({ depthBuffer: true, samples, storeMultisampledColorBuffer: false, depthTexture: new DepthTexture(1, 1, FloatType) }); const depth = this.scene.depthTexture!; depth.minFilter = depth.magFilter = NearestFilter;
-    this.flat = target({ type: FloatType, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter }); this.rawShade = target(); this.shade = target({ minFilter: NearestFilter, magFilter: NearestFilter }); this.soft = target(); this.beams = [target(), target()];
+    this.flat = target({ type: FloatType, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter }); this.rawShade = target(); this.shade = target({ minFilter: NearestFilter, magFilter: NearestFilter }); this.soft = target(); this.streaks = target(); this.beams = [target(), target()];
     for (let i = 0; i < LEVELS; i++) { this.glow.push(target()); this.glowUp.push(target()); }
     this.past = [target(), target()]; this.older = texture(this.past[1].texture); this.picture = texture(this.scene.texture);
     this.occlusion = steps; this.mood = air.mood.value;
@@ -170,6 +170,22 @@ export class Film {
     const inCart = (p: Node): Node => { const q = abs(this.fast.cart.mul(vec4(p, 1)).xyz).toVar(); return q.x.lessThan(1).and(q.y.lessThan(1)).and(q.z.lessThan(1)); };
     // The light the shafts add at a point of the picture. It is blended with the scene where frames are blended, and added at the grade where they are not.
     const shafts = (at: Node): Node => mix(vec3(1, 0.88, 0.7), vec3(1, 0.66, 0.34), look.y).mul(texture(this.beams[1].texture, at).level(0).r).mul(u.beams);
+    // The streaks of speed, at half the picture's width and height: what is smeared over dozens of pixels needs no more. How far a spot is taken over by them goes along, and is counted in already, so that what stands still beside them gets no dark rim.
+    const streak = pass(Fn(() => {
+      const at = uv(), p = spotAt(at).toVar(), was = p.add(this.fast.travel).toVar(); was.z.assign(min(was.z, -0.3));
+      // Where this spot was on the screen as the shutter opened, the eye not yet having travelled so far.
+      const way = where(was).sub(at).toVar(), len = length(way).toVar(), out = vec4(0).toVar(); way.mulAssign(min(1, float(0.09).div(max(len, 1e-5))));
+      If(len.greaterThan(0.0015), () => {
+        // The cart is left out, so that it never smears over the ground.
+        const jitter = interleavedGradientNoise(screenCoordinate.xy).toVar(), sum = clamp(this.picture.sample(at).level(0).rgb, 0, 60).mul(0.001).toVar(), total = float(0.001).toVar();
+        Loop(12, ({ i }: { i: Node }) => {
+          const spot = at.add(way.mul(float(i).add(jitter).div(12).sub(0.5))).toVar(), w = select(inCart(spotAt(spot)), float(0), float(1)).toVar();
+          sum.addAssign(clamp(this.picture.sample(spot).level(0).rgb, 0, 60).mul(w)); total.addAssign(w);
+        });
+        const much = smoothstep(0.0015, 0.005, len).toVar(); out.assign(vec4(sum.div(total).mul(much), much));
+      });
+      return out;
+    })());
     // The last pass: a touch of sharpening, the glow, the film response and a little grain, all in one, so that the whole picture is written only once more.
     const show = pass(Fn(() => {
       // Sharpened in a squeezed scale near to what the eye sees, by as much as the local contrast leaves room for, so edges never ring. What already stands out, a leaf against the sky or a stem of tall grass, is
@@ -182,23 +198,8 @@ export class Film {
         const o = vec2(0.028, sin(u.time.mul(0.02)).mul(0.006)).mul(u.double);
         c.assign(mix(c, clamp(this.picture.sample(at.add(o)).level(0).rgb, 0, 60).add(clamp(this.picture.sample(at.sub(o.mul(0.6))).level(0).rgb, 0, 60)).mul(0.5), min(0.62, u.double)));
       });
-      If(this.fast.much.greaterThan(0), () => {
-        const p = spotAt(at).toVar();
-        If(inCart(p).not(), () => {
-          // Where this spot was on the screen as the shutter opened, the eye not yet having travelled so far.
-          const was = p.add(this.fast.travel).toVar(); was.z.assign(min(was.z, -0.3));
-          const streak = where(was).sub(at).toVar(), len = length(streak).toVar(); streak.mulAssign(min(1, float(0.09).div(max(len, 1e-5))));
-          If(len.greaterThan(0.0015), () => {
-            // The cart is left out, so that it never smears over the ground.
-            const jitter = interleavedGradientNoise(screenCoordinate.xy).toVar(), sum = c.mul(0.001).toVar(), total = float(0.001).toVar();
-            Loop(12, ({ i }: { i: Node }) => {
-              const spot = at.add(streak.mul(float(i).add(jitter).div(12).sub(0.5))).toVar(), w = select(inCart(spotAt(spot)), float(0), float(1)).toVar();
-              sum.addAssign(clamp(this.picture.sample(spot).level(0).rgb, 0, 60).mul(w)); total.addAssign(w);
-            });
-            c.assign(sum.div(total));
-          });
-        });
-      });
+      // The cart travels with the eye and stays sharp. Everything else takes its streaks from the smaller picture of them.
+      If(this.fast.much.greaterThan(0), () => { If(inCart(spotAt(at)).not(), () => { const s = texture(this.streaks.texture, at).level(0).toVar(); c.assign(c.mul(s.a.oneMinus()).add(s.rgb)); }); });
       const raw = float(1).toVar(), sky = raw.lessThanEqual(0.0000003); If(this.lamp.on.greaterThan(0.5), () => { raw.assign(textureLoad(depth, ivec2(at.mul(this.full))).r); });
       // At night the lens leaves the sky sharp: what it spreads there from the trees has not been dimmed yet, and would ring them with light.
       If(u.lens.y.greaterThan(0).and(this.lamp.on.lessThan(0.5).or(sky.not())), () => { const b = texture(this.soft.texture, at); c.assign(mix(c, b.rgb, b.a)); });
@@ -303,7 +304,7 @@ export class Film {
       here.assign(mix(mix(here, even, alone.mul(smoothstep(0.9, 1, still))), old_, share));
       return vec4(unpack(here), still);
     })());
-    this.jobs = { settle, rise, flat, occlude, smooth, blur, gather, spread, show };
+    this.jobs = { settle, rise, streak, flat, occlude, smooth, blur, gather, spread, show };
   }
   private readonly pixels = uniform(new Vector2(1, 1)); private readonly full = uniform(new Vector2(1, 1)); /** Pixels that there is room for in the scene's target, of which `full` are drawn. */ private readonly room = uniform(new Vector2(1, 1)); private readonly out = uniform(new Vector2(1, 1));
 
@@ -356,7 +357,7 @@ export class Film {
     this.whole.set(W, H); this.out.value.set(W, H);
     const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
     this.pixels.value.set(hw, hh); this.room.value.set(w, h); this.scene.setSize(w, h); this.most = share; this.narrow(1);
-    this.fit(); this.cut(); for (const t of [this.flat, this.rawShade, this.shade, this.soft]) t.setSize(hw, hh); for (const t of this.beams) t.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
+    this.streaks.setSize(Math.ceil(W / 2), Math.ceil(H / 2)); this.fit(); this.cut(); for (const t of [this.flat, this.rawShade, this.shade, this.soft]) t.setSize(hw, hh); for (const t of this.beams) t.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
     this.glow.forEach((g, i) => { for (const t of [g, this.glowUp[i]]) t.setSize(Math.max(4, w >> (i + 2)), Math.max(4, h >> (i + 2))); });
   }
 
@@ -377,7 +378,8 @@ export class Film {
 
   /** How much of the sun gets through to dazzle the lens. */
   glare = 1;
-  private warm = 2; private first: Scene | null = null;
+  /** Times the streaks were drawn. The first two are for nothing, so that their shader is not built in play. */
+  private ready = 0; private warm = 2; private first: Scene | null = null;
   render(scene: Scene, camera: PerspectiveCamera, sun: Vector3, time: number): void {
     this.first ??= scene; const r = this.renderer, u = this.u, j = this.jobs;
     if (this.blending) { const [x, y] = stepAside(this.turn, this.size.x, this.size.y, this.share); u.aside.value.set(-x, y); u.sharp.value = this.share < 1 ? 1.9 : 1.3; u.turn.value = this.share < 1 ? (this.turn % 64) * 5.588238 : 0; u.loose.value = this.share < 1 ? 1.5 : 0; }
@@ -397,7 +399,7 @@ export class Film {
     this.downs.forEach((m, i) => this.draw(m, this.glow[i])); for (let i = LEVELS - 2; i >= 0; i--) this.draw(this.ups[i], this.glowUp[i]);
     if (lens) this.draw(j.blur, this.soft);
     const { strength, travel, cart } = this.rush, f = this.fast; f.much.value = strength;
-    if (strength) { f.travel.value.copy(travel); f.cart.value.copy(cart); }
+    if (strength || this.ready < 2) { this.ready++; f.travel.value.copy(travel); f.cart.value.copy(cart); this.draw(j.streak, this.streaks); }
     this.draw(j.show, null);
   }
   /** Blends the scene just drawn with the picture before it, each point found again by where it was then. */
@@ -423,7 +425,7 @@ export class Film {
     // Half floats in a row, of which 0x5640 is 100. No leaf is half as bright.
     for (let i = 0; i < p.length; i += 4) if (p[i] > 0x5640 && p[i] < 0x8000) red++; else if (p[i + 1]) lit++; return red + lit > 200 ? red / (red + lit) : null;
   }
-  dispose(): void { this.nightMap?.dispose(); for (const t of [this.scene, ...this.past, this.flat, this.rawShade, this.shade, this.soft, ...this.beams, ...this.glow, ...this.glowUp]) t.dispose(); }
+  dispose(): void { this.nightMap?.dispose(); for (const t of [this.scene, ...this.past, this.flat, this.rawShade, this.shade, this.soft, this.streaks, ...this.beams, ...this.glow, ...this.glowUp]) t.dispose(); }
 }
 const fade = (lo: number, hi: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - lo) / (hi - lo))); return t * t * (3 - 2 * t); };
 const SCRATCH = new Vector3(), AHEAD = new Vector3(), PIXEL = new Vector2(), NOW = new Matrix4();

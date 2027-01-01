@@ -44,6 +44,10 @@ export interface View {
   actorsReady(progress?: (f: number) => void, later?: Object3D[]): void | Promise<void>;
   /** True while the graphics card is still busy with earlier frames, so that another would only queue behind them. */
   busy?(): boolean;
+  /** Milliseconds that a frame lately kept the graphics card busy. */
+  chip?(): number;
+  /** Times a fixed piece of work on the graphics card that has nothing to do with the picture, to tell how fast the card itself runs just now. */
+  gauge?(): Promise<number>;
   /** Settles once everything asked of the graphics card is done. */
   finished?(): Promise<void>;
   /** Where the time went while loading, for `?bench`. */
