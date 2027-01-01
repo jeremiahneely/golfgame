@@ -33,7 +33,7 @@ import type { Painter, View } from '../view';
 import './cliffs';
 import './ports-all';
 import { GpuGrass } from './grass';
-import { Crew, crewAsked, crewFailed, crewSize } from './crew';
+import { Crew, crewAsked, crewCut, crewFailed, crewSize } from './crew';
 import { Film } from './film';
 import { Bundle } from './bundle';
 import { readCounts } from './count';
@@ -178,6 +178,7 @@ export class GpuWorldView implements View {
   async actorsReady(progress: (f: number) => void = () => {}, later: Object3D[] = []): Promise<void> {
     // Only the helpers can build beside the game. Without them, a shader built in play would stop it.
     const { health, crew } = this, rest = crew?.working ? later.flatMap((o) => samples(o)) : [], all = samples(this.scene, rest.length ? later : []), LOT = 6, SHADERS = 0.75; this.scene.updateMatrixWorld(true);
+    const cut = crewCut(); if (cut) this.loading.push(cut);
     let since = performance.now(); const lap = (): string => { const now = performance.now(), took = now - since; since = now; return `${(took / 1000).toFixed(1)} s`; }, slow: { took: number; name: string }[] = [];
     await health.within(this.finished(), 'preparing the course'); this.loading.push(`Course handed over in ${lap()}`);
     for (let i = 0; i < all.length;) {

@@ -84,12 +84,33 @@ const QUIET = 15000, TRIALS = 6;
 const plain = (o: object): object => JSON.parse(JSON.stringify(o)) as object;
 
 const KEY = 'veeter-golf-helpers-failed', WEEK = 7 * 864e5;
+/** How many helpers start, after no failure within a week, one, and more than that. */
+const SIZES = [4, 2, 0];
+/** When the graphics process last died while helpers were at work, and how often within a week of each other. Earlier versions kept the time alone. */
+function failures(): { at: number; n: number } {
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEY) ?? '0') as number | { at?: number; n?: number } | null, { at, n } = typeof kept === 'number' ? { at: kept, n: 1 } : { at: Number(kept?.at) || 0, n: Number(kept?.n) || 1 };
+    return Date.now() - at < WEEK ? { at, n } : { at: 0, n: 0 };
+  } catch { return { at: 0, n: 0 }; }
+}
 /** How many helpers to use: only Safari gains from them. `?helpers=0` goes without, for comparison, and any other number keeps that many at work. */
 export const crewAsked = (): string | null => new URLSearchParams(location.search).get('helpers');
 export function crewSize(): number {
   const asked = crewAsked(); if (asked !== null) return Math.min(8, Math.max(0, Math.floor(Number(asked)) || 0));
-  try { if (Date.now() - Number(localStorage.getItem(KEY) ?? 0) < WEEK) return 0; } catch { /* no storage, no memory of it */ }
-  return navigator.vendor.startsWith('Apple') ? 4 : 0;
+  return navigator.vendor.startsWith('Apple') ? SIZES[Math.min(failures().n, SIZES.length - 1)] : 0;
 }
-/** The graphics process died while the helpers were at work. They may have been too much for it, so the next visits go without. */
-export function crewFailed(): void { try { localStorage.setItem(KEY, String(Date.now())); } catch { /* as above */ } }
+/** Why fewer helpers start than could, for `?bench`. */
+export function crewCut(): string { const { at, n } = failures(); return n && crewAsked() === null ? `${crewSize()} shader helpers instead of ${SIZES[0]}: the graphics stopped ${n === 1 ? 'once' : `${n} times`} while they worked, last on ${new Date(at).toLocaleString()}` : ''; }
+
+/** When the page last went out of sight or came back. */
+let turned = -Infinity; if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { turned = performance.now(); });
+/**
+ * The graphics process died while the helpers were at work. They may have been too much for it, so the next visits start fewer, and after a second time none.
+ * A phone also ends it to save memory once the game is out of sight, which is no fault of theirs.
+ */
+export function crewFailed(): void {
+  if (document.hidden || performance.now() - turned < AWAY) return;
+  try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), n: failures().n + 1 })); } catch { /* no storage, no memory of it */ }
+}
+/** How long after the page has come back a loss still counts as the phone's own doing, in milliseconds. */
+const AWAY = 5000;
