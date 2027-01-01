@@ -34,6 +34,7 @@ import './cliffs';
 import './ports-all';
 import { GpuGrass } from './grass';
 import { awaySince } from '../away';
+import { Gauge } from './gauge';
 import { Crew, crewAsked, crewCut, crewFailed, crewSize } from './crew';
 import { Film } from './film';
 import { Bundle } from './bundle';
@@ -80,7 +81,8 @@ export class GpuWorldView implements View {
 
   /** Starts the device before building anything, so that a browser without a working one costs no more than the attempt. */
   static async open(canvas: HTMLCanvasElement, course: Course, assets: Assets, settings: Settings): Promise<GpuWorldView> {
-    const r = new WebGPURenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', reversedDepthBuffer: true, forceWebGL: false });
+    // Without `alpha` the browser need not blend the picture with the page behind it.
+    const r = new WebGPURenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', reversedDepthBuffer: true, forceWebGL: false, alpha: false });
     await r.init();
     // Three quietly falls back to a WebGL of its own. This game has a better one.
     if (!(r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) { r.dispose(); throw new Error('no WebGPU device'); }
@@ -310,6 +312,9 @@ export class GpuWorldView implements View {
   /** Frames handed over and not yet drawn. Safari ends the whole graphics process when work has waited for three seconds. */
   private readonly backlog = new Backlog();
   busy(): boolean { return this.backlog.busy(); }
+  chip(): number { return this.backlog.took; }
+  private gauge_: Gauge | null = null;
+  async gauge(): Promise<number> { const { device } = this.renderer.backend as unknown as { device: GPUDevice }; return (this.gauge_ ??= new Gauge(device)).time(); }
 
   /** Tall grass gives way to the golfer, the cart and a ball lying in it, and never stands between the eye and the golfer. */
   private part(eye: Vector3, dt: number, wind: { windX: number; windZ: number }): void {

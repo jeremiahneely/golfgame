@@ -28,6 +28,10 @@ describe('holding frames back for the graphics card', () => {
     expect(b.busy()).toBe(true);
     drawn(); await slow; expect(b.busy()).toBe(false);
   });
+  it('tells how long the card works on a frame, not how long the frame waited', async () => {
+    let t = 0; const ends: (() => void)[] = [], b = new Backlog(() => t); for (let i = 0; i < 2; i++) b.sent(new Promise<void>((r) => { ends.push(r); }));
+    for (const end of ends) { t += 20; end(); await Promise.resolve(); await Promise.resolve(); } expect(b.took).toBeCloseTo(20);
+  });
   it('does not stand still for good when the reports never come', () => {
     let t = 0; const b = new Backlog(() => t);
     for (let i = 0; i < 3; i++) b.sent(never);

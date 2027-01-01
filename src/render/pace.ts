@@ -19,8 +19,10 @@ export const PATIENCE = 1000;
  * The game stands still while this says busy, and a browser may never send a report, so an old frame is given up on.
  */
 export class Backlog {
-  private readonly out = new Set<{ at: number }>();
+  private readonly out = new Set<{ at: number }>(); private done = 0;
+  /** What a frame keeps the graphics card busy for, in milliseconds, evened out. A frame that waited its turn counts from when the one before it was done. */
+  took = 0;
   constructor(private readonly now: () => number = () => performance.now()) {}
-  sent(drawn: Promise<unknown>): void { const frame = { at: this.now() }, over = () => { this.out.delete(frame); }; this.out.add(frame); drawn.then(over, over); }
+  sent(drawn: Promise<unknown>): void { const frame = { at: this.now() }, over = () => { const now = this.now(), took = now - Math.max(frame.at, this.done); this.done = now; if (this.out.delete(frame)) this.took += (took - this.took) * (this.took ? 0.06 : 1); }; this.out.add(frame); drawn.then(over, over); }
   busy(): boolean { const old = this.now() - PATIENCE; for (const f of this.out) if (f.at < old) this.out.delete(f); return this.out.size >= 3; }
 }

@@ -37,3 +37,42 @@ export async function bench(view: View, wind: { windX: number; windZ: number }, 
   step(`Walking again: ${(await time()).all.toFixed(1)} ms`);
   const run = await time('run', long * 3); step(`Running and looking about: ${run.all.toFixed(1)} ms, one in twenty over ${run.slow.toFixed(1)}, the slowest ${run.worst.toFixed(1)}, processor up to ${run.busiest.toFixed(1)}`);
 }
+
+/** Their mean. Safari tells the time in whole milliseconds, so a middle one would be rounded. */
+const mean = (all: number[]): number => all.reduce((a, b) => a + b, 0) / (all.length || 1);
+
+/** How fast the device itself runs just now: milliseconds for a fixed piece of work on the processor and on the graphics chip. */
+export interface Pace { processor: number; chip: number | null }
+export async function paceOf(view: View): Promise<Pace> {
+  const all: number[] = []; for (let k = 0; k < 5; k++) { const from = performance.now(); let v = 1; for (let i = 0; i < 2e6; i++) v = (v * 16807 + i) % 2147483647; all.push(performance.now() - from + (v < 0 ? 1 : 0)); }
+  return { processor: mean(all), chip: (await view.gauge?.()) ?? null };
+}
+
+/**
+ * Looks for what holds up a game that has become slow, while it is slow. The same picture is drawn as in play, one for every time the screen asks, and then in other ways that each leave
+ * out one thing that play has and `bench` has not. `fresh` is the pace of the device when play began, `hide` takes the controls off the screen or the whole picture, and puts them back.
+ */
+export async function checkup(view: View, wind: { windX: number; windZ: number }, fresh: Pace | null, hide: (what: 'controls' | 'picture' | null) => void, step: (line: string) => void, long = 120): Promise<void> {
+  const asked = (): Promise<number> => new Promise((done) => { requestAnimationFrame(done); });
+  const play = async (name: string, ahead = 3): Promise<void> => {
+    let waiting = 0, drawn = 0, late = 0, done = 0, left = 0; const own: number[] = [], chip: number[] = [], beats: number[] = []; let was = await asked(), last = was; const from = was;
+    for (let i = 0; i < long; i++) {
+      const t = await asked(); beats.push(t - was); was = t; if (waiting >= ahead) { left++; continue; } if (t - last > 24) late++; last = t;
+      const sent = performance.now(); view.render(1 / 60, wind); own.push(performance.now() - sent); waiting++; drawn++;
+      const over = (): void => { const now = performance.now(); chip.push(now - Math.max(sent, done)); done = now; waiting--; }; view.finished!().then(over, over);
+    }
+    step(`${name}: ${((drawn * 1000) / (was - from)).toFixed(0)} a second, ${late} late; chip ${mean(chip).toFixed(1)} ms, processor ${mean(own).toFixed(1)} ms, the screen asked every ${mean(beats).toFixed(1)} ms, ${left} times for nothing`);
+    for (let i = 0; i < 60 && waiting; i++) await asked();
+  };
+  const now = await paceOf(view), against = (a: number, b: number | null | undefined): string => (b ? `${a.toFixed(1)} ms, ${(a / b).toFixed(1)} times what it took when play began` : `${a.toFixed(1)} ms`);
+  step(`The processor by itself: ${against(now.processor, fresh?.processor)}`); if (now.chip !== null) step(`The graphics chip by itself: ${against(now.chip, fresh?.chip)}`);
+  try {
+    await play('As in play');
+    let waiting: Promise<void>[] = []; const from = performance.now(); for (let i = 0; i < long / 2; i++) { view.render(1 / 60, wind); waiting.push(view.finished!()); if (waiting.length >= AHEAD) await waiting.shift(); await turn(); } await Promise.all(waiting); waiting = [];
+    step(`One after another: ${((performance.now() - from) / (long / 2)).toFixed(1)} ms a picture`);
+    hide('controls'); await play('Without the controls'); hide('picture'); await play('With the picture out of sight'); hide(null);
+    await play('One at a time', 1);
+    for (const t of view.trials?.().filter((x) => /pixels|blending/.test(x.name)) ?? []) { t.off(); try { await play(`Without ${t.name}`); } finally { t.on(); } }
+    await play('As in play again');
+  } finally { hide(null); }
+}

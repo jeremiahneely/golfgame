@@ -192,7 +192,9 @@ td:last-child, th:last-child { text-align: right; }
 .holes .seg { grid-auto-flow: row; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; } .holes .seg button { padding: 0; }
 #marktag { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); padding: 3px 9px; border-radius: var(--r); font-weight: 700; font-size: 14px; background: var(--go); color: var(--go-ink); white-space: nowrap; box-shadow: 0 2px 10px rgba(8, 14, 20, .3); }
 
-#meter { position: fixed; right: max(10px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); padding: 2px 8px; border-radius: 9px; background: rgba(13, 20, 18, .55); font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
+#meter { position: fixed; z-index: 30; right: max(10px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 52px); max-width: min(64vw, 420px); padding: 4px 8px; text-align: right; cursor: pointer; border-radius: 9px; background: rgba(13, 20, 18, .55); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* The controls out of sight, to see what they cost. */
+.bare #ui { visibility: hidden; }
 .graphics { display: grid; gap: 14px; }
 .graphics .num { min-height: 1.35em; } .graphics .num:empty { display: none; }
 @media (max-width: 520px) { .graphics .levels .seg { grid-auto-flow: row; grid-template-columns: repeat(3, 1fr); } }
