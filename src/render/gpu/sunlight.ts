@@ -100,8 +100,10 @@ const filter = (width: Node, depth: Node, taps: Node, soft: number, lean: boolea
   }
   const size = float(s.mapSize.x).toVar(), here = at.toVar(), spin = grain(builder).mul(6.2832).toVar();
   const reach = min(float(soft * 9).div(width), 0.02), found = float(0).toVar(), gap = float(0).toVar();
-  Loop(5, ({ i }: { i: Node }) => {
-    const a = float(i).mul(2.4).add(spin), r = sqrt(float(i).add(0.5).div(5)).mul(reach), at = here.xy.add(vec2(cos(a), sin(a)).mul(r));
+  // On a phone some twenty frames make one picture, each with its grain turned, so few looks a frame are enough.
+  const looks = lean ? 3 : 5;
+  Loop(looks, ({ i }: { i: Node }) => {
+    const a = float(i).mul(2.4).add(spin), r = sqrt(float(i).add(0.5).div(looks)).mul(reach), at = here.xy.add(vec2(cos(a), sin(a)).mul(r));
     const z = textureLoad(depthTexture, ivec2(clamp(at, 0, 0.9999).mul(size))).r.toVar();
     // The nearer to the sun, the larger the number.
     If(z.greaterThan(here.z), () => { found.addAssign(1); gap.addAssign(z.sub(here.z)); });
@@ -156,6 +158,12 @@ export class Sunlight {
 
   private shade(distant: (p: Node) => Node, lean: boolean): Node {
     return Fn((builder: Seen) => {
+      const all = float(1).toVar(); If(this.off.lessThan(0.5), () => { all.assign(this.lit(distant, lean, builder)); }); return all;
+    })();
+  }
+  /** Set by `?bench` to leave the shadows out and see what looking them up costs. */
+  readonly off = uniform(0);
+  private lit(distant: (p: Node) => Node, lean: boolean, builder: Seen): Node {
       // A flat picture of a tree says where in the crown each leaf really is.
       const p = builder.material.receivedShadowPositionNode ?? positionWorld, off = (m: Map): Node => { const c = uniform(new Vector3()).onRenderUpdate(() => m.lamp.target.position); return p.sub(c); };
       const { x, y } = this;
@@ -169,7 +177,6 @@ export class Sunlight {
       const away = smoothstep(60, 240, p.xz.distance(cameraPosition.xz)).toVar();
       If(away.greaterThan(0), () => { lit.mulAssign(float(1).sub(clouds(p.xz.add(this.drift).div(230)).mul(this.cloud).mul(away))); });
       return lit;
-    })();
   }
 
   /** Gives something that moves a map of its own. `size` is how many metres it covers, `lift` how far above the object's foot it is centred. */

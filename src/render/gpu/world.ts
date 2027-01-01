@@ -276,8 +276,11 @@ export class GpuWorldView implements View {
   get rush() { return this.post.rush; }
   set grid(v: number) { this.uniforms.uGrid.value = v; }
 
+  private readonly fitted = { x: 0, y: 0 };
   resize(width: number, height: number): void {
-    this.renderer.setSize(width, height, false); const { picture, share, pixels } = this.settings, part = share < 1, k = drawRatio({ pixelRatio: picture, pixels }, devicePixelRatio, width, height) * (part ? 1 : this.scale);
+    // Setting the canvas's size, even to what it was, wipes it and holds up the next frame.
+    if (this.fitted.x !== width || this.fitted.y !== height) { this.fitted.x = width; this.fitted.y = height; this.renderer.setSize(width, height, false); }
+    const { picture, share, pixels } = this.settings, part = share < 1, k = drawRatio({ pixelRatio: picture, pixels }, devicePixelRatio, width, height) * (part ? 1 : this.scale);
     // Where the scene is smaller than the picture, a phone that runs slow draws a smaller scene still, and the picture keeps its size.
     this.post.resize(width * k, height * k, part ? share * this.scale : 1);
     this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
@@ -296,7 +299,8 @@ export class GpuWorldView implements View {
     return [
       take('trees', [this.trees.group]), take('grass', [this.grass.group]), take('the ground', [this.terrain.group]), take('golfer and cart', this.actors), take('water', [...this.water.meshes, ...(this.sea ? [this.sea.mesh] : [])]),
       { name: 'reflections', off: () => { this.water.off = true; }, on: () => { this.water.off = false; } }, hide('everything else', nothing.filter((o) => !known.has(o))),
-      { name: 'shadows', off: () => { this.sunlight.still = true; }, on: () => { this.sunlight.still = false; } }, { name: 'planting grass', off: () => { this.grass.rest = true; }, on: () => { this.grass.rest = false; } }, { name: 'frame blending', off: () => { this.post.blend = false; }, on: () => { this.post.blend = true; } }, { name: 'effects', off: () => { this.post.plain = true; }, on: () => { this.post.plain = false; } }, size('half the pixels', Math.SQRT1_2), size('nine tenths of the pixels', Math.sqrt(0.1)), take('anything at all', nothing),
+      { name: 'working out the turf', off: () => { this.uniforms.uPlain.value = 2; }, on: () => { this.uniforms.uPlain.value = 0; } }, { name: 'looking up shadows', off: () => { this.sunlight.off.value = 1; }, on: () => { this.sunlight.off.value = 0; } },
+      { name: 'redrawing shadows', off: () => { this.sunlight.still = true; }, on: () => { this.sunlight.still = false; } }, { name: 'planting grass', off: () => { this.grass.rest = true; }, on: () => { this.grass.rest = false; } }, { name: 'frame blending', off: () => { this.post.blend = false; }, on: () => { this.post.blend = true; } }, { name: 'effects', off: () => { this.post.plain = true; }, on: () => { this.post.plain = false; } }, size('half the pixels', Math.SQRT1_2), size('nine tenths of the pixels', Math.sqrt(0.1)), take('anything at all', nothing),
     ];
   }
   /** Frames handed over and not yet drawn. Safari ends the whole graphics process when work has waited for three seconds. */
@@ -333,7 +337,7 @@ export class GpuWorldView implements View {
   }
 }
 /** How finely shadows are softened: the lower the level, the fewer looks. */
-const taps = (q: Settings): number => (q.shadow <= 1536 ? 4 : q.shadow <= 2048 ? 5 : q.compact ? 6 : 9);
+const taps = (q: Settings): number => (q.share < 1 ? 3 : q.shadow <= 1536 ? 4 : q.shadow <= 2048 ? 5 : q.compact ? 6 : 9);
 const AHEAD = new Vector3(), FOCUS = new Vector3();
 const FLAGS = ['#c92f25', '#f2efe2', '#2456a8', '#f2c81a', '#1d1e22', '#e8762c'];
 const rangeFlags = (c: Course): readonly Hole[] => c.areas.find((a) => a.kind === 'range')?.holes ?? [];

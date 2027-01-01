@@ -69,7 +69,7 @@ export class GpuPonds {
     const plane = new Plane(new Vector3(0, 1, 0), -this.level + 0.02).applyMatrix4(m.matrixWorldInverse), c = plane.normal, e = m.projectionMatrix.elements, D = m.far;
     const a = D / ((c.x * (Math.sign(c.x) + e[8]) * D) / e[0] + (c.y * (Math.sign(c.y) + e[9]) * D) / e[5] - c.z * D + plane.constant);
     e[2] = -a * c.x; e[6] = -a * c.y; e[10] = -1 - a * c.z; e[14] = -a * plane.constant; m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
-    const was = renderer.getRenderTarget(); for (const w of this.meshes) w.visible = false; this.plain.value = 1; renderer.setRenderTarget(this.target); renderer.render(scene, m); renderer.setRenderTarget(was); this.plain.value = 0; for (const w of this.meshes) w.visible = true;
+    const was = renderer.getRenderTarget(); for (const w of this.meshes) w.visible = false; const plain = this.plain.value; this.plain.value = 1; renderer.setRenderTarget(this.target); renderer.render(scene, m); renderer.setRenderTarget(was); this.plain.value = plain; for (const w of this.meshes) w.visible = true;
   }
   dispose(): void { this.target.dispose(); this.ripple.dispose(); }
 }

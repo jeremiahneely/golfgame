@@ -264,22 +264,28 @@ export class Film {
       const lit = vec3(0).toVar(); If(u.beams.greaterThan(0), () => { lit.assign(shafts(at)); });
       const mean = vec3(0).toVar(), square = vec3(0).toVar(), least = vec3(9).toVar(), most = vec3(-9).toVar(), sum = vec3(0).toVar(), total = float(0).toVar(), even = vec3(0).toVar(), calm = float(0).toVar(), shares = float(0).toVar(), near = float(0).toVar(), depth_ = float(0).toVar();
       // A curve through the samples that keeps edges crisp.
-      const curve = (d: Node): Node => { const x = abs(d), x2 = x.mul(x); return select(x.lessThan(1), x2.mul(x).mul(1.5).sub(x2.mul(2.5)).add(1), x2.mul(x).mul(-0.5).add(x2.mul(2.5)).sub(x.mul(4)).add(2).mul(x.lessThan(2).select(float(1), float(0)))); };
+      const curve = (d: Node): Node => { const x = min(abs(d), 2).toVar(), x2 = x.mul(x).toVar(); return mix(x2.mul(x).mul(-0.5).add(x2.mul(2.5)).sub(x.mul(4)).add(2), x2.mul(x).mul(1.5).sub(x2.mul(2.5)).add(1), step(x, 1)); };
       const rim: [Node, Node][] = [];
+      // Nine samples in even rows, so their weights are worked out three along and three down instead of nine times over, which was most of what this pass cost.
+      // What moves by itself was not drawn aside. Here the middle one answers for all nine; only at the rim of somebody moving do they differ, and that is drawn again below.
+      const stands = textureLoad(this.scene.texture, mid).a.toVar(), first = base.sub(0.5).add(u.aside.mul(stands)).sub(spot).toVar(), X = vec3(first.x, first.x.add(1), first.x.add(2)).toVar(), Y = vec3(first.y, first.y.add(1), first.y.add(2)).toVar(), X2 = X.mul(X).toVar(), Y2 = Y.mul(Y).toVar();
+      const kx = curve(X).toVar(), ky = curve(Y).toVar(), gx = exp(X2.mul(-2.5)).toVar(), gy = exp(Y2.mul(-2.5)).toVar(), of = (v: Node, n: number): Node => [v.x, v.y, v.z][n + 1];
       for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-        const s = textureLoad(this.scene.texture, mid.add(ivec2(x, y)).clamp(ivec2(0), end)).toVar(), c = pack(clamp(s.rgb.add(lit), 0, 60)).toVar();
-        // What moves by itself was not drawn aside.
-        const off = base.add(vec2(x + 0.5, y + 0.5)).add(u.aside.mul(s.a)).sub(spot).toVar(), k = curve(off.x).mul(curve(off.y)).toVar(), g = exp(dot(off, off).mul(-2.5)).toVar(); rim.push([c, off]);
-        sum.addAssign(c.mul(k)); total.addAssign(k); even.addAssign(c.mul(g)); calm.addAssign(s.a.mul(g)); shares.addAssign(g); near.assign(max(near, exp(dot(off, off).mul(u.tight)))); mean.addAssign(c); square.addAssign(c.mul(c)); least.assign(min(least, c)); most.assign(max(most, c));
+        const s = textureLoad(this.scene.texture, mid.add(ivec2(x, y)).clamp(ivec2(0), end)).toVar(), c = pack(clamp(s.rgb.add(lit), 0, 60)).toVar(), g = of(gx, x).mul(of(gy, y)).toVar();
+        rim.push([c, base.add(vec2(x + 0.5, y + 0.5)).add(u.aside.mul(s.a)).sub(spot)]);
+        sum.addAssign(c.mul(of(kx, x).mul(of(ky, y)))); even.addAssign(c.mul(g)); calm.addAssign(s.a.mul(g)); mean.addAssign(c); square.addAssign(c.mul(c)); least.assign(min(least, c)); most.assign(max(most, c));
       }
-      for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) depth_.assign(max(depth_, textureLoad(depth, mid.add(ivec2(x, y)).clamp(ivec2(0), end)).r));
+      total.assign(dot(kx, vec3(1)).mul(dot(ky, vec3(1)))); shares.assign(dot(gx, vec3(1)).mul(dot(gy, vec3(1))));
+      near.assign(exp(min(X2.x, min(X2.y, X2.z)).add(min(Y2.x, min(Y2.y, Y2.z))).mul(u.tight)));
+      // The nearest of the four depths round the spot, in one look.
+      const four = texture(depth, spot.sub(u.aside).div(low)).gather(0).toVar(); depth_.assign(max(max(four.x, four.y), max(four.z, four.w)));
       const still = calm.div(shares).toVar(), here = clamp(sum.div(total), least, most).toVar();
       // The rim of somebody moving has only this frame to go by, and the crisp curve would show it as steps.
       // It is drawn along the edge instead: far along it, and only a little way across.
       If(still.lessThan(0.99), () => {
         const light = (i: number): Node => rim[i][0].x, gx = light(1).sub(light(2)).mul(2).add(light(5)).add(light(7)).sub(light(6)).sub(light(8)), gy = light(3).sub(light(4)).mul(2).add(light(5)).add(light(6)).sub(light(7)).sub(light(8));
         const slope = vec2(gx, gy).toVar(), steep = length(slope).toVar(), over = slope.div(max(steep, 1e-4)).toVar(), edge = smoothstep(0.08, 0.5, steep).toVar(), all = vec3(0).toVar(), weight = float(0).toVar();
-        for (const [c, off] of rim) { const across = dot(off, over), along = off.x.mul(over.y).sub(off.y.mul(over.x)), k = exp(across.mul(across).mul(mix(3.2, 5, edge)).add(along.mul(along).mul(mix(3.2, 0.8, edge))).negate()).toVar(); all.addAssign(c.mul(k)); weight.addAssign(k); }
+        for (const [c, at_] of rim) { const off = at_.toVar(), across = dot(off, over), along = off.x.mul(over.y).sub(off.y.mul(over.x)), k = exp(across.mul(across).mul(mix(3.2, 5, edge)).add(along.mul(along).mul(mix(3.2, 0.8, edge))).negate()).toVar(); all.addAssign(c.mul(k)); weight.addAssign(k); }
         here.assign(mix(here, all.div(weight), max(edge, smoothstep(0, 0.25, still).mul(smoothstep(0, 0.25, still.oneMinus())))));
       });
       // A spot with little before it to go by shows mostly this frame's few samples, and the crisp curve would turn blades of grass into dots. It is read more evenly.
@@ -287,12 +293,12 @@ export class Film {
       const q = this.again.mul(vec4(at.x.mul(2).sub(1), float(1).sub(at.y.mul(2)), depth_, 1)).toVar(), then = vec2(q.x.div(q.w).mul(0.5).add(0.5), float(0.5).sub(q.y.div(q.w).mul(0.5))).toVar();
       const inside = step(abs(then.x.sub(0.5)), 0.5).mul(step(abs(then.y.sub(0.5)), 0.5)).mul(step(0, q.w));
       If(this.kept.mul(inside).mul(still).greaterThan(0.01), () => {
-        const [seen, rest_] = before(then, vec2(this.out)), moved = length(then.sub(at).mul(vec2(this.out))).toVar(); mean.divAssign(9);
+        const [seen, calmed] = before(then, vec2(this.out)), moved = length(then.sub(at).mul(vec2(this.out))).toVar(); mean.divAssign(9);
         const wide = sqrt(max(square.div(9).sub(mean.mul(mean)), 0)).mul(mix(1.8, 1.25, smoothstep(0.1, 1.5, moved))).add(0.002).toVar(), old = pack(max(seen, 0)).sub(mean).toVar(), past = abs(old).div(wide).toVar(); const strange = max(past.x, max(past.y, past.z)).toVar(); old.assign(mean.add(old.div(max(1, strange))));
         // Where what was there does not fit what is there now, blades in the wind for one, all nine samples count at once. One here and one there would look like grit.
         // In a fast turn no spot is looked at twice, so all count alike.
         const fast = smoothstep(12, 40, moved).toVar(), fresh = max(smoothstep(0.8, 2.2, strange).mul(0.3), max(mix(0.1, 0.18, smoothstep(0.5, 12, moved)), u.young).mul(mix(near.mul(0.95).add(0.05), 1, fast)));
-        old_.assign(old); share.assign(fresh.oneMinus().mul(this.kept).mul(still).mul(smoothstep(0.9, 0.99, rest_))); alone.assign(max(smoothstep(0.18, 0.32, share.oneMinus()), fast));
+        old_.assign(old); share.assign(fresh.oneMinus().mul(this.kept).mul(still).mul(smoothstep(0.9, 0.99, calmed))); alone.assign(max(smoothstep(0.18, 0.32, share.oneMinus()), fast));
       });
       here.assign(mix(mix(here, even, alone.mul(smoothstep(0.9, 1, still))), old_, share));
       return vec4(unpack(here), still);
@@ -347,10 +353,11 @@ export class Film {
   /** `width` and `height` are the picture's. The scene is drawn at `share` of them. */
   resize(width: number, height: number, share = 1): void {
     const even = (v: number) => Math.max(16, Math.round(v)), W = even(width), H = even(height), w = even(width * share), h = even(height * share); if (this.size.x === w && this.size.y === h && this.whole.x === W && this.whole.y === H) return;
-    this.share = share; this.u.tight.value = -2 / share ** 2; this.whole.set(W, H); this.out.value.set(W, H);
+    const other = this.whole.x !== W || this.whole.y !== H; this.share = share; this.u.tight.value = -2 / share ** 2; this.whole.set(W, H); this.out.value.set(W, H);
     const hw = Math.ceil(w / 2), hh = Math.ceil(h / 2);
     this.size.set(w, h); this.full.value.set(w, h); this.pixels.value.set(hw, hh); this.scene.setSize(w, h);
-    this.fit(); this.cut(); for (const t of [this.flat, this.rawShade, this.shade, this.soft]) t.setSize(hw, hh); for (const t of this.beams) t.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
+    // The pictures before it stay good where only the scene behind them changes size.
+    if (other) { this.fit(); this.cut(); } for (const t of [this.flat, this.rawShade, this.shade, this.soft]) t.setSize(hw, hh); for (const t of this.beams) t.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
     this.glow.forEach((g, i) => { for (const t of [g, this.glowUp[i]]) t.setSize(Math.max(4, w >> (i + 2)), Math.max(4, h >> (i + 2))); });
   }
 
