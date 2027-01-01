@@ -134,6 +134,8 @@ export class Explorer {
   /** The cart as it is drawn. */
   get cartBody() { return this.cart.group; }
   get cartSpeed(): number { return Math.hypot(this.car.vx, this.car.vz); }
+  /** Where the cart is and which way it faces. */
+  get body(): { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number } { return this.car; }
   /** Where the food and drink are: on the cart, or with the caddie. */
   get cartAt(): Spot { return this.walkingOnly ? this.porter : this.car; }
   get nearCart(): boolean { return !this.walkingOnly && this.mode === 'foot' && Math.hypot(this.car.x - this.at.x, this.car.z - this.at.z) < 2.5; }
@@ -327,6 +329,8 @@ export class Explorer {
   }
 
   enter(): void { if (!this.nearCart || this.golfer.busy || this.swiping !== null || this.cartState !== 'fine') return; this.mode = 'cart'; this.stopping = false; this.idleLook = 9; this.car.vx = this.car.vz = 0; }
+  /** Puts the cart at `x, z`, standing still, with the golfer at the wheel. */
+  seat(x: number, z: number, yaw: number): void { Object.assign(this.car, { x, z, y: this.course.stand(x, z, this.course.height(x, z) + 1), yaw, vx: 0, vz: 0, vy: 0, air: 0, tip: 0, tipV: 0, steer: 0, sway: 0, dive: 0, lift: 0 }); this.start(x, this.car.y, z, yaw, Math.PI - yaw); this.mode = 'cart'; this.stopping = false; this.settled = false; }
   private stopping = false;
   /** True once a cart asked to stop has slowed enough to step out of. */
   get stopped(): boolean { return this.stopping && this.mode === 'cart' && this.cartSpeed <= 1.5; }

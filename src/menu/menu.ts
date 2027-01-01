@@ -14,6 +14,8 @@ import { Link, REASONS, lastRoom, openRoom, type Why } from '../net/link';
 import { CODE, NAME, SEATS, standing, tidyCode, tidyName, type View } from '../net/protocol';
 import { CREW_COLOURS } from '../people/look';
 import { leaderboard } from './board';
+import { trialBoard } from './trials';
+import { clock, trialRecord } from '../net/run';
 import { courseMap, fetchMaps, practiceMap } from './courseMap';
 import type { AreaInfo, CourseInfo, MenuData } from './data';
 import { Globe } from './globe';
@@ -318,19 +320,20 @@ export class Menu {
   }
 
   /** The player's own bests, or the board everybody is on. */
-  private recordsTab: 'mine' | 'board' = 'board';
+  private recordsTab: 'mine' | 'board' | 'trials' = 'board';
   private records(): Node[] {
-    const tabs = segment<Menu['recordsTab']>('Leaderboard', [['board', 'Leaderboard'], ['mine', 'Your records']], this.recordsTab, (v) => { this.recordsTab = v; this.open('records'); }); tabs.classList.add('tabs');
-    if (this.recordsTab === 'board') return [this.header('Leaderboard', tabs), leaderboard(DATA, (name) => { this.shell.options.name = name; saveOptions(this.shell.options); })];
+    const tabs = segment<Menu['recordsTab']>('Leaderboard', [['board', 'Rounds'], ['trials', 'Time trials'], ['mine', 'Your records']], this.recordsTab, (v) => { this.recordsTab = v; this.open('records'); }); tabs.classList.add('tabs');
+    const named = (name: string): void => { this.shell.options.name = name; saveOptions(this.shell.options); };
+    if (this.recordsTab !== 'mine') return [this.header('Leaderboard', tabs), this.recordsTab === 'board' ? leaderboard(DATA, named) : trialBoard(named)];
     const { bests } = this.shell.options, list = box('records');
     for (const c of CARDS) {
       const d = DATA.courses[c.id], r = this.saved(c), rows = Object.entries(bests).map(([k, over]) => ({ k: k.split('|'), over })).filter((x) => x.k[0] === c.id && x.k.length > 2).sort((a, b) => a.over - b.over);
-      const cup = this.shell.options.cups[c.id]; if (!rows.length && !r && !cup) continue;
+      const cup = this.shell.options.cups[c.id], trial = bests[trialRecord(c.id)]; if (!rows.length && !r && !cup && trial === undefined) continue;
       const table = el('table', '', 'num');
       for (const { k: [, part, tee, player], over } of rows) {
         const tr = el('tr'); tr.append(el('td', `${{ all: `${d.holes.length} holes`, front: 'Front nine', back: 'Back nine' }[part as Part] ?? ''}, ${(d.tees.find((t) => t.id === tee)?.name ?? tee).toLowerCase()} tees`), el('td', levelName(player)), el('td', toPar(over), over < 0 ? 'under' : '')); table.append(tr);
       }
-      const side = box('entry', el('h2', c.name)); if (cup) side.append(el('p', `${eventOf(c.id).name}: ${cup.wins ? `won ${cup.wins === 1 ? 'once' : `${cup.wins} times`}` : cup.best < 900 ? `best finish ${nth(cup.best)}` : 'entered'}, ${cup.played === 1 ? 'one start' : `${cup.played} starts`}.`, cup.wins ? 'cupline won' : 'cupline')); if (rows.length) side.append(table);
+      const side = box('entry', el('h2', c.name)); if (cup) side.append(el('p', `${eventOf(c.id).name}: ${cup.wins ? `won ${cup.wins === 1 ? 'once' : `${cup.wins} times`}` : cup.best < 900 ? `best finish ${nth(cup.best)}` : 'entered'}, ${cup.played === 1 ? 'one start' : `${cup.played} starts`}.`, cup.wins ? 'cupline won' : 'cupline')); if (trial !== undefined) side.append(el('p', `Cart path time trial: ${clock(trial * 100)}.`, 'num')); if (rows.length) side.append(table);
       if (r) side.append(buttons([{ label: 'Continue your round', hint: this.where(c, r), act: () => { void this.play(c.id, r); } }], 'stack'));
       list.append(box('course-record', thumb(c.id), side));
     }

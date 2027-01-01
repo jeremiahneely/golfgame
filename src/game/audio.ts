@@ -200,6 +200,11 @@ export class Sound {
   ow(at: { x: number; z: number }, voice: number): void { const woman = voice > 1.15; this.play(woman ? 'ow-woman' : 'ow', { gain: 1.8, rate: (woman ? voice / 1.3 : voice) * (0.95 + 0.1 * Math.random()), at }); }
   thanks(at: { x: number; z: number }, woman: boolean): void { this.play(woman ? 'thanks-woman' : 'thanks', { gain: 1.5, at }); }
   /** A recorded till, can, sip and bites, timed to the animation. */
+  /** Through a gate of a time trial: a short note, or a rising pair at the start and the finish. */
+  gate(big: boolean): void {
+    const c = this.ctx; if (!c || c.state !== 'running') return;
+    (big ? [660, 990] : [880]).forEach((hz, i) => { const o = c.createOscillator(), g = c.createGain(), at = c.currentTime + i * 0.13; o.type = 'triangle'; o.frequency.value = hz; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.16, at + 0.008); g.gain.exponentialRampToValueAtTime(0.001, at + 0.28); o.connect(g).connect(this.master); o.start(at); o.stop(at + 0.3); });
+  }
   till(): void { this.play('till', { gain: 0.6, delay: 0.05 }); }
   sip(kind: string): void {
     if (kind === 'wrap' || kind === 'bag') { this.play('bag', { gain: 0.45, delay: 0.2 }); for (const [i, t] of [0.9, 1.35, 1.85].entries()) this.play('bite', { gain: 0.3 - i * 0.05, rate: 1 + i * 0.08, delay: t }); return; }

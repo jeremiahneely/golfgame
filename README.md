@@ -72,6 +72,12 @@ Every finished round goes on one board for all friends, under Leaderboard on the
 
 The board is a second Durable Object (`worker/board.ts`); `src/net/card.ts` holds the card's rules for both ends, and `src/net/board.ts` keeps rounds on the device until they can be sent. Scores come from each player's own game, so it trusts friends. Nothing removes an entry.
 
+### Cart path time trials
+
+On a round played alone, driving off from the first tee before hitting a shot starts a time trial. Nothing asks: a start gate, a clock, a map and a speedometer appear once the cart moves, with a button to put them away until the first gate is driven through. `src/course/loop.ts` works out the route when the golfer first walks off the tee, past every tee and green in turn. It follows the cart paths and crosses the grass only where the mapped paths stop, with a gate at both ends of each such gap. Time in a gap counts on the clock but neither as on the path nor off it. Driving off the path costs nothing but is counted. A missed gate has to be driven back for.
+
+A run ends at the last green, when the cart or the driver is past saving, or when the player gives up. Nothing that happens in one follows the golfer into the round: no injuries, no lost cart, nothing on the tab. Runs go on their own tab of the leaderboard (`/api/runs`, rules in `src/net/run.ts`), finished ones by time and the rest by how much of the loop was driven. Courses without carts have none, and neither has Paradise Hills, whose mapped paths are too short. There are none in tournaments or with friends.
+
 ## Practice
 
 Every course includes its real driving range, putting green and chipping area, or the parts of them it really has: UNM North has only a putting green. A course file must say where they are under `practice`, and the fetch script and `test/practice.test.ts` fail without it. Players get there from Play now, Practice on the menus, from Warm up first in the pause menu before the first shot of a round, or on foot.
