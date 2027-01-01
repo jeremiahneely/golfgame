@@ -188,7 +188,7 @@ export class Post {
         // An edge against the sky is part land, part sky, and in thick air that land has to go under like the rest, or it draws a line along the hills.
         if (surface < 0.5 && uAirIn.a > 0.01) {
           float near_ = min(distanceAt(uDepth, vUv - vec2(0.0, uShadePixel.y * 0.5)), min(distanceAt(uDepth, vUv - vec2(uShadePixel.x * 0.5, 0.0)), distanceAt(uDepth, vUv + vec2(uShadePixel.x * 0.5, 0.0))));
-          if (near_ < 60000.0) { dist = near_; optical = max(dist - 20.0, 0.0); surface = uAirIn.a; }
+          if (near_ < 50000.0) { dist = near_; optical = max(dist - 20.0, 0.0); surface = uAirIn.a; }
         }
         // Mountains a course paints itself, from uPainted metres out, already carry their own air.
         float haze = (1.0 - exp(-optical * 0.00031 * (1.0 + 0.35 * uMood.x) * uThick)) * surface * mix(0.87, 1.0, uAirIn.a) * (1.0 - smoothstep(uPainted, uPainted * 2.2, dist) * (1.0 - uAirIn.a));

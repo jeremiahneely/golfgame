@@ -118,6 +118,18 @@ kbd { font: inherit; font-size: 12px; opacity: .7; margin-left: 8px; } @media (h
 .stick i { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px; border-radius: 50%; background: rgba(244, 243, 236, .8); }
 @media (hover: hover) and (pointer: fine) { .stick { display: none; } }
 
+/* A cart path time trial: the clock where the card was, the route below the menu button, and the speed above the cart's own button. */
+.racing :is([data-id=card], [data-id=windbox], [data-id=bookbtn], [data-id=micbtn]) { display: none; } .racing .top { justify-content: flex-end; } .walk .info span:empty { display: none; }
+.trial > * { position: absolute; } .trial .run { left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); width: 212px; padding: 9px 12px 11px; display: grid; gap: 3px; }
+.trial .clock { font-size: 34px; line-height: 1; font-weight: 800; font-stretch: var(--narrow); } .trial.waiting .clock { font-size: 22px; } .trial .run > span { color: var(--dim); font-size: 14px; }
+.trial .run p { margin: 3px 0 0; font-size: 14px; line-height: 1.3; text-wrap: balance; } .trial .run p.gap { color: #ffc46b; } .trial .run p.bad { color: #ff9c82; font-weight: 700; } .trial .run > button { pointer-events: auto; justify-self: start; margin-top: 6px; padding: 0 12px; font-size: 14px; }
+.trial .bars { order: 0; display: grid; gap: 5px; margin-top: 4px; } .trial .bars .bar { grid-template-columns: 56px minmax(0, 1fr) 38px; gap: 8px; font-size: 13px; color: var(--dim); } .trial .bar.now { color: var(--ink); font-weight: 700; } .trial .bar output { text-align: right; }
+.trial .track i { background: #a9dd8c; transition: none; } .trial .bar + .bar .track i { background: #ff9a1f; }
+.trial .trialmap { right: max(12px, env(safe-area-inset-right)); top: calc(max(10px, env(safe-area-inset-top)) + 58px); padding: 4px; } .trialmap canvas { display: block; width: 124px; height: 124px; }
+.trial .dial { right: max(14px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 76px); width: 104px; padding: 7px 8px 5px; } .dial svg { display: block; width: 100%; } .dial path { fill: none; stroke: rgba(244, 243, 236, .2); stroke-width: 6; stroke-linecap: round; } .dial .on { stroke: var(--go); stroke-dasharray: 100 200; stroke-dashoffset: 100; }
+.dial .mph { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; line-height: 1; padding-top: 6px; } .dial .mph b { font-size: 30px; font-weight: 800; font-stretch: var(--narrow); } .dial .mph small { color: var(--dim); font-size: 13px; }
+@media (max-height: 480px) { .trialmap canvas { width: 104px; height: 104px; } .trial .run { width: 196px; } .trial .dial { width: 88px; } .dial .mph b { font-size: 25px; } }
+
 .shade { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; background: rgba(12, 18, 14, .35); pointer-events: auto; overflow: auto; }
 .dialog { width: min(520px, 100%); max-height: 100%; overflow: auto; padding: 22px; background: rgba(13, 21, 18, .88); backdrop-filter: blur(24px) saturate(1.3); -webkit-backdrop-filter: blur(24px) saturate(1.3); border-radius: 8px; display: grid; gap: 16px; }
 .dialog h1 { margin: 0; font-size: 40px; line-height: 1.05; font-weight: 800; font-stretch: var(--narrow); text-wrap: balance; }
@@ -323,6 +335,7 @@ select { font: inherit; font-size: 16px; font-weight: 650; color: var(--ink); ba
 .pages { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--dim); text-align: center; } .pages:empty { display: none; } .pages button { min-height: 44px; padding: 0 18px; }
 .rank .place { font-size: 20px; } .rank b { overflow-wrap: anywhere; } .rank .who { display: grid; gap: 2px; } .rank small { color: var(--dim); font-size: 13px; }
 .rank .total { display: grid; justify-items: end; } .rank .total b { font-size: 24px; } .rank .total .under { color: var(--go); }
+.trials .rank { align-items: start; } .trials .track { height: 5px; max-width: 260px; background: #ff9a1f; margin: 3px 0; } .trials .track i { background: #a9dd8c; transition: none; }
 .slip { display: grid; gap: 8px; } .slip p { margin: 0; } .slipname { display: flex; gap: 8px; } .slipname input:not([type=range]) { min-height: 44px; font-size: 16px; min-width: 0; } .slipname button { min-height: 44px; padding: 0 18px; white-space: nowrap; }
 .slipbuttons { display: flex; gap: 8px; } .slipbuttons button { min-height: 44px; padding: 0 24px; }
 .slip textarea { font: inherit; font-size: 14px; color: var(--ink); background: rgba(244, 243, 236, .12); border: 0; border-radius: var(--r); padding: 8px; width: 100%; resize: none; -webkit-user-select: text; user-select: text; }

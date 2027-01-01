@@ -118,6 +118,16 @@ export function tiredness(c: Condition, p: Pick<Player, 'hcp'>, start: number, n
 
 export const luck = (c: Condition): number => Math.min(along(LUCK, c.drink), along(LUCK, c.buzz));
 export const sway = (c: Condition): number => along(SWAY, felt(c));
+/** Blood alcohol in percent for each standard drink, by Widmark's rule: 14 g over a golfer of average weight times 0.7 for a man and 0.6 for a woman. What a golfer weighs is already in `drink`. */
+const PERCENT = { man: 0.0245, woman: 0.0286 };
+/** Blood alcohol in percent. Caffeine makes no difference to it. */
+export const bloodAlcohol = (c: Condition, woman = false): number => c.drink * (woman ? PERCENT.woman : PERCENT.man);
+/** The least blood alcohol that tells on a driver. */
+export const TELLS = 0.02;
+/** How much of a driver's control it takes away. The steps are the US road safety agency's (NHTSA): attention slips at 0.02, steering gets harder at 0.05, speed control at 0.08, keeping a line and braking at 0.10, and little is left at 0.15. The amounts are a guess. */
+const WHEEL = [[0.015, 0], [TELLS, 0.03], [0.05, 0.15], [0.08, 0.32], [0.1, 0.48], [0.15, 0.8], [0.2, 1]] as const;
+/** From 0 for a sober driver to 1 for one who can hardly drive at all. */
+export const impaired = (bac: number): number => along(WHEEL, bac);
 /** Share of every distance that drink, hunger and an early start leave. */
 export const strength = (c: Condition, tired = 0): number => { const d = felt(c); return along(POWER, d) * Math.exp(-DRAINS * Math.max(0, d - 7.5)) * (1 - 0.12 * hunger(c)) * (1 - 0.12 * stuffed(c)) * (1 - 0.04 * tired); };
 /** Chance of missing the ball altogether. */

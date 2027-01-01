@@ -2,7 +2,8 @@ import { DurableObject } from 'cloudflare:workers';
 import { CODE, LETTERS, blowFrom, type Down, type Ice, type Up } from '../src/net/protocol';
 import { Room, type RoomData } from './room';
 import { Board } from './board';
-import { cardFrom, queryFrom } from '../src/net/card';
+import { LASTS, cardFrom, queryFrom } from '../src/net/card';
+import { runFrom } from '../src/net/run';
 
 export { Board };
 
@@ -45,19 +46,31 @@ async function rounds(request: Request, url: URL, env: Env): Promise<Response> {
     const course = url.searchParams.get('course');
     return course ? Response.json({ rounds: await board.list(course.slice(0, 24)) }, fresh) : Response.json({ courses: await board.courses() }, fresh);
   }
+  return post(request, url, 'round', cardFrom, (c) => board.add(c));
+}
+/** The runs over the cart paths, which are ranked by themselves. */
+async function runs(request: Request, url: URL, env: Env): Promise<Response> {
+  const board = env.BOARD.getByName('all'), fresh = { headers: { 'Cache-Control': 'no-store' } };
+  if (request.method !== 'GET') return post(request, url, 'run', runFrom, (r) => board.addRun(r));
+  const course = (url.searchParams.get('course') ?? '').slice(0, 24), last = Number(url.searchParams.get('last'));
+  if ((LASTS as readonly number[]).includes(last)) return Response.json({ runs: await board.latest(last, course) }, fresh);
+  return course ? Response.json({ runs: await board.runs(course) }, fresh) : Response.json({ courses: await board.driven() }, fresh);
+}
+/** Takes one thing for the board, once it has been looked over. */
+async function post<T>(request: Request, url: URL, what: string, check: (v: unknown, now: number) => T | null, add: (c: T) => Promise<'kept' | 'busy' | 'full'>): Promise<Response> {
   if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
   if (foreign(request, url)) return new Response('Forbidden', { status: 403 });
   if (Number(request.headers.get('Content-Length') ?? 0) > LONGEST) return new Response('Too long', { status: 413 });
-  const text = await request.text(); let card = null; if (text.length <= LONGEST) try { card = cardFrom(JSON.parse(text), Date.now()); } catch { /* not a card */ }
-  if (!card) return new Response('Not a round', { status: 400 });
-  const got = await board.add(card); return got === 'kept' ? new Response('Kept', { status: 201 }) : new Response(got === 'busy' ? 'Try again shortly' : 'The board is full', { status: got === 'busy' ? 429 : 507 });
+  const text = await request.text(); let card: T | null = null; if (text.length <= LONGEST) try { card = check(JSON.parse(text), Date.now()); } catch { /* not a card */ }
+  if (!card) return new Response(`Not a ${what}`, { status: 400 });
+  const got = await add(card); return got === 'kept' ? new Response('Kept', { status: 201 }) : new Response(got === 'busy' ? 'Try again shortly' : 'The board is full', { status: got === 'busy' ? 429 : 507 });
 }
 
 /** Only /api comes here. Everything else is a file, which costs no request. */
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url); if (url.pathname === '/api/voice' && request.method === 'GET') return new Response(await relayStatus(env), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
-    if (url.pathname === '/api/rounds') return rounds(request, url, env);
+    if (url.pathname === '/api/rounds') return rounds(request, url, env); if (url.pathname === '/api/runs') return runs(request, url, env);
     const path = /^\/api\/rooms(?:\/([A-Z]{5}))?$/.exec(url.pathname); if (!path) return new Response('Not found', { status: 404 });
     // Other sites have no business opening rooms here.
     if (foreign(request, url)) return new Response('Forbidden', { status: 403 });

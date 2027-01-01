@@ -32,6 +32,17 @@ export function tipping(speed: number, pull: number, slope: number): number {
   const s = Math.max(-0.2, Math.min(0.55, slope));
   return Math.min(1.45, (Math.abs(pull) * smooth(10 - 14 * s, 17 - 20 * s, speed)) / (21.5 * Math.max(0.12, 1 - s / 0.6)) + (speed > 2 ? smooth(0.5, 0.85, slope) * 1.3 : 0));
 }
+/** How the cart holds the ground, against a dry day: 1 is all the grip there is. `top` is how fast it can go there, and `drag` how soon it rolls to a stop. */
+export interface Footing { grip: number; top: number; drag: number }
+/**
+ * What rain and snow, each from 0 to 1, make of the ground under a cart. Wet ground is slippery, and grass more so than a path. Snow holds a cart back hard, and where
+ * it has been cleared, off the paths and tees, it leaves ice. The crew sweeps the greens.
+ */
+export function footing(s: SurfaceId, wet: number, snow: number): Footing {
+  const paved = s === 'path' || s === 'rock' || s === 'tee', swept = s === 'green' || s === 'fringe';
+  const grip = 1 - wet * (paved ? 0.3 : 0.42) - snow * (paved ? 0.5 : swept ? 0.3 : 0.35), deep = paved || swept ? 0 : snow;
+  return { grip, top: 1 - 0.1 * wet * (paved ? 0 : 1) - 0.55 * deep, drag: 1 + 0.4 * wet * (paved ? 0 : 1) + 2 * deep - 0.5 * (paved ? snow : 0) };
+}
 /** How a crash went, for whoever has to describe it. `bad` is 1 or more when nobody could have lived. */
 export interface Crash { kind: CrashKind; bad: number; speed: number; swam: boolean;
   /** Only a stumble, with nothing worse than grass stains. */
@@ -73,6 +84,8 @@ export class Explorer {
   /** Back on their feet after a crash. */
   onUp: (() => void) | null = null;
   onSplash: ((x: number, y: number, z: number, speed: number) => void) | null = null;
+  /** What lies on the ground today. */
+  sky: () => { wet?: number; snow?: number } = () => ({});
   /** Called now and then with where smoke or bubbles are coming from. */
   onFume: ((x: number, y: number, z: number, wet: boolean) => void) | null = null;
   /** Tyres on their way over: 0 to 1. */
@@ -134,6 +147,8 @@ export class Explorer {
   /** The cart as it is drawn. */
   get cartBody() { return this.cart.group; }
   get cartSpeed(): number { return Math.hypot(this.car.vx, this.car.vz); }
+  /** Where the cart is and which way it faces. */
+  get body(): { readonly x: number; readonly y: number; readonly z: number; readonly yaw: number } { return this.car; }
   /** Where the food and drink are: on the cart, or with the caddie. */
   get cartAt(): Spot { return this.walkingOnly ? this.porter : this.car; }
   get nearCart(): boolean { return !this.walkingOnly && this.mode === 'foot' && Math.hypot(this.car.x - this.at.x, this.car.z - this.at.z) < 2.5; }
@@ -327,6 +342,8 @@ export class Explorer {
   }
 
   enter(): void { if (!this.nearCart || this.golfer.busy || this.swiping !== null || this.cartState !== 'fine') return; this.mode = 'cart'; this.stopping = false; this.idleLook = 9; this.car.vx = this.car.vz = 0; }
+  /** Puts the cart at `x, z`, standing still, with the golfer at the wheel. */
+  seat(x: number, z: number, yaw: number): void { Object.assign(this.car, { x, z, y: this.course.stand(x, z, this.course.height(x, z) + 1), yaw, vx: 0, vz: 0, vy: 0, air: 0, tip: 0, tipV: 0, steer: 0, sway: 0, dive: 0, lift: 0 }); this.start(x, this.car.y, z, yaw, Math.PI - yaw); this.mode = 'cart'; this.stopping = false; this.settled = false; }
   private stopping = false;
   /** True once a cart asked to stop has slowed enough to step out of. */
   get stopped(): boolean { return this.stopping && this.mode === 'cart' && this.cartSpeed <= 1.5; }
@@ -354,23 +371,23 @@ export class Explorer {
     // Worn-out motors are slow, and bent axles pull to one side.
     const fit = c.health > 0.85 ? 1 : 0.5 + 0.5 * (c.health / 0.85), TOP = TOP_SPEED * fit, held = c.air > 0.12, ford = this.round.depth(c.x, c.z);
     const fording = ford > 0.05 && c.y < g.waterLevel(c.x, c.z); if (held) { ahead = 0; right = 0; }
-    const s = this.under(c), soft = s === 'sand' ? 0.3 : s === 'green' || s === 'fringe' ? 0.6 : s === 'waste' ? 0.7 : s === 'rock' ? 0.45 : s === 'prairie' ? 0.62 : s === 'rough' || s === 'straw' || s === 'native' ? 0.86 : 1, top = TOP * (fording ? 0.3 : soft);
+    const s = this.under(c), soft = s === 'sand' ? 0.3 : s === 'green' || s === 'fringe' ? 0.6 : s === 'waste' ? 0.7 : s === 'rock' ? 0.45 : s === 'prairie' ? 0.62 : s === 'rough' || s === 'straw' || s === 'native' ? 0.86 : 1, { wet = 0, snow = 0 } = this.sky(), on = footing(s, wet, snow), top = TOP * (fording ? 0.3 : soft * on.top), bite = 0.35 + 0.65 * on.grip;
     if (s === 'green' || s === 'sand') { if (!c.warned) { c.warned = true; this.onKeepOff?.(s); } } else if (s === 'fairway' || s === 'rough') c.warned = false;
     const slope = (g.stand(c.x + sin * 0.8, c.z + cos * 0.8, c.y) - g.stand(c.x - sin * 0.8, c.z - cos * 0.8, c.y)) / 1.6, was = along;
-    if (Math.abs(ahead) < 0.06) along -= Math.sign(along) * Math.min(Math.abs(along), 2.4 * dt);
-    else if (ahead > 0) along += (along < 0 ? 11 : 8.5 * fit * Math.max(0, 1 - along / top)) * ahead * dt;
-    else along += (along > 0.1 ? 12 : 4 * Math.max(0, 1 + along / REVERSE)) * ahead * dt;
+    if (Math.abs(ahead) < 0.06) along -= Math.sign(along) * Math.min(Math.abs(along), 2.4 * on.drag * dt);
+    else if (ahead > 0) along += (along < 0 ? 11 * on.grip : 8.5 * bite * fit * Math.max(0, 1 - along / top)) * ahead * dt;
+    else along += (along > 0.1 ? 12 * on.grip : 4 * Math.max(0, 1 + along / REVERSE)) * ahead * dt;
     if (along > top && !held) along -= Math.min(along - top, (fording ? 16 : 9) * dt);
     if (Math.abs(along) > 0.3) along -= slope * 3.2 * dt;
     // Tyres pull the sideways slide back into line, a little late on grass.
-    across *= Math.exp(-dt * (held ? 0 : s === 'green' || s === 'sand' ? 4 : 6.5));
+    across *= Math.exp(-dt * (held ? 0 : (s === 'green' || s === 'sand' ? 4 : 6.5) * on.grip ** 1.4));
     const limit = MathUtils.lerp(0.58, 0.085, Math.min(1, Math.abs(along) / TOP_SPEED)), turn = -right * limit + (1 - fit) * 0.05 * smooth(2, 8, Math.abs(along));
     c.steer += Math.max(-2.6 * dt, Math.min(2.6 * dt, turn - c.steer));
     const spin = (along / WHEELBASE) * Math.tan(c.steer);
     c.vx = along * sin + across * cos; c.vz = along * cos - across * sin; c.yaw += spin * dt;
     // Turning throws the weight outward. The ground falling away that side helps it over.
     const out = Math.sign(spin) || 1, lie = Math.atan2(g.stand(c.x + cos * TRACK, c.z - sin * TRACK, c.y) - g.stand(c.x - cos * TRACK, c.z + sin * TRACK, c.y), TRACK * 2);
-    c.side += (lie - c.side) * ease(7, dt); const slant = Math.tan(c.side), swing = along * spin, down = Math.abs(slant) > 0.5 && slant * out < 0 ? -out : out, load = held ? 0 : tipping(Math.abs(along), down === out ? swing : 0, slant * down);
+    c.side += (lie - c.side) * ease(7, dt); const slant = Math.tan(c.side), swing = along * spin, down = Math.abs(slant) > 0.5 && slant * out < 0 ? -out : out, load = held ? 0 : tipping(Math.abs(along), down === out ? swing * on.grip : 0, slant * down);
     if (load > 1 || c.tip * down > 0.02) c.tipV += (load - 1) * (load > 1 ? 9.5 : 16) * down * dt; else { c.tip *= Math.exp(-9 * dt); c.tipV *= Math.exp(-12 * dt); }
     c.tip += c.tipV * dt; if (c.tip * down < 0) { c.tip = 0; c.tipV = 0; } this.squeal = held ? 0 : smooth(0.6, 1.05, load) * smooth(4, 9, Math.abs(along));
     if (Math.abs(c.tip) > 0.58) { const v = Math.abs(along); this.lose('roll', v, [Math.sign(c.tip) * (2.4 + v * 0.2) + c.tipV * 0.5, spin * 0.6, 0]); return; }
