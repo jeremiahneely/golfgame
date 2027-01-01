@@ -17,20 +17,22 @@ const HALF = 29;
 const QUIET = 1000;
 /** Less than this between two pictures, in metres or radians, is the eye coming to a stop. */
 const STILL = 0.0004;
-interface Eye { position: { x: number; y: number; z: number }; quaternion: { x: number; y: number; z: number; w: number } }
+/** The same for the lens, in degrees. */
+const ZOOM = 0.02;
+interface Eye { position: { x: number; y: number; z: number }; quaternion: { x: number; y: number; z: number; w: number }; fov: number }
 /**
  * Finds the moments when 30 pictures a second look like 60: the eye stands still, nobody touches anything and nothing but grass, leaves and water moves. Much of a round is like that, and a
  * phone that was let off half its work then is cooler, and so faster, when something does move. The first touch ends it at once.
  */
 export class Rest {
-  private at = 0; private readonly was = { x: NaN, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1 };
+  private at = 0; private readonly was = { x: NaN, y: 0, z: 0, qx: 0, qy: 0, qz: 0, qw: 1, fov: 0 };
   /** Something happened: a touch, a key or anything else that wants all pictures. */
   stir(now: number): void { this.at = now; }
   /** Call after each picture, with the eye it was drawn for and whether anything else in the game moves. */
-  drawn(now: number, { position: p, quaternion: q }: Eye, moving: boolean): void {
+  drawn(now: number, { position: p, quaternion: q, fov }: Eye, moving: boolean): void {
     const w = this.was, turn = Math.hypot(q.x - w.qx, q.y - w.qy, q.z - w.qz, q.w - w.qw) * 2;
-    if (moving || !(Math.hypot(p.x - w.x, p.y - w.y, p.z - w.z) < STILL) || turn > STILL) this.at = now;
-    w.x = p.x; w.y = p.y; w.z = p.z; w.qx = q.x; w.qy = q.y; w.qz = q.z; w.qw = q.w;
+    if (moving || !(Math.hypot(p.x - w.x, p.y - w.y, p.z - w.z) < STILL) || turn > STILL || Math.abs(fov - w.fov) > ZOOM) this.at = now;
+    w.x = p.x; w.y = p.y; w.z = p.z; w.qx = q.x; w.qy = q.y; w.qz = q.z; w.qw = q.w; w.fov = fov;
   }
   resting(now: number): boolean { return now - this.at > QUIET; }
 }

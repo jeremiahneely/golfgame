@@ -107,7 +107,7 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   // Three passes the loss of a WebGPU device on as the same event.
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; if (running) setTimeout(again, 300); else again(); }, { signal });
   document.addEventListener('visibilitychange', again, { signal });
-  let halved = false;
+  let settling = 0;
   const phone = matchMedia('(pointer: coarse)').matches;
   const tick = (dt: number) => { game.update(dt); traffic?.show(view.camera.position); view.render(dt, game.wind); };
   const rest = new Rest(); if (phone) for (const k of ['pointerdown', 'pointermove', 'pointerup', 'keydown'] as const) addEventListener(k, () => { rest.stir(performance.now()); }, { signal, capture: true, passive: true });
@@ -119,8 +119,8 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
     if (view.busy?.()) { behind = true; next = requestAnimationFrame(loop); return; }
     const panel = game.covered, calm = phone && !panel && rest.resting(t), least = spacing({ touch: phone, panel, saver: graphics.saver, rest: calm });
     if (t - last < least) { next = requestAnimationFrame(loop); return; }
-    // Frames left out behind a panel say nothing about how fast the device is, and neither does the first one after them.
-    const timed = !panel && !calm && !halved; halved = panel || calm;
+    // Frames left out behind a panel or at rest say nothing about how fast the device is, and neither do the first ones after them, while its chip speeds up again.
+    settling = panel || calm ? 12 : Math.max(0, settling - 1); const timed = !settling;
     const raw = (t - last) / 1000; last = t;
     const from = performance.now(); try { tick(Math.min(0.05, Math.max(0.001, raw))); work += (performance.now() - from - work) * 0.06; missed = 0; if (phone) rest.drawn(t, view.camera, game.moving); } catch (e) {
       // One bad frame is passed over. Only when they keep coming is something really broken.

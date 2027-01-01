@@ -1945,7 +1945,7 @@ export class Game {
    * somebody walking far away do not.
    */
   get moving(): boolean {
-    const { state: s, explorer: e, view } = this; if (this.live || this.party || (s !== 'plan' && s !== 'walk' && s !== 'done') || this.ball.moving || e.crashing || (s === 'walk' && e.speed > 0.03)) return true;
+    const { state: s, explorer: e, view } = this; if (this.live || this.party || this.rush || this.sip.lifting || e.swiping !== null || (s !== 'plan' && s !== 'walk' && s !== 'done') || this.ball.moving || e.crashing || (s === 'walk' && e.speed > 0.03)) return true;
     const { position: eye } = view.camera, ahead = view.camera.getWorldDirection(AHEAD), { field } = this.others, car = this.driveway?.car;
     const seen = (p: Spot, speed: number): boolean => { const x = p.x - eye.x, z = p.z - eye.z, d = Math.hypot(x, z); return speed > d * SWEEP && (d < 6 || x * ahead.x + z * ahead.z > d * 0.5); };
     // Arms and clubs in a swing are quicker than the one who swings.
