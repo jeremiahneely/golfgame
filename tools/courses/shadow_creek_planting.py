@@ -30,14 +30,14 @@ up = lambda x, z: float(survey.look(survey.ground(), x, z)[0]) - common.BASE
 
 def logs():
     """A short gravel path from the cart path to each tee, between logs."""
-    out = []
+    out = []; aside = carts.difference(view.buffer(2.5))
     for t in course['tees']:
         p = P(t['outline']) if isinstance(t, dict) else P(t)
         if p.area > 400 or not property_.contains(p): continue
-        a, b = shapely.ops.nearest_points(p, carts); d = a.distance(b)
+        a, b = shapely.ops.nearest_points(p, aside); d = a.distance(b)
         if not 3.5 < d < 24: continue
         l = shapely.LineString([a, b]); u = ((b.x - a.x) / d, (b.y - a.y) / d); l = shapely.LineString([(a.x + u[0] * .6, a.y + u[1] * .6), (b.x - u[0] * .3, b.y - u[1] * .3)])
-        if l.buffer(1).intersects(union([greens, sand, water, fair])) or any(l.distance(o) < 3 for o in out) or l.intersects(tees): continue
+        if l.intersects(view.buffer(-1)) or l.buffer(1).intersects(union([greens, sand, water, fair])) or any(l.distance(o) < 3 for o in out) or l.intersects(tees): continue
         out.append(l)
     return out
 
@@ -93,6 +93,8 @@ def planting():
         if weir.contains(shapely.Point(x, z)): stones.append([round(x, 1), round(z, 1), round(up(x, z) + .05, 2), round(rnd.uniform(.45, 1.15), 2), round(rnd.random() * 6.28, 1), rnd.randrange(3)])
     falls = [[x, z, dx, dz, round(level - common.BASE, 2), drop] for x, z, dx, dz, level, drop in json.loads(survey.OUT.read_text())['falls']]
     falls += [[x, z, .1, .99, top, drop] for x, z, top, drop in ((270.5, 183.8, -10.45, 1.5), (271.5, 189.4, -11.95, 1.5), (276, 183.2, -10.45, 1.6), (276.5, 189, -12.05, 1.4), (280.5, 184.5, -10.5, 1.5), (279.5, 190, -12, 1.5))]
+    # The survey's four steps behind the 17th are two long falls, as the photographs from the tee show.
+    falls = [f for f in falls if not (473 < f[0] < 477 and 199 < f[1] < 209)] + [[475, 201.4, -.12, .99, -6.41, 2.3], [474.6, 206.2, -.3, .95, -8.7, 2.45]]
     bridge = common.BRIDGE; mid = [sum(q[k] for q in bridge['line']) / 2 for k in (0, 1)]; passing = min(creeks, key=lambda c: c[0].distance(shapely.Point(mid)))[1]
     def box(x, z):
         """A telephone box beside the cart path by a tee, its door toward the path."""
@@ -100,19 +102,21 @@ def planting():
         u, v = next(q for q in spots if 1.1 < carts.distance(shapely.Point(q)) < 1.9 and not union([tees.buffer(2), ground.buffer(1)]).contains(shapely.Point(q)) and (np.hypot(*(trees[:, :2] - q).T) > 2.5).all())
         q = shapely.ops.nearest_points(carts, shapely.Point(u, v))[0]; return [round(u, 2), round(v, 2), round(math.atan2(q.x - u, q.y - v), 2)]
     drive = min((shapely.LineString(r['line']) for r in course['paths'] if r['kind'] == 'road'), key=lambda l: l.distance(shapely.Point(-598, 72))); a, b = (drive.interpolate(drive.project(shapely.Point(-598, 72)) + k) for k in (-3, 3))
-    at = drive.interpolate(drive.project(shapely.Point(-598, 72)))
-    rest = dict(willows=[[265.5, 185.5, 1.05], [-479, -68, .95], [-277.5, 19, 1.1]], telephones=[box(254, 357), box(514, 362)], bridge=dict(line=bridge['line'], top=round(sum(bridge['top']) / 2, 2), water=round(passing, 2)),
-                gate=[round(at.x, 2), round(at.y, 2), round(math.atan2(b.x - a.x, b.y - a.y), 2)], hut=round(min(up(x, z) for x in (112.5, 119.5) for z in (27, 31)) + .3, 2))
+    at = drive.interpolate(drive.project(shapely.Point(-598, 72))); turn = math.atan2(b.x - a.x, b.y - a.y); roads = union([shapely.LineString(r['line']).buffer(r['width'] / 2) for r in course['paths'] if r['kind'] == 'road'])
+    # Beside the drive, its window toward it; the aerial photograph is too dim under the trees to say which side.
+    at, turn = next(((at.x + math.cos(turn) * k, at.y - math.sin(turn) * k), turn - math.copysign(math.pi / 2, k)) for d in np.arange(5, 14, .5) for k in (d, -d) if not roads.intersects(shapely.Point(at.x + math.cos(turn) * k, at.y - math.sin(turn) * k).buffer(3.6)))
+    rest = dict(willows=[[265.5, 185.5, 1.05], [-479, -68, .95], [-277.5, 19, 1.1]], telephones=[[round(float(v), 2) for v in box(254, 357)], [round(float(v), 2) for v in box(514, 362)]], bridge=dict(line=bridge['line'], top=round(sum(bridge['top']) / 2, 2), water=round(passing, 2)),
+                gate=[round(at[0], 2), round(at[1], 2), round(turn, 2)], hut=round(min(up(x, z) for x in (112.5, 119.5) for z in (27, 31)) + .3, 2))
     (ROOT / 'src/courses/planting/shadow-creek.json').write_text(json.dumps(dict(falls=falls, stones=stones, clumps=clumps, ledges=ledges, logs=[[[round(a, 1), round(b, 1)] for a, b in l.coords] for l in gravel], **rest), separators=(',', ':')) + '\n')
     print('falls', len(falls), 'stones', len(stones), 'clumps', len(clumps), 'ledges', len(ledges), 'log paths', len(gravel), rest)
 
-HIGH, POWER = 15, 4.5  # metres to the lamps, judged from photographs beside the pines; and how strong, beside the game's ordinary floodlight
+HIGH, POWER, SPILL = 15, 8, .035  # metres to the lamps, judged from photographs beside the pines; how strong, beside the game's ordinary floodlight; and the share thrown behind
 def reach(lights, pts):
     """The game's own sum of lamplight (src/course/lamps.ts) at some spots, 0 to 1."""
     pts = np.asarray(pts, float); total = np.zeros(len(pts))
     for x, z, h, ax, az in lights:
         d = np.hypot(ax - x, az - z); q = pts - (x, z); far = np.hypot(*q.T); ahead = np.where(far > .01, q @ np.array([(ax - x) / d, (az - z) / d]) / np.maximum(far, .01), 1)
-        total += (.22 + .78 * np.maximum(0, (ahead + .25) / 1.25) ** 2) / (1 + (far / (h * 1.5)) ** 2) ** 1.5 * np.clip((h * 6 - far) / h, 0, 1)
+        total += (SPILL + (1 - SPILL) * np.maximum(0, (ahead + .25) / 1.25) ** 2) / (1 + (far / (h * 1.5)) ** 2) ** 1.5 * np.clip((h * 6 - far) / h, 0, 1)
     return 1 - np.exp(-1.9 * POWER * total)
 
 def lights():
@@ -130,20 +134,43 @@ def lights():
         out.append((round(best[1], 1), round(best[2], 1), HIGH, round(float(aim[0]), 1), round(float(aim[1]), 1))); return True
     def beside(l, s, side, off):
         p, q = l.interpolate(max(0, s - 1)), l.interpolate(min(l.length, s + 1)); d = p.distance(q); dx, dz = (q.x - p.x) / d, (q.y - p.y) / d; m = l.interpolate(s); return (m.x - dz * off * side, m.y + dx * off * side), (m.x + dx * 9, m.y + dz * 9)
+    for x, z, aim in ((-14, -74, (2, -110)), (24, -74, (6, -110)), (-46, -95, (0, -110)), (52, -95, (8, -110)), (-44, -130, (5, -165)), (56, -130, (5, -165)), (-44, -190, (8, -220)), (70, -200, (8, -230)), (-40, -255, (8, -275)), (72, -290, (15, -275))): tower(x, z, aim, 14)  # the range
     for h in HOLES:
         l = max(routes(h), key=lambda l: l.length); g = h['green']; side = 1
         for s in ([8] if h['par'] == 3 else np.arange(8, l.length - 45, 74)): at, aim = beside(l, s, side, 17 if s < 20 else 30); tower(*at, aim); side = -side
         for sd in (-1, 1): at, _ = beside(l, l.length - 14, sd, 25); tower(*at, g, 12)
     spots = [(p.x, p.y, w) for h in HOLES for l in routes(h)[:1] for s in np.arange(0, l.length + 1, 9) for p in [l.interpolate(s)] for w in [1 if s < l.length - 25 else 1.35]] + [(*t, 1.1) for h in HOLES for t in h['tees']] + [(x, z, 1.1) for x, z in ((-45, -59), (-77, 83), (-34, 209), (-57, 166), (-79, 207), (-34, 260), (3, -91), (6, -140), (8, -190), (12, -240), (20, -270), (66, 14))]
-    for x, z, aim in ((-26, -84, (0, -140)), (36, -84, (8, -140)), (-44, -130, (5, -165)), (56, -130, (5, -165)), (-44, -190, (8, -220)), (70, -200, (8, -230)), (-40, -255, (8, -275)), (72, -290, (15, -275))): tower(x, z, aim, 14)  # the range
     given = set()  # spots where no tower fits
     for _ in range(140):  # the dimmest spot gets a tower of its own
         v = reach(out, [s[:2] for s in spots]) / [s[2] for s in spots]; i = min((i for i in range(len(spots)) if i not in given), key=lambda i: v[i])
-        if v[i] > .55: break
+        if v[i] > .5: break
         x, z = spots[i][:2]; a = rnd.random() * 6.28
         if not any(tower(x + 24 * math.cos(a + k), z + 24 * math.sin(a + k), (x, z), 12) for k in np.arange(0, 6.28, .8)): given.add(i)
     v = reach(out, [s[:2] for s in spots]); print('towers', len(out), 'light on the line of play: least', v.min().round(2), 'median', np.median(v).round(2), 'dim spots', [(round(s[0]), round(s[1])) for s, q in zip(spots, v) if q < .45][:12])
     felled = [[float(t[0]), float(t[1])] for t in trees if min(math.hypot(t[0] - o[0], t[1] - o[1]) for o in out) < 2.3]
-    (Path(__file__).with_name('shadow-creek-lights.json')).write_text(json.dumps(dict(power=POWER, lights=out, felled=felled), separators=(',', ':')) + '\n')
+    (Path(__file__).with_name('shadow-creek-lights.json')).write_text(json.dumps(dict(towers=[POWER, SPILL], lights=out, felled=felled), separators=(',', ':')) + '\n')
 
-if __name__ == '__main__': planting(); lights()
+def city():
+    """The lights of Las Vegas out to the south and west, as [x, z, height, colour]: street lamps along the valley's mile grid, more at random between, and the
+    tall hotels of the Strip and downtown. Streets, hotels and densities are only roughly where they are; the land's height is the game's own horizon."""
+    import base64
+    d = course; raw = base64.b64decode((ROOT / 'public/assets/shadow-creek.b64.txt').read_text()); h = d['horizon']; n = d['grid']['nx'] * d['grid']['nz']
+    far = np.frombuffer(raw, '<i2', h['rings'] * h['spokes'], n * 2).reshape(h['rings'], h['spokes']) * h['scale']; out = []
+    def land(x, z):
+        dx, dz = x - h['x'], z - h['z']; i = np.clip(math.log(math.hypot(dx, dz) / h['r0']) / math.log(h['r1'] / h['r0']) * (h['rings'] - 1), 0, h['rings'] - 1); a = (math.atan2(dx, -dz) / (2 * math.pi) * h['spokes']) % h['spokes']
+        return float(survey.nd.map_coordinates(far, [[i], [a]], order=1, mode='wrap')[0])
+    def lamp(x, z, up, colour): out.append([round(x), round(z), round(land(x, z) + up, 1), colour])
+    inside = lambda x, z: -15500 < x < 8500 and (1300 if x > -2500 else -2500) < z < 24000 and math.hypot(x, z) > 1500 and land(x, z) < 420
+    near = lambda x, z: rnd.random() < min(1, (5200 / math.hypot(x, z)) ** .7)
+    for _ in range(9000):
+        if len(out) > 1500: break
+        if rnd.random() < .6:  # along an arterial, a mile or half a mile apart
+            road = rnd.randint(-20, 30) * 804.7 + 150; x, z = (road + rnd.gauss(0, 9), rnd.uniform(-2500, 24000)) if rnd.random() < .5 else (rnd.uniform(-15500, 8500), road + rnd.gauss(0, 9))
+        else: x, z = rnd.uniform(-15500, 8500), rnd.uniform(-2500, 24000)
+        if inside(x, z) and near(x, z): lamp(x, z, rnd.uniform(6, 12), 0 if rnd.random() < .78 else 1)
+    for k in range(190):  # the Strip, from the Stratosphere's place south to Mandalay Bay, and downtown
+        t = rnd.random(); x, z = (-4450 - 1950 * t + rnd.gauss(0, 260), 12300 + 6200 * t) if k > 40 else (-3470 + rnd.gauss(0, 260), 9750 + rnd.gauss(0, 220)); lamp(x, z, rnd.uniform(10, 165), rnd.choice((1, 1, 2, 3, 0)))
+    for up in range(20, 350, 22): lamp(-4415, 12260, up, 1 if up < 300 else 3)
+    (ROOT / 'src/courses/planting/shadow-creek-city.json').write_text(json.dumps(out, separators=(',', ':')) + '\n'); print('city lights', len(out))
+
+if __name__ == '__main__': planting(); lights(); city()

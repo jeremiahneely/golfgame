@@ -142,10 +142,10 @@ def log_edging(t):
 
 def pampas(t, plumes=9):
     """A clump of pampas grass with its plumes, about 2 m: few enough faces to plant a hundred."""
-    for i in range(54):
-        a, lean, h, w = random.uniform(0, 6.283), random.uniform(.25, 1.1), random.uniform(.8, 1.35), random.uniform(.035, .06); c = random.choice((0xa7a56a, 0x8f9459, 0xc2b47c, 0xb5a86e)); prev = None
-        for k in range(4):
-            s = k / 3; r = .12 + lean * s * s * 1.3; p = Vector((math.cos(a) * r, math.sin(a) * r, h * (s - .45 * lean * s * s))); side = Vector((-math.sin(a), math.cos(a), 0)) * w * (1 - s * .8)
+    for i in range(82):
+        a, lean, h, w = random.uniform(0, 6.283), random.uniform(.25, 1.1), random.uniform(.8, 1.35), random.uniform(.014, .026); c = random.choice((0xa7a56a, 0x8f9459, 0xc2b47c, 0xb5a86e)); prev = None
+        for k in range(3):
+            s = k / 2; r = .12 + lean * s * s * 1.3; p = Vector((math.cos(a) * r, math.sin(a) * r, h * (s - .45 * lean * s * s))); side = Vector((-math.sin(a), math.cos(a), 0)) * w * (1 - s * .8)
             if prev: t.face([prev[0], prev[1], p + side, p - side], c, .15)
             prev = (p - side, p + side)
     for _ in range(plumes):
@@ -223,7 +223,7 @@ def gatehouse(t):
 THINGS = dict(waterfall=waterfall, ledge=ledge, bridge=bridge, telephone=telephone, log_edging=log_edging, pampas=pampas, tuft=tuft, boulder_a=boulder_a, boulder_b=boulder_b, boulder_c=boulder_c,
               light_tower=light_tower, clubhouse=clubhouse, gatehouse=gatehouse)
 
-GAME = ('ledge', 'bridge', 'telephone', 'pampas', 'tuft', 'boulder_a', 'boulder_b', 'boulder_c', 'light_tower', 'gatehouse')
+GAME = ('ledge', 'telephone', 'pampas', 'tuft', 'light_tower')
 
 def pack(t, name):
     """Corners in centimetres as 16-bit numbers, x right, y up and z toward the viewer; then, for each triangle, three corners and a colour of the palette.

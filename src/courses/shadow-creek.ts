@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, SRGBColorSpace, TextureLoader, Vector3, type Material, type Object3D } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Course } from '../course/course';
-import { createCascades, type Fall } from '../render/cascade';
+import { boulder, createCascades, type Fall } from '../render/cascade';
 import { rng } from '../physics/types';
 import { Kit } from './kit';
 import { along, oblong, prism, ring, windows, type Spot } from './plan';
@@ -15,25 +15,26 @@ import PLANTING from './planting/shadow-creek.json';
  */
 export function build(course: Course): Object3D {
   const group = new Group(), paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), grass = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: DoubleSide }), random = rng(1989);
-  const set = (name: Thing, spots: Matrix4[], material: Material = paint, tints?: Color[]) => instanced(group, unpack(name), material, spots, tints);
+  const set = (name: Thing, spots: Matrix4[], material: Material = paint, tints?: Color[]) => { const g = unpack(name); if (material === grass) upright(g); instanced(group, g, material, spots, tints); };
 
-  const falls = PLANTING.falls.map(([x, z, dx, dz, top, drop]): Fall => { const l = 1 + drop * 0.45; return { from: [x - dx * l, z - dz * l], to: [x + dx * l, z + dz * l], top, foot: top - drop, width: drop > 1 ? 3.6 : 2.3 }; });
+  const falls = PLANTING.falls.map(([x, z, dx, dz, top, drop]): Fall => { const l = 1 + drop * (z > 199 && z < 209 && x > 400 ? 0.75 : 0.45); return { from: [x - dx * l, z - dz * l], to: [x + dx * l, z + dz * l], top, foot: top - drop, width: drop > 1 ? 3.6 : 2.3 }; });
   group.add(createCascades(course, falls, []));
-  (['boulder_a', 'boulder_b', 'boulder_c'] as const).forEach((name, k) => {
-    const own = PLANTING.stones.filter((s) => s[5] === k); set(name, own.map(([x, z, y, size, turn]) => place(x, y, z, turn, size)), paint, own.map(() => new Color().setScalar(0.85 + random() * 0.5)));
-  });
+  // Desert stone, tan to rose, half sunk in the banks and the beds of the creeks.
+  const stone = new MeshStandardMaterial({ roughness: 0.95, flatShading: true }), rock = boulder(1), hues = ['#b9a08c', '#b08d7a', '#a8917f', '#9c8375', '#c0ab98', '#a67f6c'];
+  instanced(group, rock, stone, PLANTING.stones.map(([x, z, y, size, turn]) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0.25, 1, 0.1).normalize(), turn), new Vector3(size * 0.72, size * 0.5, size * 0.6))), PLANTING.stones.map(() => new Color(hues[(random() * 6) | 0]).multiplyScalar(0.7 + random() * 0.4)));
   set('ledge', PLANTING.ledges.map(([x, z, y, turn, tall]) => place(x, y - 0.1, z, turn, 1, Math.min(1.5, (tall + 0.25) / 1.1))));
   for (const plumes of [0, 1]) {
     const own = PLANTING.clumps.filter((c) => c[4] === plumes);
     set(plumes ? 'pampas' : 'tuft', own.map(([x, z, , size]) => place(x, course.height(x, z) - 0.05, z, random() * 6.28, size)), grass, own.map(() => new Color().setScalar(0.85 + random() * 0.3)));
   }
   set('telephone', PLANTING.telephones.map(([x, z, turn]) => place(x, course.height(x, z), z, turn, 1)));
-  const [gx, gz, face] = PLANTING.gate; set('gatehouse', [place(gx, course.height(gx, gz) - 0.05, gz, face, 1.25)]);
-  const [[ax, az], [bx, bz]] = PLANTING.bridge.line, turn = Math.atan2(az - bz, bx - ax);
-  set('bridge', [new Matrix4().compose(new Vector3((ax + bx) / 2, PLANTING.bridge.water - 0.1, (az + bz) / 2), new Quaternion().setFromAxisAngle(UP, turn), new Vector3(1.45, (PLANTING.bridge.top - PLANTING.bridge.water + 0.04) / 3.25, 1.15))]);
   if (course.data.look?.night) set('light_tower', course.data.lights!.map(([x, z, h, ax_, az_]) => place(x, course.height(x, z) - 0.1, z, Math.atan2(ax_ - x, az_ - z), 1, h / 13)));
   logs(group, course); willows(group, course);
-  const kit = new Kit(); clubhouse(kit); group.add(kit.build());
+  const kit = new Kit(), { line: [[ax, az], [bx, bz]], top, water } = PLANTING.bridge;
+  // One broad arch of fieldstone under the drive, 20 m of wall with a low parapet. The drive itself is the course's own deck.
+  kit.at((ax + bx) / 2, top - 0.36, (az + bz) / 2, Math.atan2(az - bz, bx - ax)).bridge(21, 9.9, 0.3, top - 0.3 - water, 1, 0.75, 0x8d8a84, 0, new Color(2.3, 2.05, 1.9));
+  const [gx, gz, face] = PLANTING.gate; gatehouse(kit.at(gx, course.height(gx, gz), gz, face));
+  clubhouse(kit); group.add(kit.build());
   return group;
 }
 
@@ -50,6 +51,9 @@ function unpack(name: Thing): BufferGeometry {
   }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(pos, 3)); g.setAttribute('color', new BufferAttribute(rgb, 3)); g.computeVertexNormals(); return g;
 }
+
+/** Lit from above on both sides of every blade, as thin grass is. */
+function upright(g: BufferGeometry): void { const n = g.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); }
 
 /** Copies of a model in squares of land, so that those out of sight cost nothing. */
 function instanced(group: Group, geometry: BufferGeometry, material: Material, spots: Matrix4[], tints?: Color[]): void {
@@ -83,10 +87,10 @@ function willows(group: Group, course: Course): void {
   const pos: number[] = [], uv: number[] = [], normal: number[] = [], rgb: number[] = [], tint = new Color();
   const fork = new Vector3(0, 2.6, 0); limb(new Vector3(0, -0.4, 0), fork, 0.5, 0.36);
   for (let i = 0; i < 9; i++) { const a = i * 0.698 + random() * 0.4, r = 1.6 + random() * 1.8, knee = new Vector3(Math.cos(a) * r * 0.55, 5.4 + random(), Math.sin(a) * r * 0.55), tip = new Vector3(Math.cos(a) * r * 1.5, 7.6 + random() * 1.2, Math.sin(a) * r * 1.5); limb(fork, knee, 0.2, 0.12); limb(knee, tip, 0.12, 0.04); }
-  for (let i = 0; i < 230; i++) {  // a strand hangs from somewhere on the dome, outside ones longest
-    const a = random() * 6.283, s = Math.sqrt(random()), r = 0.5 + s * 4.3, top = 9.6 - s * s * 2.6 + random() * 0.5, long = (2.2 + s * 3.6) * (0.75 + random() * 0.4), low = Math.max(0.7, top - long), face = a + 1.571 + (random() - 0.5) * 1.6, w = 0.75 + random() * 0.5, cx = Math.cos(a) * r, cz = Math.sin(a) * r, out = 1.08;
+  for (let i = 0; i < 300; i++) {  // a strand hangs from somewhere on the dome, outside ones longest
+    const a = random() * 6.283, s = Math.sqrt(random()), r = 0.5 + s * 4.3, top = 9.6 - s * s * 2.6 + random() * 0.5, long = (1.8 + s * 4.4) * (0.55 + random() * 0.6), low = Math.max(0.7, top - long), face = a + 1.571 + (random() - 0.5) * 1.6, w = 0.55 + random() * 0.45, cx = Math.cos(a) * r, cz = Math.sin(a) * r, out = 1.08;
     const ux = Math.cos(face) * w, uz = Math.sin(face) * w, u0 = 0.57 + random() * 0.14, u1 = u0 + 0.2, v0 = 0.04, v1 = 0.37, p = [[cx - ux, top, cz - uz, u0, v1], [cx + ux, top, cz + uz, u1, v1], [cx * out + ux, low, cz * out + uz, u1, v0], [cx * out - ux, low, cz * out - uz, u0, v0]];
-    tint.set(random() < 0.3 ? '#d8d25e' : '#a9c25a').multiplyScalar(0.95 + random() * 0.5 - (1 - s) * 0.35);
+    tint.set(random() < 0.3 ? '#e3dc5a' : '#b5cf5c').multiplyScalar(3 + random() * 1.6 - (1 - s) * 1.2);
     for (const k of [0, 2, 1, 0, 3, 2]) { pos.push(p[k][0], p[k][1], p[k][2]); uv.push(p[k][3], p[k][4]); const n = new Vector3(Math.cos(a) * s, 0.75, Math.sin(a) * s).normalize(); normal.push(n.x, n.y, n.z); rgb.push(tint.r, tint.g, tint.b); }
   }
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setAttribute('normal', new BufferAttribute(new Float32Array(normal), 3)); g.setAttribute('color', new BufferAttribute(new Float32Array(rgb), 3)); leaves.push(g);
@@ -128,6 +132,12 @@ function clubhouse(kit: Kit): void {
   kit.box(91.9, 94.3, 5, 9.6, 11.3, 12.9, 0x8f5443, 'brick').box(91.75, 94.45, 9.6, 9.85, 11.15, 13.05, 0x7b4536);
   // The starter's hut at the edge of the lawn, green band and all.
   prism(kit, oblong(112.5, 119.5, 27, 31), -0.6 + HUT, 2.5 + HUT, WALL); kit.box(112.1, 119.9, 2.5 + HUT, 3.1 + HUT, 26.6, 31.4, GREEN); along(kit, [119.5, 31], [119.5, 27], () => kit.window(0, 1 + HUT, 0, 2.2, 1.2, false));
+}
+/** The guard's white booth by the drive, under a broad hipped roof with a green band. */
+function gatehouse(kit: Kit): void {
+  kit.box(-1.7, 1.7, -0.6, 3.1, -1.6, 1.6, WALL).window(0, 1.05, 1.6, 2, 1.35, false).box(-2.6, 2.6, -0.6, 0.12, -2.5, 2.5, 0xb5ab9a); for (const s of [-1, 1]) kit.within(0, 0, 0, (s * Math.PI) / 2, () => kit.window(0, 1.05, 1.7, 1.5, 1.35, false));
+  for (const x of [-2.35, 2.35]) for (const z of [-2.25, 2.25]) kit.box(x - 0.2, x + 0.2, 0, 3.1, z - 0.2, z + 0.2, WALL);
+  kit.box(-2.9, 2.9, 3.1, 3.6, -2.8, 2.8, GREEN).box(-2.95, 2.95, 3.6, 3.95, -2.85, 2.85, WALL); hip(kit, 0, 0, 6.3, 6.1, 3.98, 5.9);
 }
 /** The hut's floor beside the clubhouse's. */
 const HUT = PLANTING.hut - FLOOR;

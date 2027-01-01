@@ -38,7 +38,7 @@ HOLES = [
     hole(4, 2, (482, 459, 433), (342.5, -162.5), ((534.4, 224), (531.6, 207), (524.5, 185.2)), (450, 0), (390, -100)),
     hole(5, 6, (622, 600, 561), (579, 313), ((407.9, -186.7), (419.3, -177.6), (446.1, -151.3)), (575, 10), (592, 180)),
     hole(3, 16, (154, 151, 140), (481, 226), ((531.4, 352.7), (515.4, 357.4), (499.6, 347.3))),
-    hole(5, 10, (529, 516, 503), (187, -32), ((470.7, 350.3), (467.5, 347.5), (417.3, 343.2)), (265, 180), exact=True),
+    hole(5, 10, (529, 516, 503), (187, -32), ((417.3, 343.2), (392.2, 341.1), (368, 346)), (230, 225), (205, 60)),
 ]
 
 def species(x, z, height, radius, solid):
@@ -49,20 +49,20 @@ def species(x, z, height, radius, solid):
     if height < 4.2 and radius < 2.4: return 2
     return 0 if g > .42 and l > 88 else 1
 
-BRIDGE = dict(line=[(-108, 13), (-80.5, .5)], width=9.4, thick=.6, kind='stone', rail=.95)  # the drive over the creek
+BRIDGE = dict(line=[(-108, 13), (-80.5, .5)], width=9.4, thick=.6, kind='road', rail=.7)  # the drive over the creek
 BRIDGE['top'] = [round(float(survey.look(survey.raw(), *p)[0]) - BASE + .05, 2) for p in BRIDGE['line']]
 
-PLANT = ROOT / 'src/courses/planting/shadow-creek.json'; PLANTED = dict(logs=[], telephones=[]) | (json.loads(PLANT.read_text()) if PLANT.exists() else {})
+PLANT = ROOT / 'src/courses/planting/shadow-creek.json'; PLANTED = dict(logs=[], telephones=[], gate=(-604, 78, 0)) | (json.loads(PLANT.read_text()) if PLANT.exists() else {})
 def block(x0, x1, z0, z1, **more): return dict(outline=[(x0, z0), (x1, z0), (x1, z1), (x0, z1)], hidden=True, kind='clubhouse', **more)
 # The clubhouse in the blocks that shadow-creek.ts draws, so that a ball meets the walls it sees.
-SOLID = [block(80.5, 98, -17, 39, above=5), block(61, 82, -17, -4.5, above=5), block(67.5, 90, 30.5, 46, above=5), block(112.5, 119.5, 27, 31, above=3), *(block(x - .5, x + .5, z - .5, z + .5, above=2.3) for x, z, _ in PLANTED['telephones'])]
+SOLID = [block(80.5, 98, -17, 39, above=5), block(61, 82, -17, -4.5, above=5), block(67.5, 90, 30.5, 46, above=5), block(112.5, 119.5, 27, 31, above=3), *(block(x - .5, x + .5, z - .5, z + .5, above=2.3) for x, z, _ in PLANTED['telephones']), block(PLANTED['gate'][0] - 2, PLANTED['gate'][0] + 2, PLANTED['gate'][1] - 2, PLANTED['gate'][1] + 2, above=5)]
 LOOK = dict(region='woods', stars=5, sand='#f1ece0', flag='#f2d22e', stick='#f2efe2', reeds=True, birds=True, farTrees=['pine-a', 'pine-b'], bareEdge=True)
 SHARED = dict(
     place='North Las Vegas, Nevada', epsg=26911, origin=(X0, Y0), toward=(X0, Y0 + 1), extent=(-700, 715, -430, 450), cell=1,
     dem=[], ept=[], min_tree=3, max_tree=26, lone_echoes=1.2, level_tees=True, clear_paths=True, lots=True,
     detail=10, species=[['elm-a', 'elm-b', 'cottonwood'], ['pine-a', 'pine-b', 'pine-a'], ['juniper-a', 'juniper-b', 'juniper-c']], treeSets=['trees', 'trees-juniper'],
     water_classes=('water', 'pond'), teeNames=['Championship', 'Blue', 'White'], stimp=12,
-    add=dict(water=[[[round(a, 2), round(b, 2)] for a, b in q.exterior.coords[:-1]] for r in FOUND['creek'] for p in [shapely.Polygon(r['outline']).buffer(0).difference(survey.PIPES)] for q in getattr(p, 'geoms', [p]) if q.area > 3], straw=FOUND['straw']), decks=[BRIDGE], buildings=SOLID, paint={(90, 10): dict(drop=True)}, lamp_post=1.0, felled=[(-253, 48.5), (-193.5, 88.0), (459.5, 343.0)],
+    add=dict(water=[[[round(a, 2), round(b, 2)] for a, b in q.exterior.coords[:-1]] for r in FOUND['creek'] for p in [shapely.Polygon(r['outline']).buffer(0).difference(survey.PIPES)] for q in getattr(p, 'geoms', [p]) if q.area > 3], straw=[[[round(a, 2), round(b, 2)] for a, b in q.exterior.coords[:-1]] for o in FOUND['straw'] for p in [shapely.Polygon(o).buffer(0).buffer(-2).buffer(.6).simplify(.15)] for q in getattr(p, 'geoms', [p]) if q.area > 60]), decks=[BRIDGE], buildings=SOLID, paint={(90, 10): dict(drop=True)}, lamp_post=1.0, clear={3: 3, 7: 3, 14: 2}, felled=[(-253, 48.5), (-193.5, 88.0), (459.5, 343.0)],
     paths=[dict(line=l, width=1.7, kind='dirt') for l in PLANTED['logs']],
     practice=dict(range=dict(tee=(3, -91), toward=(8, -330), width=56, greens=[(-21, -176), (15, -196), (39, -152.5), (26, -235), (-13, -299), (70, -270)]), putting=[(-45, -59), (-77, 83)], chipping=[(-34, 209), (-57, 166), (-79.5, 207), (-34, 260)]),
     credits='Elevation and trees: USGS 3DEP (Clark County, 2022). Ground cover: USDA NAIP. Card: GolfPass. Course outlines, creeks, paths and buildings: © OpenStreetMap contributors, Overture Maps Foundation. Horizon: Terrain Tiles, AWS.',

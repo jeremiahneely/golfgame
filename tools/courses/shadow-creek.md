@@ -1,55 +1,53 @@
-# Shadow Creek: research notes (course not built yet)
+# Shadow Creek, by day and at night
 
-North Las Vegas, Nevada. Tom Fazio, opened 1989 or 1990, lengthened 2008. Private to guests of its owner.
-Gathered 2027-01-01. Nothing here is in the game. The build waits for the speed work to be merged.
+North Las Vegas, Nevada. Tom Fazio built it out of flat desert in 1989 and lengthened it in 2008. Par 72, 7,560 yards from the Championship tees. Private to guests of its owner.
+`shadow-creek.py` is the course by day and `shadow-creek-night.py` the same ground under lights, as for The Showdown of December 2024. Both share `shadow_creek_common.py`.
 
-## Data, all checked to exist
+## Sources
 
-- Frame: `epsg` 26911 (UTM 11N). Property polygon in Overture, about 669470 to 670780 E, 4013830 to 4014630 N.
-- Elevation: USGS 1 m, `NV_ClarkCounty_B22`, tiles `x66y402` and `x67y402` (both are needed). Whole property covered, 588 to 616 m.
-  `NV_Las_Vegas_Region_2016_A16` agrees to a few centimetres (3% of the window differs by over 0.6 m).
-- Lidar cloud: `usgs-lidar-public/NV_ClarkCo_2_B22/ept.json`, for tree and roof heights. Its classes were not looked at yet.
-- Outlines (Overture 2026-12-16.0): 30 greens, 75 tees, 28 fairways, 89 bunkers, 57 rough areas, 4 water hazards. This includes the practice ground. No hole numbers were seen: match by length.
-- Aerial: NAIP 1 m from `imagery.nationalmap.gov` (USGSNAIPPlus `exportImage`).
-- Climate: nearest long-record airport is Las Vegas (KLAS). The Wynn course is in the same city, so one place in `weather.ts` should serve both.
+- **Ground:** USGS 1 m elevation, `NV_ClarkCounty_B22`, tiles x66y402 and x67y402 (public domain).
+- **Trees:** the USGS lidar cloud `NV_ClarkCo_2_B22` (public domain). It has no class for buildings or trees: crowns are what stands over the ground.
+- **Ground cover:** USDA NAIP colour and infrared, through USGSNAIPPlus (public domain).
+- **Greens, fairways, bunkers, tees, paths, creeks, ponds, buildings:** OpenStreetMap contributors through Overture Maps (ODbL).
+- **Card:** GolfPass, course 15949. Only this one source was found.
+- **Weather:** Las Vegas airport, all year.
+- **Looked at, never used:** golf.com and tigergolftraveler.com photographs of all 18 holes and the clubhouse, and Musco's photographs and facts of the lights.
 
-## Card (GolfPass course 15949, to be checked against a second source)
+## How it is made
 
-Championship 7,560, rating 74.5, slope 145; Blue 7,102; White 6,626. Par 72.
+1. `shadow_creek_survey.py` reads the ground, lidar and photograph, lays the creeks as 70 level reaches with a fall between, cuts their beds and finds the ground under close trees. It writes `shadow-creek-survey.json`.
+2. `fetch_course.py shadow-creek`, then `shadow_creek_planting.py`: stones, ledges, grasses, log paths, light towers and city lights, by rule. Then fetch both courses, and run `tools/roads.py` for both.
+3. `bake-shadow-creek.py <folder> --game` builds the small models in Blender and packs them for `src/courses/shadow-creek.ts`.
 
-| Hole | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Par | 4 | 4 | 4 | 5 | 3 | 4 | 5 | 3 | 4 | 4 | 4 | 4 | 3 | 4 | 4 | 5 | 3 | 5 |
-| Index | 13 | 9 | 3 | 7 | 15 | 1 | 11 | 17 | 5 | 12 | 18 | 14 | 8 | 4 | 2 | 6 | 16 | 10 |
-| Championship | 415 | 435 | 486 | 581 | 202 | 507 | 571 | 200 | 460 | 437 | 324 | 405 | 257 | 493 | 482 | 622 | 154 | 529 |
-| Blue | 393 | 402 | 471 | 558 | 158 | 470 | 528 | 183 | 423 | 419 | 303 | 381 | 224 | 463 | 459 | 600 | 151 | 516 |
-| White | 344 | 381 | 449 | 512 | 140 | 442 | 490 | 162 | 391 | 394 | 284 | 355 | 203 | 442 | 433 | 561 | 140 | 503 |
+## How the holes were matched
 
-## What somebody who played it looks for
+The map numbers no holes. They were matched by the card's three sets of yards. Against the Championship card 17 holes are within 14 yards.
+The 11th is not: its three mapped tees all stand 23 to 28 yards short. They are left where they are.
+Some forward tees are short too: the White tee of the 12th by 32 yards and of the 18th by 18.
+The 18th was first matched to a pad further east, behind a wood. Photographs from the tee show the pond straight ahead, which settles it on the row of pads beside the pond.
 
-1. The 17th: short par 3 over a pond, red rock and a waterfall behind the green.
-2. The 18th: pools and a stacked red-stone ledge down the right, a pitch over water to the green.
-3. Creeks with round boulders (1, 9, 15), fieldstone arch bridges, a culvert bridge before the 15th green.
-4. Dense pines walling every hole off from the next, red mulch under them, pampas and tan grasses on the banks, willows (4, 18), bare mountains beyond.
-5. White clubhouse with grey roof, dormers and green awnings; white gatehouse; red telephone boxes by the 9th and 17th; log-edged tee paths.
+## What is real in place, and only drawn to match photographs
 
-Mown in stripes, very green: five stars. Autumn pictures show yellow and orange deciduous trees.
+The falls of the 17th and 18th, the creeks, the drive's stone bridge, the clubhouse's plan and ridge, and the willow beside the 18th's falls and the two at the 4th (round crowns in the aerial photograph).
+The bridge's arch, the clubhouse's windows, awnings, dormers, porch and bay follow three photographs; its north side follows none.
 
-## Night, as at The Showdown (December 2024)
+## Guesses
 
-- Musco lit the last 14 holes (5 to 18) with 332 LED fixtures on 87 temporary scaffold towers, plus low lights that pick out the ball in the air. No heights published.
-- Play began 4 pm; sunset about half an hour later, pink and violet over the mountains. Then even white light on the turf, trees nearly black behind, cold (mid 40s F).
-- Also there: square tee markers that glow, small screens by tees, a crowd along the ropes, carts with heaters.
-- Musco's photographs (`musco.com/wp-content/uploads/2025/07/show-down_1.jpg`, `_2`, `_4`, `_5`, and `2025/02/shadow-creek_1920x1080.jpg`): towers wrapped in dark screening with about four heads held out at the top; turf, sand and tan banks bright and near white-green; water black with lamp reflections; the city's orange lights along the horizon.
-- Plan: a day course and a night one (as `lafortune` and `lafortune-par3`), both from one shared config. The night one uses `look=dict(night=True)` and `lights` (README, "Playing under the lights"). Lamp positions will be guesses, about 87 of them. Check that the lamp map holds that many and stays sharp over 1.3 km before relying on it. Lighting all 18 is a choice to make: the event lit 14.
+- Every single stone, clump of grass and pampas, and which tees have a log-edged path. Photographs show their kind and where they are thickest.
+- The red ledges run where photographs show them, at heights taken from the bank behind.
+- The exact spot of the two red telephone boxes, by the 9th and 17th tees.
+- The gatehouse: white with a green band in a photograph, but which side of the drive it stands on is a guess.
+- The starter's hut: a white roof in the aerial photograph, a small hut with a green top in another. Its size and face are guessed.
+- Which of the smaller greens are for putting and which for chipping, and which are the range's targets.
+- Tree kinds: pines unless the infrared shows a bright crown.
+- Tan ground inside the property is drawn as long dry grass, not bare soil.
+- Pins, lines of play, green speed (12), the clubhouse menu and prices, and both tournaments, whose names are invented.
+- The low front light on the ball, the glowing tee markers and the screens of The Showdown are left out.
 
-## Assets
+## Night
 
-`tools/bake-shadow-creek.py <folder> --preview` (pip install bpy) writes the waterfall, stone ledge, arch bridge, telephone box, log edging, pampas, light tower, clubhouse front and gatehouse as .glb with vertex colours. Copies are in the project folder `shadow-creek/`. The game has no .glb loader yet: the build either adds three's `GLTFLoader` or turns these into its own geometry. Sizes are judged by eye. No species for willow was found in `treeSpecs.ts` (only pine names were searched with it).
+The Showdown lit holes 5 to 18 with 332 LED heads on 87 scaffold towers, wrapped in dark screening. Neither their places nor their heights were published.
+Here **all 18 holes, the range and the practice greens are lit, by 144 towers**. `shadow_creek_planting.py` places them beside the play, clear of tees, greens, paths and water, until no spot on a line of play is dim. Their 15 m is judged against the pines in Musco's photographs.
+They are stronger than a park's floodlights and throw hardly any light behind them (`look.towers`), so the woods between holes stay dark.
+The lights of Las Vegas on the horizon follow the valley's mile grid, with the Strip, its tall tower and downtown roughly in place. Single lamps are random.
 
-## Pictures to look at (never to ship)
-
-- <https://golf.com/travel/8-things-noticed-visiting-shadow-creek-first-time-photos/> (files under `golf.com/wp-content/uploads/2020/10/`)
-- <https://tigergolftraveler.com/2015/06/01/shadow-creek/> (all 18 holes)
-- Night: <https://golf.com/news/rory-mcilroy-the-showdown-9-things-we-learned/>, and `golf.com/wp-content/uploads/2024/12/sunset.jpg`, `brysonpunch.jpg`, `theshowdowngolf.jpg`
-- Lighting facts: <https://www.musco.com/project/showdown-shadow-creek/>

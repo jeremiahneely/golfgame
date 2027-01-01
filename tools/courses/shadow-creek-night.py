@@ -12,4 +12,4 @@ from shadow_creek_common import HOLES, LOOK, SHARED, cloud, cover, dem, species 
 
 NIGHT = json.loads(Path(__file__).with_name('shadow-creek-lights.json').read_text())
 COURSE = dict(SHARED, name='Shadow Creek at Night', blurb='All eighteen holes under tall white lights, black pines all round and the glow of Las Vegas beyond.', order=27.5, opening=17,
-              look=dict(LOOK, night=True, towers=NIGHT['power'], birds=False), lights=[tuple(l) for l in NIGHT['lights']], felled=[*SHARED['felled'], *(tuple(t) for t in NIGHT['felled'])])
+              look=dict(LOOK, night=True, towers=NIGHT['towers'], birds=False), lights=[tuple(l) for l in NIGHT['lights']], felled=[*SHARED['felled'], *(tuple(t) for t in NIGHT['felled'])])

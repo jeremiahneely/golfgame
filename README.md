@@ -45,7 +45,7 @@ Each course is a small Python file in `tools/courses`, described in `tools/cours
 These are three separate choices, along with the time of day.
 
 - **Weather** (`src/course/weather.ts`) is drawn from what a course really gets. `tools/climate.py` reads six years (2018 to 2023) of hourly reports from the airport nearest each course, out of NOAA's Integrated Surface Database (public domain), and writes `src/course/climate.json`: how common each kind of weather is in each part of the day over the months a course is played, which way the wind blows in it before and after noon, how hard, and the usual temperatures. The menus only offer what a course really sees. Snow and frost are offered where winter brings them. `rollDay` draws a day, and `weatherAt` says what it is like at each hole.
-- **Time of day.** Each hole takes a quarter of an hour, so the sun, the light, the temperature and the wind change during a round, fog lifts and frost thaws. The last putt always drops before dark. LaFortune's par 3 stays under its lights, and Balloon Fiesta Park stays at the mass ascension.
+- **Time of day.** Each hole takes a quarter of an hour, so the sun, the light, the temperature and the wind change during a round, fog lifts and frost thaws. The last putt always drops before dark. LaFortune's par 3 and Shadow Creek at Night stay under their lights, and Balloon Fiesta Park stays at the mass ascension.
 - **Pins** are easy, fair, hard or Sunday. Each green ranks its own five spots by how near the edge and the trouble they are.
 - **Conditions** are how the course was set up: poor, soft, normal, firm or fast. Poor is a course left to go to seed: see [below](#a-course-in-poor-condition). The weather works on top: rain slows and softens greens, wet grass holds the ball back, snow stops it, frozen ground throws it on.
 - **Tournaments** make the pins harder from day to day; the weather is drawn anew each day. Tee times are given out, morning and afternoon halves swap before the cut, and the leaders go last at the weekend.
@@ -181,7 +181,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | Size | Where | Crowd | Shown by |
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course, Royal County Down, Royal Portrush, Greatest Hits: Links, Shinnecock Hills, Oakmont, Winged Foot West, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass, Greatest Hits: Parkland | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
-| Tour event, four rounds | Prairie Dunes, TPC Scottsdale | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
+| Tour event, four rounds | Prairie Dunes, TPC Scottsdale, Shadow Creek (one round at night) | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
 | Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Paradise Hills, Arroyo del Oso, South Lakes, Royal Portrush Valley | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
@@ -270,7 +270,7 @@ Under lamps and at the balloons' ascent `mood` is zero and the picture is as it 
 
 ### Playing under the lights
 
-`look=dict(night=True)` in a course file plays it after dusk, and `lights` lists its floodlight poles. LaFortune's par 3 is the first. The scene is drawn as if one white lamp hung high over everything, so no floodlight costs anything on its own. The last step of the picture (`post.ts`, or `gpu/film.ts` with WebGPU) finds where on the ground each pixel stands from its depth and multiplies its colour by a small map of how far the lamps reach (`src/course/lamps.ts`, worked out once as the course opens). That is one texture read a pixel, however many lamps there are, and no material needs a night version. The cost of this way is that everything has one soft shadow, not one from each pole. `src/render/lamps.ts` draws the poles and their glare, and the lit windows of the town, in four calls. The sky is worked out, not a photograph: the last blue of the evening, a glow in the west, and stars. The ball shines a little by itself so it can be followed above the lamps.
+`look=dict(night=True)` in a course file plays it after dusk, and `lights` lists its floodlight poles. LaFortune's par 3 is the first. `look.towers` is for hired towers, as on Shadow Creek at Night: how strong they are, and how little they spill behind them; the course's own scenery draws those. The scene is drawn as if one white lamp hung high over everything, so no floodlight costs anything on its own. The last step of the picture (`post.ts`, or `gpu/film.ts` with WebGPU) finds where on the ground each pixel stands from its depth and multiplies its colour by a small map of how far the lamps reach (`src/course/lamps.ts`, worked out once as the course opens). That is one texture read a pixel, however many lamps there are, and no material needs a night version. The cost of this way is that everything has one soft shadow, not one from each pole. `src/render/lamps.ts` draws the poles and their glare, and the lit windows of the town, in four calls. The sky is worked out, not a photograph: the last blue of the evening, a glow in the west, and stars. The ball shines a little by itself so it can be followed above the lamps.
 
 `src/render/rush.ts` blurs the picture in a fast cart as an open shutter would: each spot is found from its depth and smeared along the way it crosses the screen as the cart travels, so the ground and trees going by blur, the distance stays sharp, and the cart, which travels with the eye, is left alone. It begins at 18 mph and is full by 45. The camera also opens from 54 to 76 degrees and moves 1.2 m closer. Both are off for anyone whose device asks for less movement. The blur costs a depth read a pixel and up to 24 more reads where something streaks, only while driving fast. Not measured on a phone. WebGPU works the streaks out at half the picture's width and height (`streak` in `gpu/film.ts`) and keeps the cart itself in full.
 
@@ -431,6 +431,14 @@ The 2026 championship course on Long Island: eighteen holes, the range, a puttin
 - **Placed by Claude:** tees the map lacks, the sand along the north edge, and the range's mown landing area, traced by eye from a 2023 USGS aerial photograph.
 - **The fescue** (`tools/courses/shinnecock_survey.py`) covers whatever is not mown, built, paved or under trees. Its height, 0.3 to 0.85 m, and colour are chosen. It plays as long grass, the same rules as Prairie Dunes, and the fairways run like any other watered fairway.
 - **Guessed:** the clubhouse's gables, verandas, windows and flag (`src/courses/shinnecock.ts`; only its footprint and ground are surveyed), pins, lines of play, bunker depth, green speed, tree species, range flags, the menus, and the tournament's name.
+
+### Shadow Creek and Shadow Creek at Night
+
+Tom Fazio's course of 1989 in North Las Vegas, pine woods and creeks raised out of bare desert: eighteen holes, the range, two putting greens and four chipping greens. It can be played by day, or after dark with every hole lit. `tools/courses/shadow-creek.md` has the sources and every guess.
+
+- **Surveyed:** the ground (USGS 1 m lidar of 2022), the trees from the same flight, and the greens, tees, bunkers, creeks and ponds of OpenStreetMap. Every Championship tee but the 11th's, 28 yards short, is within 14 yards of the card.
+- **Landmarks** (`src/courses/shadow-creek.ts`): the waterfalls of the 17th and 18th, red stone ledges, the fieldstone bridge, willows, log-edged paths to the tees, red telephone boxes, and the white clubhouse with its green awnings.
+- **Night** (`src/courses/shadow-creek-night.ts`): 144 screened light towers, like those of The Showdown in December 2024, and the lights of Las Vegas on the horizon. The real event lit holes 5 to 18. Where its towers stood was never published, so these are placed by rule.
 
 ### Winged Foot West
 

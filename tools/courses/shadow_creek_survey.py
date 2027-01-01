@@ -171,7 +171,9 @@ def cover(e, n):
     """1 where the ground is green, 0 where it is bare or tan. Under trees the photograph sees only crowns, so there the land round about decides."""
     ndvi, light = growth(); x, z = np.asarray(e) - X0, Y0 - np.asarray(n); tall = nd.zoom(canopy(), 2, order=1) > 2
     w = nd.gaussian_filter((~tall).astype(np.float32), 5); g = nd.gaussian_filter(np.where(tall, 0, ndvi), 5) / np.maximum(w, .02); near = nd.gaussian_filter(ndvi, 1.5)
-    return at_photo(np.clip(((np.where(tall, g, near)) - .12) / .16, 0, 1), x, z)
+    green = at_photo(np.clip(((np.where(tall, g, near)) - .12) / .16, 0, 1), x, z)
+    # Inside the property what is not green is long tan grass, as the photographs taken there show, and hardly anywhere open soil. Outside is desert.
+    club = shapely.union_all(turf('golf_course')).buffer(3); shapely.prepare(club); return np.where(shapely.contains_xy(club, x, z), .7 + .3 * green, green)
 
 if __name__ == '__main__':
     creek, falls = creeks(); OUT.write_text(json.dumps(dict(creek=creek, falls=falls, straw=woods()), separators=(',', ':')) + '\n')
