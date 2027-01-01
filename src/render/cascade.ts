@@ -5,7 +5,9 @@ import { rng } from '../physics/types';
 import { engine, port } from './port';
 
 /** Water spilling from `from` down to `to`, both out over the water, `width` metres across. */
-export interface Fall { from: [number, number]; to: [number, number]; top: number; foot: number; width: number }
+export interface Fall { from: [number, number]; to: [number, number]; top: number; foot: number; width: number;
+  /** True for water over broken rock, whose edges wander and fray. */
+  ragged?: boolean }
 export interface Fountain { x: number; z: number; level: number; tall: number; wide: number }
 
 /** Rock-edged waterfalls between ponds, and fountains in them. Only for looks. */
@@ -26,7 +28,7 @@ export function createCascades(course: Course, falls: readonly Fall[], fountains
       const bed = Math.max(course.height(ax + dx * s, az + dz * s) + 0.05, f.foot + 0.03), drop = s < l * 0.5 ? 0 : ((s - l * 0.5) / (l * 0.32)) ** 2 * (f.top - f.foot), y = Math.min(last, Math.max(Math.min(bed, f.top + 0.03), f.top + 0.03 - drop));
       run += Math.hypot(l / long, last - y); last = y;
       for (let j = 0; j <= wide; j++) {
-        const k = (j / wide - 0.5) * f.width * (0.85 + 0.35 * i / long);
+        const k = (j / wide - 0.5) * f.width * (0.85 + 0.35 * i / long) * (f.ragged ? 0.62 + 0.75 * fbm(run * 0.9 + (j > wide / 2 ? 40 : 0) + ax, az, 3) : 1);
         pos.push(ax + dx * s - dz * k, y - (Math.abs(j / wide - 0.5) > 0.45 ? 0.08 : 0), az + dz * s + dx * k); uv.push(k, run);
         if (i && j) { const o = i * (wide + 1) + j; index.push(o, o - 1, o - wide - 1, o - 1, o - wide - 2, o - wide - 1); }
       }

@@ -34,6 +34,7 @@ The bridge's arch, the clubhouse's windows, awnings, dormers, porch and bay foll
 ## Guesses
 
 - Every single stone, clump of grass and pampas, and which tees have a log-edged path. Photographs show their kind and where they are thickest.
+- The wall of dark rock behind the 17th: the survey gives its place and height, photographs from the tee its width, strands and colour. Each strand and block is invented.
 - The red ledges run where photographs show them, at heights taken from the bank behind.
 - The exact spot of the two red telephone boxes, by the 9th and 17th tees.
 - The gatehouse: white with a green band in a photograph, but which side of the drive it stands on is a guess.

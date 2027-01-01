@@ -93,8 +93,19 @@ def planting():
         if weir.contains(shapely.Point(x, z)): stones.append([round(x, 1), round(z, 1), round(up(x, z) + .05, 2), round(rnd.uniform(.45, 1.15), 2), round(rnd.random() * 6.28, 1), rnd.randrange(3)])
     falls = [[x, z, dx, dz, round(level - common.BASE, 2), drop] for x, z, dx, dz, level, drop in json.loads(survey.OUT.read_text())['falls']]
     falls += [[x, z, .1, .99, top, drop] for x, z, top, drop in ((270.5, 183.8, -10.45, 1.5), (271.5, 189.4, -11.95, 1.5), (276, 183.2, -10.45, 1.6), (276.5, 189, -12.05, 1.4), (280.5, 184.5, -10.5, 1.5), (279.5, 190, -12, 1.5))]
-    # The survey's four steps behind the 17th are two long falls, as the photographs from the tee show.
-    falls = [f for f in falls if not (473 < f[0] < 477 and 199 < f[1] < 209)] + [[475, 201.4, -.12, .99, -6.41, 2.3], [474.6, 206.2, -.3, .95, -8.7, 2.45]]
+# Behind the 17th green the survey's four steps are one wall of dark rock, some ten metres wide and four high, with white water down it in strands and a
+    # narrow chute above, as the photographs from the tee show. Each strand: where it starts and ends, its level, its drop and its width.
+    falls = [f for f in falls if not (473 < f[0] < 477 and 199 < f[1] < 209)]
+    strands = [[473.4, 195.2, 474.5, 201.6, -4.55, 1.9, 1.3]] + [
+        [470.7, 203.4, 470.1, 208.9, -7.3, 3, .7], [472.0, 202.3, 471.9, 206.6, -6.5, 1.9, 1.5], [471.5, 205.4, 471.2, 209.6, -8.4, 2.6, 1.9], [474.2, 201.9, 474.0, 209.2, -6.4, 4.7, 2.3], [476.0, 203.2, 476.1, 209, -7.1, 3.7, .6],
+        [477.6, 202.5, 477.5, 206.4, -6.7, 1.5, 1.7], [477.1, 205.2, 476.9, 209.4, -8.3, 2.5, 1.1], [478.6, 205.3, 478.7, 209.2, -8.2, 2, .7]]
+    own = random.Random(17); cliff = []  # x, y, z, size across, up and deep, turn
+    for z, low, tall, n in ((197.6, -5.9, 1.25, 7), (200.2, -6.7, 1.0, 6), (205.3, -7.6, .95, 9), (206.3, -8.7, 1.0, 9), (207.2, -9.9, 1.05, 9), (208.1, -10.9, .9, 8)):
+        for k in range(n):
+            x = 474.8 + (k - (n - 1) / 2) * 1.45 + own.uniform(-.25, .25)
+            if z < 202 and abs(x - 474) < 1.3: continue
+            base = max(low, up(x, z) - .1) if abs(x - 474.8) > 4.5 else low
+            cliff.append([round(x, 2), round(base + own.uniform(-.15, .15), 2), round(z + own.uniform(-.2, .2), 2), round(own.uniform(.95, 1.35), 2), round(tall * own.uniform(.85, 1.15), 2), round(own.uniform(.75, 1), 2), round(own.uniform(-.35, .35), 2)])
     bridge = common.BRIDGE; mid = [sum(q[k] for q in bridge['line']) / 2 for k in (0, 1)]; passing = min(creeks, key=lambda c: c[0].distance(shapely.Point(mid)))[1]
     def box(x, z):
         """A telephone box beside the cart path by a tee, its door toward the path."""
@@ -105,10 +116,10 @@ def planting():
     at = drive.interpolate(drive.project(shapely.Point(-598, 72))); turn = math.atan2(b.x - a.x, b.y - a.y); roads = union([shapely.LineString(r['line']).buffer(r['width'] / 2) for r in course['paths'] if r['kind'] == 'road'])
     # Beside the drive, its window toward it; the aerial photograph is too dim under the trees to say which side.
     at, turn = next(((at.x + math.cos(turn) * k, at.y - math.sin(turn) * k), turn - math.copysign(math.pi / 2, k)) for d in np.arange(5, 14, .5) for k in (d, -d) if not roads.intersects(shapely.Point(at.x + math.cos(turn) * k, at.y - math.sin(turn) * k).buffer(3.6)))
-    rest = dict(willows=[[265.5, 185.5, 1.05], [-479, -68, .95], [-277.5, 19, 1.1]], telephones=[[round(float(v), 2) for v in box(254, 357)], [round(float(v), 2) for v in box(514, 362)]], bridge=dict(line=bridge['line'], top=round(sum(bridge['top']) / 2, 2), water=round(passing, 2)),
+    rest = dict(strands=strands, cliff=cliff, willows=[[265.5, 185.5, 1.05], [-479, -68, .95], [-277.5, 19, 1.1]], telephones=[[round(float(v), 2) for v in box(254, 357)], [round(float(v), 2) for v in box(514, 362)]], bridge=dict(line=bridge['line'], top=round(sum(bridge['top']) / 2, 2), water=round(passing, 2)),
                 gate=[round(at[0], 2), round(at[1], 2), round(turn, 2)], hut=round(min(up(x, z) for x in (112.5, 119.5) for z in (27, 31)) + .3, 2))
     (ROOT / 'src/courses/planting/shadow-creek.json').write_text(json.dumps(dict(falls=falls, stones=stones, clumps=clumps, ledges=ledges, logs=[[[round(a, 1), round(b, 1)] for a, b in l.coords] for l in gravel], **rest), separators=(',', ':')) + '\n')
-    print('falls', len(falls), 'stones', len(stones), 'clumps', len(clumps), 'ledges', len(ledges), 'log paths', len(gravel), rest)
+    print('falls', len(falls), 'stones', len(stones), 'clumps', len(clumps), 'ledges', len(ledges), 'log paths', len(gravel), 'gate', rest['gate'])
 
 HIGH, POWER, SPILL = 15, 8, .035  # metres to the lamps, judged from photographs beside the pines; how strong, beside the game's ordinary floodlight; and the share thrown behind
 def reach(lights, pts):

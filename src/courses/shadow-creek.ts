@@ -17,8 +17,12 @@ export function build(course: Course): Object3D {
   const group = new Group(), paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), grass = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), random = rng(1989);
   const set = (name: Thing, spots: Matrix4[], material: Material = paint, tints?: Color[]) => { const g = unpack(name); instanced(group, material === grass ? upright(g) : g, material, spots, tints, material !== grass); };
 
-  const falls = PLANTING.falls.map(([x, z, dx, dz, top, drop]): Fall => { const l = 1 + drop * (z > 199 && z < 209 && x > 400 ? 0.75 : 0.45); return { from: [x - dx * l, z - dz * l], to: [x + dx * l, z + dz * l], top, foot: top - drop, width: drop > 1 ? 3.6 : 2.3 }; });
+  const falls = PLANTING.falls.map(([x, z, dx, dz, top, drop]): Fall => { const l = 1 + drop * 0.45; return { from: [x - dx * l, z - dz * l], to: [x + dx * l, z + dz * l], top, foot: top - drop, width: drop > 1 ? 3.6 : 2.3 }; });
+  for (const [ax, az, bx, bz, top, drop, width] of PLANTING.strands) falls.push({ from: [ax, az], to: [bx, bz], top, foot: top - drop, width: width * 1.35, ragged: true });
   group.add(createCascades(course, falls, []));
+  // The wall of wet, dark rock behind the 17th's falls: squarish blocks in courses, each its own shade.
+  const wet = new MeshStandardMaterial({ roughness: 0.55, flatShading: true }), darks = ['#665648', '#75624f', '#56493f', '#806b57'];
+  instanced(group, blocky(), wet, PLANTING.cliff.map(([x, y, z, w, h, d, turn]) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, turn), new Vector3(w, h, d))), PLANTING.cliff.map(() => new Color(darks[(random() * 4) | 0]).multiplyScalar(0.8 + random() * 0.4)));
   // Desert stone, tan to rose, half sunk in the banks and the beds of the creeks.
   const stone = new MeshStandardMaterial({ roughness: 0.95, flatShading: true }), rock = boulder(1), hues = ['#b9a08c', '#b08d7a', '#a8917f', '#9c8375', '#c0ab98', '#a67f6c'];
   instanced(group, rock, stone, PLANTING.stones.map(([x, z, y, size, turn]) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0.25, 1, 0.1).normalize(), turn), new Vector3(size * 0.72, size * 0.5, size * 0.6))), PLANTING.stones.map(() => new Color(hues[(random() * 6) | 0]).multiplyScalar(0.7 + random() * 0.4)), false);
@@ -66,6 +70,13 @@ function instanced(group: Group, geometry: BufferGeometry, material: Material, s
     const mesh = new InstancedMesh(geometry, material, list.length); list.forEach((i, j) => { mesh.setMatrixAt(j, spots[i]); if (tints) mesh.setColorAt(j, tints[i]); });
     mesh.castShadow = shade; mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
   }
+}
+
+/** A boulder pushed out toward a box, with the cracks and ledges of layered rock. */
+function blocky(): BufferGeometry {
+  const g = boulder(3), p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)], m = Math.max(...v.map(Math.abs)) || 1, k = 0.55 + 0.45 * (Math.hypot(...v) / m), y = v[1] * k, step = 1 + 0.07 * Math.sign(Math.sin(y * 11 + v[0])); p.setXYZ(i, v[0] * k * step, y, v[2] * k * step); }
+  g.computeVertexNormals(); return g;
 }
 
 /** Peeled logs laid end to end along both sides of the gravel to each tee. */
