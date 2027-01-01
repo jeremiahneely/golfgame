@@ -26,3 +26,8 @@ test('a phone goes on to the next size where one step was not enough', () => {
 });
 test('a phone whose time does not go into the picture keeps it sharp', () => { const s = new Sharpness(() => {}, 0.5 / 0.6); for (let i = 0; i < 600; i++) s.frame(19 + s.scale * 0.5); expect(s.scale).toBe(1); });
 test('at a small picture there is nothing to give', () => { const s = new Sharpness(() => {}, 0.599 / 0.6); for (let i = 0; i < 600; i++) s.frame(8 + 20 * s.scale ** 2); expect(s.scale).toBe(1); });
+test('a hitch now and then costs no sharpness', () => { let changes = 0; const s = new Sharpness(() => { changes++; }, 0.5 / 0.6); for (let i = 0; i < 20000; i++) s.frame(i % 1200 === 600 ? 97 : 16.7); expect(changes).toBe(0); });
+test('a phone that only just keeps up does not go up and down for ever', () => {
+  let changes = 0; const s = new Sharpness(() => { changes++; }, 0.5 / 0.6); for (let i = 0; i < 36000; i++) s.frame(s.scale === 1 && i % 15 === 0 ? 33.3 : 16.7); expect(changes).toBeLessThan(20);
+});
+test('a phone that gains little at first tries again as it gets warmer', () => { const s = new Sharpness(() => {}, 0.5 / 0.6); for (let i = 0; i < 20000; i++) s.frame(i < 4000 ? 17.9 + 0.2 * s.scale : 12 + 9 * s.scale ** 2); expect(s.scale).toBeLessThan(1); });
