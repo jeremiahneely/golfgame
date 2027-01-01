@@ -158,26 +158,25 @@ def pampas(t):
             t.face([p, p + Vector((math.cos(q) * s, math.sin(q) * s, -.07)), p + Vector((math.cos(q + .5) * s, math.sin(q + .5) * s, -.07))], 0xe4d6b4, .1)
 
 def light_tower(t):
-    """One of the Showdown's scaffold light towers: a square scaffold about 12 m tall with a bar of LED heads.
-    Musco reports 87 towers and 332 fixtures, so about four heads a tower. The height is a guess."""
-    H, s, steel = 12.0, 1.05, 0x9aa0a4
+    """One of the Showdown's light towers: a scaffold wrapped in dark screening, about 12 m, with LED heads held out
+    from its top and a ladder up one side. Musco reports 87 towers and 332 fixtures, so about four heads a tower.
+    The height is judged from their photographs."""
+    H, s, steel, scrim = 12.0, .95, 0x9aa0a4, 0x3f4a47
     corners = [(-s, -s), (s, -s), (s, s), (-s, s)]
-    for x, y in corners:
-        t.rod((x, y, 0), (x, y, H), .035, steel); t.box(x - .16, x + .16, y - .16, y + .16, 0, .05, 0x55585a)
-    for k in range(6):
-        z0, z1 = k * 2, (k + 1) * 2
-        for i, (a, b) in enumerate(zip(corners, corners[1:] + corners[:1])):
-            t.rod((*a, z1), (*b, z1), .028, steel, 4)
-            p, q = (a, b) if (k + i) % 2 else (b, a)
-            t.rod((*p, z0), (*q, z1), .022, steel, 4)
-    t.box(-s, s, -s, s, H, H + .06, 0x6a6e70)
-    for x, y in ((-s, -s), (s, -s)): t.rod((x, y, H), (x, y, H + 1.5), .035, steel)
-    t.rod((-s - .2, -s, H + 1.4), (s + .2, -s, H + 1.4), .05, steel)
-    for i in range(4):
-        m = Matrix.Translation((-s + i * (2 * s / 3), -s - .18, H + 1.18)) @ Matrix.Rotation(math.radians(28), 4, 'X')
-        t.box(-.28, .28, -.13, .13, -.2, .2, 0x24272a, 0, m)
-        t.box(-.24, .24, -.145, -.13, -.16, .16, 0xfbfbf2, 0, m)  # the lit face: the game's glare sits here
-    for x in (-s, s): t.box(x - .3, x + .3, -s - .3, -s + .3, 0, .45, 0x2b2d2f)  # ballast
+    for x, y in corners: t.rod((x, y, 0), (x, y, H + 1.1), .035, steel)
+    for i, (a, b) in enumerate(zip(corners, corners[1:] + corners[:1])):
+        for k in range(6):  # the screening, a sheet a lift, each a shade off its neighbour
+            t.face([(*a, k * 2 + .05), (*b, k * 2 + .05), (*b, k * 2 + 2), (*a, k * 2 + 2)], scrim, .07)
+        for z in (H + .55, H + 1.1): t.rod((*a, z), (*b, z), .028, steel, 4)  # the rail round the deck
+    t.box(-s, s, -s, s, H - .02, H + .04, 0x6a6e70)
+    for y in (-.22, .22): t.rod((s + .08, y, 0), (s + .08, y, H + 1.1), .02, steel, 4)
+    for k in range(40): t.rod((s + .08, -.22, k * .32 + .3), (s + .08, .22, k * .32 + .3), .012, steel, 3)
+    for i in range(4):  # the heads step up and out from the front rail
+        at = Vector((-s + i * (2 * s / 3), -s - .45, H + .65 + i * .22))
+        t.rod((at.x, -s, H + .55), tuple(at), .025, steel, 4)
+        m = Matrix.Translation(at) @ Matrix.Rotation(math.radians(32), 4, 'X')
+        t.box(-.3, .3, -.14, .14, -.19, .19, 0x24272a, 0, m)
+        t.box(-.26, .26, -.155, -.14, -.15, .15, 0xfbfbf2, 0, m)  # the lit face: the game's glare sits here
 
 def awning(t, x0, x1, y, z):
     t.face([(x0, y, z + .6), (x0, y - 1.1, z), (x1, y - 1.1, z), (x1, y, z + .6)], GREEN)

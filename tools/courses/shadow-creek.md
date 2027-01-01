@@ -40,6 +40,7 @@ Mown in stripes, very green: five stars. Autumn pictures show yellow and orange 
 - Musco lit the last 14 holes (5 to 18) with 332 LED fixtures on 87 temporary scaffold towers, plus low lights that pick out the ball in the air. No heights published.
 - Play began 4 pm; sunset about half an hour later, pink and violet over the mountains. Then even white light on the turf, trees nearly black behind, cold (mid 40s F).
 - Also there: square tee markers that glow, small screens by tees, a crowd along the ropes, carts with heaters.
+- Musco's photographs (`musco.com/wp-content/uploads/2025/07/show-down_1.jpg`, `_2`, `_4`, `_5`, and `2025/02/shadow-creek_1920x1080.jpg`): towers wrapped in dark screening with about four heads held out at the top; turf, sand and tan banks bright and near white-green; water black with lamp reflections; the city's orange lights along the horizon.
 - Plan: a day course and a night one (as `lafortune` and `lafortune-par3`), both from one shared config. The night one uses `look=dict(night=True)` and `lights` (README, "Playing under the lights"). Lamp positions will be guesses, about 87 of them. Check that the lamp map holds that many and stays sharp over 1.3 km before relying on it. Lighting all 18 is a choice to make: the event lit 14.
 
 ## Assets
