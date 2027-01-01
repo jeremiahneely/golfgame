@@ -34,7 +34,7 @@ const MENU = json as unknown as MenuData;
 /** Courses that let a ball run on as links turf does. */
 const LINKS = ['fantasy-links', 'royal-portrush', 'royal-portrush-valley', 'st-andrews', 'st-andrews-new', 'st-andrews-jubilee', 'st-andrews-eden', 'st-andrews-strathtyrum', 'st-andrews-balgove', 'st-andrews-castle', 'bandon-dunes', 'pacific-dunes', 'bandon-trails', 'old-macdonald', 'sheep-ranch', 'bandon-preserve', 'shortys', 'cape-kidnappers', 'lofoten-links', 'westman-islands', 'royal-county-down'];
 /** The parts of a practice ground the real course has, where that is not all of them. */
-const GROUNDS: Record<string, string[]> = { 'unm-north': ['putting'], 'kawana-fuji': ['putting'], 'arthur-b-sim': ['putting', 'chipping'] };
+const GROUNDS: Record<string, string[]> = { 'unm-north': ['putting'], 'kawana-fuji': ['putting'], 'arthur-b-sim': ['putting', 'chipping'], 'wynn': ['putting', 'chipping'] };
 /** Real ranges that are this short, in yards. */
 const SHORT_RANGE: Record<string, number> = { 'westman-islands': 95, 'carroll-national': 95, 'winged-foot-west': 95 };
 /** Courses whose surveyed trees all stand clear of the mown turf. The others have real ones there, or a neighbour's green in the survey. */

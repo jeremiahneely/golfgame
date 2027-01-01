@@ -60,6 +60,7 @@ def waterfall():
     x = -WIDE / 2
     while x < WIDE / 2:
         w = rng.uniform(.12, .5); gap = rng.uniform(0, .16) if rng.random() < .93 else rng.uniform(.4, .9); m = x + w / 2
+        if any(abs(m - at) < .8 for at in (-8.5, 1.5, 9.5)): x += w + gap; continue     # dry ribs of rock through the fall
         step = HIGH * (.46 + .1 * noise.noise(Vector((m * .18, 2, 0))) + rng.uniform(-.04, .04))
         bright = rng.uniform(.72, 1.06)
         for z1, z0, out in ((top(m) - .1, step, 0), (step + .05, -.1, .35)):
@@ -69,7 +70,7 @@ def waterfall():
                     t = k / n; z = z1 - (z1 - z0) * t
                     y = front(px, z) - out - .8 * math.sqrt(t) + max(0, z - top(px) + .9) * 1.5
                     return (px + sway * t, y, z)
-                c = shade(rgb(0xdceef3), bright * (.86 + .2 * k / n))
+                c = shade(rgb(0xf4fafc), bright * (.86 + .2 * k / n))
                 spread = .1 * k / n
                 face('water', [point(k + 1, x - spread), point(k + 1, x + w + spread), point(k, x + w + spread), point(k, x - spread)], c)
         x += w + gap

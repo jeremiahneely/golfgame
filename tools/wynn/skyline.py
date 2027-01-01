@@ -5,12 +5,15 @@
 Footprints and heights are from Overture Maps (ODbL), taken on 2027-01-01 into skyline.json. The shapes of the landmarks
 (the Sphere, the High Roller, the Strat, the guitar tower, crowns and colours) are drawn here by eye from photographs.
 No signs, logos or names are put on anything. x is metres east of the course's middle, y metres north, z up from its ground.
-Writes out/skyline.bin: see `export` at the end for the layout.
+`python3 tools/wynn/pack.py` packs it, with course.py's models, into the file the game loads: see `export` at the end for the
+layout. x is metres east and y metres north of the course's zero, on the course's own grid (UTM 11N), z up from its base.
 """
 import json, math, random, struct, subprocess, sys
 from pathlib import Path
 
 import bpy
+import rasterio, rasterio.windows
+from pyproj import Transformer
 from mathutils import Vector
 from mathutils.geometry import tessellate_polygon
 
@@ -20,7 +23,23 @@ from sphere_art import ROWS
 OUT = HERE / 'out'; OUT.mkdir(exist_ok=True)
 data = json.loads((HERE / 'skyline.json').read_text())
 LON, LAT = data['origin']
-def local(lon, lat): return ((lon - LON) * 111320 * math.cos(math.radians(LAT)), (lat - LAT) * 110950)
+ZERO, BASE = (665598, 3999481), 627.4     # the frame of tools/courses/wynn.py: UTM 11N, and the height of its zero
+_UTM = Transformer.from_crs(4326, 26911, always_xy=True)
+def local(lon, lat): e, n = _UTM.transform(lon, lat); return (e - ZERO[0], n - ZERO[1])
+def metres(x, y): return local(LON + x / (111320 * math.cos(math.radians(LAT))), LAT + y / 110950)
+DEM = 'https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1m/Projects/NV_ClarkCounty_B22/TIFF/USGS_1M_11_x66y400_NV_ClarkCounty_B22.tif'
+def ground(points):
+    """Heights of the ground in the frame, from the same elevation model as the course. 0 where the tile has nothing."""
+    if not points: return []
+    with rasterio.open(DEM) as d:
+        xs, ys = [p[0] + ZERO[0] for p in points], [p[1] + ZERO[1] for p in points]
+        window = rasterio.windows.from_bounds(min(xs) - 5, min(ys) - 5, max(xs) + 5, max(ys) + 5, d.transform).round_offsets().round_lengths()
+        a = d.read(1, window=window, boundless=True, fill_value=-9999); t = d.window_transform(window)
+    out = []
+    for x, y in zip(xs, ys):
+        c, r = ~t * (x, y); v = a[min(a.shape[0] - 1, max(0, int(r))), min(a.shape[1] - 1, max(0, int(c)))]
+        out.append(float(v) - BASE if v > 0 else 0.0)
+    return out
 
 parts = {}                                     # name -> ([verts], [faces], [colours per face], [uvs per face or None])
 def part(name): return parts.setdefault(name, ([], [], [], []))
@@ -44,14 +63,22 @@ def walls(name, ring, z0, z1, colour):
         b = ring[(i + 1) % len(ring)]
         face(name, [(a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], z1), (a[0], a[1], z1)], colour)
 
-def tower(ring, z0, z1, glass, line, floor=3.5, share=.22, lid=0x6a6660, name='glass'):
-    """Floors of glass with a lighter line at each slab, then a plain crown and roof."""
-    ring = ccw(ring); n = max(1, int((z1 - z0 - 4) / floor)); h = (z1 - z0 - 4) / n
-    for k in range(n):
-        z = z0 + k * h
-        walls(name, ring, z, z + h * (1 - share), shade(glass, .93 + .14 * ((k * 7) % 5) / 4))
-        walls(name, ring, z + h * (1 - share), z + h, line)
-    walls(name, ring, z1 - 4, z1, shade(glass, .8)); roof('solid', ring, z1, rgb(lid))
+STYLES = []                                    # [glass, slab line, floor height, share of a floor that is line]: a column of the picture each
+def style(glass, line, floor=3.5, share=.22):
+    k = (tuple(glass), tuple(line), floor, share)
+    if k not in STYLES: STYLES.append(k)
+    return STYLES.index(k)
+
+def tower(ring, z0, z1, glass, line, floor=3.5, share=.22, lid=0x6a6660, name='glass', crown=None, deep=4):
+    """Glass walls with a lighter line at each slab, then a plain crown and roof. The game paints the floors: `uv` is the
+    column of its picture and the number of floors up, over 64."""
+    ring = ccw(ring); i = style(glass, line, floor, share); u = (i + .5) / 16; top = z1 - deep
+    average = tuple(g + (l - g) * share for g, l in zip(glass, line))
+    for k, a in enumerate(ring):
+        b = ring[(k + 1) % len(ring)]
+        face(name, [(a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], top), (a[0], a[1], top)], average,
+             [(u, 0), (u, 0), (u, (top - z0) / floor / 64), (u, (top - z0) / floor / 64)])
+    walls('solid', ring, top, z1, rgb(crown) if crown else shade(glass, .8)); roof('solid', ring, z1, rgb(lid))
 
 def block(ring, z0, z1, colour, lid):
     ring = ccw(ring); walls('solid', ring, z0, z1, colour); roof('solid', ring, z1, lid)
@@ -70,8 +97,8 @@ def disc_ring(cx, cy, r, n=24): return [(cx + r * math.cos(k / n * math.tau), cy
 def middle(ring): return (sum(p[0] for p in ring) / len(ring), sum(p[1] for p in ring) / len(ring))
 
 # The towers that a golfer would name, by where they stand: glass, slab line, how far apart the lines, how wide.
-NAMED = [((-520, 71), 0x8a5632, 0xe6d7c0, 3.9, .2),      # Wynn: bronze glass, pale lines
-         ((-441, 393), 0x6e4226, 0xd9c6ac, 3.9, .2),     # Encore: darker bronze
+NAMED = [((-520, 71), 0x6b3f2b, 0xe8d2b0, 7, .1),       # Wynn: bronze glass, pale lines
+         ((-441, 393), 0x6b3f2b, 0xe8d2b0, 7, .1),       # Encore: darker bronze
          ((28, 1342), 0x2c63a8, 0x8db4dd, 3.8, .12),     # the tall blue one to the north
          ((-579, 985), 0x9a2f2a, 0xc9766a, 3.8, .16),    # the red towers north-west
          ((-1154, 411), 0xc79a45, 0xf0d58c, 3.4, .18),   # the gold tower west
@@ -92,22 +119,29 @@ def simplify(ring, by):
         ring.pop(i)
     return ring
 
+OWN = [((-156, -135), 32), ((282, 102), 14)]    # the event pavilion and the Tee House: the course draws those
 def buildings():
     rng = random.Random(1); had = []
-    for b in sorted(data['buildings'], key=lambda b: -b['h']):
-        ring, h, base = [tuple(p) for p in b['ring']], b['h'], b['base']
-        if len(ring) < 3: continue
+    found = sorted(data['buildings'], key=lambda b: -b['h'])
+    rings = [[metres(*p) for p in b['ring']] for b in found]
+    heights = ground([middle(r) for r in rings])
+    for b, ring, up in zip(found, rings, heights):
+        h, base = b['h'] + up, b['base'] + up
+        if len(ring) < 3 or any(math.dist(middle(ring), o) < r for o, r in OWN): continue
+        if b['base'] < 1: base -= 5           # walls that stand on the ground reach into it
         c = middle(ring); name = b['name'] or ''
         if h >= 60:                              # the same tower mapped twice over only flickers
             if any(math.dist(c, o) < 9 for o in had): continue
             had.append(c)
         ring = simplify(ring, 2.5)
-        if name in ('Sphere', 'Eiffel Tower', 'Stratosphere Tower') or math.dist(c, (386, 2386)) < 70: continue
-        hit = next((n for n in NAMED if math.dist(c, n[0]) < 45 and h > 90), None)
-        if hit: tower(ring, base, h, rgb(hit[1]), rgb(hit[2]), hit[3], hit[4])
-        elif h >= 60:
+        if name in ('Sphere', 'Eiffel Tower', 'Stratosphere Tower') or math.dist(c, metres(386, 2386)) < 70: continue
+        hit = next((n for n in NAMED if math.dist(c, metres(*n[0])) < 45 and b['h'] > 90), None)
+        if hit: tower(ring, base, h, rgb(hit[1]), rgb(hit[2]), hit[3], hit[4], **(dict(crown=0x2e201b, deep=9) if hit[3] == 7 else {}))
+        elif b['h'] >= 60:
             glass = rgb(rng.choice([0xcfc6b4, 0xb7c3cc, 0x7f99ae, 0xd8d3c8, 0xb59f83, 0x5f7f9c]))
             tower(ring, base, h, glass, shade(glass, 1.22), 11, .25)
+        elif math.hypot(*c) < 750 and h - base > 11:   # what stands close enough to see into has its windows
+            tower(ring, base, max(h, base + 7) + rng.uniform(0, .5), rgb(0x6b5a48), rgb(0xe6d3a8), 3.6, .65, 0x9d8a70, crown=0xe6d3a8, deep=2)
         else:
             wall = rgb(rng.choice([0xd9ccb4, 0xcbb89a, 0xe3dccd, 0xb8a58c, 0xcdc6ba, 0xc49c7c]))
             block(ring, base, max(h, base + 3) + rng.uniform(0, .5), wall,   # overlapping roofs at one height render black
@@ -116,7 +150,7 @@ def buildings():
 def sphere():
     """157 m across and 112 m high. The picture is laid on the side toward the course, as it would look from far off."""
     cx, cy = local(-115.16207, 36.12124); R, H = 78.5, 112; zc = H - R
-    front = Vector((-115.1598 - -115.16207, 36.1259 - 36.12124, 0)); front.x *= 111320 * math.cos(math.radians(LAT)); front.y *= 110950; front.normalize()
+    front = Vector((-cx, -cy, 0)).normalized()
     right = Vector((-front.y, front.x, 0))     # to the right of someone looking at it from the course
     lo = math.asin(max(-1, (8 - zc) / R))
     def at(i, j):
@@ -158,20 +192,20 @@ def strat():
 def guitar():
     """The guitar-shaped hotel tower on the Mirage's old ground, topped out in June 2026 and drawn about 200 m high."""
     cx, cy = local(-115.1740, 36.1212)
-    front = Vector((-115.1598 - -115.1740, 36.1259 - 36.1212, 0)); front.x *= 90000; front.y *= 110950; front.normalize()
+    front = Vector((-cx, -cy, 0)).normalized()
     right = Vector((-front.y, front.x, 0))
     half = [(20, 0), (34, 10), (37, 30), (30, 50), (22, 68), (27, 86), (29, 102), (20, 116), (9, 122), (8, 176), (13, 182), (12, 196), (6, 200)]
     at = lambda s, z, d: tuple(Vector((cx, cy, z)) + right * s + front * d)
     for (w0, z0), (w1, z1) in zip(half, half[1:]):
         c = rgb(0x1f6fb4 if z0 < 120 else 0x14497c)
-        face('glass', [at(-w0, z0, 11), at(w0, z0, 11), at(w1, z1, 11), at(-w1, z1, 11)], c)
-        face('glass', [at(w0, z0, -11), at(-w0, z0, -11), at(-w1, z1, -11), at(w1, z1, -11)], c)
+        face('solid', [at(-w0, z0, 11), at(w0, z0, 11), at(w1, z1, 11), at(-w1, z1, 11)], c)
+        face('solid', [at(w0, z0, -11), at(-w0, z0, -11), at(-w1, z1, -11), at(w1, z1, -11)], c)
         for s in (-1, 1):
             q = [at(s * w0, z0, 11), at(s * w0, z0, -11), at(s * w1, z1, -11), at(s * w1, z1, 11)]
-            face('glass', q if s > 0 else q[::-1], shade(c, .75))
+            face('solid', q if s > 0 else q[::-1], shade(c, .75))
         for s in (-4.5, -1.5, 1.5, 4.5):
             tube(at(s, z0, 11.5), at(s, z1, 11.5), .35, .35, rgb(0xe6eef5), sides=3)
-    face('glass', [at(-6, 200, 11), at(6, 200, 11), at(6, 200, -11), at(-6, 200, -11)], rgb(0x14497c))
+    face('solid', [at(-6, 200, 11), at(6, 200, 11), at(6, 200, -11), at(-6, 200, -11)], rgb(0x14497c))
 
 def eiffel():
     cx, cy = local(-115.1721, 36.1125); iron = rgb(0x8a7355)
@@ -184,16 +218,16 @@ def eiffel():
 
 def monorail():
     beam, pier = rgb(0xbdb7ab), rgb(0x9d968a)
-    for line in data['monorail']:
-        run = 30
-        for a, b in zip(line, line[1:]):
+    for found in data['monorail']:
+        line = [metres(*p) for p in found]; rise = ground(line); run = 30
+        for (a, b), up in zip(zip(line, line[1:]), rise):
             if math.hypot(*a) > 900: continue
             d = math.dist(a, b)
             if d < .5: continue
-            tube((a[0], a[1], 8), (b[0], b[1], 8), 1.0, 1.0, beam, sides=4)
+            tube((a[0], a[1], up + 8), (b[0], b[1], up + 8), 1.0, 1.0, beam, sides=4)
             while run < d:
                 p = (a[0] + (b[0] - a[0]) * run / d, a[1] + (b[1] - a[1]) * run / d)
-                tube((p[0], p[1], 0), (p[0], p[1], 7.2), .9, .9, pier, sides=6); run += 30
+                tube((p[0], p[1], up - 1), (p[0], p[1], up + 7.2), .9, .9, pier, sides=6); run += 30
             run -= d
 
 COLOURS = 'colour'
@@ -253,34 +287,42 @@ def renders(folder):
     frame(0)
 
 def export(path=OUT / 'skyline.bin'):
-    """out/skyline.bin: 'WSKY', the number of parts, then for each: name (8 bytes), vertex count, index count (uint32),
-    positions as int16 triples in quarter metres (x east, y up, z south, as the game has them), colours as uint8 triples,
-    for the screen uvs as uint16 pairs, then uint32 indices. Padded to 4 bytes after each array."""
-    blob = bytearray(b'WSKY') + struct.pack('<I', len(parts))
-    pad = lambda: blob.extend(b'\0' * (-len(blob) % 4))
-    tris = {}
+    """'WSKY', the number of parts, then for each: name (8 bytes), vertex count, index count (uint32), 1 if it has uvs
+    (uint32), positions as int16 triples in quarter metres (x east, y up, z south, as the game has them), colours as uint8
+    triples, the uvs as uint16 pairs, then uint16 indices. Padded to 4 bytes after each array. A part of more than 65,000
+    corners is cut into several of one name."""
+    chunks = []
     for name, (v, f, c, u) in parts.items():
         seen, verts, index = {}, [], []
         for fc, colour, uv in zip(f, c, u):
+            if len(verts) + len(fc) > 65000: chunks.append((name, verts, index)); seen, verts, index = {}, [], []
             ids = []
             for i, n in enumerate(fc):
                 x, y, z = v[n]
-                key = (round(x * 4), round(z * 4), round(-y * 4), *[round(k * 255) for k in colour],
+                key = (round(x * 4), round(z * 4), round(-y * 4), *[min(255, round(k * 255)) for k in colour],
                        *([round(uv[i][0] * 65535), round(uv[i][1] * 65535)] if uv else []))
                 if key not in seen: seen[key] = len(verts); verts.append(key)
                 ids.append(seen[key])
             for i in range(1, len(ids) - 1): index += [ids[0], ids[i], ids[i + 1]]
-        tris[name] = len(index) // 3
-        blob += name.encode().ljust(8, b'\0') + struct.pack('<II', len(verts), len(index))
+        chunks.append((name, verts, index))
+    blob = bytearray(b'WSKY') + struct.pack('<I', len(chunks))
+    pad = lambda: blob.extend(b'\0' * (-len(blob) % 4))
+    tris = {}
+    for name, verts, index in chunks:
+        tris[name] = tris.get(name, 0) + len(index) // 3
+        uvs = len(verts[0]) == 8
+        blob += name.encode().ljust(8, b'\0') + struct.pack('<III', len(verts), len(index), uvs)
         for k in verts: blob += struct.pack('<3h', *k[:3])
         pad()
         for k in verts: blob += struct.pack('<3B', *k[3:6])
         pad()
-        if name == 'screen':
+        if uvs:
             for k in verts: blob += struct.pack('<2H', *k[6:8])
-        blob += struct.pack(f'<{len(index)}I', *index)
+        blob += struct.pack(f'<{len(index)}H', *index)
+        pad()
     path.write_bytes(blob)
     print('triangles', tris, 'bytes', len(blob))
+    return bytes(blob)
 
 if __name__ == '__main__':
     args = sys.argv[1:]

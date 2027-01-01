@@ -364,6 +364,14 @@ How tall grass works, on any course whose file has a `plant` function:
 - `src/render/prairie.ts` draws it in three distance bands of opaque blades without textures: single blades and seed heads to 15 m, broader ones to 46 m, and clumps to 100 to 170 m, by the grass setting. Past that the ground shader takes the canopy's colour. Only patches in view are drawn.
 - Gusts cross it as waves in the direction of the wind in play. It parts round the golfer, the cart and the ball, stays down where wheels have been, and is cut short where it would hide the golfer.
 
+### Wynn Golf Club
+The resort course behind the Wynn on the Las Vegas Strip, par 70.
+
+- **Measured or mapped:** ground and trees from USGS lidar of 2022; greens, tees, fairways, bunkers, water, building footprints and heights and the monorail from Overture Maps; mulch beds from USDA aerial photographs; pars, stroke indexes and yardages from the scorecard as GolfPass lists it.
+- **Worked out:** the order of the holes, which no map numbers, from the card's lengths, the doglegs and the water. Eight teeing grounds that the map lacks are laid at the card's lengths.
+- **Landmarks** (`src/courses/wynn.ts`, modelled in Blender by `tools/wynn`): the Strip round the course, a Sphere that has something to say about your shots, the High Roller, the 18th's waterfall, the event pavilion.
+- **Guessed:** colours and shapes of the towers, the clubhouse front and the Tee House, the waterfall's rock, pins, lines of play, tree species, green speed 11, the chipping green, the food and the tournament.
+
 ### Southern Hills
 The championship course in Tulsa, par 71. The West Nine beside it is scenery.
 

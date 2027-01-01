@@ -14,6 +14,8 @@ export interface Card {
 const RESORT = ['Black', 'Green', 'Gold', 'Orange', 'Royal Blue'];
 
 export const CARDS: Record<string, Card> = {
+  'wynn': { pars: '435434354353544443', index: [11, 9, 5, 7, 17, 13, 15, 3, 1, 10, 6, 16, 12, 4, 18, 2, 14, 8], tees: ['Black', 'Gold', 'Platinum', 'Bronze'], within: 7,
+    long: [431, 192, 515, 420, 147, 375, 157, 536, 464, 233, 591, 209, 520, 442, 360, 486, 395, 249] },
   'arthur-b-sim': { pars: '444443544443343455', index: [7, 5, 9, 13, 11, 17, 1, 15, 3, 6, 8, 14, 18, 10, 16, 12, 4, 2], tees: ['Blue', 'White', 'Gold', 'Red'], within: 50, // the 11th's blue marker is not where the card has it
     long: [370, 387, 369, 354, 359, 157, 543, 316, 388, 369, 358, 236, 141, 350, 184, 332, 557, 561] },
   'auburn-hills': { pars: '445344345543444345', index: [17, 15, 1, 7, 3, 11, 13, 5, 9, 4, 16, 12, 14, 6, 18, 10, 8, 2], tees: ['Black', 'Blue', 'White', 'Gold', 'Red'], within: 4,

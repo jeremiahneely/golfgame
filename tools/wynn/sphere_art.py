@@ -46,11 +46,11 @@ def face(mood):
     return im
 
 def golfball():
-    im, d = new((236, 238, 240))
+    im, d = new((217, 221, 224))
     for j in range(-1, 16):
         for i in range(-1, 14):
             x, y = i * 84 + (42 if j % 2 else 0), j * 73
-            disc(d, x + 5, y + 6, 33, (255, 255, 255)); disc(d, x, y, 33, (204, 209, 216)); disc(d, x + 4, y + 5, 27, (224, 228, 233))
+            disc(d, x + 5, y + 6, 33, (240, 243, 245)); disc(d, x, y, 33, (154, 163, 170)); disc(d, x + 4, y + 5, 27, (196, 202, 208))
     return im
 
 def gopher():
