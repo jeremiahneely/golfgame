@@ -47,7 +47,7 @@ export function skyAt(map: Texture, course: CourseData): { photo(d: Node, level?
 export function createSky(map: Texture, course: CourseData, sun: Vector3): { mesh: Mesh; disc: { value: number }; night: { value: number } } {
   map.minFilter = LinearFilter; map.generateMipmaps = false; map.wrapS = RepeatWrapping; map.wrapT = ClampToEdgeWrapping;
   const m = new NodeMaterial(), at = skyAt(map, course), { look, veil, cover, mood } = airNodes(airOf(course)), disc = uniform(1), night = uniform(0), dir = varying(modelWorldMatrix.mul(vec4(positionGeometry, 0)).xyz, 'vSkyDir'), toSun = uniform(sun);
-  m.side = BackSide; m.depthWrite = m.depthTest = false; m.fog = false;
+  m.side = BackSide; m.depthWrite = false; m.fog = false;
   // The far end of the depth range is zero.
   m.vertexNode = Fn(() => { const p = cameraProjectionMatrix.mul(vec4(mat3(cameraViewMatrix).mul(dir), 1)); return vec4(p.xy, 0, p.w); })();
   m.fragmentNode = Fn(() => {
@@ -69,7 +69,7 @@ export function createSky(map: Texture, course: CourseData, sun: Vector3): { mes
     c.mulAssign(mix(vec3(1), mix(vec3(0.95, 1, 1.08), vec3(0.88, 0.97, 1.17), look.y), disc.oneMinus().mul(mood.x).mul(veil.a.oneMinus())));
     return vec4(c, 1);
   })();
-  const mesh = new Mesh(new SphereGeometry(1, 48, 24), m); mesh.frustumCulled = false; mesh.renderOrder = -10; return { mesh, disc, night };
+  const mesh = new Mesh(new SphereGeometry(1, 48, 24), m); mesh.frustumCulled = false; mesh.renderOrder = 10; return { mesh, disc, night };
 }
 
 /** Colour of a great depth of air in a direction: blue away from the sun, pale and warm toward it. */

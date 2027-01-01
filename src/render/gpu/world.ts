@@ -1,4 +1,4 @@
-import { FogExp2, Group, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, type Vector4, setConsoleFunction, type BufferAttribute, type Material, type Object3D, type Texture } from 'three';
+import { FogExp2, type Light, Group, LinearSRGBColorSpace, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, type Vector4, setConsoleFunction, type BufferAttribute, type Material, type Object3D, type Texture } from 'three';
 import { PMREMGenerator, WebGPURenderer } from 'three/webgpu';
 import { Unfit } from '../backend';
 import type { Trial } from '../bench';
@@ -33,7 +33,9 @@ import type { Painter, View } from '../view';
 import './cliffs';
 import './ports-all';
 import { GpuGrass } from './grass';
-import { Crew, crewAsked, crewFailed, crewSize } from './crew';
+import { awaySince } from '../away';
+import { Gauge } from './gauge';
+import { Crew, crewAsked, crewCut, crewFailed, crewSize } from './crew';
 import { Film } from './film';
 import { Bundle } from './bundle';
 import { readCounts } from './count';
@@ -43,13 +45,14 @@ import { GpuMarks } from './marks';
 import { evenNoise } from './noise';
 import { GpuPonds } from './ponds';
 import { outdoors } from './material';
-import { keepShare } from './steady';
+import { keepShare, moves } from './steady';
+import { dryIn } from '../actorShadow';
 import { dress } from './ports';
 import { GpuSea } from './sea';
 import type { Body } from '../prairie';
 import { Skylight, airFog, createSky } from './sky';
 import { Sunlight } from './sunlight';
-import { GpuTrees } from './trees';
+import { GpuTrees, sameEverywhere } from './trees';
 import { builtinAOContext, builtinShadowContext, context, positionWorld } from './tsl';
 
 /** Sunlight against skylight. The sun is a good deal stronger than in the WebGL picture, which is what makes shade look like shade. */
@@ -78,7 +81,8 @@ export class GpuWorldView implements View {
 
   /** Starts the device before building anything, so that a browser without a working one costs no more than the attempt. */
   static async open(canvas: HTMLCanvasElement, course: Course, assets: Assets, settings: Settings): Promise<GpuWorldView> {
-    const r = new WebGPURenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', reversedDepthBuffer: true, forceWebGL: false });
+    // Without `alpha` the browser need not blend the picture with the page behind it.
+    const r = new WebGPURenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', reversedDepthBuffer: true, forceWebGL: false, alpha: false });
     await r.init();
     // Three quietly falls back to a WebGL of its own. This game has a better one.
     if (!(r.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend) { r.dispose(); throw new Error('no WebGPU device'); }
@@ -90,10 +94,10 @@ export class GpuWorldView implements View {
   }
 
   private constructor(readonly renderer: WebGPURenderer, private readonly course: Course, private readonly assets: Assets, private settings: Settings, health: Health) {
-    const r = renderer, q = settings; this.bundle = new Bundle((r.backend as unknown as { device: GPUDevice }).device);
+    const r = renderer, q = settings, { device } = r.backend as unknown as { device: GPUDevice }; sameEverywhere(device); this.bundle = new Bundle(device);
     this.health = health; health.broke = (why) => { if (this.crew?.working) crewFailed(); this.lost(why); };
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false;
-    this.restore = keepNumbers(r); sendWhole(r); keepShare(r); r.setClearColor(0x000000, 1); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
+    this.restore = keepNumbers(r); sendWhole(r); tellApart(r); keepShare(r); r.setClearColor(0x000000, 1); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
     this.post = new Film(r, 4, q.occlusion, airOf(course.data)); this.post.blend = true;
     this.sun = sunDirection(course.data);
     const sky = createSky(assets.tex.sky, course.data, this.sun); outdoors(airOf(course.data)); this.skylight = new Skylight(r, sky); this.scene.environment = this.skylight.texture; const day = lightOf(course.data); this.scene.environmentIntensity = SKY * day.ambient; this.scene.add(sky.mesh);
@@ -164,10 +168,12 @@ export class GpuWorldView implements View {
    * twenty megabytes, and a phone stops for a second or two to take that in at once.
    */
   private send(): void {
-    if (this.giving || --this.wait > 0) return; this.wait = 2;
+    if (this.giving || --this.wait > 0) return; this.wait = 1;
     if (!this.ahead.length) { this.ahead = this.unseen(1500); if (!this.ahead.length) { this.wait = 90; return; } }
-    const lot: Mesh[] = []; let bytes = 0;
-    while (lot.length < 4 && bytes < 4e5) { const m = this.ahead.pop(); if (!m) break; if (!m.parent || this.given.has(m)) continue; this.given.add(m); lot.push(m); for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) bytes += a?.array.byteLength ?? 0; }
+    const lot: Mesh[] = [], weight = (m: Mesh): number => [...Object.values(m.geometry.attributes), m.geometry.index].reduce((n, a) => n + (a?.array.byteLength ?? 0), 0); let bytes = 0;
+    while (lot.length < 8 && this.ahead.length) { const m = this.ahead[this.ahead.length - 1]; if (!m.parent || this.given.has(m)) { this.ahead.pop(); continue; } const more = weight(m); if (lot.length && bytes + more > LOAD) break; this.ahead.pop(); this.given.add(m); lot.push(m); bytes += more; }
+    // What is heavy by itself goes alone, and the frames after it get a rest.
+    this.wait = Math.max(1, Math.ceil(bytes / LOAD));
     if (!lot.length) return; const done = () => { this.giving = false; }; this.giving = true; this.prepare(lot).then(done, done);
   }
   /**
@@ -177,6 +183,7 @@ export class GpuWorldView implements View {
   async actorsReady(progress: (f: number) => void = () => {}, later: Object3D[] = []): Promise<void> {
     // Only the helpers can build beside the game. Without them, a shader built in play would stop it.
     const { health, crew } = this, rest = crew?.working ? later.flatMap((o) => samples(o)) : [], all = samples(this.scene, rest.length ? later : []), LOT = 6, SHADERS = 0.75; this.scene.updateMatrixWorld(true);
+    const cut = crewCut(); if (cut) this.loading.push(cut);
     let since = performance.now(); const lap = (): string => { const now = performance.now(), took = now - since; since = now; return `${(took / 1000).toFixed(1)} s`; }, slow: { took: number; name: string }[] = [];
     await health.within(this.finished(), 'preparing the course'); this.loading.push(`Course handed over in ${lap()}`);
     for (let i = 0; i < all.length;) {
@@ -195,8 +202,20 @@ export class GpuWorldView implements View {
     // What stands along the hole goes over now, and the rest while the game runs.
     const near = this.unseen(60); for (const m of near) this.given.add(m); for (let i = 0; i < near.length; i += LOT * 2) { await health.within(briskly(() => this.prepare(near.slice(i, i + LOT * 2))), 'sending the scenery'); }
     if (await health.within(this.post.dark(), 'reading the first picture')) throw new Unfit('WebGPU drew only a black picture here, so WebGL draws instead.');
-    this.last.set(1e9, 0, 0); this.relight(); this.open = true;
+    await this.checkLeaves(); this.last.set(1e9, 0, 0); this.relight(); this.open = true;
     if (crew) void this.finish(crew, rest);
+  }
+  /** Trees are drawn in two steps that have to meet to the last digit (`Outline` in trees.ts). Where a device cannot do that they are drawn the slower way. */
+  private async checkLeaves(): Promise<void> {
+    const near = await this.missed(false), far = await this.missed(true), tell = (m: number | null): string => (m === null ? 'not seen' : `${(m * 100).toFixed(1)}%`); this.loading.push(`Leaves missed by their light: ${tell(near)}, far trees ${tell(far)}`); if (Math.max(near ?? 0, far ?? 0) < 0.01) return;
+    const again = this.trees.eachByItself(); for (let i = 0; i < again.length; i += 4) await this.health.within(briskly(() => this.prepare(again.slice(i, i + 4))), 'building shaders'); this.loading.push('Leaves drawn the slower way');
+  }
+  /** The share of leaves that their light misses, on trees close by or on the pictures of them that stand far off. */
+  private async missed(far: boolean): Promise<number | null> {
+    const { scene, camera: cam, renderer: r } = this, ahead = cam.getWorldDirection(new Vector3()).setY(0).normalize(), to = cam.position.clone().add(ahead), turn = cam.quaternion.clone(), end = this.trees.rehearse(cam.position, ahead, far); if (!end) return null;
+    const hidden = scene.children.filter((o) => o.visible && o !== this.trees.group && !(o as Light).isLight), target = r.getRenderTarget();
+    try { for (const o of hidden) o.visible = false; cam.lookAt(to); cam.updateMatrixWorld(); r.setRenderTarget(this.post.target); r.render(scene, cam); return await this.health.within(this.post.missed(), 'looking at the leaves'); }
+    finally { r.setRenderTarget(target); for (const o of hidden) o.visible = true; cam.quaternion.copy(turn); cam.updateMatrixWorld(); end(); }
   }
   /** Builds what the game could start without, a few things at a time, and sends the helpers home. */
   private async finish(crew: Crew, rest: Object3D[]): Promise<void> {
@@ -263,10 +282,13 @@ export class GpuWorldView implements View {
   get rush() { return this.post.rush; }
   set grid(v: number) { this.uniforms.uGrid.value = v; }
 
+  private readonly fitted = { x: 0, y: 0 };
   resize(width: number, height: number): void {
-    this.renderer.setSize(width, height, false); const { picture, share, pixels } = this.settings, part = share < 1, k = drawRatio({ pixelRatio: picture, pixels }, devicePixelRatio, width, height) * (part ? 1 : this.scale);
+    // Setting the canvas's size, even to what it was, wipes it and holds up the next frame.
+    if (this.fitted.x !== width || this.fitted.y !== height) { this.fitted.x = width; this.fitted.y = height; this.renderer.setSize(width, height, false); }
+    const { picture, share, pixels } = this.settings, part = share < 1, k = drawRatio({ pixelRatio: picture, pixels }, devicePixelRatio, width, height) * (part ? 1 : this.scale);
     // Where the scene is smaller than the picture, a phone that runs slow draws a smaller scene still, and the picture keeps its size.
-    this.post.resize(width * k, height * k, part ? share * this.scale : 1);
+    this.post.resize(width * k, height * k, part ? share : 1); if (part) this.post.narrow(this.scale);
     this.camera.aspect = width / height; this.camera.updateProjectionMatrix();
   }
   scaleResolution(k: number): void { this.scale = k; }
@@ -283,12 +305,16 @@ export class GpuWorldView implements View {
     return [
       take('trees', [this.trees.group]), take('grass', [this.grass.group]), take('the ground', [this.terrain.group]), take('golfer and cart', this.actors), take('water', [...this.water.meshes, ...(this.sea ? [this.sea.mesh] : [])]),
       { name: 'reflections', off: () => { this.water.off = true; }, on: () => { this.water.off = false; } }, hide('everything else', nothing.filter((o) => !known.has(o))),
-      { name: 'shadows', off: () => { this.sunlight.still = true; }, on: () => { this.sunlight.still = false; } }, { name: 'planting grass', off: () => { this.grass.rest = true; }, on: () => { this.grass.rest = false; } }, { name: 'frame blending', off: () => { this.post.blend = false; }, on: () => { this.post.blend = true; } }, { name: 'effects', off: () => { this.post.plain = true; }, on: () => { this.post.plain = false; } }, size('half the pixels', Math.SQRT1_2), size('nine tenths of the pixels', Math.sqrt(0.1)), take('anything at all', nothing),
+      { name: 'working out the turf', off: () => { this.uniforms.uPlain.value = 2; }, on: () => { this.uniforms.uPlain.value = 0; } }, { name: 'looking up shadows', off: () => { this.sunlight.off.value = 1; }, on: () => { this.sunlight.off.value = 0; } },
+      { name: 'redrawing shadows', off: () => { this.sunlight.still = true; }, on: () => { this.sunlight.still = false; } }, { name: 'planting grass', off: () => { this.grass.rest = true; }, on: () => { this.grass.rest = false; } }, { name: 'frame blending', off: () => { this.post.blend = false; }, on: () => { this.post.blend = true; } }, { name: 'effects', off: () => { this.post.plain = true; }, on: () => { this.post.plain = false; } }, size('half the pixels', Math.SQRT1_2), size('nine tenths of the pixels', Math.sqrt(0.1)), take('anything at all', nothing),
     ];
   }
   /** Frames handed over and not yet drawn. Safari ends the whole graphics process when work has waited for three seconds. */
   private readonly backlog = new Backlog();
   busy(): boolean { return this.backlog.busy(); }
+  chip(): number { return this.backlog.took; }
+  private gauge_: Gauge | null = null;
+  async gauge(): Promise<number> { const { device } = this.renderer.backend as unknown as { device: GPUDevice }; return (this.gauge_ ??= new Gauge(device)).time(); }
 
   /** Tall grass gives way to the golfer, the cart and a ball lying in it, and never stands between the eye and the golfer. */
   private part(eye: Vector3, dt: number, wind: { windX: number; windZ: number }): void {
@@ -320,11 +346,20 @@ export class GpuWorldView implements View {
   }
 }
 /** How finely shadows are softened: the lower the level, the fewer looks. */
-const taps = (q: Settings): number => (q.shadow <= 1536 ? 4 : q.shadow <= 2048 ? 5 : q.compact ? 6 : 9);
+const taps = (q: Settings): number => (q.share < 1 ? 3 : q.shadow <= 1536 ? 4 : q.shadow <= 2048 ? 5 : q.compact ? 6 : 9);
 const AHEAD = new Vector3(), FOCUS = new Vector3();
 const FLAGS = ['#c92f25', '#f2efe2', '#2456a8', '#f2c81a', '#1d1e22', '#e8762c'];
 const rangeFlags = (c: Course): readonly Hole[] => c.areas.find((a) => a.kind === 'range')?.holes ?? [];
 
+/**
+ * Three works out a shader once for everything of one material and one kind of shape, and takes it from a list after that. What moves or stays dry has a shader of its own here,
+ * which three cannot know, so it is told apart in the name. For the list to work at all a material must not change while its shader is worked out: three counts every field of it
+ * but those that begin with a line (`_lies` in material.ts).
+ */
+function tellApart(r: WebGPURenderer): void {
+  type Drawn = { object: Object3D; initialCacheKey: number }; const names = new WeakMap<Drawn, string>();
+  (r as unknown as { _nodes: { getForRenderCacheKey(o: Drawn): unknown } })._nodes.getForRenderCacheKey = (o) => { let n = names.get(o); if (!n) names.set(o, n = `${o.initialCacheKey}${dryIn(o.object) ? 'd' : moves(o.object) ? 'm' : ''}`); return n; };
+}
 /**
  * Three sends each changed number of a uniform buffer by itself. The buffers are small and every upload costs far more than its bytes, above all in
  * Safari, so a buffer with more than one change goes in one piece.
@@ -376,6 +411,8 @@ async function briskly<T>(build: () => Promise<T>): Promise<T> {
 
 /** Longest that any one step of opening a course may take before the graphics card counts as stuck. */
 const PATIENCE = 60000;
+/** How much scenery goes over in one frame, in bytes, short of a single thing that weighs more. */
+const LOAD = 4e5;
 
 /** Watches the graphics device: whether it is still there, and what it has complained about. */
 class Health {
@@ -396,8 +433,9 @@ class Health {
   }
   /** Waits for a step of opening the course, unless the device goes away or never answers. */
   async within<T>(step: Promise<T>, doing: string, patience = PATIENCE): Promise<T> {
-    let timer = 0; const late = new Promise<never>((_, no) => { timer = window.setTimeout(() => no(new Unfit(`WebGPU got stuck while ${doing}.${this.errors[0] ? ` First error: ${this.errors[0]}` : ''}`)), patience); });
-    try { return await Promise.race([step, late, this.stop]); } catch (e) { throw e instanceof Unfit ? new Unfit(`${e.message}${e.message.includes(doing) ? '' : ` It was ${doing}.`}`) : new Unfit(`WebGPU failed while ${doing}: ${e instanceof Error ? e.message : String(e)}`); } finally { clearTimeout(timer); }
+    // A phone holds everything up while the game is out of sight, so then the wait starts over.
+    let timer = 0, from = performance.now(); const late = new Promise<never>((_, no) => { const wait = (): void => { timer = window.setTimeout(() => { if (awaySince(from)) { from = performance.now(); wait(); return; } no(new Unfit(`WebGPU got stuck while ${doing}.${this.errors[0] ? ` First error: ${this.errors[0]}` : ''}`)); }, patience); }; wait(); });
+    try { return await Promise.race([step, late, this.stop]); } catch (e) { throw e instanceof Unfit ? Object.assign(new Unfit(`${e.message}${e.message.includes(doing) ? '' : ` It was ${doing}.`}`), { excused: e.excused }) : new Unfit(`WebGPU failed while ${doing}: ${e instanceof Error ? e.message : String(e)}`); } finally { clearTimeout(timer); }
   }
   check(doing: string): void { if (this.errors.length) throw new Unfit(`WebGPU reported ${this.errors.length} error${this.errors.length > 1 ? 's' : ''} while ${doing}. First error: ${this.errors[0]}`); }
   end(): void { this.over = true; setConsoleFunction(null as never); }

@@ -14,6 +14,8 @@ export class Sip {
   constructor(private readonly body: Object3D) {}
   /** Takes hold of something. One that `stays` is kept in hand and sipped again each time `lift` is called. */
   take(id: string, stays = false): void { this.drop(); this.id = id; this.t = stays ? SIP : 0; this.stays = stays; this.prop = serving(id); if (this.prop) { this.prop.visible = false; this.body.add(this.prop); } }
+  /** On the way to the mouth or back, and not just held. */
+  get lifting(): boolean { return !!this.id && this.t < SIP; }
   lift(): void { if (this.id) this.t = 0; }
   drop(): void { const p = this.prop; this.id = null; this.prop = null; if (!p) return; this.body.remove(p); p.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as Material).dispose(); } }); }
   update(dt: number): void { if (!this.id) return; this.t += dt; if (this.t > SIP && !this.stays) this.drop(); }

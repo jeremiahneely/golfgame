@@ -25,16 +25,16 @@ fn lieNoise(p: vec2f) -> f32 {
 }`)]);
 
 /** Every lit material lies out in the weather, except on people and what they hold. */
-type Lit = { sweptNode?: Node; turfNode?: Node; lies?: Node; setupDiffuseColor(b: unknown): void; setupVariants(b: unknown): void };
+type Lit = { sweptNode?: Node; turfNode?: Node; _lies?: Node; setupDiffuseColor(b: unknown): void; setupVariants(b: unknown): void };
 {
   const p = MeshStandardNodeMaterial.prototype as unknown as Lit, { setupDiffuseColor: colour, setupVariants: finish } = p;
   p.setupDiffuseColor = function (b) {
-    colour.call(this, b); this.lies = undefined; if (dryIn((b as { object: Object3D }).object)) return;
-    const l = this.lies = LIES({ cover: live(COVER, 'vec4'), world: positionWorld, up: normalWorld.y, swept: this.sweptNode ?? float(0), turf: this.turfNode ?? float(0.22) }).toVar();
+    colour.call(this, b); this._lies = undefined; if (dryIn((b as { object: Object3D }).object)) return;
+    const l = this._lies = LIES({ cover: live(COVER, 'vec4'), world: positionWorld, up: normalWorld.y, swept: this.sweptNode ?? float(0), turf: this.turfNode ?? float(0.22) }).toVar();
     const c = mix(diffuseColor.rgb.mul(l.z.mul(0.24).oneMinus()), vec3(0.5, 0.54, 0.51), l.y); diffuseColor.rgb.assign(mix(c, vec3(0.8, 0.84, 0.9).mul(l.w.mul(0.16).add(0.88)), l.x));
   };
   p.setupVariants = function (b) {
-    finish.call(this, b); const l = this.lies; if (!l) return;
+    finish.call(this, b); const l = this._lies; if (!l) return;
     roughness.assign(mix(mix(roughness, 0.42, l.z.mul(0.65)), 0.85, l.x)); specularF90.assign(mix(specularF90, 1, l.z.mul(0.5)));
   };
   // Distant scenery that carries its own air still goes under in fog, rain and snow.
@@ -72,12 +72,12 @@ export class NaturalMaterial extends MeshStandardNodeMaterial {
   /** Share of the sun that reaches a spot past what the shadow maps know of. */
   sunNode: Node = null;
   /** On the ground: how far the crew has cleared a spot, and how much living turf there is for frost to settle on. */
-  sweptNode?: Node; turfNode?: Node; declare lies?: Node;
+  sweptNode?: Node; turfNode?: Node; declare _lies?: Node;
   setupSpecular(): void {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (super.setupSpecular as any)();
     if (this.specularNode) { specularColor.mulAssign(this.specularNode); specularColorBlended.mulAssign(this.specularNode); }
     if (this.edgeNode) specularF90.assign(this.edgeNode);
   }
-  setupLightingModel(): PhysicalLightingModel { return this.throughNode ? new LeafLight(this.lies ? this.throughNode.mul(this.lies.x.add(this.lies.y).oneMinus().max(0)) : this.throughNode, this.sunNode) : new PhysicalLightingModel(); }
+  setupLightingModel(): PhysicalLightingModel { return this.throughNode ? new LeafLight(this._lies ? this.throughNode.mul(this._lies.x.add(this._lies.y).oneMinus().max(0)) : this.throughNode, this.sunNode) : new PhysicalLightingModel(); }
 }

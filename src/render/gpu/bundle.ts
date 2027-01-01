@@ -21,6 +21,9 @@ const copied = (d: GPURenderPassDescriptor): GPURenderPassDescriptor => ({
   ...d, colorAttachments: [...d.colorAttachments].map((a) => a && ({ ...a, clearValue: plain(a.clearValue) as GPUColor | undefined })), ...(d.depthStencilAttachment && { depthStencilAttachment: { ...d.depthStencilAttachment } }),
 });
 
+/** So are the two ends of a copy between pictures. Buffers stay themselves. */
+const stood = (v: unknown): unknown => { const t = v as GPUTexelCopyTextureInfo & GPUExtent3DDict; return t?.texture ? { ...t, origin: t.origin && { ...(t.origin as GPUOrigin3DDict) } } : t?.depthOrArrayLayers !== undefined ? { ...t } : v; };
+
 export class Bundle {
   private on = false; private log: Entry[] = []; private bytes = new Uint8Array(1 << 18); private used = 0; private stage: GPUBuffer | null = null;
   private readonly over: (() => void)[] = []; private readonly holds = new WeakMap<object, GPUBuffer[]>(); private readonly real: { encoder: GPUDevice['createCommandEncoder']; submit: GPUQueue['submit']; write: GPUQueue['writeBuffer'] };
@@ -59,7 +62,7 @@ export class Bundle {
       for (const n of names) p[n] = (...a: unknown[]) => { ops.push([n, a.some(Array.isArray) ? a.map((v) => (Array.isArray(v) ? v.slice() : v)) : a]); }; return p;
     };
     e.beginRenderPass = (d: GPURenderPassDescriptor) => pass('render', RENDER, copied(d)); e.beginComputePass = (d?: object) => pass('compute', COMPUTE, { ...d });
-    for (const n of DIRECT) e[n] = (...a: unknown[]) => { if (n === 'copyTextureToBuffer' || a.some((v) => ((v as GPUBuffer | null)?.usage ?? 0) & MAP_READ)) out.reads = true; log.push({ direct: [n, a] }); };
+    for (const n of DIRECT) e[n] = (...a: unknown[]) => { if (n === 'copyTextureToBuffer' || a.some((v) => ((v as GPUBuffer | null)?.usage ?? 0) & MAP_READ)) out.reads = true; log.push({ direct: [n, a.map(stood)] }); };
     return e as unknown as GPUCommandEncoder;
   }
 
