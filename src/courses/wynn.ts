@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, NearestFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, CanvasTexture, type Material, type Object3D,
+  BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshStandardMaterial, RepeatWrapping, RGBAFormat, SRGBColorSpace, CanvasTexture, type Material, type Object3D,
 } from 'three';
 import type { Course } from '../course/course';
 import { Kit } from './kit';
@@ -90,8 +90,8 @@ const ACROSS = 4;
 const IDLE = [P.yawn, P.sideEye, P.cool, P.gopher, P.loading, P.eightBall, P.dice, P.vegas, P.drinksCart, P.patience, P.download, P.news, P.witnesses];
 const LOST = [P.fore, P.shock, P.duck, P.witnesses, P.missing, P.fairway];
 
-/** The screen is a picture of this many pixels a side, over 180 degrees each way: few enough that up close its pixels show. */
-const SCREEN = 176;
+/** The screen is a picture of this many pixels a side, over 180 degrees each way, with one LED to every `PITCH` of them. */
+const SCREEN = 672, PITCH = 7;
 /** How much of it a picture covers, and the height on the ball that its middle sits at. */
 const WIDE = SCREEN * 125 / 180, HIGH = SCREEN * 115 / 180, LIFT = (23 * Math.PI) / 180;
 
@@ -107,13 +107,24 @@ function wrap(g: BufferGeometry): void {
   g.setAttribute('uv', new BufferAttribute(uv, 2));
 }
 
+/** The face of the screen, laid over whatever is showing: round lamps in rows, with dark between them. It stays put while the picture moves. */
+function lamps(): HTMLCanvasElement {
+  const tile = document.createElement('canvas'), face = document.createElement('canvas');
+  tile.width = tile.height = PITCH; face.width = face.height = SCREEN;
+  const t = tile.getContext('2d')!, f = face.getContext('2d')!, mid = PITCH / 2;
+  t.fillStyle = 'rgba(8,10,14,0.55)'; t.fillRect(0, 0, PITCH, PITCH);
+  t.globalCompositeOperation = 'destination-out'; t.beginPath(); t.arc(mid, mid, PITCH * 0.46, 0, Math.PI * 2); t.fill();
+  f.fillStyle = f.createPattern(tile, 'repeat')!; f.fillRect(0, 0, SCREEN, SCREEN);
+  return face;
+}
+
 /** The Sphere watches the golf: it passes its time as it pleases, and has something to say about most shots. */
 function sphere(course: Course): { material: Material; show: () => void } {
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = SCREEN;
-  const pen = canvas.getContext('2d')!, pictures = new Image();
-  pen.fillStyle = '#d9dde0'; pen.fillRect(0, 0, SCREEN, SCREEN); pictures.src = './assets/wynn-sphere.webp';
+  const pen = canvas.getContext('2d')!, pictures = new Image(), face = lamps();
+  pen.fillStyle = '#d9dde0'; pen.fillRect(0, 0, SCREEN, SCREEN); pen.drawImage(face, 0, 0); pictures.src = './assets/wynn-sphere.webp';
   const map = new CanvasTexture(canvas);
-  map.colorSpace = SRGBColorSpace; map.anisotropy = 4; map.magFilter = NearestFilter;
+  map.colorSpace = SRGBColorSpace; map.anisotropy = 8;
   /** Draws picture `i` as it moves: rocking, drifting and hopping a little. */
   const draw = (i: number, t: number): void => {
     if (!pictures.complete || !pictures.naturalWidth) return;
@@ -126,6 +137,7 @@ function sphere(course: Course): { material: Material; show: () => void } {
     pen.rotate(0.1 * Math.sin(t * 1.15) + 0.035 * Math.sin(t * 2.9));
     pen.drawImage(pictures, sx, sy, side, side, (-WIDE * big) / 2, (-HIGH * big) / 2, WIDE * big, HIGH * big);
     pen.restore();
+    pen.drawImage(face, 0, 0);
     map.needsUpdate = true;
   };
   const now = (): number => performance.now() / 1000, pick = (from: number[]): number => from[Math.floor(Math.random() * from.length)];
@@ -139,8 +151,8 @@ function sphere(course: Course): { material: Material; show: () => void } {
   let drawn = 0;
   const show = (): void => {
     const t = now();
-    // Fifteen pictures a second is plenty for a screen this far off.
-    if (t - drawn < 1 / 15) return;
+    // Twelve pictures a second is plenty for a screen this far off.
+    if (t - drawn < 1 / 12) return;
     drawn = t;
     // A golf ball for twenty seconds, then something else for twelve.
     if (t > next) { idle = idle === P.ball ? pick(IDLE) : P.ball; next = t + (idle === P.ball ? 20 : 12); }
@@ -148,7 +160,7 @@ function sphere(course: Course): { material: Material; show: () => void } {
     draw(i, t);
   };
   // The sun lights and shades it like any ball its size, and the screen's own glow keeps the picture readable on the shaded side.
-  return { material: new MeshStandardMaterial({ map, color: 0xbfbfbf, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.22, roughness: 0.38, metalness: 0.15 }), show };
+  return { material: new MeshStandardMaterial({ map, color: 0x8c8c8c, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.65, roughness: 0.6, metalness: 0.15 }), show };
 }
 
 /** The clubhouse front that looks over the 18th: cream walls, tall bronze windows, a red awning and a terrace. */
