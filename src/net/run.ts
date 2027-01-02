@@ -24,6 +24,8 @@ export const trialRecord = (course: string): string => `${course}|trial`;
 export const onPath = (r: { path: number; off: number }): number => (r.path + r.off ? r.path / (r.path + r.off) : 1);
 /** Milliseconds as a stopwatch shows them. */
 export const clock = (ms: number): string => { const t = Math.floor(ms / 100 + 1e-6), m = Math.floor(t / 600), r = t - m * 600; return `${m}:${String(Math.floor(r / 10)).padStart(2, '0')}.${r % 10}`; };
+/** The fastest the cart went, in miles an hour. */
+export const topMph = (r: { top: number }): number => Math.round((r.top / 10) * 2.23694);
 /** How much of the loop was driven, in words. What is left of an unfinished run never rounds up to all of it. */
 export const portion = (r: { done: number }): string => `${Math.floor(r.done / 10)}%`;
 /** Blood alcohol the way it is written on a charge sheet. */

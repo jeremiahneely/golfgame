@@ -80,6 +80,8 @@ A run ends at the last green, when the cart or the driver is past saving, or whe
 
 Each run is listed with its weather, and the fastest on a course can be narrowed to one kind of it, because weather changes how a cart drives (`footing` in `src/game/explore.ts`, in every round and not only here). Rain takes away grip, more of it on grass than on a path, so a cart slides wider and needs longer to stop. In snow the cleared paths are icy, and the snow beside them holds a cart to less than half its speed. How much of each is a guess.
 
+At the end of a run, Share sends its recap (`trialRecap` in `src/game/recap.ts`): the time or how far it got, and a square for each hole that is green, yellow or red by how much of the driving was on the path.
+
 A run also shows the driver's blood alcohol (BAC), at its highest during the run, when it was 0.02% or more, where it starts to tell on driving. It is an estimate.
 
 ## Practice

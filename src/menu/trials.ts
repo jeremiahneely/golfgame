@@ -1,5 +1,5 @@
 import { LASTS, SIZES, coursesDriven, latestRuns, runs, runsOn, type Played } from '../net/board';
-import { ENDINGS, bacText, clock, onPath, portion, type RunCard } from '../net/run';
+import { ENDINGS, bacText, clock, onPath, portion, topMph, type RunCard } from '../net/run';
 import { WEATHER, weatherName, type WeatherId } from '../course/weather';
 import { UNREACHED, courseName, dateOf, nameless } from './board';
 import { box, el, segment } from './parts';
@@ -8,12 +8,11 @@ type View = 'fastest' | 'recent';
 /** What is being looked at, kept while the game is open. */
 const chosen = { course: '', only: '', weather: '', last: '10', size: '10' };
 let view: View = 'fastest';
-const MPH = 2.23694;
 
 /** One run: its time if it got round, and how far it got if it did not. Time on and off the path is a bar as well as words. */
 function row(r: RunCard, place: number, about: string[] = []): HTMLElement {
   const whole = r.ending === 'done', share = onPath(r), fill = el('i'), bar = box('track', fill); fill.style.transform = `scaleX(${share.toFixed(3)})`; bar.setAttribute('aria-hidden', 'true');
-  const all = [...about, weatherName(r.weather, r.course), ...(r.bac ? [`BAC ${bacText(r)}`] : []), `${Math.round(share * 100)}% on the path`, `${clock(r.path)} on, ${clock(r.off)} off`, `Top ${Math.round((r.top / 10) * MPH)} mph`, ...(whole ? [] : [ENDINGS[r.ending]]), dateOf(r.at)];
+  const all = [...about, weatherName(r.weather, r.course), ...(r.bac ? [`BAC ${bacText(r)}`] : []), `${Math.round(share * 100)}% on the path`, `${clock(r.path)} on, ${clock(r.off)} off`, `Top ${topMph(r)} mph`, ...(whole ? [] : [ENDINGS[r.ending]]), dateOf(r.at)];
   const total = whole ? box('total num', el('b', clock(r.time))) : box('total num', el('b', portion(r)), el('small', `in ${clock(r.time)}`));
   const li = box('rank', el('b', String(place), 'place num'), box('who', el('b', r.name), bar, el('small', all.join(' · '))), total); li.setAttribute('role', 'listitem'); return li;
 }

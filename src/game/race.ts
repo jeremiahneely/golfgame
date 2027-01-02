@@ -2,13 +2,14 @@ import type { Course } from '../course/course';
 import { findLoop, hasLoop, type Loop } from '../course/loop';
 import { weatherName } from '../course/weather';
 import { walkingOnly } from '../course/walking';
-import { ENDINGS, bacText, clock, onPath, portion, type RunCard } from '../net/run';
+import { ENDINGS, bacText, clock, onPath, portion, topMph, type RunCard } from '../net/run';
 import { runs, sign } from '../net/board';
 import { NAME, tidyName } from '../net/protocol';
 import { box, el } from '../menu/parts';
 import { Gates } from '../render/gates';
 import type { Object3D } from 'three';
-import { MPH, TrialPanel } from './trialPanel';
+import { shareButton } from './share';
+import { TrialPanel } from './trialPanel';
 import { Trial } from './trial';
 
 /** Milliseconds a frame spent on working out the route: while the golfer is on foot, and once they are in the cart. */
@@ -60,12 +61,12 @@ export class Race {
 const table = (rows: [string, string][]): HTMLElement => { const t = el('table'); for (const [k, v] of rows) { const tr = el('tr'); tr.append(el('td', k), el('td', v, 'num')); t.append(tr); } return t; };
 /** What a run came to, in full. */
 export const runTable = (r: RunCard): HTMLElement => table([['Weather', weatherName(r.weather, r.course)], ...(r.bac ? [['Blood alcohol', bacText(r)] as [string, string]] : []), ['Time', clock(r.time)], ['Driven', r.ending === 'done' ? 'The whole loop' : `${portion(r)}, ${r.passed} of ${r.gates} gates`],
-  ['On the cart path', `${clock(r.path)} (${Math.round(onPath(r) * 100)}%)`], ['Off the cart path', clock(r.off)], ...(r.gap ? [['Where there is no path', clock(r.gap)] as [string, string]] : []), ['Top speed', `${Math.round((r.top / 10) * MPH)} mph`]]);
+  ['On the cart path', `${clock(r.path)} (${Math.round(onPath(r) * 100)}%)`], ['Off the cart path', clock(r.off)], ...(r.gap ? [['Where there is no path', clock(r.gap)] as [string, string]] : []), ['Top speed', `${topMph(r)} mph`]]);
 export const runTitle = (r: RunCard): string => (r.ending === 'done' ? clock(r.time) : ENDINGS[r.ending]);
 
-/** Puts a run on the leaderboard, and asks for a name first when there is none yet. */
-export function runSlip(card: RunCard, named: (name: string) => void): HTMLElement {
-  const said = el('p'), root = box('slip', said); said.setAttribute('role', 'status'); runs.queue(card);
+/** Puts a run on the leaderboard, with a button to share it, and asks for a name first when there is none yet. */
+export function runSlip(card: RunCard, text: () => string, named: (name: string) => void): HTMLElement {
+  const said = el('p'), share = shareButton(text, 'Time trial recap'), row = box('slipbuttons', share.button), root = box('slip', said, row, share.shown); said.setAttribute('role', 'status'); runs.queue(card);
   const post = async (name: string): Promise<void> => {
     said.textContent = 'Adding it to the leaderboard.'; const sent = await runs.send();
     said.textContent = sent.has(card.id) ? `On the leaderboard as ${name}, under Time trials.` : 'The leaderboard could not be reached. This run is kept on this device and sent later.';
@@ -74,5 +75,5 @@ export function runSlip(card: RunCard, named: (name: string) => void): HTMLEleme
   said.textContent = 'Type your name to go on the leaderboard.'; const input = el('input'), go = el('button', 'Post run'), form = box('slipname', input, go);
   input.maxLength = NAME; input.placeholder = 'Your name'; input.setAttribute('autocomplete', 'nickname'); input.setAttribute('aria-label', 'Your name'); input.enterKeyHint = 'done';
   const ready = () => { const name = tidyName(input.value); if (!name) { input.classList.add('need'); input.focus(); return; } if (go.disabled) return; go.disabled = true; named(name); sign(name); form.remove(); void post(name); };
-  go.onclick = ready; input.oninput = () => input.classList.remove('need'); input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') ready(); }; root.append(form); return root;
+  go.onclick = ready; input.oninput = () => input.classList.remove('need'); input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') ready(); }; said.after(form); return root;
 }

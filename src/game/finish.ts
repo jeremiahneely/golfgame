@@ -2,6 +2,7 @@ import { box, el } from '../menu/parts';
 import { queue, send, sign, type Card } from '../net/board';
 import { NAME, tidyName } from '../net/protocol';
 import { recap } from './recap';
+import { shareButton } from './share';
 
 export interface Finished {
   card: Card; course: string; scores: readonly number[]; pars: readonly number[];
@@ -45,14 +46,7 @@ export function finishSlip(f: Finished): HTMLElement {
       root.append(form);
     }
   }
-  const share = el('button', 'Share'), shown = el('textarea'); shown.hidden = true; shown.readOnly = true; shown.setAttribute('aria-label', 'Round recap');
-  share.onclick = async () => {
-    const text = recap(f.card, f.course, f.scores, f.pars, pickedIn(f));
-    // Phones have a sheet for sending things. A computer gets the text to paste.
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) try { await navigator.share({ text }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }
-    try { await navigator.clipboard.writeText(text); share.textContent = 'Copied'; }
-    catch { shown.value = text; shown.hidden = false; shown.style.height = `${shown.scrollHeight + 4}px`; shown.select(); }
-  };
-  row.append(share); root.append(row, shown);
+  const share = shareButton(() => recap(f.card, f.course, f.scores, f.pars, pickedIn(f)), 'Round recap');
+  row.append(share.button); root.append(row, share.shown);
   return root;
 }
