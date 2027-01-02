@@ -16,6 +16,7 @@ Build: `python3 tools/fetch_course.py wynn`, then `python3 tools/roads.py wynn`.
 - The order of the holes. No map numbers them and no official plan was found.
 - Tees the map lacks (`PADS` in `wynn.py`). Chipping shares the practice green. The club has no driving range, only putting, chipping and a net.
 - Stroke indexes differ between GolfPass (used) and 18Birdies.
+- Six small bridges where the streams cut the cart paths (`decks` in `wynn.py`). The map has no bridges there, and a cart would sink: that they exist, and their look, is a guess.
 - The clubhouse front is a low wing against the resort's east face: no photograph of its outside was found.
 
 ## Traps
