@@ -1,4 +1,4 @@
-"""Packs the Wynn's scenery for the game: the Strip from skyline.py, the waterfall and the pavilion from course.py, and the
+"""Packs the Wynn's scenery for the game: the Strip from skyline.py, the pavilion from course.py, and the
 Sphere's pictures from sphere_art.py. Run with a Python that has bpy, pyproj, rasterio and Pillow.
 
     python3 tools/wynn/pack.py
@@ -20,9 +20,8 @@ def take(make, names):
     sk.parts.clear(); make(); return {names[k]: v for k, v in sk.parts.items()}
 
 strip = take(lambda: (sk.buildings(), sk.sphere(), sk.wheel(), sk.strat(), sk.guitar(), sk.eiffel(), sk.monorail()), dict(glass='glass', solid='solid', screen='screen'))
-fall = take(own.waterfall, dict(solid='rock', water='water'))
 tent = take(own.pavilion, dict(solid='tent', glass='tentwall'))
-sk.parts.clear(); sk.parts.update({**strip, **fall, **tent})
+sk.parts.clear(); sk.parts.update({**strip, **tent})
 blob = sk.export(Path(tempfile.gettempdir()) / 'wynn-scenery.bin')
 (ROOT / 'public/assets/wynn-scenery.b64.txt').write_text(base64.b64encode(blob).decode())
 hexed = lambda c: '#' + ''.join(f'{min(255, round(k * 255)):02x}' for k in c)

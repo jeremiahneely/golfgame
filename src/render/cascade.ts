@@ -51,7 +51,7 @@ export function boulder(detail = 2): BufferGeometry {
 }
 
 /** Thin glassy water where it runs level, breaking into white streaks where it falls. */
-function waterfall(flow: { value: number }): MeshStandardMaterial {
+export function waterfall(flow: { value: number }): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.25, transparent: true, depthWrite: false, side: DoubleSide });
   m.defines = { USE_UV: '' };
   m.onBeforeCompile = (s) => {
@@ -67,6 +67,41 @@ float white = smoothstep(0.1, 0.5, vSteep) * smoothstep(0.25, 0.7, streak + 0.12
 diffuseColor.rgb = mix(vec3(0.10, 0.17, 0.16), vec3(0.86, 0.9, 0.92), white); diffuseColor.a = mix(0.45, 0.95, white);`);
   };
   return port(m, 'waterfall', { flow });
+}
+
+/**
+ * Falling water as fine silky threads with the rock showing between them, for a sheet that carries `aFall`:
+ * (0 to 1 across the sheet, metres across, metres run down, 0 at a lip to 1 where it lands; below 0, thinner).
+ * The layers of stretched, sliding noise and the way they are mixed follow the waterfall in MistFall,
+ * https://github.com/uzairdeveloper223/MistFall, MIT License, Copyright (c) 2026 Uzair Mughal (see public/third-party.txt).
+ */
+export function silk(flow: { value: number }): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.55, transparent: true, depthWrite: false, side: DoubleSide });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uFlow = flow;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aFall; varying vec4 vFall;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvFall = aFall;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
+uniform float uFlow; varying vec4 vFall;
+float sHash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+float sNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(sHash(i), sHash(i + vec2(1, 0)), f.x), mix(sHash(i + vec2(0, 1)), sHash(i + vec2(1, 1)), f.x), f.y) * 2.0 - 1.0; }`)
+      .replace('#include <color_fragment>', /* glsl */`#include <color_fragment>
+float down = vFall.z * 1.25 - uFlow * 3.6, x = vFall.y, foam = max(vFall.w, 0.0);
+float nA = sNoise(vec2(x * 2.2, down * 0.2 + uFlow * 0.11)), nB = sNoise(vec2(x * 5.3, down * 0.5 + 4.7));
+float nC = sNoise(vec2(x * 1.1 + 17.0, down * 0.9)) * 0.37 + sNoise(vec2(x * 2.3, down * 1.9)) * 0.18, nD = sNoise(vec2(x * 11.4, down * 1.35 + 8.3));
+float streak = smoothstep(0.22, 0.66, (nA * 0.44 + nB * 0.3 + nC * 0.26 + nD * 0.2) * 0.75 + 0.5);
+float clump = smoothstep(0.22, 0.8, (sNoise(vec2(x * 1.25 + 0.37, down * 0.22 + 1.7)) * 0.6 + sNoise(vec2(x * 0.45 + 5.0, vFall.z * 0.5)) * 0.4) * 0.9 + 0.5);
+float thick = clamp(streak * (clump * 0.6 + 0.52) * 1.12, 0.0, 1.0);
+float churn = smoothstep(0.5, 1.0, foam) * smoothstep(0.0, 0.55, sNoise(vec2(x * 4.0, down * 2.2 + uFlow * 1.3))) * clump;
+float pale = clamp(thick * 1.15 + foam * 0.18 + churn, 0.0, 1.0);
+vec3 gap = mix(vec3(0.52, 0.63, 0.72), vec3(0.74, 0.83, 0.9), foam * 0.6);
+diffuseColor.rgb = mix(gap, mix(vec3(0.76, 0.84, 0.9), vec3(1.0, 0.99, 0.96), pale), pale);
+float across = vFall.x + nA * 0.06;
+float edge = smoothstep(0.0, 0.16, across) * (1.0 - smoothstep(0.84, 1.0, across));
+float threads = mix(mix(0.14, 0.3, foam), mix(0.8, 0.97, foam), thick * 0.9 + clump * 0.1);
+diffuseColor.a = clamp(threads * (0.55 + 0.6 * clump) + churn * 0.45, 0.0, 0.96) * edge * clamp(1.0 + vFall.w, 0.0, 1.0);`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.6;');
+  };
+  return port(m, 'silk', { flow });
 }
 
 /** A little square for each drop, for WebGPU, which draws a point as one pixel. */
