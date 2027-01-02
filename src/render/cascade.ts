@@ -6,14 +6,14 @@ import { engine, port } from './port';
 
 /** Water spilling from `from` down to `to`, both out over the water, `width` metres across. */
 export interface Fall { from: [number, number]; to: [number, number]; top: number; foot: number; width: number;
-  /** True for water over broken rock, whose edges wander and fray. */
-  ragged?: boolean }
+  /** Fine threads over broken rock, with wandering edges and white water at the foot, drawn by `silk`. */
+  silky?: boolean }
 export interface Fountain { x: number; z: number; level: number; tall: number; wide: number }
 
 /** Rock-edged waterfalls between ponds, and fountains in them. Only for looks. */
 export function createCascades(course: Course, falls: readonly Fall[], fountains: readonly Fountain[]): Group {
   const group = new Group(), random = rng(4417), stones: { m: Matrix4; c: Color }[] = [];
-  const flow = { value: 0 }, sheet = waterfall(flow);
+  const flow = { value: 0 }, sheet = waterfall(flow), silks: { at: [number, number]; pos: number[]; normal: number[]; fall: number[]; index: number[] }[] = [];
   const tick = (o: Object3D) => { o.onBeforeRender = () => { flow.value = (performance.now() / 1000) % 1000; }; };
   const stone = (x: number, z: number, r: number, lift = 0) => {
     const q = new Quaternion().setFromAxisAngle(new Vector3(random() - 0.5, random() + 0.3, random() - 0.5).normalize(), random() * 6.283);
@@ -21,22 +21,43 @@ export function createCascades(course: Course, falls: readonly Fall[], fountains
   };
   for (const f of falls) {
     const [ax, az] = f.from, [bx, bz] = f.to, l = Math.hypot(bx - ax, bz - az), dx = (bx - ax) / l, dz = (bz - az) / l, long = Math.max(8, Math.round(l / 0.2)), wide = 8;
-    const pos: number[] = [], uv: number[] = [], index: number[] = [];
+    const pos: number[] = [], uv: number[] = [], index: number[] = [], edge: number[] = [];
     for (let i = 0, run = 0, last = f.top; i <= long; i++) {
       const s = (i / long) * l;
       // Level to the lip, then over it, following the rocks underneath.
       const bed = Math.max(course.height(ax + dx * s, az + dz * s) + 0.05, f.foot + 0.03), drop = s < l * 0.5 ? 0 : ((s - l * 0.5) / (l * 0.32)) ** 2 * (f.top - f.foot), y = Math.min(last, Math.max(Math.min(bed, f.top + 0.03), f.top + 0.03 - drop));
       run += Math.hypot(l / long, last - y); last = y;
       for (let j = 0; j <= wide; j++) {
-        const k = (j / wide - 0.5) * f.width * (0.85 + 0.35 * i / long) * (f.ragged ? 0.62 + 0.75 * fbm(run * 0.9 + (j > wide / 2 ? 40 : 0) + ax, az, 3) : 1);
-        pos.push(ax + dx * s - dz * k, y - (Math.abs(j / wide - 0.5) > 0.45 ? 0.08 : 0), az + dz * s + dx * k); uv.push(k, run);
+        const k = (j / wide - 0.5) * f.width * (0.85 + 0.35 * i / long) * (f.silky ? 0.62 + 0.75 * fbm(run * 0.9 + (j > wide / 2 ? 40 : 0) + ax, az, 3) : 1);
+        pos.push(ax + dx * s - dz * k, y - (Math.abs(j / wide - 0.5) > 0.45 ? 0.08 : 0), az + dz * s + dx * k); uv.push(k, run); edge.push(j / wide, f.silky && s < l * 0.5 ? -0.6 : Math.max(0, Math.min(1, (f.top - y) / Math.max(0.3, f.top - f.foot))) ** 3 * 0.8);
         if (i && j) { const o = i * (wide + 1) + j; index.push(o, o - 1, o - wide - 1, o - 1, o - wide - 2, o - wide - 1); }
       }
     }
-    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(index); g.computeVertexNormals();
-    const mesh = new Mesh(g, sheet); mesh.receiveShadow = true; mesh.renderOrder = 3; tick(mesh); group.add(mesh);
+    if (f.silky) {
+      // White water spreading over the pool from where it lands.
+      const first = pos.length / 3, seed = (ax * 7.3 + az * 3.1) % 50, drop = f.top - f.foot, far = 0.35 + Math.min(1.5, drop * 0.36), land = Math.min(l, l * 0.5 + l * 0.32);
+      for (let i = 0; i <= 4; i++) for (let j = 0; j <= wide; j++) {
+        const o = i / 4, k = (j / wide - 0.5) * f.width * (1 + o * 0.3), s = land - 0.25 + o * far * (0.7 + 0.6 * fbm(k * 0.8 + ax, az, 2)), x = ax + dx * s - dz * k, z = az + dz * s + dx * k;
+        pos.push(x, Math.max(f.foot, course.height(x, z)) + 0.05 - i * 0.004, z); uv.push(k, o * 4); edge.push((0.15 + o * 0.85) * Math.min(1, Math.min(j, wide - j) / 2), 1 - o * 0.65);
+        if (i && j) { const q = first + i * (wide + 1) + j; index.push(q, q - 1, q - wide - 1, q - 1, q - wide - 2, q - wide - 1); }
+      }
+      // Strands that stand together are drawn together.
+      let all = silks.find((o) => Math.hypot(o.at[0] - ax, o.at[1] - az) < 14); if (!all) silks.push((all = { at: [ax, az], pos: [], normal: [], fall: [], index: [] }));
+      const from = all.pos.length / 3; for (const v of pos) all.pos.push(v); for (const v of index) all.index.push(from + v);
+      for (let i = 0; i < pos.length / 3; i++) { all.fall.push(edge[i * 2], uv[i * 2] * 1.8 + seed, uv[i * 2 + 1] + seed, edge[i * 2 + 1]); all.normal.push(dx * 0.7, 0.714, dz * 0.7); }
+    } else {
+      const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2)); g.setIndex(index); g.computeVertexNormals();
+      const mesh = new Mesh(g, sheet); mesh.receiveShadow = true; mesh.renderOrder = 3; tick(mesh); group.add(mesh);
+    }
     for (const side of [-1, 1]) for (let s = l * 0.2; s < l * 0.95; s += 0.45) { const k = side * (f.width * 0.55 + random() * 0.9), r = 0.35 + random() * 0.55; stone(ax + dx * s - dz * k, az + dz * s + dx * k, r, r * 0.15); }
     for (let i = 0; i < 4; i++) { const k = (random() - 0.5) * f.width, s = l * (0.8 + random() * 0.12); stone(ax + dx * s - dz * k, az + dz * s + dx * k, 0.25 + random() * 0.2, 0.05); }
+  }
+  if (silks.length) {
+    const water = silk(flow);
+    for (const o of silks) {
+      const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(o.pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(o.normal), 3)); g.setAttribute('aFall', new BufferAttribute(new Float32Array(o.fall), 4)); g.setIndex(o.index);
+      const mesh = new Mesh(g, water); mesh.renderOrder = 3; tick(mesh); group.add(mesh);
+    }
   }
   if (stones.length) {
     const mesh = new InstancedMesh(boulder(), new MeshStandardMaterial({ roughness: 0.95, flatShading: true }), stones.length);

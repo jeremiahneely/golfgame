@@ -17,9 +17,9 @@ export function build(course: Course): Object3D {
   const group = new Group(), paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), grass = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), random = rng(1989);
   const set = (name: Thing, spots: Matrix4[], material: Material = paint, tints?: Color[]) => { const g = unpack(name); instanced(group, material === grass ? upright(g) : g, material, spots, tints, material !== grass); };
 
-  const falls = PLANTING.falls.map(([x, z, dx, dz, top, drop]): Fall => { const l = 1 + drop * 0.45; return { from: [x - dx * l, z - dz * l], to: [x + dx * l, z + dz * l], top, foot: top - drop, width: drop > 1 ? 3.6 : 2.3 }; });
-  for (const [ax, az, bx, bz, top, drop, width] of PLANTING.strands) falls.push({ from: [ax, az], to: [bx, bz], top, foot: top - drop, width: width * 1.35, ragged: true });
-  group.add(createCascades(course, falls, []));
+  const falls = PLANTING.falls.map(([x, z, dx, dz, top, drop]): Fall => { const l = 1 + drop * 0.45; return { from: [x - dx * l, z - dz * l], to: [x + dx * l, z + dz * l], top, foot: top - drop, width: drop > 1 ? 3.6 : 2.3, silky: true }; });
+  for (const [ax, az, bx, bz, top, drop, width] of PLANTING.strands) falls.push({ from: [ax, az], to: [bx, bz], top, foot: top - drop, width: width * 1.35, silky: true });
+  group.add(createCascades(course, falls, [{ x: 473.4, z: 209.8, level: -11.3, tall: 0.9, wide: 2.6 }]));
   // The wall of wet, dark rock behind the 17th's falls: squarish blocks in courses, each its own shade.
   const wet = new MeshStandardMaterial({ roughness: 0.55, flatShading: true }), darks = ['#665648', '#75624f', '#56493f', '#806b57'];
   instanced(group, blocky(), wet, PLANTING.cliff.map(([x, y, z, w, h, d, turn]) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, turn), new Vector3(w, h, d))), PLANTING.cliff.map(() => new Color(darks[(random() * 4) | 0]).multiplyScalar(0.8 + random() * 0.4)));
