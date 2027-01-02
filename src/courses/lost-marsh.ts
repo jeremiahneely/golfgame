@@ -1,4 +1,4 @@
-import { BoxGeometry, type BufferGeometry, Color, CylinderGeometry, DodecahedronGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, type Mesh, Quaternion, SphereGeometry, Vector3, type Object3D } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DodecahedronGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, Mesh, Quaternion, SphereGeometry, Vector3, type Object3D } from 'three';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 import { createBulkheads } from '../render/bulkhead';
@@ -26,20 +26,31 @@ export function build(course: Course): Object3D {
   return group;
 }
 
-/** The islands' timber walls, bleached paler by the sun than the game's usual planks, as in every photograph of them. */
+/**
+ * The islands' timber walls, bleached paler by the sun than the game's usual planks, as in every photograph of them. There the grass runs up to a narrow top,
+ * so the broad capping board of the game is cut down to half a metre and the rest of it turfed over.
+ */
 function walls(course: Course): Group {
-  const group = createBulkheads(course), planks = group.children[0] as Mesh | undefined;
-  (planks?.material as MeshStandardMaterial | undefined)?.color.setRGB(1.34, 1.3, 1.2);
+  const group = createBulkheads(course), planks = group.children[0] as Mesh | undefined, turf: number[] = []; if (!planks) return group;
+  (planks.material as MeshStandardMaterial).color.setRGB(1.34, 1.3, 1.2);
   // The lake's outline runs the other way round these islands, which leaves the boards facing into the bank: turn each triangle to its own normal.
-  const a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3();
+  const p = [0, 1, 2, 3, 4, 5].map(() => new Vector3()), n = new Vector3(), back = new Vector3(), put = (a: BufferAttribute, i: number, v: Vector3) => a.setXYZ(i, v.x, v.y, v.z);
   for (const mesh of group.children as Mesh[]) {
-    const g = mesh.geometry, pos = g.getAttribute('position'), nor = g.getAttribute('normal');
-    for (let i = 0; i < pos.count; i += 3) {
-      a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
-      if (b.clone().sub(a).cross(c.clone().sub(a)).dot(n.fromBufferAttribute(nor, i)) >= 0) continue;
-      pos.setXYZ(i + 1, c.x, c.y, c.z); pos.setXYZ(i + 2, b.x, b.y, b.z);
+    const pos = mesh.geometry.getAttribute('position') as BufferAttribute, nor = mesh.geometry.getAttribute('normal');
+    for (let i = 0; i < pos.count; i += 6) {
+      p.forEach((v, k) => v.fromBufferAttribute(pos, i + k)); n.fromBufferAttribute(nor, i); const [a, b, c, , , d] = p;
+      if (n.y > 0.9) {
+        back.subVectors(d, a).normalize(); const rear = [a, b, c, d].map((v) => v.clone());
+        c.copy(b).addScaledVector(back, 0.5); d.copy(a).addScaledVector(back, 0.5);
+        const wide = b.clone().sub(a).multiplyScalar(0.15), e = d.clone().sub(wide), f = c.clone().add(wide), g = rear[2].addScaledVector(back, 0.35).add(wide), h = rear[3].addScaledVector(back, 0.35).sub(wide); e.y -= 0.03; f.y -= 0.03; g.y -= 0.12; h.y -= 0.12;
+        for (const v of f.clone().sub(e).cross(g.clone().sub(e)).y > 0 ? [e, f, g, e, g, h] : [e, g, f, e, h, g]) turf.push(v.x, v.y, v.z);
+      }
+      const turned = back.subVectors(b, a).cross(c.clone().sub(a)).dot(n) < 0;
+      (turned ? [a, c, b, a, d, c] : [a, b, c, a, c, d]).forEach((v, k) => put(pos, i + k, v));
     }
   }
+  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(turf), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(turf.map((_, i) => (i % 3 === 1 ? 1 : 0))), 3));
+  const grass = new Mesh(g, new MeshStandardMaterial({ color: 0x46602a, roughness: 1 })); grass.receiveShadow = true; group.add(grass);
   return group;
 }
 

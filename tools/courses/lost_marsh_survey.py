@@ -86,6 +86,10 @@ def islands():
 def pieces(mask, smooth=.45):
     """A raster as outlines, its stairs smoothed."""
     return [q for g, v in shapes(mask.astype(np.uint8), mask, transform=AT) for p in [shapely.geometry.shape(g).buffer(1.2).buffer(-2.4).buffer(1.2).simplify(smooth)] for q in getattr(p, 'geoms', [p]) if q.geom_type == 'Polygon' and q.area > 60]
+def flow(ring, step=1.5, size=2.2):
+    """A shore without the one metre steps of the raster it was read from: a running mean over about six metres."""
+    n = max(8, round(ring.length / step)); c = np.array([ring.interpolate(i / n, normalized=True).coords[0] for i in range(n)])
+    return shapely.LinearRing(nd.gaussian_filter1d(c, size, axis=0, mode='wrap')).simplify(.08)
 def split(p, overlap):
     """A shape with islands in it as plain pieces: cut through each island, with patches laid over the cut so that no seam shows."""
     gaps = [r for r in p.interiors if shapely.Polygon(r).area > 6]
@@ -101,7 +105,7 @@ def lakes():
     wet = nd.binary_opening(nd.binary_dilation(calm & (abs(z - LAKE) < .03), iterations=1) & (z < LAKE + .12), iterations=1) & ~isle
     # Level water stops short of a timber wall by the two metres over which the model climbs it.
     wet |= nd.binary_dilation(wet, iterations=3) & (z < LAKE + .4) & cells([walls()]) & ~isle
-    return [p for p in pieces(wet) if p.area > 900]
+    return [shapely.Polygon(flow(p.exterior), [flow(r) for r in p.interiors if shapely.Polygon(r).area > 60]).buffer(0) for p in pieces(wet) if p.area > 900]
 @cache
 def walls():
     """The water within a few metres of the lawns on the lake, whose edges are timber."""
@@ -115,7 +119,7 @@ def water():
     for p in lake:
         for part, timber in ((p.intersection(near), True), (p.difference(near.buffer(-10)), False)):
             for q in getattr(part, 'geoms', [part]):
-                if q.geom_type == 'Polygon' and q.area > 45: out += [(s.simplify(.3).segmentize(5 if timber else 15), timber) for s in split(q, 10)]  # even steps, as the game draws a smooth curve through them
+                if q.geom_type == 'Polygon' and q.area > 45: out += [(s.simplify(.12).segmentize(5 if timber else 15), timber) for s in split(q, 10)]  # even steps, as the game draws a smooth curve through them
     return out
 
 # ---------------------------------------------------------------- ground
