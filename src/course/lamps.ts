@@ -9,9 +9,10 @@ const REACH = 6;
 
 /**
  * Light on level ground, 0 in the dark to 255 full in the lamps. A lamp throws most toward the spot it is aimed at, some all round, and fades with the
- * slant of the beam as a real point of light does. Several lamps add up and level off, as eyes do.
+ * slant of the beam as a real point of light does. Several lamps add up and level off, as eyes do. `power` is their strength beside an
+ * ordinary park floodlight's, and `spill` the share of it thrown behind them.
  */
-export function lampMap(lamps: readonly Lamp[], minX: number, minZ: number, sizeX: number, sizeZ: number, cell = 4): LampMap {
+export function lampMap(lamps: readonly Lamp[], minX: number, minZ: number, sizeX: number, sizeZ: number, cell = 4, [power, spill]: readonly [number, number] = [1, 0.22]): LampMap {
   const width = Math.ceil(sizeX / cell) + 1, height = Math.ceil(sizeZ / cell) + 1, sum = new Float32Array(width * height);
   for (const [x, z, h, ax, az] of lamps) {
     const reach = h * REACH, aim = Math.hypot(ax - x, az - z) || 1, dx = (ax - x) / aim, dz = (az - z) / aim;
@@ -20,13 +21,13 @@ export function lampMap(lamps: readonly Lamp[], minX: number, minZ: number, size
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const px = minX + i * cell - x, pz = minZ + j * cell - z, d = Math.hypot(px, pz); if (d > reach) continue;
       // Aimed forward: ahead of the pole gets the beam, behind it only the spill.
-      const ahead = d > 0.01 ? (px * dx + pz * dz) / d : 1, beam = 0.22 + 0.78 * Math.max(0, (ahead + 0.25) / 1.25) ** 2;
+      const ahead = d > 0.01 ? (px * dx + pz * dz) / d : 1, beam = spill + (1 - spill) * Math.max(0, (ahead + 0.25) / 1.25) ** 2;
       const slant = 1 / (1 + (d / (h * 1.5)) ** 2) ** 1.5, edge = Math.min(1, (reach - d) / h);
       sum[j * width + i] += beam * slant * edge;
     }
   }
   const data = new Uint8Array(width * height);
-  for (let k = 0; k < sum.length; k++) data[k] = Math.round(255 * (1 - Math.exp(-1.9 * sum[k])));
+  for (let k = 0; k < sum.length; k++) data[k] = Math.round(255 * (1 - Math.exp(-1.9 * power * sum[k])));
   // Texel centres sit on the samples.
   return { data, width, height, minX: minX - cell / 2, minZ: minZ - cell / 2, cell };
 }

@@ -34,6 +34,11 @@ const LADERA: House = { currency: '$', decor: { ...DESERT, wall: '#e3b9a6', pane
   { kind: 'room', name: 'The cantina', at: [373, -204], toward: [345, -200], menu: { burger: 12, burrito: 9, fritopie: 9, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, margarita: 9, transfusion: 9 } },
 ] };
 
+/** Shadow Creek's clubhouse, by day and by night. Reviewers mention the grill and its hot dogs ordered from a telephone box; the rest, and the prices, are guesses. */
+const SHADOW: House = { currency: '$', decor: { ...PRAIRIE, wall: '#ece8dc', panel: '#5a3a24', wood: '#4a2b18', floor: '#6b4a30', seat: '#14523a', awning: '#0f6b4a' }, bars: [
+  { kind: 'room', name: 'The clubhouse grill', at: [93, 34], toward: [125, 34], menu: { burger: 24, club: 22, hotdog: 9, crisps: 4, candy: 4, water: 4, sports: 5, soda: 4, coffee: 5, beer: 9, wine: 16, margarita: 17, transfusion: 17 } },
+] };
+
 /** The LaFortune Grill, shared by the main 18 and the par 3 course; what it serves here, and for how much, is a guess. */
 const LAFORTUNE: House = { currency: '$', decor: { ...PRAIRIE, wall: '#d9cdb8', seat: '#2f4a36', awning: '#2f5a3c' }, bars: [
   { kind: 'room', name: 'LaFortune Grill', at: [-193, 19], toward: [-180, 27], menu: { burger: 11, club: 10, barbecue: 10, hotdog: 5, crisps: 2, candy: 2, water: 2, sports: 3, soda: 2, coffee: 2, beer: 5, seltzer: 6, transfusion: 8 } },
@@ -88,6 +93,7 @@ const HOUSES: Record<string, House> = {
   'tapatio-springs': { currency: '$', decor: { wall: '#e3d6bf', panel: '#8a684c', wood: '#6d4d32', floor: '#a6805d', seat: '#31596a', awning: '#31596a', beams: true }, bars: [
     { kind: 'room', name: 'La Cascada Table & Bar', at: [1535, 1533], toward: [1528, 1491], menu: { ...TURN, burger: 17, club: 16, barbecue: 15, margarita: 12, wine: 10, transfusion: 10 } },
   ] },
+  'shadow-creek': SHADOW, 'shadow-creek-night': SHADOW,
   lafortune: LAFORTUNE, 'lafortune-par3': LAFORTUNE,
   ladera: LADERA, 'ladera-executive': LADERA,
   'unm-north': { currency: '$', decor: DESERT, apron: [[-12, 484], [42, 476], [26, 496], [1, 502], [-13, 505]], bars: [

@@ -41,7 +41,7 @@ export function municipalWins(c: Career): number {
 }
 const muniLadder = (c: Career) => c.mode === 'full' && c.level === 'amateur' && c.region !== 'international';
 const developmental = ['unm-championship', 'paako-ridge', 'canyon-springs', 'tapatio-springs', 'carroll-national', 'prairie-dunes', 'st-andrews-jubilee', 'st-andrews-craigtoun', 'bandon-trails', 'old-macdonald', 'royal-portrush-valley', 'westman-islands', 'cochiti', 'sandia'];
-const professional = ['tpc-scottsdale', 'tpc-sawgrass', 'prairie-dunes', 'bandon-dunes', 'pacific-dunes', 'sheep-ranch', 'bandon-trails', 'old-macdonald', 'cape-kidnappers', 'kawana-fuji', 'crans-sur-sierre', 'sunningdale-old', 'lofoten-links', 'royal-county-down', 'st-andrews-castle', 'st-andrews-new', 'st-andrews-jubilee', 'fantasy-links', 'fantasy-parkland', 'st-andrews-craigtoun', 'paako-ridge', 'tapatio-springs', 'unm-championship', 'royal-portrush-valley'];
+const professional = ['tpc-scottsdale', 'shadow-creek', 'tpc-sawgrass', 'prairie-dunes', 'bandon-dunes', 'pacific-dunes', 'sheep-ranch', 'bandon-trails', 'old-macdonald', 'cape-kidnappers', 'kawana-fuji', 'crans-sur-sierre', 'sunningdale-old', 'lofoten-links', 'royal-county-down', 'st-andrews-castle', 'st-andrews-new', 'st-andrews-jubilee', 'fantasy-links', 'fantasy-parkland', 'st-andrews-craigtoun', 'paako-ridge', 'tapatio-springs', 'unm-championship', 'royal-portrush-valley'];
 const seasonWeeks = [2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 16, 17, 18, 19, 20, 22, 23, 24, 25, 26, 29, 32];
 const tourWeeks = [3, 6, 8, 11, 14, 17, 20, 22, 24, 26, 29, 32];
 const majorWeeks = [8, 14, 20, 26];

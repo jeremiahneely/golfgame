@@ -63,6 +63,8 @@ export const EVENTS: Record<string, TourEvent> = {
   'bandon-preserve': { name: 'The Preserve Par 3 Challenge', tier: 'local', channel: 'Realm Sports', main: '#1f3d3a', ink: '#f6f2e6', mark: '#ffc94a', rounds: 1, field: 11, hard: 0.15, from: STATES },
   'shortys': { name: 'Shorty’s Dunes Challenge', tier: 'local', channel: 'Realm Sports', main: '#1f3d3a', ink: '#f6f2e6', mark: '#ffc94a', rounds: 1, field: 11, hard: 0.15, from: STATES },
   'prairie-dunes': { name: 'The Prairie Wind Classic', tier: 'tour', channel: 'Realm Sports', main: '#5a2f16', ink: '#fbf3e2', mark: '#ffb84d', rounds: 4, field: 35, hard: 0.2, from: STATES },
+  'shadow-creek': { name: 'The Desert Pines Invitational', tier: 'tour', channel: 'Realm Sports', main: '#0f3d2c', ink: '#f7f4e8', mark: '#f2d22e', rounds: 4, field: 35, hard: 0, from: STATES },
+  'shadow-creek-night': { name: 'The After Dark Showdown', tier: 'tour', channel: 'Realm Sports', main: '#10162b', ink: '#f6f7ff', mark: '#ff8ac2', rounds: 1, field: 11, hard: 0, from: STATES },
   'wynn': { name: 'The Neon Desert Classic', tier: 'tour', channel: 'Realm Sports', main: '#2a0f38', ink: '#fdf4e3', mark: '#f2c14e', rounds: 4, field: 35, hard: 0.1, from: STATES },
   'tpc-scottsdale': { name: 'The Saguaro Open', tier: 'tour', channel: 'Realm Sports', main: '#3b1f4d', ink: '#fbf5ff', mark: '#ffb03a', rounds: 4, field: 35, hard: -0.1, from: STATES },
   sandia: { name: 'The Watermelon Mountain Open', tier: 'regional', channel: 'Mesa Sports Net', main: '#7a2036', ink: '#fff4ee', mark: '#8fe0a8', rounds: 2, field: 27, hard: -0.12, from: ['Albuquerque', 'Santa Fe', 'El Paso', 'Phoenix', 'Tucson', 'Denver', 'Amarillo', 'Lubbock', 'Durango', 'Las Cruces', 'Flagstaff', 'Scottsdale'] },
