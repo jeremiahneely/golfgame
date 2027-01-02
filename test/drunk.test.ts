@@ -5,6 +5,7 @@ import { Golfer } from '../src/actors/golfer';
 import { CameraRig } from '../src/game/camera';
 import { Explorer, type Crash } from '../src/game/explore';
 import { golferAssets } from './golferFixture';
+import { Stagger } from '../src/game/stagger';
 import { impaired } from '../src/physics/refreshment';
 import { loadCourse } from './helpers';
 
@@ -18,10 +19,18 @@ function along(sway: number, throttle: number, seconds = 7): { off: number; cras
   for (let t = 0; t < seconds; t += DT) { const side = (car.x - OPEN.x) * sz - (car.z - OPEN.z) * sx, turn = Math.sin(car.yaw - OPEN.yaw); off = Math.max(off, Math.abs(side)); e.update(DT, { ahead: throttle, right: Math.max(-1, Math.min(1, side * 0.12 + turn * 2.2)), sprint: false, lookX: 0, lookY: 0 }); if (e.crashing) return { off, crashed: true }; }
   return { off, crashed: false };
 }
-it('hardly touches a driver after one beer, and wanders more with every drink', () => {
-  expect(along(0, 1).off).toBeLessThan(0.6); expect(along(impaired(0.025), 1).off).toBeLessThan(0.9);
-  const mean = (sway: number) => { const runs = Array.from({ length: 6 }, () => along(sway, 0.7)); return { off: runs.reduce((n, r) => n + r.off, 0) / 6, crashes: runs.filter((r) => r.crashed).length }; }, tipsy = mean(0.3), gone = mean(1);
-  expect(tipsy.off).toBeGreaterThan(0.5); expect(tipsy.crashes).toBe(0); expect(gone.off).toBeGreaterThan(tipsy.off * 1.8);
+it('hardly touches a driver after one beer, and never turns the wheel by itself', () => {
+  expect(along(0, 1).off).toBeLessThan(0.6); expect(along(impaired(0.025), 1).off).toBeLessThan(0.9); expect(along(1, 1).off).toBeLessThan(0.6);
+});
+it('steers and brakes later, and by a less certain amount, with more to drink', () => {
+  /** When the wheel gets half of a full turn, and how different ten turns alike come out. */
+  const turn = (wheel: number): { late: number; spread: number } => {
+    const s = new Stagger(); s.wheel = wheel; for (let t = 0; t < 5; t += DT) s.update(DT); const got: number[] = []; let late = 0;
+    for (let n = 0; n < 10; n++) { for (let t = 0; t < 1.5; t += DT) { s.update(DT); expect(Math.abs(s.drive(DT, 1, 0, 20).right)).toBeLessThan(t < 1 ? 2 : 0.05); } let w = 0, half = -1; for (let t = 0; t < 1.5; t += DT) { s.update(DT); w = s.drive(DT, 1, 0.5, 20).right; if (half < 0 && w > 0.2) half = t; } late += half / 10; got.push(w); }
+    return { late, spread: Math.max(...got) - Math.min(...got) };
+  }, sober = turn(0), over = turn(impaired(0.08)), gone = turn(1);
+  expect(sober).toEqual({ late: 0, spread: 0 }); expect(over.late).toBeGreaterThan(0.1); expect(gone.late).toBeGreaterThan(over.late + 0.15); expect(gone.late).toBeLessThan(0.9); expect(over.spread).toBeGreaterThan(0.03); expect(gone.spread).toBeGreaterThan(over.spread);
+  const s = new Stagger(); s.wheel = 1; for (let t = 0; t < 5; t += DT) { s.update(DT); s.drive(DT, 1, 0, 20); } expect(s.drive(DT, 1, 0, 20).ahead).toBeGreaterThan(0.95); expect(s.drive(DT, -1, 0, 20).ahead).toBeGreaterThan(0.9);
 });
 it('puts a plastered golfer on the ground now and then, unhurt, and back up again', () => {
   const go = { ahead: 1, right: 0, sprint: false, lookX: 0, lookY: 0 }; e.reset(); e.stagger.sway = 1; e.start(OPEN.x, course.height(OPEN.x, OPEN.z), OPEN.z, OPEN.yaw, Math.PI - OPEN.yaw); golfer.cut(); let falls = 0, down = false; downs.length = 0;

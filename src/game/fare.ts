@@ -98,7 +98,7 @@ function effect(was: Condition, now: Condition, i: Item): { title: string; body:
     if (felt(was) > felt(now)) return { title: i.name, body: 'You feel sharper. You are not, much.' };
   }
   if (i.alcohol) {
-    if (b > a) return [{ title: '', body: '' }, { title: 'Birdie juice', body: 'You feel lucky, and a touch weaker.' }, { title: 'Tipsy', body: 'Still lucky. The cart wanders more with every one.' }, { title: 'Drunk', body: 'The luck is running out. So is your balance.' }, { title: 'Plastered', body: 'You are no use to anybody now.' }][b];
+    if (b > a) return [{ title: '', body: '' }, { title: 'Birdie juice', body: 'You feel lucky, and a touch weaker.' }, { title: 'Tipsy', body: 'Still lucky. The cart does as it is told a little late.' }, { title: 'Drunk', body: 'The luck is running out. So is your balance.' }, { title: 'Plastered', body: 'You are no use to anybody now.' }][b];
     return { title: i.name, body: b === 1 ? 'More luck, a little less strength.' : pick(b === 4 ? ['Nobody is impressed.', 'The ground is getting closer.', 'You told the bin your life story.'] : ['That one was not needed.', 'It tasted like a good idea.', 'Your swing just got longer. And looser.']) };
   }
   if (brimming(now) && !brimming(was)) return { title: i.name, body: 'That is all you can hold for now.' };
