@@ -4,6 +4,7 @@ import {
 } from 'three';
 import type { Course } from '../course/course';
 import { closedCurve } from '../course/shapes';
+import { MIRROR } from './scatter';
 import type { GroundUniforms } from './ground';
 import { SUN_INTENSITY, airOf } from './sun';
 
@@ -26,6 +27,7 @@ export class Water {
   private readonly material: ShaderMaterial;
 
   constructor(course: Course, ground: GroundUniforms, normals: Texture, sun: Vector3, size: number) {
+    this.mirror.layers.enable(MIRROR);
     this.plain = ground.uPlain;
     this.target = new WebGLRenderTarget(size, size, { type: HalfFloatType, samples: 0 });
     const material = this.material = new ShaderMaterial({

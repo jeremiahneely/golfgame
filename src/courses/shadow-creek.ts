@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Course } from '../course/course';
 import { boulder, createCascades, type Fall } from '../render/cascade';
 import { rng } from '../physics/types';
+import { Scatter } from '../render/scatter';
 import { Kit } from './kit';
 import { along, oblong, prism, ring, table, windows, type Spot } from './plan';
 import THINGS from './planting/shadow-creek-things.json';
@@ -15,7 +16,7 @@ import PLANTING from './planting/shadow-creek.json';
  */
 export function build(course: Course): Object3D {
   const group = new Group(), paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), grass = new MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), random = rng(1989);
-  const set = (name: Thing, spots: Matrix4[], material: Material = paint, tints?: Color[]) => { const g = unpack(name); instanced(group, material === grass ? upright(g) : g, material, spots, tints, material !== grass); };
+  const set = (name: Thing, spots: Matrix4[], material: Material = paint, tints?: Color[]) => instanced(group, unpack(name), material, spots, tints);
 
   const falls = PLANTING.falls.map(([x, z, dx, dz, top, drop]): Fall => { const l = 1 + drop * 0.45; return { from: [x - dx * l, z - dz * l], to: [x + dx * l, z + dz * l], top, foot: top - drop, width: drop > 1 ? 3.6 : 2.3, silky: true }; });
   for (const [ax, az, bx, bz, top, drop, width] of PLANTING.strands) falls.push({ from: [ax, az], to: [bx, bz], top, foot: top - drop, width: width * 1.35, silky: true });
@@ -24,12 +25,12 @@ export function build(course: Course): Object3D {
   const wet = new MeshStandardMaterial({ roughness: 0.55, flatShading: true }), darks = ['#665648', '#75624f', '#56493f', '#806b57'];
   instanced(group, blocky(), wet, PLANTING.cliff.map(([x, y, z, w, h, d, turn]) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(UP, turn), new Vector3(w, h, d))), PLANTING.cliff.map(() => new Color(darks[(random() * 4) | 0]).multiplyScalar(0.8 + random() * 0.4)));
   // Desert stone, tan to rose, half sunk in the banks and the beds of the creeks.
-  const stone = new MeshStandardMaterial({ roughness: 0.95, flatShading: true }), rock = boulder(1), hues = ['#b9a08c', '#b08d7a', '#a8917f', '#9c8375', '#c0ab98', '#a67f6c'];
-  instanced(group, rock, stone, PLANTING.stones.map(([x, z, y, size, turn]) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0.25, 1, 0.1).normalize(), turn), new Vector3(size * 0.72, size * 0.5, size * 0.6))), PLANTING.stones.map(() => new Color(hues[(random() * 6) | 0]).multiplyScalar(0.7 + random() * 0.4)), false);
+  const stone = new MeshStandardMaterial({ roughness: 0.95, flatShading: true }), hues = ['#b9a08c', '#b08d7a', '#a8917f', '#9c8375', '#c0ab98', '#a67f6c'];
+  group.add(new Scatter([[boulder(1), 45], [boulder(0), 0]], stone, PLANTING.stones.map(([x, z, y, size, turn]) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromAxisAngle(new Vector3(0.25, 1, 0.1).normalize(), turn), new Vector3(size * 0.72, size * 0.5, size * 0.6))), PLANTING.stones.map(() => new Color(hues[(random() * 6) | 0]).multiplyScalar(0.7 + random() * 0.4)), false));
   set('ledge', PLANTING.ledges.map(([x, z, y, turn, tall]) => place(x, y - 0.1, z, turn, 1, Math.min(1.5, (tall + 0.25) / 1.1))));
   for (const plumes of [0, 1]) {
-    const own = PLANTING.clumps.filter((c) => c[4] === plumes);
-    set(plumes ? 'pampas' : 'tuft', own.map(([x, z, , size]) => place(x, course.height(x, z) - 0.05, z, random() * 6.28, size)), grass, own.map(() => new Color().setScalar(0.6 + random() * 0.28)));
+    const own = PLANTING.clumps.filter((c) => c[4] === plumes), full = unpack(plumes ? 'pampas' : 'tuft');
+    group.add(new Scatter([[upright(full), 40], [upright(thinned(full, 3)), 140], [upright(thinned(full, 8)), 0]], grass, own.map(([x, z, , size]) => place(x, course.height(x, z) - 0.05, z, random() * 6.28, size)), own.map(() => new Color().setScalar(0.6 + random() * 0.28)), false));
   }
   set('telephone', PLANTING.telephones.map(([x, z, turn]) => place(x, course.height(x, z), z, turn, 1)));
   if (course.data.look?.night) set('light_tower', course.data.lights!.map(([x, z, h, ax_, az_]) => place(x, course.height(x, z) - 0.1, z, Math.atan2(ax_ - x, az_ - z), 1, h / 13)));
@@ -60,6 +61,18 @@ function unpack(name: Thing): BufferGeometry {
 function upright(g: BufferGeometry): BufferGeometry {
   const back = g.clone(), p = back.getAttribute('position'); for (let i = 0; i < p.count; i += 3) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, x, y, z); }
   const both = mergeGeometries([g, back]), n = both.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 1, 0); return both;
+}
+
+/** A clump of grass with one blade in `every`, each wider by as much, for further off. Its corners come blade by blade, from the foot up, and then plume by plume, of which more are kept, because they are what shows from afar. */
+export function thinned(g: BufferGeometry, every: number): BufferGeometry {
+  const p = g.getAttribute('position'), c = g.getAttribute('color'), n = p.count, low = (i: number) => Math.min(p.getY(i), p.getY(i + 1), p.getY(i + 2)) < 0.02, starts: number[] = []; for (let i = 0; i < n; i += 3) if (low(i) && (!i || !low(i - 3))) starts.push(i);
+  const pos: number[] = [], rgb: number[] = []; let blades = 0, plumes = 0;
+  starts.forEach((from, k) => {
+    const to = starts[k + 1] ?? n; let top = 0; for (let i = from; i < to; i++) top = Math.max(top, p.getY(i)); const plume = top > 1.45; if (plume ? plumes++ % (every > 4 ? 2 : 1) : blades++ % every) return;
+    const ax = p.getX(from), az = p.getZ(from), dx = p.getX(from + 1) - ax, dz = p.getZ(from + 1) - az, l = Math.hypot(dx, dz) || 1, mx = ax + dx / 2, mz = az + dz / 2, wider = plume ? 0 : Math.min(every, 6) - 1;
+    for (let i = from; i < to; i++) { const x = p.getX(i), z = p.getZ(i), off = (((x - mx) * dx + (z - mz) * dz) / l / l) * wider; pos.push(x + dx * off, p.getY(i), z + dz * off); rgb.push(c.getX(i), c.getY(i), c.getZ(i)); }
+  });
+  const out = new BufferGeometry(); out.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); out.setAttribute('color', new BufferAttribute(new Float32Array(rgb), 3)); out.computeVertexNormals(); return out;
 }
 
 /** Copies of a model in squares of land, so that those out of sight cost nothing. */
