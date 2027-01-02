@@ -1,3 +1,5 @@
+import { sideways } from './hud';
+
 export type SwingStyle = 'drag' | 'tap';
 
 /** How the player's motion compared with the plan, before it becomes golf. */
@@ -47,7 +49,8 @@ export class SwingPad {
   start(target: number, limit?: number): void { this.target = target; this.limit = limit; this.active = true; this.drawn = ''; this.reset(); this.cooldown = performance.now() + 250; }
   stop(): void { this.active = false; this.reset(); }
   private reset(): void { this.pointer = null; this.tap = null; this.position = 0; this.side = 0; }
-  private get track(): number { return Math.max(110, this.element.clientHeight - 84); }
+  /** Room is left at the foot for the buttons, which stand elsewhere on a sideways phone. */
+  private get track(): number { return Math.max(110, this.element.clientHeight - (sideways() ? 62 : 84)); }
 
   private down(e: PointerEvent): void {
     if (!this.active || performance.now() < this.cooldown) return;

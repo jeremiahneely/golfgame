@@ -27,10 +27,10 @@ export class YardageMap {
     });
   }
 
-  /** Turns the hole so play runs up the page, then fits everything that matters into it. */
-  private frame(w: number, h: number, marks: MapMarks, close: boolean): View {
+  /** Turns the hole so play runs up the page, or across it from left to right on a screen that is wide and low, then fits everything that matters into it. */
+  private frame(w: number, h: number, marks: MapMarks, close: boolean, across: boolean): View {
     const c = this.course, g = c.greenCentre, from = marks.ball, d = Math.hypot(g.x - from.x, g.z - from.z) || 1;
-    const sin = close ? 0 : (g.x - from.x) / d, cos = close ? 1 : -(g.z - from.z) / d;
+    const ux = (g.x - from.x) / d, uz = (g.z - from.z) / d, [sin, cos] = close ? [0, 1] : across ? [uz, ux] : [ux, -uz];
     const points = close ? [g, from] : [g, from, ...Array.from({ length: 12 }, (_, i) => c.hole.toward(from, (d * i) / 6)), ...(marks.me ? [marks.me] : [])];
     const right = points.map((p) => p.x * cos + p.z * sin), down = points.map((p) => -p.x * sin + p.z * cos), pad = close ? 4 : 24;
     const span = (v: number[], least: number): [number, number] => { const lo = Math.min(...v) - pad, hi = Math.max(...v) + pad; return [(lo + hi) / 2, Math.max(least, hi - lo)]; };
@@ -38,16 +38,16 @@ export class YardageMap {
     return { x: u * cos - v * sin, z: u * sin + v * cos, k: Math.min(w / width, h / height), sin, cos, w, h };
   }
 
-  draw(width: number, height: number, marks: MapMarks): void {
+  draw(width: number, height: number, marks: MapMarks, across = false): void {
     const { ball, target } = marks, c = this.course, pin = c.pin, close = !marks.me && Math.hypot(ball.x - pin.x, ball.z - pin.z) < 32;
-    const v = this.view = this.frame(width, height, marks, close), at = (p: Spot) => screen(v, p);
+    const v = this.view = this.frame(width, height, marks, close, across), at = (p: Spot) => screen(v, p);
     const dpr = Math.min(2, devicePixelRatio);
     this.canvas.width = Math.round(width * dpr); this.canvas.height = Math.round(height * dpr); this.canvas.style.width = `${width}px`; this.canvas.style.height = `${height}px`;
     const key = [width, height, v.x.toFixed(1), v.z.toFixed(1), v.k.toFixed(3), v.sin.toFixed(3)].join();
     if (key !== this.baseKey) { paintGround(this.course, this.base, v, close, close ? dpr : 1); this.baseKey = key; }
     const g = this.canvas.getContext('2d')!; g.scale(dpr, dpr);
     g.drawImage(this.base, 0, 0, width, height);
-    g.font = '600 11px "Archivo Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = across ? '700 14px "Archivo Variable", sans-serif' : '600 11px "Archivo Variable", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     const b = at(ball), t = at(target), p = at(pin);
     if (!close) {
       // Distance arcs from the ball, up the line of the shot.
