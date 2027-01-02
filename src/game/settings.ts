@@ -1,5 +1,6 @@
 import { box, el, segment } from '../menu/parts';
 import { graphicsMenu, type Display } from './graphicsMenu';
+import { STANCES } from './cameras';
 import { saveOptions, type Options } from './options';
 
 type Page = 'game' | 'graphics' | 'credits';
@@ -14,7 +15,7 @@ let last: Page = 'game';
 /** Settings, the same from the menus and during play. `changed` hears which option was set. */
 export function settingsPages(shell: { options: Options; display: Display }, courseCredits: string, changed: (k: keyof Options) => void, locked = false): HTMLElement {
   const o = shell.options, page = box('page'), root = box('settings');
-  const pick = <K extends 'help' | 'swing' | 'between' | 'sound' | 'others' | 'stockUp' | 'tv'>(k: K, label: string, choices: [Options[K], string][], hints?: Record<Options[K], string>) => {
+  const pick = <K extends 'help' | 'swing' | 'between' | 'sound' | 'others' | 'stockUp' | 'tv' | 'cameras' | 'stance'>(k: K, label: string, choices: [Options[K], string][], hints?: Record<Options[K], string>) => {
     const hint = el('p', hints?.[o[k]] ?? '');
     return [segment<Options[K]>(label, choices, o[k], (v) => { o[k] = v; if (hints) hint.textContent = hints[v]; saveOptions(o); changed(k); }), ...(hints ? [hint] : [])];
   };
@@ -23,6 +24,8 @@ export function settingsPages(shell: { options: Options; display: Display }, cou
     page.replaceChildren(...(p === 'game' ? [
       ...(locked ? [el('p', 'Help from the caddie is locked until this round ends.')] : pick('help', 'Help from the caddie', [['full', 'Full'], ['numbers', 'Numbers'], ['off', 'None']], HELP)),
       ...pick('swing', 'Swing by', [['drag', 'Dragging'], ['tap', 'Tapping']], SWING),
+      ...pick('cameras', 'Cameras on your shots', [['tv', 'Broadcast'], ['own', 'Follow the ball']], { tv: 'Cut like golf on television, with cameras by the green and the fairway.', own: 'One view behind the shot, then one past where it lands.' }),
+      ...pick('stance', 'Camera when you step up', STANCES.map(([k, name]) => [k, name]), { tv: 'The director picks a fixed broadcast camera for each shot.', line: 'Low behind the golfer, looking down the line.', face: 'Level with the golfer, from across the ball.', high: 'Up a tower behind the golfer.', own: 'Stays where it was while you planned the shot.' }),
       ...pick('between', 'Between shots', [['walk', 'Walk or drive'], ['skip', 'Skip to the ball']]),
       ...pick('others', 'Other golfers', [['on', 'On'], ['off', 'Off']], { on: 'Groups play ahead of you and behind you. Ask to play through, or hit into them.', off: 'You have the course to yourself.' }),
       ...pick('stockUp', 'Reminder to pack food and drink', [['on', 'On'], ['off', 'Off']], { on: 'On courses without carts, says before you tee off how far the next food and drink is.', off: 'No reminder.' }),
