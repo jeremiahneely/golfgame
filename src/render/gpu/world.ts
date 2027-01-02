@@ -98,7 +98,7 @@ export class GpuWorldView implements View {
     this.health = health; health.broke = (why) => { if (this.crew?.working) crewFailed(); this.lost(why); };
     r.outputColorSpace = LinearSRGBColorSpace; r.toneMapping = NoToneMapping; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; r.info.autoReset = false;
     this.restore = keepNumbers(r); sendWhole(r); tellApart(r); keepShare(r); r.setClearColor(0x000000, 1); r.setPixelRatio(Math.min(devicePixelRatio, q.canvas)); dress(r, this.time_);
-    this.post = new Film(r, 4, q.occlusion, airOf(course.data)); this.post.blend = true;
+    this.post = new Film(r, 4, q.occlusion, airOf(course.data)); this.post.blend = true; this.post.crisp = q.crisp;
     this.sun = sunDirection(course.data);
     const sky = createSky(assets.tex.sky, course.data, this.sun); outdoors(airOf(course.data)); this.skylight = new Skylight(r, sky); this.scene.environment = this.skylight.texture; const day = lightOf(course.data); this.scene.environmentIntensity = SKY * day.ambient; this.scene.add(sky.mesh);
     // The sky that lights the shaded sides is taken by day; the one on show turns to dusk after.
@@ -258,7 +258,7 @@ export class GpuWorldView implements View {
   }
 
   apply(next: Settings): void {
-    const was = this.settings; this.settings = next; this.renderer.setPixelRatio(Math.min(devicePixelRatio, next.canvas));
+    const was = this.settings; this.settings = next; this.post.crisp = next.crisp; this.renderer.setPixelRatio(Math.min(devicePixelRatio, next.canvas));
     if (next.occlusion !== was.occlusion) this.post.occlusion = next.occlusion;
     if (next.shadow !== was.shadow || next.actor !== was.actor) { this.sunlight.resize(next.shadow / 2, next.actor); this.sunlight.soften(taps(next)); }
     if (next.terrain !== was.terrain) this.terrain.detail(next.terrain);

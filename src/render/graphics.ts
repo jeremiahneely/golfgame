@@ -25,6 +25,8 @@ export interface Settings {
   canvas: number; pixelRatio: number;
   /** With WebGPU on a phone: screen pixels per point of the picture, and the share of its width and height that the scene is drawn at. Frame blending makes up the rest. */
   picture: number; share: number;
+  /** How much such a picture is sharpened. */
+  crisp: number;
   /** The most pixels the scene is drawn with, however large the window. See `drawRatio`. */
   pixels: number;
   shadow: number; actor: number;
@@ -92,12 +94,14 @@ export function levels(g: Graphics, auto: Quality): Record<Part, Quality> { retu
 export function resolve(g: Graphics, auto: Quality): Settings {
   const p = levels(g, auto), phone = touch(), low = g.preset === 'low' || (g.preset === 'auto' && auto === 'low');
   // Phones have three or more pixels to a point. Filling them all costs a lot and shows little.
-  const ratio = { auto: low ? 1.35 : phone && p.effects === 'medium' ? 1.7 : 2, soft: 1.25, normal: low ? 1.5 : 2, sharp: phone ? 3 : 2 }[g.sharp];
+  // At Sharpest a screen of three pixels to a point gets two and a half, sharpened a little more: a third fewer to work out, and hard to tell apart at reading distance.
+  const dense = (globalThis.devicePixelRatio ?? 3) >= 2.5;
+  const ratio = { auto: low ? 1.35 : phone && p.effects === 'medium' ? 1.7 : 2, soft: 1.25, normal: low ? 1.5 : 2, sharp: phone ? 2.5 : 2 }[g.sharp];
   const laptop = !phone && !STRONG.test(chipName());
   // Asking for the sharpest picture lifts the limit.
   const pixels = laptop && g.sharp !== 'sharp' ? LAPTOP[p.effects] : Infinity;
-  const canvas = Math.max(phone && low ? 1.5 : 2, ratio), share = phone ? { auto: low ? 0.8 : 0.7, soft: 0.6, normal: 0.8, sharp: 0.51 }[g.sharp] : 1;
-  const s: Settings = { canvas, pixelRatio: ratio, picture: phone ? canvas : ratio, share, pixels, ...SHADOWS[p.shadows], ...GRASS[p.grass], ...TREES[p.trees], ...WATER[p.water], ...EFFECTS[p.effects], compact: phone };
+  const canvas = Math.max(phone && low ? 1.5 : 2, ratio), share = phone ? { auto: low ? 0.8 : 0.7, soft: 0.6, normal: 0.8, sharp: dense ? 0.61 : 0.51 }[g.sharp] : 1;
+  const s: Settings = { canvas, pixelRatio: ratio, picture: phone ? canvas : ratio, share, crisp: phone && dense && g.sharp === 'sharp' ? 2.05 : 1.9, pixels, ...SHADOWS[p.shadows], ...GRASS[p.grass], ...TREES[p.trees], ...WATER[p.water], ...EFFECTS[p.effects], compact: phone };
   // A phone browser closes a page that holds about a gigabyte, so the biggest pictures are smaller there, and its small screen hides it.
   if (phone) return { ...s, ...PHONE[p.shadows], card: Math.min(s.card, p.trees === 'low' ? 256 : 352), mirror: s.mirror * 0.66 | 0, grass: s.grass * 0.75 };
   // A laptop draws the same grass and reflections as a phone at its level. Its shadows are drawn once and kept, so they stay.
