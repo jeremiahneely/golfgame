@@ -76,3 +76,15 @@ COURSE['drop'] = dict(
     # Every mapped tee: those off their pads, and the practice green that is tagged as one.
     tee=[(-168, -492), (-266, -189), (-158, -115), (229, -72), (63, -50), (-143, -37), (-48, 10), (148, 246), (137, 229), (6, 413), (24, 462)],
 )
+
+# Trees the March 2018 survey has that are not there: checked against USDA's aerial photograph (NAIP).
+# The first two, on the left of the 7th, are one big crown that the survey search counted as three, reaching into the fairway.
+COURSE['felled'] = [(142.5, 35.5), (133.5, 32.5),
+    # Open grass, bare ground, roofs or parked cars in the photograph.
+    (235, 137.5), (114, -505.5), (171.5, -504.5), (119.5, -504), (160.5, -504), (222.5, -404),
+    (-76, -378.5), (-140.5, -341.5), (-111.5, -327.5), (-295, -283.5), (143.5, -268), (146, -227),
+    (122.5, -198.5), (-30.5, -147.5), (237, -143), (-274, -116), (-211.5, -81), (-304.5, -67),
+    (-303.5, -59), (-284.5, -58), (-303, -7), (-254.5, 55.5), (-95, 106), (-266.5, 120),
+    (-141, 161), (-257.5, 198), (-235, 228.5), (-277.5, 233.5), (-141, 239), (-272.5, 281),
+    (-283, 301), (-289.5, 328.5), (-279, 347.5), (-278.5, 351.5), (-260, 361.5), (-261, 375),
+    (-262, 377.5), (-243.5, 392.5), (-291.5, 395)]
