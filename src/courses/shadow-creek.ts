@@ -30,7 +30,7 @@ export function build(course: Course): Object3D {
   set('ledge', PLANTING.ledges.map(([x, z, y, turn, tall]) => place(x, y - 0.1, z, turn, 1, Math.min(1.5, (tall + 0.25) / 1.1))));
   for (const plumes of [0, 1]) {
     const own = PLANTING.clumps.filter((c) => c[4] === plumes), full = unpack(plumes ? 'pampas' : 'tuft');
-    group.add(new Scatter([[upright(full), 40], [upright(thinned(full, 3)), 140], [upright(thinned(full, 8)), 0]], grass, own.map(([x, z, , size]) => place(x, course.height(x, z) - 0.05, z, random() * 6.28, size)), own.map(() => new Color().setScalar(0.6 + random() * 0.28)), false));
+    group.add(new Scatter([[upright(full), 40], [upright(thinned(full, 2)), 70], [upright(thinned(full, 3)), 140], [upright(thinned(full, 8)), 0]], grass, own.map(([x, z, , size]) => place(x, course.height(x, z) - 0.05, z, random() * 6.28, size)), own.map(() => new Color().setScalar(0.6 + random() * 0.28)), false));
   }
   set('telephone', PLANTING.telephones.map(([x, z, turn]) => place(x, course.height(x, z), z, turn, 1)));
   if (course.data.look?.night) set('light_tower', course.data.lights!.map(([x, z, h, ax_, az_]) => place(x, course.height(x, z) - 0.1, z, Math.atan2(ax_ - x, az_ - z), 1, h / 13)));
