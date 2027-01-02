@@ -35,7 +35,7 @@ FRAMES = {
     'royal-county-down': (29902, (338600, 332500)), 'sandia': (26913, (357600, 3897280)), 'sheep-ranch': (26910, mapped('sheep-ranch')), 'shinnecock': (26918, (715600, 4530400)), 'south-lakes': (26915, (230650, 3991200)), 'southern-hills': (26915, (234450, 3996050)),
     'st-andrews': (27700, (350459, 717041), (-1312, 1899)), 'st-andrews-balgove': (27700, (349300, 717650)), 'st-andrews-castle': (27700, mapped('st-andrews-castle')), 'st-andrews-craigtoun': (27700, (347900, 714500)),
     'st-andrews-eden': (27700, (349575, 717800)), 'st-andrews-jubilee': (27700, (350150, 717350)), 'st-andrews-new': (27700, (350000, 717300)), 'st-andrews-strathtyrum': (27700, (349500, 717750), (-1, 0)),
-    'sunningdale-old': (27700, mapped('sunningdale-old')), 'tapatio-springs': (32614, mapped('tapatio-springs')), 'tex-consolver': (26914, mapped('tex-consolver')), 'tpc-sawgrass': (26917, (462230, 3340715)),
+    'sunningdale-old': (27700, mapped('sunningdale-old')), 'tapatio-springs': (32614, mapped('tapatio-springs')), 'tex-consolver': (26914, mapped('tex-consolver')), 'tobacco-road': (26917, (662200, 3918600)), 'tpc-sawgrass': (26917, (462230, 3340715)),
     'tpc-scottsdale': (26912, (415060, 3722640)), 'unm-championship': (26913, (351000, 3878250)), 'unm-north': (26913, (352300, 3885000)), 'westman-islands': (3057, (434500, 327200)),
 }
 LEFT = ('st-andrews', 'sunningdale', 'cape-kidnappers', 'kawana', 'royal-county-down', 'royal-portrush')  # people drive on the left

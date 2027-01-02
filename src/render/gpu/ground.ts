@@ -37,7 +37,7 @@ const constant = (v: Vector4): string => `vec4f(${v.toArray().map((x) => x.toFix
 /** What never changes on a course goes in as constants, so that the code for shores, links and cliffs is not even built where there are none. */
 const surface = (flags: Vector4, sea: Vector4, mownTint: Vector4, roughTint: Vector4, lean: boolean): Node => wgslFn(/* wgsl */`
 fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: texture_2d<f32>, shapesS: sampler, cover: texture_2d_array<f32>, coverS: sampler, noise: texture_2d<f32>, noiseS: sampler, fine: texture_2d_array<f32>, fineS: sampler, marks: texture_2d_array<f32>, marksS: sampler,
-  area: vec4f, marksWindow: vec4f, sandColor: vec3f, gust: vec4f, extra: vec4f, coast: vec2f, kept: texture_2d_array<f32>, keptS: sampler, keptMid: vec4f, keptHalf: vec2f, dots: f32) -> mat4x4f {
+  area: vec4f, marksWindow: vec4f, sandColor: vec3f, clay: vec4f, gust: vec4f, extra: vec4f, coast: vec2f, kept: texture_2d_array<f32>, keptS: sampler, keptMid: vec4f, keptHalf: vec2f, dots: f32) -> mat4x4f {
   const flags = ${constant(flags)}; const sea = ${constant(sea)};
   // Wear stays a number sent along, so that courses of every condition share one shader.
   // Two more than it stands for a course in poor condition.
@@ -164,6 +164,8 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
     sc *= mix(vec3f(0.86, 0.87, 0.88), vec3f(1.06, 1.04, 1.0), smoothstep(0.2, 0.8, t2.r * 0.4 + t1.a * 0.6));
     // Sand that is seldom raked or topped up goes grey-brown, with earth washed in.
     sc *= mix(vec3f(1.0), mix(vec3f(0.42, 0.36, 0.28), vec3f(0.78, 0.70, 0.58), t1.g), worn);
+    // Clay washes down from the faces in tongues.
+    if (clay.a > 0.0) { let stain = textureSampleLevel(cover, coverS, uv, 0, 0.0).g; sc *= mix(vec3f(1.0), clay.rgb, clamp(stain * (0.55 + 0.55 * t2.b + 0.45 * t1.r), 0.0, 1.0)); }
     let area2 = dx.x * dy.y - dx.y * dy.x; let gx = textureSampleLevel(shapes, shapesS, uv + vec2f(0.4 * area.z, 0.0), 0.0).b - a.b; let gz = textureSampleLevel(shapes, shapesS, uv + vec2f(0.0, 0.4 * area.w), 0.0).b - a.b; let away = vec2f(gx, gz) / max(length(vec2f(gx, gz)), 1e-3);
     var st = (s.ba * 2.0 - 1.0) * 0.8 * (1.0 - mid) + (coarse.ba * 2.0 - 1.0) * 0.5 * (1.0 - far) + (t2.rg - 0.5) * 0.28; st -= away * cos(line) * 0.42 * raked;
     c = mix(c, sc, t.sand); tilt = mix(tilt, st, t.sand); rough = mix(rough, 0.97, t.sand); shine = mix(shine, 0.5, t.sand); edge = mix(edge, 0.25, t.sand); glow *= 1.0 - t.sand; hollow = mix(hollow, 1.0, t.sand);
@@ -228,7 +230,7 @@ export function terrainMaterial(assets: Assets, course: Course, u: GroundUniform
   const at = varying(positionWorld, 'vGround'), up = normalize(varying(normalLocal, 'vUpward')), extra = uniform(new Vector4()).onRenderUpdate(() => EXTRA.set(u.uPlain.value as number, grid.value as number, u.uSeaTime.value as number, (u.uWorn.value as number) + 2 * (u.uPoor.value as number)));
   const s = surface(g.flags.value, g.sea.value, g.mownTint.value, g.roughTint.value, lean)({
     w: at, up, eye: cameraPosition, dx: dFdx(at.xz).mul(finer), dy: dFdy(at.xz).mul(finer), ...g.maps, fine: pic, fineS: sampler(pic), area: g.area, marksWindow: g.window,
-    sandColor: uniform(new Color(course.data.look?.sand ?? '#c4ae8a')), gust: g.gust, extra, coast: uniform(u.uCoastAxis.value as Vector2), kept: store, keptS: sampler(store), keptMid: uniform(kept.at), keptHalf: uniform(kept.half), dots: grain(),
+    sandColor: uniform(new Color(course.data.look?.sand ?? '#c4ae8a')), clay: uniform(u.uClay.value as Vector4), gust: g.gust, extra, coast: uniform(u.uCoastAxis.value as Vector2), kept: store, keptS: sampler(store), keptMid: uniform(kept.at), keptHalf: uniform(kept.half), dots: grain(),
   }).toVar('surface');
   const e = (i: number): Node => s.element(i);
   m.userData[GROUND] = true;

@@ -123,7 +123,7 @@ Every course has a driving range, a putting green and a chipping green, modelled
 
 ## 6. What makes it this course and no other
 
-This is where a good course and a great one part. List the five things that somebody who has played there would look for first, find photographs of each, and build those before anything else: the clubhouse, a bridge, a famous bunker, the hills behind, the plants in the rough.
+This is where a good course and a great one part. **List at least one thing for every hole** that somebody who has played there would know it by, and more where the hole has more: a bunker, a bridge, a wall, a lone tree, a hill that hides the green, the way the ground tilts. Add what belongs to the whole course, such as the clubhouse, the hills behind and the plants in the rough. Find a photograph of each, build those before anything else, and keep the list in the course's notes: the table in `tools/courses/tobacco-road.md` is an example.
 
 - Put them in `src/courses/<id>.ts`, exporting `build(course)`. `src/courses/kit.ts` makes walls, roofs and windows; `src/courses/plan.ts` raises a building from its plan. `src/courses/royal-county-down.ts` and `oakmont-clubhouse.ts` are good examples.
 - **Measure buildings** from lidar and the photograph above, and take doors, windows and colours from photographs on the ground.
@@ -137,6 +137,7 @@ This is where a good course and a great one part. List the five things that some
 - A tee can match the card's yards and still belong to no hole. Look from it: if a wood stands in front, match it again.
 - The same course by day and by night is two thin configs over one shared file, as `shadow-creek.py` and `shadow-creek-night.py`.
 - The game draws with WebGPU by default and falls back to WebGL. The tour uses WebGL, which is quicker without a graphics card; the menu pictures use WebGPU, so look at those with the same care.
+- No test compiles the WebGPU shaders. A mistake in one passes every test, and the game quietly falls back to WebGL. After touching a shader, run `tools/menu-pictures.mjs` on one course: it stops if the picture was not drawn with WebGPU.
 - A new material with its own shader needs a second version for WebGPU. Avoid it: a plain material with vertex colours and a texture the game already has does nearly everything.
 
 No club logos or crests, no names of living players, nothing about people who live beside the course.
@@ -202,7 +203,7 @@ A course is ready when all of these are true:
 - Somebody who has played there would name the hole from its tee picture.
 - Every hole is within 20 yards of the card from every tee, with the right par and index.
 - Greens, bunkers and ground come from a survey, not from the imagination.
-- The five things you listed in step 6 are there and look like their photographs.
+- Every hole has the feature you listed for it in step 6, and each looks like its photograph.
 - The practice ground works, the bar serves, the roads have traffic, and nobody walks through a wall.
 - The notes list every guess.
 

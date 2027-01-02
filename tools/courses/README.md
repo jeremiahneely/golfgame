@@ -180,3 +180,5 @@ Use `course.height(x, z)` for the ground. Give anything solid a matching `hidden
 `look` takes `stars`, how well kept the course looks, from 1 (thin, weedy, bare in places) to 5 (tournament condition, and the value when left out). Halves are fine. It changes only the picture, never how the ball plays; `wornBy` in `src/render/ground.ts` turns it into the shaders' wear.
 
 `look` also takes `tint` (multipliers for the colour of mown and long grass), `leaf` (the same for needles), `heather` (purple drifts in the rough), `gorse` (flowering gorse where the survey found shrubs beside the holes of a wooded course) and `basalt` (black volcanic rock).
+
+`clay` in `look` is the colour of clay that stains bunker sand, as multipliers of the sand's own colour. How much of it each bunker has, from 0 to 1, comes from a function `clay(x, z)` in the config, asked at one point inside each bunker. Steep faces take more of it than the floor. Only `tobacco-road.py` uses it.

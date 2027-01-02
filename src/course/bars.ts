@@ -147,6 +147,9 @@ const HOUSES: Record<string, House> = {
   'pinehurst-2': { currency: '$', decor: { wall: '#efe9da', panel: '#f6f2e8', wood: '#5a3722', floor: '#8a5a3c', seat: '#1f4634', awning: '#1f5b48', beams: false }, bars: [
     { kind: 'room', name: 'The Deuce', at: [-435.9, 205.5], toward: [-426.1, 202.2], menu: { barbecue: 16, burger: 19, club: 18, pimento: 12, crisps: 4, water: 3, tea: 4, coffee: 4, beer: 9, wine: 13, whisky: 15, transfusion: 15 } },
   ] },
+  'tobacco-road': { currency: '$', decor: { wall: '#b08a5e', panel: '#6a4a33', wood: '#4a3526', floor: '#7d5b3c', seat: '#7a2f26', awning: '#a84a3c', beams: true }, bars: [
+    { kind: 'room', name: 'The clubhouse', at: [1.3, 339.1], toward: [-16, 329], menu: { barbecue: 12, burger: 12, club: 11, hotdog: 6, pimento: 7, crisps: 2, candy: 2, water: 2, sports: 3, tea: 2, coffee: 2, beer: 5, whisky: 9, transfusion: 9 } },
+  ] },
   'prairie-dunes': { currency: '$', decor: PRAIRIE, bars: [
     { kind: 'room', name: 'Clubhouse', at: [54, 217], toward: [-4, 190], menu: { club: 14, burger: 15, bratwurst: 9, crisps: 3, water: 2, coffee: 3, beer: 6, wine: 9, whisky: 11, transfusion: 10 } },
     { kind: 'window', name: 'The turn', at: [78, 245], toward: [86, 232], menu: { ...TURN, bratwurst: 8, transfusion: 10 } },
