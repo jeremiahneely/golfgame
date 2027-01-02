@@ -45,6 +45,15 @@ COURSE = dict(
     species=[['elm-a', 'elm-b'], ['pine-a', 'pine-b']], treeSets=['trees'],
     look=dict(region='woods', sand='#efe8d8', flag='#f2d21b', tint=dict(mown=[.82, .95, .88], rough=[.82, .93, .85]), native=False, reeds=True, birds=True, bareEdge=True, farTrees=['pine-a', 'elm-a']),
     teeNames=['Black', 'Gold', 'Platinum', 'Bronze'], stimp=11,
+    # Small bridges where a cart path crosses the streams. The map has none, and a cart would sink: their looks are a guess.
+    decks=[
+        {'line': [[-295.49, 115.25], [-289.37, 108.44]], 'width': 3.4, 'thick': 0.35, 'kind': 'cart', 'rail': 0.5, 'top': [1.89, 1.7]},
+        {'line': [[-60.03, 242.62], [-57.93, 235.4]], 'width': 3.4, 'thick': 0.35, 'kind': 'cart', 'rail': 0.5, 'top': [-1.42, -1.61]},
+        {'line': [[22.61, 216], [32.03, 211.8]], 'width': 3.4, 'thick': 0.35, 'kind': 'cart', 'rail': 0.5, 'top': [-1.86, -1.96]},
+        {'line': [[-115.26, 108.3], [-112.1, 115.43]], 'width': 3.4, 'thick': 0.35, 'kind': 'cart', 'rail': 0.5, 'top': [-0.84, -1.23]},
+        {'line': [[-245.31, 49.28], [-246.25, 57.92]], 'width': 3.4, 'thick': 0.35, 'kind': 'cart', 'rail': 0.5, 'top': [-0.86, 0.06]},
+        {'line': [[251.67, -210.4], [248.52, -200.81]], 'width': 3.4, 'thick': 0.35, 'kind': 'cart', 'rail': 0.5, 'top': [-5.79, -5.22]},
+    ],
     paths_in=True, water_classes=('lagoon', 'water', 'pond'),
     add=dict(tee=PADS, straw=_mulch()),
     # Every building is drawn by src/courses/wynn.ts, from Blender's models.

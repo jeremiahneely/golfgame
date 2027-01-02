@@ -82,7 +82,19 @@ function trialFaults(c: Course): string[] {
   // Little par threes can share a stretch of path.
   if (new Set(points.map((p) => p.hole)).size < c.holes.length - (c.holes.length <= 9 ? 2 : 0) || points.some((p, i) => i && p.hole < points[i - 1].hole)) wrong.push('it misses a hole');
   for (const p of points) if (c.fenced(p.x, p.z) || c.treesNear(p.x, p.z).some((t) => t.trunkRadius > 0 && Math.hypot(t.x - p.x, t.z - p.z) < t.trunkRadius + 0.55)) wrong.push(`something in the way at ${Math.round(p.x)}, ${Math.round(p.z)}`);
+  points.forEach((p, i) => { const a = points[i - 1]; for (let d = 0.5; a && d < p.s - a.s; d += 0.5) { const t = d / (p.s - a.s), x = a.x + (p.x - a.x) * t, z = a.z + (p.z - a.z) * t; if (c.fenced(x, z)) { wrong.push(`the edge of the course runs across it at ${Math.round(x)}, ${Math.round(z)}`); return; } } });
+  // It starts by the first tee, and comes back the way it went only where there is no other path. Some courses have only parts of their paths mapped.
+  const off = Math.min(...c.holes[0].tees.map((t) => apart(t, points[0]))), back = doubled(points), most = l.grass < 0.1 * l.length ? 0.1 : 0.25; if (off > 70) wrong.push(`it starts ${Math.round(off)} m from the first tee`);
+  if (back > most * l.length) wrong.push(`it drives ${Math.round(back)} m of ${Math.round(l.length)} back the way it came`);
   return wrong;
+}
+/** How many metres of a route go back along a stretch driven before. */
+function doubled(points: readonly { x: number; z: number; s: number }[]): number {
+  const seen = new Map<string, { s: number; ux: number; uz: number; x: number; z: number }[]>(); let sum = 0;
+  points.forEach((p, i) => { const a = points[i - 1]; if (!a) return; const l = p.s - a.s || 1, ux = (p.x - a.x) / l, uz = (p.z - a.z) / l, cx = Math.floor(p.x / 4), cz = Math.floor(p.z / 4); let hit = false;
+    for (let b = -1; b <= 1; b++) for (let d = -1; d <= 1; d++) hit ||= (seen.get(`${cx + b},${cz + d}`) ?? []).some((q) => p.s - q.s > 15 && apart(p, q) < 2.5 && q.ux * ux + q.uz * uz < -0.8);
+    if (hit) sum += l; const k = `${cx},${cz}`; seen.set(k, [...(seen.get(k) ?? []), { s: p.s, ux, uz, x: p.x, z: p.z }]); });
+  return sum;
 }
 /** Trees that stand on a cart path, or whose crowns hang between the driver and the way ahead: neither looked over nor driven under. */
 function blocked(c: Course): string[] {

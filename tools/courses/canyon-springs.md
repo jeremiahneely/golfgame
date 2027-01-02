@@ -28,3 +28,4 @@ Houses more than about 75 m from the property are plain. Yard trees are sparser 
 - Not modelled: the longhorn pen, snack shack, the wishing well on the 2nd, and the clubhouse tower.
 - Clubhouse menu and prices are invented.
 - Conditioning is 3.5 stars, as at Bailey Ranch.
+- `bounds` in `canyon-springs-map.json` is widened by hand, 7 m to each side of the cart path, where a path left the mapped property for a few metres. A cart stops at that edge, and the way from the 10th to the 11th was closed. The same goes for a fresh map.
