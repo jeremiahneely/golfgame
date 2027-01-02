@@ -89,10 +89,10 @@ async function load(id: string, shell: Omit<Shell, 'signal'>, sound: Sound, prog
   const resize = () => view.resize(innerWidth, innerHeight);
   addEventListener('resize', resize, { signal }); resize();
 
-  // A phone builds its picture from a smaller scene, whose size can change at any time. It keeps at least 45 in a hundred of the picture's width at Sharpest, where the picture is largest, half at most others, and six tenths at Soft.
+  // A phone builds its picture from a smaller scene, whose size can change at any time. It keeps at least 88 in a hundred of the width it starts with at Sharpest, and of the picture's width half at most others, and six tenths at Soft.
   const steady = () => {
     const { share } = resolve(graphics, display.auto), change = (k: number) => { view.scaleResolution(k); resize(); };
-    return view.backend === 'webgpu' && share < 1 ? new Ease(change, Math.min(1, { sharp: 0.45, soft: 0.6, auto: 0.5, normal: 0.5 }[graphics.sharp] / share)) : graphics.sharp === 'auto' ? new Sharpness(change) : null;
+    return view.backend === 'webgpu' && share < 1 ? new Ease(change, Math.min(1, { sharp: share * 0.88, soft: 0.6, auto: 0.5, normal: 0.5 }[graphics.sharp] / share)) : graphics.sharp === 'auto' ? new Sharpness(change) : null;
   };
   let sharpness = steady();
   display.apply = () => { saveGraphics(graphics); view.apply(resolve(graphics, display.auto)); others.quality = levels(graphics, display.auto).effects; view.scaleResolution(1); sharpness = steady(); resize(); meter.hidden = !graphics.meter || !running; };

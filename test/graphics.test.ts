@@ -35,3 +35,10 @@ describe('picture settings on a computer', () => {
     expect(phone.resolve(phone.loadGraphics(), 'medium')).toMatchObject({ pixels: Infinity, pixelRatio: 1.7, shadow: 2048 });
   });
 });
+
+describe('the sharpest picture on a phone', () => {
+  it('draws as many pixels of the scene on a screen of two pixels to a point as before, and no fewer on one of three', async () => {
+    const g = await on('Apple GPU', true), sharp = { ...g.loadGraphics(), preset: 'medium' as const, sharp: 'sharp' as const }, points = (device: number) => { vi.stubGlobal('devicePixelRatio', device); const s = g.resolve(sharp, 'high'); return Math.min(device, s.picture) * s.share; };
+    expect(points(3)).toBeCloseTo(1.525); expect(points(2)).toBeCloseTo(1.02);
+  });
+});

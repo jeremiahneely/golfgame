@@ -371,7 +371,7 @@ export class Film {
     this.glow.forEach((g, i) => { for (const t of [g, this.glowUp[i]]) t.setSize(Math.max(4, w >> (i + 2)), Math.max(4, h >> (i + 2))); });
   }
 
-  private most = 1;
+  private most = 1; /** How much a picture made from a smaller scene is sharpened. */ crisp = 1.9;
   /**
    * Draws the scene at `k` of its size from now on, in a corner of its target. Nothing is made anew, so a phone can do this at any time without holding up a frame: with targets
    * of another size it has some fourteen pictures to set up, and over a hundred lists that name them. All that is made from the scene keeps its size.
@@ -392,7 +392,7 @@ export class Film {
   private ready = 0; private warm = 2; private first: Scene | null = null;
   render(scene: Scene, camera: PerspectiveCamera, sun: Vector3, time: number): void {
     this.first ??= scene; const r = this.renderer, u = this.u, j = this.jobs;
-    if (this.blending) { const [x, y] = stepAside(this.turn, this.size.x, this.size.y, this.share); u.aside.value.set(-x, y); u.sharp.value = this.share < 1 ? 1.9 : 1.3; u.turn.value = this.share < 1 ? (this.turn % 64) * 5.588238 : 0; u.loose.value = this.share < 1 ? 1.5 : 0; }
+    if (this.blending) { const [x, y] = stepAside(this.turn, this.size.x, this.size.y, this.share); u.aside.value.set(-x, y); u.sharp.value = this.share < 1 ? this.crisp : 1.3; u.turn.value = this.share < 1 ? (this.turn % 64) * 5.588238 : 0; u.loose.value = this.share < 1 ? 1.5 : 0; }
     r.setRenderTarget(this.scene); try { r.render(scene, camera); } finally { rest(); }
     const e = camera.projectionMatrix.elements;
     // Distance is k / (z + j) for the projection three makes.
