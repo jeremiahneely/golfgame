@@ -165,7 +165,7 @@ fn groundSurface(w: vec3f, up: vec3f, eye: vec3f, dx: vec2f, dy: vec2f, shapes: 
     // Sand that is seldom raked or topped up goes grey-brown, with earth washed in.
     sc *= mix(vec3f(1.0), mix(vec3f(0.42, 0.36, 0.28), vec3f(0.78, 0.70, 0.58), t1.g), worn);
     // Clay washes down from the faces in tongues.
-    sc *= mix(vec3f(1.0), clay.rgb, clay.a * clamp(b.g * (0.55 + 0.55 * t2.b + 0.45 * t1.r), 0.0, 1.0));
+    if (clay.a > 0.0) { let stain = textureSampleLevel(cover, coverS, uv, 0, 0.0).g; sc *= mix(vec3f(1.0), clay.rgb, clamp(stain * (0.55 + 0.55 * t2.b + 0.45 * t1.r), 0.0, 1.0)); }
     let area2 = dx.x * dy.y - dx.y * dy.x; let gx = textureSampleLevel(shapes, shapesS, uv + vec2f(0.4 * area.z, 0.0), 0.0).b - a.b; let gz = textureSampleLevel(shapes, shapesS, uv + vec2f(0.0, 0.4 * area.w), 0.0).b - a.b; let away = vec2f(gx, gz) / max(length(vec2f(gx, gz)), 1e-3);
     var st = (s.ba * 2.0 - 1.0) * 0.8 * (1.0 - mid) + (coarse.ba * 2.0 - 1.0) * 0.5 * (1.0 - far) + (t2.rg - 0.5) * 0.28; st -= away * cos(line) * 0.42 * raked;
     c = mix(c, sc, t.sand); tilt = mix(tilt, st, t.sand); rough = mix(rough, 0.97, t.sand); shine = mix(shine, 0.5, t.sand); edge = mix(edge, 0.25, t.sand); glow *= 1.0 - t.sand; hollow = mix(hollow, 1.0, t.sand);

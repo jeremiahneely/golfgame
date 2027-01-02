@@ -1,5 +1,5 @@
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, LOD, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, type Object3D, PlaneGeometry, Quaternion,
+  BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, LOD, LatheGeometry, Matrix4, Mesh, MeshStandardMaterial, type Object3D, PlaneGeometry, Quaternion,
   SRGBColorSpace, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import type { Course } from '../course/course';
@@ -178,11 +178,17 @@ function silos(kit: Kit, course: Course): void {
 /** Foot and head of each flight, in eastings and northings, with its width in metres. Railway sleepers, set into the bank. */
 const STAIRS: readonly (readonly [Spot, Spot, number])[] = [
   [[1135, 1547.5], [1141.8, 1549.3], 1.7], [[1135, 1545.3], [1141.8, 1544.1], 1.7],  // the twin stairs out of the sand below the 9th green
-  [[1481.5, 1384.5], [1473.8, 1381.2], 1.8],  // from the floor of the pit to the 11th green
+  [[1486.8, 1396.6], [1475.6, 1399.2], 1.7],  // out of the pit of the 11th, up its right-hand bank
   [[1272.8, 1024.5], [1286.3, 1019.6], 2],    // up the saddle of the 12th
   [[886, 1248.5], [893.6, 1243.6], 1.9],      // the 14th, from the path
   [[1026.3, 1642.6], [1020.4, 1645.6], 2],    // the 15th, out of the right-hand sand
 ];
+/** A weathered beam across the way. It takes light from above as the bank round it does, or its face would be black against pale sand. */
+function sleeper(kit: Kit, w: number, y0: number, y1: number, z0: number, z1: number, colour: number): void {
+  const g = new BoxGeometry(2 * w, y1 - y0, z1 - z0), n = g.getAttribute('normal'), v = new Vector3(); g.translate(0, (y0 + y1) / 2, (z0 + z1) / 2);
+  for (let i = 0; i < n.count; i++) { v.fromBufferAttribute(n, i).multiplyScalar(0.55); v.y += 1; v.normalize(); n.setXYZ(i, v.x, v.y, v.z); }
+  kit.add(g, colour);
+}
 function stairs(kit: Kit, course: Course, foot: Spot, head: Spot, width: number): void {
   const a = [X(foot[0]), Z(foot[1])], b = [X(head[0]), Z(head[1])], l = Math.hypot(b[0] - a[0], b[1] - a[1]), y0 = course.height(a[0], a[1]), y1 = course.height(b[0], b[1]), n = Math.max(6, Math.round(l / 0.62), Math.ceil((y1 - y0) / 0.21)), random = rng(Math.round(foot[0]));
   const turn = Math.atan2(-(b[0] - a[0]), -(b[1] - a[1]));
@@ -190,7 +196,7 @@ function stairs(kit: Kit, course: Course, foot: Spot, head: Spot, width: number)
     const t = (i + 0.5) / n, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, w = (width / 2) * (0.96 + random() * 0.08), cos = Math.cos(turn) * w, sin = Math.sin(turn) * w;
     // Level across, and clear of the bank at its higher end.
     const y = Math.max(course.height(x, z), course.height(x + cos, z - sin), course.height(x - cos, z + sin)); kit.at(x, y, z, turn + (random() - 0.5) * 0.05);
-    kit.box(-w, w, -0.55, 0.11, -0.12, 0.12, random() < 0.4 ? 0x8a7660 : random() < 0.5 ? TIE : 0x6a5947); kit.box(-w + 0.05, w - 0.05, -0.1, 0.045, -l / n + 0.1, -0.1, 0xb39a78);
+    sleeper(kit, w, -0.55, 0.11, -0.12, 0.12, random() < 0.4 ? 0x8a7660 : random() < 0.5 ? 0x74614e : 0x67574a); sleeper(kit, w - 0.05, -0.1, 0.045, -l / n - 0.05, -0.1, 0xa08a6c);
   }
 }
 
@@ -199,7 +205,7 @@ function paling(kit: Kit, course: Course, line: readonly Spot[]): void {
   const random = rng(11);
   for (let i = 1; i < line.length; i++) {
     const a = line[i - 1], b = line[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / 0.13), turn = Math.atan2(Z(b[1]) - Z(a[1]), b[0] - a[0]);
-    for (let k = 0; k <= n; k++) { const t = k / n, x = X(a[0] + (b[0] - a[0]) * t), z = Z(a[1] + (b[1] - a[1]) * t); kit.at(x, course.height(x, z), z, -turn); const h = 0.92 + random() * 0.14; kit.box(-0.045, 0.045, -0.3, h, -0.012, 0.012, random() < 0.5 ? 0x8a7a68 : 0x75665a); if (k % 14 === 0) kit.box(-0.07, 0.07, -0.4, 1.05, -0.12, 0.0, BEAM); if (k < n) kit.box(0, l / n + 0.01, 0.7, 0.78, -0.05, -0.012, TIE); }
+    for (let k = 0; k <= n; k++) { const t = k / n, x = X(a[0] + (b[0] - a[0]) * t), z = Z(a[1] + (b[1] - a[1]) * t); kit.at(x, course.height(x, z), z, -turn); const h = 0.92 + random() * 0.14; kit.box(-0.045, 0.045, -0.3, h, -0.012, 0.012, random() < 0.5 ? 0xa89782 : 0x948472); if (k % 14 === 0) kit.box(-0.07, 0.07, -0.4, 1.05, -0.12, 0.0, BEAM); if (k < n) kit.box(0, l / n + 0.01, 0.7, 0.78, -0.05, -0.012, TIE); }
   }
 }
 
@@ -222,7 +228,7 @@ function signboard(): CanvasTexture {
 /** Where weeping lovegrass hangs over the sand, in eastings and northings: the middle of each stand, how far it spreads, and how many clumps. */
 const STANDS: readonly (readonly [number, number, number, number])[] = [
   [1138, 1548, 5, 16], [1139, 1560, 6, 9], [1137, 1536, 5, 9],                                         // either side of the 9th's stairs
-  [1480, 1374, 6, 12], [1499, 1368, 7, 10], [1516, 1362, 6, 8], [1523, 1384, 8, 8],                    // round the pit of the 11th
+  [1480, 1374, 6, 12], [1482, 1401.5, 3.5, 7], [1481, 1394, 3, 5], [1499, 1368, 7, 10], [1516, 1362, 6, 8], [1523, 1384, 8, 8],                    // round the pit of the 11th
   [760, 1160, 8, 12], [770, 1148, 8, 12], [783, 1160, 9, 12], [806, 1166, 8, 9], [736, 1160, 6, 6],    // the dunes that hide the 13th green
   [898, 1256, 8, 12], [918, 1255, 7, 12], [937, 1253, 6, 9], [951, 1248, 5, 5],                        // behind the 14th
   [985, 1660, 8, 9], [1000, 1672, 7, 8], [975, 1618, 12, 12],                                          // the 15th
