@@ -14,7 +14,7 @@ const ICONS = {
 export interface ClubChoice { id: string; name: string; note: string; chosen: boolean }
 export interface HudHandlers {
   club(step: number): void; clubs(): ClubChoice[]; pick(id: string): void; type(t: ShotType): void; shape(v: number): void; power(v: number): void; pace(v: number): void; setup(change: Partial<Setup>): void;
-  nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; swipe(): void; cart(): void; find(): void; ask(): void; hold(): void; mic(): void;
+  nudge(step: number): void; ready(): void; scout(): void; back(): void; book(): void; menu(): void; skip(): void; swipe(): void; cart(): void; find(): void; ask(): void; hold(): void; mic(): void; camera(): void;
 }
 
 /** These write only what has changed, because much of the screen is told its state on every frame and every write costs a new layout. */
@@ -70,7 +70,8 @@ export class Hud {
         <div class="act"><button data-id="left" aria-label="Aim left">&lsaquo;</button><button data-id="scout">Walk</button><button class="go" data-id="ready">Step up</button><button data-id="right" aria-label="Aim right">&rsaquo;</button></div>
       </section>
       <div class="clubmenu" data-id="clubmenu" role="listbox" aria-label="Clubs" hidden></div>
-      <section class="swing panel" data-id="swing" aria-label="Swing" hidden><p data-id="swinghint"></p><button data-id="back">Back</button></section>
+      <section class="swing panel" data-id="swing" aria-label="Swing" hidden><p data-id="swinghint"></p><button data-id="back">Back</button><button data-id="cam" title="Change camera (C)" hidden></button></section>
+      <dl class="flight num" data-id="flight" hidden></dl>
       <section class="walk" data-id="walk" hidden>
         <div class="stick" data-id="stick"><i></i></div>
         <div class="find panel" data-id="find" hidden><b data-id="findtitle"></b><span data-id="findbody"></span><button class="go" data-id="findgo"></button></div>
@@ -81,7 +82,7 @@ export class Hud {
     this.root.querySelectorAll<HTMLElement>('[data-id]').forEach((e) => { this.$[e.dataset.id!] = e; });
     this.$.swing.append(pad.element);
     const click = (id: string, f: () => void) => this.$[id].addEventListener('click', f);
-    click('clubpick', () => this.clubMenu(!!this.$.clubmenu.hidden)); this.$.clubmenu.addEventListener('keydown', (e) => this.menuKey(e)); click('less', () => on.club(-1)); click('more', () => on.club(1)); click('ready', on.ready); click('scout', on.scout); click('back', on.back);
+    click('clubpick', () => this.clubMenu(!!this.$.clubmenu.hidden)); this.$.clubmenu.addEventListener('keydown', (e) => this.menuKey(e)); click('less', () => on.club(-1)); click('more', () => on.club(1)); click('ready', on.ready); click('scout', on.scout); click('back', on.back); click('cam', on.camera);
     click('bookbtn', on.book); click('menubtn', on.menu); click('skip', on.skip); this.$.swipe.addEventListener('pointerdown', (e) => { e.preventDefault(); on.swipe(); }); this.$.swipe.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); on.swipe(); } }); click('cart', on.cart); click('findgo', on.find); click('ask', on.ask); click('hold', on.hold); click('micbtn', () => { on.mic(); this.$.micbtn.blur(); });
     this.hold('left', () => on.nudge(-1)); this.hold('right', () => on.nudge(1));
     const slide = (id: string, f: (v: number) => void) => this.input(id).addEventListener('input', (e) => f(Number((e.target as HTMLInputElement).value)));
@@ -230,6 +231,13 @@ export class Hud {
   }
 
   tapIn(available: boolean): void { this.$.ready.textContent = available ? 'Tap in' : 'Step up'; }
+  /** Names the camera that is on the golfer, on the button that changes it. */
+  camera(name: string | null): void { const b = this.$.cam; b.hidden = !name; if (name) { b.textContent = `Camera: ${name}`; b.setAttribute('aria-label', `Camera: ${name}. Change it.`); } }
+  /** The numbers television puts under a ball in the air. */
+  flight(rows: readonly (readonly [string, string])[] | null): void {
+    const e = this.$.flight; hide(e, !rows); if (!rows) return; while (e.childElementCount < rows.length) { const d = document.createElement('div'); d.append(document.createElement('dt'), document.createElement('dd')); e.append(d); }
+    rows.forEach(([k, v], i) => { const d = e.children[i]; put(d.firstElementChild as HTMLElement, k); put(d.lastElementChild as HTMLElement, v); });
+  }
   swingHint(text: string): void { this.$.swinghint.textContent = text; }
   toast(title: string, body = '', low = false): void {
     const t = this.$.toast; t.hidden = false; t.classList.toggle('low', low); t.querySelector('b')!.textContent = title; t.querySelector('span')!.textContent = body;
