@@ -29,6 +29,7 @@ PLACES = {
     'wichita': ('72450003928', -6, range(4, 11), DAY),
     'hutchinson': ('72450613986', -6, range(4, 11), DAY),
     'san-antonio': ('72253012921', -6, ALL, DAY),
+    'hammond': ('72533704807 72534014819', -6, range(4, 12), DAY),
     'carroll': ('72546804910', -6, range(5, 11), DAY),
     'cincinnati': ('72429793812', -5, range(4, 11), DAY),
     'augusta': ('72218003820', -5, (3, 4, 5), DAY),

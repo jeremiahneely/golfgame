@@ -231,6 +231,10 @@ const HOUSES: Record<string, House> = {
   'carroll-national': { currency: '$', decor: { ...PRAIRIE, seat: '#7a1f24', awning: '#7a1f24' }, bars: [
     { kind: 'room', name: 'Mac & Rita’s', at: [373, -392], toward: [340, -390], menu: { burger: 11, club: 10, bratwurst: 6, hotdog: 4, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 4, seltzer: 6, transfusion: 9 } },
   ] },
+  // The clubhouse has a restaurant and bar over the pro shop; its menu and prices here are guesses.
+  'lost-marsh': { currency: '$', decor: { ...PRAIRIE, seat: '#2b5a3c', awning: '#2b5a3c' }, bars: [
+    { kind: 'room', name: 'Clubhouse grill', at: [-308, 426], toward: [-270, 410], menu: { burger: 12, club: 12, bratwurst: 8, hotdog: 6, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 5, seltzer: 6, transfusion: 10 } },
+  ] },
   // The course has a restaurant; its menu and prices here are guesses.
   'south-lakes': { currency: '$', decor: { ...PRAIRIE, seat: '#2f4a3a', awning: '#2f4a3a' }, bars: [
     { kind: 'room', name: 'Clubhouse grill', at: [-324, -354], toward: [-300, -328], menu: { burger: 10, club: 10, bratwurst: 6, hotdog: 5, crisps: 2, water: 2, sports: 3, coffee: 2, beer: 4, seltzer: 6, transfusion: 9 } },

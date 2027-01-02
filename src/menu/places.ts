@@ -16,6 +16,7 @@ const WORLD: Record<string, Record<string, readonly Named[]>> = {
     'West Coast': [['Bandon', 43.2, -124.39], ['Pebble Beach', 36.57, -121.94]],
     Southwest: [['Albuquerque', 35.15, -106.58, 90], ['Las Vegas', 36.14, -115.16], ['Scottsdale', 33.66, -111.88]],
     'Great Plains': [['Tulsa', 36.1, -95.98, 80], ['Wichita & Hutchinson', 37.75, -97.5, 80], ['Western Iowa', 42.07, -94.87]],
+    Midwest: [['Northwest Indiana', 41.67, -87.5]],
     Texas: [['San Antonio', 29.6, -98.6, 80]],
     East: [['Cincinnati', 39.13, -84.36], ['Augusta', 33.5, -82.02], ['Pinehurst', 35.19, -79.47], ['Ponte Vedra', 30.2, -81.39], ['Pittsburgh', 40.53, -79.83], ['Long Island', 40.75, -73.45], ['The Hamptons', 40.9, -72.44]],
   },

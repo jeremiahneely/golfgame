@@ -48,6 +48,7 @@ export const EVENTS: Record<string, TourEvent> = {
   'royal-county-down': { name: 'The Mourne Championship', tier: 'major', channel: 'Realm Sports', main: '#24344f', ink: '#f6f2e6', mark: '#d9b24c', rounds: 4, field: 39, hard: 0.25, from: WORLD },
   'bethpage-black': { name: 'The Empire State Championship', tier: 'major', channel: 'Realm Sports', main: '#16181c', ink: '#f7f5ee', mark: '#d23a3f', rounds: 4, field: 39, hard: 0.25, from: WORLD },
   'pinehurst-2': { name: 'The Sandhills National Championship', tier: 'major', channel: 'Realm Sports', main: '#1c4a3a', ink: '#f8f3e4', mark: '#e3b45c', rounds: 4, field: 39, hard: 0.2, from: WORLD },
+  'lost-marsh': { name: 'The George Lake Open', tier: 'regional', channel: 'Region Golf TV', main: '#1f4a34', ink: '#f6f1df', mark: '#e8c832', rounds: 2, field: 25, hard: -0.02, from: ['Hammond', 'Whiting', 'East Chicago', 'Gary', 'Munster', 'Chicago', 'Calumet City', 'Crown Point'] },
   'tobacco-road': { name: 'The Lost Quarry Invitational', tier: 'tour', channel: 'Realm Sports', main: '#5a2018', ink: '#fbf3e2', mark: '#f2b233', rounds: 4, field: 35, hard: 0.15, from: STATES },
   'st-andrews-new': { name: 'The New Links Classic', tier: 'tour', channel: 'Realm Sports', main: '#14284b', ink: '#f6f3ea', mark: '#ffd34d', rounds: 4, field: 35, hard: 0.1, from: WORLD },
   'st-andrews-jubilee': { name: 'The Jubilee Links Championship', tier: 'tour', channel: 'Realm Sports', main: '#14284b', ink: '#f6f3ea', mark: '#ffd34d', rounds: 4, field: 35, hard: 0.1, from: WORLD },
