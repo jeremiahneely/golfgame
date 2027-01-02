@@ -28,11 +28,11 @@ CARD = [
     (5, 3, (510, 476, 454, 345), (1167, 1024), [(925, 1037), (1052, 1039)], [(710, 1059), (729, 1059), (745, 1059), (757, 1059), (857, 1042)]),
     (4, 11, (266, 266, 240, 200), (1397, 1041), [(1323, 1046)], [(1154, 1059), (1173, 1060), (1227, 1061), (1274, 1062)]),
     (4, 7, (402, 397, 295, 275), (1881, 990), [(1723, 976)], [(1543, 1062), (1629, 988), (1646, 981), (1707, 951)]),
-    (5, 9, (460, 460, 437, 420), (1535, 764), [(1748, 850)], [(1905, 950), (1888, 943), (1875, 935), (1860, 928)]),
-    (3, 17, (180, 150, 127, 108), (1455, 761), [], [(1319, 796)]),
+    (5, 9, (497, 460, 437, 420), (1535, 764), [(1748, 850)], [(1905, 950), (1888, 943), (1875, 935), (1860, 928)]),
+    (3, 17, (180, 150, 127, 108), (1483, 624), [], [(1496, 782), (1489, 770), (1493, 749), (1488, 722)]),
     (4, 5, (445, 420, 400, 380), (1043, 570), [(1238, 624)], [(1433, 614), (1407, 618), (1386, 619)]),
     (5, 2, (554, 527, 498, 467), (1401, 693), [(1023, 672)], [(948, 543), (960, 537), (967, 559), (959, 563), (969, 558), (979, 572), (992, 585), (1005, 604)]),
-    (3, 18, (171, 161, 150, 134), (1483, 624), [], [(1489, 770), (1493, 749), (1488, 722)]),
+    (3, 18, (171, 161, 150, 134), (1455, 761), [], [(1319, 796)]),
     (4, 12, (386, 369, 357, 331), (1869, 735), [(1707, 731)], [(1524, 697), (1545, 697), (1575, 696)]),
     (4, 10, (393, 383, 365, 277), (1535, 613), [(1675, 644)], [(1884, 691), (1861, 690), (1838, 692), (1778, 688)]),
     (5, 8, (507, 445, 417, 360), (1818, 328), [(1703, 539), (1738, 405)], [(1424, 556), (1447, 558), (1470, 556), (1468, 570), (1489, 551), (1512, 557), (1539, 552), (1571, 541), (1603, 539)]),
@@ -43,7 +43,7 @@ CARD = [
 ]
 
 # A forward tee of the 14th at the card's distance, which the map lacks.
-PADS = [[(1567, 538), (1575, 537.5), (1575.5, 544), (1567.5, 544.5)]]
+PADS = [[(1492.5, 777.5), (1499, 777.5), (1499, 787), (1492.5, 787)], [(1567, 538), (1575, 537.5), (1575.5, 544), (1567.5, 544.5)]]
 
 def tees():
     """Where each set of markers stands: on the hole's own teeing grounds, at the card's distance along the line of play."""
@@ -53,7 +53,7 @@ def tees():
         cells = [(x, y, g.exterior.distance(shapely.Point(x, y))) for g in mine for x in np.arange(g.bounds[0], g.bounds[2], .5) for y in np.arange(g.bounds[1], g.bounds[3], .5) if g.buffer(-1).contains(shapely.Point(x, y))]
         if not cells: row = [tuple(spots[0])] * 4  # before the map is fetched
         for yards in card if cells else ():
-            x, y, _ = min(cells, key=lambda c: abs(math.dist(c[:2], way[0]) + rest - yards * .9144) - .9 * min(c[2], 3)); row.append((float(x), float(y)))
+            x, y, _ = min(cells, key=lambda c: abs(math.dist(c[:2], way[0]) + rest - yards * .9144) - .9 * min(c[2], 3) + (.15 * abs(c[1] - 790) if number == 11 else 0)); row.append((float(x), float(y)))  # on the 11th's island, in one line on the shore's side
             off = (math.dist((x, y), way[0]) + rest) / .9144 - yards
             if abs(off) > 6: print(f'hole {number}: the {yards} yard tee measures {off:+.0f}')
         out.append(row)
@@ -67,6 +67,8 @@ LAST = next(([at(*p) for p in list(local(g).exterior.coords)[:-1]] for g in surv
 SHORT = [(835, 606, 9, 9.8), (742, 593, 14.3, 7.5), (713, 471, 12.4, 15.1), (872, 464, 12.8, 9.8), (817, 429, 12.8, 10.2), (960, 347, 13.6, 9.8), (878, 321, 12.8, 9.8), (722, 319, 11.3, 11.3)]
 CHIPPING = (953, 389, 20.3, 11.3)  # the big green by the range building
 def oval(e, n, a, b, k=18): return [at(e + a * math.cos(i / k * math.tau), n + b * math.sin(i / k * math.tau)) for i in range(k)]
+# Slag as white as a beach along the south shore of the lake, beside the 10th.
+BEACH = [at(*p) for p in [(1020, 729), (1065, 726), (1117, 720), (1150, 716), (1213, 722), (1273, 727), (1306, 733), (1303, 722.5), (1273, 716.5), (1240, 714), (1213, 711), (1180, 709), (1150, 706.5), (1117, 710), (1090, 713.5), (1065, 715), (1040, 719), (1020, 719.5)]]
 SAND = [[at(857 + e, 483 + n) for e, n in ((-10, -5), (-7, 1), (-2, 7), (3, 7), (4, 1), (9, -1), (8, -6), (0, -8))], [at(878 + e, 493 + n) for e, n in ((-7, 7), (-2, 10), (6, 10), (4, 3), (6, -5), (4, -11), (-2, -11), (-3, -3), (-7, 2))]]
 
 WET = [([at(x - survey.E0, y - survey.N0) for x, y in list(p.exterior.coords)[:-1]], timber) for p, timber in survey.water()]
@@ -108,16 +110,16 @@ COURSE = dict(
     blurb='A hill of old steelworks slag turned into golf: five opening holes that hop from island to island across George Lake, then woods, ridges and a long climb home.',
     order=3, opening=1, epsg=26916, origin=(X0, Y0), toward=(X0, Y0 + 1),
     extent=(-660, 720, -820, 730), cell=1.25,
-    dem=[], ept=[survey.LIDAR], lots=True, min_tree=3, max_tree=30, lone_echoes=1.2, level_tees=True, tee_slide=0, clear_paths=True, felled=[(-533.5, 232.5)], clear={3: 6, 7: 6, 11: 6.5, 13: 8, 14: 6, 17: 6}, level_ponds=True, detail=60,
+    dem=[], ept=[survey.LIDAR], lots=True, min_tree=3, max_tree=30, lone_echoes=1.2, level_tees=True, tee_slide=0, clear_paths=True, felled=[(-533.5, 232.5)], clear={3: 6, 7: 6, 8: 6.5, 13: 8, 14: 6, 17: 6}, level_ponds=True, detail=60,
     sea=176.6, floor=160, town_radius=2200,
     species=[['elm-a', 'elm-b', 'hardwood-a'], ['cottonwood', 'hardwood-b'], ['pine-b']], treeSets=['trees', 'trees-georgia'],
     look=dict(region='woods', sand='#e9dfc8', flag='#e8c832', stick='#e9e5d8', native=False, reeds=False, birds=True, farTrees=['elm-a', 'cottonwood', 'hardwood-a'], stars=4.5),
-    teeNames=['Black', 'Silver', 'Green', 'Yellow'], stimp=10,
+    teeNames=['Tournament', 'Championship', 'Player', 'Regular'], stimp=10,
     # Drawn by src/courses/lost-marsh.ts.
     paint={at(1372, 441): dict(kind='shed', wall='#cfcbbf', roofColour='#e4e4df', trim='#8a8d8c'), at(943, 472): dict(drop=True), at(977.6, 209.8): dict(drop=True), at(1114.2, 212.1): dict(drop=True)},
     walled=[o for o, timber in WET if timber],
     drop=dict(tee=[at(1066, 506)], water=[at(888, 800)]),
-    add=dict(tee=[[at(*q) for q in p] for p in PADS], water=[o for o, _ in WET], green=[LAST or oval(1066, 506, 12, 8), *[oval(*g) for g in SHORT], oval(*CHIPPING)], bunker=SAND),
+    add=dict(tee=[[at(*q) for q in p] for p in PADS], water=[o for o, _ in WET], green=[LAST or oval(1066, 506, 12, 8), *[oval(*g) for g in SHORT], oval(*CHIPPING)], bunker=SAND, waste=[BEACH]),
     decks=[dict(line=[at(a - survey.E0, b - survey.N0) for a, b in line], width=w, top=[round(t - BASE, 2) for t in top], thick=.35, kind='wood', rail=.5) for line, top, w in survey.bridges()] + PIER,
     buildings=[dict(outline=[at(*p) for p in CLUB], above=10, hidden=True, kind='clubhouse'),
                *[dict(outline=oval(e, n, r, r, 24), above=round(top - 181, 1), hidden=True, kind='shed') for e, n, r, top in TANKS]],

@@ -53,8 +53,8 @@ export const CARDS: Record<string, Card> = {
   'old-macdonald': { pars: '434435434443445454', tees: RESORT, within: 22, long: [341, 200, 375, 504, 175, 555, 363, 181, 416, 465, 445, 237, 346, 370, 535, 455, 546, 469] },
   'pacific-dunes': { pars: '445434444335435435', tees: RESORT, within: 20, long: [370, 368, 499, 463, 199, 316, 464, 400, 406, 206, 148, 529, 444, 145, 539, 338, 208, 591] },
   'pebble-beach': { within: 15, long: [378, 509, 397, 333, 189, 498, 107, 416, 483, 444, 370, 202, 401, 559, 393, 400, 182, 541] },
-  // The 16th's back tee on the card, 404 yards, is not on the ground: see tools/courses/lost-marsh.md.
-  'lost-marsh': { pars: '434544534' + '534454434', index: [13, 15, 1, 3, 11, 7, 9, 17, 5, 2, 18, 12, 10, 8, 6, 16, 14, 4], tees: ['Black', 'Silver', 'Green', 'Yellow'], within: 21, long: [340, 189, 474, 510, 266, 402, 460, 180, 445, 554, 171, 386, 393, 507, 404, 0, 212, 469] },
+  // The back tees on the card of the 7th, 497 yards, and the 16th, 404, are not on the ground: see tools/courses/lost-marsh.md.
+  'lost-marsh': { pars: '434544534' + '534454434', index: [13, 15, 1, 3, 11, 7, 9, 17, 5, 2, 18, 12, 10, 8, 6, 16, 14, 4], tees: ['Tournament', 'Championship', 'Player', 'Regular'], within: 21, long: [340, 189, 474, 510, 266, 402, 0, 180, 445, 554, 171, 386, 393, 507, 404, 0, 212, 469] },
   // The air survey measures most of its par fours and fives well short of the card, and the 16th 64 yards short: see tools/courses/tobacco-road.md.
   'tobacco-road': { pars: '543543434' + '454534434', index: [3, 11, 17, 9, 15, 13, 7, 5, 1, 6, 10, 14, 2, 8, 12, 16, 18, 4], tees: ['Ripper', 'Disc', 'Plow', 'Points', 'Cultivator'], within: 42, long: [558, 392, 152, 535, 333, 148, 411, 178, 427, 441, 531, 419, 573, 194, 365, 0, 142, 432] },
   'pinehurst-2': { within: 25, long: [402, 507, 387, 529, 588, 228, 424, 502, 191, 617, 483, 484, 385, 473, 202, 530, 207, 451] },

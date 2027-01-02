@@ -102,6 +102,7 @@ Downloads stay in `/tmp/course-cache/<id>`. After changing how the ground is mad
 
 Traps that cost earlier courses hours:
 
+- A lake with islands must be cut into pieces that overlap by 10 m or more, or brown lines show in the water. Then turn `look.reeds` off: each piece plants reeds over its whole box, which cost one course 250 draw calls. `walled` water also needs `createBulkheads(course)` in the scenery. See `lost-marsh.ts`.
 - The map can sit up to 5 m off the ground. A tee on the slope beside its pad shows it. `settle`, `level_tees` and `tee_slide` put it right.
 - If the map is older than a restoration, trace from the newest elevation: bunkers, ditches and new tees show clearly in the slope.
 - A topographic sheet dated this year can carry a photograph from before a restoration. Compare its bunkers with the hollows in the survey.

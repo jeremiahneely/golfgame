@@ -1,12 +1,13 @@
-import { BoxGeometry, Color, CylinderGeometry, DodecahedronGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, type Mesh, Quaternion, SphereGeometry, Vector3, type Object3D } from 'three';
+import { BoxGeometry, type BufferGeometry, Color, CylinderGeometry, DodecahedronGeometry, Group, InstancedMesh, Matrix4, MeshStandardMaterial, type Mesh, Quaternion, SphereGeometry, Vector3, type Object3D } from 'three';
 import type { Course } from '../course/course';
 import { rng } from '../physics/types';
 import { createBulkheads } from '../render/bulkhead';
 import { createReeds } from '../render/reeds';
+import { Scatter } from '../render/scatter';
 import { GLASS, Kit } from './kit';
 import { along, oblong, prism, type Spot } from './plan';
 
-const STONE = 0xb7a58a, BAND = 0xd6cbb6, BRICK = 0x8a6450, BROWN = 0x54483f, FASCIA = 0x3d342d, PALE = 0xd9d6cd, STEEL = 0x9aa0a2, CONCRETE = 0xbdb8ad, VERDIGRIS = 0x7fb3a2;
+const FASCIA = 0x3d342d, PALE = 0xd9d6cd, STEEL = 0x9aa0a2, CONCRETE = 0xbdb8ad, VERDIGRIS = 0x7fb3a2;
 const UP = new Vector3(0, 1, 0);
 /** Metres east and north of UTM 16N (457000, 4612000), as in tools/courses/lost-marsh.py. */
 const X = (e: number): number => e - 1250, Z = (n: number): number => 900 - n;
@@ -54,12 +55,18 @@ function rushes(course: Course, timber: Group): Object3D {
     data: { value: { ...course.data, look: { ...course.data.look, reeds: true }, water: [{ level: 0, outline: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] }] } },
     surface: { value: (x: number, z: number) => (built.has(key(x, z)) ? 'fairway' : course.surface(x, z)) },
   }) as Course;
-  const mesh = createReeds(lake, 0.7, time); mesh.castShadow = false; mesh.onBeforeRender = () => { time.value = performance.now() / 1000; };
-  return mesh;
+  // A clump is sixteen blades of thirty corners each; further off a few of them do, and the whole shore stays cheap.
+  const whole = createReeds(lake, 0.45, time), spots: Matrix4[] = [], tints: Color[] = [];
+  for (let i = 0; i < whole.count; i++) { const m = new Matrix4(), c = new Color(); whole.getMatrixAt(i, m); whole.getColorAt(i, c); spots.push(m); tints.push(c); }
+  const few = (blades: number): BufferGeometry => { const g = whole.geometry.clone(), all = whole.geometry.getIndex()!; g.setIndex(Array.from({ length: blades * 30 }, (_, i) => all.getX(i))); return g; };
+  const reeds = new Scatter([[whole.geometry, 45], [few(8), 130], [few(3), Infinity]], whole.material as MeshStandardMaterial, spots, tints, false), sort = reeds.children[0].onBeforeRender;
+  reeds.children[0].onBeforeRender = (...a) => { time.value = performance.now() / 1000; sort.apply(reeds.children[0], a); };
+  return reeds;
 }
 
-/** Two storeys of stone and glass under wide, low brown roofs. In its own frame x runs east-south-east along the long side, and +z faces the range. */
+/** Two storeys of brown brick, buff panels and glass under wide, low roofs edged in dark red, as in the club's own photographs. In its own frame x runs east-south-east along the long side, and +z faces the range. */
 function clubhouse(kit: Kit, course: Course): void {
+  const STONE = 0x7a614e, BRICK = 0x86705c, BAND = 0xb9a486, FASCIA = 0x66352d, BROWN = 0x6e675d, CEMENT = 0xb3ab9b;
   const floor = Math.max(course.height(X(960), Z(455)), course.height(X(975), Z(480))) + 0.1;
   kit.at(X(942), floor, Z(474), -0.439);
   const block = (x0: number, x1: number, z0: number, z1: number, eave: number, rise: number, flat: number): void => {
@@ -73,6 +80,7 @@ function clubhouse(kit: Kit, course: Course): void {
         const x = -l / 2 + 0.8 + step * (k + 0.5), h = step / 2 - 0.35;
         kit.box(x - h, x + h, 5.2, eave - 1.15, -0.02, 0.05, GLASS, 'glass').box(x - 0.05, x + 0.05, 5.2, eave - 1.15, 0, 0.1, FASCIA).box(x - h, x + h, eave - 1.9, eave - 1.82, 0, 0.1, FASCIA);
         kit.box(x - h, x + h, 0.9, 3.1, -0.02, 0.05, GLASS, 'glass').box(x - 0.05, x + 0.05, 0.9, 3.1, 0, 0.1, FASCIA);
+        kit.box(x - h, x + h, 4.5, 5.2, -0.02, 0.07, BAND).box(x - h, x + h, 0, 0.9, -0.02, 0.07, BAND);
         kit.box(x - step / 2 - 0.3, x - step / 2 + 0.3, -1, eave - 0.9, 0, 0.28, STONE);
       }
     });
@@ -100,6 +108,16 @@ function clubhouse(kit: Kit, course: Course): void {
   for (const x of [-18, -12.2, -6.6]) kit.box(x - 0.45, x + 0.45, -5, 4.1, -20.3, -19.4, STONE);
   balustrade(kit, [[-18.4, -13.6], [-18.4, -20.4], [-6.1, -20.4]], 4.5);
   for (const [x, z] of [[-16, -16], [-12.4, -17.6], [-8.9, -15.9]]) { kit.pole(x, z, 4.5, 7, 0.03, FASCIA, 6); const top = new CylinderGeometry(0.05, 1.5, 0.5, 8); top.translate(x, 6.9, z); kit.add(top, 0xa12a26); kit.box(x - 0.5, x + 0.5, 5.15, 5.22, z - 0.5, z + 0.5, 0x5a4630); }
+  // Two balconies of pale cement hang from the pavilion, and its chimney stands over the ridge with a pair of pots.
+  for (const [x0, x1] of [[-5, 1], [5.4, 10.8]]) { kit.box(x0, x1, 3.5, 4.5, -28.3, -26.6, CEMENT); balustrade(kit, [[x0 + 0.1, -26.7], [x0 + 0.1, -28.2], [x1 - 0.1, -28.2], [x1 - 0.1, -26.7]], 4.5); }
+  kit.box(-1.2, 1.4, 8.5, 12.4, -19.4, -17.8, STONE).box(-1.35, 1.55, 12.4, 12.65, -19.55, -17.65, BAND); for (const x of [-0.5, 0.7]) kit.box(x - 0.2, x + 0.2, 12.65, 13.3, -18.8, -18.4, BRICK);
+  // The terrace round the west end: a wall of buff block with brick piers, each with a cap and a low urn.
+  const edge: Spot[] = [[-18.3, -20.6], [-22.6, -20.6], [-22.6, 23.5], [-18.3, 23.5]];
+  prism(kit, oblong(-22.6, -18, -20.6, 23.5), -6, 4.1, BAND); kit.box(-22.7, -18, 4.1, 4.4, -20.7, 23.6, CEMENT); balustrade(kit, edge, 4.4);
+  for (let i = 0; i < 3; i++) along(kit, edge[i], edge[i + 1], (l) => {
+    const n = Math.max(1, Math.round(l / 5.5));
+    for (let k = 0; k <= n; k++) { const x = -l / 2 + (l * k) / n; kit.box(x - 0.5, x + 0.5, -6, 6, -0.5, 0.5, STONE).box(x - 0.62, x + 0.62, 6, 6.2, -0.62, 0.62, CEMENT).box(x - 0.4, x + 0.4, 6.2, 6.5, -0.4, 0.4, BRICK); }
+  });
   // Doors toward the putting green.
   kit.box(1, 5, 0, 2.7, -26.8, -26.68, GLASS, 'glass').box(0.6, 5.4, 2.7, 3, -28.4, -26.6, FASCIA);
 }

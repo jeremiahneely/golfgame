@@ -78,10 +78,10 @@ def cells(polys): polys = [p for p in polys if not p.is_empty]; return rasterize
 def cell(e, n): return int(N - n), int(e - W)
 
 # ---------------------------------------------------------------- water
-TEES2, TEES8 = (457888, 4612800), (458318, 4612796)  # the island of tees of the 2nd, and that of the 8th
+TEES2, TEES11 = (457888, 4612800), (458318, 4612796)  # the island of tees of the 2nd, and that of the 11th
 def islands():
     """The two islands of tees, which the map has as tees and fairway: each with a metre and a half of grass to its wall."""
-    lawn = shapely.union_all([p for p in turf('fairway', 'tee') if any(p.distance(shapely.Point(q)) < 30 for q in (TEES2, TEES8)) and p.area < 3500])
+    lawn = shapely.union_all([p for p in turf('fairway', 'tee') if any(p.distance(shapely.Point(q)) < 30 for q in (TEES2, TEES11)) and p.area < 3500])
     return [p.buffer(1.5) for p in getattr(lawn, 'geoms', [lawn]) if p.area > 300]
 def pieces(mask, smooth=.45):
     """A raster as outlines, its stairs smoothed."""
