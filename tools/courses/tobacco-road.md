@@ -49,4 +49,5 @@ Build: `python3 tools/fetch_course.py tobacco-road`, then `python3 tools/roads.p
 - The map joins the sand of holes 4 and 5 into one piece without its islands. All mapped bunkers are replaced by `sands()`.
 - Several pads are mapped as fairway: see `MISTAKEN` and `EXTRA`.
 - The 11th's pit is drawn twice, the second time only to give it a deeper orange than the sand it runs into.
+- Ground cells are 1.09 m: at 1.05 the download passes the 6 MB limit.
 - Reeds are off: photographs of the lake show none, and they cost 50 draw calls.

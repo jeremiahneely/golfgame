@@ -152,7 +152,7 @@ COURSE = dict(
     name='Tobacco Road', place='Sanford, North Carolina',
     blurb='Mike Strantz’s wild ride through an old sand quarry: blind shots over dunes, orange cliffs, and greens that hide until the last step.',
     order=3, opening=1, epsg=26917, origin=(X0, Y0), toward=(X0, Y0 + 1),
-    extent=(-600, 585, -890, 690), cell=1.05,
+    extent=(-600, 585, -890, 690), cell=1.09,
     dem=[], ept=[], lots=True, max_tree=36, level_tees=True, tee_slide=0, clear_paths=True, paths_in=True, detail=60, felled=[(-391.8, 403.2), (300.8, -263.1), (330.9, -242.3), (331.2, -236.2), (340.6, -285.9), (342.2, -270.2), (-424.2, 402.8), (-172.2, 315.2), (-123.0, 540.7), (44.5, 201.0), (49.2, 176.8), (338.3, -260.7), (352.2, -235.1), (136.2, 294.2), (-137.2, -452.8), (-120.8, -469.2), (-130.2, -460.8), (-119.8, -455.8), (-414.8, 154.2), (346.2, -17.2), (352.2, -11.8), (355.8, 1.2), (-175.8, 547.2), (-158.2, 548.2), (-190.2, 559.2), (-409.8, 151.8), (-378.8, 110.2), (-98.2, -220.2), (-90.8, -200.2)],
     trees=trees() + KNOWN + JUNIPERS + bushes(),
     species=[['loblolly-a', 'loblolly-b'], ['loblolly-b', 'loblolly-c'], ['loblolly-c'], ['hardwood-a', 'hardwood-b'], ['juniper-a', 'juniper-c']], treeSets=['trees', 'trees-georgia', 'trees-juniper'],
