@@ -195,7 +195,7 @@ Every course has a tournament of its own size, from `Tournament` on the first sc
 | --- | --- | --- | --- |
 | Championship, four rounds | Augusta National, the Old Course, Royal County Down, Royal Portrush, Greatest Hits: Links, Shinnecock Hills, Oakmont, Winged Foot West, Bethpage Black, Pinehurst No. 2, Pebble Beach, TPC Sawgrass, Greatest Hits: Parkland | Ropes, grandstands on every hole and three at the last, camera towers, a big leaderboard | A network |
 | Tour event, four rounds | Prairie Dunes, TPC Scottsdale, Shadow Creek (one round at night) | Ropes, stands at the last hole, and the stadium at Scottsdale's 16th | A network |
-| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Paradise Hills, Arroyo del Oso, South Lakes, Royal Portrush Valley | A few dozen people, one small stand | A local sports channel |
+| Regional open, two rounds | Sandia, Cochiti, Blackjack Ridge, LaFortune, UNM Championship, Paako Ridge, Ladera, Paradise Hills, Arroyo del Oso, South Lakes, Royal Portrush Valley, Lost Marsh | A few dozen people, one small stand | A local sports channel |
 | Local event, one round | Dam 9, UNM North, both Los Altos courses, Little Miami, Ladera Executive, Puerto del Sol, LaFortune Par 3 | Friends in folding chairs, a tent and a cooler | Somebody's phone |
 
 - **Playing.** `Final round` starts a few strokes behind the leader. The whole event can be played instead, with a cut after two rounds of the big ones, and is kept after every hole. A tie at the end is settled by sudden death on the last hole. Penalties count, and a golfer who dies has withdrawn.
@@ -403,6 +403,14 @@ Mike Strantz's course of 1998 in old sand quarries at Sanford, North Carolina, p
 - **Surveyed:** the ground (North Carolina's 1 m lidar of 2015), and the greens, fairways, tees and lake of OpenStreetMap. The islands of grass in the great sands are traced from a USGS aerial photograph of 2022.
 - **Landmarks** (`src/courses/tobacco-road.ts`): the board and tin clubhouse, the log house by the 14th, the boardwalks, the bells past the blind shots, the timber stairs, the silos behind the 13th.
 - **Guessed:** heights of buildings and trees, and the forward tees of eight holes, which no map shows.
+
+### Lost Marsh
+Charles Howard's course of 2003 in Hammond, Indiana, par 72, on a hill of steelworks slag beside George Lake. `tools/courses/lost-marsh.md` has the sources, a list of what each hole is known for, and every guess.
+
+- **Surveyed:** the ground, trees and tee islands (USGS lidar of 2017), and the greens, fairways, lake and paths of OpenStreetMap. The plans and heights of the clubhouse, tanks and pylons come from the lidar too.
+- **Landmarks** (`src/courses/lost-marsh.ts`): the timber-walled islands and bridges, the clubhouse, the oil tanks, the bell tower of Whiting, the refinery and Chicago.
+- **From photographs:** the clubhouse's brick and eaves, the timber walls and the white slag beach by the 10th.
+- **Guessed:** the far skyline and the inside of the clubhouse. The 7th and 16th play 33 and 69 yards short of the card, because no tee stands further back.
 
 ### Southern Hills
 The championship course in Tulsa, par 71. The West Nine beside it is scenery.
