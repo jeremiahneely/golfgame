@@ -395,6 +395,13 @@ The resort course behind the Wynn on the Las Vegas Strip, par 70.
 - **Landmarks** (`src/courses/wynn.ts`, modelled in Blender by `tools/wynn`): the Strip round the course, a Sphere that has something to say about your shots, the High Roller, the 18th's waterfall, the event pavilion.
 - **Guessed:** colours and shapes of the towers, the clubhouse front and the Tee House, the waterfall's rock, pins, lines of play, tree species, green speed 11, the chipping green, the food and the tournament.
 
+### Tobacco Road
+Mike Strantz's course of 1998 in old sand quarries at Sanford, North Carolina, par 71. `tools/courses/tobacco-road.md` has the sources, a list of what each hole is known for, and every guess.
+
+- **Surveyed:** the ground (North Carolina's 1 m lidar of 2015), and the greens, fairways, tees and lake of OpenStreetMap. The islands of grass in the great sands are traced from a USGS aerial photograph of 2022.
+- **Landmarks** (`src/courses/tobacco-road.ts`): the board and tin clubhouse, the log house by the 14th, the boardwalks, the bells past the blind shots, the timber stairs, the silos behind the 13th.
+- **Guessed:** heights of buildings and trees, and the forward tees of eight holes, which no map shows.
+
 ### Southern Hills
 The championship course in Tulsa, par 71. The West Nine beside it is scenery.
 

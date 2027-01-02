@@ -53,6 +53,8 @@ export const CARDS: Record<string, Card> = {
   'old-macdonald': { pars: '434435434443445454', tees: RESORT, within: 22, long: [341, 200, 375, 504, 175, 555, 363, 181, 416, 465, 445, 237, 346, 370, 535, 455, 546, 469] },
   'pacific-dunes': { pars: '445434444335435435', tees: RESORT, within: 20, long: [370, 368, 499, 463, 199, 316, 464, 400, 406, 206, 148, 529, 444, 145, 539, 338, 208, 591] },
   'pebble-beach': { within: 15, long: [378, 509, 397, 333, 189, 498, 107, 416, 483, 444, 370, 202, 401, 559, 393, 400, 182, 541] },
+  // The air survey measures most of its par fours and fives well short of the card, and the 16th 64 yards short: see tools/courses/tobacco-road.md.
+  'tobacco-road': { pars: '543543434' + '454534434', index: [3, 11, 17, 9, 15, 13, 7, 5, 1, 6, 10, 14, 2, 8, 12, 16, 18, 4], tees: ['Ripper', 'Disc', 'Plow', 'Points', 'Cultivator'], within: 42, long: [558, 392, 152, 535, 333, 148, 411, 178, 427, 441, 531, 419, 573, 194, 365, 0, 142, 432] },
   'pinehurst-2': { within: 25, long: [402, 507, 387, 529, 588, 228, 424, 502, 191, 617, 483, 484, 385, 473, 202, 530, 207, 451] },
   'sheep-ranch': { pars: '543434344454544345', tees: RESORT, within: 27, long: [549, 318, 120, 474, 198, 460, 155, 429, 399, 390, 529, 440, 510, 403, 321, 151, 326, 464] },
   shortys: { pars: '3333333333333333333', tees: ['Back', 'Middle', 'Front', 'Putting'], within: 6.1, long: [119, 124, 85, 80, 117, 84, 114, 104, 72, 101, 148, 133, 152, 161, 51, 123, 80, 92, 57] },

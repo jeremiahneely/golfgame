@@ -3,7 +3,9 @@ import type { Point } from './shapes';
 
 export interface Outline { outline: Point[]; hole?: string; colour?: string;
   /** A bunker with sloping banks on a course whose others are revetted. */
-  soft?: boolean }
+  soft?: boolean;
+  /** How far a bunker's sand is stained orange, 0 to 1, where `look.clay` gives the stain. */
+  clay?: number }
 
 /** One hole of the course. `green` counts into `CourseData.greens`; tees run from the longest to the shortest. */
 export interface HoleData {
@@ -146,6 +148,8 @@ export interface Look {
   moor?: boolean;
   /** Wooded country with gorse beside its holes, where the survey found shrubs. */
   gorse?: boolean;
+  /** What iron-stained clay does to the colour of `sand` where it is strongest, as multipliers. Each bunker's `clay` says how much of it that one has; its steep faces have more. */
+  clay?: [number, number, number];
   /** True where the exposed rock is black volcanic basalt. */
   basalt?: boolean;
   /** True where bunkers have upright faces of stacked turf. */

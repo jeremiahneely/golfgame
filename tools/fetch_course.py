@@ -159,6 +159,8 @@ for r in land:
         if not p.intersects(window) or not keep(r['class'], p): continue
         if any(p.intersection(q['poly']).area > .5 * p.area for q in shapes[r['class']]): continue  # mapped twice
         shapes[r['class']].append(dict(poly=p, hole=tags.get('hole'), colour=tags.get('tee')))
+if hasattr(config, 'clay'):  # how orange the sand of each bunker is
+    for b in shapes['bunker']: p = b['poly'].representative_point(); b['clay'] = config.clay(p.x, p.y)
 ponds = []
 timber = [shapely.Polygon(place(o)).buffer(0) for o in COURSE.get('walled', [])]  # ponds with upright timber for banks
 WET = COURSE.get('water_classes', ())  # other mapped water to fill, such as ('river', 'pond', 'lake')
@@ -618,7 +620,7 @@ def slit(poly):
     assert len(edge) > 200, 'the game rounds shorter outlines, which would bend the cuts'
     return [list(p) for p in edge]
 SOFT = shapely.union_all([shapely.Polygon(place(o)) for o in COURSE.get('soft', [])])  # where a course of revetted bunkers has ordinary ones
-def out_shapes(kind): return [{k: v for k, v in dict(outline=(slit if kind == 'bunker' else points)(s['poly']), hole=s['hole'], colour=s['colour'], soft=kind == 'bunker' and SOFT.contains(s['poly'].representative_point())).items() if v} for s in shapes[kind]]
+def out_shapes(kind): return [{k: v for k, v in dict(outline=(slit if kind == 'bunker' else points)(s['poly']), hole=s['hole'], colour=s['colour'], clay=s.get('clay'), soft=kind == 'bunker' and SOFT.contains(s['poly'].representative_point())).items() if v} for s in shapes[kind]]
 HEIGHT = .002 if np.abs(heights).max() < 65 else .004  # metres to a step, so 16 bits always reach
 heading = math.degrees(math.atan2(fwd[0], fwd[1])) % 360
 def loops(kind): return [points(p) for p in added.get(kind, [])]

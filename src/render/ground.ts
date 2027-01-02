@@ -37,6 +37,8 @@ uniform float uShore;
 uniform vec3 uTintMown;
 uniform vec4 uTintRough;
 uniform float uBasalt;
+// The stain of clay in bunker sand, and 1 where the course has any: then the dry grass channel holds how much, in the bunkers.
+uniform vec4 uClay;
 // How far the course is from tournament condition: 0 pristine, 1 hardly looked after.
 uniform float uWorn;
 // 1 where the course is in poor condition: see src/course/blight.ts.
@@ -47,7 +49,7 @@ ${BLIGHT_GLSL}
 // Metres a pixel spans, for whoever draws whole pixels of ground.
 float turfFoot = 0.0;
 vec2 fieldUv(vec2 p) { return (p - uArea.xy) * uArea.zw; }
-struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie, rock, bald, weed; };
+struct Turf { vec3 color; vec2 nap; float green, short_, sand, dry, duff, tee, waste, path, tarmac, prairie, rock, bald, weed, clay; };
 vec3 lin(float r, float g, float b) { return pow(vec3(r, g, b) / 255.0, vec3(2.2)); }
 // Prairie: metres at full scale, how far gusts have travelled with where the tufts end, and the wind's direction and strength.
 const float PRAIRIE_TALL = ${TALL.toFixed(2)}; uniform vec4 uGust, uWind;
@@ -121,6 +123,7 @@ Turf turfAt(vec2 p) {
   if (worn > 0.3) { t.sand *= 1.0 - 0.9 * smoothstep(0.3, 0.8, worn) * smoothstep(0.50, 0.58, near.b * 0.55 + n3.g * 0.45) * smoothstep(1.6, 0.2, a.b); }  // weeds creep in from the lip
   float mixed = step(0.001, uForest) * step(uForest, 0.01), lawn = mixed * b.b, links = uLinks * (1.0 - lawn), fescue = uFescue * (1.0 - lawn);
   t.duff = (1.0 - mixed) * b.b * smoothstep(0.25, 0.6, n2.g * 0.6 + n3.g * 0.4 + b.b * 0.35);
+  t.clay = b.g;
   t.dry = clamp(b.g * 1.25 + (n2.b - 0.5) * 0.5 * step(0.05, b.g), 0.0, 1.0);
   // Desert breaks into the turf in ragged tongues, and paths have crumbling edges.
   t.waste = smoothstep(0.38, 0.62, g.r + (n2.r - 0.5) * 0.5 + (n3.g - 0.5) * 0.35);
@@ -267,6 +270,7 @@ export function groundUniforms(course: Course, sun: Vector3, open = false): Grou
     cover[i * 4] = Math.max(0, Math.min(255, (f.tee.get(i) / 8 + 0.5) * 255)); cover[i * 4 + 1] = f.dry.get(i) * 255; cover[i * 4 + 2] = lawn ? lawn[i] : f.duff.get(i) * 255; cover[i * 4 + 3] = shade[i];
     const k = (n + i) * 4; cover[k] = f.waste.get(i) * 255; cover[k + 1] = Math.max(0, Math.min(255, (f.path.get(i) / 6 + 0.5) * 255)); cover[k + 2] = f.tarmac.get(i) * 255; if (course.prairie) cover[k + 3] = Math.min(255, (course.prairie.get(i) / TALL) * 255);
   }
+  if (course.data.look?.clay) { const clay = stained(course); for (let i = 0; i < n; i++) if (f.sand.get(i) > -0.8) cover[i * 4 + 1] = clay[i]; }
   if (course.rock) for (let i = 0; i < n; i++) if (!course.lawn || !course.prairie || f.waste.get(i) > 0.02) cover[(n + i) * 4 + 3] = Math.min(255, course.rock.get(i) * 255);
   if (open) { const roof = canopy(course); for (let i = 0; i < n; i++) cover[(2 * n + i) * 4] = roof[i]; }
   const layers = new DataArrayTexture(cover, h.nx, h.nz, open ? 3 : 2); layers.minFilter = layers.magFilter = LinearFilter; layers.needsUpdate = true;
@@ -286,11 +290,30 @@ export function groundUniforms(course: Course, sun: Vector3, open = false): Grou
     uPin: { value: new Vector2(course.pin.x, course.pin.z) },
     uTintMown: { value: new Vector3(...(course.data.look?.tint?.mown ?? [1, 1, 1])) },
     uTintRough: { value: new Vector4(...(course.data.look?.tint?.rough ?? [1, 1, 1]), course.data.look?.heather ? 1 : 0) },
-    uBasalt: { value: course.data.look?.basalt ? 1 : 0 }, uWorn: { value: wornBy(course.data.look?.stars) }, uPoor: { value: 0 },
+    uBasalt: { value: course.data.look?.basalt ? 1 : 0 }, uClay: { value: new Vector4(...(course.data.look?.clay ?? [1, 1, 1]), course.data.look?.clay ? 1 : 0) }, uWorn: { value: wornBy(course.data.look?.stars) }, uPoor: { value: 0 },
     uPlain: { value: 0 }, uLinks: { value: course.links ? 1 : 0 }, uForest: { value: course.data.look?.plants === 'wiregrass' ? 2 : course.data.look?.plants === 'bluestem' ? 1.25 : course.data.look?.forest ? 1 : course.data.look?.pinon ? 0.7 : course.lawn ? MIXED : 0 }, uRevet: { value: course.data.look?.revetted ? 1 : 0 }, uFescue: { value: course.data.look?.fescue ? 1 : 0 }, uShore: { value: course.shore ? 1 : 0 }, uTide: { value: course.data.sea ?? -1e3 },
     uOcean: { value: course.data.sea === undefined ? 0 : 1 }, uCoastAxis: { value: coastAxis }, uSeaTime: { value: 0 },
     uGust: { value: new Vector4(0, 0, 0, 100) }, uWind: { value: new Vector4(1, 0, 0, 0) },
   };
+}
+
+/** How orange the sand of each bunker is, 0 to 255: by the bunker, and deeper where its face is steep and bares the clay. */
+function stained(course: Course): Uint8Array {
+  const h = course.heights, { nx, nz, cell, minX, minZ } = h, out = new Uint8Array(nx * nz), z = h.data, sand = course.fields.sand;
+  for (const { outline, clay } of course.data.bunkers) if (clay) {
+    let top = Infinity, foot = -Infinity; for (const p of outline) { top = Math.min(top, p[1]); foot = Math.max(foot, p[1]); }
+    for (let j = Math.max(1, Math.floor((top - minZ) / cell) - 1), end = Math.min(nz - 2, Math.ceil((foot - minZ) / cell) + 1); j <= end; j++) {
+      // The row's crossings, a cell to spare on either side so that the edge is as orange as the rest.
+      const at = Math.max(top + 1e-3, Math.min(foot - 1e-3, minZ + j * cell)), cross: number[] = [];
+      for (let i = 0, k = outline.length - 1; i < outline.length; k = i++) { const [ax, az] = outline[k], [bx, bz] = outline[i]; if (az > at !== bz > at) cross.push(ax + ((at - az) / (bz - az)) * (bx - ax)); }
+      cross.sort((a, b) => a - b);
+      for (let c = 0; c + 1 < cross.length; c += 2) for (let i = Math.max(1, Math.floor((cross[c] - minX) / cell) - 1), last = Math.min(nx - 2, Math.ceil((cross[c + 1] - minX) / cell) + 1); i <= last; i++) {
+        const o = j * nx + i; if (sand.get(o) < -2 * cell) continue;
+        const steep = Math.hypot(z[o + 1] - z[o - 1], z[o + nx] - z[o - nx]) / (2 * cell); out[o] = Math.max(out[o], Math.min(255, 255 * clay * (0.55 + 0.9 * Math.min(1, Math.max(0, steep - 0.15) / 0.5))));
+      }
+    }
+  }
+  return out;
 }
 
 /** The trace of forest by which the ground shaders know a links that has ordinary turf on some of its holes. */
@@ -529,6 +552,8 @@ sandC *= mix(vec3(0.80, 0.83, 0.83), vec3(1.12, 1.08, 1.01), sandTone) * (1.0 - 
 // Sand that is seldom raked or topped up goes grey-brown, with earth washed in.
 sandC *= mix(vec3(1.0), mix(vec3(0.42, 0.36, 0.28), vec3(0.78, 0.70, 0.58), sandTone), uWorn);
 sandC *= 0.89 + 0.16 * read(uNoise, texP, 3.1).a + 0.08 * skim;
+// Clay washes down from the faces in tongues.
+sandC *= mix(vec3(1.0), uClay.rgb, uClay.a * clamp(turf.clay * (0.55 + 0.55 * t2.b + 0.45 * t1.r), 0.0, 1.0));
 c = mix(c, sandC, turf.sand);
 }
 if (WHEN(wall > 0.0)) {
