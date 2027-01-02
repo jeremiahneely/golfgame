@@ -22,6 +22,8 @@ export class Trial {
   top = 0;
   /** The most alcohol in the driver's blood while it told on the driving, in percent. */
   bac = 0;
+  /** Seconds on and off the path on each hole, for the squares of the recap. */
+  readonly holes: { path: number; off: number }[] = [];
   missed = false; ending: RunEnding | null = null;
   /** What the cart was on a moment ago. */
   under: Under = 'path';
@@ -43,7 +45,7 @@ export class Trial {
   update(dt: number, at: Spot, driving: boolean, paved: boolean, speed: number): Gate | null {
     if (this.over) return null; const g = this.gate!, was = this.was; this.was = { x: at.x, y: at.y, z: at.z };
     this.under = g.gap ? 'gap' : paved ? 'path' : 'off';
-    if (this.started) { this.time += dt; if (driving) { this[this.under] += dt; this.top = Math.max(this.top, speed); } }
+    if (this.started) { this.time += dt; if (driving) { this[this.under] += dt; const h = (this.holes[g.hole] ??= { path: 0, off: 0 }); if (this.under !== 'gap') h[this.under] += dt; this.top = Math.max(this.top, speed); } }
     if (!driving || !was) return null;
     const a = along(g, was), b = along(g, at); let through = false;
     if (a < 0 !== b < 0 && Math.abs(b - a) < 8) { const t = a / (a - b), side = Math.abs(across(g, was) * (1 - t) + across(g, at) * t); through = side < g.half + SLACK && Math.abs(at.y - g.y) < 3; }

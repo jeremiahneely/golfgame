@@ -44,6 +44,7 @@ import { grumble, mood, uproar } from './operators';
 import { DRILLS, record, saveOptions, type Options, type Help } from './options';
 import { Party, cartMove, colourOf, shade, teeSpots, SHEET, type Doing } from './party';
 import { Practice } from './practice';
+import { trialRecap } from './recap';
 import { Race, runSlip, runTable, runTitle } from './race';
 import { gateName } from './trialPanel';
 import { holesOf, overPar, saveRound, scorecard, type Round } from './round';
@@ -495,7 +496,7 @@ export class Game {
     if (best) { this.options.bests = { ...this.options.bests, [key]: tenths }; saveOptions(this.options); }
     this.sound.engine(null); this.hud.show(); this.hud.hideToast(); this.hud.mark(0, 0, null); this.race!.hide(true); this.keys.clear();
     const said = t.ending === 'done' ? (best ? (old === undefined ? 'Your first time round this course.' : `Your best yet, by ${clock((old - tenths) * 100)}.`) : `Your best is ${clock(old * 100)}.`) : c ? `You got ${portion(c)} of the way round.` : 'You had hardly set off, so this run is not kept.';
-    this.hud.dialog([box('heading', el('p', `${this.course.data.name}, cart path time trial`), el('h1', c ? runTitle(c) : t.ending === 'dead' ? 'Did not survive' : 'Wrecked the cart')), el('p', said), ...(c ? [runTable(c), runSlip(c, (n) => { this.options.name = n; saveOptions(this.options); })] : []),
+    this.hud.dialog([box('heading', el('p', `${this.course.data.name}, cart path time trial`), el('h1', c ? runTitle(c) : t.ending === 'dead' ? 'Did not survive' : 'Wrecked the cart')), el('p', said), ...(c ? [runTable(c), runSlip(c, () => trialRecap(c, this.course.data.name, t.holes, t.hole), (n) => { this.options.name = n; saveOptions(this.options); })] : []),
       buttons([{ label: 'Leave', act: () => this.quit() }, { label: 'Back to the tee', act: () => this.leaveRace() }, { label: 'Run it again', go: true, act: () => this.raceAgain() }])]);
   }
   /** Puts everything back as it was before the trial, with a cart in one piece. */

@@ -5,6 +5,7 @@ import { Golfer } from '../src/actors/golfer';
 import { loopOf, type Gate, type Loop } from '../src/course/loop';
 import { CameraRig } from '../src/game/camera';
 import { Explorer } from '../src/game/explore';
+import { HOME, trialRecap } from '../src/game/recap';
 import { Trial } from '../src/game/trial';
 import { bacText, ahead, clock, onPath, portion, runFrom, type RunCard } from '../src/net/run';
 import { golferAssets } from './golferFixture';
@@ -28,6 +29,12 @@ describe('a cart path time trial', () => {
   });
   it('gives an unfinished run the share of the loop behind it', () => {
     const t = new Trial(line); drive(t, [0, -5], [0, 60]); t.drank(0.012); expect(t.bac).toBe(0); t.drank(0.0812); t.drank(0.05); t.stop('wreck'); const c = t.card('a-run-of-it', 'Ann', 'dam9', 9, 1000, 'sunny'); expect([c.ending, c.done, c.passed, portion(c), bacText(c)]).toEqual(['wreck', 500, 2, '50%', '0.08%']); drive(t, [0, 60], [0, 101]); expect(t.next).toBe(2);
+  });
+  it('is shared with a square for each hole', () => {
+    const t = new Trial({ ...line, gates: line.gates.map((g, i) => ({ ...g, hole: i })) }); drive(t, [0, -5], [0, 30]); drive(t, [0, 30], [0, 60], false); t.stop('wreck'); const c = { ...t.card('a-run-of-it', 'Ann', 'dam9', 9, 1000, 'snow'), bac: 97 };
+    expect(t.hole).toBe(2); const said = trialRecap(c, 'Dam 9', t.holes, t.hole).split('\n');
+    expect(said).toEqual(['Realm Golf+ 🏁 Dam 9 · Cart path time trial', `Wrecked the cart · 50% of the way in ${clock(c.time)}`, `${Math.round(onPath(c) * 100)}% on the path · Top 22 mph · Snow · BAC 0.10%`, '🟩🟨💥⬜⬜⬜⬜⬜⬜', HOME]);
+    const whole = trialRecap({ ...c, ending: 'done', holes: 18, bac: 0 }, 'Dam 9', [{ path: 1, off: 9 }], 17).split('\n'); expect(whole[1]).toBe(clock(c.time)); expect(whole[2]).not.toContain('BAC'); expect(whole.slice(3, 5)).toEqual(['🟥🟩🟩🟩🟩🟩🟩🟩🟩', '🟩🟩🟩🟩🟩🟩🟩🟩🟩']);
   });
   it('can be driven round a real course', () => {
     const course = loadCourse('dam9'), loop = loopOf(course)!, golfer: Golfer = new Golfer(golferAssets(), { height: (x, z) => course.stand(x, z, golfer.group.position.y) }), e = new Explorer(course, golfer, new Cart(), new CameraRig(new PerspectiveCamera(), course)), P = loop.points, t = new Trial(loop), g = loop.gates[0], car = e.body;
