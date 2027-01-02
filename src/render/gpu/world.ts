@@ -65,7 +65,7 @@ export class GpuWorldView implements View {
   private readonly flag = new Flag(); private readonly others: Flag[];
   private readonly terrain: Terrain;
   readonly ball: BallView; readonly tracer = new Tracer(); readonly guide: AimGuide; readonly beads: SlopeBeads; readonly practice: PracticeGround; readonly debris: Debris; private readonly lamps: Lamps;
-  readonly water: GpuPonds; private readonly sea: GpuSea | null; private frame = 0;
+  readonly water: GpuPonds; private readonly sea: GpuSea | null;
   private readonly marks: GpuMarks; private readonly mini: MiniGolfView | null; private readonly scrub: Scrub; private readonly trees: GpuTrees; private grass: GpuGrass; private readonly balloons: Balloons | null; readonly ascent: AscentView | null;
   private readonly actors: Object3D[] = [];
   private readonly uniforms: GroundUniforms; private readonly ground: GroundNodes; private readonly kept: Kept; private readonly sun: Vector3; private readonly skylight: Skylight; private readonly falling: Falling; private readonly sunlight: Sunlight; readonly post: Film;
@@ -340,7 +340,7 @@ export class GpuWorldView implements View {
     this.part(cam.position, dt, wind); this.trees.update(cam.position, this.time, cam, this.post.whole.y);
     this.sunlight.drift.value.set(this.time * 3.1, this.time * 1.4);
     this.sunlight.update(cam.position, ahead, this.course.height(cam.position.x, cam.position.z), this.parked, (map, at, half) => this.trees.cast(map, at, half, this.sun));
-    this.falling.update(dt, cam, this.post.whole.y); this.sea?.update(cam.position); this.water.update(r, this.scene, cam, this.time, wind, this.settings.mirror < 1000 && this.frame++ % 2 === 1);
+    this.falling.update(dt, cam, this.post.whole.y); this.sea?.update(cam.position); this.water.update(r, this.scene, cam, this.time, wind, this.settings.mirror < 1000 ? 2 : 1);
     this.before?.(r as unknown as Painter);
     this.post.render(this.scene, cam, this.sun, this.time); if (this.open) this.send(); this.backlog.sent(this.finished());
   }

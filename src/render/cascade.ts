@@ -1,8 +1,9 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, PlaneGeometry, Matrix4, Mesh, MeshStandardMaterial, Points, Quaternion, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedBufferGeometry, PlaneGeometry, Matrix4, Mesh, MeshStandardMaterial, Points, Quaternion, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Object3D } from 'three';
 import type { Course } from '../course/course';
 import { fbm } from '../course/shapes';
 import { rng } from '../physics/types';
 import { engine, port } from './port';
+import { Scatter } from './scatter';
 
 /** Water spilling from `from` down to `to`, both out over the water, `width` metres across. */
 export interface Fall { from: [number, number]; to: [number, number]; top: number; foot: number; width: number;
@@ -60,8 +61,7 @@ export function createCascades(course: Course, falls: readonly Fall[], fountains
     }
   }
   if (stones.length) {
-    const mesh = new InstancedMesh(boulder(), new MeshStandardMaterial({ roughness: 0.95, flatShading: true }), stones.length);
-    stones.forEach(({ m, c }, i) => { mesh.setMatrixAt(i, m); mesh.setColorAt(i, c); }); mesh.castShadow = mesh.receiveShadow = true; mesh.computeBoundingSphere(); group.add(mesh);
+group.add(new Scatter([[boulder(), 40], [boulder(1), 110], [boulder(0), 0]], new MeshStandardMaterial({ roughness: 0.95, flatShading: true }), stones.map((o) => o.m), stones.map((o) => o.c), true));
   }
   for (const f of fountains) { const p = spray(f, random, flow); tick(p); group.add(p); }
   return group;

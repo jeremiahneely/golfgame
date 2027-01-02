@@ -2,6 +2,7 @@ import { Frustum, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4
 import { NodeMaterial, RenderTarget, type WebGPURenderer } from 'three/webgpu';
 import type { Course } from '../../course/course';
 import type { GroundUniforms } from '../ground';
+import { MIRROR } from '../scatter';
 import { rippleNormals } from '../sky';
 import { airOf } from '../sun';
 import { live } from './material';
@@ -38,39 +39,89 @@ fn pondSurface(w: vec3f, eye: vec3f, sun: vec3f, sunColor: vec3f, dx: vec2f, dy:
 
 /** Ponds: the world upside down in them, broken by ripples that gusts drive across, and a muddy bed that shows through at the edge. */
 export class GpuPonds {
-  readonly meshes: Mesh[]; private readonly target: RenderTarget; private readonly mirror = new PerspectiveCamera(); private readonly into = uniform(new Matrix4()); private readonly time = uniform(0); private readonly wind = uniform(new Vector2(2, 1)); private readonly ring = uniform(new Vector4(0, 0, -100, 0));
-  private readonly ripple: Texture; private level = 0; private readonly seen = new Matrix4(); private age = 0; private readonly frustum = new Frustum(); private readonly plain: { value: number };
+  readonly meshes: Mesh[]; /** The outline of each pond, pulled tight round it, as x and z. */ private readonly outlines: number[][]; /** Some hundred spots of water of each, as x and z, to tell how far off it is. */ private readonly spots: number[][]; private readonly target: RenderTarget; private readonly mirror = new PerspectiveCamera(); private readonly into = uniform(new Matrix4()); private readonly time = uniform(0); private readonly wind = uniform(new Vector2(2, 1)); private readonly ring = uniform(new Vector4(0, 0, -100, 0));
+  private readonly ripple: Texture; private level = 0; /** The level and the lens that the last mirrored picture was drawn for, and the part of it that was drawn. */ private drawn = { level: 0, fov: 0, part: [0, 0, 0, 0] }; private readonly seen = new Matrix4(); private age = 99; private readonly frustum = new Frustum(); private readonly plain: { value: number };
 
   constructor(course: Course, u: GroundUniforms, g: GroundNodes, sun: Vector3, private size: number) {
+    this.mirror.layers.enable(MIRROR);
     // With as many samples as the scene, a phone's small mirror can use the shaders already built for it instead of a second set.
     this.plain = u.uPlain as { value: number }; const t = this.target = new RenderTarget(16, 16, { samples: size < 700 ? 4 : 0, storeMultisampledColorBuffer: false, storeMultisampledDepthBuffer: false, type: HalfFloatType, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter }), r = this.ripple = rippleNormals(); r.wrapS = r.wrapT = RepeatWrapping;
     const m = new NodeMaterial(), mirror = texture(t.texture), ripple = texture(r); m.transparent = true;
-    const c = Fn(() => POND({ w: positionWorld, eye: cameraPosition, sun: uniform(sun), sunColor: live({ value: airOf(course.data).light.color }, 'color').mul(live(airOf(course.data).look, 'vec4').z), dx: dFdx(positionWorld.xz).mul(finer), dy: dFdy(positionWorld.xz).mul(finer), t: this.time, wind: this.wind, still: uniform(course.data.look?.stillWater ? 1 : 0), ring: this.ring, seen: this.into.mul(vec4(positionWorld, 1)), area: g.area, mirror, mirrorS: sampler(mirror), ripple, rippleS: sampler(ripple), shapes: g.shapes, shapesS: sampler(g.shapes), cover: g.cover, coverS: sampler(g.cover), height: g.height, heightS: sampler(g.height), noise: g.noise, noiseS: sampler(g.noise) }).toVar('pond'))();
+    // The mirrored picture is looked up where the mirrored ray is 40 m past the water. From where it was drawn that is the same spot as the water itself, and after a step from there it is where the trees on the far bank have gone.
+    const past = positionWorld.add(positionWorld.sub(cameraPosition).normalize().mul(vec3(40, -40, 40)));
+    const c = Fn(() => POND({ w: positionWorld, eye: cameraPosition, sun: uniform(sun), sunColor: live({ value: airOf(course.data).light.color }, 'color').mul(live(airOf(course.data).look, 'vec4').z), dx: dFdx(positionWorld.xz).mul(finer), dy: dFdy(positionWorld.xz).mul(finer), t: this.time, wind: this.wind, still: uniform(course.data.look?.stillWater ? 1 : 0), ring: this.ring, seen: this.into.mul(vec4(past, 1)), area: g.area, mirror, mirrorS: sampler(mirror), ripple, rippleS: sampler(ripple), shapes: g.shapes, shapesS: sampler(g.shapes), cover: g.cover, coverS: sampler(g.cover), height: g.height, heightS: sampler(g.height), noise: g.noise, noiseS: sampler(g.noise) }).toVar('pond'))();
     m.colorNode = vec4(vec3(c.xyz), 1); m.opacityNode = c.w; this.meshes = pondSheets(course, m);
+    this.outlines = this.meshes.map((w) => { const at = w.geometry.getAttribute('position'), all: [number, number][] = []; for (let i = 0; i < at.count; i++) all.push([at.getX(i) + w.position.x, at.getZ(i) + w.position.z]); return hull(all).flat(); });
+    this.spots = this.meshes.map((w) => { const at = w.geometry.getAttribute('position'), out: number[] = []; for (let i = 0; i < at.count; i += Math.max(1, Math.floor(at.count / 200))) out.push(at.getX(i) + w.position.x, at.getZ(i) + w.position.z); return out; });
   }
   resize(size: number): void { this.size = size; this.age = 99; this.seen.elements[0] = 9; }
   splash(x: number, z: number, time: number): void { this.ring.value.set(x, z, time, 1); }
 
   off = false;
-  /** Draws the mirrored scene if a pond is in view. Things on layer 1 are left out. */
-  update(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, time: number, wind: { windX: number; windZ: number }, skip: boolean): void {
-    this.time.value = time; this.wind.value.set(wind.windX, wind.windZ); if (skip || this.off || !this.meshes.length) return;
-    const still = this.seen.equals(camera.matrixWorld); if (still && ++this.age < 5) return;
-    this.frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); let near = 260;
-    for (const w of this.meshes) { if (!this.frustum.intersectsObject(w)) continue; const s = w.geometry.boundingSphere!, d = Math.hypot(s.center.x - camera.position.x, s.center.z - camera.position.z) - s.radius; if (d < near) { near = d; this.level = w.position.y; } }
-    if (near === 260 || camera.position.y < this.level + 0.05) return; this.age = 0; this.seen.copy(camera.matrixWorld);
+  /** Draws the mirrored scene if a pond is in view and the last one will no longer do, but never sooner than after `every` pictures. Things on layer 1 are left out. */
+  update(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, time: number, wind: { windX: number; windZ: number }, every: number): void {
+    this.time.value = time; this.wind.value.set(wind.windX, wind.windZ); this.age++; if (this.age < every || this.off || !this.meshes.length) return;
+    this.frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); let near = 260; const box = [1, 1, 0, 0];
+    for (const [i, w] of this.meshes.entries()) { if (!this.frustum.intersectsObject(w)) continue; within(box, this.outlines[i], w.position.y, M); const s = w.geometry.boundingSphere!, d = Math.hypot(s.center.x - camera.position.x, s.center.z - camera.position.z) - s.radius; if (d < near) { near = d; this.level = w.position.y; } }
+    if (near === 260 || camera.position.y < this.level + 0.05 || (this.age < (this.seen.equals(camera.matrixWorld) ? OLD * 2 : OLD) && !this.stale(camera) && this.holds(box))) return; this.age = 0; this.seen.copy(camera.matrixWorld);
     const h = Math.round(this.size * 0.7), wide = Math.round(h * camera.aspect); this.target.setSize(wide, h);
-    const m = this.mirror, pos = new Vector3().setFromMatrixPosition(camera.matrixWorld), look = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(pos), up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion), two = 2 * this.level;
-    m.position.set(pos.x, two - pos.y, pos.z); m.up.set(up.x, -up.y, up.z); m.lookAt(look.x, two - look.y, look.z); m.view = camera.view; m.fov = camera.fov; m.aspect = camera.aspect; m.near = camera.near; m.far = camera.far;
+    // Only the part of the picture with water in it is ever looked up, give or take the ripples and a quick turn of the head, so nothing else is drawn or even sent.
+    const part = cut(box, wide, h, ROOM), [x0, y0, x1, y1] = part; this.drawn = { level: this.level, fov: camera.fov, part }; if (x1 <= x0 || y1 <= y0) return;
+    const m = this.mirror; turnOver(m, camera, this.level); m.view = camera.view; m.fov = camera.fov; m.aspect = camera.aspect; m.near = camera.near; m.far = camera.far;
     // Told beforehand how this renderer counts depth, or three would work the matrix out again and lose the cut made below.
     m.coordinateSystem = WebGPUCoordinateSystem; (m as unknown as { _reversedDepth: boolean })._reversedDepth = true; m.updateProjectionMatrix(); m.updateMatrixWorld();
     this.into.value.set(0.5, 0, 0, 0.5, 0, -0.5, 0, 0.5, 0, 0, 1, 0, 0, 0, 0, 1).multiply(m.projectionMatrix).multiply(m.matrixWorldInverse);
     // The near plane is laid on the water, so that nothing under it is mirrored. Depth here runs from one at the eye to nothing far away.
     const plane = new Plane(new Vector3(0, 1, 0), -this.level + 0.02).applyMatrix4(m.matrixWorldInverse), c = plane.normal, e = m.projectionMatrix.elements, D = m.far;
     const a = D / ((c.x * (Math.sign(c.x) + e[8]) * D) / e[0] + (c.y * (Math.sign(c.y) + e[9]) * D) / e[5] - c.z * D + plane.constant);
-    e[2] = -a * c.x; e[6] = -a * c.y; e[10] = -1 - a * c.z; e[14] = -a * plane.constant; m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
+    e[2] = -a * c.x; e[6] = -a * c.y; e[10] = -1 - a * c.z; e[14] = -a * plane.constant;
+    const sx = wide / (x1 - x0), sy = h / (y1 - y0); m.projectionMatrix.premultiply(CROP.set(sx, 0, 0, sx - (2 * x0 * sx) / wide - 1, 0, sy, 0, 1 - sy + (2 * y0 * sy) / h, 0, 0, 1, 0, 0, 0, 0, 1)); this.target.viewport.set(x0, y0, x1 - x0, y1 - y0);
+    m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
     const was = renderer.getRenderTarget(); for (const w of this.meshes) w.visible = false; const plain = this.plain.value; this.plain.value = 1; renderer.setRenderTarget(this.target); renderer.render(scene, m); renderer.setRenderTarget(was); this.plain.value = plain; for (const w of this.meshes) w.visible = true;
+  }
+  /** Whether the last mirrored picture has all the water in `box`, with room to spare. */
+  private holds(box: number[]): boolean {
+    const [x0, y0, x1, y1] = cut(box, this.target.width, this.target.height, ROOM / 2), p = this.drawn.part; return x0 >= p[0] && y0 >= p[1] && x1 <= p[2] && y1 <= p[3];
+  }
+  /**
+   * Whether the eye has moved too much for the last mirrored picture, over the nearest water in view. The water looks things up by where they were in it, so a turn only brings in
+   * what was past its edge. A step shifts what is mirrored by the step over its distance, and that is at least as far off as the water.
+   */
+  private stale({ matrixWorld: { elements: now }, fov }: PerspectiveCamera): boolean {
+    if (this.drawn.level !== this.level || Math.abs(this.drawn.fov - fov) > 1) return true; const was = this.seen.elements, turn = Math.hypot(now[8] - was[8], now[9] - was[9], now[10] - was[10]) + Math.abs(now[1] - was[1]), step = Math.hypot(now[12] - was[12], now[13] - was[13], now[14] - was[14]); if (turn > TURN) return true;
+    let near = 1e9; for (const [i, w] of this.meshes.entries()) { if (!this.frustum.intersectsObject(w)) continue; const s = this.spots[i]; for (let k = 0; k < s.length; k += 2) near = Math.min(near, Math.hypot(s[k] - now[12], s[k + 1] - now[14])); } return step > (near + 8) * STEP;
   }
   dispose(): void { this.target.dispose(); this.ripple.dispose(); }
 }
-const M = new Matrix4();
+const M = new Matrix4(), CROP = new Matrix4();
+/** How far beside the water the mirrored picture may be looked up, as a share of its size. */
+const ROOM = 0.1;
+/** A mirrored picture serves for this many pictures at most, for the sake of what moves in it, and until the eye has turned by this, in radians, or gone this share of the way to the water. */
+const OLD = 5, TURN = 0.02, STEP = 0.004;
+
+/** Puts the camera `m` where `camera` would be if the water at height `level` were a pane of glass and the eye stood below it. It sees left and right the other way round. */
+export function turnOver(m: PerspectiveCamera, camera: PerspectiveCamera, level: number): void {
+  const pos = new Vector3().setFromMatrixPosition(camera.matrixWorld), look = new Vector3(0, 0, -1).applyQuaternion(camera.quaternion).add(pos), up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion), two = 2 * level;
+  m.position.set(pos.x, two - pos.y, pos.z); m.up.set(up.x, -up.y, up.z); m.lookAt(look.x, two - look.y, look.z);
+}
+/** The pixels (left, top, right, bottom) of the mirrored picture that the water in `box` looks up, with `room` beside it, `box` being where it is on the screen. What is on the left there is on the right in the mirrored picture. */
+export function cut(box: number[], wide: number, high: number, room: number): [number, number, number, number] {
+  return [Math.max(0, Math.floor((1 - box[2] - room) * wide)), Math.max(0, Math.floor((box[1] - room) * high)), Math.min(wide, Math.ceil((1 - box[0] + room) * wide)), Math.min(high, Math.ceil((box[3] + room) * high))];
+}
+
+/** The tightest outline without dents round some points. */
+export function hull(points: [number, number][]): [number, number][] {
+  const p = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (p.length < 4) return p;
+  const half = (from: [number, number][]) => { const out: [number, number][] = []; for (const c of from) { for (;;) { const b = out.at(-1), a = out.at(-2); if (!a || !b || (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0) break; out.pop(); } out.push(c); } out.pop(); return out; };
+  return [...half(p), ...half(p.reverse())];
+}
+/** Widens `box` (left, top, right, bottom, from 0 to 1 across the screen) until it holds a flat outline at height `y`, as `view` shows it. What lies behind the eye is cut off. */
+export function within(box: number[], outline: number[], y: number, view: Matrix4): void {
+  const e = view.elements, n = outline.length, at = (i: number) => { const x = outline[i % n], z = outline[(i + 1) % n]; return [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[3] * x + e[7] * y + e[11] * z + e[15]]; };
+  const put = (x: number, v: number, w: number) => { const u = (x / w) * 0.5 + 0.5, t = 0.5 - (v / w) * 0.5; box[0] = Math.min(box[0], u); box[1] = Math.min(box[1], t); box[2] = Math.max(box[2], u); box[3] = Math.max(box[3], t); };
+  for (let i = 0; i < n; i += 2) {
+    const a = at(i), b = at(i + 2); if (a[2] >= NEAR) put(a[0], a[1], a[2]);
+    if (a[2] >= NEAR !== b[2] >= NEAR) { const k = (NEAR - a[2]) / (b[2] - a[2]); put(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, NEAR); }
+  }
+}
+const NEAR = 0.05;

@@ -130,6 +130,7 @@ This is where a good course and a great one part. List the five things that some
 - Give anything solid a `hidden` building in the config, so that balls and people meet it.
 - Repeated things are one `InstancedMesh`, split into tiles of 150 to 260 m so that what is out of view costs nothing.
 - Hills painted on the horizon: set `group.userData.painted` to the distance in metres where they start, or the haze turns them grey. A material with `fog: false` needs `userData.far = true`.
+- Stones, clumps of grass and other small things that stand all over the course go into a `Scatter` (`src/render/scatter.ts`), with plainer shapes for further off. Put into an `InstancedMesh`, every copy is drawn in full at any distance.
 - Only `.json` files that are courses may lie directly in `src/courses/`; put other data in a folder below it, such as `src/courses/planting/`.
 - Lean low plants with the slope they stand on, or they look like stepping stones.
 - A creek that runs through a pipe under a road or path must not be cut through it. Leave the ground there as surveyed, or traffic drops into the bed (`PIPES` in `shadow_creek_survey.py`).
