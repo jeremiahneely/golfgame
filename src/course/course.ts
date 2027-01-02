@@ -336,7 +336,7 @@ export class Course implements World {
     return this.margin(x, z) || this.inside.bilinear(x, z) < 0;
   }
   /** Where the detailed ground is about to run out. */
-  private margin(x: number, z: number): boolean { const h = this.heights; return x < h.minX + 8 || z < h.minZ + 8 || x > h.minX + (h.nx - 1) * h.cell - 8 || z > h.minZ + (h.nz - 1) * h.cell - 8; }
+  margin(x: number, z: number): boolean { const h = this.heights; return x < h.minX + 8 || z < h.minZ + 8 || x > h.minX + (h.nx - 1) * h.cell - 8 || z > h.minZ + (h.nz - 1) * h.cell - 8; }
 
   /** Out of bounds, but nothing stops a ball or a golfer from going there. */
   loose(x: number, z: number): boolean { return !!this.roads?.open(x, z) && !this.margin(x, z); }

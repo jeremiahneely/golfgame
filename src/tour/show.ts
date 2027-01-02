@@ -3,6 +3,7 @@ import type { Course } from '../course/course';
 import { clockAt, type Weather } from '../course/weather';
 import type { Sound } from '../game/audio';
 import type { CameraRig } from '../game/camera';
+import { sees } from '../game/cameras';
 import type { Caddie, Spot } from '../game/caddie';
 import type { Options } from '../game/options';
 import { holesOf, type Round } from '../game/round';
@@ -38,7 +39,7 @@ export class Show {
   private scenes: Scene[] = []; private clock = 0; private begun = false;
   /** The rival on screen, and a ball of theirs. */
   private rival: Golfer | null = null; private stage: V3 | null = null;
-  private eye: { a: Eye | null; b: Eye | null; tower: boolean; cut: boolean; low: Eye | null } | null = null; private cheer: { from: number; until: number; at: Eye; look: Eye } | null = null;
+  private eye: { a: Eye | null; b: Eye | null; cut: boolean; low: Eye | null } | null = null; private cheer: { from: number; until: number; at: Eye; look: Eye } | null = null;
   private now = 0; private warned = false; private bumped = -9;
 
   constructor(readonly tour: Tour, private readonly course: Course, private readonly view: WorldView, private readonly others: Others, private readonly sound: Sound, private readonly rig: CameraRig, private readonly caddie: () => Caddie, private readonly options: Options, private readonly weather: () => Weather, open: () => void) {
@@ -115,7 +116,7 @@ export class Show {
     const fans = this.others.gallery.crowd.filter((f) => Math.hypot(f.x - this.course.hole.centre.x, f.z - this.course.hole.centre.z) < 75); if (!fans.length) return null; let best: Fan | null = null, most = 0;
     for (let i = 0; i < Math.min(26, fans.length); i++) { const f = fans[Math.floor((i / Math.min(26, fans.length)) * fans.length)], n = fans.filter((q) => Math.hypot(q.x - f.x, q.z - f.z) < 5).length; if (n > most) { most = n; best = f; } }
     const f = best!, close = fans.filter((q) => Math.hypot(q.x - f.x, q.z - f.z) < 5), mean = (k: 'x' | 'y' | 'z') => close.reduce((n, q) => n + q[k], 0) / close.length, look = { x: mean('x'), y: mean('y') + 1.1, z: mean('z') }, back = close.length < 6 ? 6 : 12.5;
-    const yaw = Math.atan2(this.course.hole.centre.x - look.x, this.course.hole.centre.z - look.z); for (const a of [0.35, -0.35, 0.8, -0.8, 0]) { const x = look.x + Math.sin(yaw + a) * back, z = look.z + Math.cos(yaw + a) * back, at = { x, y: Math.max(this.course.height(x, z) + 1.7, look.y + 0.5), z }; if (this.sees(at, look)) return { at, look }; } return null;
+    const yaw = Math.atan2(this.course.hole.centre.x - look.x, this.course.hole.centre.z - look.z); for (const a of [0.35, -0.35, 0.8, -0.8, 0]) { const x = look.x + Math.sin(yaw + a) * back, z = look.z + Math.cos(yaw + a) * back, at = { x, y: Math.max(this.course.height(x, z) + 1.7, look.y + 0.5), z }; if (sees(this.course, at, look)) return { at, look }; } return null;
   }
 
   // -------------------------------------------------------------- television
@@ -127,37 +128,34 @@ export class Show {
   /** Back to the player's own eyes. */
   hand(): void { this.others.gallery.close = false; this.eye = null; this.cheer = null; this.air.filming(false); }
 
-  /** True when nothing stands between an eye and what it looks at. */
-  private sees(from: Eye, to: Eye): boolean {
-    const c = this.course, d = Math.hypot(to.x - from.x, to.z - from.z), n = Math.max(2, Math.ceil(d / 2.5)); if (c.structures.near(from.x, from.z) && c.structures.ceiling(from.x, from.z, from.y - 1.5) < from.y + 3) return false;
-    for (let i = 0; i < n; i++) { const k = i / n, x = mix(from.x, to.x, k), y = mix(from.y, to.y, k), z = mix(from.z, to.z, k); if (c.height(x, z) > y - 0.15) return false; const s = c.structures.floor(x, z, 1e6); if (s && s.y > y && i) return false; if (c.treesNear(x, z).some((t) => { const q = Math.hypot(t.x - x, t.z - z), base = c.height(t.x, t.z); return q < t.trunkRadius + 0.4 || (q < t.canopyRadius + (i ? 0 : 1.5) && y > base + t.canopyBottom - 0.4 && y < base + t.canopyTop + 0.4); })) return false; }
-    return true;
-  }
   private wobble(p: Eye, k: number): Eye { const t = this.now; return { x: p.x + (Math.sin(t * 1.7) + Math.sin(t * 2.9 + 1) * 0.6) * k, y: p.y + (Math.sin(t * 2.3 + 2) + Math.sin(t * 3.7) * 0.5) * k * 0.7, z: p.z + Math.cos(t * 1.3) * k }; }
-  /** Follows a shot from the cameras of whoever is showing it. False leaves it to the game's own. */
+  /** Whether a broadcaster's own cameras are on the player's shots. Somebody's phone at a local event is not one. */
+  get broadcast(): boolean { return this.options.tv !== 'off' && this.event.tier !== 'local'; }
+  /** Where the cameras of this hole really stand: up the tower and on the tripod. */
+  get posts(): Eye[] { const t = this.ground?.tower, k = this.ground?.tripod, high = this.event.tier === 'regional' ? 3.4 : 5.6; return [...(t ? [{ x: t.x + Math.sin(t.yaw) * 1.7, y: t.y + high + 1.35, z: t.z + Math.cos(t.yaw) * 1.7 }] : []), ...(k ? [{ x: k.x, y: k.y + 1.55, z: k.z }] : [])]; }
+  /** Shows the crowd after a birdie, and follows a shot at a local event on somebody's phone. False leaves it to the other cameras. */
   film(dt: number, s: Shot): boolean {
     if (this.options.tv === 'off') return false; const c = this.course, phone = this.event.tier === 'local', p = s.ball, tall = innerWidth < innerHeight;
     const k = this.cheer; if (k && s.resting && this.now > k.from) { if (this.now > k.until) { this.cheer = null; this.others.gallery.close = false; } else { this.others.gallery.close = true; if (this.clock !== -1) { this.clock = -1; this.rig.cut(); } const t = this.now - k.from, dx = (k.look.x - k.at.x) * t * 0.012, dz = (k.look.z - k.at.z) * t * 0.012; this.rig.put(k.at.x + dx, k.at.y, k.at.z + dz, phone ? this.wobble(k.look, 0.05) : k.look, 40); this.rig.update(dt, 9, 9); return true; } } this.clock = 0;
+    if (!phone) return false;
     const total = Math.hypot(s.landing.x - s.from.x, s.landing.z - s.from.z), gone = Math.hypot(p.x - s.from.x, p.z - s.from.z);
     if (s.putting) {
       const pin = c.pin, d = Math.hypot(pin.x - s.from.x, pin.z - s.from.z); if (d < 4) return false;
       // Low behind the hole, with the golfer beyond and the ball coming.
-      if (!this.eye) { const ux = (pin.x - s.from.x) / d, uz = (pin.z - s.from.z) / d, spots = [0.5, -0.5, 1, -1].map((side) => { const x = pin.x + ux * 3.1 - uz * side, z = pin.z + uz * 3.1 + ux * side; return { x, y: c.height(x, z) + 0.75, z }; }); this.eye = { a: null, b: null, tower: false, cut: false, low: spots.find((q) => this.sees(q, { x: s.from.x, y: s.from.y + 0.7, z: s.from.z })) ?? null }; if (this.eye.low) this.rig.cut(); }
-      const e = this.eye.low; if (!e) return false; const near = Math.hypot(p.x - pin.x, p.z - pin.z), on = tall ? 0.45 : 0.75, look = { x: mix(pin.x, p.x, on), y: p.y + Math.min(0.55, near * 0.05), z: mix(pin.z, p.z, on) }; this.rig.put(e.x, e.y, e.z, phone ? this.wobble(look, 0.02) : look, Math.max(24, Math.min(46, 56 - d * 1.6))); this.rig.update(dt, 3, 7); return true;
+      if (!this.eye) { const ux = (pin.x - s.from.x) / d, uz = (pin.z - s.from.z) / d, spots = [0.5, -0.5, 1, -1].map((side) => { const x = pin.x + ux * 3.1 - uz * side, z = pin.z + uz * 3.1 + ux * side; return { x, y: c.height(x, z) + 0.75, z }; }); this.eye = { a: null, b: null, cut: false, low: spots.find((q) => sees(this.course, q, { x: s.from.x, y: s.from.y + 0.7, z: s.from.z })) ?? null }; if (this.eye.low) this.rig.cut(); }
+      const e = this.eye.low; if (!e) return false; const near = Math.hypot(p.x - pin.x, p.z - pin.z), on = tall ? 0.45 : 0.75, look = { x: mix(pin.x, p.x, on), y: p.y + Math.min(0.55, near * 0.05), z: mix(pin.z, p.z, on) }; this.rig.put(e.x, e.y, e.z, this.wobble(look, 0.02), Math.max(24, Math.min(46, 56 - d * 1.6))); this.rig.update(dt, 3, 7); return true;
     }
     if (total < 45) return false;
     if (!this.eye) {
-      const ux = (s.landing.x - s.from.x) / total, uz = (s.landing.z - s.from.z) / total, back = this.rig.room(s.from, ux, uz, phone ? 5.6 : tall ? 8 : 7.2, 0.5), x = s.from.x - ux * back - uz * (phone ? 1.4 : 0.6), z = s.from.z - uz * back + ux * (phone ? 1.4 : 0.6), up = Math.max(s.from.y + (phone ? 1.75 : 3.3), c.height(x, z) + 1.2), a = { x, y: up, z };
-      const land = { x: s.landing.x, y: c.height(s.landing.x, s.landing.z) + 1, z: s.landing.z }, t = this.ground?.tower, spot = (x1: number, z1: number, h: number) => ({ x: x1, y: c.height(x1, z1) + h, z: z1 }), list: { at: Eye; tower: boolean }[] = [], high = this.event.tier === 'regional' ? 3.4 : 5.6;
-      if (t && Math.hypot(t.x - land.x, t.z - land.z) < 85) list.push({ at: { x: t.x + Math.sin(t.yaw) * 1.7, y: t.y + high + 1.35, z: t.z + Math.cos(t.yaw) * 1.7 }, tower: true });
-      const third = this.ground?.tripod; if (third && Math.hypot(third.x - land.x, third.z - land.z) < 60) list.push({ at: { x: third.x, y: third.y + 1.55, z: third.z }, tower: true });
-      for (const on of [26, 34, 18]) for (const side of [11, -11]) list.push({ at: spot(land.x + ux * on - uz * side, land.z + uz * on + ux * side, phone ? 1.7 : 4.2), tower: false });
-      const b = list.find((q) => this.sees(q.at, land) && this.sees(q.at, { x: land.x - ux * 8, y: land.y + 7, z: land.z - uz * 8 }) && !this.near(q.at, 1.6).length); this.eye = { a: this.sees(a, { x: s.from.x, y: s.from.y + 1.2, z: s.from.z }) ? a : null, b: b?.at ?? null, tower: !!b?.tower, cut: false, low: null }; if (this.eye.a) this.rig.cut();
+      const ux = (s.landing.x - s.from.x) / total, uz = (s.landing.z - s.from.z) / total, back = this.rig.room(s.from, ux, uz, 5.6, 0.5), x = s.from.x - ux * back - uz * 1.4, z = s.from.z - uz * back + ux * 1.4, up = Math.max(s.from.y + 1.75, c.height(x, z) + 1.2), a = { x, y: up, z };
+      const land = { x: s.landing.x, y: c.height(s.landing.x, s.landing.z) + 1, z: s.landing.z }, spot = (x1: number, z1: number, h: number) => ({ x: x1, y: c.height(x1, z1) + h, z: z1 }), list: Eye[] = [];
+      for (const on of [26, 34, 18]) for (const side of [11, -11]) list.push(spot(land.x + ux * on - uz * side, land.z + uz * on + ux * side, 1.7));
+      const b = list.find((q) => sees(this.course, q, land) && sees(this.course, q, { x: land.x - ux * 8, y: land.y + 7, z: land.z - uz * 8 }) && !this.near(q, 1.6).length); this.eye = { a: sees(this.course, a, { x: s.from.x, y: s.from.y + 1.2, z: s.from.z }) ? a : null, b: b ?? null, cut: false, low: null }; if (this.eye.a) this.rig.cut();
     }
-    const e = this.eye; if (gone < total * 0.56) { if (!e.a) return false; const zoom = phone ? Math.max(30, 48 - gone * 0.12) : Math.max(tall ? 26 : 19, 46 - gone * 0.2), high = Math.atan2(p.y - e.a.y, Math.max(1, Math.hypot(p.x - e.a.x, p.z - e.a.z))) - ((zoom * Math.PI) / 180) * (tall ? 0.42 : 0.33), d0 = Math.hypot(p.x - e.a.x, p.z - e.a.z), eyes = { x: p.x, y: gone < 6 ? p.y : Math.min(p.y, e.a.y + Math.tan(Math.max(0.02, high)) * d0), z: p.z }; // The ball rides high in the picture, with some of the course below it.
-      this.rig.put(e.a.x, e.a.y, e.a.z, phone ? this.wobble(eyes, 0.05 + gone * 0.004) : eyes, zoom); this.rig.update(dt, 2, s.time < 0.5 ? 4 : 11); return true; }
+    const e = this.eye; if (gone < total * 0.56) { if (!e.a) return false; const zoom = Math.max(30, 48 - gone * 0.12), high = Math.atan2(p.y - e.a.y, Math.max(1, Math.hypot(p.x - e.a.x, p.z - e.a.z))) - ((zoom * Math.PI) / 180) * (tall ? 0.42 : 0.33), d0 = Math.hypot(p.x - e.a.x, p.z - e.a.z), eyes = { x: p.x, y: gone < 6 ? p.y : Math.min(p.y, e.a.y + Math.tan(Math.max(0.02, high)) * d0), z: p.z }; // The ball rides high in the picture, with some of the course below it.
+      this.rig.put(e.a.x, e.a.y, e.a.z, this.wobble(eyes, 0.05 + gone * 0.004), zoom); this.rig.update(dt, 2, s.time < 0.5 ? 4 : 11); return true; }
     if (!e.b) return false; if (!e.cut) { e.cut = true; this.rig.cut(); }
-    const d = Math.hypot(p.x - e.b.x, p.z - e.b.z), wide = p.y - c.height(p.x, p.z) > 4 ? 15 : s.moving ? 9 : 6.5, fov = Math.max(phone ? 26 : 9, Math.min(46, (2 * Math.atan(wide / Math.max(4, d)) * 180) / Math.PI)); this.rig.put(e.b.x, e.b.y, e.b.z, phone ? this.wobble(p, 0.04 + d * 0.002) : p, fov); this.rig.update(dt, 1.6, 12); return true;
+    const d = Math.hypot(p.x - e.b.x, p.z - e.b.z), wide = p.y - c.height(p.x, p.z) > 4 ? 15 : s.moving ? 9 : 6.5, fov = Math.max(26, Math.min(46, (2 * Math.atan(wide / Math.max(4, d)) * 180) / Math.PI)); this.rig.put(e.b.x, e.b.y, e.b.z, this.wobble(p, 0.04 + d * 0.002), fov); this.rig.update(dt, 1.6, 12); return true;
   }
 
   // ---------------------------------------------------- what happens between shots
@@ -197,7 +195,7 @@ export class Show {
   private story(n: number): Scene | null {
     const day = this.tour.day, par = this.holes[n].par, pick = this.rows.filter((r) => !r.you && r.place <= 10 && r.thru > n && !this.seen.has(`${r.id} ${n}`)).map((row) => ({ row, q: this.field.rivals.find((x) => x.id === row.id)! })).map((x) => ({ ...x, s: x.q.cards[day][n] })).filter((x) => Math.abs(x.s - par) <= 2).sort((a, b) => worth(b.s - par, b.row.place) - worth(a.s - par, a.row.place))[0]; if (!pick) return null;
     const putt = this.holed(pick.q.id + n * 41); if (!putt) return null; const { row, s } = pick, c = this.course, from = putt.path[0], pin = c.pin, d = Math.hypot(pin.x - from.x, pin.z - from.z), ux = (pin.x - from.x) / d, uz = (pin.z - from.z) / d;
-    const eyes = [1, -1].flatMap((side) => [0.5, 1.4].map((k) => { const over = innerWidth < innerHeight ? 0.9 : 2.4, x = pin.x + ux * 3 * k - uz * over * side, z = pin.z + uz * 3 * k + ux * over * side; return { x, y: c.height(x, z) + 1.35, z }; })), eye = eyes.find((e) => this.sees(e, { x: from.x, y: from.y + 1, z: from.z })); if (!eye) return null; this.seen.add(`${row.id} ${n}`);
+    const eyes = [1, -1].flatMap((side) => [0.5, 1.4].map((k) => { const over = innerWidth < innerHeight ? 0.9 : 2.4, x = pin.x + ux * 3 * k - uz * over * side, z = pin.z + uz * 3 * k + ux * over * side; return { x, y: c.height(x, z) + 1.35, z }; })), eye = eyes.find((e) => sees(this.course, e, { x: from.x, y: from.y + 1, z: from.z })); if (!eye) return null; this.seen.add(`${row.id} ${n}`);
     const reach = 0.35 + 0.65 * Math.min(1, d / 18), hit = Golfer.impact(true, reach), set = 1.1, roll = (putt.path.length - 1) / 60, tag = Array.from({ length: n + 1 }, (_, i) => pick.q.cards[day][i] - this.holes[i].par).reduce((x, y) => x + y, 0), rest = row.total - row.today, name = `${scoreName(s, par)} on the ${nth(c.hole.number)}`; let in_ = false, was = 0;
     return { seconds: set + hit + roll + 2.3, start: () => { this.rival?.dispose(); if (this.rival) this.view.scene.remove(this.rival.group); const g = this.rival = this.others.person(lookFor(row.who + 1)); this.view.scene.add(g.group); this.stage = { ...from }; this.air.strip({ name: row.name, from: row.from, total: rest + tag - (s - par), line: `Moments ago on the ${nth(c.hole.number)}, ${far(d, 'green')} for ${scoreName(s, par).toLowerCase()}` }); },
       draw: (_, dt) => {

@@ -32,16 +32,22 @@ export class CameraRig {
   update(dt: number, move: number, turn: number): void {
     if (this.jump) { this.at.copy(this.wantAt); this.look.copy(this.wantLook); this.fov = this.wantFov; this.jump = false; }
     const a = 1 - Math.exp(-dt * move), b = 1 - Math.exp(-dt * turn);
-    this.at.lerp(this.wantAt, a); this.look.lerp(this.wantLook, b); this.fov = MathUtils.lerp(this.fov, this.wantFov, a);
+    this.at.lerp(this.wantAt, a); this.look.lerp(this.wantLook, b); this.fov = Math.abs(this.wantFov - this.fov) < 0.02 ? this.wantFov : MathUtils.lerp(this.fov, this.wantFov, a);
     const c = this.camera;
     c.position.copy(this.at);
     c.position.y = Math.max(c.position.y, this.floor(this.at.x, this.at.z) + 0.25);
     c.lookAt(this.look);
     if (this.roll || this.nod) { c.rotateZ(this.roll); c.rotateX(this.nod); }
-    // Portrait screens would otherwise see a very narrow slice.
-    c.fov = c.aspect < 1 ? Math.min(78, this.fov * (1 + (1 - c.aspect) * 0.55)) : this.fov;
+    c.fov = this.lens(this.fov);
     c.updateProjectionMatrix();
   }
+
+  get aspect(): number { return this.camera.aspect; }
+  /** The angle a lens really gets. Portrait screens would otherwise see a very narrow slice. */
+  lens(fov: number): number { return this.aspect < 1 ? Math.min(78, fov * this.widening) : fov; }
+  /** The lens to ask for to get this angle. */
+  unlens(angle: number): number { return this.aspect < 1 ? angle / this.widening : angle; }
+  private get widening(): number { return 1 + (1 - this.aspect) * 0.55; }
 
   /** How far behind a spot the eye can stand, up to `back`, before it is in a wall. */
   room(from: { x: number; y: number; z: number }, fx: number, fz: number, back: number, over: number): number {
