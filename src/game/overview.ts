@@ -1,6 +1,7 @@
 import type { Course } from '../course/course';
 import { paintGround, screen, ground, type View } from './map';
 import type { Spot } from './caddie';
+import { sideways } from './hud';
 
 /** Where everything that moves is, when the map is opened. */
 export interface Whereabouts {
@@ -61,12 +62,12 @@ export class CourseMap {
   /** Shows the whole course. The canvas must be on the page, so that it has a size. */
   open(where: Whereabouts): void {
     this.where = where; this.marks = this.gather(where); this.fingers.clear();
-    this.size(); this.fit();
+    this.size(); this.fit(); this.fill();
     // The panel is on the screen before the course is painted, which takes a moment on a phone.
     this.changed();
   }
   close(): void { clearTimeout(this.settle); cancelAnimationFrame(this.frame); this.frame = 0; this.fingers.clear(); }
-  resize(): void { if (!this.where) return; this.size(); this.fit(); this.changed(); }
+  resize(): void { if (!this.where) return; this.size(); this.fit(); this.fill(); this.changed(); }
 
   private size(): void {
     const w = Math.max(1, this.canvas.clientWidth), h = Math.max(1, this.canvas.clientHeight), dpr = Math.min(2, devicePixelRatio);
@@ -81,6 +82,14 @@ export class CourseMap {
     this.view = { x: (a.x + c.x) / 2, z: (a.z + c.z) / 2, k: this.fitted, sin: turn ? 1 : 0, cos: turn ? 0 : 1, w, h };
     if (this.wholeView && this.wholeView.sin !== this.view.sin) this.wholeView = null;
     this.nearView = null;
+  }
+
+  /** On a phone held sideways, opens near the golfer, as large as the width allows, because a whole course is a small square in the middle of a low screen. */
+  private fill(): void {
+    if (!sideways()) return;
+    const v = this.view, me = this.where!.me, [a, , c] = this.corners, dx = c.x - a.x, dz = c.z - a.z, [across, down] = v.sin ? [dz, dx] : [dx, dz], k = v.k = Math.min(this.fitted * 2, Math.max(v.w / across, v.h / down));
+    const near = (at: number, lo: number, hi: number, shown: number) => (hi - lo <= shown ? (lo + hi) / 2 : Math.max(lo + shown / 2, Math.min(hi - shown / 2, at)));
+    v.x = near(me.x, a.x, c.x, (v.sin ? v.h : v.w) / k); v.z = near(me.z, a.z, c.z, (v.sin ? v.w : v.h) / k);
   }
 
   private findMe(): void {

@@ -21,6 +21,9 @@ export interface HudHandlers {
 const put = (e: HTMLElement, text: string): void => { if (e.textContent !== text) e.textContent = text; };
 const hide = (e: HTMLElement, on: boolean): void => { if (e.hidden !== on) e.hidden = on; };
 
+/** A phone held sideways, which has its controls at the two sides, under the thumbs. The same limit as in style.css. */
+export const sideways = (): boolean => innerHeight <= 480 && innerWidth > innerHeight;
+
 /** All on-screen controls. It shows state and reports presses; the game decides. */
 export class Hud {
   readonly root = document.getElementById('ui')!;
@@ -49,25 +52,29 @@ export class Hud {
       <div class="ahead panel" data-id="ahead" role="status" hidden><p><b data-id="aheadtitle"></b><span data-id="aheadbody"></span></p><button data-id="hold"></button><button class="go" data-id="ask">Ask to play through</button></div>
       <div class="toast panel" data-id="toast" role="status" hidden><b></b><span></span></div>
       <section class="plan panel" data-id="plan" aria-label="Plan your shot" hidden>
-        <div class="clubrow"><button data-id="less" aria-label="Longer club">&lsaquo;</button><button class="clubpick" data-id="clubpick" aria-haspopup="listbox" aria-expanded="false"><b data-id="club"></b><span class="num" data-id="carry"></span></button><button data-id="more" aria-label="Shorter club">&rsaquo;</button></div>
-        <div class="facts num" data-id="facts"></div>
-        <div class="chips" data-id="types"></div>
-        <div class="setup" data-id="setup" hidden>
-          <div data-id="stance"></div>
-          <div class="levers">
-            <label><span>Face<kbd>Q E</kbd><output data-id="faceout"></output></span><input type="range" id="face" min="${SETUP_RANGE.face[0]}" max="${SETUP_RANGE.face[1]}" step="1"></label>
-            <label><span>Ball<kbd>A D</kbd><output data-id="ballout"></output></span><input type="range" id="ball" min="${SETUP_RANGE.ball[0]}" max="${SETUP_RANGE.ball[1]}" step="0.5"></label>
-            <label><span>Hands<kbd>Z C</kbd><output data-id="handsout"></output></span><input type="range" id="hands" min="${SETUP_RANGE.hands[0]}" max="${SETUP_RANGE.hands[1]}" step="0.5"></label>
-            <label><span>Swing<kbd>S W</kbd><output class="num" data-id="lengthout"></output></span><input type="range" id="length" min="12" max="100" step="1"></label>
+        <div class="shot" data-id="shotside">
+          <div class="clubrow"><button data-id="less" aria-label="Longer club">&lsaquo;</button><button class="clubpick" data-id="clubpick" aria-haspopup="listbox" aria-expanded="false"><b data-id="club"></b><span class="num" data-id="carry"></span></button><button data-id="more" aria-label="Shorter club">&rsaquo;</button></div>
+          <div class="chips" data-id="types"></div>
+          <div class="setup" data-id="setup" hidden>
+            <div data-id="stance"></div>
+            <div class="levers">
+              <label><span>Face<kbd>Q E</kbd><output data-id="faceout"></output></span><input type="range" id="face" min="${SETUP_RANGE.face[0]}" max="${SETUP_RANGE.face[1]}" step="1"></label>
+              <label><span>Ball<kbd>A D</kbd><output data-id="ballout"></output></span><input type="range" id="ball" min="${SETUP_RANGE.ball[0]}" max="${SETUP_RANGE.ball[1]}" step="0.5"></label>
+              <label><span>Hands<kbd>Z C</kbd><output data-id="handsout"></output></span><input type="range" id="hands" min="${SETUP_RANGE.hands[0]}" max="${SETUP_RANGE.hands[1]}" step="0.5"></label>
+              <label><span>Swing<kbd>S W</kbd><output class="num" data-id="lengthout"></output></span><input type="range" id="length" min="12" max="100" step="1"></label>
+            </div>
+          </div>
+          <p class="advice" data-id="advice" hidden></p>
+          <div class="sliders" data-id="sliders">
+            <label data-id="powerbox"><span>Length<output class="num" data-id="powerout"></output></span><input type="range" id="power" min="30" max="100" step="1"></label>
+            <label data-id="shapebox"><span>Shape<output data-id="shapeout"></output></span><input type="range" id="shape" min="-2" max="2" step="1"></label>
+            <label data-id="pacebox"><span>Pace: roll it as far as<output class="num" data-id="paceout"></output></span><input type="range" id="pace" min="0" max="1000" step="1"></label>
           </div>
         </div>
-        <p class="advice" data-id="advice" hidden></p>
-        <div class="sliders" data-id="sliders">
-          <label data-id="powerbox"><span>Length<output class="num" data-id="powerout"></output></span><input type="range" id="power" min="30" max="100" step="1"></label>
-          <label data-id="shapebox"><span>Shape<output data-id="shapeout"></output></span><input type="range" id="shape" min="-2" max="2" step="1"></label>
-          <label data-id="pacebox"><span>Pace: roll it as far as<output class="num" data-id="paceout"></output></span><input type="range" id="pace" min="0" max="1000" step="1"></label>
+        <div class="aim" data-id="aimside">
+          <div class="facts num" data-id="facts"></div>
+          <div class="act"><button data-id="left" aria-label="Aim left">&lsaquo;</button><button data-id="scout">Walk</button><button class="go" data-id="ready">Step up</button><button data-id="right" aria-label="Aim right">&rsaquo;</button></div>
         </div>
-        <div class="act"><button data-id="left" aria-label="Aim left">&lsaquo;</button><button data-id="scout">Walk</button><button class="go" data-id="ready">Step up</button><button data-id="right" aria-label="Aim right">&rsaquo;</button></div>
       </section>
       <div class="clubmenu" data-id="clubmenu" role="listbox" aria-label="Clubs" hidden></div>
       <section class="swing panel" data-id="swing" aria-label="Swing" hidden><p data-id="swinghint"></p><button data-id="back">Back</button><button data-id="cam" title="Change camera (C)" hidden></button></section>
@@ -91,7 +98,7 @@ export class Hud {
     this.stance = new StancePicture(on.setup); this.$.stance.append(this.stance.element);
     this.$.modal.addEventListener('keydown', (e) => { arrows(this.$.modal, e); });
     this.bindStick();
-    const sizes = new ResizeObserver(() => { this.measured = false; }); for (const id of ['plan', 'swing']) sizes.observe(this.$[id], { box: 'border-box' });
+    const sizes = new ResizeObserver(() => { this.measured = false; }); for (const id of ['plan', 'swing', 'shotside', 'aimside']) sizes.observe(this.$[id], { box: 'border-box' });
   }
 
   private input(id: string): HTMLInputElement { return document.getElementById(id) as HTMLInputElement; }
@@ -104,12 +111,13 @@ export class Hud {
   }
   private bindStick(): void {
     const s = this.$.stick, knob = s.querySelector('i')!;
-    const set = (x: number, y: number) => { this.stick.x = x; this.stick.y = y; knob.style.transform = `translate(${x * 34}px,${y * 34}px)`; };
+    let wide = 118;
+    const set = (x: number, y: number) => { this.stick.x = x; this.stick.y = y; knob.style.transform = `translate(${x * wide * 0.29}px,${y * wide * 0.29}px)`; };
     s.addEventListener('pointerdown', (e) => { s.setPointerCapture(e.pointerId); move(e); });
     const move = (e: PointerEvent) => {
       if (!s.hasPointerCapture(e.pointerId)) return;
-      const r = s.getBoundingClientRect();
-      const x = (e.clientX - r.left - r.width / 2) / 44, y = (e.clientY - r.top - r.height / 2) / 44, l = Math.max(1, Math.hypot(x, y));
+      const r = s.getBoundingClientRect(), full = (wide = r.width) * 0.37;
+      const x = (e.clientX - r.left - r.width / 2) / full, y = (e.clientY - r.top - r.height / 2) / full, l = Math.max(1, Math.hypot(x, y));
       set(x / l, y / l);
     };
     s.addEventListener('pointermove', move);
@@ -131,8 +139,8 @@ export class Hud {
       b.onclick = () => { this.clubMenu(false); this.on.pick(c.id); this.$.clubpick.focus({ preventScroll: true }); };
       return b;
     }));
-    const at = this.$.clubpick.getBoundingClientRect(), panel = this.$.plan.getBoundingClientRect(), wide = menu.offsetWidth, beside = at.top < 320 && panel.right + wide + 16 < innerWidth;
-    menu.style.left = `${beside ? panel.right + 8 : Math.max(8, at.left + at.width / 2 - wide / 2)}px`;
+    const low = sideways(), at = this.$.clubpick.getBoundingClientRect(), panel = this.$[low ? 'shotside' : 'plan'].getBoundingClientRect(), wide = menu.offsetWidth, beside = low || (at.top < 320 && panel.right + wide + 16 < innerWidth);
+    menu.style.left = `${beside ? Math.min(panel.right + 8, innerWidth - wide - 8) : Math.max(8, at.left + at.width / 2 - wide / 2)}px`;
     menu.style.bottom = beside ? '8px' : `${innerHeight - at.top + 8}px`;
     menu.style.maxHeight = `${beside ? innerHeight - 16 : at.top - 16}px`;
     const chosen = menu.querySelector<HTMLElement>('[aria-selected=true]'); chosen?.focus({ preventScroll: true }); chosen?.scrollIntoView({ block: 'nearest' });
@@ -150,11 +158,12 @@ export class Hud {
   show(...ids: ('plan' | 'swing' | 'walk')[]): void { this.clubMenu(false); this.measured = false; for (const id of ['plan', 'swing', 'walk'] as const) this.$[id].hidden = !ids.includes(id); if (!ids.includes('walk')) { this.stick.x = this.stick.y = 0; } }
   chrome(on: boolean): void { for (const id of ['card', 'windbox', 'bookbtn', 'menubtn']) this.$[id].hidden = !on; if (!on) this.$.tag.hidden = this.$.mark.hidden = true; }
   /** Sizes are asked for on every frame, and looked up only after something could have changed them. */
-  private measured = false; private readonly size = { width: 0, plan: 0, swing: 0 };
+  private measured = false; private readonly size = { lean: 0, plan: 0, swing: 0 };
   private get sizes(): Hud['size'] {
-    if (!this.measured) { this.measured = true; const { plan, swing } = this.$; this.size.width = plan.offsetWidth; this.size.plan = plan.offsetHeight; this.size.swing = swing.offsetHeight; } return this.size;
+    if (!this.measured) { this.measured = true; const { plan, swing, shotside, aimside } = this.$; this.size.lean = (shotside.offsetWidth - aimside.offsetWidth) / 2; this.size.plan = plan.offsetHeight; this.size.swing = swing.offsetHeight; } return this.size;
   }
-  panelWidth(): number { return this.sizes.width; }
+  /** On a phone held sideways, how far right of the middle of the screen the gap between the two planning panels is. */
+  lean(): number { return sideways() ? this.sizes.lean : 0; }
   /** Height of whichever panel covers the bottom of the screen. */
   panelHeight(): number { return Math.max(this.sizes.plan, this.sizes.swing); }
 
@@ -197,7 +206,7 @@ export class Hud {
     const t = this.$.mark; hide(t, text === null); if (text === null) return;
     const edge = 70, said = x < edge ? `‹ ${text}` : x > innerWidth - edge ? `${text} ›` : text;
     if (said !== this.marked.text) { t.textContent = said; this.marked = { text: said, half: t.offsetWidth / 2 + 8 }; }
-    const { half } = this.marked, left = Math.max(half, Math.min(innerWidth - half, x));
+    const { half } = this.marked, inset = sideways() ? 50 : 0, right = inset && this.root.classList.contains('racing') ? 205 : inset, left = Math.max(half + inset, Math.min(innerWidth - half - right, x));
     t.style.translate = `${left}px ${Math.max(120, Math.min(innerHeight * 0.6, y))}px`;
   }
 

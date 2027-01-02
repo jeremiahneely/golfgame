@@ -25,7 +25,7 @@ import { CARTS, cause, delivery, describe, lucky, opening, taunt } from './crash
 import { Explorer, type Crash, type Steering } from './explore';
 import { Fare, stumbled, whiffed, type Coming } from './fare';
 import type { Display } from './graphicsMenu';
-import { type ClubChoice, Hud } from './hud';
+import { type ClubChoice, Hud, sideways } from './hud';
 import { YardageMap } from './map';
 import { CourseMap } from './overview';
 import { MiniGame, loadMini, miniRecord, saveMini } from './minigolf';
@@ -991,13 +991,13 @@ export class Game {
     this.bookOpen = true;
     // On foot or in the cart there is no shot to plan, so the book opens on the whole course.
     if (this.state === 'walk' || this.state === 'inside') { this.showCourseMap(); return; }
-    const shade = el('div', '', 'book'), sheet = el('div', '', 'sheet'), facts = el('div', '', 'facts num');
+    const shade = el('div', '', 'book yardage'), sheet = el('div', '', 'sheet'), facts = el('div', '', 'facts num');
     if (this.help !== 'off') for (const f of this.putting ? this.puttFacts() : this.caddie.numbers(this.ball.pos, this.decision, this.lie)) { const s = el('span', `${f.label} `); s.append(el('b', f.value)); facts.append(s); }
-    const note = el('div', this.putting ? 'Contour lines are two inches of height apart. Tap to aim.' : this.help === 'off' ? 'Tap the map to aim there.' : this.help === 'full' ? 'Dots show where a normal swing finishes, wind included. Tap to aim.' : 'Dots show where a normal swing finishes with no wind. Tap to aim.', 'facts');
+    const note = el('div', sideways() ? 'Tap the map to aim.' : this.putting ? 'Contour lines are two inches of height apart. Tap to aim.' : this.help === 'off' ? 'Tap the map to aim there.' : this.help === 'full' ? 'Dots show where a normal swing finishes, wind included. Tap to aim.' : 'Dots show where a normal swing finishes with no wind. Tap to aim.', 'facts');
     sheet.append(this.map.canvas, facts, note, buttons([{ label: 'Close', go: true, act: () => this.closeBook() }]));
     shade.append(sheet); shade.addEventListener('pointerdown', (e) => { if (e.target === shade) this.closeBook(); });
     this.hud.overlay(shade);
-    note.style.maxWidth = facts.style.maxWidth = `${this.bookSize()[0]}px`;
+    if (!sideways()) note.style.maxWidth = facts.style.maxWidth = `${this.bookSize()[0]}px`;
     this.drawBook();
   }
   private closeBook(): void { this.bookOpen = false; this.overview?.close(); this.hud.close(); }
@@ -1015,10 +1015,13 @@ export class Game {
     });
   }
   private bookSize(): [number, number] {
-    const close = this.distance < 32 && this.state !== 'walk', h = Math.min(innerHeight - 190, close ? 460 : 640), w = Math.min(innerWidth - 48, close ? h : h * 0.62);
+    const close = this.distance < 32 && this.state !== 'walk';
+    // Sideways, the map has the whole screen but for the column beside it, whose width and gaps are in style.css.
+    if (sideways()) { const { paddingLeft, paddingRight } = getComputedStyle(this.hud.root), h = innerHeight - 16, w = innerWidth - parseFloat(paddingLeft) - parseFloat(paddingRight) - 176; return [close ? Math.min(w, h * 1.4) : w, h]; }
+    const h = Math.min(innerHeight - 190, close ? 460 : 640), w = Math.min(innerWidth - 48, close ? h : h * 0.62);
     return [Math.max(180, w), Math.max(160, h)];
   }
-  private drawBook(): void { if (this.bookOpen && this.overview?.canvas.isConnected) this.overview.resize(); else if (this.bookOpen) this.map.draw(...this.bookSize(), { ball: this.ball.pos, target: this.target(), dots: this.pattern, path: this.path, me: this.state === 'walk' ? this.explorer.at : null }); }
+  private drawBook(): void { if (this.bookOpen && this.overview?.canvas.isConnected) this.overview.resize(); else if (this.bookOpen) this.map.draw(...this.bookSize(), { ball: this.ball.pos, target: this.target(), dots: this.pattern, path: this.path, me: this.state === 'walk' ? this.explorer.at : null }, sideways()); }
   private pickOnMap(p: Spot): void {
     if (this.state !== 'plan') return;
     this.decide({ aim: this.caddie.headingTo(this.ball.pos, p) });
@@ -2183,8 +2186,8 @@ export class Game {
     // Keep the target clear of the planning panel on tall screens.
     const small = innerWidth < 900 && innerHeight > 480, want = !small ? 0 : this.fare.showing && innerWidth <= 640 ? this.fare.root.offsetHeight * 0.85 : this.state === 'plan' || this.state === 'swing' ? this.hud.panelHeight() : this.state === 'strike' ? this.cover : 0;
     this.cover = this.state === 'plan' && !this.cover ? want : Math.abs(want - this.cover) < 1 ? want : this.cover + (want - this.cover) * Math.min(1, dt * 5);
-    // On a sideways phone the panel sits at the left instead, so the view slides right.
-    const aside = innerHeight <= 480 && this.state === 'plan' ? this.hud.panelWidth() * 0.45 : 0;
+    // On a sideways phone there is a panel at each side instead, and the view is centred between them.
+    const aside = this.state === 'plan' ? this.hud.lean() : 0;
     this.aside = Math.abs(aside - this.aside) < 1 ? aside : this.aside + (aside - this.aside) * Math.min(1, dt * 5);
     const cover = this.cover; if (cover || this.aside) cam.setViewOffset(innerWidth, innerHeight, -this.aside, cover * 0.74, innerWidth, innerHeight); else if (cam.view?.enabled) cam.clearViewOffset();
     cam.updateMatrixWorld();
@@ -2197,7 +2200,7 @@ export class Game {
     const visible = this.ndc.z < 1 && this.ndc.z > 0 && Math.abs(this.ndc.x) < 0.95 && this.ndc.y < 0.95 && this.ndc.y > -0.9;
     const tagged = planning || (this.state === 'walk' && this.strokes > 0);
     const from = this.state === 'walk' ? this.explorer.at : b.pos, d = Math.hypot(pin.x - from.x, pin.z - from.z);
-    this.hud.tag(((this.ndc.x + 1) / 2) * innerWidth, ((1 - this.ndc.y) / 2) * innerHeight, visible && tagged && this.ndc.y < 1 - 190 / innerHeight && this.help !== 'off' ? (d < 25 ? `${(d / FOOT).toFixed(0)} ft` : `${Math.round(d / YARD)} yd`) : null);
+    this.hud.tag(((this.ndc.x + 1) / 2) * innerWidth, ((1 - this.ndc.y) / 2) * innerHeight, visible && tagged && this.ndc.y < 1 - (sideways() ? 60 : 190) / innerHeight && this.help !== 'off' ? (d < 25 ? `${(d / FOOT).toFixed(0)} ft` : `${Math.round(d / YARD)} yd`) : null);
     this.pointTheWay(); if (this.party) this.nameThem();
     const talk = this.party?.link.voice; this.hud.mic(!talk ? null : talk.asking ? 'asking' : talk.mode === 'off' ? 'off' : talk.mode === 'listen' ? 'muted' : talk.talking() ? 'talking' : 'open'); if (talk && talk.mode !== 'off') { const m = cam.matrixWorld.elements; this.party!.voices(this.you, this.state === 'inside', { x: m[0], z: m[2] }, this.options.voices === 'all'); }
     const e = cam.matrixWorld.elements; if (this.state === 'inside') this.sound.listen(1e6, 1e6, 1, 0); else { const mic = (filmed ? this.director.mic : null) ?? cam.position; this.sound.listen(mic.x, mic.z, e[0], e[2]); } const beach = this.course.data.look?.surf; let shore = 0;
