@@ -39,8 +39,8 @@ fn pondSurface(w: vec3f, eye: vec3f, sun: vec3f, sunColor: vec3f, dx: vec2f, dy:
 
 /** Ponds: the world upside down in them, broken by ripples that gusts drive across, and a muddy bed that shows through at the edge. */
 export class GpuPonds {
-  readonly meshes: Mesh[]; /** The outline of each pond, pulled tight round it, as x and z. */ private readonly outlines: number[][]; private readonly target: RenderTarget; private readonly mirror = new PerspectiveCamera(); private readonly into = uniform(new Matrix4()); private readonly time = uniform(0); private readonly wind = uniform(new Vector2(2, 1)); private readonly ring = uniform(new Vector4(0, 0, -100, 0));
-  private readonly ripple: Texture; private level = 0; private readonly seen = new Matrix4(); private age = 0; private readonly frustum = new Frustum(); private readonly plain: { value: number };
+  readonly meshes: Mesh[]; /** The outline of each pond, pulled tight round it, as x and z. */ private readonly outlines: number[][]; /** Some hundred spots of water of each, as x and z, to tell how far off it is. */ private readonly spots: number[][]; private readonly target: RenderTarget; private readonly mirror = new PerspectiveCamera(); private readonly into = uniform(new Matrix4()); private readonly time = uniform(0); private readonly wind = uniform(new Vector2(2, 1)); private readonly ring = uniform(new Vector4(0, 0, -100, 0));
+  private readonly ripple: Texture; private level = 0; /** The level and the lens that the last mirrored picture was drawn for. */ private drawn = { level: 0, fov: 0 }; private readonly seen = new Matrix4(); private age = 99; private readonly frustum = new Frustum(); private readonly plain: { value: number };
 
   constructor(course: Course, u: GroundUniforms, g: GroundNodes, sun: Vector3, private size: number) {
     this.mirror.layers.enable(MIRROR);
@@ -50,18 +50,18 @@ export class GpuPonds {
     const c = Fn(() => POND({ w: positionWorld, eye: cameraPosition, sun: uniform(sun), sunColor: live({ value: airOf(course.data).light.color }, 'color').mul(live(airOf(course.data).look, 'vec4').z), dx: dFdx(positionWorld.xz).mul(finer), dy: dFdy(positionWorld.xz).mul(finer), t: this.time, wind: this.wind, still: uniform(course.data.look?.stillWater ? 1 : 0), ring: this.ring, seen: this.into.mul(vec4(positionWorld, 1)), area: g.area, mirror, mirrorS: sampler(mirror), ripple, rippleS: sampler(ripple), shapes: g.shapes, shapesS: sampler(g.shapes), cover: g.cover, coverS: sampler(g.cover), height: g.height, heightS: sampler(g.height), noise: g.noise, noiseS: sampler(g.noise) }).toVar('pond'))();
     m.colorNode = vec4(vec3(c.xyz), 1); m.opacityNode = c.w; this.meshes = pondSheets(course, m);
     this.outlines = this.meshes.map((w) => { const at = w.geometry.getAttribute('position'), all: [number, number][] = []; for (let i = 0; i < at.count; i++) all.push([at.getX(i) + w.position.x, at.getZ(i) + w.position.z]); return hull(all).flat(); });
+    this.spots = this.meshes.map((w) => { const at = w.geometry.getAttribute('position'), out: number[] = []; for (let i = 0; i < at.count; i += Math.max(1, Math.floor(at.count / 200))) out.push(at.getX(i) + w.position.x, at.getZ(i) + w.position.z); return out; });
   }
   resize(size: number): void { this.size = size; this.age = 99; this.seen.elements[0] = 9; }
   splash(x: number, z: number, time: number): void { this.ring.value.set(x, z, time, 1); }
 
   off = false;
-  /** Draws the mirrored scene if a pond is in view. Things on layer 1 are left out. */
-  update(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, time: number, wind: { windX: number; windZ: number }, skip: boolean): void {
-    this.time.value = time; this.wind.value.set(wind.windX, wind.windZ); if (skip || this.off || !this.meshes.length) return;
-    const still = this.seen.equals(camera.matrixWorld); if (still && ++this.age < 5) return;
+  /** Draws the mirrored scene if a pond is in view and the last one will no longer do, but never sooner than after `every` pictures. Things on layer 1 are left out. */
+  update(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, time: number, wind: { windX: number; windZ: number }, every: number): void {
+    this.time.value = time; this.wind.value.set(wind.windX, wind.windZ); this.age++; if (this.age < every || this.off || !this.meshes.length) return;
     this.frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); let near = 260; const box = [1, 1, 0, 0];
     for (const [i, w] of this.meshes.entries()) { if (!this.frustum.intersectsObject(w)) continue; within(box, this.outlines[i], w.position.y, M); const s = w.geometry.boundingSphere!, d = Math.hypot(s.center.x - camera.position.x, s.center.z - camera.position.z) - s.radius; if (d < near) { near = d; this.level = w.position.y; } }
-    if (near === 260 || camera.position.y < this.level + 0.05) return; this.age = 0; this.seen.copy(camera.matrixWorld);
+    if (near === 260 || camera.position.y < this.level + 0.05 || (this.age < (this.seen.equals(camera.matrixWorld) ? OLD * 2 : OLD) && !this.stale(camera))) return; this.drawn = { level: this.level, fov: camera.fov }; this.age = 0; this.seen.copy(camera.matrixWorld);
     const h = Math.round(this.size * 0.7), wide = Math.round(h * camera.aspect); this.target.setSize(wide, h);
     // Only the part of the picture with water in it is ever looked up, give or take the ripples and a quick turn of the head, so nothing else is drawn or even sent.
     const x0 = Math.max(0, Math.floor((box[0] - ROOM) * wide)), y0 = Math.max(0, Math.floor((box[1] - ROOM) * h)), x1 = Math.min(wide, Math.ceil((box[2] + ROOM) * wide)), y1 = Math.min(h, Math.ceil((box[3] + ROOM) * h)); if (x1 <= x0 || y1 <= y0) return;
@@ -78,11 +78,21 @@ export class GpuPonds {
     m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
     const was = renderer.getRenderTarget(); for (const w of this.meshes) w.visible = false; const plain = this.plain.value; this.plain.value = 1; renderer.setRenderTarget(this.target); renderer.render(scene, m); renderer.setRenderTarget(was); this.plain.value = plain; for (const w of this.meshes) w.visible = true;
   }
+  /**
+   * Whether the eye has moved too much for the last mirrored picture, over the nearest water in view. The water looks things up by where they were in it, so a turn only brings in
+   * what was past its edge. A step shifts what is mirrored by the step over its distance, and that is at least as far off as the water.
+   */
+  private stale({ matrixWorld: { elements: now }, fov }: PerspectiveCamera): boolean {
+    if (this.drawn.level !== this.level || Math.abs(this.drawn.fov - fov) > 1) return true; const was = this.seen.elements, turn = Math.hypot(now[8] - was[8], now[9] - was[9], now[10] - was[10]) + Math.abs(now[1] - was[1]), step = Math.hypot(now[12] - was[12], now[13] - was[13], now[14] - was[14]); if (turn > TURN) return true;
+    let near = 1e9; for (const [i, w] of this.meshes.entries()) { if (!this.frustum.intersectsObject(w)) continue; const s = this.spots[i]; for (let k = 0; k < s.length; k += 2) near = Math.min(near, Math.hypot(s[k] - now[12], s[k + 1] - now[14])); } return step > (near + 8) * STEP;
+  }
   dispose(): void { this.target.dispose(); this.ripple.dispose(); }
 }
 const M = new Matrix4(), CROP = new Matrix4();
 /** How far beside the water the mirrored picture may be looked up, as a share of its size. */
 const ROOM = 0.1;
+/** A mirrored picture serves for this many pictures at most, for the sake of what moves in it, and until the eye has turned by this, in radians, or gone this share of the way to the water. */
+const OLD = 5, TURN = 0.02, STEP = 0.004;
 
 /** The tightest outline without dents round some points. */
 export function hull(points: [number, number][]): [number, number][] {
