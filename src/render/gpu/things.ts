@@ -356,6 +356,26 @@ fn fallSheet(run: vec2f, steep: f32, flow: f32) -> vec4f {
   let white = smoothstep(0.1, 0.5, steep) * smoothstep(0.25, 0.7, streak + 0.12);
   return vec4f(mix(vec3f(0.10, 0.17, 0.16), vec3f(0.86, 0.9, 0.92), white), mix(0.45, 0.95, white));
 }`, [FALL_WATER]);
+const SILK_HASH: Node = wgslFn(/* wgsl */`fn silkHash(q: vec2f) -> f32 { var p = fract(q * vec2f(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`);
+const SILK_NOISE: Node = wgslFn(/* wgsl */`
+fn silkNoise(p: vec2f) -> f32 { let i = floor(p); var f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(silkHash(i), silkHash(i + vec2f(1.0, 0.0)), f.x), mix(silkHash(i + vec2f(0.0, 1.0)), silkHash(i + vec2f(1.0, 1.0)), f.x), f.y) * 2.0 - 1.0; }`, [SILK_HASH]);
+const SILK: Node = wgslFn(/* wgsl */`
+fn silkWater(fall: vec4f, flow: f32) -> vec4f {
+  let down = fall.z * 1.25 - flow * 3.6; let x = fall.y; let foam = max(fall.w, 0.0);
+  let nA = silkNoise(vec2f(x * 2.2, down * 0.2 + flow * 0.11)); let nB = silkNoise(vec2f(x * 5.3, down * 0.5 + 4.7));
+  let nC = silkNoise(vec2f(x * 1.1 + 17.0, down * 0.9)) * 0.37 + silkNoise(vec2f(x * 2.3, down * 1.9)) * 0.18; let nD = silkNoise(vec2f(x * 11.4, down * 1.35 + 8.3));
+  let streak = smoothstep(0.22, 0.66, (nA * 0.44 + nB * 0.3 + nC * 0.26 + nD * 0.2) * 0.75 + 0.5);
+  let clump = smoothstep(0.22, 0.8, (silkNoise(vec2f(x * 1.25 + 0.37, down * 0.22 + 1.7)) * 0.6 + silkNoise(vec2f(x * 0.45 + 5.0, fall.z * 0.5)) * 0.4) * 0.9 + 0.5);
+  let thick = clamp(streak * (clump * 0.6 + 0.52) * 1.12, 0.0, 1.0);
+  let churn = smoothstep(0.5, 1.0, foam) * smoothstep(0.0, 0.55, silkNoise(vec2f(x * 4.0, down * 2.2 + flow * 1.3))) * clump;
+  let pale = clamp(thick * 1.15 + foam * 0.18 + churn, 0.0, 1.0);
+  let gap = mix(vec3f(0.52, 0.63, 0.72), vec3f(0.74, 0.83, 0.9), foam * 0.6);
+  let colour = mix(gap, mix(vec3f(0.76, 0.84, 0.9), vec3f(1.0, 0.99, 0.96), pale), pale);
+  let across = fall.x + nA * 0.06;
+  let edge = smoothstep(0.0, 0.16, across) * (1.0 - smoothstep(0.84, 1.0, across));
+  let threads = mix(mix(0.14, 0.3, foam), mix(0.8, 0.97, foam), thick * 0.9 + clump * 0.1);
+  return vec4f(colour, clamp(threads * (0.55 + 0.6 * clump) + churn * 0.45, 0.0, 0.96) * edge * clamp(1.0 + fall.w, 0.0, 1.0));
+}`, [SILK_NOISE]);
 const ROCK_NOISE: Node = wgslFn(/* wgsl */`fn graniteHash(p: vec3f) -> f32 { return fract(sin(dot(p, vec3f(12.99, 78.23, 37.72))) * 43758.5453); }`);
 const ROCK_VALUE: Node = wgslFn(/* wgsl */`
 fn graniteNoise(p: vec3f) -> f32 { let i = floor(p); var f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -504,6 +524,11 @@ makers({
   waterfall: (_, data, { like }) => {
     const m = like() as never as NaturalMaterial, steep = varying(oneMinus(normalGeometry.y.mul(normalGeometry.y)), 'vSteep');
     m.colorNode = FALL_SHEET({ run: varying(attribute('uv', 'vec2'), 'vRun'), steep, flow: live((data as unknown as Live).flow, 'float') });
+    return m;
+  },
+  silk: (_, data, { like }) => {
+    const m = like() as never as NaturalMaterial, water = SILK({ fall: varying(attribute('aFall', 'vec4'), 'vFall'), flow: live((data as unknown as Live).flow, 'float') });
+    m.colorNode = water; m.emissiveNode = water.rgb.mul(0.6);
     return m;
   },
   // Drops are little squares that face the eye, because a point here is one pixel and no more.
