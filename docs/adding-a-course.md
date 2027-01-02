@@ -137,6 +137,7 @@ This is where a good course and a great one part. **List at least one thing for 
 - A tee can match the card's yards and still belong to no hole. Look from it: if a wood stands in front, match it again.
 - The same course by day and by night is two thin configs over one shared file, as `shadow-creek.py` and `shadow-creek-night.py`.
 - The game draws with WebGPU by default and falls back to WebGL. The tour uses WebGL, which is quicker without a graphics card; the menu pictures use WebGPU, so look at those with the same care.
+- No test compiles the WebGPU shaders. A mistake in one passes every test, and the game quietly falls back to WebGL. After touching a shader, run `tools/menu-pictures.mjs` on one course: it stops if the picture was not drawn with WebGPU.
 - A new material with its own shader needs a second version for WebGPU. Avoid it: a plain material with vertex colours and a texture the game already has does nearly everything.
 
 No club logos or crests, no names of living players, nothing about people who live beside the course.
